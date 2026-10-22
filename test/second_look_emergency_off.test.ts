@@ -21,8 +21,9 @@ const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -74,7 +75,12 @@ test('one director switches the screen off at once; the row is flagged, audited 
   assert.equal(cur.enabled, false);
   assert.equal(cur.version, 2);
   const row = (
-    await e.db.query<any>(
+    await e.db.query<{
+      emergency: boolean;
+      status: string;
+      proposed_by: string;
+      decided_by: string | null;
+    }>(
       'SELECT emergency, status, proposed_by, decided_by FROM second_look_settings WHERE version=2',
     )
   ).rows[0];
@@ -89,7 +95,7 @@ test('one director switches the screen off at once; the row is flagged, audited 
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         "SELECT count(*)::int n FROM audit_log WHERE action='second_look.settings.emergency_off' AND outcome='success'",
       )
     ).rows[0].n,
@@ -97,7 +103,8 @@ test('one director switches the screen off at once; the row is flagged, audited 
   );
   await assert.rejects(
     () => svc.runAs(director, '2026-09'),
-    (x: any) => x.status === 409 && x.code === 'second_look_off',
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.status === 409 && x.code === 'second_look_off',
   );
   assert.equal(
     (await settings.list(director)).changes.find(c => c.version === 2)!
@@ -111,12 +118,13 @@ test('the administrator, a stale second factor, a thin reason and an already-off
   await assert.rejects(
     () =>
       settings.emergencyOff(director, 'Nothing is on yet, so nothing to stop'),
-    (x: any) => x.status === 409 && x.code === 'already_off',
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.status === 409 && x.code === 'already_off',
   );
   await on();
   await assert.rejects(
     () => settings.emergencyOff(admin, 'Administrator tries the fast off'),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () =>
@@ -124,11 +132,12 @@ test('the administrator, a stale second factor, a thin reason and an already-off
         {...director, mfaAt: new Date(Date.now() - 3 * 3_600_000)},
         'Second factor is out of date',
       ),
-    (x: any) => x.status === 401 && x.code === 'step_up_required',
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.status === 401 && x.code === 'step_up_required',
   );
   await assert.rejects(
     () => settings.emergencyOff(director, 'short'),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   assert.equal(
     (await settings.current())!.enabled,

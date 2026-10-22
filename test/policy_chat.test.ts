@@ -116,13 +116,16 @@ test('X-9.2: a model answer that cites something it was not given is dropped and
   assert.equal(r.answer, null);
   assert.match(r.modelRejected ?? '', /not supplied/);
   const row = (
-    await w.db.query<any>(
+    await w.db.query<{
+      answer: string | null;
+      model_rejected_reason: string | null;
+    }>(
       'SELECT answer, model_rejected_reason FROM policy_chat_exchanges WHERE id=$1',
       [r.id],
     )
   ).rows[0];
   assert.equal(row.answer, null);
-  assert.match(row.model_rejected_reason, /not supplied/);
+  assert.match(row.model_rejected_reason!, /not supplied/);
 });
 
 test('X-9.2: a model answer that states a number not in the material is dropped', async () => {
@@ -152,9 +155,30 @@ test('X-10.1: an exchange stores asker, provider, question, passages, computed v
   });
   if (r.mode === 'model') assert.equal(r.provider, 'fake-model-1');
   const row = (
-    await w.db.query<any>('SELECT * FROM policy_chat_exchanges WHERE id=$1', [
-      r.id,
-    ])
+    await w.db.query<{
+      id: string;
+      agency_id: string;
+      asked_by: string;
+      thread_id: string | null;
+      case_id: string | null;
+      as_of: string;
+      question: string;
+      answer: string | null;
+      mode: string;
+      provider: string;
+      model_rejected_reason: string | null;
+      passages: string;
+      computed: string;
+      computed_hash: string;
+      audit_head: string;
+      created_at: Date;
+      not_covered_by_sources: string;
+      keep_until: unknown;
+      hold: boolean;
+      hold_reason: string | null;
+      hold_by: string | null;
+      hold_at: Date | null;
+    }>('SELECT * FROM policy_chat_exchanges WHERE id=$1', [r.id])
   ).rows[0];
   assert.equal(row.asked_by, who.id);
   assert.equal(row.provider, r.provider);
@@ -176,7 +200,7 @@ test('X-10.1: the stored computed values hash to the stored hash, so the output 
   });
   const {createHash} = await import('node:crypto');
   const row = (
-    await w.db.query<any>(
+    await w.db.query<{computed: string; computed_hash: string}>(
       'SELECT computed, computed_hash FROM policy_chat_exchanges WHERE id=$1',
       [r.id],
     )
@@ -213,7 +237,7 @@ test('X-10.1: each ask is on the audit chain and the chain still verifies', asyn
     question: 'What is the standard deduction for a household?',
   });
   const rows = (
-    await w.db.query<any>(
+    await w.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='policy_chat.ask' AND outcome='success'",
     )
   ).rows;
@@ -233,15 +257,56 @@ test('X-19.6: asking from a case leaves the case, its results and its stage unch
   const caseId = w.seeded.caseIds[0];
   const snap = async () =>
     JSON.stringify({
-      cases: (await w.db.query<any>('SELECT * FROM cases ORDER BY id')).rows,
+      cases: (
+        await w.db.query<{
+          id: string;
+          agency_id: string;
+          review_no: string;
+          case_number: string;
+          household_id: string | null;
+          client_id: string | null;
+          case_type: string;
+          sample_month: string;
+          office: string;
+          stage: number;
+          reviewer_id: string | null;
+          ew_ref: string | null;
+          assigned_date: unknown;
+          due_date: unknown;
+          data: string;
+          item8: number | null;
+          error_amount: number | null;
+          cleared_by: string | null;
+          cleared_at: Date | null;
+          transmitted_at: Date | null;
+          version: number;
+          created_at: Date;
+          stage_entered_at: Date;
+          kind: string;
+        }>('SELECT * FROM cases ORDER BY id')
+      ).rows,
       results: (
         await w.db
-          .query<any>('SELECT * FROM case_results ORDER BY 1')
+          .query<{
+            case_id: string;
+            round: number;
+            agency_id: string;
+            item8: number;
+            allotment_cents: unknown;
+            error_amount_cents: unknown;
+            below_tier: boolean;
+            item71: number | null;
+            input_hash: string;
+            rule_trace: string;
+            rule_set_hash: string;
+            frozen_by: string;
+            frozen_at: Date;
+          }>('SELECT * FROM case_results ORDER BY 1')
           .catch(() => ({rows: []}))
       ).rows,
       findings: (
         await w.db
-          .query<any>('SELECT * FROM findings ORDER BY 1')
+          .query<Record<string, unknown>>('SELECT * FROM findings ORDER BY 1')
           .catch(() => ({rows: []}))
       ).rows,
     });
@@ -268,9 +333,38 @@ test('X-19.6: the figures given to the chat for a case are amounts and codes wit
     caseId: w.seeded.caseIds[0],
   });
   const given = JSON.stringify(p.seen);
-  const names = (await w.db.query<any>('SELECT * FROM cases LIMIT 1')).rows[0];
-  for (const k of ['head_name', 'name', 'client_name'])
-    if (typeof names?.[k] === 'string') assert.ok(!given.includes(names[k]));
+  const names = (
+    await w.db.query<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: string;
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: unknown;
+      due_date: unknown;
+      data: string;
+      item8: number | null;
+      error_amount: number | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: string;
+    }>('SELECT * FROM cases LIMIT 1')
+  ).rows[0];
+  for (const k of ['head_name', 'name', 'client_name']) {
+    const v = (names as Record<string, unknown> | undefined)?.[k];
+    if (typeof v === 'string') assert.ok(!given.includes(v));
+  }
 });
 
 test('X-19.6: a person who may not read the case cannot ask about it', async () => {
@@ -310,7 +404,7 @@ test('S-15: a Social Security number in a question is removed before use and bef
     question: 'Client 123-45-6789 asks about the standard deduction',
   });
   const row = (
-    await w.db.query<any>(
+    await w.db.query<{question: string}>(
       'SELECT question FROM policy_chat_exchanges WHERE id=$1',
       [r.id],
     )
@@ -348,7 +442,7 @@ test('S-15: the administrator can switch the chat off with a reason; asking then
     /turned off/,
   );
   const deny = (
-    await w.db.query<any>(
+    await w.db.query<{1: unknown}>(
       "SELECT 1 FROM audit_log WHERE action='policy_chat.ask' AND outcome='deny'",
     )
   ).rows;
@@ -513,7 +607,7 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
         passages: [],
         computed: [],
       }),
-    (e: any) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
   );
   assert.equal(calls, 0);
 });
@@ -628,7 +722,7 @@ test('X-19.12: a half-covered question names only the part nothing covers, and t
   assert.deepEqual(r.notCoveredBySources, ['what is the bus fare in Atlantis']);
   assert.ok(r.passages.length > 0, 'the covered part still gets its sources');
   const row = (
-    await w.db.query<any>(
+    await w.db.query<{not_covered_by_sources: string}>(
       'SELECT not_covered_by_sources FROM policy_chat_exchanges WHERE id=$1',
       [r.id],
     )
@@ -680,7 +774,7 @@ test('X-19.12: an engine error is a refusal: no answer, no sources, no case valu
   assert.deepEqual([r.passages.length, r.computed.length], [0, 0]);
   assert.match(r.modelRejected ?? '', /engine down/);
   const row = (
-    await w.db.query<any>(
+    await w.db.query<{mode: string; passages: string}>(
       'SELECT mode, passages FROM policy_chat_exchanges WHERE id=$1',
       [r.id],
     )

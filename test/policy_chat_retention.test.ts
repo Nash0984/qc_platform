@@ -68,7 +68,7 @@ test("X-19.14: a filed exchange carries the State's retention date and no hold",
   const w = await world();
   const id = await w.ask('What is the standard deduction for a household?');
   const row = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{until: unknown; hold: boolean}>(
       "SELECT to_char(keep_until,'YYYY-MM-DD') AS until, hold FROM policy_chat_exchanges WHERE id=$1",
       [id],
     )
@@ -94,7 +94,7 @@ test('X-19.14: a held exchange survives the retention sweep; an expired one is r
   assert.ok(await w.exists(held), 'the held exchange is kept');
   assert.ok(!(await w.exists(gone)), 'the expired exchange is removed');
   const log = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='policy_chat.retention.sweep' ORDER BY seq DESC LIMIT 1",
     )
   ).rows[0];
@@ -175,7 +175,7 @@ test("X-19.14: the retention period is the State's: no default, a State value is
   const w = await world(null);
   const id = await w.ask('What is the standard deduction for a household?');
   const row = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{keep_until: unknown}>(
       'SELECT keep_until FROM policy_chat_exchanges WHERE id=$1',
       [id],
     )

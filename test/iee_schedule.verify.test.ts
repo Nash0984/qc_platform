@@ -30,8 +30,9 @@ const base = JSON.parse(
 
 test('X-4.4: an enabled schedule loads its files once a day after its time, logs it, and runs again on request', async () => {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -90,8 +91,8 @@ test('X-4.4: an enabled schedule loads its files once a day after its time, logs
   });
   await svc.setEnabled(dir, id, true);
   const extracts = async () =>
-    (await e.db.query<any>('SELECT count(*)::int n FROM iee_extracts')).rows[0]
-      .n;
+    (await e.db.query<{n: number}>('SELECT count(*)::int n FROM iee_extracts'))
+      .rows[0].n;
 
   // Before its time: nothing runs.
   assert.deepEqual(await svc.runDue(new Date('2026-10-17T06:00:00Z')), {
@@ -109,7 +110,7 @@ test('X-4.4: an enabled schedule loads its files once a day after its time, logs
   assert.equal(s.lastStatus, 'ok');
   assert.equal(s.lastMessage, 'Loaded 5 case(s); 0 row(s) rejected.');
   const logged = (
-    await e.db.query<any>(
+    await e.db.query<{outcome: string}>(
       "SELECT outcome FROM audit_log WHERE action='iee.schedule.run' AND resource_id=$1",
       [id],
     )

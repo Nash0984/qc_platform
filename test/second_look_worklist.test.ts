@@ -87,7 +87,32 @@ async function world(n = 50, negatives = 2) {
   const e = await apiEnv();
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const t = (
-    await e.db.query<any>(
+    await e.db.query<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: string;
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: unknown;
+      due_date: unknown;
+      data: string;
+      item8: number | null;
+      error_amount: number | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: string;
+    }>(
       'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
     )
   ).rows[0];
@@ -151,7 +176,7 @@ test('scoring a month records one prediction per case, and unavailable cases nev
   assert.equal(run.nUnavailable, 2, 'the two negative cases are not modelled');
   assert.equal(run.nFlagged + run.nNotFlagged + run.nUnavailable, run.nCases);
   const preds = (
-    await e.db.query<any>(
+    await e.db.query<{result: string; run_kind: string; provenance: string}>(
       'SELECT result, run_kind, provenance FROM second_look_predictions WHERE sample_month=$1',
       [MONTH],
     )
@@ -163,7 +188,7 @@ test('scoring a month records one prediction per case, and unavailable cases nev
     ),
   );
   const listed = (
-    await e.db.query<any>(
+    await e.db.query<{result: string; arm: string}>(
       'SELECT pr.result, w.arm FROM second_look_worklist w JOIN second_look_predictions pr ON pr.id=w.prediction_id WHERE w.run_id=$1',
       [run.id],
     )
@@ -174,7 +199,7 @@ test('scoring a month records one prediction per case, and unavailable cases nev
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         "SELECT count(*)::int n FROM hitl_tasks WHERE kind='second-look'",
       )
     ).rows[0].n,
@@ -187,7 +212,7 @@ test('the list is every flagged case plus an equal number of random unflagged ca
   const {e, svc} = await world();
   const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{position: number; arm: string; result: string}>(
       'SELECT w.position, w.arm, pr.result FROM second_look_worklist w JOIN second_look_predictions pr ON pr.id=w.prediction_id WHERE w.run_id=$1 ORDER BY w.position',
       [run.id],
     )
@@ -224,14 +249,14 @@ test('the comparison draw is reproducible from the stored seed, and a different 
   const {e, svc} = await world();
   const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
   const notFlagged = (
-    await e.db.query<any>(
+    await e.db.query<{case_id: string | null}>(
       "SELECT case_id FROM second_look_predictions WHERE sample_month=$1 AND result='not_flagged' ORDER BY case_id",
       [MONTH],
     )
   ).rows.map(r => r.case_id);
   const stored = new Set(
     (
-      await e.db.query<any>(
+      await e.db.query<{case_id: string}>(
         "SELECT case_id FROM second_look_worklist WHERE run_id=$1 AND arm='comparison'",
         [run.id],
       )
@@ -325,7 +350,7 @@ test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, t
         item.predictionId,
         'reviewed_no_issue',
       ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () =>
@@ -345,7 +370,7 @@ test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, t
         randomUUID(),
         'reviewed_no_issue',
       ),
-    (x: any) => x.status === 404,
+    (x: {status?: number}) => x.status === 404,
   );
   await svc.recordDisposition(
     supervisor,
@@ -367,7 +392,7 @@ test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, t
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         'SELECT count(*)::int n FROM second_look_dispositions WHERE prediction_id=$1',
         [item.predictionId],
       )
@@ -387,7 +412,7 @@ test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, t
       /append-only|cannot truncate/,
     );
   const denied = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int n FROM audit_log WHERE action='second_look.disposition' AND outcome='deny'",
     )
   ).rows[0].n;
@@ -460,11 +485,11 @@ test('the run report compares how many cases in each group were found to need co
   assert.equal(r.nCases, 52);
   await assert.rejects(
     () => svc.runReport(supervisor, run.id),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () => svc.workList(human('x', 'county_staff'), run.id),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   assert.deepEqual(
     await svc.workList(human('x', 'qc_reviewer'), run.id),
@@ -475,8 +500,9 @@ test('the run report compares how many cases in each group were found to need co
 
 async function withReviewers(w: Awaited<ReturnType<typeof world>>) {
   const {e} = w;
-  const t = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id;
+  const t = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id;
   const mkUser = async (
     id: string,
     supervisor: string | null,
@@ -538,7 +564,7 @@ test('delegation: a supervisor gives a case to their own reviewer, who then sees
         first.predictionId,
         'reviewed_no_issue',
       ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () =>
@@ -548,7 +574,7 @@ test('delegation: a supervisor gives a case to their own reviewer, who then sees
         second.predictionId,
         'reviewed_no_issue',
       ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
     'an unassigned case cannot be decided',
   );
   const done = await svc.recordDisposition(
@@ -567,7 +593,7 @@ test('delegation: a supervisor gives a case to their own reviewer, who then sees
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         'SELECT count(*)::int n FROM second_look_assignments WHERE prediction_id=$1',
         [first.predictionId],
       )
@@ -592,11 +618,11 @@ test('delegation: only a supervisor assigns, only to an active reviewer who repo
   const item = (await svc.workList(supervisor, run.id))[0];
   await assert.rejects(
     () => svc.assign(revA, run.id, item.predictionId, 'rev-a'),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () => svc.assign(director, run.id, item.predictionId, 'rev-a'),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () =>
@@ -606,21 +632,21 @@ test('delegation: only a supervisor assigns, only to an active reviewer who repo
         item.predictionId,
         'reviewed_no_issue',
       ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () => svc.assign(supervisor, run.id, item.predictionId, 'rev-c'),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
     'rev-c reports to another supervisor',
   );
   await assert.rejects(
     () => svc.assign(supervisor, run.id, item.predictionId, 'sup-2'),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
     'the assignee must be a reviewer',
   );
   await assert.rejects(
     () => svc.assign(supervisor, run.id, randomUUID(), 'rev-a'),
-    (x: any) => x.status === 404,
+    (x: {status?: number}) => x.status === 404,
   );
 });
 
@@ -628,11 +654,11 @@ test('an empty month is a 404 and a malformed month a 400, and nothing is writte
   const {e, svc} = await world(5, 0);
   await assert.rejects(
     () => svc.scoreFile('2030-01', everyone(), 'job:second_look'),
-    (x: any) => x.status === 404,
+    (x: {status?: number}) => x.status === 404,
   );
   await assert.rejects(
     () => svc.scoreFile('2026-13', everyone(), 'job:second_look'),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   await assert.rejects(
     () =>
@@ -641,11 +667,14 @@ test('an empty month is a 404 and a malformed month a 400, and nothing is writte
         everyone(),
         'job:second_look',
       ),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   assert.equal(
-    (await e.db.query<any>('SELECT count(*)::int n FROM second_look_runs'))
-      .rows[0].n,
+    (
+      await e.db.query<{n: number}>(
+        'SELECT count(*)::int n FROM second_look_runs',
+      )
+    ).rows[0].n,
     0,
   );
 });
@@ -655,7 +684,7 @@ test('the file run is audited with counts and the list digest but no case figure
   const model = bigOnly();
   const run = await svc.scoreFile(MONTH, model, 'job:second_look');
   const a = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string; actor_id: string | null}>(
       "SELECT detail, actor_id FROM audit_log WHERE action='second_look.file_run' AND resource_id=$1",
       [run.id],
     )

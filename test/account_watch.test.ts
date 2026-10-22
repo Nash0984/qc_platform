@@ -28,8 +28,11 @@ const DAY = 86_400_000;
 async function world() {
   const e = await apiEnv();
   const id = async (email: string) =>
-    (await e.db.query<any>('SELECT id FROM users WHERE email=$1', [email]))
-      .rows[0].id as string;
+    (
+      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+        email,
+      ])
+    ).rows[0].id as string;
   const ids = {
     admin: await id('admin@demo.example'),
     secmgr: await id('securitymgr@demo.example'),
@@ -44,14 +47,27 @@ async function world() {
   );
   const notices = async (signal?: string) =>
     (
-      await e.db.query<any>(
+      await e.db.query<{
+        id: string;
+        agency_id: string;
+        kind: string;
+        signal: string;
+        subject_user_id: string | null;
+        message: string;
+        detail: string;
+        dedupe_key: string;
+        happened_at: Date;
+        created_at: Date;
+        acknowledged_at: Date | null;
+        acknowledged_by: string | null;
+      }>(
         'SELECT * FROM security_notices WHERE ($1::text IS NULL OR signal=$1) ORDER BY created_at',
         [signal ?? null],
       )
     ).rows;
   const told = async (noticeId: string) =>
     (
-      await e.db.query<any>(
+      await e.db.query<{user_id: string}>(
         'SELECT user_id FROM security_notice_recipients WHERE notice_id=$1',
         [noticeId],
       )
@@ -59,8 +75,12 @@ async function world() {
       .map(r => r.user_id)
       .sort();
   const status = async (uid: string) =>
-    (await e.db.query<any>('SELECT status FROM users WHERE id=$1', [uid]))
-      .rows[0].status;
+    (
+      await e.db.query<{status: string}>(
+        'SELECT status FROM users WHERE id=$1',
+        [uid],
+      )
+    ).rows[0].status;
   const idle = (uid: string, days: number, now = Date.now()) =>
     e.db.query('UPDATE users SET last_active_at=$2 WHERE id=$1', [
       uid,
@@ -127,7 +147,7 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
   await w.run(new Date(now));
   await w.run(new Date(now));
   let warn = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{message: string}>(
       "SELECT message FROM account_notices WHERE user_id=$1 AND kind='inactivity_warning'",
       [w.ids.reviewer],
     )
@@ -137,7 +157,7 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
   await w.idle(w.ids.reviewer, 88, now);
   await w.run(new Date(now));
   warn = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{message: string}>(
       "SELECT message FROM account_notices WHERE user_id=$1 AND kind='inactivity_warning'",
       [w.ids.reviewer],
     )
@@ -159,7 +179,7 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
     'sessions end',
   );
   const audit = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='user.disable' AND resource_id=$1",
       [w.ids.reviewer2],
     )
@@ -175,18 +195,19 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
   // Using the account moves the clock.
   const j2 = await w.e.signin('director@demo.example');
   const dir = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='director@demo.example'",
     )
   ).rows[0].id;
   await w.idle(dir, 50, now);
   await w.e.call(j2, 'GET', '/api/cases');
   const last = (
-    await w.e.db.query<any>('SELECT last_active_at FROM users WHERE id=$1', [
-      dir,
-    ])
+    await w.e.db.query<{last_active_at: Date | null}>(
+      'SELECT last_active_at FROM users WHERE id=$1',
+      [dir],
+    )
   ).rows[0].last_active_at;
-  assert.ok(now - new Date(last).getTime() < 60_000);
+  assert.ok(now - new Date(last!).getTime() < 60_000);
 });
 
 test('inactivity never switches off the break-glass account or service accounts', async () => {
@@ -196,7 +217,9 @@ test('inactivity never switches off the break-glass account or service accounts'
   );
   await w.run();
   const svc = (
-    await w.e.db.query<any>("SELECT status FROM users WHERE kind='service'")
+    await w.e.db.query<{status: string}>(
+      "SELECT status FROM users WHERE kind='service'",
+    )
   ).rows;
   assert.ok(svc.length && svc.every(r => r.status === 'active'));
 });
@@ -273,7 +296,7 @@ test('AC-2(h): switch-off, removed roles and a move reach the security manager; 
     reason: 'Test',
   });
   const dir = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='director@demo.example'",
     )
   ).rows[0].id;
@@ -315,7 +338,14 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
   const t0 = new Date();
   await w.run(t0);
   const reviews = (
-    await w.e.db.query<any>('SELECT * FROM access_reviews ORDER BY scope')
+    await w.e.db.query<{
+      id: string;
+      agency_id: string;
+      scope: string;
+      opened_at: Date;
+      due_at: Date;
+      completed_at: Date | null;
+    }>('SELECT * FROM access_reviews ORDER BY scope')
   ).rows;
   assert.deepEqual(
     reviews.map(r => r.scope),
@@ -323,7 +353,7 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
   );
   const priv = reviews[0];
   const items = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{user_id: string}>(
       'SELECT user_id FROM access_review_items WHERE review_id=$1',
       [priv.id],
     )
@@ -338,7 +368,7 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
   await w.run(new Date(t0.getTime() + 30 * DAY));
   assert.equal(
     (
-      await w.e.db.query<any>(
+      await w.e.db.query<{n: number}>(
         "SELECT count(*)::int AS n FROM access_reviews WHERE scope='privileged'",
       )
     ).rows[0].n,
@@ -433,7 +463,7 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
   );
   assert.equal(
     (
-      await w.e.db.query<any>(
+      await w.e.db.query<{n: number}>(
         "SELECT count(*)::int AS n FROM access_reviews WHERE scope='privileged'",
       )
     ).rows[0].n,
@@ -532,7 +562,7 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
     outcome: 'success',
   });
   const dir = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='director@demo.example'",
     )
   ).rows[0].id;
@@ -587,7 +617,7 @@ test('notices: the security manager reads and closes them; the auditor reads onl
   ]);
   const sm = await w.e.signin('securitymgr@demo.example');
   const list = (await w.e.call(sm, 'GET', '/api/security/notices?open=1'))
-    .json as any[];
+    .json as {id: string; subject: string; signal: string; message: string}[];
   assert.ok(list.length >= 1);
   assert.ok(
     !list.some(
@@ -660,7 +690,7 @@ test('signing in answers an inactivity warning, so it is not shown afterwards', 
   await w.run();
   const open = async () =>
     (
-      await w.e.db.query<any>(
+      await w.e.db.query<{n: number}>(
         "SELECT count(*)::int AS n FROM account_notices WHERE user_id=$1 AND kind='inactivity_warning' AND read_at IS NULL",
         [w.ids.reviewer],
       )
@@ -678,7 +708,7 @@ test('switching the watch on never switches off old accounts at once: the 90 day
   );
   await e.watch.run();
   const off = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM users WHERE status='disabled'",
     )
   ).rows[0].n;
@@ -687,7 +717,7 @@ test('switching the watch on never switches off old accounts at once: the 90 day
   await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
   await e.watch.run(new Date(Date.now() + 77 * DAY));
   const warned = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM account_notices WHERE kind='inactivity_warning'",
     )
   ).rows[0].n;
@@ -772,7 +802,7 @@ test('removing access in a review needs a fresh second-factor check', async () =
   const w = await world();
   await w.run();
   const priv = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{id: string}>(
       "SELECT id FROM access_reviews WHERE scope='privileged'",
     )
   ).rows[0].id;
@@ -807,7 +837,9 @@ test('removing access in a review needs a fresh second-factor check', async () =
 test('service keys unused for 90 days are revoked and the security manager is told', async () => {
   const w = await world();
   const svc = (
-    await w.e.db.query<any>("SELECT id FROM users WHERE kind='service' LIMIT 1")
+    await w.e.db.query<{id: string}>(
+      "SELECT id FROM users WHERE kind='service' LIMIT 1",
+    )
   ).rows[0].id;
   const key = await w.e.auth.createApiKey(svc, 'extract adapter', w.ids.admin);
   assert.ok(await w.e.auth.principalFromApiKey(key));

@@ -26,12 +26,13 @@ import type {Principal} from '../server/policy/permissions.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const FILE10 = 'blended_delivery_Delaware_2022_2024_budget10.csv';
-const code = (c: string) => (x: any) => x.code === c;
+const code = (c: string) => (x: {code?: string}) => x.code === c;
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -95,7 +96,8 @@ test('evidence that fails a gate is refused at proposal, and every failing gate 
   const {propose, ev} = await world();
   await assert.rejects(
     async () => propose(await ev({failAccuracy: true})),
-    (x: any) => x.code === 'evidence_failing' && /accuracy/.test(x.message),
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.code === 'evidence_failing' && /accuracy/.test(x.message!),
   );
   // A skewed group is reported to the approver and never blocks the proposal (Graham, 2026-10-16).
   assert.ok((await propose(await ev({skewB: true}))).id);
@@ -152,7 +154,8 @@ test('replacing a live list also needs a healthy record from production', async 
   });
   await assert.rejects(
     async () => propose(await ev({health: null}, 'adm-1', FILE)),
-    (x: any) => x.code === 'evidence_failing' && /health/.test(x.message),
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.code === 'evidence_failing' && /health/.test(x.message!),
   );
   await assert.rejects(
     async () =>
@@ -249,7 +252,7 @@ test('prepare scores the delivered list, keeps only aggregates, needs the attest
   );
   await assert.rejects(
     () => settings.evidence.prepare(director, base),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () =>
@@ -264,19 +267,32 @@ test('prepare scores the delivered list, keeps only aggregates, needs the attest
   assert.ok(r.gates.find(g => g.id === 'sample' && !g.pass));
   const stored = JSON.stringify(
     (
-      await e.db.query<any>('SELECT * FROM second_look_evidence WHERE id=$1', [
-        r.id,
-      ])
+      await e.db.query<{
+        id: string;
+        agency_id: string;
+        list_file: string;
+        roles: string;
+        cases_sha256: string;
+        n_cases: number;
+        group_name: string;
+        policy: unknown;
+        backtest: unknown;
+        holdout: unknown;
+        fairness: unknown;
+        health: unknown;
+        prepared_by: string;
+        prepared_at: Date;
+      }>('SELECT * FROM second_look_evidence WHERE id=$1', [r.id])
     ).rows[0],
   );
   assert.equal(stored.includes('"k0"'), false, 'no case key is stored');
   assert.equal((await settings.evidence.list(admin)).length, 1);
   await assert.rejects(
     () => settings.evidence.list({...admin, id: 'z', roles: ['qc_reviewer']}),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   const audit = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='second_look.evidence.prepare' AND outcome='success'",
     )
   ).rows;

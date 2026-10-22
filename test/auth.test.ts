@@ -30,7 +30,7 @@ test('password policy and role conflicts are enforced', async () => {
         password: 'short',
         roles: ['qc_reviewer'],
       }),
-    (e: any) => e.code === 'weak_password',
+    (e: {code?: string}) => e.code === 'weak_password',
   );
   await assert.rejects(
     () =>
@@ -40,7 +40,7 @@ test('password policy and role conflicts are enforced', async () => {
         password: PW,
         roles: ['system_admin', 'qc_reviewer'],
       }),
-    (e: any) => e.code === 'role_conflict',
+    (e: {code?: string}) => e.code === 'role_conflict',
   );
   await assert.rejects(
     () =>
@@ -50,7 +50,7 @@ test('password policy and role conflicts are enforced', async () => {
         roles: ['qc_reviewer'],
         kind: 'service',
       }),
-    (e: any) => e.code === 'role_kind',
+    (e: {code?: string}) => e.code === 'role_kind',
   );
 });
 
@@ -64,7 +64,7 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
   });
   await assert.rejects(
     () => auth.login('rev@x.gov', 'wrong wrong wrong wrong', {}),
-    (e: any) => e.code === 'invalid_credentials',
+    (e: {code?: string}) => e.code === 'invalid_credentials',
   );
   const s = await auth.login('rev@x.gov', PW, {});
   assert.equal(s.stage, 'enroll');
@@ -73,7 +73,7 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
   const en = await auth.startTotpEnroll(sess, 'rev@x.gov');
   await assert.rejects(
     () => auth.confirmTotpEnroll(sess, '000000', {}),
-    (e: any) => e.code === 'bad_code',
+    (e: {code?: string}) => e.code === 'bad_code',
   );
   const rc = await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
   assert.equal(rc.recoveryCodes.length, 10);
@@ -88,7 +88,7 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
   assert.equal(p2.principal.aal, 1);
   await assert.rejects(
     () => auth.verifyTotp(p2, currentCode(en.secret), 'login'),
-    (e: any) => e.code === 'code_reused',
+    (e: {code?: string}) => e.code === 'code_reused',
   );
   const later = Date.now() + 30_000;
   const realNow = Date.now;
@@ -112,7 +112,7 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
         (await auth.getSession(s4.token))!,
         rc.recoveryCodes[0],
       ),
-    (e: any) => e.code === 'bad_code',
+    (e: {code?: string}) => e.code === 'bad_code',
   );
 
   const v = await audit.verify();
@@ -131,11 +131,11 @@ test('lockout after repeated failures; unknown user looks the same as bad passwo
   for (let i = 0; i < 5; i++)
     await assert.rejects(
       () => auth.login('l@x.gov', 'nope nope nope nope nope', {}),
-      (e: any) => e.code === 'invalid_credentials',
+      (e: {code?: string}) => e.code === 'invalid_credentials',
     );
   await assert.rejects(
     () => auth.login('l@x.gov', PW, {}),
-    (e: any) => e.code === 'locked',
+    (e: {code?: string}) => e.code === 'locked',
   );
   await assert.rejects(
     () => auth.login('ghost@x.gov', 'whatever whatever', {}),
@@ -160,7 +160,7 @@ test('parallel wrong passwords still reach the lockout', async () => {
   );
   await assert.rejects(
     () => auth.login('p@x.gov', PW, {}),
-    (e: any) => e.code === 'locked',
+    (e: {code?: string}) => e.code === 'locked',
   );
 });
 
@@ -183,7 +183,7 @@ test('wrong authenticator codes lock the account, and a password sign-in does no
     ))!;
     await assert.rejects(
       () => auth.verifyTotp(p, '000000', 'login'),
-      (e: any) => e.code === 'bad_code',
+      (e: {code?: string}) => e.code === 'bad_code',
     );
   }
   const p = (await auth.getSession(
@@ -191,15 +191,15 @@ test('wrong authenticator codes lock the account, and a password sign-in does no
   ))!;
   await assert.rejects(
     () => auth.verifyTotp(p, '000000', 'login'),
-    (e: any) => e.code === 'bad_code',
+    (e: {code?: string}) => e.code === 'bad_code',
   );
   await assert.rejects(
     () => auth.verifyTotp(p, '000000', 'login'),
-    (e: any) => e.code === 'bad_code',
+    (e: {code?: string}) => e.code === 'bad_code',
   );
   await assert.rejects(
     () => auth.login('t@x.gov', PW, {}),
-    (e: any) => e.code === 'locked',
+    (e: {code?: string}) => e.code === 'locked',
   );
 });
 
@@ -250,11 +250,11 @@ test('a session opened before the lock cannot keep guessing, and a right code do
   for (let i = 0; i < maxFailures; i++)
     await assert.rejects(
       () => auth.verifyTotp(first, '000000', 'login'),
-      (e: any) => e.code === 'bad_code',
+      (e: {code?: string}) => e.code === 'bad_code',
     );
   await assert.rejects(
     () => auth.verifyTotp(second, '000000', 'login'),
-    (e: any) => e.code === 'locked',
+    (e: {code?: string}) => e.code === 'locked',
   );
   const later = Date.now() + 30_000;
   const realNow = Date.now;
@@ -262,7 +262,7 @@ test('a session opened before the lock cannot keep guessing, and a right code do
   try {
     await assert.rejects(
       () => auth.verifyTotp(second, currentCode(secret, later), 'login'),
-      (e: any) => e.code === 'locked',
+      (e: {code?: string}) => e.code === 'locked',
     );
   } finally {
     Date.now = realNow;
@@ -277,16 +277,16 @@ test('wrong recovery codes lock the account, and a right one is refused during t
   for (let i = 0; i < maxFailures; i++)
     await assert.rejects(
       () => auth.verifyRecovery(first, 'aaaaa-aaaaa'),
-      (e: any) => e.code === 'bad_code',
+      (e: {code?: string}) => e.code === 'bad_code',
     );
   await assert.rejects(
     () => auth.verifyRecovery(first, codes[0]),
-    (e: any) => e.code === 'locked',
+    (e: {code?: string}) => e.code === 'locked',
   );
   // A wrong code during the lock gets the same answer and does not move the count.
   await assert.rejects(
     () => auth.verifyRecovery(first, 'bbbbb-bbbbb'),
-    (e: any) => e.code === 'locked',
+    (e: {code?: string}) => e.code === 'locked',
   );
   const u: any = (
     await db.query("SELECT failed_attempts FROM users WHERE email='rc@x.gov'")
@@ -305,7 +305,7 @@ test('a lock that starts after the early check still refuses a right code', asyn
   await nextStep(later =>
     assert.rejects(
       () => auth.verifyTotp(s, currentCode(secret, later), 'login'),
-      (e: any) => e.code === 'locked',
+      (e: {code?: string}) => e.code === 'locked',
     ),
   );
 });

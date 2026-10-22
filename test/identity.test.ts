@@ -20,8 +20,9 @@ import {
   parsePersonNo,
 } from '../server/domain/identity.js';
 import type {Principal} from '../server/policy/permissions.js';
+import type {AgencyConfig} from '../server/config.js';
 
-async function world(mut?: (c: any) => void) {
+async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
     mut?.(c);

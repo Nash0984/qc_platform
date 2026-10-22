@@ -136,7 +136,7 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       g.lessons[0].id,
       'Checked my own lesson twice',
     ),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
     'the author cannot verify their own lesson',
   );
   await assert.rejects(
@@ -145,7 +145,7 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       title: 'Not allowed',
       lessons: [],
     }),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
   );
 });
 
@@ -204,7 +204,7 @@ test('X-17.4: the pass score decides, and a failed last attempt blocks another t
   assert.equal(second.passed, false);
   await assert.rejects(
     w.training.attempt(w.learner, id, all),
-    (e: any) => e.code === 'no_attempts',
+    (e: {code?: string}) => e.code === 'no_attempts',
     'two attempts are the limit, so a perfect third try is refused',
   );
   assert.equal(
@@ -213,7 +213,7 @@ test('X-17.4: the pass score decides, and a failed last attempt blocks another t
   );
   await assert.rejects(
     w.training.resetAttempts(w.learner, id, w.learner.id),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
     'a learner cannot reset their own attempts',
   );
   await w.training.resetAttempts(w.checker, id, w.learner.id);
@@ -222,7 +222,7 @@ test('X-17.4: the pass score decides, and a failed last attempt blocks another t
   assert.equal(pass.passed, true);
   await assert.rejects(
     w.training.attempt(w.learner, id, all),
-    (e: any) => e.code === 'already_passed',
+    (e: {code?: string}) => e.code === 'already_passed',
   );
 });
 
@@ -322,11 +322,11 @@ test('X-17.7: an unchecked lesson shows as pending, and the module cannot be pub
   );
   await assert.rejects(
     w.training.publish(w.checker, id),
-    (e: any) => e.code === 'unverified',
+    (e: {code?: string}) => e.code === 'unverified',
   );
   await assert.rejects(
     w.training.get(w.learner, id),
-    (e: any) => e.code === 'not_found',
+    (e: {code?: string}) => e.code === 'not_found',
     'learners never see an unpublished module',
   );
   await w.training.verifyLesson(

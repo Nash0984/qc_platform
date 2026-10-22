@@ -18,8 +18,9 @@ import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
+import type {AgencyConfig} from '../server/config.js';
 
-async function world(mut?: (c: any) => void) {
+async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.workflow.stateHolidays = [];
     mut?.(c);
@@ -180,7 +181,7 @@ test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline
 test('X-13.3: a moved address is flagged with the corrected one, and the letter waits for a person', async () => {
   const w = await world(c => {
     c.environment = 'test';
-    c.letters.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
+    c.letters!.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
   });
   await w.approve();
   await w.setAddress(
@@ -197,7 +198,7 @@ test('X-13.3: a moved address is flagged with the corrected one, and the letter 
   assert.equal(run.held[0].suggestedAddress, '200 New Road, Newtown, DE 19888');
   await assert.rejects(
     w.letters.createBatch(w.r1, run.letterIds),
-    (e: any) => e.code === 'address_review',
+    (e: {code?: string}) => e.code === 'address_review',
     'not mailed before a person decides',
   );
   await w.letters.reviewAddress(w.r1, run.letterIds[0], {
@@ -211,7 +212,7 @@ test('X-13.3: a moved address is flagged with the corrected one, and the letter 
 test('X-13.3: an undeliverable address holds the letter until a person keeps or replaces it', async () => {
   const w = await world(c => {
     c.environment = 'test';
-    c.letters.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
+    c.letters!.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
   });
   await w.approve();
   await w.setAddress(w.cases[0].id, `${ADDR_OK} [UNDELIVERABLE]`);
@@ -224,7 +225,7 @@ test('X-13.3: an undeliverable address holds the letter until a person keeps or 
   assert.equal(run.held[0].suggestedAddress, null);
   await assert.rejects(
     w.letters.createBatch(w.r1, run.letterIds),
-    (e: any) => e.code === 'address_review',
+    (e: {code?: string}) => e.code === 'address_review',
   );
   await assert.rejects(
     w.letters.reviewAddress(w.r1, run.letterIds[0], {
@@ -243,7 +244,7 @@ test('X-13.3: an undeliverable address holds the letter until a person keeps or 
 test('X-13.3: a forced outage of the address check still allows the mailing, and an ok address is not held', async () => {
   const w = await world(c => {
     c.environment = 'test';
-    c.letters.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
+    c.letters!.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
   });
   await w.approve();
   await w.setAddress(w.cases[0].id, `${ADDR_OK} [OUTAGE]`);

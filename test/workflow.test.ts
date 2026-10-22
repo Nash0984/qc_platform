@@ -55,7 +55,7 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
   const other = (await svc.list(rev2))[0];
   await assert.rejects(
     () => svc.update(rev1, other.id, {narrE: 'x'}, other.version),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 
   // cannot skip: advancing with open items is refused
@@ -65,7 +65,7 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
       const g = await svc.get(rev1, mine[0].id);
       await svc.advance(rev1, mine[0].id, g.summary.version);
     },
-    (e: any) => e.code === 'gate_open',
+    (e: {code?: string}) => e.code === 'gate_open',
   );
 
   // work two cases through to clearance (one reviewer1, one reviewer1)
@@ -77,24 +77,24 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
   // the reviewer cannot clear their own case, nor can a reviewer role clear at all
   await assert.rejects(
     () => svc.clearance(rev1, a.summary.id, {decision: 'cleared'}),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   // supervisor without fresh step-up is refused
   const staleSup = await w.P('supervisor@demo.example', 2, false);
   await assert.rejects(
     () => svc.clearance(staleSup, a.summary.id, {decision: 'cleared'}),
-    (e: any) => e.code === 'step_up_required',
+    (e: {code?: string}) => e.code === 'step_up_required',
   );
   // AAL1 session is refused
   const aal1 = await w.P('supervisor@demo.example', 1, true);
   await assert.rejects(
     () => svc.clearance(aal1, a.summary.id, {decision: 'cleared'}),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   // return needs a comment, then reviewer reworks
   await assert.rejects(
     () => svc.clearance(sup, a.summary.id, {decision: 'returned'}),
-    (e: any) => e.code === 'comment_required',
+    (e: {code?: string}) => e.code === 'comment_required',
   );
   await svc.clearance(sup, a.summary.id, {
     decision: 'returned',
@@ -115,7 +115,7 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
   await assert.rejects(
     () =>
       svc.update(rev1, a.summary.id, {narrE: 'late edit'}, g.summary.version),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   // amendments need a reason
   await assert.rejects(
@@ -124,7 +124,7 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
         decision: 'cleared',
         amendments: [{field: 'narrE', from: 'a', to: 'b', reason: ''}],
       }),
-    (e: any) => e.code === 'amend_reason',
+    (e: {code?: string}) => e.code === 'amend_reason',
   );
   await svc.clearance(sup, a.summary.id, {
     decision: 'cleared',
@@ -144,14 +144,14 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
   // transmittal: only director drafts; supervisor cannot; approval needs step-up
   await assert.rejects(
     () => svc.draftTransmittal(sup, 2026),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1);
   const staleDir = await w.P('director@demo.example', 2, false);
   await assert.rejects(
     () => svc.approveTransmittal(staleDir, t.id),
-    (e: any) => e.code === 'step_up_required',
+    (e: {code?: string}) => e.code === 'step_up_required',
   );
   const file = (await svc.getTransmittal(dir, t.id)).file_text as string;
   assert.match(file, /^\$Active\n\d{6}\n/);
@@ -191,7 +191,7 @@ test('statewide roles see nothing before transmission and only results after; co
           return l;
         })
         .then(() => svc.get(pol, done.summary.id)),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   const t = await svc.draftTransmittal(dir, 2026);
   await svc.approveTransmittal(dir, t.id);
@@ -200,7 +200,7 @@ test('statewide roles see nothing before transmission and only results after; co
   assert.ok(c.cases <= 1 && c.scope === 'office');
   await assert.rejects(
     () => svc.get(county, done.summary.id),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 });
 
@@ -223,7 +223,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
         w.seeded.caseIds[0],
         w.seeded.ids['reviewer1@demo.example'],
       ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   const admin = await w.P('admin@demo.example');
   assert.equal((await svc.list(admin)).length, 0);
@@ -245,7 +245,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
         true,
         'machine accepted itself',
       ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     () =>
@@ -254,7 +254,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
         ['system_admin', 'qc_supervisor'],
         w.seeded.ids['admin@demo.example'],
       ),
-    (e: any) => e.code === 'role_conflict',
+    (e: {code?: string}) => e.code === 'role_conflict',
   );
 });
 
@@ -317,7 +317,7 @@ test('case patch rejects wrong types instead of storing them', async () => {
   g = await svc.get(rev1, c.id);
   await assert.rejects(
     () => svc.update(rev1, c.id, {tasks: 'nope'} as any, g.summary.version),
-    (e: any) => e.code === 'bad_value',
+    (e: {code?: string}) => e.code === 'bad_value',
   );
   await assert.rejects(
     () =>
@@ -327,7 +327,7 @@ test('case patch rejects wrong types instead of storing them', async () => {
         {sq: {...g.data.sq, earned: -5}} as any,
         g.summary.version,
       ),
-    (e: any) => e.code === 'bad_value',
+    (e: {code?: string}) => e.code === 'bad_value',
   );
 });
 
@@ -354,7 +354,7 @@ test('a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   await svc.approveTransmittal(dir, t.id);
   await assert.rejects(
     () => svc.approveTransmittal(dir, t.id),
-    (e: any) => e.code === 'wrong_state',
+    (e: {code?: string}) => e.code === 'wrong_state',
     'approval happens once',
   );
 });
@@ -371,7 +371,7 @@ test('the required review tasks cannot be added, removed or relabelled', async (
   await assert.rejects(
     () =>
       svc.update(rev1, c.id, {tasks: tasks.slice(1)} as any, g.summary.version),
-    (e: any) => e.code === 'bad_value',
+    (e: {code?: string}) => e.code === 'bad_value',
     'removing a task',
   );
   await assert.rejects(
@@ -382,7 +382,7 @@ test('the required review tasks cannot be added, removed or relabelled', async (
         {tasks: [...tasks, {...tasks[0], k: 'extra'}]} as any,
         g.summary.version,
       ),
-    (e: any) => e.code === 'bad_value',
+    (e: {code?: string}) => e.code === 'bad_value',
     'adding a task',
   );
   await assert.rejects(
@@ -393,7 +393,7 @@ test('the required review tasks cannot be added, removed or relabelled', async (
         {tasks: tasks.map((t, i) => (i ? t : {...t, req: false}))} as any,
         g.summary.version,
       ),
-    (e: any) => e.code === 'bad_value',
+    (e: {code?: string}) => e.code === 'bad_value',
     'making a task optional',
   );
 });
@@ -415,7 +415,7 @@ test('household size must be a whole number from 1 to 30', async () => {
           {sq: {...g.data.sq, hh}} as any,
           g.summary.version,
         ),
-      (e: any) => e.code === 'bad_value',
+      (e: {code?: string}) => e.code === 'bad_value',
       `hh ${hh}`,
     );
 });
@@ -463,7 +463,7 @@ test('clearance freezes the result; it cannot be changed, and a cleared case wit
   );
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
-    (e: any) => e.code === 'no_frozen_result',
+    (e: {code?: string}) => e.code === 'no_frozen_result',
   );
 });
 

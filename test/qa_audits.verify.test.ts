@@ -74,7 +74,7 @@ test("X-14.2: an audited review shows the auditor's score and escalation", async
   if (own)
     await assert.rejects(
       w.audits.assign(w.lead, own.id, {userId: w.r1.id}),
-      (e: any) => e.code === 'own_review',
+      (e: {code?: string}) => e.code === 'own_review',
       'nobody audits a review they did',
     );
   // The assigned peer records the result.
@@ -84,12 +84,12 @@ test("X-14.2: an audited review shows the auditor's score and escalation", async
       result: 'Income was not verified',
       escalate: true,
     }),
-    (e: any) => e.code === 'invalid',
+    (e: {code?: string}) => e.code === 'invalid',
     'an escalation needs a reason',
   );
   await assert.rejects(
     w.audits.record(w.r2, other.id, {score: 90, result: 'Looks fine'}),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
     'only the assigned auditor or a lead records',
   );
   await w.audits.record(w.r1, other.id, {
@@ -117,7 +117,7 @@ test("X-14.2: an audited review shows the auditor's score and escalation", async
   }
   await assert.rejects(
     w.audits.record(w.lead, other.id, {score: 90, result: 'Changed my mind'}),
-    (e: any) => e.code === 'already_done',
+    (e: {code?: string}) => e.code === 'already_done',
     'a recorded result is not overwritten',
   );
   const trail = await rows(

@@ -35,8 +35,9 @@ test('sections are read from @see text', () => {
 
 test('links go only to a section with exactly one page; the rest are reported', async () => {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','adm','human','active')",
     [agency],
@@ -100,12 +101,12 @@ test('links go only to a section with exactly one page; the rest are reported', 
   ]);
   assert.equal(again.linked, 1);
   const n = (
-    await e.db.query<any>('SELECT count(*)::int AS n FROM manual_links')
+    await e.db.query<{n: number}>('SELECT count(*)::int AS n FROM manual_links')
   ).rows[0].n;
   assert.equal(n, 2, 'a repeat does not add a second link');
   await assert.rejects(
     () => svc.importLinks({...admin, roles: ['reviewer']}, []),
-    (x: any) => x.code === 'forbidden',
+    (x: {code?: string}) => x.code === 'forbidden',
   );
 });
 
@@ -129,8 +130,11 @@ test('a memo-changed rule gives the old value for old months and the new value f
 
 test('a frozen case result cannot be changed or removed after the rules change', async () => {
   const e = await apiEnv();
-  const c = (await e.db.query<any>('SELECT id, agency_id FROM cases LIMIT 1'))
-    .rows[0];
+  const c = (
+    await e.db.query<{id: string; agency_id: string}>(
+      'SELECT id, agency_id FROM cases LIMIT 1',
+    )
+  ).rows[0];
   await e.db.query(
     "INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1, 9, $2, 1, 50000, 0, false, $3, '[]', $3, 'test')",
     [c.id, c.agency_id, 'a'.repeat(64)],
@@ -153,7 +157,7 @@ test('a frozen case result cannot be changed or removed after the rules change',
   assert.equal(
     Number(
       (
-        await e.db.query<any>(
+        await e.db.query<{allotment_cents: unknown}>(
           'SELECT allotment_cents FROM case_results WHERE case_id=$1 AND round=9',
           [c.id],
         )

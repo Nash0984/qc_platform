@@ -49,10 +49,36 @@ const MONTH = '2026-09';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const t = (
-    await e.db.query<any>(
+    await e.db.query<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: string;
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: unknown;
+      due_date: unknown;
+      data: string;
+      item8: number | null;
+      error_amount: number | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: string;
+    }>(
       'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
     )
   ).rows[0];
@@ -119,7 +145,7 @@ test('production health counts reviewed flagged cases only, and nothing reviewed
   ).filter(x => x.arm !== 'comparison');
   assert.ok(flagged.length >= 4);
   const items = (
-    await e.db.query<any>(
+    await e.db.query<{prediction_id: string}>(
       "SELECT prediction_id FROM second_look_worklist WHERE run_id=$1 AND arm='flagged' ORDER BY position",
       [run.id],
     )
@@ -148,7 +174,7 @@ test('the supervisor sees only their own reviewers; others are refused', async (
   ]);
   await assert.rejects(
     () => svc.myReviewers(rev),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
 });
 
@@ -156,8 +182,8 @@ test('case history is for screen readers who can read the case; the work-list re
   const e = await apiEnv();
   const dir = await e.signin('director@demo.example'),
     rev = await e.signin('reviewer1@demo.example');
-  const id = (await e.db.query<any>('SELECT id FROM cases LIMIT 1')).rows[0]
-    .id as string;
+  const id = (await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1'))
+    .rows[0].id as string;
   assert.equal(
     (await e.call(rev, 'GET', `/api/second-look/cases/${id}`)).status,
     403,
@@ -231,7 +257,7 @@ test('while a list is live its health is computed on the server and a supplied f
     health: {labelled: 999, rollingPrecision: 0.99},
   });
   const stored = (
-    await e.db.query<any>(
+    await e.db.query<{health: unknown}>(
       'SELECT health FROM second_look_evidence WHERE id=$1',
       [r.id],
     )

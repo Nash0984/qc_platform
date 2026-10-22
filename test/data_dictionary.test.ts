@@ -111,7 +111,7 @@ test('a sample list that breaks the dictionary is refused whole; a good one keep
   assert.equal(
     Number(
       (
-        await e.db.query<any>(
+        await e.db.query<{n: number}>(
           "SELECT count(*)::int AS n FROM sample_list WHERE review_no LIKE '9100%'",
         )
       ).rows[0].n,
@@ -126,7 +126,7 @@ test('a sample list that breaks the dictionary is refused whole; a good one keep
   });
   assert.equal(ok.status, 200);
   const row = (
-    await e.db.query<any>(
+    await e.db.query<{household_id: string | null; client_id: string | null}>(
       "SELECT household_id, client_id FROM sample_list WHERE review_no='910001'",
     )
   ).rows[0];

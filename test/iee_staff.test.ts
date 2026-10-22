@@ -121,7 +121,8 @@ test('a worker with no staff id gets a plain 409, not an empty list', async () =
   const p = await w.mk('nostaff@iee.example', ['iee_worker']);
   await assert.rejects(
     () => w.svc.staffFindings(p),
-    (e: any) => e.status === 409 && e.code === 'no_staff_ref',
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.status === 409 && e.code === 'no_staff_ref',
   );
 });
 
@@ -145,12 +146,12 @@ test('an administrator cannot hand out the eligibility staff roles', async () =>
         roles: ['iee_worker'],
         password: 'Correct-Horse-9!x',
       }),
-    (e: any) => e.code === 'iee_role_from_idp',
+    (e: {code?: string}) => e.code === 'iee_role_from_idp',
   );
   const id = w.seeded.ids['supervisor@demo.example'];
   await assert.rejects(
     () => w.auth.setRoles(id, ['iee_supervisor'], 'admin'),
-    (e: any) => e.code === 'iee_role_from_idp',
+    (e: {code?: string}) => e.code === 'iee_role_from_idp',
   );
 });
 

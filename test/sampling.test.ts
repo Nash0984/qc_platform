@@ -25,7 +25,7 @@ import {
 } from '../server/domain/sampling.js';
 import type {Principal} from '../server/policy/permissions.js';
 
-async function world(mut?: (c: any) => void) {
+async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
     mut?.(c);
@@ -332,11 +332,11 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
       w.adapter,
       await intakeFrom(w, {reviewNo: '900009', caseNumber: 'DE-900009'}),
     ),
-    (e: any) => e.code === 'not_on_sample_list',
+    (e: {code?: string}) => e.code === 'not_on_sample_list',
   );
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w, {caseNumber: 'WRONG'})),
-    (e: any) => e.code === 'not_on_sample_list',
+    (e: {code?: string}) => e.code === 'not_on_sample_list',
     'the case number must match too',
   );
   const id = await w.svc.intake(w.adapter, await intakeFrom(w));
@@ -351,7 +351,7 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
   );
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w)),
-    (e: any) => e.code === 'duplicate',
+    (e: {code?: string}) => e.code === 'duplicate',
   );
   // A month with no list loaded is unaffected unless the State requires one.
   assert.ok(
@@ -370,7 +370,7 @@ test('sample list: a State that requires one refuses cases for a month with none
   w.cfg.sampling = {requireSampleList: true};
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w)),
-    (e: any) => e.code === 'no_sample_list',
+    (e: {code?: string}) => e.code === 'no_sample_list',
   );
 });
 
@@ -482,6 +482,7 @@ test('published rates: Delaware FY2025 and the national rate come from the store
 });
 
 import {readFileSync} from 'node:fs';
+import type {AgencyConfig} from '../server/config.js';
 function require_(rel: string): string {
   return readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 }

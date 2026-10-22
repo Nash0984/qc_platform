@@ -11,9 +11,17 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {apiEnv} from './support.js';
+import {apiEnv, type Jar} from './support.js';
+import type {AgencyConfig} from '../server/config.js';
 
-const withGrades = (c: any) => {
+type Person = {id: string; email: string; display_name: string};
+type Load = {
+  name: string;
+  grade: string | null;
+  open: number;
+  byStage: Record<string, number>;
+};
+const withGrades = (c: AgencyConfig) => {
   c.grades = ['PCS I', 'PCS II'];
   c.workflow.returnedReopensAt = 'determination';
 };
@@ -23,9 +31,10 @@ test('grades: set by the supervisor for their own unit only; shown in the assign
   const sup = await e.signin('supervisor@demo.example');
   const admin = await e.signin('admin@demo.example');
   const rev = await e.signin('reviewer1@demo.example');
-  const users = (await e.call(admin, 'GET', '/api/admin/users')).json as any[];
-  const id = (m: string) => users.find(u => u.email === m).id;
-  const put = (jar: any, uid: string, grade: string | null) =>
+  const users = (await e.call(admin, 'GET', '/api/admin/users'))
+    .json as Person[];
+  const id = (m: string) => users.find(u => u.email === m)!.id;
+  const put = (jar: Jar, uid: string, grade: string | null) =>
     e.call(jar, 'PUT', `/api/users/${uid}/grade`, {grade});
   assert.equal(
     (await put(sup, id('reviewer1@demo.example'), 'PCS I')).status,
@@ -41,16 +50,16 @@ test('grades: set by the supervisor for their own unit only; shown in the assign
     400,
     "only the state's grades",
   );
-  const w = (await e.call(sup, 'GET', '/api/workload')).json as any[];
+  const w = (await e.call(sup, 'GET', '/api/workload')).json as Load[];
   const r1 = w.find(
     r =>
       r.name ===
-      users.find(u => u.email === 'reviewer1@demo.example').display_name,
-  );
+      users.find(u => u.email === 'reviewer1@demo.example')!.display_name,
+  )!;
   assert.equal(r1.grade, 'PCS I');
   assert.ok(r1.open > 0);
   const caseCount = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       'SELECT count(*)::int n FROM cases WHERE reviewer_id=$1 AND transmitted_at IS NULL',
       [id('reviewer1@demo.example')],
     )
@@ -61,19 +70,22 @@ test('grades: set by the supervisor for their own unit only; shown in the assign
     r1.open,
   );
   const only = (await e.call(sup, 'GET', '/api/workload?grade=PCS%20I'))
-    .json as any[];
+    .json as Load[];
   assert.ok(only.length >= 1 && only.every(r => r.grade === 'PCS I'));
   assert.equal((await e.call(rev, 'GET', '/api/workload')).status, 403);
 });
 
 test('stages come from configuration: a state with different stage names gets them in the workload view and on cases', async () => {
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.workflow.stages = c.workflow.stages.map((s: string) => `DE ${s}`);
     for (const k of Object.keys(c.workflow.stageKinds))
-      c.workflow.stageKinds[k] = `DE ${c.workflow.stageKinds[k]}`;
+      (c.workflow.stageKinds as Record<string, string>)[k] =
+        `DE ${(c.workflow.stageKinds as Record<string, string>)[k]}`;
   });
   const sup = await e.signin('supervisor@demo.example');
-  const w = (await e.call(sup, 'GET', '/api/workload')).json as any[];
+  const w = (await e.call(sup, 'GET', '/api/workload')).json as {
+    byStage: Record<string, number>;
+  }[];
   const names = new Set(w.flatMap(r => Object.keys(r.byStage)));
   assert.ok(
     names.size > 0 && [...names].every(n => n.startsWith('DE ')),
@@ -86,7 +98,9 @@ test('Regional Office outcomes: only for released cases; approved is kept; disag
   const dir = await e.signin('director@demo.example');
   const rev = await e.signin('reviewer1@demo.example');
   const ids = (
-    await e.db.query<any>('SELECT id FROM cases ORDER BY case_number LIMIT 3')
+    await e.db.query<{id: string}>(
+      'SELECT id FROM cases ORDER BY case_number LIMIT 3',
+    )
   ).rows.map(r => r.id);
   const body = (o: string) => ({
     outcome: o,
@@ -107,7 +121,7 @@ test('Regional Office outcomes: only for released cases; approved is kept; disag
     'not released yet',
   );
   const released = Number(
-    ((await e.db.query<any>('SELECT 1')).rows,
+    ((await e.db.query<Record<string, unknown>>('SELECT 1')).rows,
     e.cfg.workflow.stages.length - 1),
   );
   for (const id of ids)
@@ -159,7 +173,7 @@ test('Regional Office outcomes: only for released cases; approved is kept; disag
   assert.equal(ret.status, 200, JSON.stringify(ret.json));
   assert.equal(ret.json.reopenedTo, 'Determination');
   const row = (
-    await e.db.query<any>(
+    await e.db.query<{stage: number; transmitted_at: Date | null}>(
       'SELECT stage, transmitted_at FROM cases WHERE id=$1',
       [ids[2]],
     )
@@ -168,11 +182,11 @@ test('Regional Office outcomes: only for released cases; approved is kept; disag
   assert.equal(row.transmitted_at, null);
   const list = (
     await e.call(dir, 'GET', `/api/cases/${ids[2]}/regional-outcomes`)
-  ).json as any[];
+  ).json;
   assert.equal(list.length, 1);
   assert.equal(list[0].outcome, 'returned');
   const ev = (
-    await e.db.query<any>(
+    await e.db.query<{how: string}>(
       "SELECT how FROM case_events WHERE case_id=$1 AND kind='stage' ORDER BY at DESC LIMIT 1",
       [ids[2]],
     )

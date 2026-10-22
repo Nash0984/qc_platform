@@ -181,7 +181,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
     assert.deepEqual(sent, [], 'the review cycle called no outside host');
     await assert.rejects(
       globalThis.fetch('https://vendor.example/collect'),
-      (err: any) => err.code === 'OUTBOUND_HOST_BLOCKED',
+      (err: {code?: string}) => err.code === 'OUTBOUND_HOST_BLOCKED',
     );
     await globalThis.fetch(`https://${listed}/v1/messages`);
     assert.deepEqual(sent, [`https://${listed}/v1/messages`]);
