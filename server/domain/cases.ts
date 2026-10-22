@@ -29,6 +29,7 @@ import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels} from './lines.js';
 import {disposalDeadline, diffDays} from './deadlines.js';
+import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C} from './codes.js';
 import {workerFlags} from './case_flags.js';
@@ -1770,11 +1771,7 @@ export class CaseService {
     const taken = new Set<string>(
       open.flatMap(t => JSON.parse(t.case_ids) as string[]),
     );
-    // The federal fiscal year runs October to September: a sample month of 2026-10 belongs to FY2027.
-    const fyOf = (sm: string) => {
-      const [y, m] = sm.split('-').map(Number);
-      return m >= 10 ? y + 1 : y;
-    };
+    const fyOf = fiscalYearOf;
     const all = await q<any>(
       this.db,
       "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type='Active' ORDER BY review_no",
@@ -2155,10 +2152,7 @@ export class CaseService {
     const byOffice: Record<string, ReturnType<typeof blank>> = {};
     /** Cumulative by federal fiscal year (October to September), the period the payment error rate is reported over. */
     const byFiscalYear: Record<string, ReturnType<typeof blank>> = {};
-    const fyKey = (sm: string) => {
-      const [y, m] = sm.split('-').map(Number);
-      return String(m >= 10 ? y + 1 : y);
-    };
+    const fyKey = (sm: string) => String(fiscalYearOf(sm));
     const byMonth: Record<string, ReturnType<typeof blank>> = {};
     /** Sample month and office together, keyed `YYYY-MM|office`: the rows of the State review results report (X-15.1). */
     const byMonthOffice: Record<string, ReturnType<typeof blank>> = {};
