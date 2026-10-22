@@ -121,7 +121,7 @@ export function manifestProblems(
 }
 
 /**
- * Problems tying tier 0 and 1 rules to the stored copies: every governing source must be one of the stored documents (same digest and address),
+ * Problems tying tier 0 and 1 rules to the stored copies: every governing source must be one of the stored documents (same digest, name and address),
  * and the rule's quoted passage must be found in at least one of them.
  */
 export function ruleSourceProblems(
@@ -153,6 +153,10 @@ export function ruleSourceProblems(
         );
         continue;
       }
+      if (d.id !== g.identity)
+        out.push(
+          `${r.id}: governing source "${g.identity}" has the digest of stored document "${d.id}"; use that name`,
+        );
       if (d.url !== g.url)
         out.push(
           `${r.id}: governing source "${g.identity}" address differs from the stored document's`,
