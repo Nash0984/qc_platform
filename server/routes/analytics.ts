@@ -8,7 +8,8 @@
  * Data handled: Counts and rates; the coaching view shows workload and rework per reviewer and never error counts per reviewer (QC Policy Memo 16-02).
  * Access: analytics scope is checked in the policy; the coaching view needs coaching:read:unit, and the statewide view needs coaching:read:state.
  */
-import {todayYmd, type Hub} from './hub.js';
+import {type Hub} from './hub.js';
+import {todayYmd} from '../domain/deadlines.js';
 import {z} from 'zod';
 import {roleSql} from '../config.js';
 import {q} from '../db/client.js';
@@ -157,7 +158,9 @@ export function registerAnalyticsRoutes(h: Hub): void {
       b.per,
       b.benefitCosts,
       qc.costShareTiers(
-        b.fiscalYear ? `${b.fiscalYear - 1}-10-01` : todayYmd(),
+        b.fiscalYear
+          ? `${b.fiscalYear - 1}-10-01`
+          : todayYmd(d.cfg.accountManagement.workHours.timeZone),
       ),
     );
   });

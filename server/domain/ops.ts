@@ -17,7 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {diffDays, toYmd} from './deadlines.js';
+import {diffDays, todayYmd} from './deadlines.js';
 
 export const TARGETS = [
   'availability_pct',
@@ -134,6 +134,10 @@ export class OpsService {
     private audit: Audit,
   ) {
     this.policy = new Policy(cfg);
+  }
+  /** Today's date in the agency's time zone (accountManagement.workHours.timeZone). */
+  private today(): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone);
   }
   private async deny(
     p: Principal,
@@ -322,7 +326,7 @@ export class OpsService {
         'List the open problems by severity, with the date the oldest was found',
         400,
       );
-    if (b.performedOn > toYmd(new Date()))
+    if (b.performedOn > this.today())
       throw new DomainError('future', 'The date cannot be in the future', 400);
     const id = randomUUID();
     await this.db.query(
@@ -559,7 +563,7 @@ export class OpsService {
   async status(p: Principal) {
     await this.need(p, 'ops:read', 'ops.status');
     const T = await this.targets(p);
-    const today = toYmd(new Date());
+    const today = this.today();
     const latest = async (kinds: string[]) =>
       one<{
         kind:

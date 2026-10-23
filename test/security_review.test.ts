@@ -13,7 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {bootWorld} from './support.js';
+import {bootWorld, agencyDay} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {
   loadControls,
@@ -114,7 +114,7 @@ test('S-19: evidence recorded through the ops service appears in the package and
   const who = await w.P('securitymgr@demo.example');
   await w.ops.recordEvidence(await w.P('admin@demo.example'), {
     kind: 'tls_scan',
-    performedOn: new Date().toISOString().slice(0, 10),
+    performedOn: agencyDay(),
     performedBy: 'Test Scanner',
     result: 'pass',
     reportRef: 'report-001',
@@ -134,7 +134,7 @@ test('S-19: a failed scan shows as a gap, and the markdown document carries area
   const who = await w.P('securitymgr@demo.example');
   await w.ops.recordEvidence(await w.P('admin@demo.example'), {
     kind: 'encryption_check',
-    performedOn: new Date().toISOString().slice(0, 10),
+    performedOn: agencyDay(),
     performedBy: 'Test Scanner',
     result: 'fail',
     reportRef: 'report-002',

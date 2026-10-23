@@ -28,7 +28,7 @@ import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels} from './lines.js';
-import {disposalDeadline, diffDays} from './deadlines.js';
+import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C} from './codes.js';
@@ -411,7 +411,7 @@ export class CaseService {
       `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 ORDER BY c.due_date`,
       [this.cfg.agencyId],
     );
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayYmd(this.cfg.accountManagement.workHours.timeZone);
     const out = rows
       .filter(r => this.policy.canReadCase(p, this.ref(r), REVIEW).allow)
       .map(r => ({
@@ -932,7 +932,7 @@ export class CaseService {
       flags: workerFlags(
         s.data.face,
         this.cfg.caseFlags?.dormantEbtDays,
-        new Date().toISOString().slice(0, 10),
+        todayYmd(this.cfg.accountManagement.workHours.timeZone),
       ),
       data: s.data,
       variance: V,
@@ -1115,7 +1115,7 @@ export class CaseService {
     );
     await this.save(id, s.data, {
       reviewer_id: reviewerId,
-      assigned_date: new Date().toISOString().slice(0, 10),
+      assigned_date: todayYmd(this.cfg.accountManagement.workHours.timeZone),
     });
     await this.event(
       p,
@@ -1877,8 +1877,18 @@ export class CaseService {
         reviewer: s.reviewer_id ?? '',
         supervisor: s.cleared_by ?? '',
         assignedDate: s.assigned_date ?? '',
-        completedDate: s.cleared_at ? ymd(s.cleared_at) : '',
-        clearedDate: s.cleared_at ? ymd(s.cleared_at) : '',
+        completedDate: s.cleared_at
+          ? todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              new Date(s.cleared_at),
+            )
+          : '',
+        clearedDate: s.cleared_at
+          ? todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              new Date(s.cleared_at),
+            )
+          : '',
         disposition: '1',
         item8: Number(F.item8) as ExportCase['item8'],
         allotment: wholeDollars(Number(F.allotment_cents)),

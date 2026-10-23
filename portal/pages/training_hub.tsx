@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD} from '@/lib/api';
+import {api, has, fmtD, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
@@ -99,7 +99,7 @@ type Trend = {
   uncovered: (string | number)[];
 };
 
-const today = () => new Date().toISOString().slice(0, 7);
+const today = () => todayYmd().slice(0, 7);
 const err = (e: unknown) => toast.error((e as Error).message);
 
 /** Training: take lessons, see what is assigned to you, and (for supervisors) assign training and see which errors need it. */

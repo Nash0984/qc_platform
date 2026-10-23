@@ -73,7 +73,19 @@ test('a sampled case is left off the daily flag list', async () => {
 test("a State's window leaves out only recently sampled cases, and the window is at least 12 months", async () => {
   const {sampledCaseKeys, firstMonth} =
     await import('../server/domain/sample_wall.js');
-  assert.equal(firstMonth(new Date('2026-10-16T00:00:00Z'), 12), '2025-11');
+  assert.equal(
+    firstMonth(new Date('2026-10-16T00:00:00Z'), 12, 'UTC'),
+    '2025-11',
+  );
+  // 9 pm in New York on 31 Oct: the agency is still in October, so the 12-month window starts in November 2025, not December.
+  assert.equal(
+    firstMonth(new Date('2026-11-01T01:00:00Z'), 12, 'America/New_York'),
+    '2025-11',
+  );
+  assert.equal(
+    firstMonth(new Date('2026-11-01T01:00:00Z'), 12, 'UTC'),
+    '2025-12',
+  );
   const e = await bootWorld();
   const agency = e.cfg.agencyId;
   await e.db.query(
@@ -88,12 +100,18 @@ test("a State's window leaves out only recently sampled cases, and the window is
       "INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,$2,'Active',$3,$4,'u1')",
       [agency, m, r, n],
     );
-  const all = await sampledCaseKeys(e.db, agency, KEY);
+  const all = await sampledCaseKeys(
+    e.db,
+    agency,
+    KEY,
+    e.cfg.accountManagement.workHours.timeZone,
+  );
   assert.equal(all.size, 2);
   const recent = await sampledCaseKeys(
     e.db,
     agency,
     KEY,
+    e.cfg.accountManagement.workHours.timeZone,
     12,
     new Date('2026-10-16T00:00:00Z'),
   );
