@@ -53,6 +53,8 @@ type PublicConfig = {
   providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
+  /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
+  agencyTimeZone: string;
 };
 /** What /api/reference sends: the code lists and counts every screen shares. */
 export type Reference = {
@@ -256,22 +258,26 @@ export const money = (cents: number) =>
   (cents < 0 ? '-' : '') +
   '$' +
   Math.round(Math.abs(cents || 0) / 100).toLocaleString('en-US');
-/** A moment's date as YYYY-MM-DD on this computer's calendar, so an evening never reads as tomorrow (toISOString gives the UTC date). */
+/** The agency's time zone once the public settings have loaded; before then, this computer's own zone. */
+export const agencyZone = (): string | undefined => S.pub?.agencyTimeZone;
+/** A moment's date as YYYY-MM-DD in the agency's time zone, the same date the server uses, wherever the viewer sits. */
 export const todayYmd = (now: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
+    timeZone: agencyZone(),
   }).format(now);
 /** Whole cents as dollars and cents for display, such as $1,234.56. */
 export const usd = (cents: number) =>
   (cents / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+/** A date for display, such as "Oct 23, 2026". A plain YYYY-MM-DD date is shown as written; a moment in time is shown on the agency's calendar. */
 export const fmtD = (d: string) =>
   new Date(d).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(d) ? 'UTC' : agencyZone(),
   });
 /** "2026-05" becomes "May 2026". */
 export const fmtM = (m: string) =>
@@ -282,7 +288,7 @@ export const fmtM = (m: string) =>
         timeZone: 'UTC',
       })
     : m;
-/** Days from the person's own calendar date to `iso`. The UTC date runs a day ahead after 8 pm Eastern, so today is read in the browser's time zone. */
+/** Days from today on the agency's calendar to `iso`. */
 export const daysLeft = (iso: string) =>
   Math.round(
     (+new Date(iso + 'T00:00:00Z') - +new Date(todayYmd() + 'T00:00:00Z')) /
