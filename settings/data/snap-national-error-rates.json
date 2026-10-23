@@ -24,7 +24,8 @@
    "overpaymentPct": 9.26,
    "underpaymentPct": 1.67,
    "tier": 1,
-   "citation": "FNS SNAP Payment Error Rates FY2024 (dated June 30, 2025), United States row and footnote 1; FNA press release FNS-0003.25"
+   "citation": "FNS SNAP Payment Error Rates FY2024 (dated June 30, 2025), United States row and footnote 1; FNA press release FNS-0003.25",
+   "storedSource": "fns-snap-per-fy24"
   },
   {
    "fiscalYear": "FY2025",
@@ -33,7 +34,8 @@
    "underpaymentPct": 1.33,
    "tier": 1,
    "citation": "FNA SNAP Payment Error Rates FY2025 (dated June 24, 2026), United States row and footnote 1; USDA press release 0082.26",
-   "note": "About $10.1B improper payments (press release). Over plus under is 10.61; the table gives 10.62 because of rounding (footnote 2)."
+   "note": "About $10.1B improper payments (press release). Over plus under is 10.61; the table gives 10.62 because of rounding (footnote 2).",
+   "storedSource": "fns-snap-per-fy25"
   },
   {
    "fiscalYear": "FY2020",
