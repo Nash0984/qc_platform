@@ -10,7 +10,7 @@
  * Access: any signed-in person, for their own notices; the server only returns and only marks the person's own.
  */
 import {useState} from 'react';
-import {api, S} from '@/lib/api';
+import {api, S, fmtD} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 
 type Notice = {id: string; kind: string; message: string; createdAt: string};
@@ -33,7 +33,7 @@ export function AccountNotices() {
             <p className="usa-alert__text">
               {n.message}{' '}
               <span className="text-muted-foreground">
-                ({new Date(n.createdAt).toLocaleDateString()})
+                ({fmtD(n.createdAt)})
               </span>
             </p>
             <Button variant="outline" size="sm" onClick={() => done(n.id)}>
