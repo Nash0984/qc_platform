@@ -45,7 +45,6 @@ async function world() {
     "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=$2 WHERE id=$1",
     [mine[0], S.indexOf(k.supervisory_review)],
   );
-  await db.query('DELETE FROM case_events WHERE false').catch(() => {});
   const ev = (
     c: string,
     from: string | null,
