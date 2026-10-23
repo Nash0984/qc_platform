@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has} from '@/lib/api';
+import {api, has, agencyZone} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -62,6 +62,7 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: agencyZone(),
   });
 
 type Notice = {

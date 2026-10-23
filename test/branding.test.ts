@@ -89,6 +89,8 @@ test('the public config carries the brand without the email sender', async () =>
   assert.equal(pub.brand.legalFooter, 'Example footer');
   assert.equal(pub.brand.webAddress, 'https://state.example.gov');
   assert.equal('emailSender' in pub.brand, false);
+  // Screens count dates in the agency's time zone, so the public settings carry it.
+  assert.equal(pub.agencyTimeZone, e.cfg.accountManagement.workHours.timeZone);
 });
 
 test('help, accessibility and privacy settings are checked and reach the public config', async () => {
