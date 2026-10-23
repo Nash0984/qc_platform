@@ -46,7 +46,8 @@ step "build-web" 300 npm run --silent build
 # Limit for the test step, about 25 percent above the measured full run: 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s), 992 s on the embedded database (1240 s).
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
-step "tests" "$tests_secs" npm test --silent
+# The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP.
+NODE_OPTIONS="${NODE_OPTIONS:-} --test-reporter=tap" step "tests" "$tests_secs" npm test --silent
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
 echo
