@@ -18,14 +18,18 @@ step() { # name, seconds, command...
   if timeout "$secs" "$@" >"$OUT/$name.log" 2>&1; then
     echo "ok    $name ($((SECONDS - t0))s)"
   else
-    echo "FAIL  $name (exit $?, $((SECONDS - t0))s)"
-    # A failed test prints "not ok" in TAP; show each one with its error, since the last lines only hold the totals.
-    if grep -q '^ *not ok' "$OUT/$name.log"; then
-      grep -A 30 '^ *not ok' "$OUT/$name.log" | head -n 200
-    else
-      echo "-- last lines:"
-      tail -n 25 "$OUT/$name.log"
+    local code=$?
+    echo "FAIL  $name (exit $code, $((SECONDS - t0))s)"
+    [ "$code" -eq 124 ] && echo "-- stopped at the $secs s time limit while the step was still running; the last lines below show how far it got"
+    # Each failed test prints "not ok" in TAP, then its error in a block that ends with "...". TODO and SKIP lines are not failures.
+    local failed
+    failed=$(grep -E '^ *not ok' "$OUT/$name.log" | grep -cvE '# (TODO|SKIP)')
+    if [ "$failed" -gt 0 ]; then
+      echo "-- $failed failed (tests and the suites that hold them):"
+      awk '/^ *not ok/ && !/# (TODO|SKIP)/ { show = 1 } show { print } show && /^ *\.\.\.$/ { show = 0 }' "$OUT/$name.log"
     fi
+    echo "-- last lines:"
+    tail -n 25 "$OUT/$name.log"
     exit 1
   fi
 }
