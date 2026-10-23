@@ -139,7 +139,7 @@ test('hearings: an agency that saves more days gets its own number on the next d
   );
 });
 
-test('hearings: the benefit-cut guard answers only people who may see hearings (SEC-015)', async () => {
+test('hearings: the benefit-cut guard answers only people who may see hearings (7 CFR 273.15(k)(2))', async () => {
   const env = await apiEnv();
   const sup = await env.signin('supervisor@demo.example');
   const rev = await env.signin('reviewer1@demo.example');

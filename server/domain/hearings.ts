@@ -270,7 +270,7 @@ export class HearingService {
     await this.log(p, 'hearing.optout', id, {});
   }
 
-  /** Used before any benefit cut: true while aid paid pending holds the benefit at the earlier amount. Needs the same permission as the hearing list (SEC-015). */
+  /** Used before any benefit cut: true while aid paid pending holds the benefit at the earlier amount. Staff only, with the hearing list permission (7 CFR 273.15(k)(2)). An eligibility-system key gets access when such a connection exists. */
   async reductionBlocked(
     p: Principal,
     caseId: string,
