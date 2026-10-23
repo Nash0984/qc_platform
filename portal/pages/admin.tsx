@@ -10,7 +10,7 @@
  * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade). Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import {useMemo, useState} from 'react';
-import {S, api, has, passkeyRegister, roleName} from '@/lib/api';
+import {S, api, has, passkeyRegister, roleName, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   PageHead,
@@ -560,8 +560,8 @@ export function Audit() {
             (f.result === 'problem'
               ? r.outcome !== 'success'
               : r.outcome === 'success')) &&
-          (!f.from || String(r.ts).slice(0, 10) >= f.from) &&
-          (!f.to || String(r.ts).slice(0, 10) <= f.to),
+          (!f.from || todayYmd(new Date(r.ts)) >= f.from) &&
+          (!f.to || todayYmd(new Date(r.ts)) <= f.to),
       ),
     [rows, f],
   );
