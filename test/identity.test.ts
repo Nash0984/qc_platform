@@ -66,9 +66,12 @@ test('person numbers: the same name, birth date and SSN last four share one numb
   assert.match(a.personNo, /^P\d{7}$/);
   assert.equal(parsePersonNo(formatPersonNo(42)), 42);
   const raw = JSON.stringify(await q(w.db, 'SELECT * FROM household_members'));
+  // Hashes and ciphertext are hex or base64, so a short value such as 1234 can turn up inside one by chance.
+  // A value stored in the clear stands on its own, with no hex or base64 character on either side.
   for (const secret of ['Ada', 'Lovelace', '1980-12-10', '1234'])
-    assert.ok(
-      !raw.includes(secret),
+    assert.doesNotMatch(
+      raw,
+      new RegExp(`(^|[^A-Za-z0-9+/=_-])${secret}($|[^A-Za-z0-9+/=_-])`, 'i'),
       `${secret} must not be stored in the clear`,
     );
   const sup = await w.P('supervisor@demo.example');
