@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, hasAny, roleName} from '@/lib/api';
+import {api, has, hasAny, roleName, fmtD} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -41,13 +41,6 @@ import {
 } from '@/components/ui/dialog';
 import {AreaField} from '@/components/app/form';
 
-/** Dates of events, in the reader's own time zone (fmtD is for calendar dates and reads them as UTC). */
-const fmtD = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
 const scopeName = (s: string) =>
   s === 'privileged'
     ? 'Privileged accounts (every 3 months)'
