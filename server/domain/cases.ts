@@ -28,7 +28,7 @@ import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels} from './lines.js';
-import {disposalDeadline, diffDays} from './deadlines.js';
+import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C} from './codes.js';
@@ -41,7 +41,6 @@ import {
 
 import {DomainError} from './errors.js';
 import {kindAt, stageMarks, type StageMarks} from './stages.js';
-import {todayYmd} from './deadlines.js';
 export {DomainError};
 
 export interface CaseData {
@@ -1878,8 +1877,18 @@ export class CaseService {
         reviewer: s.reviewer_id ?? '',
         supervisor: s.cleared_by ?? '',
         assignedDate: s.assigned_date ?? '',
-        completedDate: s.cleared_at ? ymd(s.cleared_at) : '',
-        clearedDate: s.cleared_at ? ymd(s.cleared_at) : '',
+        completedDate: s.cleared_at
+          ? todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              new Date(s.cleared_at),
+            )
+          : '',
+        clearedDate: s.cleared_at
+          ? todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              new Date(s.cleared_at),
+            )
+          : '',
         disposition: '1',
         item8: Number(F.item8) as ExportCase['item8'],
         allotment: wholeDollars(Number(F.allotment_cents)),

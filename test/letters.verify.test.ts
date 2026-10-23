@@ -9,16 +9,20 @@
  * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
  * Access: enforced by the application under test; the tests run as supervisor, policy staff and reviewer roles.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {LetterService} from '../server/domain/letters.js';
+import {closePdfBrowser} from '../server/domain/letters_pdf.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
 import type {AgencyConfig} from '../server/config.js';
+
+// The batch makes PDFs in a shared Chromium; close it so the test process can exit.
+after(closePdfBrowser);
 
 async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {

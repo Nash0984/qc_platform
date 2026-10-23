@@ -268,7 +268,10 @@ export class DisputeService {
     const disposed = b.disposedOn
       ? date(b.disposedOn, 'Disposition date')
       : c.cleared_at
-        ? ymd(c.cleared_at)
+        ? todayYmd(
+            this.cfg.accountManagement.workHours.timeZone,
+            new Date(c.cleared_at),
+          )
         : '';
     if (!disposed)
       throw new DomainError(

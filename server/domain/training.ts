@@ -754,9 +754,9 @@ export class TrainingService {
       return this.deny(p, 'training.mine', 'sign in as a person');
     return q(
       this.db,
-      `SELECT m.id, m.code, m.title, a.due, a.reason, (a.due IS NOT NULL AND a.due < current_date) AS overdue FROM training_assignments a JOIN training_modules m ON m.id=a.module_id
+      `SELECT m.id, m.code, m.title, a.due, a.reason, (a.due IS NOT NULL AND a.due < $2::date) AS overdue FROM training_assignments a JOIN training_modules m ON m.id=a.module_id
       WHERE a.user_id=$1 AND m.status='published' AND NOT EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=a.module_id AND c.user_id=a.user_id AND c.status='passed') ORDER BY a.due NULLS LAST`,
-      [p.id],
+      [p.id, this.today()],
     );
   }
   /** Who in my unit has passed what. */
