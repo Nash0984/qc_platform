@@ -7,14 +7,17 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 ## Run it
 
 ```
-npm install
-(cd web && pnpm install)
-npx playwright-core install chromium   # once per server: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
+npm ci
+pnpm --dir portal install --frozen-lockfile   # the web app's own packages
+npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
+pipx install ruff shellcheck-py shfmt-py reuse   # the lint tools the pre-commit checks and npm run verify need
+npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
-npm test                         # every test in test/
+npm run verify                   # every check and every test, as the pre-commit hook and a release need
+npm test                         # every test in test/; set TEST_DATABASE_URL to a throwaway Postgres to also run test/pg.contract.test.ts (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck
 ```
 
