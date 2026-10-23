@@ -24,7 +24,7 @@ jobs:
   verify:
     name: verify (Node ${{ matrix.label }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +65,7 @@ jobs:
       - name: Install lint tools
         run: pipx install ruff && pipx install shellcheck-py && pipx install shfmt-py && pipx install reuse
       - name: Install the PDF browser and fonts
+        timeout-minutes: 5
         run: |
           npx playwright-core install --with-deps chromium
           sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
