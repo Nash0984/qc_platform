@@ -20,7 +20,7 @@ import {DomainError} from './errors.js';
 import {stageMarks} from './stages.js';
 import {ELNAME} from './codes.js';
 import type {AlertService} from './alerts.js';
-import {toYmd} from './deadlines.js';
+import {toYmd, todayYmd} from './deadlines.js';
 
 const arr = <T extends z.ZodTypeAny>(t: T) => z.array(t).max(100).default([]);
 const Question = z
@@ -107,6 +107,10 @@ export class TrainingService {
     private alerts?: AlertService,
   ) {
     this.policy = new Policy(cfg);
+  }
+  /** Today's date in the agency's time zone (accountManagement.workHours.timeZone). */
+  private today(): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone);
   }
 
   private async deny(
@@ -750,9 +754,9 @@ export class TrainingService {
       return this.deny(p, 'training.mine', 'sign in as a person');
     return q(
       this.db,
-      `SELECT m.id, m.code, m.title, a.due, a.reason, (a.due IS NOT NULL AND a.due < current_date) AS overdue FROM training_assignments a JOIN training_modules m ON m.id=a.module_id
+      `SELECT m.id, m.code, m.title, a.due, a.reason, (a.due IS NOT NULL AND a.due < $2::date) AS overdue FROM training_assignments a JOIN training_modules m ON m.id=a.module_id
       WHERE a.user_id=$1 AND m.status='published' AND NOT EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=a.module_id AND c.user_id=a.user_id AND c.status='passed') ORDER BY a.due NULLS LAST`,
-      [p.id],
+      [p.id, this.today()],
     );
   }
   /** Who in my unit has passed what. */
@@ -883,7 +887,7 @@ export class TrainingService {
       "SELECT expires_on FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current' ORDER BY issued_on DESC, serial DESC LIMIT 1",
       [moduleId, userId],
     );
-    return !!c && toYmd(new Date(c.expires_on)) < toYmd(new Date());
+    return !!c && toYmd(new Date(c.expires_on)) < this.today();
   }
   /** Issues a certificate when the module has a validity period and the person has no certificate that is still good. An older one is marked superseded and its reminder is closed. */
   private async ensureCertificate(
@@ -892,7 +896,7 @@ export class TrainingService {
     score: number | null,
   ): Promise<void> {
     if (m.valid_months === null || m.valid_months === undefined) return;
-    const today = toYmd(new Date());
+    const today = this.today();
     const live = await one<{'1': number}>(
       this.db,
       "SELECT 1 FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current' AND expires_on >= $3",
@@ -941,7 +945,7 @@ export class TrainingService {
   async myCertificates(p: Principal) {
     if (p.kind !== 'human')
       return this.deny(p, 'training.certificates', 'sign in as a person');
-    const today = toYmd(new Date());
+    const today = this.today();
     const rows = await q<{
       serial: string;
       moduleCode: string;
@@ -966,7 +970,7 @@ export class TrainingService {
    * Sends the refresher reminder, once per certificate, when today is within the module's reminder days of the expiry date (or past it).
    * Runs on a timer, and on request for a person who can manage training.
    */
-  async refresherSweep(today = toYmd(new Date())): Promise<{reminded: number}> {
+  async refresherSweep(today = this.today()): Promise<{reminded: number}> {
     const due = await q<{
       id: string;
       user_id: string;

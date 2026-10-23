@@ -17,7 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {addDays, diffDays, toYmd} from './deadlines.js';
+import {addDays, diffDays, todayYmd} from './deadlines.js';
 import type {NoticeClockService} from './notice_clocks.js';
 import type {LanguageAccessService} from './language_access.js';
 
@@ -46,6 +46,10 @@ export class HearingService {
     private lang: LanguageAccessService,
   ) {
     this.policy = new Policy(cfg);
+  }
+  /** Today's date in the agency's time zone (accountManagement.workHours.timeZone). */
+  private today(): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone);
   }
 
   private async deny(
@@ -170,7 +174,7 @@ export class HearingService {
     const b = z
       .object({
         anchorId: z.string().uuid(),
-        requestedOn: Ymd.default(toYmd(new Date())),
+        requestedOn: Ymd.default(this.today()),
       })
       .strict()
       .parse(input);
@@ -511,7 +515,7 @@ export class HearingService {
   async approveDecision(
     p: Principal,
     id: string,
-    decidedOn: unknown = toYmd(new Date()),
+    decidedOn: unknown = this.today(),
   ) {
     if (!this.can(p, 'hearing:decide'))
       return this.deny(
@@ -550,11 +554,7 @@ export class HearingService {
   }
 
   /** Record the day the State carried out the order after a reversal or remand. This stops the compliance alert. */
-  async recordCompliance(
-    p: Principal,
-    id: string,
-    on: unknown = toYmd(new Date()),
-  ) {
+  async recordCompliance(p: Principal, id: string, on: unknown = this.today()) {
     if (!this.can(p, 'hearing:decide'))
       return this.deny(
         p,
@@ -606,7 +606,7 @@ export class HearingService {
   async list(p: Principal) {
     if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
       return this.deny(p, 'hearing.list', 'no permission to view hearings');
-    const today = toYmd(new Date());
+    const today = this.today();
     const rows = await q<{
       id: string;
       caseId: string;

@@ -25,7 +25,7 @@ import {
   disposalDeadline,
   isTimely,
   parseYmd,
-  toYmd,
+  todayYmd,
 } from './deadlines.js';
 
 /** Documents the arbitration request should carry, from Handbook 310 s.1421. */
@@ -43,7 +43,6 @@ export const PACKET_ITEMS = [
 
 const ymd = (v: unknown): string =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
-const today = () => toYmd(new Date());
 const text = (v: unknown, min: number, what: string) => {
   const t = String(v ?? '').trim();
   if (t.length < min) throw new DomainError('text_required', what, 400);
@@ -104,6 +103,10 @@ export class DisputeService {
   ) {
     this.policy = new Policy(cfg);
   }
+  /** Today's date in the agency's time zone (accountManagement.workHours.timeZone). */
+  private today(): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone);
+  }
 
   private can(p: Principal) {
     return (
@@ -162,7 +165,7 @@ export class DisputeService {
     return c.sample_month;
   }
 
-  private shape(r: DisputeRow, now = today()) {
+  private shape(r: DisputeRow, now = this.today()) {
     const lastDay = ymd(r.last_day);
     const open = r.status === 'Informal resolution';
     const left = daysRemaining(lastDay, now);
@@ -256,7 +259,7 @@ export class DisputeService {
       b.letterReceived,
       'Date the findings letter was received',
     );
-    if (diffFuture(received))
+    if (received > this.today())
       throw new DomainError(
         'future_date',
         'The findings letter cannot be received in the future',
@@ -265,7 +268,10 @@ export class DisputeService {
     const disposed = b.disposedOn
       ? date(b.disposedOn, 'Disposition date')
       : c.cleared_at
-        ? ymd(c.cleared_at)
+        ? todayYmd(
+            this.cfg.accountManagement.workHours.timeZone,
+            new Date(c.cleared_at),
+          )
         : '';
     if (!disposed)
       throw new DomainError(
@@ -339,7 +345,7 @@ export class DisputeService {
       b.letterReceived,
       'Date the revised letter was received',
     );
-    if (diffFuture(received))
+    if (received > this.today())
       throw new DomainError(
         'future_date',
         'The letter cannot be received in the future',
@@ -574,7 +580,7 @@ export class DisputeService {
     });
   }
 
-  async list(p: Principal, now = today()) {
+  async list(p: Principal, now = this.today()) {
     if (!this.can(p))
       return this.deny(p, 'dispute.list', undefined, 'no dispute permission');
     const rows = await q<
@@ -591,13 +597,9 @@ export class DisputeService {
       office: r.office,
     }));
   }
-  async get(p: Principal, id: string, now = today()) {
+  async get(p: Principal, id: string, now = this.today()) {
     if (!this.can(p))
       return this.deny(p, 'dispute.read', id, 'no dispute permission');
     return this.shape(await this.row(id), now);
   }
-}
-
-function diffFuture(d: string): boolean {
-  return d > today();
 }

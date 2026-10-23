@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {bootWorld, agencyDay} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
@@ -101,7 +101,7 @@ test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after t
   });
   await w.plans.create(pol, {
     title: 'Fix income checks',
-    due: new Date(Date.now() - 46 * 86_400_000).toISOString().slice(0, 10),
+    due: agencyDay(-46),
     ownerUserId: r1.id,
   });
   await w.alerts.evaluate(new Date());

@@ -16,6 +16,7 @@ import {apiEnv, bootWorld} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {seedDemo, synthCase} from '../tools/demo/seed.js';
 import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
+import {todayYmd} from '../server/domain/deadlines.js';
 import type {Db} from '../server/db/client.js';
 import type {AgencyConfig} from '../server/config.js';
 import type {CaseService} from '../server/domain/cases.js';
@@ -72,7 +73,7 @@ async function fixture(
       'UPDATE cases SET created_at=$2, assigned_date=$3, due_date=$4, stage=$5, data=$6 WHERE id=$1',
       [
         id,
-        `${created}T00:00:00Z`,
+        `${created}T12:00:00Z`,
         created,
         due,
         stage,
@@ -104,13 +105,13 @@ async function fixture(
     '2026-05-20',
     5,
     [
-      [as, fw, 'normal', '2026-05-03T00:00:00Z'],
-      [fw, de, 'normal', '2026-05-06T00:00:00Z'],
-      [de, fa, 'normal', '2026-05-08T00:00:00Z'],
-      [fa, cl, 'normal', '2026-05-11T00:00:00Z'],
-      [cl, fw, 'return', '2026-05-12T00:00:00Z'],
-      [fw, cl, 'normal', '2026-05-14T00:00:00Z'],
-      [cl, cd, 'normal', '2026-05-15T00:00:00Z'],
+      [as, fw, 'normal', '2026-05-03T12:00:00Z'],
+      [fw, de, 'normal', '2026-05-06T12:00:00Z'],
+      [de, fa, 'normal', '2026-05-08T12:00:00Z'],
+      [fa, cl, 'normal', '2026-05-11T12:00:00Z'],
+      [cl, fw, 'return', '2026-05-12T12:00:00Z'],
+      [fw, cl, 'normal', '2026-05-14T12:00:00Z'],
+      [cl, cd, 'normal', '2026-05-15T12:00:00Z'],
     ],
     [
       {elem: 311, cause: 1, amount: 100},
@@ -125,8 +126,8 @@ async function fixture(
     '2026-05-10',
     2,
     [
-      [as, fw, 'normal', '2026-05-02T00:00:00Z'],
-      [fw, de, 'normal', '2026-05-04T00:00:00Z'],
+      [as, fw, 'normal', '2026-05-02T12:00:00Z'],
+      [fw, de, 'normal', '2026-05-04T12:00:00Z'],
     ],
     [{elem: 520, cause: 9, amount: 999}], // never submitted: must not appear in the error report
   );
@@ -137,9 +138,9 @@ async function fixture(
     '2026-05-09',
     5,
     [
-      [as, fw, 'normal', '2026-05-04T00:00:00Z'],
-      [fw, cl, 'normal', '2026-05-10T00:00:00Z'],
-      [cl, cd, 'normal', '2026-05-12T00:00:00Z'],
+      [as, fw, 'normal', '2026-05-04T12:00:00Z'],
+      [fw, cl, 'normal', '2026-05-10T12:00:00Z'],
+      [cl, cd, 'normal', '2026-05-12T12:00:00Z'],
     ],
     [{elem: 311, cause: 1, amount: 30}],
   );
@@ -149,7 +150,7 @@ async function fixture(
     '2026-05-01',
     '2026-05-20',
     4,
-    [[as, cl, 'normal', '2026-05-05T00:00:00Z']],
+    [[as, cl, 'normal', '2026-05-05T12:00:00Z']],
     [{elem: 363, cause: 3, amount: 10}],
   );
   await make(
@@ -158,17 +159,17 @@ async function fixture(
     '2026-04-01',
     '2026-04-20',
     4,
-    [[as, cl, 'normal', '2026-04-10T00:00:00Z']],
+    [[as, cl, 'normal', '2026-04-10T12:00:00Z']],
     [{elem: 311, cause: 4, amount: 77}], // submitted in April: outside the May error report
   );
   await make(6, r2, '2026-06-01', '2026-06-20', 4, [
-    [as, cl, 'normal', '2026-06-03T00:00:00Z'],
-    [cl, fw, 'return', '2026-06-04T00:00:00Z'],
-    [fw, cl, 'normal', '2026-06-10T00:00:00Z'],
+    [as, cl, 'normal', '2026-06-03T12:00:00Z'],
+    [cl, fw, 'return', '2026-06-04T12:00:00Z'],
+    [fw, cl, 'normal', '2026-06-10T12:00:00Z'],
   ]);
   for (const [id, outcome, at] of [
-    [A, 'approved', '2026-05-20T00:00:00Z'],
-    [C, 'returned', '2026-05-25T00:00:00Z'],
+    [A, 'approved', '2026-05-20T12:00:00Z'],
+    [C, 'returned', '2026-05-25T12:00:00Z'],
   ])
     await db.query(
       "INSERT INTO regional_outcomes (id,agency_id,case_id,outcome,letter_date,note,elements,recorded_by,at) VALUES ($1,$2,$3,$4,'2026-05-19','Regional letter on file',$5,$6,$7)",
@@ -316,7 +317,7 @@ test('DO-4.1: a case worked through the real stages shows as submitted and clear
   const mine = (await w.svc.list(rev))[0];
   await workCase(w.svc, rev, mine.id);
   await w.svc.clearance(sup, mine.id, {decision: 'cleared'});
-  const day = new Date().toISOString().slice(0, 10);
+  const day = todayYmd(w.cfg.accountManagement.workHours.timeZone);
   const rep = await new ReviewerReportService(w.db, w.cfg, w.audit).activity(
     sup,
     day,

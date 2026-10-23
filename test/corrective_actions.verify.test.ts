@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {bootWorld, agencyDay} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
 import {AlertService} from '../server/domain/alerts.js';
@@ -52,8 +52,7 @@ async function world() {
     admin: await P(adminId),
   };
 }
-const days = (n: number) => new Date(Date.now() + n * 86_400_000);
-const ymd = (n: number) => days(n).toISOString().slice(0, 10);
+const ymd = (n: number) => agencyDay(n);
 
 test('X-18.1: a draft plan cannot jump to closed, approved or in progress', async () => {
   const w = await world();

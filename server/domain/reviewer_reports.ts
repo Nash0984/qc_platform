@@ -16,10 +16,10 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {stageMarks} from './stages.js';
+import {diffDays, todayYmd} from './deadlines.js';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
-const DAY = 86_400_000,
-  HOUR = 3_600_000;
+const HOUR = 3_600_000;
 const round = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 const mean = (xs: number[]) =>
   xs.length ? round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
@@ -50,7 +50,8 @@ export class ReviewerReportService {
     private db: Db,
     private cfg: AgencyConfig,
     private audit: Audit,
-    private today: () => string = () => new Date().toISOString().slice(0, 10),
+    private today: () => string = () =>
+      todayYmd(cfg.accountManagement.workHours.timeZone),
   ) {
     this.policy = new Policy(cfg);
   }
@@ -76,12 +77,26 @@ export class ReviewerReportService {
         'Give a period as two dates, from on or before to (YYYY-MM-DD)',
         400,
       );
+    // A moment counts in the period when its date in the agency's time zone falls from `from` to `to`.
     return {
       from,
       to,
-      start: new Date(`${from}T00:00:00Z`).getTime(),
-      end: new Date(`${to}T00:00:00Z`).getTime() + DAY,
+      has: (d: Date) => this.day(d) >= from && this.day(d) <= to,
     };
+  }
+  /** The date of a moment in the agency's time zone (accountManagement.workHours.timeZone). */
+  private day(d: Date | string): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone, new Date(d));
+  }
+  /** Whole days from the case's assigned date (or creation date) to the given moment, by agency dates. */
+  private daysFromStart(
+    c: {assigned_date: string | null; created_at: string | Date},
+    at: Date,
+  ): number {
+    const d = diffDays(this.day(at), c.assigned_date ?? this.day(c.created_at));
+    // An assigned date saved before agency dates were used can be the next UTC day, so -1 means the same day.
+    // Anything lower is a wrong date and stays visible in the report.
+    return d === -1 ? 0 : d;
   }
   /** The reviewers this person may see: all of them for a statewide role, only their own reviewers for a supervisor. */
   private async scopeReviewers(
@@ -151,7 +166,7 @@ export class ReviewerReportService {
     const supervisoryReviewName = S[marks.supervisory_review],
       clearedName = S[marks.cleared];
     const {cases, events, ro} = await this.load(reviewers);
-    const inP = (d: Date) => d.getTime() >= per.start && d.getTime() < per.end;
+    const inP = per.has;
     const today = this.today();
     const out = reviewers.map(r => {
       const mine = cases.filter(c => c.reviewer_id === r.id);
@@ -179,14 +194,8 @@ export class ReviewerReportService {
         );
         if (sub) {
           submitted++;
-          cycle.push(
-            (sub.at.getTime() -
-              new Date(
-                c.assigned_date ? `${c.assigned_date}T00:00:00Z` : c.created_at,
-              ).getTime()) /
-              DAY,
-          );
-          if (sub.at.toISOString().slice(0, 10) > c.due_date) late++;
+          cycle.push(this.daysFromStart(c, sub.at));
+          if (this.day(sub.at) > c.due_date) late++;
         }
         if (ev.some(e => e.to_value === clearedName && inP(e.at))) cleared++;
         returned += ev.filter(
@@ -243,19 +252,12 @@ export class ReviewerReportService {
     > = {};
     for (const c of cases)
       for (const e of events.get(c.id) ?? []) {
-        const t = e.at.getTime();
-        if (t < per.start || t >= per.end) continue;
-        const m = e.at.toISOString().slice(0, 7);
+        if (!per.has(e.at)) continue;
+        const m = this.day(e.at).slice(0, 7);
         if (e.to_value === S[marks.supervisory_review] && e.how !== 'return') {
           const b = (months[m] ??= {submitted: 0, returned: 0, days: []});
           b.submitted++;
-          b.days.push(
-            (t -
-              new Date(
-                c.assigned_date ? `${c.assigned_date}T00:00:00Z` : c.created_at,
-              ).getTime()) /
-              DAY,
-          );
+          b.days.push(this.daysFromStart(c, e.at));
         }
         if (e.how === 'return' && e.from_value === S[marks.supervisory_review])
           (months[m] ??= {submitted: 0, returned: 0, days: []}).returned++;
@@ -328,10 +330,7 @@ export class ReviewerReportService {
       let reviews = 0;
       for (const c of cases.filter(x => x.reviewer_id === r.id)) {
         const sub = (events.get(c.id) ?? []).find(
-          e =>
-            e.to_value === S[marks.supervisory_review] &&
-            e.at.getTime() >= per.start &&
-            e.at.getTime() < per.end,
+          e => e.to_value === S[marks.supervisory_review] && per.has(e.at),
         );
         if (!sub) continue;
         reviews++;
