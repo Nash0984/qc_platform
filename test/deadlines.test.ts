@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the disposal deadline, days late, and the request-window rules using the Handbook chapter 14 examples (the Handbook gives no year; 2025 is used because the example dates fall on work days).
+ * @file Tests the disposal deadline, days late, and the request-window rules using the Handbook chapter 14 examples (the Handbook gives no year; 2025 is used because the example dates fall on work days), and that today's date is the agency's (todayYmd and each service's default) at 9:30 pm in New York.
  * @module deadlines.test
  * @see Handbook 310 s.1422, 1423, 1433, chapter 14
  * @remarks
- * Data handled: none (dates only).
- * Access: none - pure computation.
+ * Data handled: none (dates only; the service check boots an empty test database).
+ * Access: none - pure computation and private date helpers.
  */
-import {test} from 'node:test';
+import {mock, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
   arbitrationDeadline,
@@ -21,7 +21,14 @@ import {
   nextWorkDay,
   todayYmd,
 } from '../server/domain/deadlines.js';
-import {ARB, HOLIDAYS} from './support.js';
+import {ARB, HOLIDAYS, bootWorld} from './support.js';
+import {Audit} from '../server/audit/chain.js';
+import {HearingService} from '../server/domain/hearings.js';
+import {LetterService} from '../server/domain/letters.js';
+import {TrainingService} from '../server/domain/training.js';
+import {OpsService} from '../server/domain/ops.js';
+import {NoticeClockService} from '../server/domain/notice_clocks.js';
+import {LanguageAccessService} from '../server/domain/language_access.js';
 
 // Handbook 310 chapter 14 examples. The Handbook gives no year; 2025 is used because the example dates fall on work days.
 test('disposal deadline is 115 days after the end of the sample month', () => {
@@ -185,4 +192,35 @@ test("today is the agency's date: 9 pm in New York on 31 Oct is still 31 Oct, wh
     todayYmd('America/Los_Angeles', new Date('2026-03-01T07:59:00Z')),
     '2026-02-28',
   );
+});
+
+test("each service's default 'today' is the agency's date at 9:30 pm in New York, not the next UTC day", async () => {
+  const w = await bootWorld();
+  assert.equal(
+    w.cfg.accountManagement.workHours.timeZone,
+    'America/New_York',
+    'the expected date below is for this zone',
+  );
+  const audit = new Audit(w.db, w.cfg.agencyId);
+  const lang = new LanguageAccessService(w.db, w.cfg, audit);
+  const clocks = new NoticeClockService(w.db, w.cfg, audit);
+  const services = {
+    hearings: new HearingService(w.db, w.cfg, audit, clocks, lang),
+    letters: new LetterService(w.db, w.cfg, audit, lang, clocks),
+    training: new TrainingService(w.db, w.cfg, audit),
+    ops: new OpsService(w.db, w.cfg, audit),
+    disputes: w.disputes,
+  };
+  // 01:30 UTC on 24 Oct is 21:30 on 23 Oct in New York.
+  mock.timers.enable({apis: ['Date'], now: Date.parse('2026-10-24T01:30:00Z')});
+  try {
+    for (const [name, s] of Object.entries(services))
+      assert.equal(
+        (s as unknown as {today(): string}).today(),
+        '2026-10-23',
+        name,
+      );
+  } finally {
+    mock.timers.reset();
+  }
 });
