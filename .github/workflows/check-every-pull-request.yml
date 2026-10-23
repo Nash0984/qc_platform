@@ -37,6 +37,7 @@ jobs:
       postgres:
         image: postgres:18
         env:
+          # Trust sign-in: the database lives only inside this job, so no password is stored or printed.
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
