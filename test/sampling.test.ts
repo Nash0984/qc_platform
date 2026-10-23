@@ -368,7 +368,7 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
     ),
   );
 });
-test('sample list: a State that requires one refuses cases for a month with none loaded', async () => {
+test('sample list: a jurisdiction that requires one refuses cases for a month with none loaded', async () => {
   const w = await world();
   w.cfg.sampling = {requireSampleList: true};
   await assert.rejects(
@@ -377,7 +377,7 @@ test('sample list: a State that requires one refuses cases for a month with none
   );
 });
 
-test('payment error rate: weighted by the frame, beside the published State and national rates, with no rate when a frame is missing', async () => {
+test('payment error rate: weighted by the frame, beside the published jurisdiction and national rates, with no rate when a frame is missing', async () => {
   const w = await world();
   const dir = await w.P('director@demo.example'),
     rev = await w.P('reviewer1@demo.example');

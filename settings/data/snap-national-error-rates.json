@@ -8,6 +8,7 @@
    "underpaymentPct": 1.7,
    "tier": 1,
    "citation": "FNS SNAP QC Annual Report FY2023, Table 2",
+   "storedSource": "fns-snap-qc-annual-report-fy23",
    "note": "Tolerance lives in settings/rules/snap.json (snap.param.tolerance)."
   },
   {
@@ -16,7 +17,8 @@
    "overpaymentPct": 10.03,
    "underpaymentPct": 1.64,
    "tier": 1,
-   "citation": "FNS SNAP QC Annual Report FY2023, Table 2"
+   "citation": "FNS SNAP QC Annual Report FY2023, Table 2",
+   "storedSource": "fns-snap-qc-annual-report-fy23"
   },
   {
    "fiscalYear": "FY2024",
