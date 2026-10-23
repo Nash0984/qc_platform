@@ -79,6 +79,8 @@ export function registerAuthRoutes(h: Hub): void {
     providers: fed.list(),
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
+    // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
+    agencyTimeZone: d.cfg.accountManagement.workHours.timeZone,
   }));
   app.get('/api/auth/providers', {config: {public: true}}, async () =>
     fed.list(),
