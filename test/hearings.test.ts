@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file API tests for fair hearings: the compliance clock (a new agency starts at 10 days, a reversed or remanded decision sets the due date that many days after the decision date, an upheld one sets none, an agency can save its own number), the benefit-cut guard, the two same-person refusals (approving one's own decision, deciding a continuance on one's own scheduled hearing), and continued benefits (a notice with no earlier amount continues nothing; the database refuses continued benefits with no amount).
+ * @file API tests for fair hearings: the compliance clock, the benefit-cut guard, and benefits continued only at a stored earlier amount.
+ * They also check that one person cannot both write and approve a decision, or both schedule a hearing and decide its continuance.
  * @module hearings.test
  * @see 7 CFR 273.15(c)(1), 273.15(k)
  * @remarks
@@ -213,7 +214,7 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
 
 test('hearings: the person who wrote a decision cannot approve it, and the refusal says who can', async () => {
   const env = await apiEnv();
-  const {sup} = await people(env);
+  const sup = await env.signin('supervisor@demo.example');
   const {id} = await request(env, sup, 'reduction-own-decision', PRIOR_BENEFIT);
   await writeDecision(env, sup, id, 'upheld');
   const own = await env.call(
@@ -233,7 +234,7 @@ test('hearings: the person who wrote a decision cannot approve it, and the refus
 
 test('hearings: the person who scheduled a hearing cannot decide its continuance, and the refusal says who can', async () => {
   const env = await apiEnv();
-  const {sup} = await people(env);
+  const sup = await env.signin('supervisor@demo.example');
   const {id} = await request(
     env,
     sup,
@@ -277,7 +278,7 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
 
 test('hearings: a request with no earlier benefit amount continues nothing, and the database refuses continued benefits with no amount (7 CFR 273.15(k)(1))', async () => {
   const env = await apiEnv();
-  const {sup} = await people(env);
+  const sup = await env.signin('supervisor@demo.example');
   const h = await request(env, sup, 'reduction-no-prior-amount');
   assert.equal(h.aidPending, 'none');
   assert.equal(h.frozenBenefit, null);
