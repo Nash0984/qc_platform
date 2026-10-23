@@ -1,5 +1,5 @@
 {
- "$comment": "National SNAP payment error rates. Checked rows are tier 1 (FNS documents read 2026-10-10). Years FY2020 and FY2021 have no rate: FNA states it cannot establish national or state rates for those years (https://www.fna.usda.gov/snap/qc/annual-reports, footnote 3b). JAWN's 9.35% and 9.30% for those years are not supported.",
+ "$comment": "National SNAP payment error rates. Checked rows are tier 1 (FNS documents read 2026-10-10; FY2024 and FY2025 rate tables read 2026-10-23). Years FY2020 and FY2021 have no rate: FNA states it cannot establish national or state rates for those years (https://www.fna.usda.gov/snap/qc/annual-reports, footnote 3b). JAWN's 9.35% and 9.30% for those years are not supported.",
  "rows": [
   {
    "fiscalYear": "FY2022",
@@ -23,22 +23,21 @@
   {
    "fiscalYear": "FY2024",
    "paymentErrorRatePct": 10.93,
-   "overpaymentPct": null,
-   "underpaymentPct": null,
-   "toleranceDollars": null,
+   "overpaymentPct": 9.26,
+   "underpaymentPct": 1.67,
+   "toleranceDollars": 56,
    "tier": 1,
-   "citation": "FNA press release FNS-0003.25",
-   "note": "Over/under split (9.26/1.67 in JAWN) not seen in the release. Tolerance $56 in JAWN, unchecked."
+   "citation": "FNS SNAP Payment Error Rates FY2024 (dated June 30, 2025), United States row and footnote 1; FNA press release FNS-0003.25"
   },
   {
    "fiscalYear": "FY2025",
    "paymentErrorRatePct": 10.62,
-   "overpaymentPct": null,
-   "underpaymentPct": null,
-   "toleranceDollars": null,
+   "overpaymentPct": 9.28,
+   "underpaymentPct": 1.33,
+   "toleranceDollars": 57,
    "tier": 1,
-   "citation": "USDA press release 2026-06-24 (USDA 0082.26)",
-   "note": "About $10.1B improper payments. Split (9.28/1.33 in JAWN) and the $57 tolerance not seen in the release; $57 is already in settings/rules/snap.json."
+   "citation": "FNA SNAP Payment Error Rates FY2025 (dated June 24, 2026), United States row and footnote 1; USDA press release 0082.26",
+   "note": "About $10.1B improper payments (press release). Over plus under is 10.61; the table gives 10.62 because of rounding (footnote 2)."
   },
   {
    "fiscalYear": "FY2020",
