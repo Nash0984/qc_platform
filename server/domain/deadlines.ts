@@ -42,6 +42,14 @@ export const todayYmd = (timeZone: string, now = new Date()): string =>
     month: '2-digit',
     day: '2-digit',
   }).format(now);
+/** The clock time as HH:MM (24-hour) in the given time zone. */
+export const timeHm = (timeZone: string, now = new Date()): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
 export const addDays = (s: string, n: number): string =>
   toYmd(new Date(+parseYmd(s) + n * DAY));
 export const diffDays = (a: string, b: string): number =>

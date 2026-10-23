@@ -17,7 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from '../domain/errors.js';
-import {toYmd} from '../domain/deadlines.js';
+import {toYmd, timeHm, todayYmd} from '../domain/deadlines.js';
 import {
   CircuitBreaker,
   ConnectorError,
@@ -410,8 +410,9 @@ export class IeeScheduleService {
 
   /** The timer calls this. Each enabled schedule runs once its time has passed today, is retried up to three times if it fails, and is left alone once it has worked. */
   async runDue(now = new Date()): Promise<{ran: number; failed: number}> {
-    const today = toYmd(now),
-      hhmm = now.toISOString().slice(11, 16);
+    // Run times and run days are the agency's clock and calendar (accountManagement.workHours.timeZone).
+    const today = todayYmd(this.cfg.accountManagement.workHours.timeZone, now),
+      hhmm = timeHm(this.cfg.accountManagement.workHours.timeZone, now);
     const rows = await q<ScheduleRow & {enabled_by: string}>(
       this.db,
       'SELECT * FROM iee_schedules WHERE agency_id=$1 AND enabled AND enabled_by IS NOT NULL AND run_at <= $2',

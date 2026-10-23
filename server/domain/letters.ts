@@ -18,7 +18,7 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {checkAddress} from './address_check.js';
-import {addDays, nextWorkDay, toYmd} from './deadlines.js';
+import {addDays, nextWorkDay, todayYmd} from './deadlines.js';
 import {createHash} from 'node:crypto';
 import {gradeLevel} from './reading_level.js';
 import type {LanguageAccessService} from './language_access.js';
@@ -119,6 +119,10 @@ export class LetterService {
     },
   ) {
     this.policy = new Policy(cfg);
+  }
+  /** Today's date in the agency's time zone (accountManagement.workHours.timeZone). */
+  private today(): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone);
   }
 
   private async deny(
@@ -554,7 +558,7 @@ export class LetterService {
     caseId: string,
     kind: Kind,
     language?: string,
-    sentOn = toYmd(new Date()),
+    sentOn = this.today(),
     effectiveDate?: string,
   ) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
@@ -604,7 +608,7 @@ export class LetterService {
     const sentOn = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .default(toYmd(new Date()))
+      .default(this.today())
       .parse(input.sentOn);
     z.array(z.object({caseId: z.string(), kind: z.enum(KINDS)}).passthrough())
       .min(1)

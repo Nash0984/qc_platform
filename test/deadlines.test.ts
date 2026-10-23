@@ -19,6 +19,7 @@ import {
   federalHolidays,
   isTimely,
   nextWorkDay,
+  timeHm,
   todayYmd,
 } from '../server/domain/deadlines.js';
 import {ARB, HOLIDAYS} from './support.js';
@@ -185,4 +186,11 @@ test("today is the agency's date: 9 pm in New York on 31 Oct is still 31 Oct, wh
     todayYmd('America/Los_Angeles', new Date('2026-03-01T07:59:00Z')),
     '2026-02-28',
   );
+});
+
+test("the clock time is the agency's: 01:30 UTC on 1 Nov is 21:30 in New York", () => {
+  const at = new Date('2026-11-01T01:30:00Z');
+  assert.equal(timeHm('America/New_York', at), '21:30');
+  assert.equal(timeHm('UTC', at), '01:30');
+  assert.equal(timeHm('UTC', new Date('2026-11-01T00:05:00Z')), '00:05');
 });
