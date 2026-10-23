@@ -164,6 +164,14 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
   assert.equal(seen.status, OK, JSON.stringify(seen.json));
   assert.equal(seen.json.blocked, true);
   assert.equal(seen.json.frozenBenefit, PRIOR_BENEFIT);
+  // A benefit held at the earlier amount always has that amount (7 CFR 273.15(k)(1)).
+  await assert.rejects(
+    env.db.query(
+      "UPDATE hearings SET frozen_benefit = NULL WHERE case_id=$1 AND aid_pending='active'",
+      [caseId],
+    ),
+    /hearings_frozen_benefit_when_held/,
+  );
   const refused = await env.call(rev, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(refused.status, 403, JSON.stringify(refused.json));
   assert.equal(refused.json.frozenBenefit, undefined);
