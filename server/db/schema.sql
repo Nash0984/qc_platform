@@ -2561,6 +2561,10 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO qcp_app;
 GRANT SELECT ON audit_log TO qcp_audit_read;
 
+-- ===== Fair hearings: a benefit held at the earlier amount always has that amount (7 CFR 273.15(k)(1)).
+ALTER TABLE hearings DROP CONSTRAINT IF EXISTS hearings_frozen_benefit_when_held;
+ALTER TABLE hearings ADD CONSTRAINT hearings_frozen_benefit_when_held CHECK (aid_pending <> 'active' OR frozen_benefit IS NOT NULL);
+
 -- ===== Policy chat records and desk aids (X-19.12, X-19.13, X-19.14, S-11). Access: database constraints and triggers that apply to every writer.
 -- A chat exchange can change only in its retention and hold fields, and can be removed only by the retention sweep, past its date, off hold, with no case, appeal or audit open.
 -- ===== X-19.12: an exchange can be a refusal, and records the parts of the question the rules do not cover
