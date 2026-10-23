@@ -41,6 +41,7 @@ import {
 
 import {DomainError} from './errors.js';
 import {kindAt, stageMarks, type StageMarks} from './stages.js';
+import {todayYmd} from './deadlines.js';
 export {DomainError};
 
 export interface CaseData {
@@ -411,7 +412,7 @@ export class CaseService {
       `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 ORDER BY c.due_date`,
       [this.cfg.agencyId],
     );
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayYmd(this.cfg.accountManagement.workHours.timeZone);
     const out = rows
       .filter(r => this.policy.canReadCase(p, this.ref(r), REVIEW).allow)
       .map(r => ({
@@ -932,7 +933,7 @@ export class CaseService {
       flags: workerFlags(
         s.data.face,
         this.cfg.caseFlags?.dormantEbtDays,
-        new Date().toISOString().slice(0, 10),
+        todayYmd(this.cfg.accountManagement.workHours.timeZone),
       ),
       data: s.data,
       variance: V,
@@ -1115,7 +1116,7 @@ export class CaseService {
     );
     await this.save(id, s.data, {
       reviewer_id: reviewerId,
-      assigned_date: new Date().toISOString().slice(0, 10),
+      assigned_date: todayYmd(this.cfg.accountManagement.workHours.timeZone),
     });
     await this.event(
       p,

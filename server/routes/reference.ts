@@ -8,7 +8,8 @@
  * Data handled: Settings and code lists only; no case or personal data.
  * Access: a signed-in session; no extra permission.
  */
-import {todayYmd, type Hub} from './hub.js';
+import {type Hub} from './hub.js';
+import {todayYmd} from '../domain/deadlines.js';
 import {CITES} from '../domain/citations.js';
 import {
   CAUSE,
@@ -34,10 +35,16 @@ export function registerReferenceRoutes(h: Hub): void {
     OCC,
     FIND,
     stages: d.cfg.workflow.stages,
-    dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)),
+    dispositionDays: qc.dispositionDays(
+      todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),
+    ),
     dueSoonDays: d.cfg.workflow.dueSoonDays,
-    processingDays: qc.processingDays(todayYmd()),
-    figures: qc.figureCounts(todayYmd()),
+    processingDays: qc.processingDays(
+      todayYmd(d.cfg.accountManagement.workHours.timeZone),
+    ),
+    figures: qc.figureCounts(
+      todayYmd(d.cfg.accountManagement.workHours.timeZone),
+    ),
     cites: CITES,
   }));
 
@@ -68,7 +75,9 @@ export function registerReferenceRoutes(h: Hub): void {
         passwordMin: d.cfg.auth.password.minLength,
       },
       workflow: d.cfg.workflow,
-      params: qc.parametersInForce(todayYmd()),
+      params: qc.parametersInForce(
+        todayYmd(d.cfg.accountManagement.workHours.timeZone),
+      ),
     };
   });
   app.get('/api/gates', async () => ({

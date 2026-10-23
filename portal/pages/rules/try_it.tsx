@@ -10,7 +10,7 @@
  * Access: Enforced by the server; the tab is part of the Rules page.
  */
 import {useState} from 'react';
-import {api, money, S, type ApiError} from '@/lib/api';
+import {api, money, S, type ApiError, todayYmd} from '@/lib/api';
 import {Banner, Chip, Panel} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
 import {
@@ -26,9 +26,7 @@ import {parseFacts} from './parse_facts';
 
 /** What-if evaluation against the live rules, with the same trace the review screens use. Read-only. */
 export function TryIt({ids}: {ids: string[]}) {
-  const [rulesInForceOn, setRulesInForceOn] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
+  const [rulesInForceOn, setRulesInForceOn] = useState(() => todayYmd());
   const [state, setState] = useState(S.pub?.brand?.jurisdictionId ?? '');
   const [targets, setTargets] = useState('snap.param.tolerance');
   const [facts, setFacts] = useState(

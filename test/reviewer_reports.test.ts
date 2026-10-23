@@ -38,11 +38,11 @@ async function world() {
   ).map(r => r.id);
   assert.equal(mine.length, 2);
   await db.query(
-    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=0 WHERE id=$1",
+    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=0 WHERE id=$1",
     [mine[1]],
   );
   await db.query(
-    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=$2 WHERE id=$1",
+    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=$2 WHERE id=$1",
     [mine[0], S.indexOf(k.supervisory_review)],
   );
   await db.query('DELETE FROM case_events WHERE false').catch(() => {});
@@ -57,27 +57,27 @@ async function world() {
       "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)",
       [cfg.agencyId, c, from, to, how, r1, at],
     );
-  await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T00:00:00Z');
+  await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T12:00:00Z');
   await ev(
     mine[0],
     k.field_work,
     k.supervisory_review,
     'normal',
-    '2026-05-11T00:00:00Z',
+    '2026-05-11T12:00:00Z',
   );
   await ev(
     mine[0],
     k.supervisory_review,
     k.field_work,
     'return',
-    '2026-05-12T00:00:00Z',
+    '2026-05-12T12:00:00Z',
   );
   await ev(
     mine[0],
     k.field_work,
     k.supervisory_review,
     'normal',
-    '2026-05-25T00:00:00Z',
+    '2026-05-25T12:00:00Z',
   ); // after the due date
   return {cfg, db, audit, reports, P, k, S, mine, r1};
 }

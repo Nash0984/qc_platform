@@ -40,8 +40,6 @@ export interface Deps {
   /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[];
 }
 
-export const todayYmd = () => new Date().toISOString().slice(0, 10);
-
 /** What a route module needs. `d` keeps its old name so the moved route code reads the same as before. */
 export interface Hub {
   app: FastifyInstance;

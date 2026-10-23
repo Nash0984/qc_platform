@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, fmtM, errText, usd} from '@/lib/api';
+import {api, has, fmtD, fmtM, errText, usd, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -45,7 +45,7 @@ const pct = (r: number | null) =>
   r === null || r === undefined
     ? 'No finished reviews'
     : `${(r * 100).toFixed(1)}%`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayYmd();
 
 type QaError = {
   id: string;

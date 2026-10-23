@@ -11,6 +11,7 @@
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
 import {caseKeyOf} from '../iee/mapping.js';
+import {todayYmd} from './deadlines.js';
 
 /**
  * Keyed digests of the cases in the agency's QC sample list: every sample month, or the recent window the State set.
@@ -24,8 +25,9 @@ export async function sampledCaseKeys(
   key: string,
   months?: number,
   now = new Date(),
+  timeZone = 'UTC',
 ): Promise<Set<string>> {
-  const from = months === undefined ? null : firstMonth(now, months);
+  const from = months === undefined ? null : firstMonth(now, months, timeZone);
   const rows = await q<{case_number: string}>(
     db,
     'SELECT case_number FROM sample_list WHERE agency_id=$1 AND ($2::text IS NULL OR sample_month >= $2)',
@@ -34,10 +36,13 @@ export async function sampledCaseKeys(
   return new Set(rows.map(r => caseKeyOf(key, r.case_number.trim())));
 }
 
-/** The first sample month (YYYY-MM) inside a window of `months` months ending with the month of `now`. */
-export function firstMonth(now: Date, months: number): string {
-  const d = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1), 1),
-  );
+/** The first sample month (YYYY-MM) inside a window of `months` months ending with the month of `now` in the agency's time zone. */
+export function firstMonth(
+  now: Date,
+  months: number,
+  timeZone = 'UTC',
+): string {
+  const [y, m] = todayYmd(timeZone, now).split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 - (months - 1), 1));
   return d.toISOString().slice(0, 7);
 }

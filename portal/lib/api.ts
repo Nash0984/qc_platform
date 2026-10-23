@@ -256,6 +256,13 @@ export const money = (cents: number) =>
   (cents < 0 ? '-' : '') +
   '$' +
   Math.round(Math.abs(cents || 0) / 100).toLocaleString('en-US');
+/** A moment's date as YYYY-MM-DD on this computer's calendar, so an evening never reads as tomorrow (toISOString gives the UTC date). */
+export const todayYmd = (now: Date = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
 /** Whole cents as dollars and cents for display, such as $1,234.56. */
 export const usd = (cents: number) =>
   (cents / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});

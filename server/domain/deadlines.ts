@@ -34,6 +34,14 @@ export const parseYmd = (s: string): Date => {
   return d;
 };
 export const toYmd = (d: Date): string => d.toISOString().slice(0, 10);
+/** Today's date as YYYY-MM-DD in the agency's time zone (accountManagement.workHours.timeZone), so a date never jumps to tomorrow in the evening. */
+export const todayYmd = (timeZone: string, now = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
 export const addDays = (s: string, n: number): string =>
   toYmd(new Date(+parseYmd(s) + n * DAY));
 export const diffDays = (a: string, b: string): number =>

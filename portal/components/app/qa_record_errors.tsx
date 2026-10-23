@@ -11,14 +11,13 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, usd} from '@/lib/api';
+import {api, usd, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Actions, Form, PickField, TextField} from '@/components/app/form';
 import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
-const plusDays = (n: number) =>
-  new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const plusDays = (n: number) => todayYmd(new Date(Date.now() + n * 86_400_000));
 
 /** The findings on one QA review, each with a cause and a due date to record it as an error. */
 export default function QaRecordErrors({
