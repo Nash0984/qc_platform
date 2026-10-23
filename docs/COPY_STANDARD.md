@@ -1,90 +1,115 @@
-# Copy standard for qc-platform
+---
+description: 'The plain-language rules for every word a person reads in qc-platform, with the sources behind each rule, a glossary for staff pages and the names the owner decided.'
+---
+
+# Copy standard
 
 This standard covers every word a person reads in the app: web pages, API messages, letters, notifications, exports and docs for staff. When two sources differ, the stricter rule wins, whatever the code says today.
 
 ## Sources
 
-Each rule below comes from one of these. Rules we added ourselves are marked "house rule".
+Each rule below cites one or more of these sources by number. A rule marked "house rule" is one we added ourselves.
 
-1. Federal Plain Language Guidelines (plainlanguage.gov, GSA). Required by the Plain Writing Act of 2010.
+1. [Federal Plain Language Guidelines](https://digital.gov/guides/plain-language/) (digital.gov, GSA). The Plain Writing Act of 2010 requires them. The older address, plainlanguage.gov, redirects to digital.gov (checked 2026-10-23).
 2. 18F Content Guide (federal digital service team): interface writing, specific words and phrases.
 3. U.S. Web Design System (USWDS) content and component guidance.
-4. GOV.UK style guide and design system patterns for errors, validation and dates (used for patterns the U.S. sources do not cover). US spelling and US date style replace UK ones.
-5. UK Government Analysis Function: writing about statistics, and communicating quality, uncertainty and change. Used for the numbers on the extra check list.
+4. GOV.UK style guide and design system patterns for errors, validation and dates. We use them for patterns the U.S. sources do not cover. US spelling and US date style replace UK ones.
+5. UK Government Analysis Function: writing about statistics, and communicating quality, uncertainty and change. We use it for the numbers on the extra check list.
 6. New York State plain-language rules (ny.gov/plain-language): grade 8 target, acronym rule.
 7. WCAG 2.2 level AA. Names, labels, errors, link text and page titles count: 2.4.2, 2.4.4, 2.4.6, 3.3.1, 3.3.2, 3.3.3, 4.1.2, 1.3.5.
 8. ADA Title II web rule (28 CFR Part 35, subpart H). Public entities that serve 50,000 people or more must meet WCAG 2.1 AA by April 26, 2027. Smaller entities and special districts have until April 26, 2028. We target WCAG 2.2 AA, which is stricter.
 9. USDA nondiscrimination statement requirements for FNS-funded programs.
-10. OMB M-25-21 for automated decision support (disclosure that the list is a starting point, human decision, appeal path).
+10. OMB M-25-21 for automated decision support: disclose that the list is a starting point, a human decides, and an appeal path exists.
+11. [Google developer documentation style guide](https://developers.google.com/style) (Google; the page says last updated 2026-10-09). We use it for documentation pages.
+12. [Federal Plain Language Guidelines](https://digital.gov/guides/plain-language/), current edition (digital.gov, GSA; published 2025-09-23). Source 1 and source 12 are the same guide at the same address. Cite 12 for the current edition.
 
 ## Rules
 
 ### Reading level and sentences
 
-- Aim for grade 8 or lower. Average 15 to 20 words a sentence. Hard cap 25. (Sources 1, 4, 6)
-- Paragraphs under five lines. One idea per sentence. (1, 4)
-- Active voice. Say who does what. Use passive only when the actor is unknown or does not matter. (1)
-- Address the reader as "you". Call the agency "we" only in letters and public pages. Staff screens say what the tool does, not "we". (1)
-- Put the point or the action first. No "Please note" or "It is important to". (1, 4)
+- Aim for grade 8 or lower. Average 15 to 20 words a sentence. Never go past 25. (Sources 1, 4, 6)
+- Keep paragraphs under five lines. Put one idea in each sentence. (1, 4)
+- Use active voice. Say who does what. Use passive only when the actor is unknown or does not matter. (1)
+- Call the reader "you". Call the agency "we" only in letters and public pages. Staff screens say what the tool does, not "we". (1)
+- Put the point or the action first. Do not write "Please note" or "It is important to". (1, 4)
 - Use common words: "use" not "utilize", "end" not "terminate", "ask" not "request", "about" not "regarding". (1)
-- Positive wording: "Sign in to continue", not "You cannot continue without signing in". (2)
+- Use positive wording: "Sign in to continue", not "You cannot continue without signing in". (2)
 
 ### Terms that must stay
 
-- Keep, exactly, anything legally or technically load-bearing: regulation and handbook citations (7 CFR 275, FNS Handbook 310), form names, numbers, thresholds, program names. Explain the term beside it. Do not replace it. (1, house rule)
-- QC reviewers' own terms stay: sample month, active case, negative case, variance, disposition, payment error rate, arbitration. Give a short plain meaning where a non-reviewer will read it (glossary below).
+- Keep, exactly, anything legally or technically load-bearing: regulation and handbook citations (7 CFR 275, FNS Handbook 310), form names, numbers, thresholds and program names. Explain the term beside it. Do not replace it. (1, house rule)
+- Keep QC reviewers' own terms: sample month, active case, negative case, variance, disposition, payment error rate, arbitration. Give a short plain meaning where a non-reviewer will read it (see the glossary below).
 
 ### Names and labels
 
-- One name per thing. The menu label, page title, breadcrumb and the button that opens it are the same words. (2, house rule)
-- Name a page by what the person gets or does, not by system parts. Avoid "hub", "portal", "module", "dashboard" unless it is the established name. (2)
-- Sentence case for headings, labels and buttons. (2)
-- Link text says where the link goes. Never "click here". (1, 2, WCAG 2.4.4)
-- Page titles 65 characters or fewer, no final period. Each page has a unique title (WCAG 2.4.2).
+- Use one name per thing. The menu label, page title, breadcrumb and the button that opens it are the same words. (2, house rule)
+- Name a page by what the person gets or does, not by system parts. Avoid "hub", "portal", "module" and "dashboard" unless it is the established name. (2)
+- Use sentence case for headings, labels and buttons. (2)
+- Write link text that says where the link goes. Never write "click here". (1, 2, WCAG 2.4.4)
+- Keep page titles to 65 characters or fewer, with no final period. Give each page a unique title (WCAG 2.4.2).
 - Capitalize "State" and "Federal" when they mean the government (State QC director, Federal office, Regional Office). Write acronyms in all capitals (SNAP, QC, MFA, PDF, CSV) and never as "Snap" or "Qc". Write "fiscal year 2026" in sentences and "FY2026" in tables and chips. (2, house rule, user decision 2026-10-14)
-- Use "sign in", "sign out" (verb) and "sign-in" (noun or adjective) throughout. Use "email", "homepage", "percent" in running text and "%" in tables and stats. (2)
+- Write "sign in" and "sign out" as verbs, and "sign-in" as a noun or adjective. Write "email", "homepage" and "percent" in running text, and "%" in tables and stats. (2)
+
+{% hint style="warning" %}
+Open question for Graham: the "State" capitalization rule above conflicts with your wording rule. You say "jurisdiction" for any governing unit and "agency" for the body that runs the platform. The rule (user decision 2026-10-14) still tells writers to use "State". Should it say "jurisdiction" and "agency" instead? Until you decide, the rule stays as written, and every other page on this site uses "jurisdiction" and "agency".
+{% endhint %}
 
 ### Buttons and actions
 
-- Start with a verb that names the result: "Save changes", "Send to the Federal office", "Start a run". Avoid "Submit", "OK" and a bare "Cancel". (2, 3)
-- Destructive actions name what is lost. Confirmations name the action and what happens next. (3, house rule)
+- Start a button with a verb that names the result: "Save changes", "Send to the Federal office", "Start a run". Avoid "Submit", "OK" and a bare "Cancel". (2, 3)
+- Make destructive actions name what is lost. Make confirmations name the action and what happens next. (3, house rule)
 - Tell people what to do with a clear verb: "choose" from lists, "select" checkboxes, "open" links. (2)
 
 ### Errors and empty states
 
-- An error says what happened, why, and what to do next, in words. Do not rely on color or a code. (4, WCAG 3.3.1, 3.3.3)
-- Never blame the person. No raw status codes, stack text or table names. Keep the `code` field for programs only.
-- Say what is missing or wrong at the field, in the field's own words. Example: "Enter the review number" not "Invalid input". (4)
-- An empty state says what this area is, why it is empty and how to start. "No open cases" alone is not enough where the person can act. (3, house rule)
-- Every input has a visible label and, where needed, a hint. Do not use placeholder text as the label. (3, WCAG 3.3.2)
+- Write each error to say what happened, why, and what to do next, in words. Do not rely on color or a code. (4, WCAG 3.3.1, 3.3.3)
+- Never blame the person. Show no raw status codes, stack text or table names. Keep the `code` field for programs only.
+- Say what is missing or wrong at the field, in the field's own words. Write "Enter the review number", not "Invalid input". (4)
+- Write each empty state to say what the area is, why it is empty and how to start. "No open cases" alone is not enough where the person can act. (3, house rule)
+- Give every input a visible label and, where needed, a hint. Do not use placeholder text as the label. (3, WCAG 3.3.2)
 
 ### Numbers, dates and statistics
 
 - Use numerals for numbers. Use "to" for ranges. Show the unit. (1, 2, 4)
-- Dates: "October 14, 2026". In dense tables you may use "Oct 14, 2026". Never write only numbers like 10/14/26. (house rule)
-- Times: "5:30 pm" with the time zone on first use on a page. State whether a deadline counts calendar days or business days. (house rule)
-- Statistics on the list: say what was counted, over what period, and how many cases. Give the interval or range with the estimate. Say "the true value is probably between X and Y", not "X". Say what the number does not show. (5)
+- Write dates as "October 14, 2026". In dense tables you may write "Oct 14, 2026". Never write only numbers, such as 10/14/26. (house rule)
+- Write times as "5:30 pm" and give the time zone on first use on a page. Say whether a deadline counts calendar days or business days. (house rule)
+- For statistics on the list, say what you counted, over what period, and how many cases. Give the interval or range with the estimate. Write "the true value is probably between X and Y", not "X". Say what the number does not show. (5)
 - Do not call a list score a finding or a decision. Say it is a starting point for a human reviewer. (10, house rule)
 - Explain differences between groups as differences in how often cases are listed, not as a judgment about people. (5, house rule)
 
 ### Words to avoid
 
-- Latin: "e.g.", "i.e.", "etc.", "via" (use "for example", "that is", "through"). (4)
-- Words from the jargon list: utilize, leverage, facilitate, commence, pursuant to, aforementioned, in the event that, with regard to. (1)
-- Internal codes in anything a person reads: gate ids (HG-2, HG-10), SOD-5, slice numbers, table or permission names. These stay in code and design docs.
-- Acronyms: spell out on first use per page with the acronym in parentheses. Acronyms every user knows from daily work (SNAP, QC, ID, PDF) may stay. (1, 6)
+- Latin: avoid "e.g.", "i.e.", "etc." and "via". Write "for example", "that is", "and so on" and "through". (4)
+- Jargon: utilize, leverage, facilitate, commence, pursuant to, aforementioned, in the event that, with regard to. (1)
+- Internal codes in anything a person reads: gate ids (HG-2, HG-10), SOD-5, slice numbers, and table or permission names. These stay in code and design docs.
+- Acronyms: spell out on first use per page, with the acronym in parentheses. Acronyms every user knows from daily work (SNAP, QC, ID, PDF) may stay. (1, 6)
 
 ### Emphasis and lists
 
 - Bold only the single most important warning on a page. (4)
-- Bullets for three or more parallel items. No semicolons inside bullets. (4)
+- Use bullets for three or more parallel items. Put no semicolons inside bullets. (4)
 
 ### Accessibility in copy
 
-- Every page has one `h1` that matches the menu label. Headings are in order. (WCAG 1.3.1, 2.4.6)
-- Messages that appear after an action are announced to screen readers (live region or focus move). (WCAG 4.1.3)
-- Tables have captions or an `aria-label`; scrollable regions are keyboard-focusable and labeled. (WCAG 2.1.1, 1.3.1)
-- The page language is set. Plain-language letters are available in the languages our State's language-access plan requires. (WCAG 3.1.1, Title VI; the State plan decides which languages)
+- Give every page one `h1` that matches the menu label. Keep headings in order. (WCAG 1.3.1, 2.4.6)
+- Announce messages that appear after an action to screen readers, with a live region or a focus move. (WCAG 4.1.3)
+- Give tables captions or an `aria-label`. Make scrollable regions keyboard-focusable and labeled. (WCAG 2.1.1, 1.3.1)
+- Set the page language. Make plain-language letters available in the languages the jurisdiction's language-access plan requires. The plan decides which languages. (WCAG 3.1.1, Title VI)
+
+## Documentation pages
+
+These rules apply to the pages in `docs/`, which GitBook publishes. They add to the rules above. The sources are the Google developer documentation style guide (source 11) and the Federal Plain Language Guidelines (source 12). Where a rule above is stricter, the stricter rule wins.
+
+- Write headings that name the task or the thing: "Add a setting", "Running the tests". Do not write "Overview of settings". (11)
+- Write headings in sentence case. Capitalize only the first word and proper nouns. (11)
+- Write procedures as numbered lists. Put one action in each step, and start it with a verb. Use bullets when order does not matter. (11, 12)
+- Put the point first. Say what a page covers in its first sentence, and give it in the `description` line of the page header. (12)
+- Write to "you". Use present tense and active voice. (11, 12)
+- Give every table a header row. Use a table only for items that share the same attributes. (11)
+- Write link text that names the target page, such as "[Database](DATABASE.md)". Do not write "here" or "this page". (11, WCAG 2.4.4)
+- Do not write "simply" or "just". They make a step sound easy when it is not. (11)
+- Define a term the first time a page uses it. Use the same word for the same thing on every page. (11, 12)
+- Use a callout (a GitBook `hint` block) only for a warning or a decision the reader must make. (11, house rule)
 
 ## Glossary for staff pages
 
@@ -129,14 +154,14 @@ Page-specific meanings that are not in the table must be added here before use.
 
 ## Letters and notices
 
-Letters to households follow the same rules plus the notice content set by 7 CFR 273.2 and 273.13 (adverse action and fair hearing rights). Required wording comes from the regulation and the State's approved notices, not from this file. Do not shorten or reword it without a legal check. Add the USDA nondiscrimination statement where the State's notices already carry it.
+Letters to households follow the same rules plus the notice content set by 7 CFR 273.2 and 273.13 (adverse action and fair hearing rights). Required wording comes from the regulation and the agency's approved notices, not from this file. Do not shorten or reword it without a legal check. Add the USDA nondiscrimination statement where the agency's notices already carry it.
 
 ## How we check
 
-- Review steps for any changed text: read it aloud, find the longest sentence, search the jargon list, confirm one name per thing, confirm every error has what happened, why and what to do.
-- Tests that assert wording are updated with the copy. Error `code` values, routes and permissions do not change for wording.
-- Open items need a person: wording of the FNA transition, State language-access languages, and any change to required notice text.
+- Review changed text in these steps: read it aloud, find the longest sentence, search the jargon list, confirm one name per thing, and confirm every error says what happened, why and what to do.
+- Update tests that assert wording together with the copy. Error `code` values, routes and permissions do not change for wording.
+- These open items need a person: wording of the FNA transition, the languages the jurisdiction's language-access plan requires, and any change to required notice text.
 
 ## Term help (designed, not built)
 
-Pulled in from earlier design and planning artifacts on 2026-10-16 (spec, Open work tracker, items A16). A defined term gets a dotted underline. Selecting it shows the plain definition, its citation, "approved by policy staff", and a link to ask the policy chat.
+This design came from earlier planning artifacts on 2026-10-16 (the spec, the Open work tracker, item A16). A defined term gets a dotted underline. Selecting it shows the plain definition, its citation, "approved by policy staff", and a link to ask the policy chat.

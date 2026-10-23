@@ -1,64 +1,118 @@
-<!-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC -->
-<!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
+---
+description: 'How the platform turns off unused accounts, warns the security manager about account changes and unusual use, and runs access reviews.'
+---
 
 # Account management (NIST 800-53 AC-2)
 
-The platform switches off unused accounts, tells the security manager about account changes and unusual use, and runs access reviews. Each limit is the FedRAMP Rev. 5 Moderate value from the fedramp.gov baseline workbook (FedRAMP_Security_Controls_Baseline.xlsx, read 2026-10-15). The control text is NIST SP 800-53 Rev. 5, from NIST's OSCAL catalog. FedRAMP notice 0013 (2026) removes most FedRAMP-assigned parameter values from the Rev. 5 baselines, so these limits are now the platform's own. They keep the values read on 2026-10-15.
+The platform turns off unused accounts. It tells the security manager about account changes and unusual use. It opens access reviews. This follows control AC-2 in National Institute of Standards and Technology (NIST) Special Publication 800-53 Revision 5.
 
-Code: `server/domain/account_watch.ts` (the account watch), `server/routes/account_watch.ts`, `server/auth/service.ts` (`disableAccount`, `enableAccount`). Settings: `accountManagement` in `settings/policy/base.json`. Screens: Security notices and Access reviews, under Administration. Tests: `test/account_watch.test.ts`.
+Code: `server/domain/account_watch.ts` (the account watch), `server/routes/account_watch.ts`, and `server/auth/service.ts` (`disableAccount`, `enableAccount`). Settings: the `accountManagement` block in `settings/policy/base.json`. A jurisdiction overrides it in `settings/agencies/<name>/policy.json`. The schema and its limits are in `server/config.ts`. Tests: `test/account_watch.test.ts`.
 
-## What is required and what the platform does
+{% hint style="info" %}
+The numbers on this page are the defaults in `settings/policy/base.json` on October 23, 2026. If the file and this page differ, the file is right.
+{% endhint %}
 
-| Control               | FedRAMP Moderate value                                                   | What the platform does                                                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-2(3)(d) inactivity | 90 days                                                                  | Warns the person 14 and 3 days before (in the app, and by email when the State has email set up). Switches the account off at 90 days. Service keys unused for 90 days are revoked. |
-| AC-2(3) disable       | 24 hours                                                                 | Switch-off takes effect at once and ends every session.                                                                                                                             |
-| AC-2(h) notify        | 24 hours (account no longer needed); 8 hours (left, moved, need changed) | The security manager is told of every switch-off, removed role and change of office or manager within 5 minutes (the watch runs every 5 minutes).                                   |
-| AC-2(j) review        | Quarterly for privileged access, yearly for the rest                     | A review of privileged accounts opens every 3 months and of all other accounts every 12, each due in 30 days. A late review is reported.                                            |
-| AC-2(12) unusual use  | Report to at least the ISSO                                              | Privileged accounts are watched for the signals below and the security manager (the ISSO role) is told.                                                                             |
-| AC-2(13) high-risk    | 1 hour (platform limit; FedRAMP no longer assigns a value)               | See docs/AUTH_DESIGN.md: the hourly check with the State's sign-in.                                                                                                                 |
+{% hint style="info" %}
+Open question for Graham: the `base.json` note says each default follows the Federal Risk and Authorization Management Program (FedRAMP) Rev. 5 Moderate baseline. The old version of this page said FedRAMP notice 0013 (2026) removed most assigned values, so the limits are the platform's own. I could not confirm that notice from the repository. Which wording do you want?
+{% endhint %}
+
+## The watch must run
+
+The account watch runs every 5 minutes. It runs only on a server that starts with the environment variable `QCP_SCHEDULER=1`. Without it, nothing turns off inactive accounts, sends security notices or opens reviews. Break-glass expiry stops too.
+
+- A production server without `QCP_SCHEDULER=1` logs a warning at start (`server/server.ts`).
+- The System health page shows whether any server runs the watch. A watch that has not run for more than 15 minutes shows as stopped.
+- Several servers can run it. A lease row (`account_watch_lease`, 15 minutes) lets one run at a time. Each notice has a key, so a repeat does nothing.
+
+## What the platform does
+
+| Rule                     | Default                                                   | What the platform does                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn off unused accounts | 90 days (`inactivity.disableAfterDays`, at most 90)       | Turns the account off and ends every session. It excludes the break-glass account. Service keys that go unused for the same time are revoked.           |
+| Warn before turn-off     | 14 days and 3 days before (`inactivity.warnDaysBefore`)   | Warns the person in the app, and by email when the jurisdiction has set `messageProvider`.                                                              |
+| Report account changes   | Within 8 hours; the watch runs every 5 minutes            | Tells the security manager about every turn-off, removed role and change of office, manager, department or staff ID. The first scan looks back 8 hours. |
+| Review access            | Every 3 months for privileged accounts, 12 for all others | Opens a review for each account. Each review is due in 30 days (`reviews`). A late review is reported as `review_overdue`.                              |
+| Report unusual use       | Signals in the next section                               | Tells the security manager. If nobody can be told, it tells the security auditor.                                                                       |
+| Check with the provider  | 60 minutes at most (`auth.session.idpRecheckMinutes`)     | See [Authentication design](AUTH_DESIGN.md).                                                                                                            |
+
+How the 90 days are counted:
+
+- The clock for each account is its last use. The platform never starts the clock before the first run of the watch (`inactivity_start`). Turning the watch on does not turn off old accounts without warning.
+- Turning an account back on (`enableAccount`) resets its last use, so it does not turn off again at once.
+- An account turned off for inactivity keeps its link to the identity provider. A SCIM `active` set to true turns it on again. Read [Accounts from the identity provider](PROVISIONING.md).
 
 ## Who is privileged
 
-Holders of `system_admin`, `security_manager` and `security_auditor` (`accountManagement.privilegedRoles`), the break-glass account, and service accounts.
+A privileged account is any account with a role in `accountManagement.privilegedRoles`, the break-glass account, or a service account. The default roles are `system_admin`, `security_manager` and `security_auditor`.
 
-## Unusual-use signals (AC-2(12))
+## Who gets notices
 
-NIST's guidance names "times of the day or locations that are not consistent with the normal usage patterns of individuals". FedRAMP's AU-2 list for web applications adds administrator activity, authentication and authorization checks, and permission changes. The platform reports:
+The roles in `accountManagement.notifyRoles` get them. The default is `security_manager`. If nobody in that group can be told, the roles in `fallbackRoles` get them. The default is `security_auditor`.
 
-| Signal                | When                                                                                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New network           | Sign-in from an IPv4 /24 or IPv6 /48 not seen for that person in 90 days (never on the first sign-in)                                              |
-| New browser or device | Sign-in from a browser family and operating system not seen in 90 days                                                                             |
-| Outside work hours    | A sign-in or action outside the State's hours (default Monday to Friday, 6 AM to 8 PM, State time). People only; service accounts run on schedules |
-| Many records read     | Reads, prints and exports in a day at 3 times the person's median day over 30 days, and at least 50                                                |
-| Many refusals         | 10 refusals (permission denied, failed sign-in or step-up) in 15 minutes                                                                           |
-| Privileged role given | Any account given a privileged role, at creation or later                                                                                          |
-| Emergency account     | The break-glass account switched on, and each sign-in with it                                                                                      |
-| New sign-in method    | A new authenticator or passkey added, or a recovery code used                                                                                      |
-| Locked out            | The account locked after failed sign-ins                                                                                                           |
+- Nobody is told about themselves. Nobody sees or closes a notice about themselves.
+- The security manager role holds `access:review`. The security auditor can read notices with `access:notices`.
+- A notice with nobody to tell is written to the audit log as a failure.
+- At least two people must keep getting notices. The administrator screen and the review refuse to turn off, or take the role from, one of the last two.
 
-## Rules that keep the watch honest
+## Unusual-use signals
 
-- Account changes are read from the audit log. Every change and its audit entry commit in one transaction, so no path (administrator, SCIM, break-glass, review, inactivity) is missed.
-- Nobody is told about themselves, sees notices about themselves, or marks them as looked at. When the subject is the only security manager, the security auditor is told.
-- At least two people must keep receiving notices. The administrator screen and the review refuse to switch off, or take the role from, one of the last two.
-- A notice with nobody to tell is written to the audit log as a failure, so it goes out with the security-log export.
-- Nobody reviews their own access. Removing access in a review needs a fresh second-factor check.
-- Settings cannot be loosened past the FedRAMP values: inactivity at most 90 days, reviews at most every 3 and 12 months.
-- The 90 days start no earlier than the first run, so switching the watch on never switches off old accounts without warning.
-- Several servers can run it: a lease row lets one run at a time, and every notice has a key that makes a repeat do nothing.
+| Signal                    | Applies to      | When                                                                                                                                                 |
+| ------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disabled`                | Every account   | The account was turned off.                                                                                                                          |
+| `roles_removed`           | Every account   | A role was taken away.                                                                                                                               |
+| `transferred`             | Every account   | An update changed the office, manager, department or staff ID.                                                                                       |
+| `privileged_role_granted` | Every account   | Any account got a privileged role, at creation or later.                                                                                             |
+| `break_glass_enabled`     | Every account   | The break-glass account was turned on.                                                                                                               |
+| `break_glass_used`        | Every account   | Someone signed in with the break-glass account.                                                                                                      |
+| `new_network`             | Privileged only | A sign-in came from an IPv4 /24 or IPv6 /48 network not seen for that person in `newNetworkDays` (90). The first sign-in never counts.               |
+| `new_device`              | Privileged only | A sign-in came from a browser family and operating system not seen in that time.                                                                     |
+| `off_hours`               | Privileged only | A sign-in, or a successful action other than a sign-in step, happened outside `workHours`. It covers people only, not service accounts.              |
+| `bulk_reads`              | Privileged only | An hourly check finds a day of reads at or above the larger of `bulk.minimum` (50) and `bulk.factor` (3) times the person's median day over 30 days. |
+| `repeated_refusals`       | Privileged only | `refusals.count` (10) refusals in `refusals.windowMinutes` (15) minutes.                                                                             |
+| `authenticator_added`     | Privileged only | A new authenticator app or passkey was added.                                                                                                        |
+| `recovery_code_used`      | Privileged only | A recovery code was used.                                                                                                                            |
+| `locked_out`              | Privileged only | The account locked after failed password sign-ins.                                                                                                   |
 
-## Privacy (AC-2(12) guidance; for the State's privacy impact assessment)
+The work hours default to Monday to Friday, 06:00 to 20:00, in the time zone `America/New_York`. Each jurisdiction sets its own in `accountManagement.workHours`. The time zone must be an IANA name, and the start must be before the end.
 
-NIST notes that watching for unusual use can reveal how people behave. What the watch keeps:
+The bulk-read signal counts these audit actions: `case.read`, `case.list`, `case.file.print`, `report.*.read`, and any export.
 
-- For privileged accounts only: the sign-in network (/24 or /48) and browser family, as keyed hashes in `sign_in_profiles`, with first and last seen dates. The key is derived from the data key and used for nothing else.
-- Counts of reads per day, computed from the audit log and not stored.
-- Notice text: a staff name and what happened. A new-browser notice names the browser family (for example "Chrome on Windows").
-- The sessions table keeps the raw address and browser string, as it did before this feature.
+## Reviews
 
-## Still to decide
+- A review lists the accounts that are due. The security manager keeps or removes each one.
+- Nobody can review their own access. `decide` refuses it.
+- Removing an account needs a fresh second-step check within `auth.mfa.stepUpMinutes` (5). Removal turns the account off now, with the review as the reason.
+- The service refuses a removal that would leave fewer than two people who receive notices.
 
-- Who reviews the security manager's own access when the State has only one security manager. Today that item stays open, and the review cannot finish until another person holds the security manager role.
-- Whether the bulk-read signal should also watch roles that read cases (QC director, supervisors). The privileged roles cannot read cases, so today it mainly covers the break-glass account.
+Screens: Security notices, Access reviews, Access settings and Emergency access. They sit under Administration in `server/domain/page_registry.ts`. Security notices and Access reviews need `access:notices`. Access settings needs `access:read`.
+
+## Settings checks
+
+`validateInvariants` in `server/config.ts` refuses a configuration when:
+
+- A role in `accountManagement` does not exist.
+- The time zone is not an IANA name.
+- The work start is not before the work end.
+- `warnDaysBefore` has a value that is not less than `disableAfterDays`.
+
+The schema caps inactivity at 90 days, the privileged review at 3 months and the other review at 12 months. A jurisdiction can tighten these limits. It cannot loosen them.
+
+## Privacy
+
+NIST notes that watching for unusual use can show how people behave. Use this list for the jurisdiction's privacy impact assessment.
+
+- **Kept for privileged accounts only:** the sign-in network (/24 or /48) and browser family, as keyed hashes in the table `sign_in_profiles`, with first and last seen dates. The key comes from the data key by HKDF and is used for nothing else.
+- **Not stored:** counts of reads per day. The platform works them out from the audit log.
+- **In notice text:** a staff name and what happened. A new-browser notice names the browser family, for example "Chrome on Windows".
+- **Unchanged:** the sessions table keeps the raw address and browser string.
+- **Never in notices or email:** case data.
+
+## Open decisions
+
+{% hint style="info" %}
+Open question for Graham: who reviews the security manager's own access when a jurisdiction has only one security manager? Today that item stays open. The review cannot finish until another person holds the security manager role.
+{% endhint %}
+
+{% hint style="info" %}
+Open question for Graham: should the bulk-read signal also cover roles that read cases, such as the QC director and supervisors? The privileged roles cannot read cases, so today the signal mainly covers the break-glass account.
+{% endhint %}

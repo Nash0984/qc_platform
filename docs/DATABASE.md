@@ -1,101 +1,172 @@
+---
+description: 'How qc-platform connects to Postgres, keeps agencies apart, changes the schema, loads rules, and backs up and restores a hosted database.'
+---
+
 # Database
 
-The product runs on Postgres 18. Development and tests use an embedded copy (PGlite). Hosted environments use Neon, project `qc-platform` (id `patient-feather-39221917`, AWS us-east-1), database `qcplatform`, branch `main`.
+qc-platform runs on Postgres 18. Development and tests use an embedded copy (PGlite 0.5.8, which reports PostgreSQL 18.3). Hosted environments use Neon.
 
-## Connecting
+{% hint style="info" %}
+Open question for Graham: the facts about the hosted Neon setup, the Neon plan limits and the Neon compliance status come from the old page. The code cannot prove them. The fetch of the Neon pages was blocked on October 23, 2026, so none was rechecked. Please confirm each Neon fact before launch.
+{% endhint %}
 
-| Setting               | Value                                                                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it.                                                                       |
-| `DATABASE_URL_DIRECT` | The **migration login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the migration login, and the migration lock needs one fixed connection. |
-| `DATABASE_POOL_MAX`   | Connections this server keeps open. Default 10.                                                                                                                                  |
-| `QCP_DATA_KEY`        | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key.                                                           |
+The old page named the Neon project `qc-platform` in AWS us-east-1, with the database `qcplatform` on branch `main`. Look up the project ID in the Neon console. This page does not copy it.
 
-With no `DATABASE_URL`, the server uses the embedded database in `QCP_DB_DIR` (default `data/pgdata`).
+## Connect to the database
 
-Every other environment setting the server reads is listed in `.env.example`.
+| Setting               | What it holds                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | The agency's app login, at Neon's pooled address (the host ends in `-pooler`). The running server uses it.                         |
+| `DATABASE_URL_DIRECT` | The migration login, at Neon's direct address (no `-pooler`). Migrations use it only.                                              |
+| `DATABASE_POOL_MAX`   | The number of connections this server keeps open. The default is 10.                                                               |
+| `QCP_DATA_KEY`        | 64 hex characters. It encrypts one-time-code seeds and other secrets at rest. Every server for one database must use the same key. |
+| `QCP_DB_DIR`          | The folder for the embedded database. The default is `data/pgdata`. The server uses it only when `DATABASE_URL` is empty.          |
+| `DB_LOGIN_PASSWORD`   | The password for `npm run db:login` when it makes an agency login.                                                                 |
 
-Keep these values in a secret store or in `qcp-secrets.env` (made by `scripts/first_admin.sh`, never committed). Connection strings carry a password.
+`.env.example` lists every setting the server reads. Nothing loads that file. Set the names in the shell or in your host's secret store.
 
-## Keeping agencies apart
+Keep these values in a secret store or in `qcp-secrets.env`. `scripts/first_admin.sh` makes that file, and git ignores it. A connection string carries a password.
 
-The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2): a State's agency with its local offices, or an approved Indian tribal organization. `agency_id` names the agency that owns a row. `jurisdiction` names a geographic or legal unit (US, DE, DC, NYC, VI); one agency can cover several.
+## How agencies stay apart
 
-- Each agency has its own Neon project. This is the "maximum extent possible" separation that CMS ARC-AMPE AC-03 and IRS Pub 1075 §3.3.1 ask for.
-- The database is the separation. A login reaches one database, so it cannot read another agency's rows. Decision D-28 (2026-10-18) dropped row-level security: with one agency per database it had nothing to separate.
-- Inside each database, every table but `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data) still carries `agency_id`, so rows can be exported or linked across agencies later.
-- The agency comes from the login (`session_user`), through the table only the migration login can change, `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
-- Group roles, one per purpose (NIST SP 800-53 AC-6):
+The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2). The regulation defines it as the agency that runs SNAP with its local offices, or an approved Indian tribal organization. In this page, `agency_id` names the agency that owns a row. `jurisdiction` names a geographic or legal unit such as US, DE, DC, NYC or VI. One agency can cover several jurisdictions.
 
-| Group            | Can do                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| `qcp_app`        | Read and write the agency's tables. Cannot change or delete the audit log (AU-9) or the login map.       |
-| `qcp_reporting`  | Read the agency's tables except sign-in secrets. No writes.                                              |
-| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                               |
-| migration        | Runs migrations and can change anything. The server refuses to run as the migration login in production. |
+- **One database per agency.** Each agency has its own Neon project. This is the "maximum extent possible" separation that CMS ARC-AMPE control AC-03 and IRS Publication 1075 section 3.3.1 ask for.
+- **The database is the separation.** A login reaches one database, so it cannot read another agency's rows. Decision D-28 (October 18, 2026) dropped row-level security. With one agency per database it had nothing to separate. The schema holds no row-level security policy.
+- **Every row names its agency.** Every table has an `agency_id` column except `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data). Rows can later be exported or linked across agencies.
+- **The login sets the agency.** The function `qcp_current_agency()` reads the agency from `session_user` through the table `db_login_agency`. Only the migration login can change that table. The app cannot fake its agency. `SET ROLE` changes only `current_user`, and `SET SESSION AUTHORIZATION` needs a superuser.
+- **Start-up check.** The server checks that its login belongs to its configured agency (`server/db/agency.ts`). It stops if not. In production it also refuses to run as the migration login.
 
-- At start the server checks its login belongs to its configured agency (`server/db/agency.ts`) and stops otherwise.
-- `test/agency_separation.test.ts` proves each grant with real logins (7 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
+Each login joins one group role. The roles follow least privilege (NIST SP 800-53 AC-6).
 
-Known limits, from the 2026-10-16 review:
+| Group role       | What it can do                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `qcp_app`        | Read and write the agency's tables. It cannot change or delete the audit log (AU-9) or the login map. |
+| `qcp_reporting`  | Read the agency's tables except sign-in secrets. It cannot write.                                     |
+| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                            |
+| Migration login  | Run migrations and change anything.                                                                   |
 
-- The baseline adds `agency_id` to 19 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
-- Reporting logins read every table except sign-in secrets (`totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys`, `users.password_hash`) and the login map.
+`test/agency_separation.test.ts` holds 11 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`.
+
+{% hint style="warning" %}
+The FedRAMP penetration test guidance (section 3.1.4) still asks for an agency-to-agency test on two live agencies before launch. No such test is in the repository.
+{% endhint %}
+
+### Known limits
+
+- The schema adds `agency_id` to 19 tables that had none, with no backfill. It runs only on an empty database. That holds before launch. After launch, add a numbered migration that backfills from the parent row.
+- Reporting logins read every table except the sign-in secrets and the login map. The excluded tables are `totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys` and `db_login_agency`. They also cannot read `users.password_hash`.
 
 ### Add an agency login
 
-1. Do not make the login in Neon's console: those logins join `neon_superuser`, which holds more rights than the app needs. `npm run db:login` refuses a login with superuser rights.
-2. With the migration login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL, grants its group role and maps it in one transaction. The password becomes a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password.
-3. Put that login's pooled address in the server's `DATABASE_URL`.
+{% stepper %}
+{% step %}
+Do not make the login in Neon's console. Those logins join `neon_superuser`, which holds more rights than the app needs. `npm run db:login` refuses a login with superuser rights.
+{% endstep %}
+
+{% step %}
+Set `DB_LOGIN_PASSWORD` to a new password of at least 24 characters. Run the script with the migration login:
+
+```bash
+npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app
+```
+
+The `--purpose` value is `app`, `reporting` or `audit_read`. The script makes the login with SQL, grants its group role and maps it, all in one transaction. It turns the password into a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password.
+{% endstep %}
+
+{% step %}
+Put that login's pooled address in the server's `DATABASE_URL`.
+{% endstep %}
+{% endstepper %}
 
 ## Federal tax information
 
-The product accepts federal tax information (FTI). It is required: the income and eligibility verification match under 7 CFR 272.8 brings IRS unearned income into household records. IRS Pub 1075 §3.3.1 requires a FedRAMP-authorized cloud for it, and Neon lists no FedRAMP authorization ([Neon compliance](https://neon.com/docs/security/compliance)). Decision 2026-10-16: FTI goes in its own labeled tables in a second database on a FedRAMP-authorized Postgres (for example AWS RDS in GovCloud), with Pub 1075 safeguards. That database is not built yet. Until it is, each agency confirms its safeguards under Document checks (setting `restricted_income_allowed`) before IRS income loads.
+The product accepts federal tax information (FTI). The income and eligibility verification match under 7 CFR 272.8 brings IRS unearned income into household records. IRS Publication 1075 section 3.3.1 requires a FedRAMP-authorized cloud for FTI. The old page said Neon lists no FedRAMP authorization ([Neon compliance](https://neon.com/docs/security/compliance)). That page was not rechecked.
 
-## Schema files
+The decision of October 16, 2026 was to keep FTI in its own labeled tables in a second database on a FedRAMP-authorized Postgres, for example AWS RDS in GovCloud, with Publication 1075 safeguards.
 
-- Before launch there is one file, `server/db/schema.sql`, and it is edited in place. Every database is rebuilt from it after a change.
-- After the first database holds data that must be kept, the baseline is frozen. Each change goes in a new numbered file that runs once. An applied file is never edited.
-- Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file has changed since it ran, the server stops with a message that says to rebuild.
-- `npm run db:check` compares a hosted database with a fresh one built from the files (columns, constraints, indexes, triggers, functions, views, sequences, row-level security policies, which tables have row-level security on and forced, and the grants to the three group roles). It also lists parts that exist only in the hosted database. It reads the catalog only.
+Not built: that second database. Until it exists, each agency confirms its safeguards on the Document checks screen before IRS income loads. The setting is `restricted_income_allowed`, and it defaults to false (`server/db/schema.sql`, line 2230).
+
+## Change the schema
+
+- Before launch there is one file, `server/db/schema.sql`. Edit it in place and rebuild every database after a change.
+- After the first database holds data you must keep, freeze the baseline. Put each change in a new numbered file that runs once. Never edit an applied file. The list of files is `MIGRATIONS` in `server/db/client.ts`.
+- Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file changed after it ran, the server stops with a message that says to rebuild.
+- `npm run db:check` compares a hosted database with a fresh one built from the files. It compares columns, constraints, indexes, triggers, functions, views, sequences, policies, the row-level security flags and the grants to the three group roles. It also lists parts that exist only in the hosted database. It reads the catalog only, never rows.
 
 ## Data loaded at start
 
-- The schema files hold structure only (no rows).
-- Rule records are the one kind of data loaded at start. `seedRules` reads the 19 files in `settings/rules` (971 rules) and adds any rule the database lacks. A rule's key includes its start date, so a new federal value is a new record. A rule a State has edited is never overwritten; State changes go through the rule-change queue (human gate HG-7).
-- Rules stay out of migrations. A migration runs once, so a rule added to the files later would never reach an existing database, and SQL copies of the files could drift from the reviewed originals.
-- No other data is loaded at start. Demo data lives in `tools/demo` and never runs in the product.
+- The schema files hold structure only. They hold no rows.
+- Rule records are the one kind of data loaded at start. `seedRules` in `server/rules/store.ts` reads every `.json` file in `settings/rules/` and adds any rule the database lacks. Today that is 20 files and 997 rules. A rule's key includes its start date, so a new federal value is a new record.
+- A rule that an agency edited is never overwritten. Agency changes go through the rule-change queue under gate HG-7.
+- Rules stay out of migrations. A migration runs once, so a rule added to the files later would never reach an existing database. SQL copies of the files could also drift from the reviewed originals.
+- Nothing else loads at start. Demo data lives in `tools/demo` and never runs in the product.
 
-## Backup and restore
+## Back up and restore
 
-- Free plan today: 6 hours of history, 1 manual snapshot, no scheduled snapshots. Scale: 30 days of history and snapshot schedules.
-- Restore drill: restore a snapshot to a **side branch only**. Pass `finalize: false` (API or MCP) or choose "restore to a new branch" in the console. A finalized restore moves main's compute onto the restored copy.
-- Check the restored branch with `npm run db:check` and row counts, then delete it.
+The old page recorded these Neon limits. Check them against your plan.
+
+- Free plan: 6 hours of history, 1 manual snapshot and no scheduled snapshots.
+- Scale plan: 30 days of history and snapshot schedules.
+
+Run the restore drill like this.
+
+{% stepper %}
+{% step %}
+Restore a snapshot to a side branch only. Pass `finalize: false` through the API or MCP, or choose "restore to a new branch" in the console. A finalized restore moves the main branch's compute onto the restored copy.
+{% endstep %}
+
+{% step %}
+Check the restored branch with `npm run db:check` and with row counts.
+{% endstep %}
+
+{% step %}
+Delete the restored branch.
+{% endstep %}
+{% endstepper %}
 
 ## Rebuild a database (before launch only)
 
-1. In Neon, take a snapshot of the branch (Backup and restore, then Create snapshot).
-2. In Neon's SQL editor, remove the `public` schema with CASCADE, then create it again owned by `qcplatform_owner`.
-3. Start the server once with the database settings above. It runs the schema files and loads the delivered rules.
-4. Map the app login (`npm run db:login`), then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses.
-5. Run `npm run db:check`.
+{% stepper %}
+{% step %}
+In Neon, take a snapshot of the branch (Backup and restore, then Create snapshot).
+{% endstep %}
 
-## Needs a paid Neon plan
+{% step %}
+In Neon's SQL editor, remove the `public` schema with CASCADE. Create it again, owned by `qcplatform_owner`.
+{% endstep %}
 
-| Item                                                 | Plan                                                             | Source                                 |
-| ---------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
-| pgAudit database log (installed, not loaded on free) | Scale, HIPAA mode                                                | NIST AU-2, AU-12; Neon HIPAA docs      |
-| 30-day history, snapshot schedules                   | Scale (schedules from Launch)                                    | NIST CP-9, CP-10                       |
-| IP allow list, private networking                    | Scale                                                            | 7 CFR 272.1(c)(2) "adequately protect" |
-| Protected main branch                                | Launch (2), Scale (5); free slot already used by another project | NIST CM-3                              |
+{% step %}
+Start the server once with the database settings above. It runs the schema files and loads the delivered rules.
+{% endstep %}
+
+{% step %}
+Map the app login with `npm run db:login`. Then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses.
+{% endstep %}
+
+{% step %}
+Run `npm run db:check`.
+{% endstep %}
+{% endstepper %}
+
+## Items that need a paid Neon plan
+
+These come from the old page and are not rechecked.
+
+| Item                                                 | Plan                                                                  | Control or source                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------- |
+| pgAudit database log (installed, not loaded on free) | Scale, HIPAA mode                                                     | NIST AU-2, AU-12; Neon HIPAA docs      |
+| 30-day history, snapshot schedules                   | Scale (schedules from Launch)                                         | NIST CP-9, CP-10                       |
+| IP allow list, private networking                    | Scale                                                                 | 7 CFR 272.1(c)(2) "adequately protect" |
+| Protected main branch                                | Launch (2), Scale (5). A free slot is already used by another project | NIST CM-3                              |
 
 ## History
 
-- 2026-10-15: Neon first set up from the baseline.
-- 2026-10-16: Neon was 14 tables and 16 columns behind, because the baseline changed 9 times after it ran. Snapshot `before-baseline-rebuild-2026-10-16` taken, schema rebuilt, 971 rules loaded, `db:check` matched on all five parts.
-- 2026-10-16: Restore drill from that snapshot: restored and queryable in about 7 seconds; users, rules and audit counts matched (1, 971, 1). The restore was finalized onto main by mistake; the rebuilt copy was kept as branch `main-before-restore-drill-2026-10-16`, and main was rebuilt again with the agency columns.
+- October 15, 2026: Neon first set up from the baseline.
+- October 16, 2026: Neon was 14 tables and 16 columns behind, because the baseline changed 9 times after it ran. The team took the snapshot `before-baseline-rebuild-2026-10-16`, rebuilt the schema and loaded 971 rules. `db:check` matched. (The rule count is now 997.)
+- October 16, 2026: A restore drill from that snapshot restored in about 7 seconds. Users, rules and audit counts matched (1, 971, 1). The restore was finalized onto main by mistake. The team kept the rebuilt copy as the branch `main-before-restore-drill-2026-10-16` and rebuilt main again with the agency columns.
 
 ## Options noted
 
-- Pulled in from earlier design and planning artifacts on 2026-10-16 (spec, Open work tracker, items A26). Postgres 18 temporal keys can reject overlapping date ranges for dated parameters. They were tested in Neon project `jawn-prototype-pg18`.
-- The JAWN review warned that Neon's pooled connections can carry one client's session setting to another client. This design avoids that: the agency comes from the login (`session_user`), not a session setting.
+- Postgres 18 temporal keys can reject overlapping date ranges for dated parameters. They were tested in the Neon project `jawn-prototype-pg18`. No table in `server/db/schema.sql` uses one yet.
+- A JAWN review warned that Neon's pooled connections can carry one client's session setting to another client. This design avoids the risk. The agency comes from the login (`session_user`), not from a session setting.
