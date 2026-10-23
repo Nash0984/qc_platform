@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {S, api, has, errText} from '@/lib/api';
+import {S, api, agencyZone, has, errText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
@@ -70,9 +70,10 @@ const OUTCOMES: [string, string][] = [
 ];
 const err = (e: unknown) => toast.error(errText(e));
 const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
+  new Date(iso).toLocaleString('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: agencyZone(),
   });
 
 function Answer({flag, onDone}: {flag: Flag; onDone: () => void}) {

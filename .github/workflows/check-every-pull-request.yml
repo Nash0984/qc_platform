@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# Runs npm run verify (every check and every test) on each pull request and on main.
+# Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
+# Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
+# Data handled: the repository's synthetic test data only. No secrets are set.
+# Actions are pinned to commit SHAs (checkout v7.0.1, setup-node v7.1.0, pnpm/action-setup v6.1.0, read 2026-10-23).
+name: Check every pull request
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify (Node ${{ matrix.label }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: pinned
+            node-version-file: .nvmrc
+          - label: '26'
+            node-version: '26'
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Trust sign-in: the database lives only inside this job, so no password is stored or printed.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ matrix.node-version-file }}
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Install packages
+        run: |
+          npm ci
+          pnpm --dir portal install --frozen-lockfile
+      - name: Install lint tools
+        run: pipx install ruff && pipx install shellcheck-py && pipx install shfmt-py && pipx install reuse
+      - name: Install the PDF browser and fonts
+        run: |
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
+      - name: Verify
+        run: npm run verify

@@ -137,7 +137,11 @@ export class HearingService {
   /** A notice from the State's system (or typed in by a worker) that starts the clocks. */
   async recordNotice(p: Principal, input: unknown) {
     if (!this.can(p, 'hearing:manage'))
-      return this.deny(p, 'hearing.notice', 'no permission to record notices');
+      return this.deny(
+        p,
+        'hearing.notice',
+        'You do not have permission to record notices. Ask your administrator.',
+      );
     const b = z
       .object({
         source: z
@@ -169,7 +173,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.request',
-        'no permission to take hearing requests',
+        'You do not have permission to take hearing requests. Ask your administrator.',
       );
     const b = z
       .object({
@@ -253,7 +257,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.optout',
-        'no permission to change aid paid pending',
+        'You do not have permission to change the benefit hold. Ask your administrator.',
       );
     const n = z
       .string()
@@ -288,7 +292,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.guard',
-        'no permission to view hearings',
+        'You do not have permission to view hearings. Ask your administrator.',
         caseId,
       );
     // An unknown case answers 404, never "not blocked", so a typo cannot read as permission to cut benefits.
@@ -317,7 +321,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.schedule',
-        'no permission to schedule hearings',
+        'You do not have permission to schedule hearings. Ask your administrator.',
       );
     const b = z
       .object({date: Ymd, officer: z.string().trim().min(2).max(100)})
@@ -342,7 +346,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.continuance.request',
-        'no permission to request a continuance',
+        'You do not have permission to request a continuance. Ask your administrator.',
       );
     const r = z.string().trim().min(5).max(500).parse(reason);
     const h = await this.get(id);
@@ -366,7 +370,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.continuance.decide',
-        'no permission to decide continuances',
+        'You do not have permission to decide continuances. Ask your administrator.',
       );
     const b = z
       .object({grant: z.boolean(), newDate: Ymd.optional()})
@@ -393,7 +397,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.continuance.decide',
-        'the person who scheduled the hearing cannot decide its continuance',
+        'The person who scheduled the hearing cannot decide its continuance. Ask another person who decides continuances.',
       );
     if (b.grant) {
       const c = await this.clocks.clocks();
@@ -441,7 +445,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.interpreter',
-        'no permission to request an interpreter',
+        'You do not have permission to request an interpreter. Ask your administrator.',
       );
     const b = z
       .object({
@@ -468,7 +472,11 @@ export class HearingService {
 
   async markHeld(p: Principal, id: string, recordRef: unknown) {
     if (!this.can(p, 'hearing:manage'))
-      return this.deny(p, 'hearing.held', 'no permission to update hearings');
+      return this.deny(
+        p,
+        'hearing.held',
+        'You do not have permission to update hearings. Ask your administrator.',
+      );
     const r = z
       .string()
       .trim()
@@ -495,7 +503,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.decision.draft',
-        'no permission to write hearing decisions',
+        'You do not have permission to write hearing decisions. Ask your administrator.',
       );
     const b = DecisionInput.parse(input);
     const h = await this.get(id);
@@ -521,7 +529,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.decision.approve',
-        'no permission to approve hearing decisions',
+        'You do not have permission to approve hearing decisions. Ask your administrator.',
       );
     const d = Ymd.parse(decidedOn);
     const h = await this.get(id);
@@ -535,7 +543,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.decision.approve',
-        'the person who wrote the decision cannot approve it',
+        'The person who wrote the decision cannot approve it. Ask another person who approves hearing decisions.',
       );
     const c = await this.clocks.clocks();
     const due =
@@ -559,7 +567,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.compliance',
-        'no permission to record that a hearing order was carried out',
+        'You do not have permission to record that a hearing order was carried out. Ask your administrator.',
       );
     const d = Ymd.parse(on);
     const h = await this.get(id);
@@ -587,7 +595,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.withdraw',
-        'no permission to update hearings',
+        'You do not have permission to update hearings. Ask your administrator.',
       );
     const h = await this.get(id);
     if (['decided', 'withdrawn'].includes(h.status))
@@ -605,7 +613,11 @@ export class HearingService {
 
   async list(p: Principal) {
     if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
-      return this.deny(p, 'hearing.list', 'no permission to view hearings');
+      return this.deny(
+        p,
+        'hearing.list',
+        'You do not have permission to view hearings. Ask your administrator.',
+      );
     const today = this.today();
     const rows = await q<{
       id: string;
@@ -651,7 +663,11 @@ export class HearingService {
   }
   async notices(p: Principal) {
     if (!this.can(p, 'hearing:manage'))
-      return this.deny(p, 'hearing.notices', 'no permission to view notices');
+      return this.deny(
+        p,
+        'hearing.notices',
+        'You do not have permission to view notices. Ask your administrator.',
+      );
     return q<{
       id: string;
       caseId: string;

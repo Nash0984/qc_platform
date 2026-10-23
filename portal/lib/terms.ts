@@ -9,7 +9,7 @@
  * Data handled: none - words and number formatting only.
  * Access: none - display text.
  */
-import {S, marks} from './api';
+import {S, agencyZone, marks} from './api';
 
 /** One name per thing. Change a word here, not on each page. */
 export const TERMS = {
@@ -52,7 +52,7 @@ export const fmtLong = (d: string): string =>
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(d) ? 'UTC' : agencyZone(),
   });
 
 /** "Oct 14, 2026, 1:05 pm ET" style date and time in the viewer's time zone, with the zone named. */
