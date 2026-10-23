@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {documentText, loadSourceManifest} from '../server/rules/sources.ts';
+import {documentText, loadSourceManifest} from '../server/rules/sources.js';
 
 type Row = {
   fiscalYear: string;
