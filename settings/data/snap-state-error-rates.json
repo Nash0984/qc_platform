@@ -1,6 +1,7 @@
 {
   "$comment": "Checked: FNS SNAP QC Annual Report FY2023, Table 2 (Official Dollar Error Rates, FY2022 vs FY2023). Read 2026-10-10. Tier 1: read through a fetch tool, not the original PDF layout.",
   "source": {
+    "storedSource": "fns-snap-qc-annual-report-fy23",
     "citation": "FNS SNAP Quality Control Annual Report FY2023, Table 2",
     "url": "https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-qc-annualreportfy23.pdf",
     "tier": 1
@@ -1500,7 +1501,7 @@
     },
     "FY2025": {
       "storedSource": "fns-snap-per-fy25",
-      "citation": "FNS SNAP Payment Error Rates FY2025",
+      "citation": "FNA SNAP Payment Error Rates FY2025",
       "url": "https://www.fna.usda.gov/sites/default/files/resource-files/snap-qcfy25-per.pdf",
       "tier": 1
     }
