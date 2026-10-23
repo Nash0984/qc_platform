@@ -9,7 +9,7 @@
  * Access: coaching:read:unit or coaching:read:state; the Error types tab needs coaching:errors:unit.
  */
 import {useState} from 'react';
-import {fmtM, has} from '@/lib/api';
+import {fmtM, has, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {
   PageHead,
@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/table';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+const iso = (d: Date) => todayYmd(d);
 const num = (v: number | null | undefined, d = 1, none = 'None') =>
   v === null || v === undefined ? none : v.toFixed(d);
 /** True when every figure in the table would be zero or blank, so a one-line note can stand in for it. */

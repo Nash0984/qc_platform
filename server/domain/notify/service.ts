@@ -21,6 +21,7 @@ import {buildMessage} from './content.js';
 import {nextAllowed} from './quiet.js';
 import {resolveProvider} from './providers.js';
 import {callerHash} from '../call_hash.js';
+import {todayYmd} from '../deadlines.js';
 
 const Channel = z.enum(['sms', 'email', 'voice', 'mail']);
 export const ConsentSchema = z
@@ -274,7 +275,7 @@ export class NotificationService {
   async scheduleReminders(now = new Date()): Promise<{queued: number}> {
     const n = this.cfg.notifications;
     if (!n || n.reminders.length === 0) return {queued: 0};
-    const today = now.toISOString().slice(0, 10);
+    const today = todayYmd(this.cfg.accountManagement.workHours.timeZone, now);
     let queued = 0;
     for (const r of n.reminders) {
       const letters = await q<{id: string; due: string; case_number: string}>(

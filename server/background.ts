@@ -20,6 +20,7 @@ import type {TrainingService} from './domain/training.js';
 import type {PreApprovalService} from './domain/pre_approval.js';
 import type {AccountWatch} from './domain/account_watch.js';
 import {startSecurityExport} from './audit/siem.js';
+import {todayYmd} from './domain/deadlines.js';
 
 export function startBackground(
   app: FastifyInstance,
@@ -91,7 +92,7 @@ export function startBackground(
     ),
     setInterval(
       safe('flagged-case list', () =>
-        qaFlags.generate(new Date().toISOString().slice(0, 10)),
+        qaFlags.generate(todayYmd(cfg.accountManagement.workHours.timeZone)),
       ),
       60 * 60_000,
     ),

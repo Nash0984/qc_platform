@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, ApiError, S} from '@/lib/api';
+import {api, ApiError, S, todayYmd} from '@/lib/api';
 import {fmtLong} from '@/lib/terms';
 import {Banner} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
@@ -97,7 +97,7 @@ export function ChangeForm({
     snippet: (base.source.snippet ?? '') as string,
     verifiedBy:
       (mode === 'revise' && base.source.verifiedBy) || S.me?.user?.email || '',
-    verifiedAt: new Date().toISOString().slice(0, 10),
+    verifiedAt: todayYmd(),
     notes: (base.notes ?? '') as string,
     why: '',
   }));

@@ -89,7 +89,8 @@ import {IeeRecompute} from './iee/recompute.js';
 import {caseKeyFrom} from './iee/load_extract.js';
 import {startBackground} from './background.js';
 import {installGate} from './routes/gate.js';
-import {todayYmd, type Deps, type Hub} from './routes/hub.js';
+import {type Deps, type Hub} from './routes/hub.js';
+import {todayYmd} from './domain/deadlines.js';
 import {registerAuthRoutes} from './routes/auth_routes.js';
 import {registerReferenceRoutes} from './routes/reference.js';
 import {registerCaseRoutes} from './routes/cases.js';
@@ -174,6 +175,8 @@ export async function buildApp(d: Deps): Promise<{
       done(null, Object.fromEntries(new URLSearchParams(body as string))),
   );
   const audit = new Audit(d.db, d.cfg.agencyId);
+  /** Today in the agency's time zone; every service that needs today's date gets this one. */
+  const today = () => todayYmd(d.cfg.accountManagement.workHours.timeZone);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
   await bindAgency(d.db, d.cfg.agencyId, {
     allowMigrationLogin: process.env.NODE_ENV !== 'production',
@@ -277,14 +280,14 @@ export async function buildApp(d: Deps): Promise<{
     preApproval,
   });
 
-  registerRuleRoutes(app, {db: d.db, need, today: todayYmd});
+  registerRuleRoutes(app, {db: d.db, need, today});
   registerPolicyDocumentRoutes(app, {
     svc: new PolicyDocumentService(d.db, d.cfg, audit, alertSvc),
     principalOf,
   });
   const dictSvc = new DataDictionaryService(d.db, d.cfg, audit);
   registerAssuranceRoutes(app, {
-    svc: new AssuranceService(d.db, d.cfg, audit, todayYmd),
+    svc: new AssuranceService(d.db, d.cfg, audit, today),
     principalOf,
   });
   registerDataDictionaryRoutes(app, {svc: dictSvc, principalOf});
@@ -365,7 +368,7 @@ export async function buildApp(d: Deps): Promise<{
     cfg: d.cfg,
     principalOf,
   });
-  const deskAidSvc = new DeskAidService(d.db, d.cfg, audit, todayYmd);
+  const deskAidSvc = new DeskAidService(d.db, d.cfg, audit, today);
   registerTrainingRoutes(app, {
     svc: trainingSvc,
     deskAids: deskAidSvc,
@@ -398,6 +401,7 @@ export async function buildApp(d: Deps): Promise<{
     reports: new QaReportService(d.db, d.cfg, audit),
     flags: qaFlags,
     principalOf,
+    today,
   });
   registerQaAuditRoutes(app, {
     audits: new QaAuditService(d.db, d.cfg, audit),
@@ -413,16 +417,8 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerPolicyChatRoutes(app, {
-    retention: new ChatRecordKeepingService(d.db, d.cfg, audit, todayYmd),
-    svc: new PolicyChatService(
-      d.db,
-      d.cfg,
-      audit,
-      svc,
-      todayYmd,
-      {},
-      manualSvc,
-    ),
+    retention: new ChatRecordKeepingService(d.db, d.cfg, audit, today),
+    svc: new PolicyChatService(d.db, d.cfg, audit, svc, today, {}, manualSvc),
     principalOf,
   });
   registerSampleRoutes(app, {
@@ -445,33 +441,28 @@ export async function buildApp(d: Deps): Promise<{
     svc: new ReviewerReportService(d.db, d.cfg, audit),
     principalOf,
   });
-  const docSvc = new DocumentService(d.db, d.cfg, audit, todayYmd);
+  const docSvc = new DocumentService(d.db, d.cfg, audit, today);
   registerDocumentRoutes(app, {svc: docSvc, principalOf});
   const screening = new DocumentScreeningService(
     d.db,
     d.cfg,
     audit,
     docSvc,
-    todayYmd,
+    today,
   );
   docSvc.afterUpload = (pr, docId, code) =>
     screening.afterUpload(pr, docId, code);
   registerScreeningRoutes(app, {svc: screening, principalOf});
-  const incomeSvc = new IncomeService(
-    d.db,
-    d.cfg,
-    audit,
-    docSvc,
-    todayYmd,
-    () => caseKeyFrom(loadDataKey()),
+  const incomeSvc = new IncomeService(d.db, d.cfg, audit, docSvc, today, () =>
+    caseKeyFrom(loadDataKey()),
   );
   registerIncomeRoutes(app, {svc: incomeSvc, principalOf});
   registerEmployerVerificationRoutes(app, {
-    svc: new EmployerVerificationService(d.db, d.cfg, audit, docSvc, todayYmd),
+    svc: new EmployerVerificationService(d.db, d.cfg, audit, docSvc, today),
     principalOf,
   });
   registerWageDataRoutes(app, {
-    svc: new WageDataService(d.db, d.cfg, audit, docSvc, incomeSvc, todayYmd),
+    svc: new WageDataService(d.db, d.cfg, audit, docSvc, incomeSvc, today),
     principalOf,
   });
   registerCaseChatFactRoutes(app, {
@@ -492,7 +483,7 @@ export async function buildApp(d: Deps): Promise<{
       d.cfg,
       audit,
       qc,
-      todayYmd,
+      today,
       (ruleId, actorId) => deskAidSvc.ruleChanged(ruleId, actorId),
     ),
     principalOf,

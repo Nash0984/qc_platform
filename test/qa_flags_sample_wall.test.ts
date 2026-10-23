@@ -74,6 +74,12 @@ test("a State's window leaves out only recently sampled cases, and the window is
   const {sampledCaseKeys, firstMonth} =
     await import('../server/domain/sample_wall.js');
   assert.equal(firstMonth(new Date('2026-10-16T00:00:00Z'), 12), '2025-11');
+  // 9 pm in New York on 31 Oct: the agency is still in October, so the 12-month window starts in November 2025, not December.
+  assert.equal(
+    firstMonth(new Date('2026-11-01T01:00:00Z'), 12, 'America/New_York'),
+    '2025-11',
+  );
+  assert.equal(firstMonth(new Date('2026-11-01T01:00:00Z'), 12), '2025-12');
   const e = await bootWorld();
   const agency = e.cfg.agencyId;
   await e.db.query(

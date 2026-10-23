@@ -17,7 +17,6 @@ import type {QaReportService} from '../domain/qa_reports.js';
 import type {QaFlagService} from '../domain/qa_flags.js';
 
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** QA follow-up: errors, corrections, rates, accountability and flagged cases. */
 export function registerQaFollowUpRoutes(
@@ -27,9 +26,12 @@ export function registerQaFollowUpRoutes(
     reports: QaReportService;
     flags: QaFlagService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
+    /** Today in the agency's time zone. */
+    today: () => string;
   },
 ): void {
   const P = (req: FastifyRequest) => d.principalOf(req);
+  const today = d.today;
   app.get('/api/qa/causes', async req =>
     d.errors.causes(
       await P(req),
