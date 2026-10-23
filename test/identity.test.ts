@@ -77,6 +77,8 @@ test('person numbers: the same name, birth date and SSN last four share one numb
     assert.ok([a.id, b.id].includes(r.id as string), 'id');
     assert.ok([c0, c1].includes(r.case_id as string), 'case_id');
     assert.equal(r.created_by, w.adapter.id, 'created_by');
+    // created_at holds today's date, which on 10 December contains 12-10, so it is checked as a timestamp.
+    assert.ok(r.created_at instanceof Date, 'created_at is a timestamp');
     for (const col of ['given_enc', 'family_enc'])
       assert.match(String(r[col]), sealed, `${col} is sealed`);
     for (const col of ['family_hash', 'dob_hash', 'ssn4_hash'])
@@ -85,7 +87,7 @@ test('person numbers: the same name, birth date and SSN last four share one numb
       Object.fromEntries(
         Object.entries(r).filter(
           ([k]) =>
-            !['id', 'case_id', 'created_by'].includes(k) &&
+            !['id', 'case_id', 'created_by', 'created_at'].includes(k) &&
             !k.endsWith('_enc') &&
             !k.endsWith('_hash'),
         ),
