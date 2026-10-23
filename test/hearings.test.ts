@@ -167,6 +167,11 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
   const refused = await env.call(rev, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(refused.status, 403, JSON.stringify(refused.json));
   assert.equal(refused.json.frozenBenefit, undefined);
+  const logged = await env.db.query<{n: number}>(
+    "SELECT count(*)::int AS n FROM audit_log WHERE action='hearing.guard' AND outcome='deny' AND resource_id=$1",
+    [caseId],
+  );
+  assert.equal(logged.rows[0].n, 1, 'the refusal is logged with the case');
   const unknown = await env.call(
     sup,
     'GET',
