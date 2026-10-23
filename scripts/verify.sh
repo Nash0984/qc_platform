@@ -26,7 +26,8 @@ step() { # name, seconds, command...
     failed=$(grep -E '^ *not ok' "$OUT/$name.log" | grep -cvE '# (TODO|SKIP)')
     if [ "$failed" -gt 0 ]; then
       echo "-- $failed failed (tests and the suites that hold them):"
-      awk '/^ *not ok/ && !/# (TODO|SKIP)/ { show = 1 } show { print } show && /^ *\.\.\.$/ { show = 0 }' "$OUT/$name.log"
+      # The block ends at "..." indented 2 more than its "not ok" line; an assert diff can hold a bare "..." of its own.
+      awk '/^ *not ok/ && !/# (TODO|SKIP)/ { show = 1; match($0, /^ */); end = substr($0, 1, RLENGTH) "  ..." } show { print } show && $0 == end { show = 0 }' "$OUT/$name.log"
     fi
     echo "-- last lines:"
     tail -n 25 "$OUT/$name.log"
