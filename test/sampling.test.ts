@@ -458,6 +458,11 @@ test('published rates: Delaware FY2025 and the national rate come from the store
   assert.equal(o.forState('DE', 2025)!.pct, 16.0);
   assert.equal(o.forState('DE', 2022)!.overPct, 18.61);
   assert.equal(o.forNation(2025)!.pct, 10.62);
+  assert.equal(o.forNation(2025)!.overPct, 9.28);
+  assert.equal(o.forNation(2025)!.underPct, 1.33);
+  assert.equal(o.forNation(2024)!.pct, 10.93);
+  assert.equal(o.forNation(2024)!.overPct, 9.26);
+  assert.equal(o.forNation(2024)!.underPct, 1.67);
   assert.equal(
     o.forNation(2021),
     null,

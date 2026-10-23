@@ -1,31 +1,28 @@
 {
- "$comment": "National SNAP payment error rates. Checked rows are tier 1 (FNS documents read 2026-10-10; FY2024 and FY2025 rate tables read 2026-10-23). Years FY2020 and FY2021 have no rate: FNA states it cannot establish national or state rates for those years (https://www.fna.usda.gov/snap/qc/annual-reports, footnote 3b). JAWN's 9.35% and 9.30% for those years are not supported.",
+ "$comment": "National SNAP payment error rates. Checked rows are tier 1 (FNS documents read 2026-10-10; FY2024 and FY2025 rate tables read 2026-10-23). Years FY2020 and FY2021 have no rate: FNA states it cannot establish national or state rates for those years (https://www.fna.usda.gov/snap/qc/annual-reports, footnote 3b). JAWN's 9.35% and 9.30% for those years are not supported. The error tolerance for each year is kept only in settings/rules/snap.json (snap.param.tolerance).",
  "rows": [
   {
    "fiscalYear": "FY2022",
    "paymentErrorRatePct": 11.54,
    "overpaymentPct": 9.84,
    "underpaymentPct": 1.7,
-   "toleranceDollars": null,
    "tier": 1,
    "citation": "FNS SNAP QC Annual Report FY2023, Table 2",
-   "note": "Tolerance for FY2022 not stated in the report; JAWN's $48 is unchecked."
+   "note": "Tolerance lives in settings/rules/snap.json (snap.param.tolerance)."
   },
   {
    "fiscalYear": "FY2023",
    "paymentErrorRatePct": 11.68,
    "overpaymentPct": 10.03,
    "underpaymentPct": 1.64,
-   "toleranceDollars": 54,
    "tier": 1,
-   "citation": "FNS SNAP QC Annual Report FY2023, Table 2 and tolerance sentence"
+   "citation": "FNS SNAP QC Annual Report FY2023, Table 2"
   },
   {
    "fiscalYear": "FY2024",
    "paymentErrorRatePct": 10.93,
    "overpaymentPct": 9.26,
    "underpaymentPct": 1.67,
-   "toleranceDollars": 56,
    "tier": 1,
    "citation": "FNS SNAP Payment Error Rates FY2024 (dated June 30, 2025), United States row and footnote 1; FNA press release FNS-0003.25"
   },
@@ -34,7 +31,6 @@
    "paymentErrorRatePct": 10.62,
    "overpaymentPct": 9.28,
    "underpaymentPct": 1.33,
-   "toleranceDollars": 57,
    "tier": 1,
    "citation": "FNA SNAP Payment Error Rates FY2025 (dated June 24, 2026), United States row and footnote 1; USDA press release 0082.26",
    "note": "About $10.1B improper payments (press release). Over plus under is 10.61; the table gives 10.62 because of rounding (footnote 2)."
