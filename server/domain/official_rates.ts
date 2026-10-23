@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads the FNS-published payment error rates (by State and fiscal year, and national) from settings/data and answers lookups and rankings. A malformed file fails loudly.
+ * @file Reads the payment error rates published by FNS (named FNA since June 1, 2026), by jurisdiction and fiscal year and national, from settings/data and answers lookups and rankings. A malformed file fails loudly.
  * @module domain/official_rates
  * @see settings/data/snap-state-error-rates.json; settings/data/snap-national-error-rates.json
  * @remarks

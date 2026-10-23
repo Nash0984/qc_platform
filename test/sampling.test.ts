@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the drawn-case list intake checks, fiscal-year months, and the weighted rate beside FNS's published figures.
+ * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the drawn-case list intake checks, fiscal-year months, and the weighted rate beside the figures FNS and FNA published.
  * @module sampling.test
  * @see 7 CFR 275.11(b)
  * @remarks
@@ -453,7 +453,7 @@ test('payment error rate: weighted by the frame, beside the published State and 
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
-test('published rates: Delaware FY2025 and the national rate come from the stored FNS tables, and a bad file fails loudly', () => {
+test('published rates: Delaware FY2025 and the national rate come from the stored FNS and FNA tables, carry the FNA citation for FY2025, and a bad file fails loudly', () => {
   const o = new OfficialRates();
   assert.equal(o.forState('DE', 2025)!.pct, 16.0);
   assert.equal(o.forState('DE', 2022)!.overPct, 18.61);
@@ -463,6 +463,14 @@ test('published rates: Delaware FY2025 and the national rate come from the store
   assert.equal(o.forNation(2024)!.pct, 10.93);
   assert.equal(o.forNation(2024)!.overPct, 9.26);
   assert.equal(o.forNation(2024)!.underPct, 1.67);
+  assert.match(
+    o.forNation(2025)!.citation,
+    /FNA SNAP Payment Error Rates FY2025/,
+  );
+  assert.match(
+    o.forState('PA', 2025)!.citation,
+    /FNA SNAP Payment Error Rates FY2025/,
+  );
   assert.equal(
     o.forNation(2021),
     null,
