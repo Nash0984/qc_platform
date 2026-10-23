@@ -18,8 +18,14 @@ step() { # name, seconds, command...
   if timeout "$secs" "$@" >"$OUT/$name.log" 2>&1; then
     echo "ok    $name ($((SECONDS - t0))s)"
   else
-    echo "FAIL  $name (exit $?, $((SECONDS - t0))s) -- last lines:"
-    tail -n 25 "$OUT/$name.log"
+    echo "FAIL  $name (exit $?, $((SECONDS - t0))s)"
+    # A failed test prints "not ok" in TAP; show each one with its error, since the last lines only hold the totals.
+    if grep -q '^ *not ok' "$OUT/$name.log"; then
+      grep -A 30 '^ *not ok' "$OUT/$name.log" | head -n 200
+    else
+      echo "-- last lines:"
+      tail -n 25 "$OUT/$name.log"
+    fi
     exit 1
   fi
 }
