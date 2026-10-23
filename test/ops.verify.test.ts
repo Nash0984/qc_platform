@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld, openTestDb} from './support.js';
+import {bootWorld, openTestDb, agencyDay} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {
@@ -23,7 +23,7 @@ import {loadStateConfig} from '../server/config.js';
 
 const H = 3_600_000;
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => agencyDay();
 
 async function world() {
   const w = await bootWorld();
@@ -186,7 +186,7 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
     'does not meet target (provisional target)',
   );
   // A drill older than a year is out of date even if it was fast.
-  const old = new Date(Date.now() - 400 * 24 * H).toISOString().slice(0, 10);
+  const old = agencyDay(-400);
   const w2 = await world();
   await w2.ops.recordEvidence(
     await w2.P('admin@demo.example'),

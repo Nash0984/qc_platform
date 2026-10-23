@@ -225,3 +225,25 @@ test('activity: cycle days never go below zero when the saved assigned date is a
   const me = r.reviewers.find(x => x.reviewerId === w.r1)!;
   assert.equal(me.avgCycleDays, 0);
 });
+
+test("activity: a period and a late check use the agency's date, so 9 pm in New York is still that day", async () => {
+  const w = await world();
+  const sup = await w.P('supervisor@demo.example');
+  assert.equal(
+    w.cfg.accountManagement.workHours.timeZone,
+    'America/New_York',
+    'the expected dates below are for this zone',
+  );
+  // The open case is submitted at 01:00 UTC on 1 June, which is 21:00 on 31 May in New York, its due date.
+  await w.db.query("UPDATE cases SET due_date='2026-05-31' WHERE id=$1", [
+    w.mine[1],
+  ]);
+  await w.db.query(
+    "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,'normal',$5,'2026-06-01T01:00:00Z')",
+    [w.cfg.agencyId, w.mine[1], w.S[0], w.k.supervisory_review, w.r1],
+  );
+  const may = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
+  const me = may.reviewers.find(x => x.reviewerId === w.r1)!;
+  assert.equal(me.submitted, 2, 'both submissions fall in May on agency dates');
+  assert.equal(me.submittedLate, 0, 'the 31 May submission is on its due date');
+});
