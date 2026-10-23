@@ -535,7 +535,7 @@ function Flags() {
             ) : (
               <Chip>Flagged by staff</Chip>
             )}{' '}
-            {f.raisedBy ?? ''} · {fmtD(String(f.raisedAt).slice(0, 10))}
+            {f.raisedBy ?? ''} · {fmtD(String(f.raisedAt))}
             {f.caseId ? ' · raised from a case' : ''}
             {f.ruleId ? ' · about a rule built from this section' : ''}
           </p>

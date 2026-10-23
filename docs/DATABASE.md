@@ -13,6 +13,8 @@ The product runs on Postgres 18. Development and tests use an embedded copy (PGl
 
 With no `DATABASE_URL`, the server uses the embedded database in `QCP_DB_DIR` (default `data/pgdata`).
 
+Every other environment setting the server reads is listed in `.env.example`.
+
 Keep these values in a secret store or in `qcp-secrets.env` (made by `scripts/first_admin.sh`, never committed). Connection strings carry a password.
 
 ## Keeping agencies apart
