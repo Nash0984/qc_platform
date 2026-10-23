@@ -70,10 +70,11 @@ export const fmtDateTime = (d: string): string =>
     .replace(' AM', ' am')
     .replace(' PM', ' pm');
 
-/** Names of the States, territories and DC by code, from the delivered jurisdiction list. The federal row and cities are left out: an eligibility system and its extract loads belong to one of these. */
+/** Names of the States, territories and DC by code, in name order, from the delivered jurisdiction list. The federal row and cities are left out: an eligibility system and its extract loads belong to one of these. */
 export const JURISDICTION_NAMES: Record<string, string> = Object.fromEntries(
   jurisdictionFile.jurisdictions
     .filter(j => j.parents.length === 1 && j.parents[0] === 'US')
+    .sort((a, b) => a.name.localeCompare(b.name))
     .map(j => [j.id, j.name]),
 );
 /** The name for a jurisdiction code, or the code itself when the list has no name for it. */
