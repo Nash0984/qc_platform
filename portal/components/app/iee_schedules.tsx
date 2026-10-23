@@ -22,6 +22,7 @@ import {
   useCheck,
 } from '@/components/app/form';
 import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
+import {jurisdictionName} from '@/lib/terms';
 
 const err = (e: unknown) => toast.error(errText(e));
 const KINDS = [
@@ -189,7 +190,10 @@ export function IeeSchedules({states}: {states: string[]}) {
               label="State"
               value={f.stateCode}
               onChange={v => setF({...f, stateCode: v})}
-              options={states.map(s => ({value: s, label: s}))}
+              options={states.map(s => ({
+                value: s,
+                label: jurisdictionName(s),
+              }))}
               className="max-w-xs"
             />
             <TextField
