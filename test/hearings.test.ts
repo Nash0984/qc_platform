@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file API tests for the fair hearing compliance clock: a new agency starts at 10 days, approving a reversed or remanded decision sets the due date that many days after the decision, an upheld decision sets none, and an agency that saves more days gets its own number.
+ * @file API tests for fair hearings: the compliance clock (a new agency starts at 10 days, a reversed or remanded decision sets the due date that many days later, an upheld one sets none, an agency can save its own number), the benefit-cut guard, the two same-person refusals (approving one's own decision, deciding a continuance on one's own scheduled hearing), and the benefit hold (no earlier amount holds nothing; the database refuses a held benefit with no amount).
  * @module hearings.test
- * @see 7 CFR 273.15(c)(1)
+ * @see 7 CFR 273.15(c)(1), 273.15(k)
  * @remarks
  * Data handled: synthetic test data only (demo cases, notices and hearing decision text).
  * Access: enforced by the application under test; the tests sign in as the demo supervisor and director.
@@ -186,4 +186,139 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
     '/api/hearings/guard/00000000-0000-0000-0000-000000000000',
   );
   assert.equal(unknown.status, 404, JSON.stringify(unknown.json));
+});
+
+/** Files a notice and a hearing request on the first demo case, then returns the hearing id. */
+async function request(
+  env: Env,
+  sup: Jar,
+  kind: string,
+  priorBenefit?: number,
+) {
+  const {rows} = await env.db.query<{id: string}>(
+    'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
+    [env.cfg.agencyId],
+  );
+  const notice = await env.call(sup, 'POST', '/api/notices', {
+    caseId: rows[0]!.id,
+    kind,
+    noticeDate: '2026-10-01',
+    ...(priorBenefit === undefined ? {} : {priorBenefit}),
+  });
+  assert.equal(notice.status, OK, JSON.stringify(notice.json));
+  const hearing = await env.call(sup, 'POST', '/api/hearings', {
+    anchorId: notice.json.id,
+    requestedOn: '2026-10-05',
+  });
+  assert.equal(hearing.status, OK, JSON.stringify(hearing.json));
+  return hearing.json as {
+    id: string;
+    aidPending: string;
+    frozenBenefit: number | null;
+  };
+}
+
+test('hearings: the person who wrote a decision cannot approve it, and the refusal says who can', async () => {
+  const env = await apiEnv();
+  const {sup} = await people(env);
+  const {id} = await request(env, sup, 'reduction-own-decision', PRIOR_BENEFIT);
+  const steps: Array<[string, unknown]> = [
+    [
+      `/api/hearings/${id}/schedule`,
+      {date: '2026-10-20', officer: 'Test Officer'},
+    ],
+    [`/api/hearings/${id}/held`, {recordRef: 'Recording 2026-10-20'}],
+    [
+      `/api/hearings/${id}/decision`,
+      {
+        outcome: 'upheld',
+        findings: 'Test findings of fact for this hearing.',
+        conclusions: 'Test conclusions of law for this hearing.',
+        order: 'Test order.',
+      },
+    ],
+  ];
+  await steps.reduce(async (before, [url, body]) => {
+    await before;
+    const r = await env.call(sup, 'POST', url, body);
+    assert.equal(r.status, OK, `${url}: ${JSON.stringify(r.json)}`);
+  }, Promise.resolve());
+  const own = await env.call(
+    sup,
+    'POST',
+    `/api/hearings/${id}/decision/approve`,
+    {
+      decidedOn: '2026-10-21',
+    },
+  );
+  assert.equal(own.status, 403, JSON.stringify(own.json));
+  assert.match(
+    JSON.stringify(own.json),
+    /The person who wrote the decision cannot approve it\. Ask another person who approves hearing decisions\./,
+  );
+});
+
+test('hearings: the person who scheduled a hearing cannot decide its continuance, and the refusal says who can', async () => {
+  const env = await apiEnv();
+  const {sup} = await people(env);
+  const {id} = await request(
+    env,
+    sup,
+    'reduction-own-continuance',
+    PRIOR_BENEFIT,
+  );
+  const scheduled = await env.call(
+    sup,
+    'POST',
+    `/api/hearings/${id}/schedule`,
+    {
+      date: '2026-10-20',
+      officer: 'Test Officer',
+    },
+  );
+  assert.equal(scheduled.status, OK, JSON.stringify(scheduled.json));
+  const asked = await env.call(
+    sup,
+    'POST',
+    `/api/hearings/${id}/continuances`,
+    {
+      reason: 'The household asked for more time to gather pay stubs.',
+    },
+  );
+  assert.equal(asked.status, OK, JSON.stringify(asked.json));
+  const own = await env.call(
+    sup,
+    'POST',
+    `/api/hearing-continuances/${asked.json.id}/decide`,
+    {
+      grant: true,
+      newDate: '2026-10-27',
+    },
+  );
+  assert.equal(own.status, 403, JSON.stringify(own.json));
+  assert.match(
+    JSON.stringify(own.json),
+    /The person who scheduled the hearing cannot decide its continuance\. Ask another person who decides continuances\./,
+  );
+});
+
+test('hearings: a request with no earlier benefit amount holds nothing, and the database refuses a held benefit with no amount', async () => {
+  const env = await apiEnv();
+  const {sup} = await people(env);
+  const h = await request(env, sup, 'reduction-no-prior-amount');
+  assert.equal(h.aidPending, 'none');
+  assert.equal(h.frozenBenefit, null);
+  const caseRow = await env.db.query<{case_id: string; anchor_id: string}>(
+    'SELECT case_id, anchor_id FROM hearings WHERE id=$1',
+    [h.id],
+  );
+  const {case_id, anchor_id} = caseRow.rows[0]!;
+  // 7 CFR 273.15(k)(1): a benefit held pending the hearing is held at the earlier amount, so a new row needs one.
+  await assert.rejects(
+    env.db.query(
+      "INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by) VALUES (gen_random_uuid(),$1,$2,$3,'2026-10-05','2026-12-19','active',NULL,'test')",
+      [env.cfg.agencyId, case_id, anchor_id],
+    ),
+    /hearings_frozen_benefit_when_held/,
+  );
 });

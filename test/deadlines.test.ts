@@ -196,10 +196,14 @@ test("today is the agency's date: 9 pm in New York on 31 Oct is still 31 Oct, wh
 
 test("each service's default 'today' is the agency's date when that date differs from the UTC date", async () => {
   const w = await bootWorld();
-  // Pick a zone whose date differs from the UTC date right now: Pago Pago (UTC-11) before 11:00 UTC is still
-  // yesterday, Kiritimati (UTC+14) from 10:00 UTC is already tomorrow. The real clock is used, so no timer mock is needed.
+  // Pick a zone whose date differs from the UTC date right now. Pago Pago (UTC-11) is a day behind UTC until 11:00 UTC;
+  // Kiritimati (UTC+14) is a day ahead from 10:00 UTC. Switching at 10:30 leaves 30 minutes before Pago Pago's midnight
+  // and over 23 hours before Kiritimati's, so the date cannot change between this read and the services' reads.
+  const now = new Date();
   const zone =
-    new Date().getUTCHours() < 11 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
+    now.getUTCHours() * 60 + now.getUTCMinutes() < 10 * 60 + 30
+      ? 'Pacific/Pago_Pago'
+      : 'Pacific/Kiritimati';
   const expected = todayYmd(zone);
   assert.notEqual(
     expected,
