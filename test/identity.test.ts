@@ -65,15 +65,38 @@ test('person numbers: the same name, birth date and SSN last four share one numb
   assert.equal(a.personNo, b.personNo);
   assert.match(a.personNo, /^P\d{7}$/);
   assert.equal(parsePersonNo(formatPersonNo(42)), 42);
-  const raw = JSON.stringify(await q(w.db, 'SELECT * FROM household_members'));
-  // Hashes and ciphertext are hex or base64, so a short value such as 1234 can turn up inside one by chance.
-  // A value stored in the clear stands on its own, with no hex or base64 character on either side.
-  for (const secret of ['Ada', 'Lovelace', '1980-12-10', '1234'])
-    assert.doesNotMatch(
-      raw,
-      new RegExp(`(^|[^A-Za-z0-9+/=_-])${secret}($|[^A-Za-z0-9+/=_-])`, 'i'),
-      `${secret} must not be stored in the clear`,
+  // Each column is checked by the form it must have. Ids, hashes and ciphertext are random, so a plain
+  // substring search over them fails by chance (for example a hash that holds 1234).
+  const rows = await q<Record<string, unknown>>(
+    w.db,
+    'SELECT * FROM household_members',
+  );
+  assert.equal(rows.length, 2);
+  const sealed = /^[A-Za-z0-9+/]+=*\.[A-Za-z0-9+/]+=*\.[A-Za-z0-9+/]+=*$/;
+  for (const r of rows) {
+    assert.ok([a.id, b.id].includes(r.id as string), 'id');
+    assert.ok([c0, c1].includes(r.case_id as string), 'case_id');
+    assert.equal(r.created_by, w.adapter.id, 'created_by');
+    for (const col of ['given_enc', 'family_enc'])
+      assert.match(String(r[col]), sealed, `${col} is sealed`);
+    for (const col of ['family_hash', 'dob_hash', 'ssn4_hash'])
+      assert.match(String(r[col]), /^[0-9a-f]{64}$/, `${col} is a hash`);
+    const rest = JSON.stringify(
+      Object.fromEntries(
+        Object.entries(r).filter(
+          ([k]) =>
+            !['id', 'case_id', 'created_by'].includes(k) &&
+            !k.endsWith('_enc') &&
+            !k.endsWith('_hash'),
+        ),
+      ),
     );
+    for (const secret of ['Ada', 'Lovelace', '1980', '12-10', '1234'])
+      assert.ok(
+        !rest.toLowerCase().includes(secret.toLowerCase()),
+        `${secret} must not be stored in the clear`,
+      );
+  }
   const sup = await w.P('supervisor@demo.example');
   assert.deepEqual(
     (await w.id.members(sup, c0)).map(m => [
@@ -83,8 +106,10 @@ test('person numbers: the same name, birth date and SSN last four share one numb
     ]),
     [['Ada', 'Lovelace', a.personNo]],
   );
+  // The member id is a random UUID, so it is left out before looking for the birth year.
+  const shown = (await w.id.members(sup, c0)).map(({id: _id, ...m}) => m);
   assert.ok(
-    !JSON.stringify(await w.id.members(sup, c0)).includes('1980'),
+    !JSON.stringify(shown).includes('1980'),
     'date of birth is never returned',
   );
   assert.deepEqual(await w.id.eligibilityMembers(sup, c0), [
