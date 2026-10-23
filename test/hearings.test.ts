@@ -138,3 +138,44 @@ test('hearings: an agency that saves more days gets its own number on the next d
     '2026-11-16',
   );
 });
+
+test('hearings: the benefit-cut guard answers only people who may see hearings (7 CFR 273.15(k)(2))', async () => {
+  const env = await apiEnv();
+  const sup = await env.signin('supervisor@demo.example');
+  const rev = await env.signin('reviewer1@demo.example');
+  const {rows} = await env.db.query<{id: string}>(
+    'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
+    [env.cfg.agencyId],
+  );
+  const caseId = rows[0]!.id;
+  const notice = await env.call(sup, 'POST', '/api/notices', {
+    caseId,
+    kind: 'reduction-guard',
+    noticeDate: '2026-10-01',
+    priorBenefit: PRIOR_BENEFIT,
+  });
+  assert.equal(notice.status, OK, JSON.stringify(notice.json));
+  const hearing = await env.call(sup, 'POST', '/api/hearings', {
+    anchorId: notice.json.id,
+    requestedOn: '2026-10-05',
+  });
+  assert.equal(hearing.status, OK, JSON.stringify(hearing.json));
+  const seen = await env.call(sup, 'GET', `/api/hearings/guard/${caseId}`);
+  assert.equal(seen.status, OK, JSON.stringify(seen.json));
+  assert.equal(seen.json.blocked, true);
+  assert.equal(seen.json.frozenBenefit, PRIOR_BENEFIT);
+  const refused = await env.call(rev, 'GET', `/api/hearings/guard/${caseId}`);
+  assert.equal(refused.status, 403, JSON.stringify(refused.json));
+  assert.equal(refused.json.frozenBenefit, undefined);
+  const logged = await env.db.query<{n: number}>(
+    "SELECT count(*)::int AS n FROM audit_log WHERE action='hearing.guard' AND outcome='deny' AND resource_id=$1",
+    [caseId],
+  );
+  assert.equal(logged.rows[0].n, 1, 'the refusal is logged with the case');
+  const unknown = await env.call(
+    sup,
+    'GET',
+    '/api/hearings/guard/00000000-0000-0000-0000-000000000000',
+  );
+  assert.equal(unknown.status, 404, JSON.stringify(unknown.json));
+});

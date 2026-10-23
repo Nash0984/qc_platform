@@ -18,6 +18,7 @@ import type {AuthService} from '../auth/service.js';
 import type {Principal} from '../policy/permissions.js';
 import {resolveProvider} from './notify/providers.js';
 import {DomainError} from './cases.js';
+import {todayYmd} from './deadlines.js';
 
 const DAY = 86_400_000;
 type Kind = 'account_change' | 'unusual_use' | 'inactivity' | 'access_review';
@@ -566,7 +567,7 @@ export class AccountWatch {
             signal: kind === 'network' ? 'new_network' : 'new_device',
             subject: s.user_id,
             at,
-            key: `${kind}:${s.user_id}:${hash}:${at.toISOString().slice(0, 10)}`,
+            key: `${kind}:${s.user_id}:${hash}:${todayYmd(this.am.workHours.timeZone, at)}`,
             message:
               kind === 'network'
                 ? `${await this.nameOf(s.user_id)} signed in to a privileged account from a network not seen for them in the last ${this.am.newNetworkDays} days.`
@@ -977,7 +978,7 @@ export class AccountWatch {
           subject: null,
           at: now,
           key: `review:${id}:opened`,
-          message: `A ${scope === 'privileged' ? 'privileged' : 'yearly'} access review of ${items.length} account${items.length === 1 ? '' : 's'} is open. Finish it by ${due.toISOString().slice(0, 10)}.`,
+          message: `A ${scope === 'privileged' ? 'privileged' : 'yearly'} access review of ${items.length} account${items.length === 1 ? '' : 's'} is open. Finish it by ${todayYmd(this.am.workHours.timeZone, due)}.`,
         });
     }
     const late = await q<{
@@ -996,7 +997,7 @@ export class AccountWatch {
         subject: null,
         at: now,
         key: `review:${r.id}:overdue`,
-        message: `The ${r.scope === 'privileged' ? 'privileged' : 'yearly'} access review was due on ${new Date(r.due_at).toISOString().slice(0, 10)} and is not finished.`,
+        message: `The ${r.scope === 'privileged' ? 'privileged' : 'yearly'} access review was due on ${todayYmd(this.am.workHours.timeZone, new Date(r.due_at))} and is not finished.`,
       });
   }
 

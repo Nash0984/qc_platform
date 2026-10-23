@@ -18,6 +18,7 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {diffDays} from './deadlines.js';
+import {todayYmd} from './deadlines.js';
 
 export const PLAN_STATUSES = [
   'draft',
@@ -119,7 +120,10 @@ export class CorrectiveActionService {
     };
   }
 
-  async list(p: Principal, today = new Date().toISOString().slice(0, 10)) {
+  async list(
+    p: Principal,
+    today = todayYmd(this.cfg.accountManagement.workHours.timeZone),
+  ) {
     if (p.kind !== 'human' || !this.policy.has(p, 'ca:read'))
       return this.deny(
         p,

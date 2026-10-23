@@ -19,6 +19,7 @@ import {
   federalHolidays,
   isTimely,
   nextWorkDay,
+  todayYmd,
 } from '../server/domain/deadlines.js';
 import {ARB, HOLIDAYS} from './support.js';
 
@@ -173,5 +174,15 @@ test('bad dates are rejected, not rolled over', () => {
   assert.throws(
     () => arbitrationDeadline({...ARB, received: '06/08/2025'}),
     RangeError,
+  );
+});
+
+test("today is the agency's date: 9 pm in New York on 31 Oct is still 31 Oct, while the UTC date is 1 Nov", () => {
+  const evening = new Date('2026-11-01T01:00:00Z');
+  assert.equal(todayYmd('America/New_York', evening), '2026-10-31');
+  assert.equal(todayYmd('UTC', evening), '2026-11-01');
+  assert.equal(
+    todayYmd('America/Los_Angeles', new Date('2026-03-01T07:59:00Z')),
+    '2026-02-28',
   );
 });

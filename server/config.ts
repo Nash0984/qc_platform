@@ -486,13 +486,19 @@ export function validateInvariants(c: AgencyConfig): string[] {
     ])
       if (!c.roles[r])
         errs.push(`accountManagement names a role that does not exist: ${r}`);
+    // An IANA zone name (Area/City, or UTC). Offsets such as "+05:00" are refused: JavaScript reads them as
+    // east of UTC and Postgres AT TIME ZONE reads them as west (POSIX), so the two would give different dates.
+    const tz = am.workHours.timeZone;
+    let zoneOk = tz === 'UTC' || /^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+$/.test(tz);
     try {
-      new Intl.DateTimeFormat('en-US', {timeZone: am.workHours.timeZone});
+      new Intl.DateTimeFormat('en-US', {timeZone: tz});
     } catch {
-      errs.push(
-        `accountManagement.workHours.timeZone is not a time zone: ${am.workHours.timeZone}`,
-      );
+      zoneOk = false;
     }
+    if (!zoneOk)
+      errs.push(
+        `accountManagement.workHours.timeZone must be a time zone name such as America/New_York: ${tz}`,
+      );
     if (am.workHours.start >= am.workHours.end)
       errs.push('accountManagement.workHours.start must be before end');
     if (

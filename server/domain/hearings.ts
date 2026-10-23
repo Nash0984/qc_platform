@@ -7,7 +7,7 @@
  * @see 7 CFR 273.15
  * @remarks
  * Data handled: hearing dates, officer names, decision text (findings, conclusions, order) and the frozen benefit amount, stored by case id as plain text; protection is the audit log and the database, not encryption here.
- * Access: `hearing:manage` to record notices, take requests, schedule, continue, mark held and withdraw; `hearing:decide` to write and approve decisions (not the same person); `hearing:configure` is checked in `NoticeClockService`.
+ * Access: `hearing:manage` to record notices, take requests, schedule, continue, mark held and withdraw; `hearing:manage` or `hearing:decide` to list hearings and to ask whether a benefit cut is blocked; `hearing:decide` to write and approve decisions (not the same person); `hearing:configure` is checked in `NoticeClockService`.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -17,7 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {addDays, diffDays, toYmd} from './deadlines.js';
+import {addDays, diffDays, todayYmd} from './deadlines.js';
 import type {NoticeClockService} from './notice_clocks.js';
 import type {LanguageAccessService} from './language_access.js';
 
@@ -47,18 +47,23 @@ export class HearingService {
   ) {
     this.policy = new Policy(cfg);
   }
+  /** Today's date in the agency's time zone (accountManagement.workHours.timeZone). */
+  private today(): string {
+    return todayYmd(this.cfg.accountManagement.workHours.timeZone);
+  }
 
   private async deny(
     p: Principal,
     action: string,
     why: string,
+    resourceId?: string,
   ): Promise<never> {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
       action,
       resourceType: 'hearing',
-      resourceId: undefined,
+      resourceId,
       outcome: 'deny',
       detail: {reason: why},
     });
@@ -169,7 +174,7 @@ export class HearingService {
     const b = z
       .object({
         anchorId: z.string().uuid(),
-        requestedOn: Ymd.default(toYmd(new Date())),
+        requestedOn: Ymd.default(this.today()),
       })
       .strict()
       .parse(input);
@@ -270,12 +275,29 @@ export class HearingService {
     await this.log(p, 'hearing.optout', id, {});
   }
 
-  /** Used before any benefit cut: true while aid paid pending holds the benefit at the earlier amount. */
-  async reductionBlocked(caseId: string): Promise<{
+  /** Used before any benefit cut: true while aid paid pending holds the benefit at the earlier amount. Staff only, with the hearing list permission (7 CFR 273.15(k)(2)). An eligibility-system key gets access when such a connection exists. */
+  async reductionBlocked(
+    p: Principal,
+    caseId: string,
+  ): Promise<{
     blocked: boolean;
     frozenBenefit: number | null;
     hearingId: string | null;
   }> {
+    if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
+      return this.deny(
+        p,
+        'hearing.guard',
+        'no permission to view hearings',
+        caseId,
+      );
+    // An unknown case answers 404, never "not blocked", so a typo cannot read as permission to cut benefits.
+    const known = await one<{id: string}>(
+      this.db,
+      'SELECT id FROM cases WHERE agency_id=$1 AND id=$2',
+      [this.cfg.agencyId, caseId],
+    );
+    if (!known) throw new DomainError('not_found', 'Case not found', 404);
     const h = await one<{id: string; frozen_benefit: string | null}>(
       this.db,
       "SELECT id, frozen_benefit FROM hearings WHERE agency_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1",
@@ -493,7 +515,7 @@ export class HearingService {
   async approveDecision(
     p: Principal,
     id: string,
-    decidedOn: unknown = toYmd(new Date()),
+    decidedOn: unknown = this.today(),
   ) {
     if (!this.can(p, 'hearing:decide'))
       return this.deny(
@@ -532,11 +554,7 @@ export class HearingService {
   }
 
   /** Record the day the State carried out the order after a reversal or remand. This stops the compliance alert. */
-  async recordCompliance(
-    p: Principal,
-    id: string,
-    on: unknown = toYmd(new Date()),
-  ) {
+  async recordCompliance(p: Principal, id: string, on: unknown = this.today()) {
     if (!this.can(p, 'hearing:decide'))
       return this.deny(
         p,
@@ -588,7 +606,7 @@ export class HearingService {
   async list(p: Principal) {
     if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
       return this.deny(p, 'hearing.list', 'no permission to view hearings');
-    const today = toYmd(new Date());
+    const today = this.today();
     const rows = await q<{
       id: string;
       caseId: string;

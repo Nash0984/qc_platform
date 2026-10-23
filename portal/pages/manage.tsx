@@ -23,6 +23,7 @@ import {
   marks,
   type Analytics,
   type Case,
+  todayYmd,
 } from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {
@@ -136,8 +137,8 @@ export function Unit() {
 
 /** The federal fiscal year starts October 1 of the year before its number. */
 const thisFy = () => {
-  const d = new Date();
-  return d.getUTCFullYear() + (d.getUTCMonth() >= 9 ? 1 : 0);
+  const [y, m] = todayYmd().split('-').map(Number);
+  return y + (m >= 10 ? 1 : 0);
 };
 const STATUS: Record<string, string> = {
   drafted: 'Waiting for approval',

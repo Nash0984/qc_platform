@@ -18,6 +18,7 @@ import {
   type CaseDocument,
   type Checklist,
   usd,
+  todayYmd,
 } from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
@@ -46,7 +47,7 @@ import {
 import {fmtLong} from '@/lib/terms';
 
 const err = (e: unknown) => toast.error(errText(e));
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayYmd();
 const METHODS = [
   ['document', 'Document'],
   ['employer_payroll', 'Employer or payroll data'],

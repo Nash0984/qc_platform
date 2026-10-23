@@ -17,7 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {diffDays, toYmd} from './deadlines.js';
+import {diffDays, toYmd, todayYmd} from './deadlines.js';
 import {resolveProvider} from './notify/providers.js';
 import {localMinutes, toMin} from './notify/quiet.js';
 
@@ -592,7 +592,7 @@ export class AlertService {
   async evaluate(
     now = new Date(),
   ): Promise<{created: number; resolved: number; woken: number}> {
-    const today = toYmd(now);
+    const today = todayYmd(this.cfg.accountManagement.workHours.timeZone, now);
     let created = 0;
     const rules = await q<{
       id: string;
@@ -655,7 +655,13 @@ export class AlertService {
                 : `Case ${c.review_no} is due in ${left} day(s).`,
             );
         } else {
-          const inStage = diffDays(today, toYmd(new Date(c.stage_entered_at)));
+          const inStage = diffDays(
+            today,
+            todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              new Date(c.stage_entered_at),
+            ),
+          );
           if (inStage >= rule.threshold)
             created += await this.open(
               rule,

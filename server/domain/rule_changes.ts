@@ -31,6 +31,7 @@ import {
   currentJurisdictions,
   type RuleRecord,
 } from '../rules/index.js';
+import {todayYmd} from './deadlines.js';
 
 const isoDate = z
   .string()
@@ -186,7 +187,6 @@ const reason = (v: unknown, what: string, min = 5) => {
   if (t.length < min) throw new DomainError('text_required', what, 400);
   return t.slice(0, 2000);
 };
-const ymd = (d = new Date()) => d.toISOString().slice(0, 10);
 
 export class RuleChangeService {
   readonly policy: Policy;
@@ -195,7 +195,8 @@ export class RuleChangeService {
     private cfg: AgencyConfig,
     private audit: Audit,
     private qc: QcRules,
-    private today: () => string = ymd,
+    private today: () => string = () =>
+      todayYmd(cfg.accountManagement.workHours.timeZone),
     /** X-19.13: told the id of each rule an approval changes, so desk aids that print it get a new edition and flag their training module. */
     private onRuleChanged?: (
       ruleId: string,

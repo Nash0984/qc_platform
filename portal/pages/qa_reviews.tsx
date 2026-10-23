@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, fmtM, errText} from '@/lib/api';
+import {api, fmtM, errText, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -43,7 +43,7 @@ import {
 } from '@/components/ui/table';
 
 const err = (e: unknown) => toast.error(errText(e));
-const thisMonth = () => new Date().toISOString().slice(0, 7);
+const thisMonth = () => todayYmd().slice(0, 7);
 
 const STATUS: Record<string, string> = {
   drawn: 'Drawn',
