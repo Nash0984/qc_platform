@@ -16,8 +16,8 @@ npm run build                    # the web app, into public/ (QCP_WEB_DIR to ser
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
-npm run verify                   # every check and every test, as the pre-commit hook and a release need
-npm test                         # every test in test/; set TEST_DATABASE_URL to a throwaway Postgres to also run test/pg.contract.test.ts (docs/CONVENTIONS.md, "Running the tests")
+npm run verify                   # every check and every test; run it before you open a pull request (CI runs it on each pull request)
+npm test                         # every test in test/; to run them on Postgres, set TEST_DATABASE_URL to a throwaway server where the login may create databases (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck
 ```
 
