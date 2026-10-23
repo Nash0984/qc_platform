@@ -257,7 +257,7 @@ export class HearingService {
       return this.deny(
         p,
         'hearing.optout',
-        'You do not have permission to change aid paid pending. Ask your administrator.',
+        'You do not have permission to change the benefit hold. Ask your administrator.',
       );
     const n = z
       .string()
