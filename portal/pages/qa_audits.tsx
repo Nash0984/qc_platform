@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtM, errText} from '@/lib/api';
+import {api, has, fmtM, errText, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -159,7 +159,7 @@ function Result({a, done}: {a: Audit; done: () => void}) {
 }
 
 function Audits({lead}: {lead: boolean}) {
-  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(todayYmd().slice(0, 7));
   const rows = useApi<Audit[]>(`/api/qa/audits?period=${period}`, [period]);
   const auditors = useApi<Person[]>(lead ? '/api/qa/auditors' : null);
   const [open, setOpen] = useState<string | null>(null);

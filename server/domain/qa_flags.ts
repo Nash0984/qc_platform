@@ -214,6 +214,7 @@ export class QaFlagService {
       this.db,
       this.cfg.agencyId,
       this.caseKey(),
+      this.cfg.accountManagement.workHours.timeZone,
       wall,
     );
     let skippedSampled = 0;

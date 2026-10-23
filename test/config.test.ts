@@ -18,6 +18,7 @@ import {
   AgencyConfigSchema,
   loadStateConfig,
   mergeConfig,
+  validateInvariants,
 } from '../server/config.js';
 
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
@@ -115,4 +116,22 @@ test('the API contract is public by default, a State can turn it off, and a non-
     false,
   );
   assert.throws(() => AgencyConfigSchema.shape.apiDocs.parse({public: 'yes'}));
+});
+
+test('the agency time zone must be a zone name; an offset such as +05:00 is refused because JavaScript and Postgres read its sign differently', () => {
+  const c = loadStateConfig('demo');
+  const bad = (tz: string) => {
+    c.accountManagement.workHours.timeZone = tz;
+    return validateInvariants(c).some(m =>
+      m.includes(
+        'accountManagement.workHours.timeZone must be a time zone name',
+      ),
+    );
+  };
+  assert.equal(bad('+05:00'), true);
+  assert.equal(bad('UTC+5'), true);
+  assert.equal(bad('Not/AZone'), true);
+  assert.equal(bad('America/New_York'), false);
+  assert.equal(bad('America/Argentina/Buenos_Aires'), false);
+  assert.equal(bad('UTC'), false);
 });

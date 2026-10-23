@@ -38,14 +38,13 @@ async function world() {
   ).map(r => r.id);
   assert.equal(mine.length, 2);
   await db.query(
-    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=0 WHERE id=$1",
+    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=0 WHERE id=$1",
     [mine[1]],
   );
   await db.query(
-    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=$2 WHERE id=$1",
+    "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T12:00:00Z', stage=$2 WHERE id=$1",
     [mine[0], S.indexOf(k.supervisory_review)],
   );
-  await db.query('DELETE FROM case_events WHERE false').catch(() => {});
   const ev = (
     c: string,
     from: string | null,
@@ -57,27 +56,27 @@ async function world() {
       "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)",
       [cfg.agencyId, c, from, to, how, r1, at],
     );
-  await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T00:00:00Z');
+  await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T12:00:00Z');
   await ev(
     mine[0],
     k.field_work,
     k.supervisory_review,
     'normal',
-    '2026-05-11T00:00:00Z',
+    '2026-05-11T12:00:00Z',
   );
   await ev(
     mine[0],
     k.supervisory_review,
     k.field_work,
     'return',
-    '2026-05-12T00:00:00Z',
+    '2026-05-12T12:00:00Z',
   );
   await ev(
     mine[0],
     k.field_work,
     k.supervisory_review,
     'normal',
-    '2026-05-25T00:00:00Z',
+    '2026-05-25T12:00:00Z',
   ); // after the due date
   return {cfg, db, audit, reports, P, k, S, mine, r1};
 }
@@ -213,4 +212,38 @@ test('X-16.35: no per-person report reads extra-check or pre-approval flags or t
     }
   }
   assert.ok(seen.size > perPerson.length, 'imports were followed');
+});
+
+test('activity: cycle days never go below zero when the saved assigned date is after the submit date', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor@demo.example');
+  // A case assigned at 9 pm in New York before agency dates were used was saved with the next UTC day.
+  await w.db.query("UPDATE cases SET assigned_date='2026-05-12' WHERE id=$1", [
+    w.mine[0],
+  ]);
+  const r = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
+  const me = r.reviewers.find(x => x.reviewerId === w.r1)!;
+  assert.equal(me.avgCycleDays, 0);
+});
+
+test("activity: a period and a late check use the agency's date, so 9 pm in New York is still that day", async () => {
+  const w = await world();
+  const sup = await w.P('supervisor@demo.example');
+  assert.equal(
+    w.cfg.accountManagement.workHours.timeZone,
+    'America/New_York',
+    'the expected dates below are for this zone',
+  );
+  // The open case is submitted at 01:00 UTC on 1 June, which is 21:00 on 31 May in New York, its due date.
+  await w.db.query("UPDATE cases SET due_date='2026-05-31' WHERE id=$1", [
+    w.mine[1],
+  ]);
+  await w.db.query(
+    "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,'normal',$5,'2026-06-01T01:00:00Z')",
+    [w.cfg.agencyId, w.mine[1], w.S[0], w.k.supervisory_review, w.r1],
+  );
+  const may = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
+  const me = may.reviewers.find(x => x.reviewerId === w.r1)!;
+  assert.equal(me.submitted, 2, 'both submissions fall in May on agency dates');
+  assert.equal(me.submittedLate, 0, 'the 31 May submission is on its due date');
 });

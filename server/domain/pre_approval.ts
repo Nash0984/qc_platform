@@ -33,6 +33,7 @@ import {
 } from './second_look_rules.js';
 import {loadElementLists} from './second_look_elements.js';
 import {plainRule} from './second_look_plain.js';
+import {todayYmd} from './deadlines.js';
 
 export const OUTCOMES = [
   'checked_no_change',
@@ -214,7 +215,7 @@ export class PreApprovalService {
       };
 
     const ctx = (await QcRules.fromDb(this.db, state.toUpperCase())).context(
-      now.toISOString().slice(0, 7),
+      todayYmd(this.cfg.accountManagement.workHours.timeZone, now).slice(0, 7),
     );
     const indexed = lists.map(l => ({
       l,
@@ -239,6 +240,7 @@ export class PreApprovalService {
       this.db,
       this.cfg.agencyId,
       this.caseKey(),
+      this.cfg.accountManagement.workHours.timeZone,
       wall,
       now,
     );

@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
-import {bootWorld} from './support.js';
+import {bootWorld, agencyDay} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
 
@@ -36,8 +36,7 @@ async function world() {
   );
   return {db, ds, P, caseId: c.id as string};
 }
-const past = (n: number) =>
-  new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const past = (n: number) => agencyDay(-n);
 
 test('opening a dispute computes the 20-day window from the day after receipt', async () => {
   const w = await world();

@@ -118,8 +118,12 @@ export class ChatRecordKeepingService {
         dated = (
           await q(
             tx,
-            'UPDATE policy_chat_exchanges SET keep_until = (created_at::date + $2::int) WHERE agency_id=$1 AND keep_until IS NULL RETURNING id',
-            [this.cfg.agencyId, days],
+            'UPDATE policy_chat_exchanges SET keep_until = ((created_at AT TIME ZONE $3)::date + $2::int) WHERE agency_id=$1 AND keep_until IS NULL RETURNING id',
+            [
+              this.cfg.agencyId,
+              days,
+              this.cfg.accountManagement.workHours.timeZone,
+            ],
           )
         ).length;
       // Past due on the State's date and on the database's own date, so a server clock set ahead cannot remove a record early.

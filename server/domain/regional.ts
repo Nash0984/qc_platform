@@ -20,6 +20,7 @@ import {DomainError} from './errors.js';
 import {stageMarks} from './stages.js';
 import {ELNAME} from './codes.js';
 import type {DisputeService} from './disputes.js';
+import {todayYmd} from './deadlines.js';
 
 export class RegionalService {
   readonly policy: Policy;
@@ -80,7 +81,7 @@ export class RegionalService {
         'Say which elements the Regional Office found differently from the State',
         422,
       );
-    if (b.letterDate > new Date().toISOString().slice(0, 10))
+    if (b.letterDate > todayYmd(this.cfg.accountManagement.workHours.timeZone))
       throw new DomainError(
         'future_date',
         'The letter date cannot be in the future',

@@ -147,6 +147,7 @@ import {loadStateConfig} from '../server/config.js';
 import {buildApp} from '../server/app.js';
 import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
 import {currentCode} from '../server/auth/totp.js';
+import {addDays, todayYmd} from '../server/domain/deadlines.js';
 
 export type Jar = {cookie?: string; csrf?: string};
 /** A stand-in for the built web app, one per test process, so the tests never depend on a build: it holds one app page. Removed after the file's tests. */
@@ -306,6 +307,11 @@ export async function openTestDb(): Promise<TestDb> {
     "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
   );
   return d;
+}
+/** A date `offsetDays` from today in the agency's time zone (accountManagement.workHours.timeZone), as YYYY-MM-DD. Server code counts days from this date, so tests that set due dates relative to "today" use it too. */
+export function agencyDay(offsetDays = 0, state?: string): string {
+  const tz = loadStateConfig(state).accountManagement.workHours.timeZone;
+  return addDays(todayYmd(tz), offsetDays);
 }
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
 export async function bootWorld(
