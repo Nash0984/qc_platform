@@ -190,7 +190,7 @@ test('state option: net income rounded to the nearest dollar, half up (7 CFR 273
   }
 });
 
-test('QC tolerance history from the FNA table: FY2015 $38, FY2020 $37, FY2021 $39, FY2022 $48', () => {
+test('QC tolerance history from the FNA table: FY2015 $38, FY2020 $37, FY2021 $39, FY2022 $48, FY2023 $54, FY2024 $56, FY2025 $57', () => {
   const at = (d: string) =>
     P.rules.resolve('snap.param.tolerance', {...P.scope, rulesInForceOn: d})
       .rule.value;
@@ -198,4 +198,7 @@ test('QC tolerance history from the FNA table: FY2015 $38, FY2020 $37, FY2021 $3
   assert.equal(at('2020-01-15'), 3700);
   assert.equal(at('2021-01-15'), 3900);
   assert.equal(at('2022-01-15'), 4800);
+  assert.equal(at('2023-01-15'), 5400);
+  assert.equal(at('2024-01-15'), 5600);
+  assert.equal(at('2025-01-15'), 5700);
 });
