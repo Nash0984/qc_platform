@@ -77,6 +77,7 @@ import {NoticeClockService} from './domain/notice_clocks.js';
 import {HearingService} from './domain/hearings.js';
 import {registerHearingRoutes} from './routes/hearings.js';
 import {LetterService} from './domain/letters.js';
+import {closePdfBrowser} from './domain/letters_pdf.js';
 import {TrainingService} from './domain/training.js';
 import {CallCenterService} from './domain/callcenter.js';
 import {CorrectiveActionService} from './domain/corrective_actions.js';
@@ -174,6 +175,8 @@ export async function buildApp(d: Deps): Promise<{
     (_req, body, done) =>
       done(null, Object.fromEntries(new URLSearchParams(body as string))),
   );
+  // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
+  app.addHook('onClose', closePdfBrowser);
   const audit = new Audit(d.db, d.cfg.agencyId);
   /** Today in the agency's time zone; every service that needs today's date gets this one. */
   const today = () => todayYmd(d.cfg.accountManagement.workHours.timeZone);

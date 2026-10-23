@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Date arithmetic for QC clocks in calendar days on UTC dates: the 115-day disposition deadline, the 20-day arbitration window (with late-disposition reduction and weekend/holiday extension), and days remaining.
+ * @file Date arithmetic for QC clocks in calendar days on dates held as UTC midnight, plus today's date in the agency's time zone (todayYmd): the 115-day disposition deadline, the 20-day arbitration window (with late-disposition reduction and weekend/holiday extension), and days remaining.
  * @module domain/deadlines
  * @see 7 CFR 275.21(b)(2); Handbook 310 ss.1410, 1420, 1422, 1423, 1433
  * @remarks
@@ -34,22 +34,22 @@ export const parseYmd = (s: string): Date => {
   return d;
 };
 export const toYmd = (d: Date): string => d.toISOString().slice(0, 10);
+/** One date formatter per time zone, built once: Intl.DateTimeFormat is slow to construct and a report calls this per event. */
+const ymdFormatters = new Map<string, Intl.DateTimeFormat>();
 /** Today's date as YYYY-MM-DD in the agency's time zone (accountManagement.workHours.timeZone), so a date never jumps to tomorrow in the evening. */
-export const todayYmd = (timeZone: string, now = new Date()): string =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-/** The clock time as HH:MM (24-hour) in the given time zone. */
-export const timeHm = (timeZone: string, now = new Date()): string =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(now);
+export const todayYmd = (timeZone: string, now = new Date()): string => {
+  let f = ymdFormatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    ymdFormatters.set(timeZone, f);
+  }
+  return f.format(now);
+};
 export const addDays = (s: string, n: number): string =>
   toYmd(new Date(+parseYmd(s) + n * DAY));
 export const diffDays = (a: string, b: string): number =>

@@ -375,8 +375,8 @@ export class QaErrorService {
       opened: string;
     }>(
       this.db,
-      "SELECT e.worker_ref, COALESCE(u.display_name, e.worker_ref) AS owner, e.due::text AS due, e.created_at::date::text AS opened FROM qa_errors e LEFT JOIN users u ON u.id=e.worker_user_id WHERE e.agency_id=$1 AND e.status='open'",
-      [this.cfg.agencyId],
+      "SELECT e.worker_ref, COALESCE(u.display_name, e.worker_ref) AS owner, e.due::text AS due, (e.created_at AT TIME ZONE $2)::date::text AS opened FROM qa_errors e LEFT JOIN users u ON u.id=e.worker_user_id WHERE e.agency_id=$1 AND e.status='open'",
+      [this.cfg.agencyId, this.cfg.accountManagement.workHours.timeZone],
     );
     const days = (a: string, b: string) =>
       Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000);
@@ -412,8 +412,8 @@ export class QaErrorService {
       opened: string;
     }>(
       this.db,
-      "SELECT a.id, a.title, a.office, a.status, a.due::text AS due, COALESCE(u.display_name, a.owner) AS owner, a.created_at::date::text AS opened FROM corrective_actions a LEFT JOIN users u ON u.id=a.owner_user_id WHERE a.agency_id=$1 AND a.status NOT IN ('closed','withdrawn') ORDER BY a.due NULLS LAST",
-      [this.cfg.agencyId],
+      "SELECT a.id, a.title, a.office, a.status, a.due::text AS due, COALESCE(u.display_name, a.owner) AS owner, (a.created_at AT TIME ZONE $2)::date::text AS opened FROM corrective_actions a LEFT JOIN users u ON u.id=a.owner_user_id WHERE a.agency_id=$1 AND a.status NOT IN ('closed','withdrawn') ORDER BY a.due NULLS LAST",
+      [this.cfg.agencyId, this.cfg.accountManagement.workHours.timeZone],
     );
     return {
       corrections: [...by.values()].sort(
