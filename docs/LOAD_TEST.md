@@ -1,21 +1,49 @@
-# Load test result (DQ-6)
+---
+description: "Shows how the platform answers 80 signed-in reviewers on twice the monthly case volume, and what the test leaves out."
+---
 
-Run 2026-10-15 on the embedded test database (PGlite, one connection), through the real web interface.
+# Load test result
 
-- 80 signed-in reviewers (twice the 40 in the spec), each acting every 0.5 to 2 seconds for 60 seconds
-- 320 cases loaded (twice the monthly volume)
-- 4295 calls, 0 failed
-- Provisional pass line: no failed call and every call type at or under 2000 ms at the 95th percentile. The State has not set a target. Result: passed.
+On October 23, 2026 the load test ran on the embedded test database (PGlite, one connection) through the real web interface. It answers requirements DB-1 and DQ-6.
 
-| Call                 | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |
-| -------------------- | ----- | --------- | ------- | ------- | ---------- | ------ |
-| list cases           | 1322  | 17        | 1622    | 1622    | 1623       | 0      |
-| open one case        | 1322  | 10        | 770     | 770     | 771        | 0      |
-| chat status          | 1322  | 4         | 295     | 295     | 295        | 0      |
-| policy chat question | 329   | 1157      | 1843    | 1996    | 2195       | 0      |
+{% hint style="danger" %}
+The run did not pass the provisional pass line: no failed call, and every call type at or under 2000 ms at the 95th percentile. No jurisdiction has set a response target yet, so this line is ours.
+{% endhint %}
 
-## What this does not cover
+## What the test did
 
-- Email (60 a day) and letter mailings (400 to 600 a month) are low and batch shaped. They are not simulated here; the letter batch calls need approved templates first.
-- Each virtual user has its own network address. Sign-in is limited to 20 a minute per address, so 80 staff behind one gateway address would be refused at a busy start of day unless the proxy passes each person's address (TRUSTED_PROXIES).
-- A hosted Postgres (Neon or another) will behave differently from the embedded test database, which serves one query at a time. Run this against a deployed copy before promising response times.
+- 80 signed-in reviewers worked at once. That is twice the 40 staff in requirement DQ-6.
+- Each reviewer acted every 0.5 to 2 seconds for 60 seconds.
+- 320 cases were loaded. That is twice the monthly volume.
+- The test made 4090 calls. 0 failed.
+
+## Results
+
+Times are in milliseconds (ms). The 95th percentile (95th) is the time that 95 of 100 calls beat. Times change from run to run, and a slow computer raises them.
+
+| Call | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |
+| --- | --- | --- | --- | --- | --- | --- |
+| list cases | 1256 | 22 | 2087 | 2087 | 2087 | 0 |
+| open one case | 1256 | 11 | 811 | 811 | 812 | 0 |
+| chat status | 1256 | 4 | 347 | 347 | 347 | 0 |
+| policy chat question | 322 | 1202 | 2025 | 2275 | 2375 | 0 |
+
+## What this test does not cover
+
+- Email (60 a day) and letter mailings (400 to 600 a month) are low and come in batches. The test does not simulate them. The letter batch calls need approved templates first.
+- Each virtual user has its own network address. Sign-in allows 20 tries a minute per address. If 80 staff share one gateway address, the busy start of the day would be refused. Set `TRUSTED_PROXIES` so the proxy passes each person's address.
+- A hosted Postgres database (Neon or another) behaves differently from the embedded test database, which answers one query at a time. Run the test against a deployed copy before you promise response times.
+
+## Run the test again
+
+{% stepper %}
+{% step %}
+Run `npm run perf:load -- --write`. The test takes about a minute and a half. It exits with an error if the run does not pass.
+{% endstep %}
+{% step %}
+Read the table that the command prints. The `--write` option replaces this page with the new result.
+{% endstep %}
+{% step %}
+Change the load with `--users`, `--seconds`, `--cases` or `--p95`. For example, `npm run perf:load -- --users 40 --p95 1000`.
+{% endstep %}
+{% endstepper %}

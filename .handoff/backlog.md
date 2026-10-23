@@ -38,3 +38,25 @@ Defects found outside the file being changed. Each entry names the file and line
 - `npm run build` (2026-10-23) warns "Some chunks are larger than 500 kB after minification": `public/assets/index-*.js` is 935.51 kB and `pdf_viewer-*.js` 632.57 kB. Split the pages with dynamic `import()` per route (Vite code splitting) and keep the PDF viewer in its own chunk.
 - The portal's jurisdiction pickers (`portal/pages/eligibility_system.tsx`, `portal/components/app/iee_schedules.tsx`) read `reference_data/jurisdictions.json` at build time, so a jurisdiction added in the app (the `jurisdictions` table) does not show there. A read route over `server/rules/store.ts:193` would serve both; its path needs a name.
 - `portal/pages/rules/try_it.tsx:100` takes the jurisdiction as a 2-letter free-text box, so NYC cannot be entered; `portal/pages/rules/rule_display.ts:162` shows "State NYC" for the city; `portal/pages/rules/rules_list.tsx:202` filters only federal, state and office layers. All three read the rule `layer` values; make them pick from the jurisdiction list.
+- Found while rewriting the docs (2026-10-23):
+  - `server/routes/gate.ts:154`: the `/scim/v2/` check is dead because line 150 returns first.
+  - `server/auth/federation.ts:692`: `trustIdpMfa` with `amr` skips the passkey rule for `phishingResistantRoles`.
+  - `server/domain/account_watch.ts:816`: `locked_out` fires only for `auth.login` failures, not wrong authenticator or recovery codes; the `transferred` notice says "State's sign-in system" for admin changes.
+  - `server/config.ts:160`: typo "A agency".
+  - "State" used as the general idea in copy: `gate.ts:10,198`, `routes/scim.ts:115`, `provisioning.ts:99,214,335`, `scim.ts:580,1019`, `federation.ts:299`, `service.ts:124,246,336`.
+  - `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
+  - `second_look_service.ts:229`: `scoreSampledCase` has no caller outside tests, so no HG-2 suggestion opens.
+  - `server/domain/second_look_features.ts:196-199`: `homeless` reads `ew.homeless` directly, coding unverified. No dollar-year adjustment of the 2026-dollar thresholds, and no guard on `unc_rawben_rel_max` for ineligible households.
+  - `server/domain/labelled_cases.ts`: `loadLabelledCases` has no caller. The scoring job (`runJob`) and `POST /monitoring/check` have no timer.
+  - `server/iee/readers.ts`: the fixed-width and JSON-lines readers skip the header and trailer checks the delimited reader runs.
+  - `docs/DATABASE.md:53`: the 7 CFR 272.8 wording needs the owner's check (rule says "shall maintain and use" a verification system, "may request" wage data; eCFR 2026-10-23).
+  - `server/policy/permissions.ts:7`: `@see` says HG-1 to HG-11 and SOD-1 to SOD-6; settings hold HG-1 to HG-12 and SOD-1 to SOD-7.
+  - `portal/pages/policy_chat.tsx:534`: `rounded-2xl` (16px) breaks the 0/2/4/8/pill radius rule.
+  - `server/config.ts:109-117`: `brand.accent` checks USWDS membership only, not contrast. `portal/index.css` says contrast pairs are rechecked on a brand change; no script or test does it.
+  - `server/domain/cases.ts`: a rule below the minimum evidence tier is listed (`provisional`) but not blocked at transmission.
+  - `code_style_guide.js:10,65`: says `no-explicit-any` is a warning, but explicit `any` was removed on 2026-10-22 (54 grep matches remain).
+  - `test/delaware.access.test.ts:5,7,9`: header describes a masked copy; the masking code was removed.
+  - `docs/SECOND_LOOK_DESIGN.md:61` says M-25-21 treats the extra check list as high-impact; `docs/M-25-21_DETERMINATION.md` proposes it is not. The owner decides.
+  - `server/domain/alerts.ts:39,62`: the hearing alert rules have no test.
+  - `docs/LOAD_TEST.md`: list cases 95th percentile ran 2286, 1946 and 2087 ms against the 2000 ms line on a 2-core machine (2026-10-15: 1622 ms). Rerun on the target host before claiming a pass.
+  - 3 broken links in vendored files under `settings/screening/giannella-snap-qc/` (`DATA_DICTIONARY.md`, `UPSTREAM_LISTS_README.md`), found by the doc link checker.
