@@ -7,7 +7,7 @@
  * @see 7 CFR 273.15
  * @remarks
  * Data handled: Ids, dates and decision text are passed to `HearingService` and `NoticeClockService`; this file does no sealing or redaction.
- * Access: enforced in the services (hearing:manage, hearing:decide, hearing:configure), not here.
+ * Access: enforced in the services (hearing:manage, hearing:decide, hearing:configure), not here; the benefit-cut guard needs hearing:manage or hearing:decide.
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import type {Principal} from '../policy/permissions.js';
@@ -42,7 +42,7 @@ export function registerHearingRoutes(
   app.get('/api/hearings', async req => d.svc.list(await P(req)));
   app.post('/api/hearings', async req => d.svc.request(await P(req), req.body));
   app.get('/api/hearings/guard/:id', async req =>
-    d.svc.reductionBlocked(id(req)),
+    d.svc.reductionBlocked(await P(req), id(req)),
   );
   app.post('/api/hearings/:id/opt-out', async req => {
     await d.svc.optOutAidPending(await P(req), id(req), body(req).note);
