@@ -167,4 +167,10 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
   const refused = await env.call(rev, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(refused.status, 403, JSON.stringify(refused.json));
   assert.equal(refused.json.frozenBenefit, undefined);
+  const unknown = await env.call(
+    sup,
+    'GET',
+    '/api/hearings/guard/00000000-0000-0000-0000-000000000000',
+  );
+  assert.equal(unknown.status, 404, JSON.stringify(unknown.json));
 });

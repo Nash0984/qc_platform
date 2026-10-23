@@ -52,13 +52,14 @@ export class HearingService {
     p: Principal,
     action: string,
     why: string,
+    resourceId?: string,
   ): Promise<never> {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
       action,
       resourceType: 'hearing',
-      resourceId: undefined,
+      resourceId,
       outcome: 'deny',
       detail: {reason: why},
     });
@@ -280,7 +281,19 @@ export class HearingService {
     hearingId: string | null;
   }> {
     if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
-      return this.deny(p, 'hearing.guard', 'no permission to view hearings');
+      return this.deny(
+        p,
+        'hearing.guard',
+        'no permission to view hearings',
+        caseId,
+      );
+    // An unknown case answers 404, never "not blocked", so a typo cannot read as permission to cut benefits.
+    const known = await one<{id: string}>(
+      this.db,
+      'SELECT id FROM cases WHERE agency_id=$1 AND id=$2',
+      [this.cfg.agencyId, caseId],
+    );
+    if (!known) throw new DomainError('not_found', 'Case not found', 404);
     const h = await one<{id: string; frozen_benefit: string | null}>(
       this.db,
       "SELECT id, frozen_benefit FROM hearings WHERE agency_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1",
