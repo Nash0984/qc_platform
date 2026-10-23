@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the disposal deadline, days late, and the request-window rules using the Handbook chapter 14 examples (the Handbook gives no year; 2025 is used because the example dates fall on work days).
+ * @file Tests the disposal deadline, days late, and the request-window rules using the Handbook chapter 14 examples (the Handbook gives no year; 2025 is used because the example dates fall on work days), and that today's date is the agency's (todayYmd at 9 pm in New York, and each service's default in a zone on a different date from UTC).
  * @module deadlines.test
  * @see Handbook 310 s.1422, 1423, 1433, chapter 14
  * @remarks
- * Data handled: none (dates only).
- * Access: none - pure computation.
+ * Data handled: none (dates only; the service check boots an empty test database).
+ * Access: none - pure computation and private date helpers.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,14 @@ import {
   nextWorkDay,
   todayYmd,
 } from '../server/domain/deadlines.js';
-import {ARB, HOLIDAYS} from './support.js';
+import {ARB, HOLIDAYS, bootWorld} from './support.js';
+import {Audit} from '../server/audit/chain.js';
+import {HearingService} from '../server/domain/hearings.js';
+import {LetterService} from '../server/domain/letters.js';
+import {TrainingService} from '../server/domain/training.js';
+import {OpsService} from '../server/domain/ops.js';
+import {NoticeClockService} from '../server/domain/notice_clocks.js';
+import {LanguageAccessService} from '../server/domain/language_access.js';
 
 // Handbook 310 chapter 14 examples. The Handbook gives no year; 2025 is used because the example dates fall on work days.
 test('disposal deadline is 115 days after the end of the sample month', () => {
@@ -185,4 +192,37 @@ test("today is the agency's date: 9 pm in New York on 31 Oct is still 31 Oct, wh
     todayYmd('America/Los_Angeles', new Date('2026-03-01T07:59:00Z')),
     '2026-02-28',
   );
+});
+
+test("each service's default 'today' is the agency's date when that date differs from the UTC date", async () => {
+  const w = await bootWorld();
+  // Pick a zone whose date differs from the UTC date right now: Pago Pago (UTC-11) before 11:00 UTC is still
+  // yesterday, Kiritimati (UTC+14) from 10:00 UTC is already tomorrow. The real clock is used, so no timer mock is needed.
+  const zone =
+    new Date().getUTCHours() < 11 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
+  const expected = todayYmd(zone);
+  assert.notEqual(
+    expected,
+    todayYmd('UTC'),
+    'the chosen zone must be on a different date from UTC',
+  );
+  const hours = w.cfg.accountManagement.workHours;
+  const saved = hours.timeZone;
+  hours.timeZone = zone;
+  try {
+    const audit = new Audit(w.db, w.cfg.agencyId);
+    const lang = new LanguageAccessService(w.db, w.cfg, audit);
+    const clocks = new NoticeClockService(w.db, w.cfg, audit);
+    const services = {
+      hearings: new HearingService(w.db, w.cfg, audit, clocks, lang),
+      letters: new LetterService(w.db, w.cfg, audit, lang, clocks),
+      training: new TrainingService(w.db, w.cfg, audit),
+      ops: new OpsService(w.db, w.cfg, audit),
+      disputes: w.disputes,
+    };
+    for (const [name, s] of Object.entries(services))
+      assert.equal((s as unknown as {today(): string}).today(), expected, name);
+  } finally {
+    hours.timeZone = saved;
+  }
 });

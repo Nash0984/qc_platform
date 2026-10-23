@@ -11,7 +11,7 @@
  */
 import {lazy, Suspense, useState} from 'react';
 import {toast} from 'sonner';
-import {api, fmtD, has, type Case, type Languages} from '@/lib/api';
+import {api, fmtD, has, type Case, type Languages, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -107,8 +107,8 @@ const FIELDS = [
   'return_address',
 ];
 const err = (e: unknown) => toast.error((e as Error).message);
-/** Today in the person's own time zone as YYYY-MM-DD, the value a date field takes (the UTC date is wrong after 8 pm Eastern). */
-const today = () => new Date().toLocaleDateString('en-CA');
+/** Today on the agency's calendar as YYYY-MM-DD, the value a date field takes. */
+const today = () => todayYmd();
 
 export default function Letters({go}: {go?: (to: string) => void}) {
   const sendLetters = has('letter:send');

@@ -18,7 +18,18 @@ step() { # name, seconds, command...
   if timeout "$secs" "$@" >"$OUT/$name.log" 2>&1; then
     echo "ok    $name ($((SECONDS - t0))s)"
   else
-    echo "FAIL  $name (exit $?, $((SECONDS - t0))s) -- last lines:"
+    local code=$?
+    echo "FAIL  $name (exit $code, $((SECONDS - t0))s)"
+    [ "$code" -eq 124 ] && echo "-- stopped at the $secs s time limit while the step was still running; the last lines below show how far it got"
+    # Each failed test prints "not ok" in TAP, then its error in a block that ends with "...". TODO and SKIP lines are not failures.
+    local failed
+    failed=$(grep -E '^ *not ok' "$OUT/$name.log" | grep -cvE '# (TODO|SKIP)')
+    if [ "$failed" -gt 0 ]; then
+      echo "-- $failed failed (tests and the suites that hold them):"
+      # The block ends at "..." indented 2 more than its "not ok" line; an assert diff can hold a bare "..." of its own.
+      awk '/^ *not ok/ && !/# (TODO|SKIP)/ { show = 1; match($0, /^ */); end = substr($0, 1, RLENGTH) "  ..." } show { print } show && $0 == end { show = 0 }' "$OUT/$name.log"
+    fi
+    echo "-- last lines:"
     tail -n 25 "$OUT/$name.log"
     exit 1
   fi
@@ -46,7 +57,10 @@ step "build-web" 300 npm run --silent build
 # Limit for the test step, about 25 percent above the measured full run: 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s), 992 s on the embedded database (1240 s).
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
-step "tests" "$tests_secs" npm test --silent
+# The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
+# A --test-reporter already in NODE_OPTIONS is removed first: Node needs one destination per reporter.
+node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
+NODE_OPTIONS="$node_options --test-reporter=tap --test-reporter-destination=stdout" step "tests" "$tests_secs" npm test --silent
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
 echo

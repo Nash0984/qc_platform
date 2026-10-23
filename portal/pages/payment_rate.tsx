@@ -13,7 +13,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, cite, fmtM} from '@/lib/api';
+import {api, cite, fmtM, todayYmd} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {
@@ -41,9 +41,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
+/** The federal fiscal year (starts 1 October) on the agency's calendar. */
 const fy0 = () => {
-  const d = new Date();
-  return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear();
+  const [y, m] = todayYmd().split('-').map(Number);
+  return m >= 10 ? y + 1 : y;
 };
 const pct = (v: number | null | undefined) =>
   v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(2)}%`;
