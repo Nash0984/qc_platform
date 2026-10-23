@@ -214,3 +214,15 @@ test('X-16.35: no per-person report reads extra-check or pre-approval flags or t
   }
   assert.ok(seen.size > perPerson.length, 'imports were followed');
 });
+
+test('activity: cycle days never go below zero when the saved assigned date is after the submit date', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor@demo.example');
+  // A case assigned at 9 pm in New York before agency dates were used was saved with the next UTC day.
+  await w.db.query("UPDATE cases SET assigned_date='2026-05-12' WHERE id=$1", [
+    w.mine[0],
+  ]);
+  const r = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
+  const me = r.reviewers.find(x => x.reviewerId === w.r1)!;
+  assert.equal(me.avgCycleDays, 0);
+});

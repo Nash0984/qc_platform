@@ -93,7 +93,11 @@ export class ReviewerReportService {
     c: {assigned_date: string | null; created_at: string | Date},
     at: Date,
   ): number {
-    return diffDays(this.day(at), c.assigned_date ?? this.day(c.created_at));
+    // Never below 0: assigned dates saved before agency dates were used can be the next UTC day.
+    return Math.max(
+      0,
+      diffDays(this.day(at), c.assigned_date ?? this.day(c.created_at)),
+    );
   }
   /** The reviewers this person may see: all of them for a statewide role, only their own reviewers for a supervisor. */
   private async scopeReviewers(
