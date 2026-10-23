@@ -247,6 +247,24 @@ type UtilityResult = {
   entered?: number;
   ruleId?: string;
 };
+/** What the utility standard panel says for each answer of the server's utility check. */
+function utilityMessage(r: UtilityResult | null): string {
+  if (!r) return 'Checking';
+  if (r.status === 'facts_missing')
+    return 'Record the utility facts to see the State standard.';
+  if (r.status === 'no_state')
+    return 'This agency runs on Federal rules only, so there is no State utility standard to compare.';
+  if (r.status === 'resolved') {
+    if (r.basis === 'none')
+      return 'No qualifying utility cost, so no standard applies.';
+    return `${BASIS[r.basis!] ?? 'State utility standard'}: ${money(r.amount!)}.`;
+  }
+  if (r.status === 'needs_rule')
+    return 'The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources.';
+  if (r.status === 'no_rule')
+    return `No ${(BASIS[r.basis!] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`;
+  return 'The check could not be run. Reload the page to try again.';
+}
 /** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
 function UtilityCheck({
   id,
@@ -281,19 +299,7 @@ function UtilityCheck({
     otherUtility: false,
     phone: false,
   };
-  const msg = !r
-    ? 'Checking'
-    : r.status === 'facts_missing'
-      ? 'Record the utility facts to see the State standard.'
-      : r.status === 'resolved'
-        ? r.basis === 'none'
-          ? 'No qualifying utility cost, so no standard applies.'
-          : `${BASIS[r.basis!] ?? 'State utility standard'}: ${money(r.amount!)}.`
-        : r.status === 'needs_rule'
-          ? 'The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources.'
-          : r.status === 'no_rule'
-            ? `No ${(BASIS[r.basis!] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`
-            : 'The check could not be run. Reload the page to try again.';
+  const msg = utilityMessage(r);
   return (
     <Panel title="Utility standard">
       <div className="space-y-2">
