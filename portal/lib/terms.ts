@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The chosen name for each thing that screens name in more than one place, plus helpers for counts with the right plural, day counts and long dates. docs/COPY_STANDARD.md lists the same names.
+ * @file The chosen name for each thing that screens name in more than one place, plus jurisdiction names by code (from reference_data/jurisdictions.json) and helpers for counts with the right plural, day counts and long dates. docs/COPY_STANDARD.md lists the same names.
  * @module lib/terms
  * @see docs/COPY_STANDARD.md
  * @remarks
@@ -10,6 +10,7 @@
  * Access: none - display text.
  */
 import {S, agencyZone, marks} from './api';
+import jurisdictionFile from '../../reference_data/jurisdictions.json';
 
 /** One name per thing. Change a word here, not on each page. */
 export const TERMS = {
@@ -68,3 +69,13 @@ export const fmtDateTime = (d: string): string =>
     })
     .replace(' AM', ' am')
     .replace(' PM', ' pm');
+
+/** Names of the States, territories and DC by code, from the delivered jurisdiction list. The federal row and cities are left out: an eligibility system and its extract loads belong to one of these. */
+export const JURISDICTION_NAMES: Record<string, string> = Object.fromEntries(
+  jurisdictionFile.jurisdictions
+    .filter(j => j.parents.length === 1 && j.parents[0] === 'US')
+    .map(j => [j.id, j.name]),
+);
+/** The name for a jurisdiction code, or the code itself when the list has no name for it. */
+export const jurisdictionName = (code: string) =>
+  JURISDICTION_NAMES[code] ?? code;

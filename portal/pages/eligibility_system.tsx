@@ -34,6 +34,7 @@ import {
   Panel,
 } from '@/components/app/bits';
 import {IeeSchedules} from '@/components/app/iee_schedules';
+import {JURISDICTION_NAMES, jurisdictionName} from '@/lib/terms';
 
 type Change = {
   id: string;
@@ -101,64 +102,8 @@ const WORDS: Record<string, string> = {
   superseded: 'Replaced by a newer version',
 };
 const err = (e: unknown) => toast.error((e as ApiError).message);
-/** State and territory names by two-letter code, so people pick a name instead of typing a code. */
-const STATES: Record<string, string> = {
-  AL: 'Alabama',
-  AK: 'Alaska',
-  AZ: 'Arizona',
-  AR: 'Arkansas',
-  CA: 'California',
-  CO: 'Colorado',
-  CT: 'Connecticut',
-  DE: 'Delaware',
-  DC: 'District of Columbia',
-  FL: 'Florida',
-  GA: 'Georgia',
-  GU: 'Guam',
-  HI: 'Hawaii',
-  ID: 'Idaho',
-  IL: 'Illinois',
-  IN: 'Indiana',
-  IA: 'Iowa',
-  KS: 'Kansas',
-  KY: 'Kentucky',
-  LA: 'Louisiana',
-  ME: 'Maine',
-  MD: 'Maryland',
-  MA: 'Massachusetts',
-  MI: 'Michigan',
-  MN: 'Minnesota',
-  MS: 'Mississippi',
-  MO: 'Missouri',
-  MT: 'Montana',
-  NE: 'Nebraska',
-  NV: 'Nevada',
-  NH: 'New Hampshire',
-  NJ: 'New Jersey',
-  NM: 'New Mexico',
-  NY: 'New York',
-  NC: 'North Carolina',
-  ND: 'North Dakota',
-  OH: 'Ohio',
-  OK: 'Oklahoma',
-  OR: 'Oregon',
-  PA: 'Pennsylvania',
-  RI: 'Rhode Island',
-  SC: 'South Carolina',
-  SD: 'South Dakota',
-  TN: 'Tennessee',
-  TX: 'Texas',
-  UT: 'Utah',
-  VT: 'Vermont',
-  VI: 'U.S. Virgin Islands',
-  VA: 'Virginia',
-  WA: 'Washington',
-  WV: 'West Virginia',
-  WI: 'Wisconsin',
-  WY: 'Wyoming',
-};
 const stateName = (c: string) =>
-  STATES[c] ?? (c === 'COMPOSITE' ? 'Test data' : c);
+  c === 'COMPOSITE' ? 'Test data' : jurisdictionName(c);
 const stateOpts = (codes: string[]) =>
   codes.map(c => ({value: c, label: stateName(c)}));
 /** What a recalculation found for a case, in words. */
@@ -426,7 +371,7 @@ export default function EligibilitySystem() {
               className="max-w-xs"
               value={state}
               onChange={setState}
-              options={stateOpts(Object.keys(STATES))}
+              options={stateOpts(Object.keys(JURISDICTION_NAMES))}
             />
             <FileField
               id={pchk.id('layout')}
