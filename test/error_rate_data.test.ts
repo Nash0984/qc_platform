@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the shipped jurisdiction and national payment error rate data files: 53 jurisdictions per year, over plus under within rounding of the rate, national splits, every storedSource naming a manifest document, and the over, under and rate values of every FY2022 to FY2025 row matching the stored FNS or FNA table (values only; a swap between two jurisdictions other than Pennsylvania is not caught).
+ * @file Tests the shipped jurisdiction and national payment error rate data files: 53 jurisdictions per year, over plus under within rounding of the rate, national splits, every storedSource naming a manifest document, and every FY2022 to FY2025 row (jurisdiction name, over, under and rate) matching the stored FNS or FNA table. Names come from reference_data/jurisdictions.json.
  * @module error_rate_data.test
  * @see settings/data/snap-state-error-rates.json; settings/data/snap-national-error-rates.json
  * @remarks
@@ -13,6 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {documentText, loadSourceManifest} from '../server/rules/sources.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
 
 type Row = {
   fiscalYear: string;
@@ -85,6 +86,18 @@ test('national rows with a split add up; FY2020 and FY2021 carry no rate', () =>
 });
 
 const manifest = new Map(loadSourceManifest().map(d => [d.id, d]));
+// Names as the stored tables print them: lower case, and "U.S. Virgin Islands" without "U.S.", as FNS and FNA print it.
+const tableName = new Map(
+  readJurisdictionFile().map(j => [
+    j.id,
+    j.name.toLowerCase().replace(/^u\.s\. /, ''),
+  ]),
+);
+const named = (r: Row) => {
+  const name = tableName.get(r.jurisdiction);
+  assert.ok(name, `${r.jurisdiction} is in reference_data/jurisdictions.json`);
+  return `${name} ${triple(r.overpaymentPct, r.underpaymentPct, r.paymentErrorRatePct)}`;
+};
 const triple = (o: number, u: number, p: number) =>
   [o, u, p].map(n => n.toFixed(2)).join(' ');
 
@@ -118,32 +131,13 @@ test('each stored rate table holds the same 53 jurisdiction rows and United Stat
     );
     const docRows = inDoc
       .filter(r => !r.name.endsWith('united states'))
-      .map(r => r.values)
+      .map(r => `${r.name} ${r.values}`)
       .sort();
     const dataRows = states.rows
       .filter(r => r.fiscalYear === fy)
-      .map(r =>
-        triple(r.overpaymentPct, r.underpaymentPct, r.paymentErrorRatePct),
-      )
+      .map(named)
       .sort();
     assert.deepEqual(dataRows, docRows, fy);
-  }
-});
-
-test('Pennsylvania FY2024 and FY2025 match the named rows of the stored tables', () => {
-  for (const fy of ['FY2024', 'FY2025']) {
-    const r = states.rows.find(
-      x => x.fiscalYear === fy && x.jurisdiction === 'PA',
-    )!;
-    const text = documentText(
-      manifest.get(states.sourcesByYear[fy].storedSource!)!,
-    );
-    assert.ok(
-      text.includes(
-        `pennsylvania ${triple(r.overpaymentPct, r.underpaymentPct, r.paymentErrorRatePct)}`,
-      ),
-      fy,
-    );
   }
 });
 
@@ -184,13 +178,11 @@ test('FY2022 and FY2023 rows match Table 2 of the stored FNS annual report for F
     );
     const docRows = inDoc
       .filter(r => !r.name.endsWith('u.s. average'))
-      .map(r => r[fy])
+      .map(r => `${r.name} ${r[fy]}`)
       .sort();
     const dataRows = states.rows
       .filter(r => r.fiscalYear === fy)
-      .map(r =>
-        triple(r.overpaymentPct, r.underpaymentPct, r.paymentErrorRatePct),
-      )
+      .map(named)
       .sort();
     assert.deepEqual(dataRows, docRows, fy);
   }
