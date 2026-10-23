@@ -240,9 +240,9 @@ export class PreApprovalService {
       this.db,
       this.cfg.agencyId,
       this.caseKey(),
+      this.cfg.accountManagement.workHours.timeZone,
       wall,
       now,
-      this.cfg.accountManagement.workHours.timeZone,
     );
     let skippedSampled = 0;
     for (let last = ''; ;) {

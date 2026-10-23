@@ -23,9 +23,9 @@ export async function sampledCaseKeys(
   db: Db,
   agencyId: string,
   key: string,
+  timeZone: string,
   months?: number,
   now = new Date(),
-  timeZone = 'UTC',
 ): Promise<Set<string>> {
   const from = months === undefined ? null : firstMonth(now, months, timeZone);
   const rows = await q<{case_number: string}>(
@@ -40,7 +40,7 @@ export async function sampledCaseKeys(
 export function firstMonth(
   now: Date,
   months: number,
-  timeZone = 'UTC',
+  timeZone: string,
 ): string {
   const [y, m] = todayYmd(timeZone, now).split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 - (months - 1), 1));

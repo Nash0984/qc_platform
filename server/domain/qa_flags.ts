@@ -214,9 +214,8 @@ export class QaFlagService {
       this.db,
       this.cfg.agencyId,
       this.caseKey(),
-      wall,
-      new Date(),
       this.cfg.accountManagement.workHours.timeZone,
+      wall,
     );
     let skippedSampled = 0;
     const found = new Map<string, {worker: string; reasons: string[]}>();
