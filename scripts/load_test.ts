@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Load test for DQ-6: 80 signed-in reviewers (twice the 40 the spec names) work through the real web interface for a set time on a database holding twice the monthly case volume, and the script reports response times and errors per call. It exits 1 unless at least one call ran, none failed and every call type's 95th percentile is at or under the pass line (--p95, 2000 ms by default).
+ * @file Load test for DQ-6: 80 signed-in reviewers (twice the 40 the spec names) work through the real web interface for a set time on a database holding twice the monthly case volume, and the script reports response times and errors per call. It exits 1 unless at least one call ran, none failed and every call type's 95th percentile is at or under the pass line (--p95).
  * @module scripts/load_test
  * @see DQ-6; DB-1
  * @remarks
