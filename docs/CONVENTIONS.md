@@ -64,15 +64,16 @@ To add a script:
 3. Delete a one-off job after it runs. Git history keeps it, and [the changelog](CHANGELOG.md) says what it did.
 4. Keep scripts written during analysis or a chat session out of the repo, unless they get a `package.json` script.
 
-| Check                                                                         | Command                                 | Runs in                                                                                          |
-| ----------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Every script file is listed                                                   | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                   |
-| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript | `npm run format:check`                  | `npm run verify`, `git commit`                                                                   |
-| Python lint and format (Ruff, `ruff.toml`)                                    | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                   |
-| Shell lint and format (ShellCheck, shfmt)                                     | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                   |
-| Unused files, exports and dependencies (knip, `knip.json`)                    | `npm run lint:dead`                     | `npm run verify`                                                                                 |
-| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)   | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
-| All of the above                                                              | `npm run lint`                          | by hand                                                                                          |
+| Check                                                                                | Command                                 | Runs in                                                                                          |
+| ------------------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Every script file is listed                                                          | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                   |
+| Every link and heading anchor in the markdown files resolves (remark-validate-links) | `npm run check:links`                   | `npm run verify`, `git commit`                                                                   |
+| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript        | `npm run format:check`                  | `npm run verify`, `git commit`                                                                   |
+| Python lint and format (Ruff, `ruff.toml`)                                           | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                   |
+| Shell lint and format (ShellCheck, shfmt)                                            | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                   |
+| Unused files, exports and dependencies (knip, `knip.json`)                           | `npm run lint:dead`                     | `npm run verify`                                                                                 |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)          | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
+| All of the above                                                                     | `npm run lint`                          | by hand                                                                                          |
 
 ## Formatting
 
