@@ -205,6 +205,17 @@ test('S-9: the readable control map is the one the data produces', () => {
   );
 });
 
+test('S-9: the control map has page front matter, plain status words and no raw status codes', () => {
+  const t = renderControlMap();
+  assert.match(t, /^---\ndescription: "[^"\n]+"\n---\n/);
+  assert.ok(t.includes('{% hint style="info" %}'));
+  assert.ok(!t.includes('(S-9)'), 'the title carries no requirement id');
+  assert.ok(!t.includes('not_built'), 'no raw status code');
+  for (const w of ['Implemented', 'Partial', 'Not built'])
+    assert.ok(t.includes(`| ${w} |`), w);
+  assert.ok(!/\bState\b|\btenant\b/i.test(t), 'word rules');
+});
+
 test('S-16 and S-18: the ownership note names the regulation paragraphs, every contract clause and the open actions', () => {
   const t = readFileSync(
     join(ROOT, 'docs', 'OWNERSHIP_AND_LICENSING_277_18.md'),
@@ -224,7 +235,7 @@ test('S-16 and S-18: the ownership note names the regulation paragraphs, every c
   for (const c of [
     'A. Data.',
     'B. Configuration.',
-    'C. Product licence.',
+    'C. Product license.',
     'D. Developed software.',
     'E. Commercial software representation.',
     'F. Security support.',

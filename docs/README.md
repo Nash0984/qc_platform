@@ -1,7 +1,25 @@
+---
+description: 'How qc-platform is built, who may do what, and which federal rules it follows.'
+icon: house
+---
+
 # qc-platform documentation
 
-qc-platform helps agency staff review SNAP quality control cases. These pages say how it is built, who may do what, and which rules it follows.
+qc-platform helps agency staff review SNAP quality control (QC) cases. These pages explain how the platform is built, who may do what, and which federal rules it follows.
 
-Pages that start with "DRAFT" wait for the owner's decision. Nothing in a draft page counts as final.
+{% hint style="warning" %}
+Pages with a warning that says "waits for the owner's decision" are not final. Nothing on those pages is approved until the owner decides.
+{% endhint %}
 
-Start with [Architecture](ARCHITECTURE.md). Use the menu to find the rest.
+## Where to start
+
+<table data-view="cards"><thead><tr><th></th><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody>
+<tr><td><h3><i class="fa-sitemap" style="color:$primary;">:sitemap:</i></h3></td><td><strong>Architecture</strong></td><td>How the server, the portal and the database fit together.</td><td><a href="ARCHITECTURE.md">ARCHITECTURE.md</a></td></tr>
+<tr><td><h3><i class="fa-user-lock" style="color:$primary;">:user-lock:</i></h3></td><td><strong>Role model</strong></td><td>Who may see and do what.</td><td><a href="ROLE_MODEL.md">ROLE_MODEL.md</a></td></tr>
+<tr><td><h3><i class="fa-list-check" style="color:$primary;">:list-check:</i></h3></td><td><strong>Extra checks before approval</strong></td><td>The notes that help a worker before a case is approved.</td><td><a href="PRE_APPROVAL_CHECKS.md">PRE_APPROVAL_CHECKS.md</a></td></tr>
+<tr><td><h3><i class="fa-shield-halved" style="color:$primary;">:shield-halved:</i></h3></td><td><strong>NIST SP 800-53 control map</strong></td><td>Which security controls the platform meets.</td><td><a href="NIST_800_53_MAP.md">NIST_800_53_MAP.md</a></td></tr>
+</tbody></table>
+
+## How these pages are written
+
+These pages follow the [Copy standard](COPY_STANDARD.md). It combines the Google developer documentation style guide with the Federal Plain Language Guidelines. Use the menu to find the other pages.

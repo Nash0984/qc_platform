@@ -1,53 +1,188 @@
-<!-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC -->
-<!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
+---
+description: 'How to connect Okta for staff sign-in over OpenID Connect and for account feeds over SCIM, with the platform settings to change.'
+---
 
-# Signing in through Okta (DE-7.1)
+# Signing in through Okta
 
-Okta uses the same OIDC code as Keycloak (`server/auth/federation.ts`). Nothing is Okta-specific in the platform; the settings below are all configuration. Not yet checked against a live Okta tenant: that needs an Okta developer tenant (free at developer.okta.com/signup) or the State's own.
+Okta works with the platform through standard protocols. The platform has no Okta-specific code. Sign-in uses OpenID Connect (OIDC) in `server/auth/federation.ts`. Account feeds use the System for Cross-domain Identity Management (SCIM) server in `server/auth/scim.ts`.
 
-## 1. In Okta
+{% hint style="warning" %}
+This page waits for the owner's decision. The old title carried a ticket ID (DE-7.1), which this rewrite removed. The title may need to change with the same edit to `SUMMARY.md`.
+{% endhint %}
 
-1. Applications, Create App Integration, **OIDC - OpenID Connect**, **Web Application**.
-2. Grant type: Authorization Code only. Sign-in redirect URI: `https://<host>/api/auth/oidc/okta/callback`. PKCE is sent by the platform.
-3. Assignments: assign the State's groups for each role, named `qcp-<role id>` (for example `qcp-qc_reviewer`), or any names the State prefers, mapped in step 2 below.
-4. Sign On tab, OpenID Connect ID Token, Groups claim: name `groups`, filter to the role groups (for example starts with `qcp-`, or `getFilteredGroups(...)` per Okta's guide). The platform requests the `groups` scope, which Okta needs for this claim.
-5. For a staff id on eligibility staff: add a `staff_id` claim from the user profile attribute that holds it.
-6. MFA: set the app's authentication policy to require a phishing-resistant factor (Okta FastPass or a FIDO2 key) if the State wants Okta's MFA to stand in for the platform's (`trustIdpMfa`).
+{% hint style="warning" %}
+Not built: a check against a live Okta organization. The steps below follow the Okta documents listed at the end, read on October 23, 2026.
+{% endhint %}
 
-## 2. In the State's `deployment.json`
+## Plan for two Okta apps
+
+Okta does not support SCIM provisioning on a custom OIDC app integration (Okta Support, "Configure SCIM for a Custom Okta OIDC App Integration", July 3, 2026). You create two app integrations in Okta:
+
+| App                  | Type                       | Job                                      | Platform setting      |
+| -------------------- | -------------------------- | ---------------------------------------- | --------------------- |
+| QC Platform sign-in  | OIDC, Web Application      | Signs staff in and sends their groups    | `auth.oidc.providers` |
+| QC Platform accounts | SAML 2.0 or SWA, with SCIM | Pushes people and groups to the platform | `auth.scim`           |
+
+If you only need sign-in and create accounts at first sign-in, build the first app and skip the second. Read [Accounts from the identity provider](PROVISIONING.md) to choose.
+
+## Before you start
+
+You need:
+
+- An Okta administrator account and an Okta organization.
+- The platform's public web address, for example `https://qc.example.gov`.
+- One Okta group for each platform role. The development setup names them `qcp-<role id>`, for example `qcp-qc_reviewer`. You can use other names, and map them in `idpRoleMapping`.
+- The role IDs. They are the keys of `roles` in `settings/policy/base.json`.
+
+## Set up sign-in
+
+{% stepper %}
+{% step %}
+**Create the OIDC app in Okta.**
+
+1. In the Admin Console, open Applications, then Applications, and select Create App Integration.
+2. Choose OIDC - OpenID Connect, then Web Application, and select Next.
+3. Set the grant type to Authorization Code only.
+4. Set the Sign-in redirect URI to `https://<host>/api/auth/oidc/okta/callback`. The platform sends the Proof Key for Code Exchange (PKCE) challenge itself.
+5. Assign the role groups to the app.
+6. Copy the Client ID and Client Secret.
+{% endstep %}
+
+{% step %}
+**Send groups in the ID token.**
+
+1. Open the app, then the Sign On tab, then the OpenID Connect ID Token section.
+2. Set the Groups claim name to `groups`.
+3. Set a filter so only the role groups go out, for example "Starts with" `qcp-`.
+
+The platform asks for the `groups` scope when `scopes` is not set. Okta needs that scope for this claim.
+{% endstep %}
+
+{% step %}
+**Send the staff ID (optional).**
+
+Eligibility staff roles need a staff ID. Add a claim named `staff_id` from the user profile attribute that holds it. The setting `auth.idpStaffRefClaim` names the claim. Its default is `staff_id`. Until the ID arrives, the platform withholds roles that need a staff ID.
+{% endstep %}
+
+{% step %}
+**Allow the platform to call Okta.**
+
+Add the Okta host to `outboundHosts` in `deployment.json`. The platform refuses to start if the provider's host is missing.
+{% endstep %}
+
+{% step %}
+**Add the provider and the role map.**
+
+Add this to `deployment.json`. Replace each placeholder.
 
 ```json
-"auth": {
-  "localSignIn": "break_glass_only",
-  "oidc": { "providers": [{
-    "id": "okta", "label": "Delaware sign-in",
-    "issuer": "https://<state>.okta.com",
-    "clientId": "<client id>", "clientSecretEnv": "OKTA_CLIENT_SECRET",
-    "jitProvision": false, "trustIdpMfa": false
-  }]},
-  "idpRoleMapping": { "claim": "groups", "map": { "qcp-qc_reviewer": ["qc_reviewer"] } }
+{
+  "outboundHosts": ["YOUR-ORG.okta.com"],
+  "auth": {
+    "localSignIn": "break_glass_only",
+    "oidc": {
+      "providers": [
+        {
+          "id": "okta",
+          "label": "Sign in with SSO",
+          "issuer": "https://YOUR-ORG.okta.com",
+          "clientId": "YOUR_CLIENT_ID",
+          "clientSecretEnv": "OKTA_CLIENT_SECRET",
+          "jitProvision": true,
+          "trustIdpMfa": false
+        }
+      ]
+    },
+    "idpRoleMapping": {
+      "claim": "groups",
+      "map": {
+        "qcp-qc_reviewer": ["qc_reviewer"],
+        "qcp-qc_supervisor": ["qc_supervisor"]
+      }
+    }
+  }
 }
 ```
 
-- `issuer` is the org authorization server (`https://<state>.okta.com`) unless the State uses a custom authorization server (`.../oauth2/<id>`). It must match the `iss` claim exactly and use https; a production deployment refuses anything else.
-- The client secret goes in the environment (`OKTA_CLIENT_SECRET`), never in the file.
-- `trustIdpMfa: true` only after confirming step 1.6; then the platform accepts Okta's `amr` claim containing `mfa`.
+- `issuer` is the org authorization server, `https://YOUR-ORG.okta.com`. If you use a custom authorization server, the issuer is `https://YOUR-ORG.okta.com/oauth2/<id>`. It must match the `iss` claim exactly. A production deployment requires https.
+- The client secret goes in the environment variable `OKTA_CLIENT_SECRET`. Never put it in the file.
+- Set `jitProvision` to `false` if SCIM creates the accounts. See the next section.
+{% endstep %}
 
-## 3. SCIM provisioning (DE-7.4)
+{% step %}
+**Check the sign-in.**
 
-Okta pushes people and groups to `https://<host>/scim/v2` (Okta SCIM 2.0 reference). Full detail: docs/PROVISIONING.md.
+1. Start the platform with `QCP_STATE=<name>` and `OKTA_CLIENT_SECRET` set.
+2. On the sign-in screen, choose the Okta button and sign in as a person in a mapped group.
+3. Finish the platform's own second sign-in step.
+4. Open the audit log and confirm an `auth.federated` entry with a success outcome.
+{% endstep %}
+{% endstepper %}
 
-1. Provisioning tab, Configure API Integration, tick Enable API Integration. Base URL: `https://<host>/scim/v2`. Credentials: HTTP Header, with the bearer token; keep the same token in the platform host's secret store under the name in `auth.scim.tokenEnv`. Click Test API Credentials, then Save (Okta, "Configure your app integration").
-2. Provisioning, To App, Edit: enable Create Users (leave "Set password when creating new users" off), Update User Attributes and Deactivate Users. When Okta assigns someone, it first looks the person up by userName; a match is linked and keeps its id (Okta SCIM 2.0 reference, "Determine if the user already exists").
-3. Push Groups: push the role groups (for example the `qcp-` groups). Group names map to roles through `auth.idpRoleMapping.map`.
-4. Map `employeeNumber` (enterprise extension) for eligibility staff; their roles wait until it arrives.
-5. In the State's `deployment.json`: `"scim": { "provider": "okta", "tokenEnv": "SCIM_TOKEN" }`, and on the Okta provider set `"jitProvision": false` and `"accountResolution": "subject"` (docs/PROVISIONING.md).
+## Okta's multi-factor authentication
 
-Deactivating someone in Okta sends active=false (PATCH for Okta Integration Network apps, PUT for custom apps). The platform disables the account, ends every session and removes the sign-in link at once.
+By default the platform still asks for its own second sign-in step. Set `trustIdpMfa: true` only when two things hold. First, the Okta app's authentication policy requires multi-factor authentication for every staff sign-in. Second, you accept that the platform then skips its own step when the ID token's `amr` claim contains `mfa`. Read the open question in [Authentication design](AUTH_DESIGN.md) about roles that need a passkey.
 
-## 4. Check
+## Set up account feeds with SCIM
 
-1. Start the platform with `QCP_STATE=<state>` and `OKTA_CLIENT_SECRET` set.
-2. Sign in from the sign-in screen as a user in a mapped group. Expect the platform's own second-factor step, then the home screen.
-3. In the audit log: `auth.federated` success.
-4. Deactivate the user in Okta. Expect `user.disable` from `scim` in the audit log and the session gone.
+Use this when you want Okta to create, change and turn off platform accounts. Read [Accounts from the identity provider](PROVISIONING.md) first.
+
+{% stepper %}
+{% step %}
+**Create the second Okta app.**
+
+Create a SAML 2.0 or SWA app integration for the platform. Assign to it the same people and groups as the OIDC app.
+{% endstep %}
+
+{% step %}
+**Turn on SCIM in that app.**
+
+1. On the General tab, set Provisioning to SCIM.
+2. Open the Provisioning tab, then Integration. Set the Base URL to `https://<host>/scim/v2`.
+3. Set the authentication mode to HTTP Header, and paste the bearer token. The token needs at least 32 characters.
+4. Select Test API Credentials, then Save.
+{% endstep %}
+
+{% step %}
+**Choose what Okta pushes.**
+
+1. Turn on Push New Users and Push Profile Updates. Leave "Set password" off. The platform ignores passwords.
+2. Turn on Push Groups, and push the role groups.
+3. Map `employeeNumber` from the enterprise extension if you use eligibility staff roles.
+
+Group membership changes need three things. The person is in the group. The person is assigned to the SCIM app. The group is pushed (Okta developer guide, "Okta and SCIM Version 2.0", September 18, 2026).
+{% endstep %}
+
+{% step %}
+**Set the platform side.**
+
+1. Put the same token in the platform host's secret store, under the name in `auth.scim.tokenEnv`. The default name is `SCIM_TOKEN`.
+2. In `deployment.json`, add `"scim": { "provider": "okta", "tokenEnv": "SCIM_TOKEN" }` inside the `auth` block.
+3. On the Okta provider, set `"jitProvision": false`.
+{% endstep %}
+
+{% step %}
+**Check the feed.**
+
+1. Assign a test person in Okta.
+2. In the audit log, confirm a `user.provision` entry.
+3. Deactivate the person in Okta. Confirm a `user.disable` entry and that the session is gone.
+{% endstep %}
+{% endstepper %}
+
+Okta looks for an existing person with `GET /Users?filter=userName eq "..."` before it creates one. A match is linked and keeps its ID. Okta never sends `DELETE` for a user. It sends `active` set to false, as a PATCH for Okta Integration Network apps and as a PUT for custom apps. The platform handles both.
+
+{% hint style="info" %}
+Open question for Graham: under SCIM the default `accountResolution` is `subject`. It works only if the `externalId` that the SCIM app sends equals the `sub` claim that the OIDC app sends. The two are separate Okta apps, and no one has checked this against a live Okta organization. If they differ, nobody signs in. The fallback is `accountResolution: "verified_email"`, which links by a verified email.
+{% endhint %}
+
+## There is no live Okta check
+
+A person turned off in Okta loses platform access when SCIM sends `active` set to false. Without SCIM, the hourly provider check ends the session within `auth.session.idpRecheckMinutes`. Read [Authentication design](AUTH_DESIGN.md).
+
+## Sources
+
+- Okta Support, "Configure SCIM for a Custom Okta OIDC App Integration", July 3, 2026.
+- Okta Help, "Add SCIM provisioning to app integrations", read October 23, 2026.
+- Okta Help, "Create OpenID Connect app integrations", read October 23, 2026.
+- Okta Developer, "Okta and SCIM Version 2.0", September 18, 2026.
