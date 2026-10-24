@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the part of DB-1 and DQ-6 that does not depend on the machine: twice the spec's monthly review volume is loaded through intake, twice the spec's staff sign in, and a paced window of list and open-case calls from all of them finishes with no failure and each reviewer sees exactly their own cases. The 95th-percentile times are reported, not asserted: in this suite they measure the shared test machine (3 test files at once, one shared Postgres in CI), so the pass line is checked by npm run perf:load (docs/LOAD_TEST.md).
+ * @file Proves the part of DB-1 and DQ-6 that does not depend on the machine: twice the spec's monthly review volume is loaded through intake, twice the spec's staff sign in, and a paced window of list and open-case calls from all of them finishes with no failure and each reviewer sees exactly their own cases. The 95th-percentile times are reported, not asserted: the suite runs several test files at once (--test-concurrency in the package.json test script), and in CI they share one Postgres server, so the times measure the machine. Fowler's "Eradicating Non-Determinism in Tests" (2011-04-14) notes that performance tests come back with different values each run. The pass line is checked by npm run perf:load (docs/LOAD_TEST.md), which is run by hand and is not part of CI or npm run verify.
  * @module load.verify.test
  * @see DB-1; DQ-6
  * @remarks
@@ -92,7 +92,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     const c = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
       code: currentCode(s.json.secret),
     });
-    assert.equal(c.status, 200, `second factor for user ${i}`);
+    assert.equal(c.status, 200, `second sign-in step for user ${i}`);
     jars.push(jar);
   }
   // The supervisor gives each reviewer a share of the cases.
@@ -124,7 +124,11 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
         let t = performance.now();
         const l = await call(jar, 'GET', '/api/cases');
         ms.list.push(performance.now() - t);
-        if (l.status !== 200 || l.json.length !== mine[u].length)
+        const seen =
+          l.status === 200
+            ? (l.json as {id: string}[]).map(c => c.id).sort()
+            : [];
+        if (l.status !== 200 || seen.join() !== [...mine[u]].sort().join())
           failed.push(`list ${u}: ${l.status} ${l.json?.length}`);
         const id = mine[u][k++ % mine[u].length];
         t = performance.now();
@@ -148,7 +152,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
   assert.equal(ms.open.length, ms.list.length);
   const p95 = (a: number[]) =>
     a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.95)];
-  // Times are reported only. A timing line inside a suite that runs 3 files at once on a shared machine fails at random (Fowler, "Eradicating Non-Determinism in Tests", 2011-04-14); npm run perf:load checks the line.
+  // Times are reported only; see @file.
   t.diagnostic(
     `95th percentile: list ${Math.round(p95(ms.list))} ms, open ${Math.round(p95(ms.open))} ms, ${ms.list.length} rounds`,
   );

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Load test for DQ-6: 80 signed-in reviewers (twice the 40 the spec names) work through the real web interface for a set time on a database holding twice the monthly case volume, and the script reports response times and errors per call.
+ * @file Load test for DQ-6: 80 signed-in reviewers (twice the 40 the spec names) work through the real web interface for a set time on a database holding twice the monthly case volume, and the script reports response times and errors per call. It exits 1 unless at least one call ran, none failed and every call type's 95th percentile is at or under the pass line (--p95, 2000 ms by default).
  * @module scripts/load_test
  * @see DQ-6; DB-1
  * @remarks
@@ -160,7 +160,8 @@ const rows = Object.entries(samples).map(([label, a]) => ({
 const total = rows.reduce((n, r) => n + r.calls, 0),
   failed = Object.values(errors).reduce((n, v) => n + v, 0);
 const worst95 = Math.max(...rows.map(r => r.p95));
-const pass = failed === 0 && worst95 <= P95_TARGET_MS;
+// A run with no calls proves nothing, so it does not pass.
+const pass = total > 0 && failed === 0 && worst95 <= P95_TARGET_MS;
 const table = [
   '| Call | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |',
   '| --- | --- | --- | --- | --- | --- | --- |',
