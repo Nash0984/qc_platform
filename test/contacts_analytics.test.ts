@@ -53,6 +53,32 @@ test('contact log: assigned reviewer logs contacts; bad type, empty outcome and 
   );
 });
 
+test('contact log: an empty "information is from" date is saved as no date, and a bad date is refused', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const mine = (await svc.list(rev1))[0];
+  await svc.addContact(
+    rev1,
+    mine.id,
+    'Phone call',
+    'Client confirmed address',
+    {
+      source: '',
+      infoDate: '',
+    },
+  );
+  const g = await svc.get(rev1, mine.id);
+  assert.equal(g.contacts[0].infoDate, null);
+  await assert.rejects(
+    () =>
+      svc.addContact(rev1, mine.id, 'Phone call', 'Client confirmed address', {
+        infoDate: '05/01/2026',
+      }),
+    (e: {code?: string}) => e.code === 'bad_date',
+  );
+});
+
 test('draft letter: returns placeholder text marked as not sent; unknown task is not found', async () => {
   const w = await world();
   const {svc} = w;

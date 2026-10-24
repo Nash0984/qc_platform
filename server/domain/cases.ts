@@ -1298,7 +1298,8 @@ export class CaseService {
         400,
       );
     const source = (info?.source ?? '').trim().slice(0, 200) || null;
-    if (info?.infoDate && !/^\d{4}-\d{2}-\d{2}$/.test(info.infoDate))
+    const infoDate = (info?.infoDate ?? '').trim() || null;
+    if (infoDate && !/^\d{4}-\d{2}-\d{2}$/.test(infoDate))
       throw new DomainError(
         'bad_date',
         'Give the date the information is from as year-month-day',
@@ -1314,7 +1315,7 @@ export class CaseService {
         kind,
         outcome.trim().slice(0, 1000),
         source,
-        info?.infoDate ?? null,
+        infoDate,
         p.id,
       ],
     );
