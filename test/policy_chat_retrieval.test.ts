@@ -13,7 +13,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {AgencyConfigSchema} from '../server/config.js';
 import {loadRuleFiles} from '../server/rules/load.js';
-import {normalizeText} from '../server/rules/sources.js';
+import {
+  documentText,
+  loadSourceManifest,
+  normalizeText,
+} from '../server/rules/sources.js';
 import {
   CHUNK_LIMIT,
   OVERLAP_LIMIT,
@@ -50,6 +54,18 @@ test('retrieval: no passage is longer than the limit, and every passage id is di
     [],
   );
   assert.equal(new Set(chunks.map(c => c.id)).size, chunks.length);
+});
+
+test('retrieval: the end of every stored document is in one of its passages', () => {
+  const lastPassage = new Map<string, string>();
+  for (const c of sourceChunks())
+    lastPassage.set(c.id.slice('src:'.length, c.id.lastIndexOf('#')), c.text);
+  const lost: string[] = [];
+  for (const d of loadSourceManifest()) {
+    const end = documentText(d).slice(-20);
+    if (!lastPassage.get(d.id)?.endsWith(end)) lost.push(d.id);
+  }
+  assert.deepEqual(lost, []);
 });
 
 test('retrieval: a passage of regulation or handbook text does not stop after an abbreviation', () => {

@@ -206,7 +206,7 @@ export function sourceChunks(
     let n = 0;
     const flush = () => {
       const passage = sentences.join(' ').trim();
-      if (fresh > 0 && passage.length > 60)
+      if (fresh > 0 && passage.length > 0)
         out.push({
           id: `src:${d.id}#${n++}`,
           kind: 'source',
