@@ -36,6 +36,7 @@ step() { # name, seconds, command...
 }
 step "headers" 60 npx tsx scripts/check_headers.ts
 step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
+step "doc-links" 120 npm run --silent check:links
 for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
   echo "FAIL  lint: $tool is not installed (pipx install ruff shellcheck-py shfmt-py)"
   exit 1

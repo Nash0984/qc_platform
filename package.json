@@ -13,6 +13,7 @@
     "verify": "bash scripts/verify.sh",
     "scan:secrets": "tsx scripts/scan_secrets.ts .",
     "check:headers": "tsx scripts/check_headers.ts",
+    "check:links": "remark . --frail --quiet --no-stdout --ignore-pattern \"settings/screening/giannella-snap-qc/**\"",
     "headers:fix": "tsx scripts/check_headers.ts --fix",
     "hooks": "git config core.hooksPath .githooks",
     "test:fast": "bash scripts/test_tier.sh fast",
@@ -28,7 +29,7 @@
     "db:login": "tsx scripts/db_login.ts",
     "admin:first": "bash scripts/first_admin.sh",
     "check:scripts": "tsx scripts/check_scripts.ts",
-    "lint": "npm run --silent check:scripts && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check && npm run --silent check:api && npm run --silent lint:api",
+    "lint": "npm run --silent check:scripts && npm run --silent check:links && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check && npm run --silent check:api && npm run --silent lint:api",
     "lint:py": "ruff check . && ruff format --check .",
     "lint:sh": "shellcheck scripts/*.sh .githooks/pre-commit && shfmt -d scripts/*.sh .githooks/pre-commit",
     "lint:dead": "knip --no-progress",
@@ -83,6 +84,8 @@
     "knip": "6.38.0",
     "oauth2-mock-server": "^9.2.0",
     "prettier": "3.9.9",
+    "remark-cli": "12.0.1",
+    "remark-validate-links": "13.1.0",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-api": "npm:typescript@6.0.3",
@@ -91,5 +94,10 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "remarkConfig": {
+    "plugins": [
+      "remark-validate-links"
+    ]
   }
 }
