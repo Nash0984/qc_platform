@@ -103,9 +103,9 @@
   font-weight: 400;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
       format('woff');
 }
 @font-face {
@@ -114,9 +114,9 @@
   font-weight: 400;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -125,9 +125,9 @@
   font-weight: 600;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff')
       format('woff');
 }
 @font-face {
@@ -136,9 +136,9 @@
   font-weight: 700;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
       format('woff');
 }
 /* USWDS's precompiled CSS names Source Sans Pro Web (UI) and Merriweather Web (serif headings) in ~200 component rules.
@@ -149,9 +149,9 @@
   font-weight: 300;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
       format('woff');
 }
 @font-face {
@@ -160,9 +160,9 @@
   font-weight: 300;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -171,9 +171,9 @@
   font-weight: 400;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
       format('woff');
 }
 @font-face {
@@ -182,9 +182,9 @@
   font-weight: 400;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -193,9 +193,9 @@
   font-weight: 700;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
       format('woff');
 }
 @font-face {
@@ -204,9 +204,9 @@
   font-weight: 700;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -215,9 +215,9 @@
   font-weight: 300;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
       format('woff');
 }
 @font-face {
@@ -226,9 +226,9 @@
   font-weight: 300;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -237,9 +237,9 @@
   font-weight: 400;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
       format('woff');
 }
 @font-face {
@@ -248,9 +248,9 @@
   font-weight: 400;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -259,9 +259,9 @@
   font-weight: 700;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
       format('woff');
 }
 @font-face {
@@ -270,9 +270,9 @@
   font-weight: 700;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 @font-face {
@@ -281,9 +281,9 @@
   font-weight: 900;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
       format('woff');
 }
 @font-face {
@@ -292,9 +292,9 @@
   font-weight: 900;
   font-display: swap;
   src:
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
       format('woff2'),
-    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+    url('./node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
       format('woff');
 }
 
