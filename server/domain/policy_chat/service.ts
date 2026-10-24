@@ -27,6 +27,7 @@ import {
   type Passage,
 } from './provider.js';
 import {
+  CHUNK_LIMIT,
   citationFor,
   retrieve,
   ruleChunks,
@@ -299,7 +300,7 @@ export class PolicyChatService {
     ).map(c => ({
       id: c.id,
       label: `${c.label} - ${c.citation}`,
-      text: c.text.slice(0, 900),
+      text: c.text.slice(0, CHUNK_LIMIT),
     }));
     const found = retrieve(
       question,
@@ -316,7 +317,7 @@ export class PolicyChatService {
     const fromManual: Passage[] = manualHits.map(c => ({
       id: c.id,
       label: `${c.label} - ${c.citation}`,
-      text: c.text.slice(0, 900),
+      text: c.text.slice(0, CHUNK_LIMIT),
     }));
     const passages = [
       ...forced,
