@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Finds the best rule and source-text passages for a policy question using plain keyword (BM25) ranking over the rules in force on a date and the stored source documents. Every hit carries the id the answer must cite; no vector index is configured, and unknown ids from one are dropped.
+ * @file Finds the best rule and source-text passages for a policy question using plain keyword (BM25) ranking, with section references such as 273.9(d)(6) kept whole, over the rules in force on a date and the stored source documents. Every hit carries the id the answer must cite; no vector index is configured, and unknown ids from one are dropped.
  * @module domain/policy_chat/retrieval
  * @see settings/sources (stored source documents); rule records in force on the date asked about
  * @remarks
@@ -23,15 +23,29 @@ const STOP = new Set(
     ' ',
   ),
 );
-export const tokens = (s: string): string[] =>
+/** The ordinary words of a text: lower case, no stop words, a trailing plural "s" removed. */
+const words = (s: string): string[] =>
   s
-    .toLowerCase()
-    .normalize('NFKC')
     .split(/[^a-z0-9]+/)
     .filter(t => t.length > 1 && !STOP.has(t))
     .map(t =>
       t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t,
     );
+
+/** A section reference: a number with a dot, then any parenthesized parts, as in 273.9(d)(6)(iii). */
+const SECTION_REFERENCE = /\d+\.\d+(?:\([a-z0-9]+\))*/g;
+
+/** Each section reference in a text, whole and cut back one part at a time, so a question about 273.9(d)(6) finds a passage that cites 273.9(d)(6)(iii), and the reverse. */
+const referenceTokens = (s: string): string[] =>
+  (s.match(SECTION_REFERENCE) ?? []).flatMap(ref => {
+    const parts = ref.split('(');
+    return parts.map((_, i) => parts.slice(0, i + 1).join('('));
+  });
+
+export const tokens = (s: string): string[] => {
+  const text = s.toLowerCase().normalize('NFKC');
+  return [...words(text), ...referenceTokens(text)];
+};
 
 export interface Chunk {
   id: string;
@@ -140,7 +154,42 @@ export function ruleChunks(
 }
 
 let sourceIndex: Bm25 | undefined;
-/** Source documents are chunked once per process into passages of about 900 characters on paragraph boundaries. */
+
+/** The most characters in one passage, and the longest last sentence carried into the next passage. */
+export const CHUNK_LIMIT = 900;
+export const OVERLAP_LIMIT = 300;
+
+/** Words that end in a period without ending a sentence, such as "U.S." or "Pub.", and a single capital letter. A split after one would cut a name or a citation in half. */
+const ABBREVIATION =
+  /(?:\b(?:u\.s|pub|no|nos|sec|secs|stat|reg|regs|inc|dept|fed|ch|pt|subpt|para|vol|vs|e\.g|i\.e|etc|cf|id|approx|dr|mr|mrs|ms)|\b[a-z])\.$/i;
+
+/** Joins a piece back to the one before it when that one ends in an abbreviation. */
+const joinAfterAbbreviations = (pieces: string[]): string[] => {
+  const out: string[] = [];
+  for (const piece of pieces) {
+    const last = out[out.length - 1];
+    if (last !== undefined && ABBREVIATION.test(last.trimEnd()))
+      out[out.length - 1] = `${last} ${piece}`;
+    else out.push(piece);
+  }
+  return out;
+};
+
+/** Cuts a piece longer than the passage limit at the last space before the limit, so no passage is longer than the limit. */
+const withinLimit = (piece: string): string[] => {
+  const out: string[] = [];
+  let rest = piece;
+  while (rest.length > CHUNK_LIMIT) {
+    const space = rest.lastIndexOf(' ', CHUNK_LIMIT);
+    const at = space > 0 ? space : CHUNK_LIMIT;
+    out.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  out.push(rest);
+  return out;
+};
+
+/** Source documents are chunked once per process into passages of up to 900 characters on sentence boundaries. The stored text is lower case, so a sentence ends at a period, colon or semicolon followed by a space, unless the word before it is an abbreviation. Each passage starts with the last sentence of the one before it, so an answer that sits across a boundary is still whole in one passage. */
 export function sourceChunks(
   docs: SourceDocument[] = loadSourceManifest(),
 ): Chunk[] {
@@ -152,24 +201,42 @@ export function sourceChunks(
     } catch {
       continue;
     }
-    let buf = '';
+    let sentences: string[] = [];
+    let fresh = 0; // sentences added since the last passage was cut; the carried sentence does not count
     let n = 0;
     const flush = () => {
-      if (buf.trim().length > 60)
+      const passage = sentences.join(' ').trim();
+      if (fresh > 0 && passage.length > 60)
         out.push({
           id: `src:${d.id}#${n++}`,
           kind: 'source',
           label: `${d.title}`,
-          text: buf.trim(),
+          text: passage,
           citation: d.citation,
           url: d.url,
           jurisdiction: d.jurisdiction,
         });
-      buf = '';
+      const last = sentences[sentences.length - 1];
+      sentences =
+        fresh > 0 && last !== undefined && last.length <= OVERLAP_LIMIT
+          ? [last]
+          : [];
+      fresh = 0;
     };
-    for (const para of text.split(/(?<=[.;:])\s{1,}(?=[A-Z(§0-9])/)) {
-      if (buf.length + para.length > 900) flush();
-      buf += (buf ? ' ' : '') + para;
+    for (const piece of joinAfterAbbreviations(
+      text.split(/(?<=[.;:])\s+(?=[a-z(§0-9])/),
+    ).flatMap(withinLimit)) {
+      if (
+        sentences.length &&
+        sentences.join(' ').length + piece.length + 1 > CHUNK_LIMIT
+      ) {
+        if (fresh > 0) flush();
+        // A carried sentence that would push the passage over the limit is dropped.
+        if (sentences.join(' ').length + piece.length + 1 > CHUNK_LIMIT)
+          sentences = [];
+      }
+      sentences.push(piece);
+      fresh++;
     }
     flush();
   }
@@ -241,7 +308,7 @@ export function retrieve(
   return picked.map(({chunk}) => ({
     id: chunk.id,
     label: `${chunk.label} - ${chunk.citation}`,
-    text: chunk.text.slice(0, 900),
+    text: chunk.text.slice(0, CHUNK_LIMIT),
   }));
 }
 export function citationFor(
