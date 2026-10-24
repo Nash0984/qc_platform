@@ -1,40 +1,125 @@
+---
+description: 'How the qc-platform server, web app and database fit together, who may decide what, and how the policy manual works.'
+---
+
 # Architecture
 
-**Server** (`server/`): Fastify + TypeScript. **UI** (`portal/`): React, Vite, Tailwind and USWDS; `npm run build` writes it to `public/`, which is not committed. **DB**: PGlite (embedded Postgres) or Postgres, schema in `server/db/schema.sql`.
+qc-platform is one codebase. Each agency gets its own settings, its own database and its own sign-in provider.
 
-| Module              | Role                                                                                                                                                                                                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.ts`         | zod schema for the agency config plus invariants checked at boot (e.g. every human gate has `systemMayDecide=false`, no role holds incompatible pairs, every permission referenced exists)                                                                                                |
-| `auth/`             | passwords (PBKDF2-HMAC-SHA-512; local sign-in limited by auth.localSignIn), TOTP, recovery codes, WebAuthn, OIDC, SAML, sessions, API keys                                                                                                                                                |
-| `policy/engine.ts`  | one place that answers "may this principal do X to this case": permissions, office scope, post-transmission-only roles, separation of duties, step-up, human-only gates                                                                                                                   |
-| `domain/`           | Handbook code tables, FNS-380 computation lines 1-34, finding validation, extra check list (rebuild in progress: slices 1 to 5 exist as services only, no routes or screens; see SECOND_LOOK_DESIGN.md), `CaseService` (intake, assign, stage advance, clearance, transmittal, analytics) |
-| `audit/chain.ts`    | append-only SHA-256 hash chain; a DB trigger blocks update/delete; `/api/audit/verify` recomputes the chain                                                                                                                                                                               |
-| `export/snapqcs.ts` | builds a SNAP-QCS variable-length upload from the public schema (layout unverified)                                                                                                                                                                                                       |
+## Parts
 
-## Case life cycle (configurable)
+| Part     | Folder                 | What it uses                                                                                                                                                                                     |
+| -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Server   | `server/`              | Fastify 5 and TypeScript. Route schemas use zod. `npm run api:spec` turns them into `openapi.json`.                                                                                              |
+| Web app  | `portal/`              | React 19, Vite, Tailwind 3 and the U.S. Web Design System (USWDS). `npm run build` writes it to `public/`. Git does not track `public/`. See [Design tokens](DESIGN_TOKENS.md).                  |
+| Database | `server/db/schema.sql` | Postgres 18. The embedded copy (PGlite) runs when `DATABASE_URL` is empty. See [Database](DATABASE.md).                                                                                          |
+| Settings | `settings/`            | `settings/policy/base.json` is the shared starting policy. Each folder in `settings/agencies/` holds one agency's `deployment.json` and `policy.json`. `settings/rules/` holds the rule records. |
 
-Assigned -> Field work -> Determination -> File assembly -> Supervisory review -> Cleared -> Transmitted. Each stage has a gate checklist the server enforces. The 115-day clock runs from the end of the sample month.
+## Server modules
+
+| Module                         | What it does                                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/config.ts`             | Reads an agency's settings with a zod schema. At start it checks the rules in the next section and refuses to boot when one fails.                                                  |
+| `server/auth/`                 | Password hashing (PBKDF2-HMAC-SHA-512), one-time codes (TOTP), recovery codes, WebAuthn, OpenID Connect (OIDC), SAML, SCIM, break-glass access, sessions and API keys.              |
+| `server/policy/permissions.ts` | One place that answers "may this person do this to this case". It covers permissions, case reading scope, human decision gates, step-up sign-in and separation of duties.           |
+| `server/domain/`               | The business logic. Examples: the FNS-380 worksheet (`calc.ts`), findings, case stages, deadlines, disputes, corrective actions, letters, the extra check list and the policy chat. |
+| `server/rules/`                | The rules engine. It loads dated rule records, picks the rule in force for a date and jurisdiction, and evaluates it. See [Rule file layout](rules-layout.md).                      |
+| `server/iee/`                  | Read-only loads of eligibility-system extracts.                                                                                                                                     |
+| `server/manual/`               | Splits policy documents into manual pages.                                                                                                                                          |
+| `server/audit/chain.ts`        | The audit log. Each row holds the SHA-256 hash of the row before it. A database trigger blocks update and delete. `GET /api/audit/verify` recomputes the chain.                     |
+| `server/export/snapqcs.ts`     | Builds the SNAP-QCS upload file. The file layout is not verified. See [Technical north star](NORTH_STAR_TECHNICAL.md).                                                              |
+| `server/outbound.ts`           | Refuses any call to a host that is not on the agency's `outboundHosts` list.                                                                                                        |
+
+## Rules the server checks at start
+
+`validateInvariants` in `server/config.ts` stops the server when any of these fail:
+
+- Every human gate has `systemMayDecide` set to false.
+- Every human gate names a role that exists and is a human role.
+- A service role holds only `intake:` permissions.
+- A read-only role holds only read permissions.
+- A role that waits until after transmission holds no case permission except `case:read:transmitted`.
+- Every role named in `roleExclusions` exists.
+- A production deployment does not use `auth.localSignIn` set to `demo`.
+- A production deployment reaches its identity provider over https.
+- When supervisory review is on, gate HG-3 exists.
+
+## Case life cycle
+
+Each agency names its stages in its settings. The engine knows seven fixed points and checks that the agency lists them in order. The names below are the defaults in `settings/policy/base.json`.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Assigned
+    Assigned --> FieldWork: Field work
+    FieldWork --> Determination
+    Determination --> FileAssembly: File assembly
+    FileAssembly --> SupervisoryReview: Supervisory review
+    SupervisoryReview --> Cleared
+    Cleared --> Transmitted
+    Transmitted --> [*]
+```
+
+At intake the server sets the case due date. It adds the days from the rule `qc.disposition_days` to the end of the sample month (115 days under 7 CFR 275.21(b)(2)). The rule is in `settings/rules/snap-qc-procedure.json`. The server checks gate permissions on every move between stages and writes each move to the audit log.
 
 ## Human decision gates
 
-HG-1 findings, HG-2 model suggestions, HG-3 supervisory review, HG-4 intake exceptions, HG-5 transmittal approval, HG-6 disputes. Each names who may decide, whether recent MFA is needed, whether a written reason is needed. The system can suggest (extra check list) but `systemMayDecide` is forced false and a service account cannot decide anything.
+A gate names who may decide, whether a recent multi-factor sign-in is needed (step-up) and whether the person must give a written reason. `settings/policy/base.json` lists the gates. This table groups them.
+
+| Gates         | Decision                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| HG-1 to HG-6  | Findings, model suggestions, supervisory review, intake exceptions, transmittal and disputes. |
+| HG-7          | A change to a rule value, source or verified status.                                          |
+| HG-8 and HG-9 | A change to what a role may do. The director approves. The security manager concurs.          |
+| HG-10         | The extra check list settings.                                                                |
+| HG-11         | An eligibility-system field mapping.                                                          |
+| HG-12         | The help contacts and help topics each role sees.                                             |
+
+Every gate needs a person signed in with multi-factor sign-in. The system can suggest, but it cannot decide. `Policy.canDecide` in `server/policy/permissions.ts` enforces this. An API key cannot decide either.
 
 ## Separation of duties
 
-SOD-1 supervisor cannot clear a case they reviewed. SOD-2 amender differs from reviewer, amendments logged. SOD-3 transmittal approver did not clear cases in the batch. Role-pair exclusions (admin cannot also review, etc.) are enforced on role assignment.
+`settings/policy/base.json` lists seven rules, SOD-1 to SOD-7.
 
-## Sidecar and embedded
+- SOD-1: a supervisor cannot clear a case they reviewed.
+- SOD-2: someone other than the original reviewer makes an amendment during supervisory review, and the amendment is recorded.
+- SOD-3: the transmittal approver did not clear any case in the batch.
+- SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the extra check settings, an eligibility-system mapping and the help contacts.
 
-Intake is `POST /api/intake` with an API key (`intake:write` only). The IES pushes or a scheduled adapter posts extracts; QC never writes back to the IES. Embedded mode serves the same SPA under the host's path and delegates login to its IdP via OIDC/SAML.
+Role pairs in `roleExclusions` are checked when you assign roles. For example, a system administrator cannot also hold a reviewer role.
+
+{% hint style="warning" %}
+The `@see` line in `server/policy/permissions.ts` (line 7) still says HG-1 to HG-11 and SOD-1 to SOD-6. The settings file lists HG-1 to HG-12 and SOD-1 to SOD-7.
+{% endhint %}
+
+## Intake from the eligibility system
+
+The platform reads from the eligibility system. It never writes back.
+
+- `POST /api/intake` takes one case. `POST /api/intake/batch` takes a batch. Both need a key with the `intake:write` permission.
+- A review number must be six digits. It is unique within an agency, so a second copy of the same case is refused.
+- When the agency turns on `sampling.requireSampleList`, a case needs a sample list for its month and type.
+- `server/iee/` loads extract files on a schedule, under a field mapping that a director approves (gate HG-11).
+
+Not built: serving the web app under a host system's path. Sign-in through the host's identity provider works today through OIDC and SAML.
 
 ## Policy manual
 
-Spec rows X-19.1 to X-19.4. The manual serves every kind of policy document, with no document type in the code.
+The manual serves any policy document. No document type is written into the code.
 
-- A split profile, kept in the database and edited on the admin screen, says how a kind of document is cut into pages: by heading pattern, XML element, size, or whole.
-- Loading a document stores a book (one edition of a manual family), its pages and its passages (`server/manual/pages.ts`, `server/domain/manual.ts`). An earlier edition stays, marked superseded, so editions can be compared and old cases keep the text they were read against.
-- A page lists the rule records whose citations name its section. Rules that name no page are listed at the end.
-- Retrieval is keyword (BM25) over passages, the same ranking policy chat uses. Policy chat adds manual passages to what it retrieves and cites the section (`server/domain/policy_chat/service.ts`). The vector-index port stays the place for embeddings.
-- Flags and edition changes share one table and one approval list, decided under gate HG-7 by someone other than the person who raised it.
-- Pages are stored at load time, not cut on every read. A changed profile does not re-cut a loaded book: load a new edition to apply it. Staff-written pages were rejected because they drift from the source text.
-- Open: embeddings; links from rules to the screens and tests built from them; caseworker-mode chat that records worker-confirmed facts in the case record.
+1. A split profile says how to cut a kind of document into pages. The profile is stored in the database and edited on the admin screen. The modes are `heading`, `xml`, `size` and `whole`.
+2. Loading a document stores a book (one edition of a manual), its pages and its passages. See `server/manual/pages.ts` and `server/domain/manual.ts`.
+3. A new edition of the same manual marks the older book `superseded`. The older pages stay, so you can compare editions and old cases keep the text they were read against.
+4. A page lists the rule records whose citations name its section. Rules that name no page appear at the end.
+5. Search ranks passages by keyword (BM25). The policy chat adds manual passages to what it retrieves and cites the section (`server/domain/policy_chat/service.ts`).
+6. A flag ("unclear or wrong") and an edition change share one table, `manual_flags`. A director decides each under gate HG-7. The person who raised it cannot decide it.
+7. Staff can link a section to a test or a screen built from it.
+
+Pages are stored when the document loads. A changed profile does not re-cut a loaded book. Load a new edition to apply it.
+
+Not built: embeddings. The vector index in `server/domain/policy_chat/retrieval.ts` is a placeholder with no caller.
+
+## Extra check list
+
+The extra check list has 18 routes in `server/routes/second_look.ts` and two screens, `portal/pages/second_look_list.tsx` and `portal/pages/second_look_case_panel.tsx`. It only suggests. It never decides. See [Extra check list design](SECOND_LOOK_DESIGN.md) for how it works and what is not built.

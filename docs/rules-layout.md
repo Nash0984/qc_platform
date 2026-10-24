@@ -1,31 +1,54 @@
+---
+description: "How rule records are laid out in settings/rules today, how a jurisdiction's rule replaces the rule above it, and the layout planned for later."
+---
+
 # Rule file layout
 
-This page has two parts. Part 1 is how the rule files are laid out today. Part 2 is the layout the owner chose to move toward (decision D-62, 2026-10-19). Part 2 is not built.
+This page has two parts. Part 1 describes the layout in use today. Part 2 describes the layout the owner chose to move toward. Part 2 is not built.
 
-## Part 1: today
+## Part 1: the layout today
 
-All rule records sit in `settings/rules/`. Each file is one JSON object with a `rules` list. The record format is in `server/rules/types.ts` (`RuleRecord`). There are 20 files, split by program and topic:
+All rule records sit in `settings/rules/`. Each file is one JSON object with a `rules` list. `server/rules/types.ts` defines the record format (`RuleRecord`). The server reads every `.json` file in the folder when it starts (`readRuleFiles` in `server/rules/store.ts`). The folder holds 20 files.
 
-- Federal SNAP rules: `snap.json`, `snap-eligibility.json`, `snap-procedure.json`, `snap-qc-procedure.json`, `snap-qc-sampling.json`, `snap-qc-liability.json`.
-- Jurisdiction options and utility allowances: `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`.
-- One file per jurisdiction for its own regulations: `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling is `snap-state-sampling-ks.json`.
-- Medicaid: `medicaid-state-work-requirement-va.json`.
+| Group                                       | Files                                                                                                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Federal SNAP rules                          | `snap.json`, `snap-eligibility.json`, `snap-procedure.json`, `snap-qc-procedure.json`, `snap-qc-sampling.json`, `snap-qc-liability.json` |
+| Jurisdiction options and utility allowances | `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`                                                             |
+| One file per jurisdiction for its own rules | `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling rules are in `snap-state-sampling-ks.json`.     |
+| Medicaid                                    | `medicaid-state-work-requirement-va.json`                                                                                                |
 
-How a rule differs from the rule above it:
+### What a rule record holds
 
-- A rule has an `id`, a `jurisdiction`, a `program`, a `kind`, and an `effective` date range (`from`, and `to` when it ends).
-- A rule from a jurisdiction that has a parent uses the same `id` as the rule above it to replace that rule. It must then carry an `authority` (`option`, `demonstration`, `waiver`, `jurisdiction_only` or `jurisdiction_set_fns_approved`).
-- When the ids differ, `floorId` names the rule above that this one stands in for, so the two values show side by side.
-- There is no `overrides` field.
-- The nearest jurisdiction wins. The trace shows which jurisdiction supplied each value.
-- Dated values live inside the rule (`effective.from`). They never get a file per year.
-- Every rule carries `source.citation`, a quoted `snippet`, and an evidence `tier` (0 checked against the primary source, 1 secondary source, 2 seeded or recalled, 3 citation only).
-- A table (standard deduction by household size, allotments) is one rule with a table value. It is not one rule per row.
-- Imported JAWN candidates go to `research/rules-staging/` with status `draft` until checked against official text.
+- `id`, `jurisdiction`, `program`, `kind` and `title`.
+- `effective`, a date range with `from` and, when the rule ends, `to`.
+- `unit`, and either `value` (a parameter) or `expr` (anything else).
+- `status`: `active`, `draft` or `retired`.
+- `source`, with a `citation`, a quoted `snippet`, a `tier` (0 to 3) and an optional `url`.
 
-## Part 2: the layout chosen for later (not built)
+`lintRule` in `server/rules/lint.ts` checks each record before approval. A tier 0 or tier 1 rule must quote its source. `server/rules/sources.ts` checks that the quoted passage appears in the stored copy of the document in `settings/sources/`.
 
-The owner decided that nothing replaces the QC rules engine. PolicyEngine and OpenFisca are a model for repository layout only (D-62). The target:
+### How a jurisdiction's rule replaces the rule above it
+
+1. A rule from a jurisdiction that has a parent can reuse the `id` of the rule above it. The lower rule then replaces the upper rule for that jurisdiction.
+2. The lower rule must carry an `authority`. The values that may override are `option`, `demonstration`, `waiver`, `jurisdiction_only` and `jurisdiction_set_fns_approved`.
+3. When the ids differ, `floorId` names the rule above that this one stands in for. The two values then show side by side.
+4. The nearest jurisdiction wins. The evaluation trace shows which jurisdiction supplied each value.
+
+There is no `overrides` field in the record. The jurisdiction tree is in `reference_data/jurisdictions.json`.
+
+### Other rules of the layout
+
+- Dated values live inside the rule (`effective.from`). Each year does not get its own file.
+- A table, such as the standard deduction by household size, is one rule with a table value. It is not one rule per row.
+- Candidate rules imported from JAWN go to `research/rules-staging/` with status `draft`. They stay there until someone checks them against the official text.
+
+## Part 2: the layout chosen for later
+
+{% hint style="info" %}
+Open question for Graham: this part cites owner decision D-62 (2026-10-19). The decision text is not in this repository. Please confirm that the list below matches it.
+{% endhint %}
+
+Nothing replaces the QC rules engine. PolicyEngine and OpenFisca are models for the repository layout only. The target is:
 
 - Folders by jurisdiction, then program, then topic.
 - One file per cited section, named for the citation unit.
@@ -33,4 +56,4 @@ The owner decided that nothing replaces the QC rules engine. PolicyEngine and Op
 - Tests beside the rules.
 - One change note per rule change.
 
-Moving the 20 files into that tree is a separate piece of work. When it starts, this page changes to describe the result.
+Not built: this layout. Moving the 20 files into that tree is a separate piece of work. This page will describe the result when that work starts.
