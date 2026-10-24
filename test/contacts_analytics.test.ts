@@ -305,3 +305,20 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
     (e: {code?: string}) => e.code === 'bad_supervisor',
   );
 });
+
+test('case history: saving work names the fields in plain words, never the stored field names', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const mine = (await svc.list(rev1))[0];
+  const g = await svc.get(rev1, mine.id);
+  await svc.update(
+    rev1,
+    mine.id,
+    {compReviewed: true, narrE: 'Words'},
+    g.summary.version,
+  );
+  const after = await svc.get(rev1, mine.id);
+  const line = after.data.history.at(-1)!.text;
+  assert.equal(line, 'Updated computation review, case narrative');
+});

@@ -192,6 +192,21 @@ const WORK_FIELDS = [
   'authorized',
 ] as const;
 
+/** What the case history says for each saved field, in words a reviewer uses. */
+const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
+  tasks: 'to-do list',
+  docs: 'document list',
+  results: 'element results',
+  findings: 'findings',
+  narrE: 'case narrative',
+  narrF: 'worksheet narrative',
+  compReviewed: 'computation review',
+  negDone: 'negative case check',
+  sq: 'QC figures',
+  cmp2: 'Comparison II figures',
+  authorized: 'authorized allotment',
+};
+
 /** The authorized allotment QC measures against: the authorized amount less its restored or retroactive part (7 CFR 275.12(e)). Undefined when not recorded. */
 export const authorizedNet = (
   d: Pick<CaseData, 'authorized'>,
@@ -1181,7 +1196,11 @@ export class CaseService {
         );
     }
     Object.assign(s.data, ok.data);
-    this.hist(s.data, p, `Updated ${keys.join(', ')}`);
+    this.hist(
+      s.data,
+      p,
+      `Updated ${keys.map(k => FIELD_LABEL[k as keyof typeof FIELD_LABEL]).join(', ')}`,
+    );
     await this.save(id, s.data, {}, version);
     await this.audit.append({
       actorId: p.id,
