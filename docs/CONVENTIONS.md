@@ -40,11 +40,11 @@ Follow these rules:
 
 ## How it is enforced
 
-| Where            | What runs                                                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`       | `test/headers.test.ts` fails on any missing, wrong or stale `@file`, `@module`, `@see`, `Data handled` or `Access` line.                                                                                 |
-| `npm run verify` | `scripts/verify.sh` runs the header check, the script list, Prettier and ESLint, Ruff, ShellCheck and shfmt, knip, Redocly, `reuse lint`, the secrets scan, the type check, the web build and the tests. |
-| `git commit`     | `.githooks/pre-commit` runs the header check, the script list, `check:api`, Prettier, ESLint, Ruff, ShellCheck, shfmt, `reuse lint` and the secrets scan. Turn it on once with `npm run hooks`.          |
+| Where            | What runs                                                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`       | `test/headers.test.ts` fails on any missing, wrong or stale `@file`, `@module`, `@see`, `Data handled` or `Access` line.                                                                                                          |
+| `npm run verify` | `scripts/verify.sh` runs the header check, the script list, the markdown link check, Prettier and ESLint, Ruff, ShellCheck and shfmt, knip, Redocly, `reuse lint`, the secrets scan, the type check, the web build and the tests. |
+| `git commit`     | `.githooks/pre-commit` runs the header check, the script list, the markdown link check, `check:api`, Prettier, ESLint, Ruff, ShellCheck, shfmt, `reuse lint` and the secrets scan. Turn it on once with `npm run hooks`.          |
 
 `reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`.
 
@@ -64,15 +64,16 @@ To add a script:
 3. Delete a one-off job after it runs. Git history keeps it, and [the changelog](CHANGELOG.md) says what it did.
 4. Keep scripts written during analysis or a chat session out of the repo, unless they get a `package.json` script.
 
-| Check                                                                         | Command                                 | Runs in                                                                                          |
-| ----------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Every script file is listed                                                   | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                   |
-| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript | `npm run format:check`                  | `npm run verify`, `git commit`                                                                   |
-| Python lint and format (Ruff, `ruff.toml`)                                    | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                   |
-| Shell lint and format (ShellCheck, shfmt)                                     | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                   |
-| Unused files, exports and dependencies (knip, `knip.json`)                    | `npm run lint:dead`                     | `npm run verify`                                                                                 |
-| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)   | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
-| All of the above                                                              | `npm run lint`                          | by hand                                                                                          |
+| Check                                                                                | Command                                 | Runs in                                                                                          |
+| ------------------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Every script file is listed                                                          | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                   |
+| Every link and heading anchor in the markdown files resolves (remark-validate-links) | `npm run check:links`                   | `npm run verify`, `git commit`                                                                   |
+| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript        | `npm run format:check`                  | `npm run verify`, `git commit`                                                                   |
+| Python lint and format (Ruff, `ruff.toml`)                                           | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                   |
+| Shell lint and format (ShellCheck, shfmt)                                            | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                   |
+| Unused files, exports and dependencies (knip, `knip.json`)                           | `npm run lint:dead`                     | `npm run verify`                                                                                 |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)          | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
+| All of the above                                                                     | `npm run lint`                          | by hand                                                                                          |
 
 ## Formatting
 
