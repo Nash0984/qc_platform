@@ -73,3 +73,16 @@ Defects found outside the file being changed. Each entry names the file and line
   - Full check of `jawn-iee` (jawnarch main 5282692eb, 1,768 TypeScript files) as a neurosymbolic rules engine against `server/rules/` and `server/iee/`. Start from `research/rules-mining/replit-jawn-iee-findings.md`.
 - `npm audit` (2026-10-23) reports 8 findings in existing dependencies, none from the link checker: zod below 4.6.6 (high, memory exhaustion; `package.json` pins ^4.6.5), fastify 5.12.2 to 5.12.5 (low, header validation), fast-uri and ip-address (moderate, transitive), and tmp, inquirer and external-editor through gts (no fix available). Upgrade zod and fastify, then rerun `npm audit`.
 - `settings/screening/giannella-snap-qc/` is left out of `npm run check:links` because its files are copied unchanged from snap_qc; its 3 broken links are upstream's.
+- Workflow walk of review 260001 (2026-10-23, all 7 stages, browser) found these defects, not yet fixed:
+  - `portal/pages/case_page.tsx:1710-1722`: the Add a finding form opens with answers already chosen (element 311, cause 1, discovery 4 Employer, verified 4 Employer, occurrence 2) and the nature list starts at 32. A reviewer can save the wrong codes with no choice made. Start each list at "Choose one" and require every item.
+  - `server/domain/cases.ts:1053`: "Verification documents filed by element number" shows Done with zero documents filed. Require one document for each element that has a finding.
+  - `server/export/snapqcs.ts:121` and `:1897` in `server/domain/cases.ts`: the upload file holds the reviewer and supervisor as raw user ids (UUIDs), and no row carries the finding items 12 to 19 (element, nature, cause, discovery, verified, occurrence). Check both against the SNAP-QCS layout.
+  - `server/domain/cases.ts:2094`: the case history reason for a transmitted case shows the upload file UUID. `test/case_history.verify.test.ts:127` pins the text, so change both.
+  - `server/domain/cases.ts:366` and `portal/pages/case_extras.tsx:134`: work log lines (Updated ...) show no name. Only stage moves show who did them.
+  - Computation sheet shows whole dollars while the math uses cents, so lines do not add up on screen (line 26 $567, line 29 difference -$178 against a $744 cap, line 30 net $293 where 859 minus 567 is 292). Show cents when a line has them, or round the same way on every line.
+  - Money in the To-do list reads "$1183" while the rest of the page reads "$1,183".
+  - The document kind list shows machine names with odd capitals (Ssa award letter, Ead, I94 arrival, Dd214, Form 1099 g). Give each kind a written label.
+  - To-do tasks are fixed at intake, so a reviewer who finds earned income gets no employer or wage verification task. A client interview task can be marked Done with no contact logged.
+  - Raw fact keys appear in the "Which fact?" list ("lives in state", "single game cash prize share cents").
+  - No cap for households of 18 or more (USDA lists $3,887); the engine adds $225 per person with no ceiling (`settings/rules/snap.json`, l32).
+  - The Supervisory review panel says the app asks for the second sign-in step. It did not ask when sign-in was under a few minutes old.
