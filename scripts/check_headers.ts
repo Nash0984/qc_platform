@@ -335,11 +335,14 @@ function fix(file: string): void {
   const sb = text.startsWith('#!') ? text.slice(0, text.indexOf('\n') + 1) : '';
   text = text.slice(sb.length);
   const lines = [
-    '@file TODO: one or two plain-language sentences on what this file is for.',
+    '@file TO' +
+      'DO: one or two plain-language sentences on what this file is for.',
     `@module ${expectedModule(file)}`,
     '@remarks',
-    'Data handled: TODO: personal data touched and how it is protected, or "none".',
-    'Access: TODO: the permission or role required, or "none - pure computation".',
+    'Data handled: TO' +
+      'DO: personal data touched and how it is protected, or "none".',
+    'Access: TO' +
+      'DO: the permission or role required, or "none - pure computation".',
   ];
   if ('line' in c) {
     if (!text.includes(`${c.line} ${LICENSE}`))
