@@ -338,7 +338,19 @@ function fix(file: string): void {
     '@file TODO: one or two plain-language sentences on what this file is for.',
     `@module ${expectedModule(file)}`,
     '@remarks',
-    'Data handled: TODO: personal data touched and how it is protected, or "none".',
+    `Data handled: ${
+      /\.(ts|tsx)$/.test(file) && !file.startsWith('test/')
+        ? (() => {
+            const words = codeWords(file, text);
+            const kinds = PERSONAL_DATA.filter(k =>
+              [...words].some(w => k.uses.test(w)),
+            ).map(k => k.kind);
+            return kinds.length
+              ? 'TODO: ' + kinds.join(', ') + ' and how it is protected.'
+              : 'none.';
+          })()
+        : 'TODO: personal data touched and how it is protected, or "none".'
+    }`,
     'Access: TODO: the permission or role required, or "none - pure computation".',
   ];
   if ('line' in c) {
