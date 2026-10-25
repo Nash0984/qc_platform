@@ -86,6 +86,8 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci
+      - name: Install reuse (test/headers.test.ts runs reuse lint)
+        run: pipx install reuse
       - name: Install the PDF browser and fonts
         timeout-minutes: 5
         run: |
