@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the part of DB-1 and DQ-6 that can be proved without a State response target: twice the spec's monthly review volume is loaded through intake, twice the spec's staff sign in, and a paced window of list and open-case calls from all of them finishes with no failure and every case in the list. The 95th-percentile line is the provisional one in docs/LOAD_TEST.md.
+ * @file Proves the part of DB-1 and DQ-6 that does not depend on the machine: twice the spec's monthly review volume is loaded through intake, twice the spec's staff sign in, and a paced window of list and open-case calls from all of them finishes with no failure and each reviewer sees exactly their own cases. The 95th-percentile times are reported, not asserted, because npm run perf:load checks the pass line (docs/LOAD_TEST.md).
  * @module load.verify.test
  * @see DB-1; DQ-6
  * @remarks
@@ -20,14 +20,12 @@ const ACTIVE_PER_YEAR = 1140,
   NEGATIVE_PER_YEAR = 780,
   SPEC_USERS = 40;
 const MONTHLY = (ACTIVE_PER_YEAR + NEGATIVE_PER_YEAR) / 12;
-/** Provisional pass line from docs/LOAD_TEST.md. The State has not set a response target (DB-1, DQ-6), so this is not a State requirement. */
-const P95_PROVISIONAL_MS = 2000;
 /** Length of the paced window. scripts/load_test.ts runs 60 s; this is shorter to keep the suite fast. */
 const WINDOW_MS = 12_000;
 
 type Jar = {cookie?: string; csrf?: string; ip: string};
 
-test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every call in a paced window succeeds and the 95th percentile is under the provisional line', async () => {
+test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every call in a paced window succeeds and each reviewer sees exactly their own cases', async t => {
   assert.equal(MONTHLY, 160, '95 active and 65 negative reviews a month');
   const CASES = MONTHLY * 2,
     USERS = SPEC_USERS * 2;
@@ -94,7 +92,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     const c = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
       code: currentCode(s.json.secret),
     });
-    assert.equal(c.status, 200, `second factor for user ${i}`);
+    assert.equal(c.status, 200, `second sign-in step for user ${i}`);
     jars.push(jar);
   }
   // The supervisor gives each reviewer a share of the cases.
@@ -123,15 +121,21 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
       await sleep(u * 25);
       let k = 0;
       do {
-        let t = performance.now();
+        let started = performance.now();
         const l = await call(jar, 'GET', '/api/cases');
-        ms.list.push(performance.now() - t);
-        if (l.status !== 200 || l.json.length !== mine[u].length)
-          failed.push(`list ${u}: ${l.status} ${l.json?.length}`);
+        ms.list.push(performance.now() - started);
+        const seen =
+          l.status === 200
+            ? (l.json as {id: string}[]).map(c => c.id).sort()
+            : [];
+        if (l.status !== 200 || seen.join() !== [...mine[u]].sort().join())
+          failed.push(
+            `list ${u}: status ${l.status}, ${seen.length} of ${mine[u].length} own cases`,
+          );
         const id = mine[u][k++ % mine[u].length];
-        t = performance.now();
+        started = performance.now();
         const o = await call(jar, 'GET', `/api/cases/${id}`);
-        ms.open.push(performance.now() - t);
+        ms.open.push(performance.now() - started);
         if (o.status !== 200 || o.json.summary.id !== id)
           failed.push(`open ${id}: ${o.status}`);
         await sleep(500 + (u % 4) * 400);
@@ -150,6 +154,8 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
   assert.equal(ms.open.length, ms.list.length);
   const p95 = (a: number[]) =>
     a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.95)];
-  assert.ok(p95(ms.list) <= P95_PROVISIONAL_MS, `list 95th ${p95(ms.list)} ms`);
-  assert.ok(p95(ms.open) <= P95_PROVISIONAL_MS, `open 95th ${p95(ms.open)} ms`);
+  // Times are reported only. The suite runs several files at once (--test-concurrency in the package.json test script) and in CI they share one Postgres server, so times measure the machine; Fowler, "Eradicating Non-Determinism in Tests" (2011-04-14), footnote 3: performance tests come back with different values each run. npm run perf:load is run by hand and is not part of CI or npm run verify.
+  t.diagnostic(
+    `95th percentile: list ${Math.round(p95(ms.list))} ms, open ${Math.round(p95(ms.open))} ms, ${ms.list.length} rounds`,
+  );
 });
