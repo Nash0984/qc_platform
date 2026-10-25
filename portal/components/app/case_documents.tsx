@@ -209,6 +209,92 @@ function VerifyForm({
   );
 }
 
+function getFlagLabel(code: string): string {
+  switch (code) {
+    case 'unverified':
+      return 'Not verified';
+    case 'out_of_date':
+      return 'Out of date';
+    case 'conflict':
+      return 'Conflicts with a data match';
+    default:
+      return 'Household statement only';
+  }
+}
+
+function IncomeRow({
+  l,
+  can,
+  open,
+  setOpen,
+  caseId,
+  docs,
+  reload,
+}: {
+  l: IncomeLine;
+  can: boolean;
+  open: string | null;
+  setOpen: (id: string | null) => void;
+  caseId: string;
+  docs: CaseDocument[];
+  reload: () => void;
+}) {
+  return (
+    <TableRow key={l.id}>
+      <TableCell>
+        {l.label}
+        <div className="text-xs text-muted-foreground">
+          {l.origin === 'extract'
+            ? 'From the extract'
+            : 'Entered by a reviewer'}
+        </div>
+      </TableCell>
+      <TableCell>{usd(l.amountCents)}</TableCell>
+      <TableCell>{l.verification?.methodLabel ?? 'Not verified'}</TableCell>
+      <TableCell>{l.verification?.verifiedOn ?? 'None'}</TableCell>
+      <TableCell>{l.verification?.standard ?? 'None'}</TableCell>
+      <TableCell>
+        {l.flags.length
+          ? l.flags.map(f => (
+              <div key={f.code}>
+                <Chip tone="bad">{getFlagLabel(f.code)}</Chip>{' '}
+                <span className="text-sm">{f.reason}</span>
+              </div>
+            ))
+          : 'Nothing'}
+      </TableCell>
+      <TableCell>
+        {can &&
+          (open === l.id ? (
+            <VerifyForm
+              caseId={caseId}
+              lineId={l.id}
+              docs={docs}
+              done={() => {
+                setOpen(null);
+                reload();
+                setTimeout(
+                  () => document.getElementById(`verify-${l.id}`)?.focus(),
+                  0,
+                );
+              }}
+            />
+          ) : (
+            <Button
+              id={`verify-${l.id}`}
+              variant="link"
+              size="sm"
+              aria-label={`Record a verification for ${l.label}`}
+              onClick={() => setOpen(l.id)}
+            >
+              Record a verification
+            </Button>
+          ))}
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function Income({id, docs}: {id: string; docs: CaseDocument[]}) {
   const inc = useApi<{lines: IncomeLine[]}>(`/api/cases/${id}/income`);
   const [open, setOpen] = useState<string | null>(null);
@@ -274,71 +360,18 @@ function Income({id, docs}: {id: string; docs: CaseDocument[]}) {
             </TableHeader>
             <TableBody>
               {inc.data!.lines.map(l => (
-                <TableRow key={l.id}>
-                  <TableCell>
-                    {l.label}
-                    <div className="text-xs text-muted-foreground">
-                      {l.origin === 'extract'
-                        ? 'From the extract'
-                        : 'Entered by a reviewer'}
-                    </div>
-                  </TableCell>
-                  <TableCell>{usd(l.amountCents)}</TableCell>
-                  <TableCell>
-                    {l.verification?.methodLabel ?? 'Not verified'}
-                  </TableCell>
-                  <TableCell>{l.verification?.verifiedOn ?? 'None'}</TableCell>
-                  <TableCell>{l.verification?.standard ?? 'None'}</TableCell>
-                  <TableCell>
-                    {l.flags.length
-                      ? l.flags.map(f => (
-                          <div key={f.code}>
-                            <Chip tone="bad">
-                              {f.code === 'unverified'
-                                ? 'Not verified'
-                                : f.code === 'out_of_date'
-                                  ? 'Out of date'
-                                  : f.code === 'conflict'
-                                    ? 'Conflicts with a data match'
-                                    : 'Household statement only'}
-                            </Chip>{' '}
-                            <span className="text-sm">{f.reason}</span>
-                          </div>
-                        ))
-                      : 'Nothing'}
-                  </TableCell>
-                  <TableCell>
-                    {can &&
-                      (open === l.id ? (
-                        <VerifyForm
-                          caseId={id}
-                          lineId={l.id}
-                          docs={docs}
-                          done={() => {
-                            setOpen(null);
-                            void inc.reload();
-                            setTimeout(
-                              () =>
-                                document
-                                  .getElementById(`verify-${l.id}`)
-                                  ?.focus(),
-                              0,
-                            );
-                          }}
-                        />
-                      ) : (
-                        <Button
-                          id={`verify-${l.id}`}
-                          variant="link"
-                          size="sm"
-                          aria-label={`Record a verification for ${l.label}`}
-                          onClick={() => setOpen(l.id)}
-                        >
-                          Record a verification
-                        </Button>
-                      ))}
-                  </TableCell>
-                </TableRow>
+                <IncomeRow
+                  key={l.id}
+                  l={l}
+                  can={can}
+                  open={open}
+                  setOpen={setOpen}
+                  caseId={id}
+                  docs={docs}
+                  reload={() => {
+                    void inc.reload();
+                  }}
+                />
               ))}
             </TableBody>
           </Table>
