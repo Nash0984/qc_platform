@@ -24,9 +24,9 @@ import type {AuthService} from '../server/auth/service.js';
 
 const S = [
   'Assigned',
-  'Field work',
+  'Field investigation',
   'Determination',
-  'File assembly',
+  'Reporting of review findings',
   'Supervisory review',
   'Cleared',
   'Transmitted',
@@ -237,9 +237,9 @@ test('DO-4.1: the activity report for a reviewer matches the case history, figur
       avgCycleDays: 9.5, // (10 + 9) / 2
       avgHoursInStage: {
         Assigned: 48, // A 48, B 24, C 72
-        'Field work': 78, // A 72 and 48, B 48, C 144
+        'Field investigation': 78, // A 72 and 48, B 48, C 144
         Determination: 48,
-        'File assembly': 72,
+        'Reporting of review findings': 72,
         'Supervisory review': 36, // A 24, C 48
       },
       regionalOutcomes: {approved: 1, returned: 1},
@@ -327,9 +327,9 @@ test('DO-4.1: a case worked through the real stages shows as submitted and clear
   assert.deepEqual([me.submitted, me.cleared, me.returnedForRework], [1, 1, 0]);
   for (const k of [
     'Assigned',
-    'Field work',
+    'Field investigation',
     'Determination',
-    'File assembly',
+    'Reporting of review findings',
     'Supervisory review',
   ])
     assert.equal(typeof me.avgHoursInStage[k], 'number', k);

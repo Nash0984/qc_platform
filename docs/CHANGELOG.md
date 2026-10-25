@@ -18,6 +18,15 @@ How to read an entry:
 - `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds; the slowest measured part took 369.
 - Every CI job runs inside one image, `dev/ci/Dockerfile` (`ghcr.io/nash0984/qc-platform-ci`): Chromium from the `playwright-core` version in `package.json`, the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts the letters use, and ruff, ShellCheck, shfmt and reuse at pinned versions. No job calls `apt-get`, so a slow Ubuntu mirror (about 40 KB/s on 2026-10-25, two jobs stopped at the 5-minute install limit) no longer stops a run. The first job builds the image only when `package.json`'s Playwright version or the Dockerfile changes.
 
+## 2026-10-25 stages: the default stage names use the regulation's words
+
+- Problem: two default stage names were not regulation terms. 7 CFR 275.12(c) calls the interview step "field investigation". 275.12(f) calls the findings step "Reporting of review findings".
+- Fix: `workflow.stages` and `workflow.stageKinds` in `settings/policy/base.json` now read "Field investigation" and "Reporting of review findings". The case page tab and its button read "Field investigation" and "Complete field investigation". The architecture diagram and 3 tests use the new names.
+- Kept: the stage kind ids `field_work` and `file_assembly`, the stage "Determination" (275.12(e)), "Supervisory review" (275.10(c)(3)), and "Transmitted" (275.10(c)(4) says "transmission"). "Cleared" has no regulation term and is undecided.
+- An agency can still set its own stage names in its settings.
+- The owner chose both new names on 2026-10-24, and the JAWN and QC design systems use them.
+- Commits: `6c2fefb`.
+
 ## 2026-10-23 dates: every screen and service counts dates in the agency's time zone
 
 - Problem: the server and the portal took the calendar date from the UTC clock. From 8 pm in New York, "today" read as tomorrow. Deadlines, late checks, report periods, month buckets and the QC sample wall window moved a day or a month early.
