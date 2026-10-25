@@ -146,5 +146,6 @@ Know these facts about the templates and timing:
 - The template (`qcp_tpl_` plus the schema fingerprint) stays on the server between runs. The next template build drops templates for older schemas and copies that crashed runs left behind.
 - To remove the template, run `DROP DATABASE` on the `qcp_tpl_` database on the test server. The next run rebuilds it.
 - A full run takes about 567 seconds with `TEST_DATABASE_URL` set and about 992 seconds without it (2 CPUs). `npm run verify` allows 720 seconds with the variable and 1240 without (`scripts/verify.sh`).
+- CI splits the tests into 3 parts on separate machines with Node's `--test-shard`: `npm run verify -- tests 1/3` runs part 1. The slowest part took 369 seconds, so a part gets 460 seconds. `npm run verify -- checks` runs every step but the tests.
 - `test/pg.contract.test.ts` also runs against this server, in the database named in the URL.
 - `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.
