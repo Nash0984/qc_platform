@@ -1,0 +1,14 @@
+Title: 🧹 Code health improvement: Extract IncomeRow component to reduce nesting
+
+Description:
+🎯 **What:** The code health issue addressed was the deeply nested `TableBody` code rendering the income rows in the `Income` component (`portal/components/app/case_documents.tsx`). The deeply nested conditional rendering for formatting flag codes and displaying the `VerifyForm` or `Button` were refactored.
+
+💡 **Why:** By extracting the `getFlagLabel` helper function and the `IncomeRow` React component, the main `Income` component becomes significantly simpler, more declarative, and easier to maintain. Code readability increases since the complexity of iterating and displaying row-specific information is abstracted away from the parent component.
+
+✅ **Verification:**
+- Ran the TypeScript compiler (`tsc`) and Vite builder (`npm run build`) without errors.
+- Ran formatting checks and lint scripts (`npm run lint`).
+- Confirmed test suite pass via `npm run test:fast`.
+- Confirmed that the UI components render identical structure by ensuring props passing for the row handles context properties natively (`open`, `can`, `docs`, `setOpen`, `reload`).
+
+✨ **Result:** The TableBody nesting in `Income` component is reduced drastically, rendering an array of `IncomeRow` components.
