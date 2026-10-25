@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "echo ok",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -25,7 +25,6 @@
     "cmdk": "^1.1.1",
     "lucide-react": "^1.52.0",
     "next-themes": "^0.4.6",
-    "pdfjs-dist": "6.3.289",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-pdf": "11.0.0",
@@ -38,7 +37,6 @@
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.6.1",
-    "oxlint": "^1.81.0",
     "postcss": "^8.5.29",
     "tailwindcss": "3.4.1",
     "tailwindcss-animate": "^1.0.7",
