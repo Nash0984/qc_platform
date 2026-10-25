@@ -26,11 +26,11 @@ import {
 } from '@/components/ui/table';
 
 const err = (e: unknown) => toast.error(errText(e));
-/** The written name of a document kind, from the server's list. */
+/** The written name of a document kind, from the server's list. Empty while the list loads, so a person never reads a code. */
 const kindLabel = (
   types: {value: string; label: string}[] | null | undefined,
   code: string,
-) => types?.find(t => t.value === code)?.label ?? code;
+) => types?.find(t => t.value === code)?.label ?? '';
 const STATE: Record<string, string> = {
   received: 'Received',
   accepted: 'Accepted',
@@ -271,9 +271,11 @@ export function DocumentFiles({
               <TableRow key={d.id}>
                 <TableCell>
                   {d.title}
-                  <div className="text-sm text-muted-foreground">
-                    {kindLabel(types.data, d.docType)}
-                  </div>
+                  {kindLabel(types.data, d.docType) && (
+                    <div className="text-sm text-muted-foreground">
+                      {kindLabel(types.data, d.docType)}
+                    </div>
+                  )}
                   <Lifecycle d={d} reload={reload} />
                 </TableCell>
                 <TableCell>

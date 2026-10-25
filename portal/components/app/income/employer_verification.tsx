@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText, usd, todayYmd} from '@/lib/api';
+import {api, has, errText, money, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -485,7 +485,7 @@ export function EmployerVerification({
                     Answered {r.answeredOn}
                     {r.responseAmountCents !== null &&
                     r.responseAmountCents !== undefined
-                      ? `: ${usd(r.responseAmountCents)} a month`
+                      ? `: ${money(r.responseAmountCents)} a month`
                       : ''}
                     {r.responseNote ? `. ${r.responseNote}` : ''}
                   </div>

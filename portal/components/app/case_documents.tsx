@@ -17,7 +17,7 @@ import {
   errText,
   type CaseDocument,
   type Checklist,
-  usd,
+  money,
   todayYmd,
 } from '@/lib/api';
 import {useApi} from '@/lib/hooks';
@@ -249,7 +249,7 @@ function IncomeRow({
             : 'Entered by a reviewer'}
         </div>
       </TableCell>
-      <TableCell>{usd(l.amountCents)}</TableCell>
+      <TableCell>{money(l.amountCents)}</TableCell>
       <TableCell>{l.verification?.methodLabel ?? 'Not verified'}</TableCell>
       <TableCell>{l.verification?.verifiedOn ?? 'None'}</TableCell>
       <TableCell>{l.verification?.standard ?? 'None'}</TableCell>

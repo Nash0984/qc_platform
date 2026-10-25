@@ -10,7 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {apiEnv, bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {DocumentService} from '../server/domain/documents/service.js';
 import {
@@ -573,4 +573,16 @@ test('document kinds: every kind has a written name that a person can read, and 
     assert.ok(!/_/.test(n), `${n} shows an underscore`);
     assert.ok(/^[A-Z0-9]/.test(n), `${n} starts in lower case`);
   }
+});
+
+test('GET /api/document-types gives each kind with its written name', async () => {
+  const e = await apiEnv();
+  const jar = await e.signin('reviewer1@demo.example');
+  const r = await e.call(jar, 'GET', '/api/document-types');
+  assert.equal(r.status, 200);
+  assert.deepEqual(
+    r.json.find((t: {value: string}) => t.value === 'W2'),
+    {value: 'W2', label: DOC_TYPE_LABEL.W2},
+  );
+  assert.equal(r.json.length, DOC_TYPES.length);
 });

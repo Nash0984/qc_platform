@@ -6,7 +6,7 @@
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
- * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
+ * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import {randomUUID, createHash} from 'node:crypto';
@@ -215,7 +215,7 @@ export const authorizedNet = (
 
 const wc = (t: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
 
-/** Money is whole cents everywhere. These two helpers are the only places it becomes dollars: screen text and the SNAP-QCS export, which takes whole dollars. */
+/** Money is whole cents everywhere. Screen text turns cents into dollars in `usd` (server/domain/lines.ts); the SNAP-QCS export takes whole dollars, and this is where it gets them. */
 const wholeDollars = (c: number) => Math.round(c / 100);
 /** JSON with sorted keys, so the same inputs always hash the same. */
 const stableJson = (v: unknown): string =>

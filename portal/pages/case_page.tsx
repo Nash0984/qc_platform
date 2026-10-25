@@ -13,6 +13,12 @@
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
  */
+import {
+  allowedNatures,
+  chosenNature,
+  itemsInWords,
+  itemsToChoose,
+} from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
 import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
 import {useEffect, useState} from 'react';
@@ -1725,21 +1731,10 @@ function FindingDialog({
     amount: V?.over ? V.amt : 0,
     note: '',
   });
-  const allowed: string[] =
-    v.elem !== undefined && R.ELNAT[v.elem]
-      ? R.ELNAT[v.elem].map(String)
-      : Object.keys(R.NAT);
-  const nat =
-    v.nature !== undefined && allowed.includes(String(v.nature))
-      ? v.nature
-      : undefined;
-  const complete =
-    v.elem !== undefined &&
-    nat !== undefined &&
-    v.cause !== undefined &&
-    v.discovery !== undefined &&
-    v.verified !== undefined &&
-    v.occurrence !== undefined;
+  const allowed = allowedNatures(R.ELNAT, R.NAT, v.elem);
+  const nat = chosenNature(allowed, v.nature);
+  const toChoose = itemsToChoose(v, nat);
+  const complete = toChoose.length === 0;
   const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => {
     const chosen = k === 'nature' ? nat : v[k];
     return (
@@ -1814,8 +1809,7 @@ function FindingDialog({
         />
         {!complete && (
           <p className="text-sm text-muted-foreground">
-            Choose an answer for items 12, 13, 14, 17, 18 and 19 before you
-            save.
+            Choose an answer for {itemsInWords(toChoose)} before you save.
           </p>
         )}
         <div className="flex gap-2">

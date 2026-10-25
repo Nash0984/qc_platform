@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText, usd} from '@/lib/api';
+import {api, has, errText, money} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -108,15 +108,16 @@ export function WageData({caseId}: {caseId: string}) {
       {cmp &&
         (cmp.flagged ? (
           <Banner tone="warn">
-            For {cmp.periodMonth}, wage data shows {usd(cmp.wageCents)} and the
-            case has {usd(cmp.earnedCents)} of earned income. The difference,{' '}
-            {usd(cmp.differenceCents)}, is above your State's limit of{' '}
-            {usd(cmp.thresholdCents)}. Look at this case. This is advice only.
+            For {cmp.periodMonth}, wage data shows {money(cmp.wageCents)} and
+            the case has {money(cmp.earnedCents)} of earned income. The
+            difference, {money(cmp.differenceCents)}, is above your State's
+            limit of {money(cmp.thresholdCents)}. Look at this case. This is
+            advice only.
           </Banner>
         ) : (
           <p className="mb-2 text-sm">
-            For {cmp.periodMonth}, wage data shows {usd(cmp.wageCents)} and the
-            case has {usd(cmp.earnedCents)} of earned income.{' '}
+            For {cmp.periodMonth}, wage data shows {money(cmp.wageCents)} and
+            the case has {money(cmp.earnedCents)} of earned income.{' '}
             {cmp.thresholdSet
               ? "The difference is within your State's limit."
               : 'Your State has not set a limit yet, so nothing is flagged.'}
@@ -150,7 +151,7 @@ export function WageData({caseId}: {caseId: string}) {
                 <TableRow key={i}>
                   <TableCell>{r.periodMonth}</TableCell>
                   <TableCell>{r.employer}</TableCell>
-                  <TableCell>{usd(r.amountCents)}</TableCell>
+                  <TableCell>{money(r.amountCents)}</TableCell>
                   <TableCell>
                     {SRC.find(s => s.value === r.dataSource)?.label}
                   </TableCell>
