@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 #
-# Runs npm run verify (every check and every test) on each pull request and on main.
+# Runs npm run verify on each pull request and on main, split across machines that run at once:
+# one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard).
+# Splitting follows the ten-minute build guideline (Fowler, "Continuous Integration", read 2026-10-25): parallel machines when the tests are the slow part.
 # Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
 # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
 # Data handled: the repository's synthetic test data only. No secrets are set.
@@ -21,13 +23,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: verify (Node ${{ matrix.label }})
+  checks:
+    name: checks (Node pinned)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install packages
+        run: |
+          npm ci
+          pnpm --dir portal install --frozen-lockfile
+      - name: Install lint tools
+        run: pipx install ruff && pipx install shellcheck-py && pipx install shfmt-py && pipx install reuse
+      - name: Verify (every check but the tests)
+        run: npm run verify -- checks
+
+  tests:
+    name: tests ${{ matrix.part }}/3 (Node ${{ matrix.label }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        label: [pinned, '26']
+        part: [1, 2, 3]
         include:
           - label: pinned
             node-version-file: .nvmrc
@@ -59,15 +85,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - name: Install packages
-        run: |
-          npm ci
-          pnpm --dir portal install --frozen-lockfile
-      - name: Install lint tools
-        run: pipx install ruff && pipx install shellcheck-py && pipx install shfmt-py && pipx install reuse
+        run: npm ci
       - name: Install the PDF browser and fonts
         timeout-minutes: 5
         run: |
           npx playwright-core install --with-deps chromium
           sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
-      - name: Verify
-        run: npm run verify
+      - name: Verify (tests, part ${{ matrix.part }} of 3)
+        run: npm run verify -- tests ${{ matrix.part }}/3
