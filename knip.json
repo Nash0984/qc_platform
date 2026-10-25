@@ -1,1 +1,30 @@
-{}
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "project": [
+        "server/**/*.ts",
+        "scripts/**/*.ts",
+        "tools/**/*.ts",
+        "test/**/*.ts"
+      ],
+      "entry": ["scripts/*.ts", "tools/**/*.ts", "test/**/*.test.ts"]
+    },
+    "portal": {
+      "project": ["**/*.{ts,tsx}"]
+    }
+  },
+  "ignoreBinaries": [
+    "oxlint",
+    "ruff",
+    "shellcheck",
+    "shfmt",
+    "reuse",
+    "openssl"
+  ],
+  "ignoreIssues": {
+    "portal/components/ui/**": ["exports"]
+  },
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["pdfjs-dist", "oxlint", "@fontsource/dm-mono"]
+}
