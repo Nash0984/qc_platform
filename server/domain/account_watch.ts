@@ -396,6 +396,7 @@ export class AccountWatch {
     );
     let warned = 0,
       disabled = 0;
+    const warningsToInsert = [];
     for (const u of rows) {
       const since = new Date(
         Math.max(new Date(u.since).getTime(), start.getTime()),
@@ -420,29 +421,55 @@ export class AccountWatch {
         if (idle < limit - before) continue;
         const left = limit - idle;
         const message = `Your account has not been used for ${idle} days. Sign in within ${left} day${left === 1 ? '' : 's'} or it will be turned off.`;
-        const r = await this.db.query(
-          `INSERT INTO account_notices (id, agency_id, user_id, kind, message, dedupe_key) VALUES ($1,$2,$3,'inactivity_warning',$4,$5)
-           ON CONFLICT (agency_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING id`,
-          [
-            randomUUID(),
-            this.cfg.agencyId,
-            u.id,
-            message,
-            `inactivity:${u.id}:${since.toISOString()}:${before}`,
-          ],
+        warningsToInsert.push({
+          id: randomUUID(),
+          agencyId: this.cfg.agencyId,
+          userId: u.id,
+          message,
+          dedupeKey: `inactivity:${u.id}:${since.toISOString()}:${before}`,
+          idle,
+          left,
+          email: u.email,
+        });
+      }
+    }
+
+    if (warningsToInsert.length > 0) {
+      const BATCH_SIZE = 1000;
+      for (let i = 0; i < warningsToInsert.length; i += BATCH_SIZE) {
+        const batch = warningsToInsert.slice(i, i + BATCH_SIZE);
+        const values = [];
+        const params = [];
+        let pIdx = 1;
+        for (const w of batch) {
+          values.push(
+            `($${pIdx++}, $${pIdx++}, $${pIdx++}, 'inactivity_warning', $${pIdx++}, $${pIdx++})`,
+          );
+          params.push(w.id, w.agencyId, w.userId, w.message, w.dedupeKey);
+        }
+
+        const r = await this.db.query<{dedupe_key: string}>(
+          `INSERT INTO account_notices (id, agency_id, user_id, kind, message, dedupe_key) VALUES ${values.join(',')} ON CONFLICT (agency_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING dedupe_key`,
+          params,
         );
+
         if (r.rows.length) {
-          warned++;
-          await this.emailPerson(u.email, message);
-          await this.audit.append({
-            actorId: 'system',
-            actorRoles: ['service'],
-            action: 'user.inactivity_warning',
-            resourceType: 'user',
-            resourceId: u.id,
-            outcome: 'success',
-            detail: {idleDays: idle, daysLeft: left},
-          });
+          const insertedDedupes = new Set(r.rows.map(row => row.dedupe_key));
+          for (const w of batch) {
+            if (insertedDedupes.has(w.dedupeKey)) {
+              warned++;
+              await this.emailPerson(w.email, w.message);
+              await this.audit.append({
+                actorId: 'system',
+                actorRoles: ['service'],
+                action: 'user.inactivity_warning',
+                resourceType: 'user',
+                resourceId: w.userId,
+                outcome: 'success',
+                detail: {idleDays: w.idle, daysLeft: w.left},
+              });
+            }
+          }
         }
       }
     }
