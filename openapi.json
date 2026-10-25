@@ -5073,16 +5073,18 @@
         "tags": ["sample"],
         "parameters": [
           {
-            "schema": {"type": "integer", "minimum": 2000, "maximum": 2100},
+            "schema": {"type": "string"},
             "in": "query",
             "name": "fy",
-            "required": true
+            "required": false,
+            "description": "Fiscal year from 2000 to 2100. Required; checked after sign-in."
           },
           {
             "schema": {"type": "string", "enum": ["Active", "Negative"]},
             "in": "query",
             "name": "caseType",
-            "required": false
+            "required": false,
+            "description": "Defaults to Active."
           }
         ],
         "responses": {
@@ -5214,16 +5216,18 @@
         "tags": ["sample"],
         "parameters": [
           {
-            "schema": {"type": "integer", "minimum": 2000, "maximum": 2100},
+            "schema": {"type": "string"},
             "in": "query",
             "name": "fy",
-            "required": true
+            "required": false,
+            "description": "Fiscal year from 2000 to 2100. Required; checked after sign-in."
           },
           {
             "schema": {"type": "string", "enum": ["Active", "Negative"]},
             "in": "query",
             "name": "caseType",
-            "required": false
+            "required": false,
+            "description": "Defaults to Active."
           }
         ],
         "responses": {

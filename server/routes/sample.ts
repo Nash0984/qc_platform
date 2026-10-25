@@ -122,6 +122,20 @@ const PaymentErrorRate = z.object({
   }),
 });
 
+/** The query string as the contract lists it. Every field is optional here on purpose: the strict check (`FY`) runs in the handler after sign-in, so a caller who is not signed in gets "sign in required" and not a 400. */
+const FyQuery = z.object({
+  fy: z
+    .string()
+    .optional()
+    .describe(
+      'Fiscal year from 2000 to 2100. Required; checked after sign-in.',
+    ),
+  caseType: z
+    .enum(['Active', 'Negative'])
+    .optional()
+    .describe('Defaults to Active.'),
+});
+
 /** Sampling: frames, plans, the drawn list, and the weighted payment error rate. Bodies are checked inside `SampleService`, after sign-in, so a caller who is not signed in gets "sign in required" and not a 400. */
 export function registerSampleRoutes(
   app: FastifyInstance,
@@ -173,7 +187,7 @@ export function registerSampleRoutes(
       schema: {
         operationId: 'sample.planRead',
         summary: 'Read the sampling plan with what has happened against it',
-        querystring: FY,
+        querystring: FyQuery,
         response: {200: PlanRead},
       },
     },
@@ -189,7 +203,7 @@ export function registerSampleRoutes(
         operationId: 'sample.paymentErrorRate',
         summary:
           'Read the weighted payment error rate beside the published rates',
-        querystring: FY,
+        querystring: FyQuery,
         response: {200: PaymentErrorRate},
       },
     },

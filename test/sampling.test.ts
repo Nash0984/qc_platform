@@ -511,8 +511,8 @@ test('sample routes: each reply passes the reply schema in the contract, and a s
     ['PUT', '/api/sample/frames', {}],
     ['POST', '/api/sample/list', {}],
     ['PUT', '/api/sample/plan', {}],
-    ['GET', '/api/sample/plan?fy=2026', undefined],
-    ['GET', '/api/payment-error-rate?fy=2026', undefined],
+    ['GET', '/api/sample/plan', undefined],
+    ['GET', '/api/payment-error-rate', undefined],
   ] as const)
     assert.equal((await e.call({}, method, url, body)).status, 401, url);
 
