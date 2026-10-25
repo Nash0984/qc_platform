@@ -248,7 +248,7 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
   const {OAuth2Server} = await import('oauth2-mock-server');
   const idp = new OAuth2Server();
   await idp.issuer.keys.generate('RS256');
-  await idp.start(0, 'localhost');
+  await idp.start(0, '127.0.0.1');
   const issuer = idp.issuer.url!;
   idp.service.on(
     'beforeTokenSigning',
