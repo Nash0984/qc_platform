@@ -221,6 +221,9 @@ test('X-3.3: an open suggestion holds the case at Determination until the assign
   );
   const g2 = await e.svc.get(rev, c.id);
   await e.svc.advance(rev, c.id, g2.summary.version);
-  assert.equal((await e.svc.get(rev, c.id)).summary.stageName, 'File assembly');
+  assert.equal(
+    (await e.svc.get(rev, c.id)).summary.stageName,
+    'Reporting of review findings',
+  );
   assert.equal((await stored(e, c.id))[0].result, 'flagged');
 });

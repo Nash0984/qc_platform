@@ -62,7 +62,7 @@ export async function workCaseToDetermination(
   await svc.update(rev, caseId, patch, g.summary.version);
 }
 
-/** Takes a case from Open through field work to the point a supervisor can clear it: tasks done, open suggestions decided, findings entered when over tolerance, narratives written. Returns the case as the reviewer reads it. */
+/** Takes a case from Open through field investigation to the point a supervisor can clear it: tasks done, open suggestions decided, findings entered when over tolerance, narratives written. Returns the case as the reviewer reads it. */
 export async function workCase(
   svc: CaseService,
   rev: Principal,
