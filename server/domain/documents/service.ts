@@ -187,10 +187,16 @@ export class DocumentService {
   /** Recovered rows go in once, as candidates and not-live. Safe to run repeatedly. */
   async ensureSeeded(): Promise<void> {
     if (this.seeded) return;
-    for (const r of REQUIREMENT_SEEDS) {
-      await this.db.query(
-        "INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,status,origin,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'candidate','recovered','system:recovered') ON CONFLICT (agency_id,code) DO NOTHING",
-        [
+
+    if (REQUIREMENT_SEEDS.length > 0) {
+      const rValues: string[] = [];
+      const rParams: unknown[] = [];
+      let pIdx = 1;
+      for (const r of REQUIREMENT_SEEDS) {
+        rValues.push(
+          `($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},'candidate','recovered','system:recovered')`,
+        );
+        rParams.push(
           randomUUID(),
           this.t,
           r.code,
@@ -199,15 +205,37 @@ export class DocumentService {
           r.plain,
           r.types,
           r.maxAgeDays,
-        ],
-      );
-    }
-    for (const s of SOURCE_SEEDS) {
+        );
+      }
       await this.db.query(
-        'INSERT INTO verification_sources (agency_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (agency_id,source_id) DO NOTHING',
-        [this.t, s.id, s.name, s.basis, s.degradation, s.activation],
+        `INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,status,origin,authored_by) VALUES ${rValues.join(',')} ON CONFLICT (agency_id,code) DO NOTHING`,
+        rParams,
       );
     }
+
+    if (SOURCE_SEEDS.length > 0) {
+      const sValues: string[] = [];
+      const sParams: unknown[] = [];
+      let pIdx = 1;
+      for (const s of SOURCE_SEEDS) {
+        sValues.push(
+          `($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++})`,
+        );
+        sParams.push(
+          this.t,
+          s.id,
+          s.name,
+          s.basis,
+          s.degradation,
+          s.activation,
+        );
+      }
+      await this.db.query(
+        `INSERT INTO verification_sources (agency_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ${sValues.join(',')} ON CONFLICT (agency_id,source_id) DO NOTHING`,
+        sParams,
+      );
+    }
+
     this.seeded = true;
   }
 
