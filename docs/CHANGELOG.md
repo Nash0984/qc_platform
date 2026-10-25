@@ -12,6 +12,11 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
+
+- `.circleci/config.yml` runs `npm run verify` on each push and pull request, with the same steps as the GitHub Actions workflow it replaces: Node from `.nvmrc` and Node 26, Postgres 18 behind `TEST_DATABASE_URL`, the PDF browser, Noto fonts and the four lint tools. It runs on a Linux virtual machine (Ubuntu 24.04) because the PDF browser needs a sandbox a container does not give. It uses the `circleci/node` orb 7.2.1, read through the CircleCI connector on 2026-10-25, and compiled clean with the connector's `validate_config`.
+- `.github/workflows/check-every-pull-request.yml` is removed, so GitHub Actions no longer runs and no longer uses the repository's app tokens. Nothing else about the checks changed.
+
 ## 2026-10-23 dates: every screen and service counts dates in the agency's time zone
 
 - Problem: the server and the portal took the calendar date from the UTC clock. From 8 pm in New York, "today" read as tomorrow. Deadlines, late checks, report periods, month buckets and the QC sample wall window moved a day or a month early.
