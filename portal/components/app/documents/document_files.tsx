@@ -26,8 +26,11 @@ import {
 } from '@/components/ui/table';
 
 const err = (e: unknown) => toast.error(errText(e));
-const nice = (c: string) =>
-  c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, ' ');
+/** The written name of a document kind, from the server's list. */
+const kindLabel = (
+  types: {value: string; label: string}[] | null | undefined,
+  code: string,
+) => types?.find(t => t.value === code)?.label ?? code;
 const STATE: Record<string, string> = {
   received: 'Received',
   accepted: 'Accepted',
@@ -226,6 +229,7 @@ export function DocumentFiles({
   docs: CaseDocument[];
   reload: () => void;
 }) {
+  const types = useApi<{value: string; label: string}[]>('/api/document-types');
   const sweep = async () => {
     try {
       const r = await api<{marked: string[]}>(
@@ -268,7 +272,7 @@ export function DocumentFiles({
                 <TableCell>
                   {d.title}
                   <div className="text-sm text-muted-foreground">
-                    {nice(d.docType)}
+                    {kindLabel(types.data, d.docType)}
                   </div>
                   <Lifecycle d={d} reload={reload} />
                 </TableCell>
