@@ -12,6 +12,11 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-25 CI runs the tests in 3 parts at once
+
+- `.github/workflows/check-every-pull-request.yml` has one checks job on the pinned Node and 6 test jobs: parts 1 to 3 on Node 24 and Node 26. Each test job has its own Postgres 18. A pull request finishes in about 7.5 minutes, down from about 10.5.
+- `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds; the slowest measured part took 369.
+
 ## 2026-10-23 dates: every screen and service counts dates in the agency's time zone
 
 - Problem: the server and the portal took the calendar date from the UTC clock. From 8 pm in New York, "today" read as tomorrow. Deadlines, late checks, report periods, month buckets and the QC sample wall window moved a day or a month early.
