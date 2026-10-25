@@ -9,6 +9,7 @@
  * Data handled: public policy text and rule records, desk aid records and training module flags; no client personal data. Every create and edition change is audited.
  * Access: `training:author` creates an aid; `training:author`, `training:manage` or `training:verify` marks a module flag reviewed; any signed-in person reads and prints an aid.
  */
+import {usd} from './lines.js';
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import type {Db} from '../db/client.js';
@@ -21,8 +22,6 @@ import {citedPages, type ManualPage} from '../manual/pages.js';
 import {DomainError} from './errors.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const usd = (c: number) =>
-  '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 
 /** A page of a current manual edition, with the book it belongs to. */
 export interface ManualSection extends ManualPage {

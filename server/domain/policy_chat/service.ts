@@ -9,6 +9,7 @@
  * Data handled: the question and answer are stored in policy_chat_exchanges; SSN-like numbers in the question are replaced before use or storage; case figures are dollar amounts and codes only, with no names; a case is read only through the case service, which enforces visibility.
  * Access: any signed-in person while the chat is enabled; case questions need access to that case; `config:admin` turns the chat on or off; `audit:read` lists everyone's exchanges (others see their own).
  */
+import {usd} from '../lines.js';
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import type {Db} from '../../db/client.js';
@@ -40,8 +41,6 @@ import {uncoveredParts} from './coverage.js';
 import type {ManualService} from '../manual.js';
 import type {CaseService} from '../cases.js';
 
-const usd = (c: number) =>
-  '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const SSN = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const AskSchema = z

@@ -95,7 +95,7 @@ export function CaseHistory({
   log = [],
 }: {
   id: string;
-  log?: {at: string; text: string}[];
+  log?: {at: string; text: string; byName?: string | null}[];
 }) {
   const {data, error, loading} = useApi<CaseEvent[]>(`/api/cases/${id}/events`);
   const events: Entry[] = (data ?? []).map(e => {
@@ -129,7 +129,9 @@ export function CaseHistory({
     events.some(e => Math.abs(+new Date(e.at) - +new Date(a)) < 5000);
   const all: Entry[] = [
     ...events,
-    ...log.filter(h => !near(h.at)).map(h => ({at: h.at, text: h.text})),
+    ...log
+      .filter(h => !near(h.at))
+      .map(h => ({at: h.at, text: h.text, by: h.byName ?? undefined})),
   ].sort((x, y) => +new Date(y.at) - +new Date(x.at));
   return (
     <Panel

@@ -27,7 +27,7 @@ import {
 import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
-import {lineLabels} from './lines.js';
+import {lineLabels, usd} from './lines.js';
 import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
@@ -216,8 +216,6 @@ export const authorizedNet = (
 const wc = (t: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
 
 /** Money is whole cents everywhere. These two helpers are the only places it becomes dollars: screen text and the SNAP-QCS export, which takes whole dollars. */
-const usd = (c: number) =>
-  '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const wholeDollars = (c: number) => Math.round(c / 100);
 /** JSON with sorted keys, so the same inputs always hash the same. */
 const stableJson = (v: unknown): string =>
@@ -359,6 +357,26 @@ export class CaseService {
       assigned_date: r.assigned_date ? ymd(r.assigned_date) : null,
       data,
     };
+  }
+  /** The work log with the name of each person who made a change, so the history can say who. A person no longer on file reads as null. */
+  private async historyWithNames(
+    history: CaseData['history'],
+  ): Promise<(CaseData['history'][number] & {byName: string | null})[]> {
+    const ids = [
+      ...new Set(history.map(h => h.by).filter(b => b !== 'system')),
+    ];
+    const names = new Map(
+      ids.length
+        ? (
+            await q<{id: string; display_name: string}>(
+              this.db,
+              'SELECT id, display_name FROM users WHERE agency_id=$1 AND id = ANY($2::text[])',
+              [this.cfg.agencyId, ids],
+            )
+          ).map(u => [u.id, u.display_name] as const)
+        : [],
+    );
+    return history.map(h => ({...h, byName: names.get(h.by) ?? null}));
   }
   private hist(d: CaseData, p: Principal | null, text: string) {
     d.history.push({
@@ -949,7 +967,7 @@ export class CaseService {
         this.cfg.caseFlags?.dormantEbtDays,
         todayYmd(this.cfg.accountManagement.workHours.timeZone),
       ),
-      data: s.data,
+      data: {...s.data, history: await this.historyWithNames(s.data.history)},
       variance: V,
       gate: this.gate(s, V),
       hitl: tasks.map(t => ({...t, payload: JSON.parse(t.payload)})),
@@ -2091,7 +2109,7 @@ export class CaseService {
         this.stageName(this.marks.cleared),
         this.stageName(this.marks.released),
         'normal',
-        `Federal upload file ${id} approved`,
+        'Approved in a Federal upload file',
       );
     await this.audit.append({
       actorId: p.id,

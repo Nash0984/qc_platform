@@ -253,11 +253,14 @@ export type PageView = {key: string; label: string; group?: string};
 export const canOpen = (key: string) =>
   !!S.me?.pages?.some((p: PageView) => p.key === key);
 export const hasAny = (...p: string[]) => p.some(has);
-/** Money is whole cents everywhere in the API. This is where it becomes dollars for display. */
+/** Money is whole cents everywhere in the API. This is where it becomes dollars for display: $1,183 with no cents, $1,183.50 with cents, so the lines of a sheet add up on screen. */
 export const money = (cents: number) =>
   (cents < 0 ? '-' : '') +
   '$' +
-  Math.round(Math.abs(cents || 0) / 100).toLocaleString('en-US');
+  (Math.abs(cents || 0) / 100).toLocaleString('en-US', {
+    minimumFractionDigits: (cents || 0) % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
 /** The agency's time zone once the public settings have loaded; before then, this computer's own zone. */
 export const agencyZone = (): string | undefined => S.pub?.agencyTimeZone;
 /** A moment's date as YYYY-MM-DD in the agency's time zone, the same date the server uses, wherever the viewer sits. */
