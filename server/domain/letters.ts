@@ -775,31 +775,45 @@ export class LetterService {
     const rtl = await this.lang.rtlLanguages();
     const pdfs = await makeLetterPdfs(rows.map(l => this.pageOf(l, rtl)));
     const batchId = randomUUID();
-    await this.db.query(
-      'INSERT INTO letter_batches (id,agency_id,created_by,letter_count) VALUES ($1,$2,$3,$4)',
-      [batchId, this.cfg.agencyId, p.id, rows.length],
-    );
-    for (const [i, l] of rows.entries()) {
-      await this.db.query(
-        'INSERT INTO letter_pdfs (letter_id,agency_id,pdf,sha256) VALUES ($1,$2,$3,$4)',
-        [l.id, this.cfg.agencyId, pdfs[i], pdfHash(pdfs[i])],
+
+    await this.db.transaction(async tx => {
+      await tx.query(
+        'INSERT INTO letter_batches (id,agency_id,created_by,letter_count) VALUES ($1,$2,$3,$4)',
+        [batchId, this.cfg.agencyId, p.id, rows.length],
       );
-      await this.db.query(
-        "UPDATE letters SET status='batched', batch_id=$2 WHERE id=$1",
-        [l.id, batchId],
-      );
-      await this.db.query(
-        'INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
+      await tx.query(
+        `INSERT INTO letter_pdfs (letter_id,agency_id,pdf,sha256)
+         SELECT u.letter_id::uuid, $1, u.pdf, u.sha256
+         FROM unnest($2::text[], $3::bytea[], $4::text[]) AS u(letter_id, pdf, sha256)`,
         [
-          randomUUID(),
           this.cfg.agencyId,
-          l.case_id,
-          'Letter sent',
-          `${l.kind.replace(/_/g, ' ')}, template v${l.template_version}, sent ${ymd(l.sent_on)}, response due ${ymd(l.response_due)}`,
-          p.id,
+          rows.map(l => l.id),
+          pdfs,
+          pdfs.map(p => pdfHash(p)),
         ],
       );
-    }
+      await tx.query(
+        "UPDATE letters SET status='batched', batch_id=$1 WHERE id = ANY($2::uuid[])",
+        [batchId, rows.map(l => l.id)],
+      );
+      const contactIds = rows.map(() => randomUUID());
+      const contactOutcomes = rows.map(
+        l =>
+          `${l.kind.replace(/_/g, ' ')}, template v${l.template_version}, sent ${ymd(l.sent_on)}, response due ${ymd(l.response_due)}`,
+      );
+      await tx.query(
+        `INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user)
+         SELECT u.id, $1, u.case_id, 'Letter sent', u.outcome, $2
+         FROM unnest($3::text[], $4::text[], $5::text[]) AS u(id, case_id, outcome)`,
+        [
+          this.cfg.agencyId,
+          p.id,
+          contactIds,
+          rows.map(l => l.case_id),
+          contactOutcomes,
+        ],
+      );
+    });
     await this.log(p, 'letter.batch', batchId, {count: rows.length});
     return {batchId, ...(await this.files(p, batchId))};
   }
