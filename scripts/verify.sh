@@ -2,13 +2,28 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code.
+# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once.
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
 # Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests").
 set -u
 cd "$(dirname "$0")/.." || exit 1
+part="${1:-all}"
+shard="${2:-}"
+case "$part" in
+all | checks) ;;
+tests)
+  [[ "$shard" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || {
+    echo "usage: verify.sh [checks | tests <index>/<total>]" >&2
+    exit 2
+  }
+  ;;
+*)
+  echo "usage: verify.sh [checks | tests <index>/<total>]" >&2
+  exit 2
+  ;;
+esac
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 step() { # name, seconds, command...
@@ -34,33 +49,40 @@ step() { # name, seconds, command...
     exit 1
   fi
 }
-step "headers" 60 npx tsx scripts/check_headers.ts
-step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
-step "doc-links" 120 npm run --silent check:links
-for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
-  echo "FAIL  lint: $tool is not installed (pipx install ruff shellcheck-py shfmt-py)"
-  exit 1
-}; done
-step "format" 120 npm run --silent format:check
-step "lint-python" 120 npm run --silent lint:py
-step "lint-shell" 60 npm run --silent lint:sh
-step "dead-code" 300 npm run --silent lint:dead
-step "api-lint" 120 npm run --silent lint:api
-command -v reuse >/dev/null 2>&1 || {
-  echo "FAIL  reuse-lint: the reuse tool is not installed (pipx install reuse)"
-  exit 1
-}
-step "reuse-lint" 300 reuse lint
-step "scan-secrets" 60 npm run --silent scan:secrets
-step "typecheck-server" 120 npm run --silent typecheck
-# The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
-step "build-web" 300 npm run --silent build
+if [ "$part" != tests ]; then
+  step "headers" 60 npx tsx scripts/check_headers.ts
+  step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
+  step "doc-links" 120 npm run --silent check:links
+  for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
+    echo "FAIL  lint: $tool is not installed (pipx install ruff shellcheck-py shfmt-py)"
+    exit 1
+  }; done
+  step "format" 120 npm run --silent format:check
+  step "lint-python" 120 npm run --silent lint:py
+  step "lint-shell" 60 npm run --silent lint:sh
+  step "dead-code" 300 npm run --silent lint:dead
+  step "api-lint" 120 npm run --silent lint:api
+  command -v reuse >/dev/null 2>&1 || {
+    echo "FAIL  reuse-lint: the reuse tool is not installed (pipx install reuse)"
+    exit 1
+  }
+  step "reuse-lint" 300 reuse lint
+  step "scan-secrets" 60 npm run --silent scan:secrets
+  step "typecheck-server" 120 npm run --silent typecheck
+  # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
+  step "build-web" 300 npm run --silent build
+fi
+if [ "$part" = checks ]; then
+  echo "verify: all checks passed (tests not run)"
+  exit 0
+fi
 # Limit for the test step, about 25 percent above the measured full run: 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s), 992 s on the embedded database (1240 s).
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
 # The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
 # A --test-reporter already in NODE_OPTIONS is removed first: Node needs one destination per reporter.
 node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
+[ -n "$shard" ] && node_options="$node_options --test-shard=$shard"
 NODE_OPTIONS="$node_options --test-reporter=tap --test-reporter-destination=stdout" step "tests" "$tests_secs" npm test --silent
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
