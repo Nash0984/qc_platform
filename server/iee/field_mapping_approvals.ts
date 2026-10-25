@@ -16,6 +16,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from '../domain/errors.js';
+import {validateText} from '../domain/validation.js';
 import {mappingSchema, type Mapping} from './mapping.js';
 
 export interface MappingChange {
@@ -65,13 +66,6 @@ const toChange = (r: MappingRow): MappingChange => ({
   decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
   decisionNote: r.decision_note,
 });
-const text = (s: unknown, min: number, msg: string) => {
-  const t = String(s ?? '')
-    .trim()
-    .slice(0, 2000);
-  if (t.length < min) throw new DomainError('reason_required', msg, 400);
-  return t;
-};
 /** The digest a mapping is approved and later loaded under: over its canonical JSON, so key order cannot change it. */
 export const mappingSha = (m: Mapping): string =>
   createHash('sha256')
@@ -187,7 +181,7 @@ export class MappingRegistry {
         'A test-only mapping cannot be proposed in a production deployment',
         400,
       );
-    const why = text(
+    const why = validateText(
       input.reason,
       10,
       'Say why this mapping is being proposed (at least 10 characters)',
@@ -303,7 +297,7 @@ export class MappingRegistry {
         'This mapping has already been decided',
         409,
       );
-    const note = text(
+    const note = validateText(
       b.note,
       10,
       'Say why you are approving or rejecting this mapping (at least 10 characters)',

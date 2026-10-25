@@ -17,6 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
+import {validateText} from './validation.js';
 import {loadDeliveredList, SECOND_LOOK_DIR} from './second_look_rules.js';
 import {SecondLookEvidenceService} from './second_look_evidence.js';
 
@@ -84,13 +85,6 @@ const toChange = (
   decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
   decisionNote: r.decision_note,
 });
-const text = (s: unknown, min: number, msg: string) => {
-  const t = String(s ?? '')
-    .trim()
-    .slice(0, 2000);
-  if (t.length < min) throw new DomainError('reason_required', msg, 400);
-  return t;
-};
 
 export class SecondLookSettingsService {
   readonly policy: Policy;
@@ -208,7 +202,7 @@ export class SecondLookSettingsService {
         400,
       );
     this.checkList(listFile);
-    const why = text(
+    const why = validateText(
       input.reason,
       10,
       'Say why the screen settings are changing (at least 10 characters)',
@@ -340,7 +334,7 @@ export class SecondLookSettingsService {
         dec.reason,
         !!dec.needsStepUp,
       );
-    const why = text(
+    const why = validateText(
       reason,
       10,
       'Say why the screen is being switched off now (at least 10 characters)',
@@ -425,7 +419,7 @@ export class SecondLookSettingsService {
         'This change has already been decided',
         409,
       );
-    const note = text(
+    const note = validateText(
       b.note,
       10,
       'Say why you are approving or rejecting this change (at least 10 characters)',
