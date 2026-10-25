@@ -17,6 +17,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
+import {validateText as text} from './validation.js';
 import {loadDeliveredList, SECOND_LOOK_DIR} from './second_look_rules.js';
 import {SecondLookEvidenceService} from './second_look_evidence.js';
 
@@ -84,13 +85,6 @@ const toChange = (
   decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
   decisionNote: r.decision_note,
 });
-const text = (s: unknown, min: number, msg: string) => {
-  const t = String(s ?? '')
-    .trim()
-    .slice(0, 2000);
-  if (t.length < min) throw new DomainError('reason_required', msg, 400);
-  return t;
-};
 
 export class SecondLookSettingsService {
   readonly policy: Policy;
