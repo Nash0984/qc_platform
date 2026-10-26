@@ -18,6 +18,16 @@ How to read an entry:
 - `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds; the slowest measured part took 369.
 - Every CI job runs inside one image, `dev/ci/Dockerfile` (`ghcr.io/nash0984/qc-platform-ci`): Chromium from the `playwright-core` version in `package.json`, the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts the letters use, and ruff, ShellCheck, shfmt and reuse at pinned versions. No job calls `apt-get`, so a slow Ubuntu mirror (about 40 KB/s on 2026-10-25, two jobs stopped at the 5-minute install limit) no longer stops a run. The first job builds the image only when `package.json`'s Playwright version or the Dockerfile changes.
 
+## 2026-10-25 sign-in: the role claim can be a path, and a Clerk setup page
+
+- Problem: Clerk's ID token has no `groups` claim and no `groups` scope. It sends custom data as the object claim `public_metadata`. The platform read only top-level claims, so a person signing in through Clerk always got `no_role`.
+- Fix: `claimAt()` in `server/auth/federation.ts` reads a claim by its exact key, or by a path of keys joined by dots, such as `public_metadata.groups`. The role claim (`auth.idpRoleMapping.claim`) and the staff id claim (`auth.idpStaffRefClaim`) use it. A claim whose name contains dots still works as written. No library was added.
+- Test: `test/api.test.ts`, "OIDC: the role claim can be a path inside an object claim". It fails without the change.
+- New page: `docs/CLERK.md` (set up Clerk as an OIDC provider, what differs from Okta, the limits). Clerk's own page says it has no FedRAMP authorization, so the page limits it to development, demos, training and agencies with no provider of their own.
+- Not checked: a live Clerk application. Creating an OAuth application needs the Clerk dashboard.
+- The owner chose "one more OIDC provider" on 2026-10-25 and approved the name `CLERK.md` with that choice.
+- Commits: `d148cda`.
+
 ## 2026-10-25 stages: the default stage names use the regulation's words
 
 - Problem: two default stage names were not regulation terms. 7 CFR 275.12(c) calls the interview step "field investigation". 275.12(f) calls the findings step "Reporting of review findings".
