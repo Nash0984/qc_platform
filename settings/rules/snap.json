@@ -482,6 +482,40 @@
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
+      "id": "snap.param.tfp_18_plus",
+      "kind": "parameter",
+      "title": "Maximum allotment for a household of 18 or more",
+      "description": "FNS-380 line 32",
+      "unit": "cents",
+      "value": 388700,
+      "effective": {
+        "from": "2026-10-01",
+        "to": "2027-09-30"
+      },
+      "source": {
+        "citation": "SNAP FY 2027 COLA information, Food and Nutrition Administration (eff. 2026-10-01 through 2027-09-30)",
+        "snippet": "18+ $3,887 $4,965 $6,331 $7,705 $5,729 $6,289 $4,997",
+        "tier": 2,
+        "governing": [
+          {
+            "identity": "fna-snap-cola-fy2027",
+            "citation": "FNA SNAP COLA page, FY 2027",
+            "documentType": "notice",
+            "url": "https://www.fna.usda.gov/snap/allotment/cola",
+            "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Claude Sonnet 5.5 read the stored copy on 2026-10-25; Graham has not signed this record off",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions publishes the figure recorded in this rule (Maximum allotment for a household of 18 or more)"
+          }
+        ]
+      },
+      "notes": "Figure for the 48 contiguous states and DC, the first column of the 18+ row on the FNA COLA page. A household of 18 or more gets this flat amount; sizes 9 to 17 add $225 a person (snap.param.tfp_addl). Tier 2 until a person signs it off: only a person's check makes it tier 0."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
       "id": "snap.param.gross_limit",
       "kind": "parameter",
       "title": "Gross monthly income limit (130% of poverty) by household size",
@@ -2330,7 +2364,8 @@
       "inputs": ["snap.param.tfp", "snap.param.tfp_addl", "snap.hh"],
       "description": "Thrifty Food Plan maximum for the household size",
       "effective": {
-        "from": "2000-01-01"
+        "from": "2000-01-01",
+        "to": "2026-09-30"
       },
       "source": {
         "citation": "FNS-380 Quality Control Computation Sheet (printed OMB expiration 04/30/2023)",
@@ -2353,6 +2388,64 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       }
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l32",
+      "kind": "computation",
+      "title": "Line 32: maximum allotment",
+      "unit": "cents",
+      "expr": {
+        "op": "min",
+        "args": [
+          {
+            "op": "lookupAddl",
+            "table": "snap.param.tfp",
+            "addl": "snap.param.tfp_addl",
+            "key": {
+              "ref": "snap.hh"
+            },
+            "from": 8
+          },
+          {
+            "ref": "snap.param.tfp_18_plus"
+          }
+        ]
+      },
+      "inputs": [
+        "snap.param.tfp",
+        "snap.param.tfp_addl",
+        "snap.hh",
+        "snap.param.tfp_18_plus"
+      ],
+      "description": "Thrifty Food Plan maximum for the household size; a household of 18 or more gets the flat figure (snap.param.tfp_18_plus)",
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "FNS-380 Quality Control Computation Sheet (printed OMB expiration 04/30/2023)",
+        "snippet": "32. Enter Thrifty Food Plan for household size.",
+        "tier": 0,
+        "snippetHash": "f656f88032512f8483909b2d5c6c8fe2aaed0f799caaf821cdc1158888c47d67",
+        "governing": [
+          {
+            "identity": "fns-380-worksheet",
+            "citation": "FNS-380 (OMB 0584-0074)",
+            "documentType": "manual",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:f601982f906abac916865633388544196e419f5e9d75e32d9571ad4fdecfd260",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+            "role": "defines_procedure",
+            "roleExplanation": "FNS-380 Worksheet for Quality Control Reviews with instructions sets the procedure recorded in this rule (Line 32: maximum allotment)"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "From FY2027 the FNA COLA page lists a flat figure for 18 or more. The cap is min(formula, flat figure): sizes 9 to 17 stay below it. Earlier months have no flat figure and use the record that ends 2026-09-30. A new rule version, because a database already seeded keeps the old record under its own key."
     },
     {
       "jurisdiction": "US",

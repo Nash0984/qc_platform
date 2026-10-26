@@ -65,6 +65,25 @@ test('a sample month before October 2026 reads the FY2026 tables (each case uses
   assert.equal(calc(B, P).allot, 306);
 });
 
+test('FY2027: sizes 9 to 17 add $225 a person and a household of 18 or more gets the flat $3,887 (FNA COLA page, 18+ row)', () => {
+  const allot = (hh: number, params = P) => calc({...B, hh}, params).allot;
+  assert.equal(allot(8), 1841);
+  assert.equal(allot(9), 1841 + 225);
+  assert.equal(allot(17), 1841 + 9 * 225);
+  assert.equal(allot(18), 3887);
+  assert.equal(allot(25), 3887);
+  assert.equal(allot(40), 3887);
+});
+
+test('FY2026 has no flat figure for 18 or more, so each added member still adds $218 (FNS FY2026 table)', () => {
+  const old = testParams('2026-05');
+  const allot = (hh: number) => calc({...B, hh}, old).allot;
+  assert.equal(allot(8), 1789);
+  assert.equal(allot(17), 1789 + 9 * 218);
+  assert.equal(allot(18), 1789 + 10 * 218);
+  assert.equal(allot(25), 1789 + 17 * 218);
+});
+
 const golden = JSON.parse(
   readFileSync(new URL('./data/golden-calc.json', import.meta.url), 'utf8'),
 ).cases as {
