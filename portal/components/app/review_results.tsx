@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
-import {fmtM, usd} from '@/lib/api';
+import {fmtM, money} from '@/lib/api';
 import {Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {TextField} from '@/components/app/form';
 import {
@@ -158,10 +158,10 @@ export function ReviewResults() {
                       {pc(r.caseErrorRatePct)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {usd(r.issuedDollars)}
+                      {money(r.issuedDollars)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {usd(r.errorDollars)}
+                      {money(r.errorDollars)}
                     </TableCell>
                     <TableCell className="text-right">
                       {pc(r.dollarErrorRatePct)}

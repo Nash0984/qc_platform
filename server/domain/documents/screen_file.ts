@@ -10,6 +10,7 @@
  * Access: none of its own; the screening service decides who may run it. A flag is advice and never changes a document.
  */
 import {inflateSync} from 'node:zlib';
+import {DOC_TYPE_LABEL} from './reference.js';
 
 export type Flag = {code: string; reason: string};
 export type ScreenContext = {
@@ -261,7 +262,7 @@ export function screenFile(
   )
     out.push({
       code: 'wrong_type',
-      reason: `This kind of document (${ctx.docType}) is not on the list that proves ${ctx.requirementTitle ?? 'this item'}.`,
+      reason: `This kind of document (${DOC_TYPE_LABEL[ctx.docType] ?? ctx.docType}) is not on the list that proves ${ctx.requirementTitle ?? 'this item'}.`,
     });
   if (ctx.maxAgeDays) {
     if (!ctx.periodEnd)

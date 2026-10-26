@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, usd, todayYmd} from '@/lib/api';
+import {api, money, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Actions, Form, PickField, TextField} from '@/components/app/form';
@@ -81,7 +81,7 @@ export default function QaRecordErrors({
         findings.data.map(f => (
           <div key={f.index} className="mb-3 rounded border p-3">
             <p className="mb-2 text-sm">
-              Finding {f.index + 1}: element {f.element}, {usd(f.amount)}
+              Finding {f.index + 1}: element {f.element}, {money(f.amount)}
               {f.note ? `. ${f.note}` : ''}
             </p>
             {f.recorded ? (

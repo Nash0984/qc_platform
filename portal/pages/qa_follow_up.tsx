@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, fmtM, errText, usd, todayYmd} from '@/lib/api';
+import {api, has, fmtD, fmtM, errText, money, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -144,7 +144,7 @@ function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
               <TableCell>{e.workerRef}</TableCell>
               <TableCell>{e.office}</TableCell>
               <TableCell>{e.element}</TableCell>
-              <TableCell>{usd(e.amountCents)}</TableCell>
+              <TableCell>{money(e.amountCents)}</TableCell>
               <TableCell>{e.cause}</TableCell>
               <TableCell>
                 {e.status === 'open' ? 'Open' : `Corrected: ${e.correction}`}

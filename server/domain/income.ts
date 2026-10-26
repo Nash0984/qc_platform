@@ -9,6 +9,7 @@
  * Data handled: income labels and monthly amounts in cents, verification method, date and notes, links to case documents; extract amounts come from the case's own extract record, found by the keyed digest of the case number.
  * Access: case visibility to read; `doc:verify` as a person to add a line, import from the extract or record a verification; `doc:requirements:approve` as a person to change the State's income settings, including the IRS and SSA switch (off until the State gives a reason). Flags are advice and change no finding. Denials are audited.
  */
+import {usd} from './lines.js';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import type {Db} from '../db/client.js';
@@ -501,7 +502,7 @@ export class IncomeService {
       )
         flags.push({
           code: 'conflict',
-          reason: `${match.method === 'data_match' ? 'A data match' : 'The employer'} showed $${(Number(match.matched_amount_cents) / 100).toFixed(2)}, but the case has $${(Number(l.amount_cents) / 100).toFixed(2)}.`,
+          reason: `${match.method === 'data_match' ? 'A data match' : 'The employer'} showed ${usd(Number(match.matched_amount_cents))}, but the case has ${usd(Number(l.amount_cents))}.`,
         });
       out.push({
         id: l.id,
