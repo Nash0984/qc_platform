@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
+
+- `.circleci/config.yml` runs `npm run verify` on each push and pull request, with the same jobs as the GitHub Actions workflow it replaces: one `checks` job (`npm run verify -- checks`) and 3 test parts (`npm run verify -- tests <part>/3`) on Node from `.nvmrc` and on Node 26. Postgres 18 runs in a Docker container behind `TEST_DATABASE_URL`. Each job is a Linux virtual machine (Ubuntu 24.04) that installs its own tools at the versions pinned in `dev/ci/Dockerfile`, so the setup needs no registry login and no secret. It uses the `circleci/node` orb 7.2.1, read through the CircleCI connector on 2026-10-25, and compiled clean with the connector's `validate_config`.
+- `.github/workflows/check-every-pull-request.yml` is removed, so GitHub Actions no longer runs and no longer builds or pushes the CI image or uses the repository's app tokens. `dev/ci/Dockerfile` stays as the list of tools and versions. The owner chose, on 2026-10-25, to install the tools in each job instead of keeping a prebuilt image.
+- Not yet run: CircleCI cannot see the repository until it is connected as a project. The first run proves the machine image name, `sudo`, the PDF browser install and the Node 26 install.
+
 ## 2026-10-25 CI runs the tests in 3 parts at once
 
 - `.github/workflows/check-every-pull-request.yml` has one checks job on the pinned Node and 6 test jobs: parts 1 to 3 on Node 24 and Node 26. Each test job has its own Postgres 18. A pull request finishes in about 7.5 minutes, down from about 10.5.
