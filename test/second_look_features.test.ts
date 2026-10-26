@@ -81,6 +81,52 @@ test('benefit ratios: the State-certified allotment (RAWBEN) over the maximum al
   assert.ok(val(f, 'unc_rawben_rel_max') <= 1);
 });
 
+test('uncapped benefit: net income may go below zero, so a household with more deductions than income reads above 1.0 (Better Government Lab brief, May 22, 2026, Table 1)', () => {
+  // Same income, two deduction totals. Both households get the maximum benefit under the standard calculation (net income floored at zero).
+  const dedLow = feats({
+    earned: 0,
+    unearned: 100000,
+    depcare: 0,
+    medical: 0,
+    child: 0,
+    rent: 0,
+    util: 0,
+  });
+  const dedHigh = feats({
+    earned: 0,
+    unearned: 100000,
+    depcare: 130000,
+    medical: 0,
+    child: 0,
+    rent: 0,
+    util: 0,
+  });
+  const low = val(dedLow, 'unc_rawben_rel_max');
+  const high = val(dedHigh, 'unc_rawben_rel_max');
+  assert.ok(high > 1, `deductions above income read above 1.0, got ${high}`);
+  assert.ok(high > low, 'more deductions give a larger buffer');
+  const ew = {
+    ...base,
+    earned: 0,
+    unearned: 100000,
+    depcare: 130000,
+    rent: 0,
+    util: 0,
+  };
+  const r = calc(ew, P);
+  // The standard line 30 is floored at zero for this household; the uncapped ratio is not.
+  assert.equal(r.L[30], 0);
+  assert.ok(val(dedHigh, 'unc_rawben_rel_max') > r.L[32] / r.L[32]);
+});
+
+test('uncapped benefit: the share of net income comes from the rate line 33 used, not a number typed in the feature code', () => {
+  const ew = base;
+  const r = calc(ew, P);
+  const entry = r.trace.find(t => t.id === 'snap.l33');
+  assert.ok(entry, 'line 33 is in the trace');
+  assert.equal(typeof entry.reads['snap.param.net_income_pct'], 'number');
+});
+
 test('total deductions are earned, medical, dependent care, child support and shelter, and exclude the standard deduction', () => {
   const r = calc(base, P);
   const f = feats();

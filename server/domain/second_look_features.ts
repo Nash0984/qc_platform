@@ -117,6 +117,30 @@ function utilitiesSua(
   return ok(dollars(anchor - util) > ELIGIBLE_BAND_DOLLARS ? 1 : 2);
 }
 
+/**
+ * The uncapped benefit over the maximum allotment (upstream RAWBEN_UNCAPPED / max; Better Government Lab, "Unlocking the potential of payment error buffers", May 22, 2026). Net income is not floored at zero, so a household whose deductions exceed its income reads above 1.0 by its buffer. The household's share of net income is read from the rate FNS-380 line 33 used (7 CFR 273.10(e)(2)(ii)(A)), never typed here.
+ */
+function uncappedBenefitRatio(
+  r: CalcResult,
+  hhOk: boolean,
+  maxAllot: number,
+): Feature {
+  const L = r.L;
+  const share = r.trace.find(t => t.id === 'snap.l33')?.reads[
+    'snap.param.net_income_pct'
+  ];
+  const parts = [L[12], L[13], L[15], L[17], L[19], L[21], L[29]];
+  if (!hhOk || !isNum(maxAllot) || maxAllot <= 0)
+    return no('ew.hh', 'calc.L32');
+  if (!isNum(share) || !isNum(L[33]) || !parts.every(isNum))
+    return no('calc.L12-L29', 'calc.L33');
+  const [income, ...deductions] = parts;
+  const net = income - deductions.reduce((a, b) => a + b, 0);
+  // With net income at or above zero this is line 33 as the worksheet rounds it. Below zero the share is exact; upstream rounds it to the dollar, a difference under $1 on a maximum allotment of hundreds.
+  const contribution = net >= 0 ? L[33] : (net * share) / 100;
+  return ok((maxAllot - contribution) / maxAllot);
+}
+
 /** The only keys a caller may pass. Anything else, such as the reviewer's QC-verified figures, is refused so it cannot feed a feature unseen (X-16.40). */
 const INPUT_KEYS: readonly string[] = [
   'ew',
@@ -140,8 +164,6 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
     !hhOk ? no('ew.hh') : !money(cents) ? no(need) : ok(dollars(cents) / ew.hh);
 
   const maxAllot = L[32];
-  const benOk =
-    hhOk && isNum(maxAllot) && maxAllot > 0 && isNum(L[34]) && isNum(L[33]);
   const gross = isNum(L[9]) ? L[9] : NaN;
   const dedParts = [L[11], L[15], L[17], L[19], L[29]];
   const abawd = cert.memberAbawd;
@@ -168,7 +190,7 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
           ),
     medical_deductions:
       isNum(L[15]) && L[15] >= 0 ? ok(dollars(L[15])) : no('calc.L15'),
-    // Benefit relative to the maximum for the household size. Upstream "uncapped" is the maximum less 30 percent of net income, before the floor and the cap.
+    // Benefit relative to the maximum for the household size. Upstream "uncapped" is the maximum less the household's share of net income, with net income allowed below zero and no cap (unc_rawben_rel_max).
     // Upstream rawben is RAWBEN, the benefit the State certified (USDA FY 2023 technical documentation), so the State's own figure is used, never the recompute.
     rawben_rel_max:
       hhOk &&
@@ -183,10 +205,7 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
               ? []
               : ['cert.authorizedAllotmentCents']),
           ),
-    unc_rawben_rel_max:
-      benOk && L[33] >= 0 && Number.isFinite((maxAllot - L[33]) / maxAllot)
-        ? ok((maxAllot - L[33]) / maxAllot)
-        : no('calc.L32', 'calc.L33'),
+    unc_rawben_rel_max: uncappedBenefitRatio(r, hhOk, maxAllot),
     utilities_sua: utilitiesSua(ew.util, cert.suaAnchorCents),
     bbce_state_i: flag(cert.bbce, 'cert.bbce'),
     elderly_disabled_i:

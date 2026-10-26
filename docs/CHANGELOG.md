@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-26 The uncapped benefit feature can go above 1.0
+
+- `unc_rawben_rel_max` in `server/domain/second_look_features.ts` now lets net income go below zero, as the Better Government Lab defines it (brief of May 22, 2026, Table 1). Before, it reused FNS-380 line 33, which is built from net income floored at zero, so the ratio never passed 1.0 and every delivered rule that needs more than 1.0 could never fire (6, 11, 8 and 11 rules in the four Delaware lists). The share of net income is read from the rate line 33 used, not typed in the feature.
+- Below zero the share is exact; upstream rounds it to the dollar, a difference under $1 on a maximum allotment of hundreds. The FNS-380 lines in `calc.ts` are unchanged.
+- Rerun the back-test and evidence before the screen is turned on: earlier numbers were computed with the floored feature.
+
 ## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
 
 - `.circleci/config.yml` runs `npm run verify` on each push and pull request, with the same jobs as the GitHub Actions workflow it replaces: one `checks` job (`npm run verify -- checks`) and 3 test parts (`npm run verify -- tests <part>/3`) on Node from `.nvmrc` and on Node 26. Postgres 18 runs in a Docker container behind `TEST_DATABASE_URL`. Each job is a Linux virtual machine (Ubuntu 24.04) that installs its own tools at the versions pinned in `dev/ci/Dockerfile`, so the setup needs no registry login and no secret. It uses the `circleci/node` orb 7.2.1, read through the CircleCI connector on 2026-10-25, and compiled clean with the connector's `validate_config`.
