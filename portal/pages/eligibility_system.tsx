@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {ApiError, api, has, fmtD, fmtM, S, cite} from '@/lib/api';
+import {ApiError, api, has, fmtD, fmtM, money, S, cite} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -83,8 +83,7 @@ type Result = {
   differenceCents: number | null;
   detail: string | null;
 };
-const usd = (c: number | null) =>
-  c === null ? 'none' : `$${(c / 100).toFixed(2)}`;
+const usd = (c: number | null) => (c === null ? 'none' : money(c));
 type Reject = {source: string; line: number | null; reason: string};
 
 const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {

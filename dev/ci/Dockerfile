@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 #
-# The image the CI jobs run in (.github/workflows/check-every-pull-request.yml builds it when this file or the
-# Playwright version changes). It holds what the checks and tests need beyond Node packages, so no job calls apt-get:
+# The tools the checks and tests need beyond Node packages. CI no longer builds this image (GitHub Actions is off):
+# .circleci/config.yml installs the same tools at the same versions in each job, so keep the two in step. The image still
+# builds, so it can run the checks on any machine. It holds:
 # - Chromium and its system libraries, from playwright-core at the version in package.json (build argument).
 # - The fonts the letters name in server/domain/letters_pdf.ts: Noto Sans and Noto Naskh Arabic (fonts-noto-core),
 #   Noto Sans CJK (fonts-noto-cjk). An agency server that prints letters needs the same fonts.

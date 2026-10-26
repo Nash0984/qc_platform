@@ -13,7 +13,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, cite, fmtM, todayYmd} from '@/lib/api';
+import {api, cite, fmtM, money, todayYmd} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {
@@ -49,12 +49,6 @@ const fy0 = () => {
 const pct = (v: number | null | undefined) =>
   v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(2)}%`;
 
-const usd = (cents: number) =>
-  (cents / 100).toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  });
 type Row = {
   name: string;
   fiscalYear: string;
@@ -323,17 +317,17 @@ function WhatIf({fy}: {fy: string}) {
                   <TableCell>
                     {r.benefitSharePct}% ({r.tier})
                   </TableCell>
-                  <TableCell>{usd(r.stateBenefitCost)}</TableCell>
+                  <TableCell>{money(r.stateBenefitCost)}</TableCell>
                   <TableCell>
-                    {usd(r.stateAdminCost)} ({r.stateAdminSharePct}%)
+                    {money(r.stateAdminCost)} ({r.stateAdminSharePct}%)
                   </TableCell>
                   <TableCell>
-                    <b>{usd(r.stateTotal)}</b>
+                    <b>{money(r.stateTotal)}</b>
                   </TableCell>
                   <TableCell>
                     {r.changeFromFirst === 0
                       ? 'None'
-                      : `${r.changeFromFirst > 0 ? '+' : '-'}${usd(Math.abs(r.changeFromFirst))}`}
+                      : `${r.changeFromFirst > 0 ? '+' : '-'}${money(Math.abs(r.changeFromFirst))}`}
                   </TableCell>
                 </TableRow>
               ))}

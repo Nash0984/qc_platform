@@ -31,6 +31,12 @@ import {
 } from '../server/domain/codes.js';
 import type {Variance} from '../server/domain/calc.js';
 import {ANY_NAT} from './support.js';
+import {
+  allowedNatures,
+  chosenNature,
+  itemsInWords,
+  itemsToChoose,
+} from '../portal/pages/finding_form.js';
 
 const OK: Finding = {
   elem: 311,
@@ -351,5 +357,52 @@ describe('code tables', () => {
       NAT['301'],
       'Household improperly participating under reporting system 301',
     );
+  });
+});
+
+describe('the Add a finding form: nothing starts chosen and every item is required', () => {
+  const byElement = Object.fromEntries(
+    Object.entries(ELNAT).map(([k, v]) => [k, [...v]]),
+  );
+  const natures = Object.fromEntries(
+    Object.entries(NAT).map(([k, v]) => [k, String(v)]),
+  );
+  test('a new form still needs items 12, 13, 14, 17, 18 and 19', () =>
+    assert.deepEqual(itemsToChoose({}, undefined), [12, 13, 14, 17, 18, 19]));
+  test('the items already chosen are not asked for again', () =>
+    assert.deepEqual(
+      itemsToChoose({elem: 311, cause: 2, occurrence: 2}, undefined),
+      [13, 17, 18],
+    ));
+  test('with every item chosen the finding can be saved', () => {
+    const allowed = allowedNatures(byElement, natures, 311);
+    const nature = chosenNature(allowed, 41);
+    assert.equal(nature, 41);
+    assert.deepEqual(
+      itemsToChoose(
+        {elem: 311, cause: 2, discovery: 4, verified: 4, occurrence: 2},
+        nature,
+      ),
+      [],
+    );
+  });
+  test('changing the element clears a nature that element does not allow', () => {
+    assert.ok(ELNAT[311].includes(41));
+    assert.ok(!ELNAT[361].includes(41));
+    assert.equal(chosenNature(allowedNatures(byElement, natures, 311), 41), 41);
+    assert.equal(
+      chosenNature(allowedNatures(byElement, natures, 361), 41),
+      undefined,
+    );
+  });
+  test('before an element is chosen every nature is listed', () =>
+    assert.deepEqual(
+      allowedNatures(byElement, natures, undefined),
+      Object.keys(natures),
+    ));
+  test('the missing items read as plain words', () => {
+    assert.equal(itemsInWords([14]), 'item 14');
+    assert.equal(itemsInWords([13, 17]), 'items 13 and 17');
+    assert.equal(itemsInWords([12, 13, 19]), 'items 12, 13 and 19');
   });
 });

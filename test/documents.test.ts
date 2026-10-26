@@ -10,9 +10,14 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {apiEnv, bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {DocumentService} from '../server/domain/documents/service.js';
+import {
+  CATEGORY,
+  DOC_TYPES,
+  DOC_TYPE_LABEL,
+} from '../server/domain/documents/reference.js';
 import type {Principal} from '../server/policy/permissions.js';
 import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 
@@ -554,4 +559,30 @@ test('documents.keepDays below 1,096 days is refused (7 CFR 272.1(f): at least 3
   assert.equal(withDays(1095).success, false, 'one day short of the floor');
   const ok = withDays(1096);
   assert.equal(ok.success && ok.data.documents?.keepDays, 1096);
+});
+
+test('document kinds: every kind has a written name that a person can read, and no two kinds share one', () => {
+  assert.deepEqual(
+    Object.keys(DOC_TYPE_LABEL).sort(),
+    Object.keys(CATEGORY).sort(),
+  );
+  const names = DOC_TYPES.map(k => DOC_TYPE_LABEL[k]);
+  assert.equal(new Set(names).size, names.length);
+  for (const n of names) {
+    assert.ok(n.length > 2, n);
+    assert.ok(!/_/.test(n), `${n} shows an underscore`);
+    assert.ok(/^[A-Z0-9]/.test(n), `${n} starts in lower case`);
+  }
+});
+
+test('GET /api/document-types gives each kind with its written name', async () => {
+  const e = await apiEnv();
+  const jar = await e.signin('reviewer1@demo.example');
+  const r = await e.call(jar, 'GET', '/api/document-types');
+  assert.equal(r.status, 200);
+  assert.deepEqual(
+    r.json.find((t: {value: string}) => t.value === 'W2'),
+    {value: 'W2', label: DOC_TYPE_LABEL.W2},
+  );
+  assert.equal(r.json.length, DOC_TYPES.length);
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reference data recovered from the earlier system: a document-type to category map, an exemption-to-document requirement map, and the electronic verification sources. Every row is a candidate for review, never approved law, and no source starts live.
+ * @file Reference data recovered from the earlier system: a document-type to category map, the written name of each document type, an exemption-to-document requirement map, and the electronic verification sources. Every row is a candidate for review, never approved law, and no source starts live.
  * @module domain/documents/reference
  * @see 7 CFR 273; 7 CFR 273.2(f)(4); 42 CFR 435.945; 42 CFR 435.948; 45 CFR 303.3; 42 USC 653; 42 USC 8623; IRS Rev. Proc. 2005-40; IRS Pub. 1075 section 4.2; settings/sources
  * @remarks
@@ -71,6 +71,69 @@ export const CATEGORY: Record<string, string> = {
   VOLUNTEER_LOG: 'VOLUNTEER_SERVICE',
   ORGANIZATION_LETTER: 'VOLUNTEER_SERVICE',
   OTHER: 'OTHER',
+};
+/** The words a person reads for each document kind: plain names, with the form number where staff and households know the form by it. Every kind in CATEGORY has one. */
+export const DOC_TYPE_LABEL: Record<string, string> = {
+  PAYSTUB: 'Pay stub',
+  W2: 'W-2 wage statement',
+  TAX_RETURN: 'Tax return',
+  SSA_AWARD_LETTER: 'Social Security award letter',
+  UNEMPLOYMENT_STATEMENT: 'Unemployment benefit statement',
+  SELF_EMPLOYMENT_LEDGER: 'Self-employment ledger',
+  BANK_STATEMENT: 'Bank statement',
+  UTILITY_BILL: 'Utility bill',
+  RENT_RECEIPT: 'Rent receipt',
+  LEASE_AGREEMENT: 'Lease',
+  MORTGAGE_STATEMENT: 'Mortgage statement',
+  PROPERTY_TAX: 'Property tax bill',
+  MEDICAL_BILL: 'Medical bill',
+  PRESCRIPTION_RECEIPT: 'Prescription receipt',
+  DAYCARE_INVOICE: 'Child care invoice',
+  SCHOOL_TUITION: 'School tuition bill',
+  DRIVERS_LICENSE: "Driver's license",
+  STATE_ID: 'State ID card',
+  BIRTH_CERTIFICATE: 'Birth certificate',
+  SOCIAL_SECURITY_CARD: 'Social Security card',
+  PASSPORT: 'Passport',
+  SNAP_NOTICE: 'SNAP notice',
+  MEDICAID_CARD: 'Medicaid card',
+  SSI_NOTICE: 'SSI notice',
+  HANDWRITTEN_STATEMENT: 'Handwritten statement',
+  GREEN_CARD: 'Permanent resident card (green card)',
+  EAD: 'Employment authorization document',
+  I94_ARRIVAL: 'I-94 arrival record',
+  TRIBAL_ENROLLMENT: 'Tribal enrollment card',
+  DD214: 'Military discharge paper (DD-214)',
+  VA_AWARD_LETTER: 'Veterans Affairs award letter',
+  FORM_1099_G: 'Form 1099-G (government payments)',
+  SSA_1099: 'Social Security benefit statement (SSA-1099)',
+  IRS_TAX_TRANSCRIPT: 'IRS tax transcript',
+  CHILD_SUPPORT_ORDER: 'Child support order',
+  SECTION_8_LETTER: 'Section 8 housing letter',
+  SCHEDULE_C: 'Schedule C (business profit or loss)',
+  SCHEDULE_SE: 'Schedule SE (self-employment tax)',
+  HOUSING_AUTHORITY_LETTER: 'Housing authority letter',
+  PROPERTY_DEED: 'Property deed',
+  WATER_ACCOUNT_STATEMENT: 'Water bill',
+  CITY_WAGE_TAX_RETURN: 'City wage tax return',
+  FORM_1099_NEC: 'Form 1099-NEC (nonemployee pay)',
+  FORM_1099_MISC: 'Form 1099-MISC (other income)',
+  FORM_1099_INT: 'Form 1099-INT (interest)',
+  FORM_1099_DIV: 'Form 1099-DIV (dividends)',
+  DOCTOR_LETTER: "Doctor's letter",
+  DISABILITY_DETERMINATION: 'Disability determination',
+  SSA_AWARD: 'Social Security disability award',
+  MEDICAL_VERIFICATION: 'Medical verification form',
+  CARETAKER_STATEMENT: 'Caretaker statement',
+  CUSTODY_DOCUMENT: 'Custody document',
+  ENROLLMENT_VERIFICATION: 'School or training enrollment verification',
+  SCHOOL_SCHEDULE: 'School schedule',
+  EMPLOYER_STATEMENT: 'Employer statement',
+  TRAINING_ENROLLMENT: 'Training program enrollment',
+  ATTENDANCE_RECORD: 'Attendance record',
+  VOLUNTEER_LOG: 'Volunteer log',
+  ORGANIZATION_LETTER: 'Letter from an organization',
+  OTHER: 'Other',
 };
 export const DOC_TYPES = Object.keys(CATEGORY);
 

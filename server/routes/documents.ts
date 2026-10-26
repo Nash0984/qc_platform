@@ -12,7 +12,7 @@ import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
 import type {DocumentService} from '../domain/documents/service.js';
-import {DOC_TYPES} from '../domain/documents/reference.js';
+import {DOC_TYPES, DOC_TYPE_LABEL} from '../domain/documents/reference.js';
 
 const p = (req: FastifyRequest) => req.params as {id: string};
 const reason = z.object({reason: z.string().max(300)}).strict();
@@ -29,7 +29,9 @@ export function registerDocumentRoutes(
   app.post('/api/cases/:id/documents', {bodyLimit: 14_000_000}, async req =>
     d.svc.upload(await who(req), p(req).id, req.body),
   );
-  app.get('/api/document-types', async () => DOC_TYPES);
+  app.get('/api/document-types', async () =>
+    DOC_TYPES.map(value => ({value, label: DOC_TYPE_LABEL[value]})),
+  );
   app.get('/api/cases/:id/documents', async req =>
     d.svc.list(await who(req), p(req).id),
   );

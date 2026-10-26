@@ -168,7 +168,7 @@ test('X-6.2: unverified, stale, self statement and conflict flags each fire, and
   assert.deepEqual(codes(conf), ['conflict']);
   assert.equal(
     by.get(conf)!.flags[0].reason,
-    'A data match showed $1500.00, but the case has $1000.00.',
+    'A data match showed $1,500, but the case has $1,000.',
   );
   assert.deepEqual(
     codes(near),
