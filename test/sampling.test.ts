@@ -550,4 +550,9 @@ test('sample routes: each reply passes the reply schema in the contract, and a s
     400,
     'a year outside 2000 to 2100 is refused',
   );
+  assert.equal(
+    (await e.call(jar, 'GET', '/api/payment-error-rate?fy=1999')).status,
+    400,
+    'the rate route refuses a year outside 2000 to 2100 as well',
+  );
 });

@@ -5221,13 +5221,6 @@
             "name": "fy",
             "required": false,
             "description": "Fiscal year from 2000 to 2100. Required; checked after sign-in."
-          },
-          {
-            "schema": {"type": "string", "enum": ["Active", "Negative"]},
-            "in": "query",
-            "name": "caseType",
-            "required": false,
-            "description": "Defaults to Active."
           }
         ],
         "responses": {
