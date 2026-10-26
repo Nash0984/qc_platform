@@ -32,9 +32,6 @@ const b64 = (f: File) =>
     r.onerror = () => no(r.error);
     r.readAsDataURL(f);
   });
-const nice = (c: string) =>
-  c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, ' ');
-
 type UploadResult = {
   version: number;
   checks: {flags: {code: string; reason: string}[]; measured?: boolean};
@@ -52,7 +49,7 @@ export function DocumentUpload({
   items: ChecklistItem[];
   done: () => void;
 }) {
-  const types = useApi<string[]>('/api/document-types');
+  const types = useApi<{value: string; label: string}[]>('/api/document-types');
   const blank = {
     docType: '',
     title: '',
@@ -131,10 +128,7 @@ export function DocumentUpload({
             error={chk.err('type')}
             value={f.docType}
             onChange={v => setF({...f, docType: v})}
-            options={(types.data ?? []).map(t => ({
-              value: t,
-              label: nice(t),
-            }))}
+            options={types.data ?? []}
           />
         )}
         {isNew && (

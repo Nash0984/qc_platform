@@ -321,4 +321,11 @@ test('case history: saving work names the fields in plain words, never the store
   const after = await svc.get(rev1, mine.id);
   const line = after.data.history.at(-1)!.text;
   assert.equal(line, 'Updated computation review, case narrative');
+  const who = (
+    await w.db.query<{display_name: string}>(
+      'SELECT display_name FROM users WHERE id=$1',
+      [rev1.id],
+    )
+  ).rows[0].display_name;
+  assert.equal(after.data.history.at(-1)!.byName, who);
 });

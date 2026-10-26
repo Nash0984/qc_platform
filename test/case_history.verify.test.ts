@@ -124,7 +124,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   // Why: the system and supervisory review moves carry a reason.
   assert.equal(ev[0].reason, 'Case received from the sample list');
   assert.equal(ev[5].reason, 'A supervisor cleared the case');
-  assert.equal(ev[6].reason, `Federal upload file ${t.id} approved`);
+  assert.equal(ev[6].reason, 'Approved in a Federal upload file');
   // When: every row has a time and the times do not go backwards.
   const times = ev.map(x => new Date(x.at).getTime());
   assert.ok(times.every(n => Number.isFinite(n)));
