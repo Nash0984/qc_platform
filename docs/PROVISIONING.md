@@ -15,7 +15,7 @@ Open question for Graham: this title says "State's". The agency's word rule says
 ## How accounts work
 
 - The platform identifies a person by the provider's issuer plus subject, never by email. One identity belongs to one account.
-- Roles come from provider groups through one map: `auth.idpRoleMapping.map`. The groups can arrive in a sign-in claim, a SAML attribute or a SCIM group push.
+- Roles come from provider groups through one map: `auth.idpRoleMapping.map`. The groups can arrive in a sign-in claim, a SAML attribute or a SCIM group push. The claim name can be a path of keys joined by dots, such as `public_metadata.groups`, for a provider that sends groups inside an object claim.
 - `Provisioning.rolesFor` turns groups into roles. It holds back a role in three cases, and writes each one to the audit log as `user.roles.withheld`:
   - The role is not in the jurisdiction's settings.
   - The role is not a human role. Only human roles can come from a provider.

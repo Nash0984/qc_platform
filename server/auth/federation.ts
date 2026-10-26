@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning. Every call to a provider (discovery, token, signing keys) is refused unless its host is on outboundHosts (X-21.1).
+ * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning. Every call to a provider (discovery, token, signing keys) is refused unless its host is on outboundHosts (X-21.1). The role claim and the staff id claim may be a dotted path into an object claim, as Clerk sends custom data.
  * @module auth/federation
  * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2; X-21.1
  * @remarks
@@ -149,6 +149,22 @@ class SamlRequestIds implements CacheProvider {
  * An IdP identity must already map to an account (or the provider must allow just-in-time provisioning with group-to-role mapping).
  * Unless the provider is trusted to assert MFA, the local second factor still applies.
  */
+
+/**
+ * Reads one claim from an ID token or one SAML attribute. A name that exists as a key is used as written, so a claim called "https://example.gov/groups" still works. Otherwise the name is a path of keys joined by dots: "public_metadata.groups" reads `groups` inside the object claim `public_metadata`, which is where Clerk puts custom data. Anything missing on the way gives undefined.
+ */
+function claimAt(src: Record<string, unknown>, name: string): unknown {
+  if (Object.hasOwn(src, name)) return src[name];
+  let at: unknown = src;
+  for (const key of name.split('.')) {
+    if (typeof at !== 'object' || at === null || !Object.hasOwn(at, key)) {
+      return undefined;
+    }
+    at = (at as Record<string, unknown>)[key];
+  }
+  return at;
+}
+
 export class Federation {
   private oidcCache = new Map<string, client.Configuration>();
   private jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
@@ -308,7 +324,7 @@ export class Federation {
         email: typeof claims.email === 'string' ? claims.email : undefined,
         emailVerified: claims.email_verified === true,
         name: claims.name as string | undefined,
-        groups: claims[this.cfg.auth.idpRoleMapping.claim] as
+        groups: claimAt(claims, this.cfg.auth.idpRoleMapping.claim) as
           string[] | undefined,
         staffRef: this.staffRefOf(claims),
         mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
@@ -605,7 +621,7 @@ export class Federation {
   /** The person's id in the eligibility system, from the claim or attribute the State names. */
   private staffRefOf(src: Record<string, unknown>): string | undefined {
     const name = this.cfg.auth.idpStaffRefClaim;
-    const v = name ? src[name] : undefined;
+    const v = name ? claimAt(src, name) : undefined;
     return typeof v === 'string' && v.trim()
       ? v.trim().slice(0, 60)
       : undefined;
