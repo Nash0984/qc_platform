@@ -79,7 +79,7 @@ Code: `server/routes/gate.ts`. Tests: `test/session.verify.test.ts` and `test/ro
 
 ## Sign in through the jurisdiction's identity provider
 
-The platform signs staff in through OpenID Connect (OIDC) or Security Assertion Markup Language (SAML) 2.0. Code: `server/auth/federation.ts`. Setup pages: [Keycloak](KEYCLOAK.md), [Okta](OKTA.md) and [Auth0](AUTH0.md).
+The platform signs staff in through OpenID Connect (OIDC) or Security Assertion Markup Language (SAML) 2.0. Code: `server/auth/federation.ts`. Setup pages: [Keycloak](KEYCLOAK.md), [Okta](OKTA.md), [Auth0](AUTH0.md) and [Clerk](CLERK.md).
 
 ### OIDC
 
