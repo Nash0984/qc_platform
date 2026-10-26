@@ -248,7 +248,7 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
   const {OAuth2Server} = await import('oauth2-mock-server');
   const idp = new OAuth2Server();
   await idp.issuer.keys.generate('RS256');
-  await idp.start(0, 'localhost');
+  await idp.start(0, '127.0.0.1');
   const issuer = idp.issuer.url!;
   idp.service.on(
     'beforeTokenSigning',
@@ -298,6 +298,52 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
     const bad = await e.call({}, 'GET', cb.pathname + '?code=abc&state=nope');
     assert.equal(bad.status, 302);
     assert.equal(bad.headers.location, '/?signin=bad_state');
+  } finally {
+    await idp.stop();
+  }
+});
+
+test('OIDC: the role claim can be a path inside an object claim, the way Clerk sends custom data', async () => {
+  const {OAuth2Server} = await import('oauth2-mock-server');
+  const idp = new OAuth2Server();
+  await idp.issuer.keys.generate('RS256');
+  await idp.start(0, '127.0.0.1');
+  const issuer = idp.issuer.url!;
+  idp.service.on(
+    'beforeTokenSigning',
+    (tok: {payload: Record<string, unknown>}) => {
+      tok.payload.email = 'clerksup@state.example';
+      tok.payload.name = 'Clerk Supervisor';
+      tok.payload.public_metadata = {groups: ['qc-sups']};
+    },
+  );
+  const e = await env(c => {
+    c.auth.oidc.providers.push({
+      id: 'mock',
+      label: 'State SSO',
+      issuer,
+      clientId: 'qc',
+      clientSecret: 'secret',
+      allowInsecureHttp: true,
+      jitProvision: true,
+      trustIdpMfa: false,
+    });
+    c.auth.idpRoleMapping.claim = 'public_metadata.groups';
+    c.auth.idpRoleMapping.map = {'qc-sups': ['qc_supervisor']};
+    c.outboundHosts = [new URL(issuer).host];
+  });
+  try {
+    const jar: Jar = {};
+    const start = await e.call(jar, 'GET', '/api/auth/oidc/mock/start');
+    assert.equal(start.status, 302);
+    const authz = await fetch(String(start.headers.location), {
+      redirect: 'manual',
+    });
+    const cb = new URL(String(authz.headers.get('location')));
+    const done = await e.call(jar, 'GET', cb.pathname + cb.search);
+    assert.equal(done.status, 302, done.body);
+    const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+    assert.deepEqual(me.user.roles, ['qc_supervisor']);
   } finally {
     await idp.stop();
   }

@@ -12,6 +12,7 @@
 - [Signing in through Keycloak](KEYCLOAK.md)
 - [Signing in through Okta](OKTA.md)
 - [Auth0 as an OIDC provider](AUTH0.md)
+- [Signing in through Clerk](CLERK.md)
 - [Role model](ROLE_MODEL.md)
 - [QC supervisor duties](SUPERVISOR_DUTIES.md)
 

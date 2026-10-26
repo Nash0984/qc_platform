@@ -1,10 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 #
-# Runs npm run verify (every check and every test) on each push and pull request.
-# This replaces .github/workflows/check-every-pull-request.yml, which was turned off because GitHub Actions uses the repository's app tokens.
-# Same steps and same matrix as that workflow: Node from .nvmrc and Node 26; Postgres 18 behind TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests"); the PDF browser, Noto fonts and the four lint tools.
-# A Linux virtual machine (Ubuntu 24.04, like the old runner) because the PDF browser needs the sandbox a container does not give, and Docker runs the Postgres server there.
+# Runs npm run verify on each push and pull request, split across machines that run at once:
+# one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard, through scripts/verify.sh).
+# This replaces .github/workflows/check-every-pull-request.yml, turned off because GitHub Actions uses the repository's app tokens. The jobs are the same: checks, and parts 1 to 3 on Node from .nvmrc and on Node 26.
+# Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
+# Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
+# Every job installs its own tools, at the versions pinned in dev/ci/Dockerfile (keep the two in step): this needs no registry login and no secret.
+# A Linux virtual machine (Ubuntu 24.04, like the old runner), because the PDF browser needs a sandbox a container does not give, and Docker runs the Postgres server there.
 # Orb circleci/node 7.2.1: its source was read through the CircleCI connector on 2026-10-25. Its install command reads .nvmrc when no node-version is given.
 # Data handled: the repository's synthetic test data only. No secrets are set.
 version: 2.1
@@ -12,13 +15,70 @@ version: 2.1
 orbs:
   node: circleci/node@7.2.1
 
+commands:
+  install-node:
+    description: Node from .nvmrc (empty node-version) or the version given, and pnpm 10 for the portal.
+    parameters:
+      node-version:
+        type: string
+        default: ''
+    steps:
+      - node/install:
+          node-version: << parameters.node-version >>
+          install-pnpm: true
+          pnpm-version: '10'
+
+  install-lint-tools:
+    description: The lint tools npm run verify needs, at the versions in dev/ci/Dockerfile. reuse needs the file package.
+    steps:
+      - run:
+          name: Install lint tools
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends file pipx
+            pipx install ruff==0.17.2
+            pipx install shellcheck-py==0.11.0.1
+            pipx install shfmt-py==4.2.0
+            pipx install reuse==6.2.0
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+
+  install-pdf-browser:
+    description: Chromium (from the playwright-core version in package.json) and the letter fonts. Run after npm ci.
+    steps:
+      - run:
+          name: Install the PDF browser and fonts
+          no_output_timeout: 5m
+          command: |
+            npx playwright-core install --with-deps chromium
+            sudo apt-get install -y --no-install-recommends libatomic1 fonts-noto-core fonts-noto-cjk
+
 jobs:
-  verify:
+  checks:
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+    steps:
+      - checkout
+      - install-node
+      - node/install-packages
+      - run:
+          name: Install the portal packages
+          command: pnpm --dir portal install --frozen-lockfile
+      - install-lint-tools
+      - run:
+          name: Verify (every check but the tests)
+          no_output_timeout: 15m
+          command: npm run verify -- checks
+
+  tests:
     parameters:
       node-version:
         description: The Node version to install. Empty means the version in .nvmrc.
         type: string
         default: ''
+      part:
+        description: Which third of the test files to run, 1 to 3.
+        type: integer
     machine:
       image: ubuntu-2404:current
     resource_class: medium
@@ -30,27 +90,11 @@ jobs:
       - run:
           name: Start Postgres 18
           command: docker run --detach --name postgres --publish 5432:5432 --env POSTGRES_HOST_AUTH_METHOD=trust postgres:18
-      - node/install:
+      - install-node:
           node-version: << parameters.node-version >>
-          install-pnpm: true
-          pnpm-version: '10'
       - node/install-packages
-      - run:
-          name: Install the portal packages
-          command: pnpm --dir portal install --frozen-lockfile
-      - run:
-          name: Install lint tools
-          command: |
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends pipx
-            pipx install ruff && pipx install shellcheck-py && pipx install shfmt-py && pipx install reuse
-            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
-      - run:
-          name: Install the PDF browser and fonts
-          no_output_timeout: 5m
-          command: |
-            npx playwright-core install --with-deps chromium
-            sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
+      - install-lint-tools
+      - install-pdf-browser
       - run:
           name: Wait for Postgres
           command: |
@@ -61,15 +105,22 @@ jobs:
             echo 'Postgres did not start' >&2
             exit 1
       - run:
-          name: Verify
-          no_output_timeout: 20m
-          command: npm run verify
+          name: Verify (tests, part << parameters.part >> of 3)
+          no_output_timeout: 15m
+          command: npm run verify -- tests << parameters.part >>/3
 
 workflows:
   check-every-pull-request:
     jobs:
-      - verify:
-          name: verify-pinned
-      - verify:
-          name: verify-node-26
+      - checks
+      - tests:
+          name: tests-pinned-<< matrix.part >>
+          matrix:
+            parameters:
+              part: [1, 2, 3]
+      - tests:
+          name: tests-node-26-<< matrix.part >>
           node-version: '26'
+          matrix:
+            parameters:
+              part: [1, 2, 3]

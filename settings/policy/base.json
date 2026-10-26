@@ -635,18 +635,18 @@
   "workflow": {
     "stages": [
       "Assigned",
-      "Field work",
+      "Field investigation",
       "Determination",
-      "File assembly",
+      "Reporting of review findings",
       "Supervisory review",
       "Cleared",
       "Transmitted"
     ],
     "stageKinds": {
       "assignment": "Assigned",
-      "field_work": "Field work",
+      "field_work": "Field investigation",
       "determination": "Determination",
-      "file_assembly": "File assembly",
+      "file_assembly": "Reporting of review findings",
       "supervisory_review": "Supervisory review",
       "cleared": "Cleared",
       "released": "Transmitted"
