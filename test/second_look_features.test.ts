@@ -127,6 +127,61 @@ test('uncapped benefit: the share of net income comes from the rate line 33 used
   assert.equal(typeof entry.reads['snap.param.net_income_pct'], 'number');
 });
 
+test('uncapped benefit: below zero, the traced rate sets the ratio; a missing rate, source line, household size or allotment makes this feature unavailable', () => {
+  const ew = {
+    ...base,
+    earned: 0,
+    unearned: 100000,
+    depcare: 130000,
+    rent: 0,
+    util: 0,
+  };
+  const r = calc(ew, P);
+  const run = (result: typeof r, o: Partial<Inputs> = {}) =>
+    secondLookFeatures({ew: {...ew, ...o}, result, cert});
+  const withRate = (pct: unknown) => ({
+    ...r,
+    trace: r.trace.map(t =>
+      t.id === 'snap.l33'
+        ? {...t, reads: {...t.reads, 'snap.param.net_income_pct': pct}}
+        : t,
+    ),
+  });
+  const at30 = val(run(withRate(30)), 'unc_rawben_rel_max');
+  const at50 = val(run(withRate(50)), 'unc_rawben_rel_max');
+  assert.ok(
+    at30 > 1 && at50 > at30,
+    'a larger share of a negative net raises the ratio more',
+  );
+  // The benefit grows by the share of the (negative) net income: max - share x net, over max.
+  const net =
+    r.L[12] - r.L[13] - r.L[15] - r.L[17] - r.L[19] - r.L[21] - r.L[29];
+  assert.ok(net < 0);
+  assert.equal(at50, (r.L[32] - (net * 50) / 100) / r.L[32]);
+  for (const bad of [
+    withRate(undefined),
+    withRate('30'),
+    {...r, trace: r.trace.filter(t => t.id !== 'snap.l33')},
+    {...r, L: {...r.L, 12: NaN}},
+    {...r, L: {...r.L, 29: undefined as unknown as number}},
+    {...r, L: {...r.L, 32: 0}},
+  ]) {
+    const f = run(bad);
+    assert.equal(f.unc_rawben_rel_max.ok, false);
+  }
+  assert.equal(run(r, {hh: 0}).unc_rawben_rel_max.ok, false);
+  // At or above zero net income the worksheet's own line 33 is used, so a missing line 33 is unavailable there only.
+  const pos = calc(base, P);
+  assert.equal(
+    secondLookFeatures({
+      ew: base,
+      result: {...pos, L: {...pos.L, 33: NaN}},
+      cert,
+    }).unc_rawben_rel_max.ok,
+    false,
+  );
+});
+
 test('total deductions are earned, medical, dependent care, child support and shelter, and exclude the standard deduction', () => {
   const r = calc(base, P);
   const f = feats();

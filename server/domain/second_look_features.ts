@@ -132,11 +132,13 @@ function uncappedBenefitRatio(
   const parts = [L[12], L[13], L[15], L[17], L[19], L[21], L[29]];
   if (!hhOk || !isNum(maxAllot) || maxAllot <= 0)
     return no('ew.hh', 'calc.L32');
-  if (!isNum(share) || !isNum(L[33]) || !parts.every(isNum))
+  if (!isNum(share) || !parts.every(isNum))
     return no('calc.L12-L29', 'calc.L33');
   const [income, ...deductions] = parts;
   const net = income - deductions.reduce((a, b) => a + b, 0);
   // With net income at or above zero this is line 33 as the worksheet rounds it. Below zero the share is exact; upstream rounds it to the dollar, a difference under $1 on a maximum allotment of hundreds.
+  // Line 33 is read only when net income is at or above zero, the one case that uses it.
+  if (net >= 0 && !isNum(L[33])) return no('calc.L33');
   const contribution = net >= 0 ? L[33] : (net * share) / 100;
   return ok((maxAllot - contribution) / maxAllot);
 }
