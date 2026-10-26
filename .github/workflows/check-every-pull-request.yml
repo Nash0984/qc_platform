@@ -1,10 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 #
-# Runs npm run verify (every check and every test) on each pull request and on main.
+# Runs npm run verify on each pull request and on main, split across machines that run at once:
+# one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard).
+# Splitting follows the ten-minute build guideline (Fowler, "Continuous Integration", read 2026-10-25): parallel machines when the tests are the slow part.
+# Every job runs inside the CI image (dev/ci/Dockerfile): Chromium, the letter fonts and the lint tools are already in it, so no job calls apt-get.
+# The first job builds and pushes the image to the repository's package registry only when its tag is missing.
+# The tag is the playwright-core version in package.json plus a hash of dev/ci/Dockerfile, so a change to either builds a new image.
 # Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
 # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
-# Data handled: the repository's synthetic test data only. No secrets are set.
+# Data handled: the repository's synthetic test data only. No secrets are set; the registry uses the job's own GITHUB_TOKEN.
 # Actions are pinned to commit SHAs (checkout v7.0.1, setup-node v7.1.0, pnpm/action-setup v6.1.0, read 2026-10-23).
 name: Check every pull request
 
@@ -21,13 +26,91 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: verify (Node ${{ matrix.label }})
+  ci-image:
+    name: CI image
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Name the image from package.json and dev/ci/Dockerfile
+        id: tag
+        run: |
+          playwright=$(jq -r '.dependencies["playwright-core"]' package.json)
+          hash=$(sha256sum dev/ci/Dockerfile | cut -c1-12)
+          echo "playwright=$playwright" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/qc-platform-ci:v$playwright-$hash" >> "$GITHUB_OUTPUT"
+      - name: Sign in to the package registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push the image if its tag is missing
+        env:
+          IMAGE: ${{ steps.tag.outputs.image }}
+          PLAYWRIGHT_VERSION: ${{ steps.tag.outputs.playwright }}
+        run: |
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE already exists"
+            exit 0
+          fi
+          docker build --build-arg PLAYWRIGHT_VERSION="$PLAYWRIGHT_VERSION" \
+            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            -t "$IMAGE" dev/ci
+          docker push "$IMAGE"
+
+  checks:
+    name: checks (Node pinned)
+    needs: ci-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.ci-image.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Let git read the checkout
+        # The job container runs as root and the checkout belongs to the runner's user, so git refuses it ("dubious ownership").
+        # checkout's own safe.directory setting lasts only for its step; the header and script checks run git ls-files later.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install packages
+        run: |
+          npm ci
+          pnpm --dir portal install --frozen-lockfile
+      - name: Verify (every check but the tests)
+        run: npm run verify -- checks
+
+  tests:
+    name: tests ${{ matrix.part }}/3 (Node ${{ matrix.label }})
+    needs: ci-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.ci-image.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
+        label: [pinned, '26']
+        part: [1, 2, 3]
         include:
           - label: pinned
             node-version-file: .nvmrc
@@ -39,35 +122,26 @@ jobs:
         env:
           # Trust sign-in: the database lives only inside this job, so no password is stored or printed.
           POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Inside a job container, a service is reached by its name on the job's network.
+      TEST_DATABASE_URL: postgres://postgres@postgres:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          version: 10
+      - name: Let git read the checkout
+        # The job container runs as root and the checkout belongs to the runner's user, so git refuses it ("dubious ownership").
+        # checkout's own safe.directory setting lasts only for its step; the header and script checks run git ls-files later.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: ${{ matrix.node-version-file }}
           node-version: ${{ matrix.node-version }}
           cache: npm
       - name: Install packages
-        run: |
-          npm ci
-          pnpm --dir portal install --frozen-lockfile
-      - name: Install lint tools
-        run: pipx install ruff && pipx install shellcheck-py && pipx install shfmt-py && pipx install reuse
-      - name: Install the PDF browser and fonts
-        timeout-minutes: 5
-        run: |
-          npx playwright-core install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
-      - name: Verify
-        run: npm run verify
+        run: npm ci
+      - name: Verify (tests, part ${{ matrix.part }} of 3)
+        run: npm run verify -- tests ${{ matrix.part }}/3

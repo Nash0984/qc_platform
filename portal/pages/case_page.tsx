@@ -685,7 +685,7 @@ export default function CasePage({
   };
   const lbl = [
     'Begin review',
-    'Complete field work',
+    'Complete field investigation',
     'Complete determination',
     `Send to ${inSentence(supervisoryReviewStage())}`,
   ][s.stage];
@@ -944,7 +944,7 @@ export default function CasePage({
         <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
           {[
             ['overview', 'Overview'],
-            ['field', 'Field work'],
+            ['field', 'Field investigation'],
             ['comp', 'Computation'],
             ['findings', 'Findings'],
             ['narr', 'Narrative'],
