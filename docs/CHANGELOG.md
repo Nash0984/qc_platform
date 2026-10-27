@@ -12,6 +12,10 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 One list of CI tool versions
+
+- `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
+
 ## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
 
 - `.circleci/config.yml` runs `npm run verify` on each push and pull request, with the same jobs as the GitHub Actions workflow it replaces: one `checks` job (`npm run verify -- checks`) and 3 test parts (`npm run verify -- tests <part>/3`) on Node from `.nvmrc` and on Node 26. Postgres 18 runs in a Docker container behind `TEST_DATABASE_URL`. Each job is a Linux virtual machine (Ubuntu 24.04) that installs its own tools at the versions pinned in `dev/ci/Dockerfile`, so the setup needs no registry login and no secret. It uses the `circleci/node` orb 7.2.1, read through the CircleCI connector on 2026-10-25, and compiled clean with the connector's `validate_config`.
