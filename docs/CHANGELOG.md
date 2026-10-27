@@ -12,6 +12,10 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 Codacy configuration file
+
+- `.codacy.yaml` is new, at the repository root where Codacy reads it (from the default branch). It leaves `research/**` out of Codacy's analysis: the research notes are Markdown working papers, and a local scan on 2026-10-27 found their style warnings made up about half of the 560 Markdown findings. Per Codacy's docs the file's excluded paths replace the "Ignored files" list in the Codacy app, and the file cannot turn tools or patterns on or off; that stays in the Codacy app and the Codacy CLI.
+
 ## 2026-10-27 One list of CI tool versions
 
 - `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
