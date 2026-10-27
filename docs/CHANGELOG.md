@@ -12,10 +12,10 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
-## 2026-10-27 Test coverage reports go to Codacy
+## 2026-10-27 Test coverage reports go to Codacy (PR #71)
 
 - `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
-- `.circleci/config.yml`: the 3 test parts on the pinned Node write and send their reports to Codacy as partial reports, and a new `coverage-final` job tells Codacy they all arrived. Both steps use `--skip`, so they do nothing and the run still passes until `CODACY_PROJECT_TOKEN` is saved as a secret in the CircleCI project. The `codacy-coverage` command checks Codacy's `get.sh` against a pinned SHA-256 before it runs it and pins the reporter to version 14.1.3 (the script checks the reporter's own SHA-512); updating either is a deliberate edit in that one place. The config compiles with the CircleCI connector (org gh/Nash0984).
+- `.circleci/config.yml`: the 3 test parts on the pinned Node write an lcov report and hand it on. A new `coverage-upload` job, the only one that receives the `CODACY_PROJECT_TOKEN` secret (from a CircleCI context named `codacy`) and the only one that runs none of the branch's package code, sends the 3 reports to Codacy as partial reports and then closes the report. It stops before any download while the token is missing, checks Codacy's `get.sh` against a pinned SHA-256 and pins the reporter to 14.1.3 (the script checks the reporter's own SHA-512); updating either is one deliberate edit in that job. The config compiles with the CircleCI connector (org gh/Nash0984). Two independent reviews of the pull request led to the separate job, the token guard and the `coverage/` folder creation in `verify.sh`.
 
 ## 2026-10-27 One list of CI tool versions
 

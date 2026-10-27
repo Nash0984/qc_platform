@@ -89,7 +89,7 @@ node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-dest
 reporters="--test-reporter=tap --test-reporter-destination=stdout"
 # Node's lcov reporter writes repository-relative paths, which Codacy needs; it adds no test results, so it rides beside the TAP reporter (Node docs, "Test runner", lcov reporter). The coverage flags themselves are not allowed in NODE_OPTIONS, so they sit in the test:coverage script.
 test_script="test"
-[ -n "$coverage_file" ] && test_script=test:coverage
+[ -n "$coverage_file" ] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
 [ -n "$coverage_file" ] && reporters="$reporters --test-reporter=lcov --test-reporter-destination=$coverage_file"
 NODE_OPTIONS="$node_options $reporters" step "tests" "$tests_secs" npm run --silent "$test_script"
 # Report the counts rather than trusting the exit code alone.
