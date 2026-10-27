@@ -14,7 +14,7 @@ How to read an entry:
 
 ## 2026-10-27 One list of CI tool versions
 
-- `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. The README and `docs/CONVENTIONS.md` point there.
+- `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
 
 ## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
 
