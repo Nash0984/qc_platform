@@ -15,7 +15,7 @@ How to read an entry:
 ## 2026-10-27 Test coverage reports go to Codacy
 
 - `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
-- `.circleci/config.yml`: the 3 test parts on the pinned Node write and send their reports to Codacy as partial reports, and a new `coverage-final` job tells Codacy they all arrived. Both steps use `--skip`, so they do nothing and the run still passes until `CODACY_PROJECT_TOKEN` is saved as a secret in the CircleCI project. The config compiles with the CircleCI connector (org gh/Nash0984).
+- `.circleci/config.yml`: the 3 test parts on the pinned Node write and send their reports to Codacy as partial reports, and a new `coverage-final` job tells Codacy they all arrived. Both steps use `--skip`, so they do nothing and the run still passes until `CODACY_PROJECT_TOKEN` is saved as a secret in the CircleCI project. The `codacy-coverage` command checks Codacy's `get.sh` against a pinned SHA-256 before it runs it and pins the reporter to version 14.1.3 (the script checks the reporter's own SHA-512); updating either is a deliberate edit in that one place. The config compiles with the CircleCI connector (org gh/Nash0984).
 
 ## 2026-10-27 One list of CI tool versions
 
