@@ -12,6 +12,11 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 Test coverage reports go to Codacy
+
+- `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
+- `.circleci/config.yml`: the 3 test parts on the pinned Node write and send their reports to Codacy as partial reports, and a new `coverage-final` job tells Codacy they all arrived. Both steps use `--skip`, so they do nothing and the run still passes until `CODACY_PROJECT_TOKEN` is saved as a secret in the CircleCI project. The config compiles with the CircleCI connector (org gh/Nash0984).
+
 ## 2026-10-27 One list of CI tool versions
 
 - `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.

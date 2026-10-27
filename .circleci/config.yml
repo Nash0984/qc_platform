@@ -3,13 +3,14 @@
 #
 # Runs npm run verify on each push and pull request, split across machines that run at once:
 # one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard, through scripts/verify.sh).
-# This replaces .github/workflows/check-every-pull-request.yml, turned off because GitHub Actions uses the repository's app tokens. The jobs are the same: checks, and parts 1 to 3 on Node from .nvmrc and on Node 26.
+# This replaced the GitHub Actions workflow, which is removed and turned off. Jobs: checks, parts 1 to 3 on Node from .nvmrc (with coverage) and on Node 26, and coverage-final.
 # Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
 # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
 # Every job installs its own tools, at the versions pinned in this file (install-lint-tools, and playwright-core from package.json): this needs no registry login and no secret.
 # A Linux virtual machine (Ubuntu 24.04, like the old runner), because the PDF browser needs a sandbox a container does not give, and Docker runs the Postgres server there.
 # Orb circleci/node 7.2.1: its source was read through the CircleCI connector on 2026-10-25. Its install command reads .nvmrc when no node-version is given.
-# Data handled: the repository's synthetic test data only. No secrets are set.
+# Coverage: the parts on the pinned Node write lcov reports (scripts/verify.sh, third argument). Each uploads its report to Codacy as a partial report, and coverage-final tells Codacy that all 3 arrived (Codacy coverage reporter, --partial and final). Both steps pass `--skip`, so they do nothing until the CODACY_PROJECT_TOKEN secret exists in the CircleCI project.
+# Data handled: the repository's synthetic test data only. The only secret is CODACY_PROJECT_TOKEN, read from the CircleCI project settings, never from this file.
 version: 2.1
 
 orbs:
@@ -79,6 +80,10 @@ jobs:
       part:
         description: Which third of the test files to run, 1 to 3.
         type: integer
+      coverage:
+        description: Write an lcov report for this part and send it to Codacy as a partial report.
+        type: boolean
+        default: false
     machine:
       image: ubuntu-2404:current
     resource_class: medium
@@ -104,10 +109,39 @@ jobs:
             done
             echo 'Postgres did not start' >&2
             exit 1
+      - when:
+          condition: << parameters.coverage >>
+          steps:
+            - run:
+                name: Verify (tests, part << parameters.part >> of 3, with coverage)
+                no_output_timeout: 15m
+                command: |
+                  mkdir -p coverage
+                  npm run verify -- tests << parameters.part >>/3 coverage/part-<< parameters.part >>.lcov
+            - run:
+                name: Send this part's coverage to Codacy
+                command: |
+                  curl -Ls https://coverage.codacy.com/get.sh > get.sh
+                  bash get.sh report --partial --skip -r coverage/part-<< parameters.part >>.lcov
+      - unless:
+          condition: << parameters.coverage >>
+          steps:
+            - run:
+                name: Verify (tests, part << parameters.part >> of 3)
+                no_output_timeout: 15m
+                command: npm run verify -- tests << parameters.part >>/3
+
+  coverage-final:
+    docker:
+      - image: cimg/base:current
+    resource_class: small
+    steps:
+      - checkout
       - run:
-          name: Verify (tests, part << parameters.part >> of 3)
-          no_output_timeout: 15m
-          command: npm run verify -- tests << parameters.part >>/3
+          name: Tell Codacy all coverage parts arrived
+          command: |
+            curl -Ls https://coverage.codacy.com/get.sh > get.sh
+            bash get.sh final --skip
 
 workflows:
   check-every-pull-request:
@@ -115,9 +149,15 @@ workflows:
       - checks
       - tests:
           name: tests-pinned-<< matrix.part >>
+          coverage: true
           matrix:
             parameters:
               part: [1, 2, 3]
+      - coverage-final:
+          requires:
+            - tests-pinned-1
+            - tests-pinned-2
+            - tests-pinned-3
       - tests:
           name: tests-node-26-<< matrix.part >>
           node-version: '26'
