@@ -30,7 +30,7 @@ How to read an entry:
 ## 2026-10-25 CI runs the tests in 3 parts at once
 
 - `.github/workflows/check-every-pull-request.yml` has one checks job on the pinned Node and 6 test jobs: parts 1 to 3 on Node 24 and Node 26. Each test job has its own Postgres 18. A pull request finishes in about 7.5 minutes, down from about 10.5.
-- `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds; the slowest measured part took 369.
+- `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds (560 with the coverage report, which added about 79 seconds on CircleCI: 367 s without, 445 s with); the slowest measured part took 369.
 - Every CI job runs inside one image, `dev/ci/Dockerfile` (`ghcr.io/nash0984/qc-platform-ci`): Chromium from the `playwright-core` version in `package.json`, the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts the letters use, and ruff, ShellCheck, shfmt and reuse at pinned versions. No job calls `apt-get`, so a slow Ubuntu mirror (about 40 KB/s on 2026-10-25, two jobs stopped at the 5-minute install limit) no longer stops a run. The first job builds the image only when `package.json`'s Playwright version or the Dockerfile changes.
 
 ## 2026-10-25 sign-in: the role claim can be a path, and a Clerk setup page

@@ -78,10 +78,11 @@ if [ "$part" = checks ]; then
   exit 0
 fi
 # Limit for the test step, about 25 percent above the measured time: a full run takes 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s) and 992 s on the embedded database (1240 s).
-# One part of 3 on a Postgres server took at most 369 s in CI (part 2, 2 CPUs, 2026-10-25), so a part gets 460 s. A part on the embedded database is not measured and keeps the full-run limit.
+# One part of 3 on a Postgres server took at most 369 s on GitHub Actions (part 2, 2 CPUs, 2026-10-25) and 367 s on CircleCI (2026-10-27), so a part gets 460 s. With the coverage report it took 445 s on CircleCI (part 2, 2026-10-27), so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
 [ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && tests_secs=460
+[ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && [ -n "$coverage_file" ] && tests_secs=560
 # The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
 # A --test-reporter already in NODE_OPTIONS is removed first: Node needs one destination per reporter.
 node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
