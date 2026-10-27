@@ -12,7 +12,7 @@ npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
 pipx install ruff shellcheck-py shfmt-py reuse   # the lint tools the pre-commit checks and npm run verify need
-npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts; dev/ci/Dockerfile installs the same set)
+npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
 npm start                        # http://localhost:3000
