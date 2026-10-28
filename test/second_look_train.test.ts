@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that the rule learner finds a planted pattern, drops a pattern that does not hold on later cases, finds nothing in noise, and marks seeded runs as unable to support an accuracy claim.
+ * @file Tests that the rule learner finds a planted pattern through one false-discovery pass, ranks kept rules by their lower bound, drops a pattern that does not hold on later cases, finds nothing in noise, and marks seeded runs as unable to support an accuracy claim; also checks the exact binomial tail and the Benjamini-Hochberg step against hand-worked values.
  * @module second_look_train.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
@@ -16,7 +16,11 @@ import {
   FEATURE_NAMES,
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
-import {learnRules} from '../server/domain/second_look_train.js';
+import {
+  benjaminiHochberg,
+  binomialUpperP,
+  learnRules,
+} from '../server/domain/second_look_train.js';
 
 function rng(seed: number) {
   let s = seed;
@@ -87,8 +91,56 @@ test('drops a pattern that vanishes on later cases', () => {
   });
   assert.equal(res.list.rules.length, 0);
   assert.ok(
-    res.card.rules.some(r => !r.kept && r.reason.includes('later cases')),
+    res.card.rules.some(
+      r => r.admitted && !r.kept && r.reason.includes('later cases'),
+    ),
   );
+});
+
+test('admits a planted pattern through the false-discovery pass with a tiny p value, and ranks kept rules by their lower bound', () => {
+  const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
+  const res = learnRules({
+    train: build(M1, 200, p, 11),
+    validation: build(M2, 200, p, 12),
+    provenance: 'real',
+  });
+  const kept = res.card.rules.filter(r => r.kept);
+  assert.ok(kept.length >= 1);
+  assert.ok(kept.every(r => r.admitted && r.pValue < 1e-6));
+  assert.ok(res.card.fdr.tests >= kept.length);
+  assert.ok(res.card.fdr.cutoffP !== null);
+  const lows = res.list.rules.map(r => r.precisionTrainLcb);
+  assert.deepEqual(
+    lows,
+    [...lows].sort((a, b) => b - a),
+  );
+  assert.deepEqual(
+    res.list.rules.map(r => r.rank),
+    res.list.rules.map((_, i) => i + 1),
+  );
+});
+
+test('exact binomial upper tail matches hand-worked values', () => {
+  // 8 or more heads in 10 fair tosses: (45 + 10 + 1) / 1024.
+  assert.ok(Math.abs(binomialUpperP(8, 10, 0.5) - 56 / 1024) < 1e-12);
+  // At least one error in 3 cases at 10 percent each: 1 - 0.9^3.
+  assert.ok(Math.abs(binomialUpperP(1, 3, 0.1) - (1 - 0.729)) < 1e-12);
+  assert.equal(binomialUpperP(0, 5, 0.3), 1);
+  assert.equal(binomialUpperP(6, 5, 0.3), 0);
+});
+
+test('Benjamini-Hochberg admits the sorted prefix that clears the stepped limit', () => {
+  // Four tests at q = 0.05: every p value clears its step, so all are admitted.
+  const all = benjaminiHochberg([0.01, 0.04, 0.03, 0.005], 0.05);
+  assert.deepEqual(all.admitted, [true, true, true, true]);
+  assert.equal(all.cutoffP, 0.04);
+  // Only the smallest clears 0.0125; 0.03 misses 0.025, so the rest are out.
+  const one = benjaminiHochberg([0.01, 0.04, 0.03, 0.2], 0.05);
+  assert.deepEqual(one.admitted, [true, false, false, false]);
+  assert.equal(one.cutoffP, 0.01);
+  const none = benjaminiHochberg([0.2, 0.5], 0.1);
+  assert.deepEqual(none.admitted, [false, false]);
+  assert.equal(none.cutoffP, null);
 });
 
 test('finds nothing in noise', () => {
