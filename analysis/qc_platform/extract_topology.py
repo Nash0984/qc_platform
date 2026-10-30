@@ -22,8 +22,8 @@ from pathlib import Path
 
 
 def load_report():
-    """topology_report.py from this folder. python3 -I leaves the script's
-    folder off sys.path, so a plain import would fail."""
+    """Load topology_report.py from this folder."""
+    # python3 -I leaves the script's folder off sys.path, so a plain import fails.
     path = Path(__file__).with_name("topology_report.py")
     spec = importlib.util.spec_from_file_location("topology_report", path)
     module = importlib.util.module_from_spec(spec)
@@ -506,34 +506,6 @@ def dead_ends(edges, mods, entries, type_only_in, named_by_path):
     return dead, suppressed
 
 
-def build_doc(tree, edges, entries, leaf_ids, dead):
-    children = [
-        {
-            "id": "dom:" + dom,
-            "name": dom,
-            "kind": "domain",
-            "children": sorted(leaves, key=lambda x: x["id"]),
-        }
-        for dom, leaves in sorted(tree.items())
-    ]
-    return {
-        "system": "qc_platform",
-        "root": {
-            "id": "sys",
-            "name": "qc_platform",
-            "kind": "system",
-            "children": children,
-        },
-        "edges": [
-            {"source": s, "target": t, "kind": k} for s, t, k in sorted(edges)
-        ],
-        "entryPoints": sorted(entries & leaf_ids),
-        "deadEnds": sorted(dead),
-        "observations": [],
-        "flows": [],
-    }
-
-
 def hub_routes(code, runtime_imports):
     """Route modules that app.ts registers with the whole shared hub."""
     app_text = code.get(APP_MOD, "")
@@ -590,7 +562,7 @@ def main(argv):
         edges, mods, entries, type_only_in, named_by_path
     )
 
-    doc = build_doc(tree, edges, entries, leaf_ids, dead)
+    doc = report.build_doc(tree, edges, entries, leaf_ids, dead)
     stats = {
         "routes": route_count,
         "unmatched_api": unmatched_api,
