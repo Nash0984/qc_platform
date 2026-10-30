@@ -96,9 +96,11 @@ Decisions at a human gate marked `stepUp` need a second-step check within `auth.
 - A session ends after `auth.session.idleMinutes` without use (15 by default, at most 60) or after `auth.session.absoluteHours` (8 by default, at most 24).
 - A role change, a turn-off, or an inactivity turn-off ends every session of that person at once.
 - Every request that changes data must carry the header `x-csrf-token` with the session's token. One route is exempt: the SAML return. Its signed answer, request ID and round-trip cookie prove it is genuine.
+- A request that changes data and that the browser marks `Sec-Fetch-Site: cross-site` is refused (403, `cross_site`), even with a good CSRF token. This is Fetch Metadata resource isolation from the OWASP CSRF Prevention Cheat Sheet. A request with no such header, or marked `same-origin`, `same-site` or `none`, goes on to the CSRF check. The SAML return is exempt, because the provider posts it from its own site.
+- Every reply carries security headers from `@fastify/helmet`: a Content-Security-Policy (`default-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`; styles still allow `'unsafe-inline'`, see `STYLE_SRC` in `gate.ts`), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` `same-origin`, `Origin-Agent-Cluster` and `X-Content-Type-Options: nosniff`. `Strict-Transport-Security` is sent only over https. API replies carry `Cache-Control: no-store`.
 - The gate checks the route the router matched, not the raw address. An escaped address such as `/%61pi/cases` gets the same checks as `/api/cases`.
 
-Code: `server/routes/gate.ts`. Tests: `test/session.verify.test.ts` and `test/routes.guard.test.ts`.
+Code: `server/routes/gate.ts`. Tests: `test/session.verify.test.ts` and `test/routes.guard.test.ts` (headers and Fetch Metadata).
 
 ## Sign in through the jurisdiction's identity provider
 

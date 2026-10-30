@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-30 Security headers come from helmet; changes sent by another site are refused
+
+- `server/routes/gate.ts` sets the security headers with @fastify/helmet 13.2.0 (helmet 8.3.0) in place of hand-written headers. The Content-Security-Policy is the same as before. New: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `Origin-Agent-Cluster: ?1`, plus helmet's other defaults. `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and HSTS only over https are kept. `Cache-Control: no-store` is unchanged.
+- `style-src 'unsafe-inline'` stays. Without it, the built app loaded in Playwright had 2 CSP violations on each of the sign-in page, Home, Letters, Policy chat and My account. sonner 2 (`portal/components/ui/sonner.tsx`) adds a `<style>` element at load; react-remove-scroll (under `portal/components/ui/dialog.tsx` and `sheet.tsx`) adds one when a dialog opens.
+- Fetch Metadata resource isolation (OWASP CSRF Prevention Cheat Sheet): a request that changes data and carries `Sec-Fetch-Site: cross-site` is refused with 403 `cross_site`. No header, `same-origin`, `same-site` and `none` pass. The SAML return is exempt. The CSRF token check is unchanged.
+- Removed a dead `/scim/v2/` check in the gate (backlog item).
+- Docs: `docs/AUTH_DESIGN.md` (Sessions), `docs/CONVENTIONS.md` (Security headers). Tests in `test/routes.guard.test.ts`.
+
 ## 2026-10-30 The letter PDF browser is shut in
 
 - `server/domain/letters_pdf.ts`: Chromium starts with only the environment it needs (`PATH`, `HOME`, `TMPDIR`, locale, `TZ`, fontconfig and XDG folders). It no longer gets the server's whole environment, so `QCP_DATA_KEY`, `DATABASE_URL` and tokens stay out of the browser process. playwright-core 1.64.1 `launch({env})`.

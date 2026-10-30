@@ -219,7 +219,7 @@ export async function buildApp(d: Deps): Promise<{
     transformObject: withContractReplies(jsonSchemaTransformObject),
   });
 
-  const {ctxOf, setCookie, need, principalOf, openStream} = installGate(
+  const {ctxOf, setCookie, need, principalOf, openStream} = await installGate(
     app,
     d,
     auth,
