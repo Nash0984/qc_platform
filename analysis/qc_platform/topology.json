@@ -2890,7 +2890,7 @@
             "name": "corrective_actions",
             "kind": "module",
             "language": "typescript",
-            "loc": 378,
+            "loc": 502,
             "file": "server/domain/corrective_actions.ts"
           },
           {
@@ -3346,7 +3346,7 @@
             "name": "qc_rules",
             "kind": "module",
             "language": "typescript",
-            "loc": 249,
+            "loc": 286,
             "file": "server/domain/qc_rules.ts"
           },
           {
@@ -14552,7 +14552,7 @@
     "server/domain/cases (2,438 lines) writes 8 tables, including cases, clearances and transmittals, and has 7 direct importers. Case work, supervisory review and the transmittal sit in one class. The transmittal part (with server/export/snapqcs) is the cleanest service to split out first.",
     "Most shared tables: users is read by 35 modules and written by 6; cases is read by 27 modules and written by 2. A change to either table's columns reaches every reader.",
     "Unresolved by the extractor: server/domain/ops builds table names at run time (FROM ${...}), so its table reads are missing; 6 portal /api strings match no declared route. Dead-end claims were suppressed for types only (import type) (1); build tool config, loaded by its tool (1); plugin runtime guard, loaded by the plugin (1).",
-    "server/rules/load has no importer outside test/; only the test suite uses it (7 test imports). It can move under test/ or be marked test-only.",
+    "server/rules/load has no importer outside test/; only the test suite uses it (8 test imports). It can move under test/ or be marked test-only.",
     "ml_pipeline has 0 edges to the rest of the system. The Extra check list runs on the rule list in server/domain/second_look_rules, not on a model built by ml_pipeline.",
     "Two hand-offs leave the platform as files with no sending code: the SNAP-QCS transmittal file (server/export/snapqcs) is never uploaded to FNS, and letter batches go to a mail house as CSV and PDF files."
   ],

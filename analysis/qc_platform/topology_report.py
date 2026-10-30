@@ -405,3 +405,32 @@ def summary(doc, stats, out_dir):
     for o in doc["observations"]:
         print(f"  - {o}")
     print_flows(doc)
+
+
+def build_doc(tree, edges, entries, leaf_ids, dead):
+    """The topology.json document, with observations and flows left empty."""
+    children = [
+        {
+            "id": "dom:" + dom,
+            "name": dom,
+            "kind": "domain",
+            "children": sorted(leaves, key=lambda x: x["id"]),
+        }
+        for dom, leaves in sorted(tree.items())
+    ]
+    return {
+        "system": "qc_platform",
+        "root": {
+            "id": "sys",
+            "name": "qc_platform",
+            "kind": "system",
+            "children": children,
+        },
+        "edges": [
+            {"source": s, "target": t, "kind": k} for s, t, k in sorted(edges)
+        ],
+        "entryPoints": sorted(entries & leaf_ids),
+        "deadEnds": sorted(dead),
+        "observations": [],
+        "flows": [],
+    }
