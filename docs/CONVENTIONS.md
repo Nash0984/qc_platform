@@ -55,7 +55,7 @@ To add top matter to a new file:
 
 ## Scripts
 
-`package.json` is the one list of scripts. A shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/` or `ml_pipeline/` must meet one of three tests. A `package.json` script runs it, a file that one runs imports it, or `HELPERS` in `scripts/check_scripts.ts` names it with the program that imports it.
+`package.json` is the one list of scripts. A shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/`, `ml_pipeline/` or `analysis/` must meet one of three tests. A `package.json` script runs it, a file that one runs imports it, or `HELPERS` in `scripts/check_scripts.ts` names it with the program that imports it.
 
 To add a script:
 

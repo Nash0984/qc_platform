@@ -26,10 +26,14 @@ def fan(doc, kind, end):
 # extraction found nothing to say about it.
 def hub_observation(doc, stats):
     hub = stats["hub_routes"]
+    if not hub:
+        return None
+    services = len(stats["wiring"].get(hub[0], ()))
     return (
         f"{len(hub)} route modules ({', '.join(m.split('/')[-1] for m in hub)})"
         " receive the whole shared hub from server/app.ts, so each gets a"
-        " dispatch edge to all 9 hub services. Those edges are an upper bound."
+        f" dispatch edge to all {services} hub services. Those edges are an"
+        " upper bound."
         " Passing each module only the services it calls would make the"
         " wiring exact."
     )
@@ -106,7 +110,7 @@ def handoff_observation(doc, stats):
     return (
         "Two hand-offs leave the platform as files with no sending code:"
         " the SNAP-QCS transmittal file (server/export/snapqcs) is never"
-        " uploaded to FNS, and letter batches go to a mail house as CSV and"
+        " uploaded to FNA, and letter batches go to a mail house as CSV and"
         " PDF files."
     )
 
@@ -194,11 +198,11 @@ FLOWS = [
         ],
     },
     {
-        "name": "A supervisor checks a finding before it goes to FNS",
+        "name": "A supervisor checks a finding before it goes to FNA",
         "persona": "QC supervisor",
         "description": (
             "A supervisor reviews a finished case, clears it or sends it"
-            " back, then approves the transmittal file for FNS."
+            " back, then approves the transmittal file for FNA."
         ),
         "steps": [
             (
@@ -234,7 +238,7 @@ FLOWS = [
                 ["server/domain/cases", "transmittals"],
             ),
             (
-                "Upload to FNS SNAP-QCS: no code; staff upload the file"
+                "Upload to FNA SNAP-QCS: no code; staff upload the file"
                 " outside the platform",
                 ["server/export/snapqcs"],
             ),
@@ -343,15 +347,16 @@ FLOWS = [
         ],
     },
 ]
-MISSING = []
 
 
 def checked_flows(leaf_ids):
+    """Flows with unknown node ids dropped, and the sorted unknown ids."""
     out = []
+    missing = set()
     for f in FLOWS:
         steps = []
         for label, nodes in f["steps"]:
-            MISSING.extend(n for n in nodes if n not in leaf_ids)
+            missing.update(n for n in nodes if n not in leaf_ids)
             steps.append(
                 {"label": label, "nodes": [n for n in nodes if n in leaf_ids]}
             )
@@ -361,7 +366,7 @@ def checked_flows(leaf_ids):
                 "steps": steps,
             }
         )
-    return out
+    return out, sorted(missing)
 
 
 def kind_counts(items):
@@ -379,14 +384,14 @@ def print_domains(doc):
         print(f"  {d['name']:<34} {len(d['children']):>4} leaves {loc:>7} loc")
 
 
-def print_flows(doc):
+def print_flows(doc, missing):
     print("flows:")
     for f in doc["flows"]:
         print(f"  {f['name']} ({len(f['steps'])} steps)")
         for s in f["steps"]:
             print(f"    - {s['label']}")
-    if MISSING:
-        print(f"flow ids not found: {sorted(set(MISSING))}")
+    if missing:
+        print(f"flow ids not found: {missing}")
 
 
 def summary(doc, stats, out_dir):
@@ -404,7 +409,7 @@ def summary(doc, stats, out_dir):
     print("observations:")
     for o in doc["observations"]:
         print(f"  - {o}")
-    print_flows(doc)
+    print_flows(doc, stats["missing_flow_ids"])
 
 
 def build_doc(tree, edges, entries, leaf_ids, dead):
