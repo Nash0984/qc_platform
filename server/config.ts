@@ -351,8 +351,19 @@ export const AgencyConfigSchema = z.object({
         .min(1024)
         .max(25_000_000)
         .default(10_000_000),
+      /** The most pixels (width times height) a picture may have before it is opened. It is passed to sharp's `limitInputPixels`, which reads only the header,
+       *  so a small file that claims a huge size (a decompression bomb) is refused before it fills memory. An upload over it is refused with words that ask for a
+       *  lower-resolution scan. No FNS rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
+       *  the same page at 300 dots per inch is 2,550 by 3,300, or 8,415,000.
+       *  The floor is 600 by 600 pixels, the smallest picture the checks call readable; the ceiling is sharp's own default (16,383 by 16,383). */
+      maxImagePixels: z
+        .number()
+        .int()
+        .min(360_000)
+        .max(268_402_689)
+        .default(100_000_000),
     })
-    .optional(),
+    .prefault({}),
   /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
   sampling: z
     .object({requireSampleList: z.boolean().default(false)})
