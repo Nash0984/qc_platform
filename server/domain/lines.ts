@@ -2,15 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the worksheet line labels for one sample month from that month's rule values, so a label cannot disagree with the calculation.
+ * @file Builds the worksheet line labels for one sample month from that month's rule values, so a label cannot disagree with the calculation. Also holds `usd`, the one place server text turns whole cents into dollars.
  * @module domain/lines
  * @see settings/sources/fns-380-worksheet.txt (line numbers)
  * @remarks
  * Data handled: none - labels and rule values only.
  * Access: none - pure computation.
  */
-const dollars = (cents: number) =>
-  '$' + (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
+/** Whole cents as screen text: $1,183 with no cents, $1,183.50 with cents. The one place server text turns cents into dollars. */
+export const usd = (cents: number): string =>
+  (cents < 0 ? '-' : '') +
+  '$' +
+  (Math.abs(cents) / 100).toLocaleString('en-US', {
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
 export const lineLabels = (P: {
   earnedDeductionPct: number;
   medStdCents: number;
@@ -23,7 +29,7 @@ export const lineLabels = (P: {
   [11, `Earned income deduction (${P.earnedDeductionPct}%)`],
   [12, 'Income after earned deduction'],
   [13, 'Standard deduction'],
-  [15, `Medical deduction (over ${dollars(P.medStdCents)}, elderly/disabled)`],
+  [15, `Medical deduction (over ${usd(P.medStdCents)}, elderly/disabled)`],
   [17, 'Dependent care deduction'],
   [19, 'Child support paid deduction'],
   [21, 'Homeless shelter deduction'],

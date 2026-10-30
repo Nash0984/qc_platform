@@ -15,6 +15,7 @@ import {crc32, deflateSync} from 'node:zlib';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {DocumentService} from '../server/domain/documents/service.js';
+import {DOC_TYPE_LABEL} from '../server/domain/documents/reference.js';
 import {DocumentScreeningService} from '../server/domain/documents/screening.js';
 import {screenFile} from '../server/domain/documents/screen_file.js';
 
@@ -192,5 +193,18 @@ test('X-5.4: flags are not yet measured until a labelled sample is measured, and
   await assert.rejects(
     () => w.screening.measure(sup, {samples}),
     (e: {status?: number}) => e.status === 403,
+  );
+});
+
+test('a wrong kind is named in words, not by its code', async () => {
+  const r = screenFile(sharp, 'image/png', {
+    ...CTX,
+    docType: 'PAYSTUB',
+    acceptedTypes: ['W2'],
+    requirementTitle: 'wages',
+  });
+  assert.equal(
+    r[0].reason,
+    `This kind of document (${DOC_TYPE_LABEL.PAYSTUB}) is not on the list that proves wages.`,
   );
 });

@@ -46,7 +46,7 @@ Follow these rules:
 | `npm run verify` | `scripts/verify.sh` runs the header check, the script list, the markdown link check, Prettier and ESLint, Ruff, ShellCheck and shfmt, knip, Redocly, `reuse lint`, the secrets scan, the type check, the web build and the tests. |
 | `git commit`     | `.githooks/pre-commit` runs the header check, the script list, the markdown link check, `check:api`, Prettier, ESLint, Ruff, ShellCheck, shfmt, `reuse lint` and the secrets scan. Turn it on once with `npm run hooks`.          |
 
-`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`.
+`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`. CI installs the same tools in `.circleci/config.yml`, which is the one place their versions are pinned.
 
 To add top matter to a new file:
 
@@ -146,5 +146,7 @@ Know these facts about the templates and timing:
 - The template (`qcp_tpl_` plus the schema fingerprint) stays on the server between runs. The next template build drops templates for older schemas and copies that crashed runs left behind.
 - To remove the template, run `DROP DATABASE` on the `qcp_tpl_` database on the test server. The next run rebuilds it.
 - A full run takes about 567 seconds with `TEST_DATABASE_URL` set and about 992 seconds without it (2 CPUs). `npm run verify` allows 720 seconds with the variable and 1240 without (`scripts/verify.sh`).
+- CI splits the tests into 3 parts on separate machines with Node's `--test-shard`: `npm run verify -- tests 1/3` runs part 1. The slowest part took 369 seconds, so a part gets 460 seconds; with the coverage report it took 445 seconds (CircleCI, 2026-10-27), so a part with coverage gets 560 seconds. `npm run verify -- checks` runs every step but the tests.
+- `npm run test:coverage` runs the same tests with Node's built-in coverage (`--experimental-test-coverage`, test files left out). `npm run verify -- tests 2/3 coverage/part-2.lcov` runs one part and writes an lcov report there (Node's lcov reporter; `verify.sh` creates the folder). In CI the 3 parts on the pinned Node hand their reports to the `coverage-upload` job, which sends them to Codacy. That job needs a CircleCI context named `codacy` holding `CODACY_PROJECT_TOKEN`, a Codacy repository token (not an account token), and the line `context: codacy` added to the job in the workflow (CircleCI's docs do not say what a job does when its context does not exist, so the line is added only after the context exists). Save the token only in that context, never as a project variable, and keep "Pass secrets to builds from forked pull requests" off in the CircleCI project. Without the token the job stops without doing anything.
 - `test/pg.contract.test.ts` also runs against this server, in the database named in the URL.
 - `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.

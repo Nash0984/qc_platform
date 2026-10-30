@@ -123,6 +123,25 @@ test('the solver confirms the engine on 60 households, and rejects a wrong allot
   assert.deepEqual(await solve([wrong]), ['sat']);
 });
 
+test('the solver confirms the engine for households of 17, 18 and 25, where line 32 turns into the flat figure', async () => {
+  const ctx = testParams();
+  const sizes = [17, 18, 25];
+  const proofs = sizes.map(hh =>
+    proveResult(ctx.rules, {...household(), hh}, ctx.scope, [
+      ...TARGETS,
+      'snap.l32',
+    ]),
+  );
+  assert.deepEqual(
+    [...new Set(await solve(proofs.map(p => p.smt)))],
+    ['unsat'],
+  );
+  assert.deepEqual(
+    proofs.map(p => p.claimed['snap.l32']),
+    [(1841 + 9 * 225) * 100, 3887 * 100, 3887 * 100],
+  );
+});
+
 test('the rule set hash changes when a rule changes', () => {
   const ctx = testParams();
   const f = household();
