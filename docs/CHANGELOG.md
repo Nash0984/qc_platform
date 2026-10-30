@@ -12,6 +12,46 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 Test coverage reports go to Codacy (PR #71)
+
+- `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
+- `.circleci/config.yml`: the 3 test parts on the pinned Node write an lcov report and hand it on. A new `coverage-upload` job, the only one that receives the `CODACY_PROJECT_TOKEN` secret (from a CircleCI context named `codacy`, once `context: codacy` is added to the job; the line is left out until the context exists because CircleCI's docs do not say what happens otherwise) and the only one that runs none of the branch's package code, sends the 3 reports to Codacy as partial reports and then closes the report. It stops before any download while the token is missing, checks Codacy's `get.sh` against a pinned SHA-256 and pins the reporter to 14.1.3 (the script checks the reporter's own SHA-512); updating either is one deliberate edit in that job. The config compiles with the CircleCI connector (org gh/Nash0984). Two independent reviews of the pull request led to the separate job, the token guard and the `coverage/` folder creation in `verify.sh`.
+
+## 2026-10-27 One list of CI tool versions
+
+- `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
+
+## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
+
+- `.circleci/config.yml` runs `npm run verify` on each push and pull request, with the same jobs as the GitHub Actions workflow it replaces: one `checks` job (`npm run verify -- checks`) and 3 test parts (`npm run verify -- tests <part>/3`) on Node from `.nvmrc` and on Node 26. Postgres 18 runs in a Docker container behind `TEST_DATABASE_URL`. Each job is a Linux virtual machine (Ubuntu 24.04) that installs its own tools at the versions pinned in `dev/ci/Dockerfile`, so the setup needs no registry login and no secret. It uses the `circleci/node` orb 7.2.1, read through the CircleCI connector on 2026-10-25, and compiled clean with the connector's `validate_config`.
+- `.github/workflows/check-every-pull-request.yml` is removed, so GitHub Actions no longer runs and no longer builds or pushes the CI image or uses the repository's app tokens. `dev/ci/Dockerfile` stays as the list of tools and versions. The owner chose, on 2026-10-25, to install the tools in each job instead of keeping a prebuilt image.
+- Not yet run: CircleCI cannot see the repository until it is connected as a project. The first run proves the machine image name, `sudo`, the PDF browser install and the Node 26 install.
+
+## 2026-10-25 CI runs the tests in 3 parts at once
+
+- `.github/workflows/check-every-pull-request.yml` has one checks job on the pinned Node and 6 test jobs: parts 1 to 3 on Node 24 and Node 26. Each test job has its own Postgres 18. A pull request finishes in about 7.5 minutes, down from about 10.5.
+- `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds (560 with the coverage report, which added about 79 seconds on CircleCI: 367 s without, 445 s with); the slowest measured part took 369.
+- Every CI job runs inside one image, `dev/ci/Dockerfile` (`ghcr.io/nash0984/qc-platform-ci`): Chromium from the `playwright-core` version in `package.json`, the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts the letters use, and ruff, ShellCheck, shfmt and reuse at pinned versions. No job calls `apt-get`, so a slow Ubuntu mirror (about 40 KB/s on 2026-10-25, two jobs stopped at the 5-minute install limit) no longer stops a run. The first job builds the image only when `package.json`'s Playwright version or the Dockerfile changes.
+
+## 2026-10-25 sign-in: the role claim can be a path, and a Clerk setup page
+
+- Problem: Clerk's ID token has no `groups` claim and no `groups` scope. It sends custom data as the object claim `public_metadata`. The platform read only top-level claims, so a person signing in through Clerk always got `no_role`.
+- Fix: `claimAt()` in `server/auth/federation.ts` reads a claim by its exact key, or by a path of keys joined by dots, such as `public_metadata.groups`. The role claim (`auth.idpRoleMapping.claim`) and the staff id claim (`auth.idpStaffRefClaim`) use it. A claim whose name contains dots still works as written. No library was added.
+- Test: `test/api.test.ts`, "OIDC: the role claim can be a path inside an object claim". It fails without the change.
+- New page: `docs/CLERK.md` (set up Clerk as an OIDC provider, what differs from Okta, the limits). Clerk's own page says it has no FedRAMP authorization, so the page limits it to development, demos, training and agencies with no provider of their own.
+- Not checked: a live Clerk application. Creating an OAuth application needs the Clerk dashboard.
+- The owner chose "one more OIDC provider" on 2026-10-25 and approved the name `CLERK.md` with that choice.
+- Commits: `d148cda`.
+
+## 2026-10-25 stages: the default stage names use the regulation's words
+
+- Problem: two default stage names were not regulation terms. 7 CFR 275.12(c) calls the interview step "field investigation". 275.12(f) calls the findings step "Reporting of review findings".
+- Fix: `workflow.stages` and `workflow.stageKinds` in `settings/policy/base.json` now read "Field investigation" and "Reporting of review findings". The case page tab and its button read "Field investigation" and "Complete field investigation". The architecture diagram and 3 tests use the new names.
+- Kept: the stage kind ids `field_work` and `file_assembly`, the stage "Determination" (275.12(e)), "Supervisory review" (275.10(c)(3)), and "Transmitted" (275.10(c)(4) says "transmission"). "Cleared" has no regulation term and is undecided.
+- An agency can still set its own stage names in its settings.
+- The owner chose both new names on 2026-10-24, and the JAWN and QC design systems use them.
+- Commits: `6c2fefb`.
+
 ## 2026-10-23 dates: every screen and service counts dates in the agency's time zone
 
 - Problem: the server and the portal took the calendar date from the UTC clock. From 8 pm in New York, "today" read as tomorrow. Deadlines, late checks, report periods, month buckets and the QC sample wall window moved a day or a month early.

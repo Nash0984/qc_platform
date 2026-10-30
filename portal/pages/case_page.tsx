@@ -13,6 +13,12 @@
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
  */
+import {
+  allowedNatures,
+  chosenNature,
+  itemsInWords,
+  itemsToChoose,
+} from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
 import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
 import {useEffect, useState} from 'react';
@@ -164,7 +170,7 @@ type CaseData = {
   narrF: string;
   compReviewed: boolean;
   negDone: boolean;
-  history: {at: string; by: string; text: string}[];
+  history: {at: string; by: string; byName?: string | null; text: string}[];
   returnComment?: string;
 };
 /** One case in full, as /api/cases/:id sends it. */
@@ -679,7 +685,7 @@ export default function CasePage({
   };
   const lbl = [
     'Begin review',
-    'Complete field work',
+    'Complete field investigation',
     'Complete determination',
     `Send to ${inSentence(supervisoryReviewStage())}`,
   ][s.stage];
@@ -938,7 +944,7 @@ export default function CasePage({
         <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
           {[
             ['overview', 'Overview'],
-            ['field', 'Field work'],
+            ['field', 'Field investigation'],
             ['comp', 'Computation'],
             ['findings', 'Findings'],
             ['narr', 'Narrative'],
@@ -1709,41 +1715,49 @@ function FindingDialog({
 }) {
   const R = S.ref!,
     V = C.variance;
-  const [v, setV] = useState({
-    elem: 311,
-    nature: 0,
-    cause: 1,
+  // The reviewer chooses element, nature, cause, discovery, verified and occurrence. None starts chosen, so a wrong code is never saved by leaving a list alone.
+  const [v, setV] = useState<{
+    elem?: number;
+    nature?: number;
+    cause?: number;
+    finding: number;
+    amount: number;
+    discovery?: number;
+    verified?: number;
+    occurrence?: number;
+    note: string;
+  }>({
     finding: V?.item8 ?? 2,
     amount: V?.over ? V.amt : 0,
-    discovery: 4,
-    verified: 4,
-    occurrence: 2,
     note: '',
   });
-  const allowed: string[] = R.ELNAT[v.elem]
-    ? R.ELNAT[v.elem].map(String)
-    : Object.keys(R.NAT);
-  const nat = allowed.includes(String(v.nature)) ? v.nature : +allowed[0];
-  const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <Select
-        value={String(k === 'nature' ? nat : v[k])}
-        onValueChange={x => setV({...v, [k]: +x})}
-      >
-        <SelectTrigger aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="max-h-72">
-          {opts.map(([a, b]) => (
-            <SelectItem key={a} value={a}>
-              {a} {String(b).slice(0, 60)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
+  const allowed = allowedNatures(R.ELNAT, R.NAT, v.elem);
+  const nat = chosenNature(allowed, v.nature);
+  const toChoose = itemsToChoose(v, nat);
+  const complete = toChoose.length === 0;
+  const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => {
+    const chosen = k === 'nature' ? nat : v[k];
+    return (
+      <div className="space-y-2">
+        <Label>{label}</Label>
+        <Select
+          value={chosen === undefined ? '' : String(chosen)}
+          onValueChange={x => setV({...v, [k]: +x})}
+        >
+          <SelectTrigger aria-label={label}>
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent className="max-h-72">
+            {opts.map(([a, b]) => (
+              <SelectItem key={a} value={a}>
+                {a} {String(b).slice(0, 60)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  };
   const obj = (o: Record<string, string>): [string, string][] =>
     Object.entries(o);
   return (
@@ -1793,8 +1807,36 @@ function FindingDialog({
           value={v.note}
           onChange={e => setV({...v, note: e.target.value})}
         />
+        {!complete && (
+          <p className="text-sm text-muted-foreground">
+            Choose an answer for {itemsInWords(toChoose)} before you save.
+          </p>
+        )}
         <div className="flex gap-2">
-          <Button onClick={() => onSave({...v, nature: nat})}>
+          <Button
+            disabled={!complete}
+            onClick={() => {
+              const {elem, cause, discovery, verified, occurrence} = v;
+              if (
+                elem === undefined ||
+                nat === undefined ||
+                cause === undefined ||
+                discovery === undefined ||
+                verified === undefined ||
+                occurrence === undefined
+              )
+                return;
+              onSave({
+                ...v,
+                elem,
+                nature: nat,
+                cause,
+                discovery,
+                verified,
+                occurrence,
+              });
+            }}
+          >
             Save finding
           </Button>
           <Button variant="outline" onClick={onClose}>

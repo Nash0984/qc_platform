@@ -510,27 +510,35 @@ export class AlertService {
     text: string,
   ): Promise<number> {
     let created = 0;
-    for (const role of rule.recipients)
+    const allRecipients = new Set<string>();
+    for (const role of rule.recipients) {
       for (const uid of await this.recipientIds(role, who)) {
-        const r = await this.db.query(
-          "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open') ON CONFLICT DO NOTHING RETURNING id",
-          [
-            randomUUID(),
-            this.cfg.agencyId,
-            rule.id,
-            subject.id,
-            subject.ref,
-            subject.kind,
-            uid,
-            text,
-          ],
-        );
-        if (r.rows.length) {
-          created++;
-          if (rule.channels.includes('email'))
-            await this.emailIndividual(uid, text, rule);
-        }
+        allRecipients.add(uid);
       }
+    }
+
+    if (allRecipients.size === 0) return 0;
+
+    const uids = Array.from(allRecipients);
+    const r = await this.db.query<{recipient_id: string}>(
+      "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) SELECT gen_random_uuid(), $1, $2, $3, $4, $5, u, $6, 'open' FROM unnest($7::text[]) AS u ON CONFLICT DO NOTHING RETURNING recipient_id",
+      [
+        this.cfg.agencyId,
+        rule.id,
+        subject.id,
+        subject.ref,
+        subject.kind,
+        text,
+        uids,
+      ],
+    );
+
+    created += r.rows.length;
+    if (rule.channels.includes('email')) {
+      for (const row of r.rows) {
+        await this.emailIndividual(row.recipient_id, text, rule);
+      }
+    }
     return created;
   }
 

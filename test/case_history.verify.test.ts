@@ -100,10 +100,10 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
     ev.map(x => [x.from, x.to]),
     [
       [null, 'Assigned'],
-      ['Assigned', 'Field work'],
-      ['Field work', 'Determination'],
-      ['Determination', 'File assembly'],
-      ['File assembly', 'Supervisory review'],
+      ['Assigned', 'Field investigation'],
+      ['Field investigation', 'Determination'],
+      ['Determination', 'Reporting of review findings'],
+      ['Reporting of review findings', 'Supervisory review'],
       ['Supervisory review', 'Cleared'],
       ['Cleared', 'Transmitted'],
     ],
@@ -124,7 +124,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   // Why: the system and supervisory review moves carry a reason.
   assert.equal(ev[0].reason, 'Case received from the sample list');
   assert.equal(ev[5].reason, 'A supervisor cleared the case');
-  assert.equal(ev[6].reason, `Federal upload file ${t.id} approved`);
+  assert.equal(ev[6].reason, 'Approved in a Federal upload file');
   // When: every row has a time and the times do not go backwards.
   const times = ev.map(x => new Date(x.at).getTime());
   assert.ok(times.every(n => Number.isFinite(n)));
@@ -200,9 +200,9 @@ test("DE-2.3: the board shows each case's stage, hours in stage and days left to
   const b = await w.svc.board(sup);
   assert.deepEqual(b.stages, [
     'Assigned',
-    'Field work',
+    'Field investigation',
     'Determination',
-    'File assembly',
+    'Reporting of review findings',
     'Supervisory review',
     'Cleared',
     'Transmitted',
@@ -240,7 +240,7 @@ test('DE-2.3: a stage change reaches every signed-in board that may see the case
     assert.equal(seen[k].length, 1, k);
     assert.equal(seen[k][0].caseId, mine.id);
     assert.equal(seen[k][0].stage, 1);
-    assert.equal(seen[k][0].stageName, 'Field work');
+    assert.equal(seen[k][0].stageName, 'Field investigation');
   }
   assert.deepEqual(
     seen.r2,

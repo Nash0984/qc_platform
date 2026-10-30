@@ -52,10 +52,10 @@ Each agency names its stages in its settings. The engine knows seven fixed point
 stateDiagram-v2
     direction LR
     [*] --> Assigned
-    Assigned --> FieldWork: Field work
-    FieldWork --> Determination
-    Determination --> FileAssembly: File assembly
-    FileAssembly --> SupervisoryReview: Supervisory review
+    Assigned --> FieldInvestigation: Field investigation
+    FieldInvestigation --> Determination
+    Determination --> ReportingOfReviewFindings: Reporting of review findings
+    ReportingOfReviewFindings --> SupervisoryReview: Supervisory review
     SupervisoryReview --> Cleared
     Cleared --> Transmitted
     Transmitted --> [*]

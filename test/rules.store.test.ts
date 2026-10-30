@@ -132,3 +132,30 @@ test('jurisdictions are seeded once, read back as a tree, and an added one survi
   );
   assert.equal(tree.get('DE').name, 'Changed in the app');
 });
+
+test('a database seeded before the 18 or more cap picks up the capped line 32 for FY2027 and keeps the old one for earlier months', async () => {
+  const db = await openTestDb();
+  const isNew = (r: {id: string; effective: {from: string}}) =>
+    r.id === 'snap.param.tfp_18_plus' ||
+    (r.id === 'snap.l32' && r.effective.from === '2026-10-01');
+  const all = readRuleFiles();
+  assert.equal(
+    await seedRules(
+      db,
+      all.filter(f => !isNew(f.rule)),
+    ),
+    all.length - 2,
+  );
+  assert.equal(await seedRules(db), 2, 'only the two new records are added');
+  const rules = await loadRuleSet(db);
+  const at = (rulesInForceOn: string) =>
+    rules.resolve('snap.l32', {rulesInForceOn, jurisdiction: 'US'}).rule;
+  assert.equal(at('2026-11-15').effective.from, '2026-10-01');
+  assert.ok(
+    JSON.stringify(at('2026-11-15').expr).includes('snap.param.tfp_18_plus'),
+  );
+  assert.equal(at('2026-05-01').effective.from, '2000-01-01');
+  assert.ok(
+    !JSON.stringify(at('2026-05-01').expr).includes('snap.param.tfp_18_plus'),
+  );
+});
