@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log.
+ * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment.
  * @module letters.verify.test
  * @see X-13.1; X-13.2; X-13.3; X-13.5
  * @remarks
@@ -14,7 +14,14 @@ import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {LetterService} from '../server/domain/letters.js';
-import {closePdfBrowser} from '../server/domain/letters_pdf.js';
+import {
+  browserEnv,
+  closePdfBrowser,
+  printHtmlPdfs,
+} from '../server/domain/letters_pdf.js';
+import {createServer} from 'node:http';
+import {readdirSync, readFileSync} from 'node:fs';
+import {AgencyConfigSchema} from '../server/config.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
@@ -303,4 +310,86 @@ test('X-13.5: a booked interpreter appears on the contact log with language, ser
   const req = (await w.lang.requests(w.r1)).find(r => r.id === out.id)!;
   assert.equal(req.status, 'confirmed');
   assert.equal(req.language, 'es');
+});
+
+test('a letter that names an outside picture, style sheet and font still prints, and the browser asks for none of them', async () => {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    asked.push(req.url ?? '');
+    res.end('');
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  const {port} = server.address() as {port: number};
+  const out = `http://127.0.0.1:${port}`;
+  try {
+    const [pdf] = await printHtmlPdfs([
+      `<!doctype html><html lang="en"><meta charset="utf-8"><title>Letter</title><link rel="stylesheet" href="${out}/a.css"><style>@font-face{font-family:X;src:url(${out}/x.woff2)}body{font-family:X}</style><body><p>Your letter</p><img src="${out}/logo.png" alt=""><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""></body></html>`,
+    ]);
+    assert.equal(Buffer.from(pdf.subarray(0, 5)).toString('latin1'), '%PDF-');
+    assert.deepEqual(asked, []);
+  } finally {
+    server.close();
+  }
+});
+
+/** The environment of each browser process this test process started, read from /proc (Linux). */
+function childEnvs(): string[][] {
+  const parent = new Map<number, number>();
+  for (const d of readdirSync('/proc').filter(n => /^\d+$/.test(n))) {
+    try {
+      const stat = readFileSync(`/proc/${d}/stat`, 'utf8');
+      parent.set(
+        Number(d),
+        Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]),
+      );
+    } catch {
+      // The process ended while the list was read.
+    }
+  }
+  const mine = (pid: number): boolean => {
+    for (let p = parent.get(pid); p && p > 1; p = parent.get(p))
+      if (p === process.pid) return true;
+    return false;
+  };
+  return [...parent.keys()].filter(mine).flatMap(pid => {
+    try {
+      return [
+        readFileSync(`/proc/${pid}/environ`, 'utf8')
+          .split('\0')
+          .map(e => e.split('=')[0]),
+      ];
+    } catch {
+      return [];
+    }
+  });
+}
+
+test('the PDF browser gets only the environment it needs: no data key, token or database address', async () => {
+  const scimToken = AgencyConfigSchema.shape.auth.shape.scim
+    .unwrap()
+    .parse({provider: 'idp'}).tokenEnv;
+  const secrets = [
+    'QCP_DATA_KEY',
+    scimToken,
+    'DATABASE_URL',
+    'SIEM_TOKEN',
+    'NOTIFY_INBOUND_SECRET',
+    'CALL_HASH_KEY',
+  ];
+  const saved = Object.fromEntries(secrets.map(k => [k, process.env[k]]));
+  for (const k of secrets) process.env[k] = 'not-for-the-browser';
+  try {
+    for (const k of secrets) assert.equal(browserEnv()[k], undefined, k);
+    assert.equal(browserEnv().PATH, process.env.PATH);
+    await closePdfBrowser();
+    await printHtmlPdfs(['<!doctype html><title>Letter</title><p>Hello</p>']);
+    const envs = childEnvs();
+    assert.ok(envs.length > 0, 'the browser processes were found');
+    for (const names of envs)
+      for (const k of secrets) assert.ok(!names.includes(k), k);
+  } finally {
+    for (const k of secrets)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+  }
 });
