@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the policy manual: rules and pages link both ways, a new edition lists what it changes and alerts directors, and staff flags reach the approval queue with page and case.
+ * @file Proves the policy manual: loading a book stores its pages and passages with one insert each, rules and pages link both ways, a new edition lists what it changes and alerts directors, and staff flags reach the approval queue with page and case.
  * @module manual.verify.test
  * @see X-19.1; X-19.2; X-19.4
  * @remarks
@@ -14,7 +14,17 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {ManualService} from '../server/domain/manual.js';
 import {AlertService} from '../server/domain/alerts.js';
-import {citedPages} from '../server/manual/pages.js';
+import {
+  citedPages,
+  passagesOf,
+  splitDocument,
+  type SplitProfile,
+} from '../server/manual/pages.js';
+
+const HEADING: SplitProfile = {
+  mode: 'heading',
+  pattern: '^(?<section>\\d+(?:\\.\\d+)*)\\s+(?<title>.+)$',
+};
 
 async function world() {
   const e = await apiEnv();
@@ -31,10 +41,7 @@ async function world() {
   const policy = await P('policy@demo.example');
   const heading = await svc.saveProfile(policy, {
     name: 'Numbered headings',
-    profile: {
-      mode: 'heading',
-      pattern: '^(?<section>\\d+(?:\\.\\d+)*)\\s+(?<title>.+)$',
-    },
+    profile: HEADING,
   });
   return {...e, alerts, svc, policy, heading, P};
 }
@@ -209,5 +216,76 @@ test('X-19.4: a flag on a page with a case reference appears in the approval que
     (await w.svc.book(w.policy, b.id)).pages.find(p => p.section === '622')!
       .openFlags,
     1,
+  );
+});
+
+test('X-19.1: loading a book stores every page and every passage with one insert each, the same rows the splitter makes', async () => {
+  const w = await world();
+  const inserts: string[] = [];
+  const query = w.db.query.bind(w.db);
+  w.db.query = ((sql: string, params?: unknown[]) => {
+    const m = /^INSERT INTO (manual_pages|manual_passages)\b/.exec(sql);
+    if (m) inserts.push(m[1]);
+    return query(sql, params);
+  }) as typeof w.db.query;
+  const b = await load(w, '2027', EDITION_2);
+  w.db.query = query;
+  assert.deepEqual(
+    inserts,
+    ['manual_pages', 'manual_passages'],
+    'one statement per table, not one per page or passage',
+  );
+  const expected = splitDocument(
+    b.id,
+    EDITION_2,
+    HEADING,
+    'Handbook 310 test copy',
+  );
+  assert.equal(expected.length, 3);
+  const pages = await w.db.query<{
+    id: string;
+    agency_id: string;
+    section: string;
+    title: string;
+    ordinal: number;
+    body: string;
+    hash: string;
+  }>(
+    'SELECT id,agency_id,section,title,ordinal,body,hash FROM manual_pages WHERE book_id=$1 ORDER BY ordinal',
+    [b.id],
+  );
+  assert.deepEqual(
+    pages.rows,
+    expected.map((pg, i) => ({
+      id: pg.id,
+      agency_id: w.cfg.agencyId,
+      section: pg.section,
+      title: pg.title,
+      ordinal: i + 1,
+      body: pg.text,
+      hash: pg.hash,
+    })),
+  );
+  const passages = await w.db.query<{
+    id: string;
+    agency_id: string;
+    page_id: string;
+    ordinal: number;
+    body: string;
+  }>(
+    'SELECT s.id,s.agency_id,s.page_id,s.ordinal,s.body FROM manual_passages s JOIN manual_pages p ON p.id=s.page_id WHERE p.book_id=$1 ORDER BY p.ordinal,s.ordinal',
+    [b.id],
+  );
+  assert.deepEqual(
+    passages.rows,
+    expected.flatMap(pg =>
+      passagesOf(pg).map(ps => ({
+        id: ps.id,
+        agency_id: w.cfg.agencyId,
+        page_id: pg.id,
+        ordinal: ps.ordinal,
+        body: ps.text,
+      })),
+    ),
   );
 });
