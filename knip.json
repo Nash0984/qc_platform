@@ -14,17 +14,10 @@
       "project": ["**/*.{ts,tsx}"]
     }
   },
-  "ignoreBinaries": [
-    "oxlint",
-    "ruff",
-    "shellcheck",
-    "shfmt",
-    "reuse",
-    "openssl"
-  ],
+  "ignoreBinaries": ["ruff", "shellcheck", "shfmt", "reuse", "openssl"],
   "ignoreIssues": {
     "portal/components/ui/**": ["exports"]
   },
   "ignoreExportsUsedInFile": true,
-  "ignoreDependencies": ["pdfjs-dist", "oxlint", "@fontsource/dm-mono"]
+  "ignoreDependencies": ["@fontsource/dm-mono"]
 }
