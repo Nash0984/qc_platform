@@ -16,9 +16,9 @@ Defects found outside the file being changed. Each entry names the file and line
 - SEC-003 `tailwindcss` pulls `braces` (portal build only).
 - SEC-006 `server/routes/gate.ts`: no global rate limit. 4 of 387 routes are limited. Needs a new setting name in `server/config.ts`.
 - SEC-007 `server/domain/notify/providers.ts:56-66`: webhook signature has no replay window.
-- SEC-009 `server/routes/gate.ts:38`: CSP `style-src 'unsafe-inline'`.
+- SEC-009 `server/routes/gate.ts` (`STYLE_SRC`): CSP `style-src 'unsafe-inline'` stays. A Playwright load of the built app (2026-10-30) found 2 violations on each page without it: sonner 2 (`portal/components/ui/sonner.tsx`) adds a `<style>` element at load, and react-remove-scroll (under `portal/components/ui/dialog.tsx`, `sheet.tsx`) adds one when a dialog opens. Drop it once both take a nonce or a style sheet.
 - SEC-010 `server/auth/service.ts` near line 922: API keys have no expiry.
-- SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy. `gate.ts:148` holds dead code.
+- SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy.
 - SBOMs lack supplier and hashes (CISA 2026 Minimum Elements).
 - `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reports `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5). `package.json` line 74 allows zod 4.6.6; the lock still holds the older one. Found 2026-10-30.
 
@@ -40,7 +40,6 @@ Defects found outside the file being changed. Each entry names the file and line
 - The portal's jurisdiction pickers (`portal/pages/eligibility_system.tsx`, `portal/components/app/iee_schedules.tsx`) read `reference_data/jurisdictions.json` at build time, so a jurisdiction added in the app (the `jurisdictions` table) does not show there. A read route over `server/rules/store.ts:193` would serve both; its path needs a name.
 - `portal/pages/rules/try_it.tsx:100` takes the jurisdiction as a 2-letter free-text box, so NYC cannot be entered; `portal/pages/rules/rule_display.ts:162` shows "State NYC" for the city; `portal/pages/rules/rules_list.tsx:202` filters only federal, state and office layers. All three read the rule `layer` values; make them pick from the jurisdiction list.
 - Found while rewriting the docs (2026-10-23):
-  - `server/routes/gate.ts:154`: the `/scim/v2/` check is dead because line 150 returns first.
   - `server/domain/account_watch.ts` (`transferred` notice): the text says "State's sign-in system". Only SCIM writes `user.update` today (checked 2026-10-30), so the text is right for now; the word "State" waits on the copy-standard question.
   - `server/config.ts:160`: typo "A agency".
   - "State" used as the general idea in copy: `gate.ts:10,198`, `routes/scim.ts:115`, `provisioning.ts:99,214,335`, `scim.ts:580,1019`, `federation.ts:299`, `service.ts:124,246,336`.

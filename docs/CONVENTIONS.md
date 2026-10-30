@@ -127,6 +127,10 @@ A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X
 2. Give a library that takes its own fetch the same wrapper: openid-client `customFetch`, jose `customFetch`.
 3. Check a host that the deployment file names (an identity provider issuer, a hosted AI provider) at start-up in `validateInvariants`. Check a host that comes from the environment (`SMTP_URL`, `SMS_GATEWAY_URL`, `SIEM_URL`) when its client starts.
 
+## Security headers
+
+`@fastify/helmet`, registered in `server/routes/gate.ts`, sets the security headers on every reply. Change them there, in its options. Do not set a security header by hand in a route. `test/routes.guard.test.ts` checks each header.
+
 ## Copy standard
 
 Everything a person reads follows the [Copy standard](COPY_STANDARD.md). Review new and changed text against it in the same change.
