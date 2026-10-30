@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 second look: the learner keeps a rule only after a false-discovery check
+
+- Problem: the second-look learner kept a rule when its error rate on later cases was at least 1.3 times the group's rate. That cutoff did not account for how many rules a run tried, so some kept rules could be chance.
+- Fix: `learnRules()` in `server/domain/second_look_train.ts` tests every rule a run tries on the earlier cases. Each rule needs at least 30 earlier cases and gets an exact one-sided binomial p value against the group's base rate. One Benjamini-Hochberg pass at 10 percent admits rules across the whole run. An admitted rule is kept only if the 99 percent Wilson lower bound on the later cases is at least the later cases' base rate. Kept rules are ranked by their lower bound on the earlier cases. Later cases confirm a rule and never choose between rules.
+- The binomial tail and the Benjamini-Hochberg step are short custom code, because the repo has no statistics package. `docs/SECOND_LOOK_DESIGN.md` describes the new check.
+- Test: `test/second_look_train.test.ts` has 3 new cases (a planted pattern passes the check and kept rules are in lower-bound order, the binomial tail matches hand-worked values, Benjamini-Hochberg admits the right prefix). All 338 second-look tests pass.
+- Commits: `9ba9646`.
+
 ## 2026-10-27 Test coverage reports go to Codacy (PR #71)
 
 - `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
