@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test: thresholds read from the qc.cap.* records, met at and above, unavailable for missing figures, active and negative samples apart, items 3 and 5 left to a person, and a jurisdiction override.
+ * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
@@ -16,11 +16,25 @@ import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {
   CorrectiveActionService,
   correctiveActionTriggers,
+  TRIGGER_FACTS,
+  type TriggerInput,
   type TriggerResult,
 } from '../server/domain/corrective_actions.js';
-import {QcRules} from '../server/domain/qc_rules.js';
+import {
+  CORRECTIVE_ACTION_TEST_RULE,
+  PERCENT_MAX,
+  QcRules,
+} from '../server/domain/qc_rules.js';
+import {rulesInForceOnForSampleMonth} from '../server/domain/calc.js';
+import {DomainError} from '../server/domain/errors.js';
+import {evaluate} from '../server/rules/evaluate.js';
+import {
+  currentJurisdictions,
+  JurisdictionTree,
+} from '../server/rules/jurisdictions.js';
 import {seedRuleSet} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
+import type {Expr, RuleRecord} from '../server/rules/types.js';
 import {AlertService} from '../server/domain/alerts.js';
 
 async function world() {
@@ -257,134 +271,322 @@ test('X-18.4: a plan stays open until its owner has passed the module, then clos
   });
 });
 
-// ---- 7 CFR 275.16(b) corrective action triggers. Thresholds are read from the qc.cap.* rule records, never typed here. ----
+// ---- 7 CFR 275.16(b) corrective action triggers. Items, thresholds, titles and citations are read from the rule records, never typed here. ----
 const MONTH = '2026-10';
+const AT = rulesInForceOnForSampleMonth(MONTH);
 const RULES = seedRuleSet();
 const QC = new QcRules(RULES);
-const IDS = {
-  pay: 'qc.cap.payment_error_trigger_pct',
-  neg: 'qc.cap.negative_error_trigger_pct',
-  nc: 'qc.cap.not_complete_trigger_pct',
-};
-const recordValue = (id: string, rules = RULES, jurisdiction?: string) =>
-  rules.resolve(id, {rulesInForceOn: `${MONTH}-01`, jurisdiction}).rule
-    .value as number;
-const T = {
-  pay: recordValue(IDS.pay),
-  neg: recordValue(IDS.neg),
-  nc: recordValue(IDS.nc),
-};
-/** A sample of 1,000 cases holding the given whole-number share coded "not complete", plus `extra` cases. */
-const SAMPLED = 1000;
+const CAP = CORRECTIVE_ACTION_TEST_RULE;
+const recordOf = (id: string, rules = RULES, jurisdiction?: string) =>
+  rules.resolve(id, {rulesInForceOn: AT, jurisdiction}).rule;
+const FED = recordOf(CAP);
+/** The federal jurisdiction, read from the federal record. */
+const US = FED.jurisdiction;
+type Part = {fact: string; ref?: string};
+/** The test record's items, in record order: a fact, and the threshold record it is compared with if any. */
+const PARTS: Part[] = (FED.expr as {args: Expr[]}).args.map(a =>
+  typeof a === 'object' && 'fact' in a
+    ? {fact: a.fact}
+    : {
+        fact: ((a as {args: Expr[]}).args[0] as {fact: string}).fact,
+        ref: ((a as {args: Expr[]}).args[1] as {ref: string}).ref,
+      },
+);
+const refOf = (fact: string) => PARTS.find(p => p.fact === fact)!.ref!;
+const thOf = (fact: string, rules = RULES, j?: string) =>
+  recordOf(refOf(fact), rules, j).value as number;
+const F = TRIGGER_FACTS;
+const SAMPLED = 100_000;
+/** A sample of 100,000 cases whose "not complete" share is `pct`, plus `extra` cases. */
 const sample = (pct: number, extra = 0) => ({
   sampled: SAMPLED,
-  notComplete: (pct * SAMPLED) / 100 + extra,
+  notComplete: Math.round((pct * SAMPLED) / PERCENT_MAX) + extra,
 });
-const run = (input: Parameters<typeof correctiveActionTriggers>[2]) =>
-  correctiveActionTriggers(QC, MONTH, input);
+/** One case of the sample, as a percent. */
+const ONE_CASE = PERCENT_MAX / SAMPLED;
+const run = (input: TriggerInput, qc = QC) =>
+  correctiveActionTriggers(qc, MONTH, input);
 const byItem = (r: TriggerResult[]) =>
-  Object.fromEntries(r.map(x => [x.item, x])) as Record<
-    TriggerResult['item'],
-    TriggerResult
-  >;
-const STEP = 0.01;
+  Object.fromEntries(r.map(x => [x.item, x])) as Record<string, TriggerResult>;
+const isDomain = (code: string) => (e: unknown) =>
+  e instanceof DomainError && e.code === code;
+/** A rule set with the delivered rules, the given changes, and two test jurisdictions: a county under MD, and a region under both MD and VA. */
+const TREE = new JurisdictionTree([
+  ...currentJurisdictions().all(),
+  {id: 'T-COUNTY', name: 'Test county', type: 'county', parents: ['MD']},
+  {id: 'T-REGION', name: 'Test region', type: 'region', parents: ['MD', 'VA']},
+]);
+const withRules = (change: (r: RuleRecord[]) => RuleRecord[]) =>
+  new RuleSet(change(RULES.all()), TREE);
 
-test('275.16(b)(1),(2): each rate meets its trigger at the threshold and above, and not below', () => {
-  for (const [key, item, th] of [
-    ['paymentErrorRatePct', '1', T.pay],
-    ['negativeErrorRatePct', '2', T.neg],
-  ] as const) {
-    const at = (v: number) => byItem(run({[key]: v}))[item];
-    assert.equal(at(th).status, 'met', `${item} at`);
-    assert.equal(at(th + STEP).status, 'met', `${item} above`);
-    assert.equal(at(th - STEP).status, 'not_met', `${item} below`);
-    const r = at(th);
-    assert.equal(r.threshold, th);
-    assert.equal(r.value, th);
-    assert.equal(r.ruleId, item === '1' ? IDS.pay : IDS.neg);
-    assert.match(r.citation, new RegExp(`275\\.16\\(b\\)\\(${item}\\)`));
-    assert.equal(r.jurisdiction, 'US');
+test('275.16(b): the items and their order come from the test record', () => {
+  assert.deepEqual(
+    run({}).map(r => r.item),
+    PARTS.map(p => p.fact),
+  );
+  for (const f of Object.values(F))
+    assert.ok(refOf(f), `${f} has a threshold record`);
+});
+
+test('275.16(b)(1): the payment error rate is met at the threshold and above, and not met below', () => {
+  const th = thOf(F.paymentErrorRatePct);
+  const at = (v: number) =>
+    byItem(run({paymentErrorRatePct: v}))[F.paymentErrorRatePct];
+  assert.equal(at(th).status, 'met');
+  assert.equal(at(th + ONE_CASE).status, 'met');
+  assert.equal(
+    at(th - ONE_CASE).status,
+    'not_met',
+    `${th - ONE_CASE} stays not met`,
+  );
+  const r = at(th);
+  assert.ok(r.status === 'met');
+  const rec = recordOf(refOf(F.paymentErrorRatePct));
+  assert.equal(r.value, th);
+  assert.equal(r.threshold, th);
+  assert.equal(r.ruleId, rec.id);
+  assert.equal(r.citation, rec.source.citation);
+  assert.equal(r.label, rec.title);
+  assert.equal(r.jurisdiction, US);
+});
+
+test('275.16(b)(2): a negative case error rate under the threshold needs a person, never "not met"', () => {
+  const th = thOf(F.negativeErrorRatePct);
+  const at = (v: number) =>
+    byItem(run({negativeErrorRatePct: v}))[F.negativeErrorRatePct];
+  assert.equal(at(th).status, 'met');
+  for (const v of [th - ONE_CASE, 0]) {
+    const r = at(v);
+    assert.equal(r.status, 'needs_person', String(v));
+    assert.equal(r.ruleId, refOf(F.negativeErrorRatePct));
+    assert.equal(r.citation, recordOf(r.ruleId).source.citation);
   }
 });
 
-test('275.16(b)(4): the not-complete share meets its trigger at the threshold and above, and not below', () => {
+test('275.16(b)(4): each "not complete" share is met at the threshold and above, not met below, and the samples are tested apart', () => {
+  const th = thOf(F.active);
   for (const [extra, want] of [
     [0, 'met'],
     [1, 'met'],
     [-1, 'not_met'],
   ] as const) {
     const r = byItem(
-      run({active: sample(T.nc, extra), negative: sample(T.nc, extra)}),
+      run({active: sample(th, extra), negative: sample(th, extra)}),
     );
-    assert.equal(r['4_active'].status, want, `active ${extra}`);
-    assert.equal(r['4_negative'].status, want, `negative ${extra}`);
+    assert.equal(r[F.active].status, want, `active ${extra}`);
+    assert.equal(r[F.negative].status, want, `negative ${extra}`);
   }
-  const r = byItem(run({active: sample(T.nc)}))['4_active'];
-  assert.equal(r.value, T.nc);
-  assert.equal(r.threshold, T.nc);
-  assert.equal(r.ruleId, IDS.nc);
+  const split = byItem(run({active: sample(th), negative: sample(th, -1)}));
+  assert.equal(split[F.active].status, 'met');
+  assert.equal(split[F.negative].status, 'not_met');
+  const r = split[F.active];
+  assert.ok(r.status === 'met');
+  assert.equal(r.value, th);
+  assert.equal(r.ruleId, refOf(F.active));
 });
 
-test('275.16(b)(4): the active and negative samples are tested separately', () => {
-  const r = byItem(run({active: sample(T.nc), negative: sample(T.nc, -1)}));
-  assert.equal(r['4_active'].status, 'met');
-  assert.equal(r['4_negative'].status, 'not_met');
-  const flip = byItem(run({active: sample(T.nc, -1), negative: sample(T.nc)}));
-  assert.equal(flip['4_active'].status, 'not_met');
-  assert.equal(flip['4_negative'].status, 'met');
-});
-
-test('275.16(b): a missing figure or a zero-case sample gives unavailable, never not met', () => {
+test('275.16(b): missing or bad figures give "unavailable" with a reason, never "not met"', () => {
   for (const r of run({}).filter(x => x.status !== 'needs_person'))
     assert.equal(r.status, 'unavailable', r.item);
-  const r = byItem(
-    run({
-      paymentErrorRatePct: null,
-      negativeErrorRatePct: Number.NaN,
-      active: {sampled: 0, notComplete: 0},
-      negative: null,
-    }),
-  );
-  for (const item of ['1', '2', '4_active', '4_negative'] as const) {
-    assert.equal(r[item].status, 'unavailable', item);
-    assert.equal(r[item].value, null, item);
+  const bad: [keyof TriggerInput, TriggerInput][] = [
+    ['paymentErrorRatePct', {paymentErrorRatePct: -1}],
+    ['paymentErrorRatePct', {paymentErrorRatePct: Number.POSITIVE_INFINITY}],
+    ['paymentErrorRatePct', {paymentErrorRatePct: Number.NaN}],
+    ['paymentErrorRatePct', {paymentErrorRatePct: PERCENT_MAX * 1.5}],
+    ['negativeErrorRatePct', {negativeErrorRatePct: null}],
+    ['active', {active: {sampled: 10, notComplete: 11}}],
+    ['active', {active: {sampled: 10, notComplete: -1}}],
+    ['active', {active: {sampled: 10, notComplete: 1.5}}],
+    ['active', {active: {sampled: 0, notComplete: 0}}],
+    ['negative', {negative: {sampled: -10, notComplete: 0}}],
+  ];
+  for (const [key, input] of bad) {
+    const r = byItem(run(input))[F[key]];
+    assert.equal(r.status, 'unavailable', JSON.stringify(input));
+    assert.ok(r.status === 'unavailable' && r.reason.length > 0);
+    assert.equal(r.ruleId, refOf(F[key]));
   }
 });
 
-test('275.16(b)(3),(5): outside reviews and agency practices always need a person to check', () => {
-  for (const input of [
-    {},
-    {
-      paymentErrorRatePct: T.pay,
-      negativeErrorRatePct: T.neg,
-      active: sample(T.nc),
-      negative: sample(T.nc),
-    },
-  ]) {
+test('275.16(b)(3),(5): a fact with no threshold always needs a person, cited to the test record', () => {
+  const people = PARTS.filter(p => !p.ref);
+  assert.ok(people.length > 0);
+  const all = {
+    paymentErrorRatePct: thOf(F.paymentErrorRatePct),
+    negativeErrorRatePct: thOf(F.negativeErrorRatePct),
+    active: sample(thOf(F.active)),
+    negative: sample(thOf(F.negative)),
+  };
+  for (const input of [{}, all]) {
     const r = byItem(run(input));
-    for (const item of ['3', '5'] as const) {
-      assert.equal(r[item].status, 'needs_person', item);
-      assert.equal(r[item].ruleId, null);
-      assert.equal(r[item].threshold, null);
+    for (const p of people) {
+      const x = r[p.fact];
+      assert.equal(x.status, 'needs_person', p.fact);
+      assert.equal(x.ruleId, CAP);
+      assert.equal(x.citation, FED.source.citation);
+      assert.equal(x.jurisdiction, US);
     }
   }
 });
 
-test('275.16(b): a jurisdiction record overrides the federal threshold and the result names it', () => {
-  const fed = RULES.resolve(IDS.pay, {rulesInForceOn: `${MONTH}-01`}).rule;
-  const rules = new RuleSet(RULES.all());
-  rules.add({...fed, jurisdiction: 'MD', value: T.pay - 1});
-  const md = new QcRules(rules, 'MD');
-  const th = recordValue(IDS.pay, rules, 'MD');
-  assert.notEqual(th, T.pay);
-  const r = byItem(
-    correctiveActionTriggers(md, MONTH, {paymentErrorRatePct: th}),
-  );
-  assert.equal(r['1'].status, 'met');
-  assert.equal(r['1'].threshold, th);
-  assert.equal(r['1'].jurisdiction, 'MD');
-  assert.equal(
-    byItem(correctiveActionTriggers(md, MONTH, {}))['2'].jurisdiction,
-    'US',
-  );
+test('275.16(b): the code agrees with the test record for the same figures', () => {
+  const facts = (input: TriggerInput): Record<string, number | boolean> => ({
+    ...Object.fromEntries(PARTS.filter(p => !p.ref).map(p => [p.fact, false])),
+    [F.paymentErrorRatePct]: input.paymentErrorRatePct!,
+    [F.negativeErrorRatePct]: input.negativeErrorRatePct!,
+    [F.active]:
+      (input.active!.notComplete * PERCENT_MAX) / input.active!.sampled,
+    [F.negative]:
+      (input.negative!.notComplete * PERCENT_MAX) / input.negative!.sampled,
+  });
+  for (const d of [-ONE_CASE, 0, ONE_CASE]) {
+    for (const which of Object.values(F)) {
+      const v = (f: string) => thOf(f) + (f === which ? d : -1);
+      const input: TriggerInput = {
+        paymentErrorRatePct: v(F.paymentErrorRatePct),
+        negativeErrorRatePct: v(F.negativeErrorRatePct),
+        active: sample(v(F.active)),
+        negative: sample(v(F.negative)),
+      };
+      const record = evaluate(RULES, facts(input), {rulesInForceOn: AT}, [CAP])
+        .values[CAP];
+      assert.equal(
+        run(input).some(r => r.status === 'met'),
+        record,
+        `${which} ${d}`,
+      );
+    }
+  }
 });
+
+test('275.16(b): a change to the test record changes the result', () => {
+  const rules = withRules(all =>
+    all.map(r =>
+      r.id === CAP
+        ? {
+            ...r,
+            expr: {
+              op: 'or',
+              args: (r.expr as {args: Expr[]}).args.filter(
+                a =>
+                  !(
+                    typeof a === 'object' &&
+                    'op' in a &&
+                    JSON.stringify(a).includes(F.paymentErrorRatePct)
+                  ),
+              ),
+            } as Expr,
+          }
+        : r,
+    ),
+  );
+  const items = run({}, new QcRules(rules)).map(r => r.item);
+  assert.ok(!items.includes(F.paymentErrorRatePct));
+  assert.equal(items.length, PARTS.length - 1);
+});
+
+test('275.16(b): a missing or expired record gives no_parameters', () => {
+  for (const id of [CAP, refOf(F.paymentErrorRatePct)]) {
+    const gone = new QcRules(withRules(all => all.filter(r => r.id !== id)));
+    assert.throws(
+      () => run({}, gone),
+      isDomain('no_parameters'),
+      `${id} missing`,
+    );
+    const expired = new QcRules(
+      withRules(all =>
+        all.map(r =>
+          r.id === id
+            ? {...r, effective: {...r.effective, to: before1(AT)}}
+            : r,
+        ),
+      ),
+    );
+    assert.throws(
+      () => run({}, expired),
+      isDomain('no_parameters'),
+      `${id} expired`,
+    );
+  }
+});
+
+test('275.16(b): of two federal versions in force, the later start date wins; one not yet in force is not used', () => {
+  const ref = refOf(F.paymentErrorRatePct);
+  const fed = recordOf(ref);
+  const th = fed.value as number;
+  const rules = withRules(all => [
+    ...all,
+    {
+      ...fed,
+      value: th + 2,
+      effective: {from: '2000-01-01', to: before1(fed.effective.from)},
+    },
+    {...fed, value: th - 1, effective: {from: AT}},
+    {
+      ...fed,
+      value: th + 1,
+      effective: {from: `${Number(AT.slice(0, 4)) + 1}${AT.slice(4)}`},
+    },
+  ]);
+  const r = byItem(run({paymentErrorRatePct: th - 1}, new QcRules(rules)))[
+    F.paymentErrorRatePct
+  ];
+  assert.equal(r.status, 'met');
+  assert.ok(r.status === 'met' && r.threshold === th - 1);
+});
+
+test('275.16(b): a record nearer the jurisdiction wins; two equally near are refused; an unknown jurisdiction is refused', () => {
+  const ref = refOf(F.paymentErrorRatePct);
+  const fed = recordOf(ref);
+  const th = fed.value as number;
+  const rules = withRules(all => [
+    ...all,
+    {...fed, jurisdiction: 'MD', value: th - 1},
+    {...fed, jurisdiction: 'VA', value: th - 1},
+    {...fed, jurisdiction: 'T-COUNTY', value: th - 2},
+  ]);
+  const at = (j: string) =>
+    byItem(run({paymentErrorRatePct: th - 2}, new QcRules(rules, j)))[
+      F.paymentErrorRatePct
+    ];
+  const county = at('T-COUNTY');
+  assert.ok(county.status === 'met' && county.threshold === th - 2);
+  assert.equal(county.jurisdiction, 'T-COUNTY');
+  const md = at('MD');
+  assert.ok(md.status === 'not_met' && md.threshold === th - 1);
+  assert.equal(md.jurisdiction, 'MD');
+  assert.equal(
+    byItem(run({}, new QcRules(rules, 'MD')))[F.negativeErrorRatePct]
+      .jurisdiction,
+    US,
+  );
+  assert.throws(() => at('T-REGION'), isDomain('no_parameters'));
+  assert.throws(() => at('NOWHERE'), isDomain('invalid'));
+});
+
+test('275.16(b): a threshold record that is not a percent above 0 and at most 100 is refused', () => {
+  const ref = refOf(F.paymentErrorRatePct);
+  for (const change of [
+    {value: 0},
+    {value: -1},
+    {value: PERCENT_MAX * 1.5},
+    {value: 'six'},
+    {unit: 'count' as const},
+  ]) {
+    const qc = new QcRules(
+      withRules(all => all.map(r => (r.id === ref ? {...r, ...change} : r))),
+    );
+    assert.throws(
+      () => run({}, qc),
+      isDomain('bad_value'),
+      JSON.stringify(change),
+    );
+  }
+});
+
+/** The day before an ISO date. */
+function before1(d: string): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() - 1);
+  return t.toISOString().slice(0, 10);
+}
