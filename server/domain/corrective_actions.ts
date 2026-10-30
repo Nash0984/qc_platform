@@ -46,6 +46,11 @@ export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
   closed: [],
   withdrawn: [],
 };
+/** The moves a plan in `status` may make. Reads own properties only, so a stored status outside PLAN_STATUSES gives no moves, never an Object.prototype value. */
+const movesFrom = (status: string): PlanStatus[] =>
+  Object.hasOwn(PLAN_MOVES, status)
+    ? (Object.getOwnPropertyDescriptor(PLAN_MOVES, status)?.value ?? [])
+    : [];
 const NOTE_REQUIRED: PlanStatus[] = ['draft', 'withdrawn'];
 export const DUE_SOON_DAYS = 7;
 /** X-2.7: what a view shows for a plan that names no owner. A plan cannot be submitted without one, but older drafts and plans made by alert rules may have none. */
@@ -136,22 +141,19 @@ const shareOf = (s: SampleCount | null | undefined): Checked => {
     ? {ok: false, reason: 'The counts do not give a percent. Check them.'}
     : {ok: true, value: p};
 };
-const CHECKS: Record<keyof TriggerInput, (i: TriggerInput) => Checked> = {
-  paymentErrorRatePct: i => rateOf(i.paymentErrorRatePct),
-  negativeErrorRatePct: i => rateOf(i.negativeErrorRatePct),
-  active: i => shareOf(i.active),
-  negative: i => shareOf(i.negative),
-};
+/** The input check for each record fact, keyed by fact id. A Map, so an unknown fact id finds nothing and never reaches a prototype value. */
+const CHECKS = new Map<string, (i: TriggerInput) => Checked>([
+  [TRIGGER_FACTS.paymentErrorRatePct, i => rateOf(i.paymentErrorRatePct)],
+  [TRIGGER_FACTS.negativeErrorRatePct, i => rateOf(i.negativeErrorRatePct)],
+  [TRIGGER_FACTS.active, i => shareOf(i.active)],
+  [TRIGGER_FACTS.negative, i => shareOf(i.negative)],
+]);
 const NO_INPUT: Checked = {
   ok: false,
   reason: 'This item has no input field yet. Ask for one to be added.',
 };
-const checkFor = (factId: string, input: TriggerInput): Checked => {
-  const key = (Object.keys(TRIGGER_FACTS) as (keyof TriggerInput)[]).find(
-    k => TRIGGER_FACTS[k] === factId,
-  );
-  return key ? CHECKS[key](input) : NO_INPUT;
-};
+const checkFor = (factId: string, input: TriggerInput): Checked =>
+  CHECKS.get(factId)?.(input) ?? NO_INPUT;
 
 /**
  * Tests the year's QC figures against the 7 CFR 275.16(b) corrective action triggers.
@@ -341,9 +343,7 @@ export class CorrectiveActionService {
       closedAt: r.closed_at,
       createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
-      moves: this.policy.has(p, 'ca:write')
-        ? PLAN_MOVES[r.status as PlanStatus]
-        : [],
+      moves: this.policy.has(p, 'ca:write') ? movesFrom(r.status) : [],
     }));
   }
 
@@ -462,7 +462,7 @@ export class CorrectiveActionService {
     if (!a)
       throw new DomainError('not_found', 'Corrective action not found', 404);
     const from = a.status as PlanStatus;
-    if (!PLAN_MOVES[from].includes(to))
+    if (!movesFrom(from).includes(to))
       throw new DomainError(
         'wrong_state',
         `A plan that is ${from.replace('_', ' ')} cannot move to ${to.replace('_', ' ')}.`,

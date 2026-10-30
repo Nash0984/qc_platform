@@ -110,10 +110,12 @@ def literals(text):
 
 
 def loc_of(text):
+    """Count the non-blank lines in text."""
     return sum(1 for line in text.splitlines() if line.strip())
 
 
 def domain_of(rel):
+    """Return the domain name of the first DOMAINS prefix rel starts with, or None."""
     for prefix, name in DOMAINS:
         if rel.startswith(prefix):
             return name
@@ -121,6 +123,7 @@ def domain_of(rel):
 
 
 def walk(root, top, exts):
+    """List the files under root/top with one of exts, skipping SKIP_DIRS."""
     base = root / top
     if base.is_file():
         return [base] if base.suffix in exts else []
@@ -155,6 +158,7 @@ def resolve(spec, src_rel, known):
 
 
 def route_regex(path):
+    """Split a route path into segments, with None for :param and * segments."""
     segs = path.strip("/").split("/")
     return [None if s.startswith(":") or s == "*" else s for s in segs]
 
@@ -173,6 +177,7 @@ def call_segments(call):
 
 
 def pattern_fits(segs, pattern, prefix_only):
+    """Return True when call segments match a route pattern, or its prefix."""
     if len(pattern) < len(segs):
         return False
     if not prefix_only and len(pattern) != len(segs):
@@ -208,6 +213,7 @@ def balanced_args(text, start):
 
 
 def parse_tables(schema_text):
+    """Map each CREATE TABLE or VIEW name in schema.sql to its line count."""
     tables = {}
     pat = re.compile(
         r"^CREATE\s+(?:UNLOGGED\s+)?(TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?"
@@ -227,6 +233,7 @@ def parse_tables(schema_text):
 
 
 def load_sources(root):
+    """List the TypeScript files and the Python and shell files to map."""
     files = []
     for top in ("server", "portal", "scripts", "tools"):
         files += walk(root, top, TS_EXT)
@@ -238,6 +245,7 @@ def load_sources(root):
 
 
 def module_leaf(mid, language, text, rel):
+    """Build the topology leaf for one module."""
     return {
         "id": mid,
         "name": mid.split("/")[-1],
@@ -282,6 +290,7 @@ def is_type_only(m):
 
 
 def add_runtime_names(names, target, local_names):
+    """Map each local name an import brings in to its target module."""
     for n in re.findall(r"\b(\w+)(?:\s+as\s+(\w+))?", names):
         local = n[1] or n[0]
         if local not in ("type", "as"):
@@ -289,6 +298,7 @@ def add_runtime_names(names, target, local_names):
 
 
 def ts_imports(mid, text, src, known, graph):
+    """Add call edges and type-only importers for one TypeScript module."""
     edges, type_only_in, runtime_imports = graph
     for m in IMPORT_RE.finditer(text):
         target = resolve(m.group(3), src, known)
@@ -306,6 +316,7 @@ def ts_imports(mid, text, src, known, graph):
 
 
 def py_imports(root, py_files, known, edges):
+    """Add call edges for Python imports of modules in the same folder."""
     for p in py_files:
         if p.suffix != ".py":
             continue
@@ -384,6 +395,7 @@ def add_portal_routes(code, runtime_imports, routes, edges):
 
 
 def sql_edges(mid, lit, tables, edges):
+    """Add write and read edges for the tables one SQL literal names."""
     writes = {t for t in WRITE_RE.findall(lit) if t in tables}
     cleaned = re.sub(r"\bDELETE\s+FROM\s+\w+", "", lit)
     reads = {t for t in READ_RE.findall(cleaned) if t in tables}
@@ -428,29 +440,42 @@ def load_data_dirs(root):
     return data_dirs
 
 
+def json_import_reads(mid, text, data_dirs):
+    """Data folders a module reads by a relative JSON import."""
+    # A JSON import such as '../../reference_data/jurisdictions.json'.
+    src_dir = Path(mid).parent
+    for m in IMPORT_RE.finditer(text):
+        spec = m.group(3)
+        if spec.startswith(".") and spec.endswith(".json"):
+            key = os.path.normpath(src_dir / spec).removesuffix(".json")
+            if key in data_dirs:
+                yield key
+
+
+def path_string_reads(text, data_dirs):
+    """Data folders a module names in a path string."""
+    for lit in literals(text):
+        if re.search(r"\s", lit):
+            continue  # a sentence (a message), not a path
+        for m in re.finditer(r"(settings|reference_data)/([\w.-]+)", lit):
+            key = f"{m.group(1)}/{m.group(2)}".removesuffix(".json")
+            if key in data_dirs:
+                yield key
+
+
 def add_data_reads(code, data_dirs, edges):
     """Settings and reference data folders read by path or JSON import."""
     for mid, text in code.items():
-        # A JSON import such as '../../reference_data/jurisdictions.json'.
-        src_dir = Path(mid).parent
-        for m in IMPORT_RE.finditer(text):
-            spec = m.group(3)
-            if spec.startswith(".") and spec.endswith(".json"):
-                key = os.path.normpath(src_dir / spec).removesuffix(".json")
-                if key in data_dirs:
-                    edges.add((mid, key, "read"))
+        for key in json_import_reads(mid, text, data_dirs):
+            edges.add((mid, key, "read"))
         if mid.startswith("portal/"):
             continue  # portal strings such as /api/second-look/settings/... are URLs
-        for lit in literals(text):
-            if re.search(r"\s", lit):
-                continue  # a sentence (a message), not a path
-            for m in re.finditer(r"(settings|reference_data)/([\w.-]+)", lit):
-                key = f"{m.group(1)}/{m.group(2)}".removesuffix(".json")
-                if key in data_dirs:
-                    edges.add((mid, key, "read"))
+        for key in path_string_reads(text, data_dirs):
+            edges.add((mid, key, "read"))
 
 
 def entry_points(pkg, known, screens, route_count):
+    """Collect package.json script targets, fixed entries, screens and routes."""
     entries = set()
     for cmd in pkg.get("scripts", {}).values():
         for m in SCRIPT_RUN_RE.finditer(cmd):
@@ -464,6 +489,7 @@ def entry_points(pkg, known, screens, route_count):
 
 
 def screen_leaf(sid):
+    """Build the topology leaf for one portal screen."""
     return {
         "id": sid,
         "name": "#/" + sid.split(":", 1)[1],
@@ -475,6 +501,7 @@ def screen_leaf(sid):
 
 
 def table_leaf(name, loc):
+    """Build the topology leaf for one database table."""
     return {
         "id": name,
         "name": name,
@@ -517,6 +544,7 @@ def suppress_reason(mid, type_only_in, named_by_path):
 
 
 def dead_ends(edges, mods, entries, type_only_in, named_by_path):
+    """Split modules with no inbound edge into dead ends and suppressed ones."""
     inbound = defaultdict(int)
     for s, t, _ in edges:
         if s != t:
@@ -552,6 +580,7 @@ def parse_args(argv):
 
 
 def write_topology(doc, out_dir):
+    """Write doc to topology.json in out_dir."""
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "topology.json").write_text(json.dumps(doc, indent=2) + "\n")
 
@@ -560,8 +589,11 @@ VIEWER_DATA_RE = re.compile(r"/\*__TOPOLOGY_DATA__\*/ .*;$", re.M)
 
 
 def write_viewer(doc, out_dir):
-    """Put doc into the data line of TOPOLOGY.html, the code-modernization
-    plugin's topology-viewer.html that /modernize-map first wrote here."""
+    """Put doc into the data line of TOPOLOGY.html.
+
+    TOPOLOGY.html is the code-modernization plugin's topology-viewer.html,
+    which /modernize-map first wrote here.
+    """
     path = out_dir / "TOPOLOGY.html"
     if not path.exists():
         print(f"skipped {path}: run /modernize-map once to create the viewer")
@@ -581,6 +613,7 @@ def write_viewer(doc, out_dir):
 
 
 def main(argv):
+    """Build the topology map for the repo in argv and write it; return the exit code."""
     args = parse_args(argv)
     if args is None:
         print("usage: extract_topology.py <repo-root> [<out-dir>]")
@@ -625,7 +658,7 @@ def main(argv):
         "hub_routes": hub_routes(code, runtime_imports),
         "mods": mods,
     }
-    doc["observations"] = report.observations(doc, stats, tables)
+    doc["observations"] = report.observations(doc, stats)
     doc["flows"], stats["missing_flow_ids"] = report.checked_flows(leaf_ids)
     write_topology(doc, out_dir)
     write_viewer(doc, out_dir)
@@ -718,6 +751,7 @@ def portal_screens(app_text, runtime_imports):
 
 
 def test_importers(root, known):
+    """Count the test/ files that import each known module."""
     users = defaultdict(int)
     test_dir = root / "test"
     if not test_dir.exists():
@@ -736,6 +770,7 @@ def test_importers(root, known):
 
 
 def path_mentions(code, mods):
+    """Return the modules whose file path appears in a string literal."""
     named = set()
     blob = "\n".join("\n".join(literals(t)) for t in code.values())
     for mid, info in mods.items():

@@ -15,7 +15,7 @@
             "name": "extract_topology",
             "kind": "module",
             "language": "python",
-            "loc": 643,
+            "loc": 673,
             "file": "analysis/qc_platform/extract_topology.py"
           },
           {
@@ -23,7 +23,7 @@
             "name": "topology_report",
             "kind": "module",
             "language": "python",
-            "loc": 405,
+            "loc": 417,
             "file": "analysis/qc_platform/topology_report.py"
           }
         ]
@@ -1197,7 +1197,7 @@
             "name": "build_public_qc",
             "kind": "module",
             "language": "python",
-            "loc": 49,
+            "loc": 48,
             "file": "ml_pipeline/build_public_qc.py"
           },
           {
@@ -2511,7 +2511,7 @@
             "name": "browser_check",
             "kind": "module",
             "language": "python",
-            "loc": 159,
+            "loc": 161,
             "file": "scripts/browser_check.py"
           },
           {
@@ -2599,7 +2599,7 @@
             "name": "role_sweep",
             "kind": "module",
             "language": "python",
-            "loc": 119,
+            "loc": 120,
             "file": "scripts/role_sweep.py"
           },
           {
@@ -3417,7 +3417,7 @@
             "name": "qc_rules",
             "kind": "module",
             "language": "typescript",
-            "loc": 400,
+            "loc": 411,
             "file": "server/domain/qc_rules.ts"
           },
           {
