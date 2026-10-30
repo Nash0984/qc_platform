@@ -20,6 +20,7 @@ Defects found outside the file being changed. Each entry names the file and line
 - SEC-010 `server/auth/service.ts` near line 922: API keys have no expiry.
 - SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy. `gate.ts:148` holds dead code.
 - SBOMs lack supplier and hashes (CISA 2026 Minimum Elements).
+- `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reports `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5). `package.json` line 74 allows zod 4.6.6; the lock still holds the older one. Found 2026-10-30.
 
 ## Docs and copy
 

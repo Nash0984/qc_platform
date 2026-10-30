@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-30 Pictures are checked with sharp, under a pixel limit
+
+- `server/domain/documents/screen_file.ts` opens every picture with sharp 0.35.5 (libvips 8.18.7) in place of the hand-written PNG reader and JPEG size reader. The old PNG reader inflated the whole image with no size limit. The blank, blurry, too-small and damaged checks now run on PNG, JPEG, WebP, TIFF and HEIC/HEIF. A JPEG is measured directly, so the `low_detail` guess from bytes per pixel is no longer raised; the code stays in the list so stored flags still read. Flag codes and reasons are unchanged.
+- New setting `documents.maxImagePixels` (default 100,000,000; floor 360,000; ceiling 268,402,689, sharp's own default). It is passed to sharp's `limitInputPixels`. A picture over it is read from its header only. Screening flags it as damaged, and an upload is refused (413), with words that ask for a scan at a lower resolution.
+- Uploads may now declare `image/webp`, `image/tiff`, `image/heic` and `image/heif`. A picture upload is checked by sharp's reading of the header, which must name the declared format. PDF and text checks are unchanged.
+- `screenFile` is async; `server/domain/documents/screening.ts` awaits it. The `documents` settings block now always exists (`prefault`), so `documents.maxUploadBytes` is read without a second default in `service.ts`.
+- Upload errors say what to do next (`docs/COPY_STANDARD.md`).
+
 ## 2026-10-30 Every staff role signs in with a passkey; recovery codes are gone
 
 - Default: every staff account needs a phishing-resistant second factor. That is a passkey or security key (WebAuthn; a synced passkey is fine at AAL2), or an agency OIDC sign-in whose ID token says `acr` is `phr` or `phrh`. Authenticator app codes are refused. Sources: NIST SP 800-63B-4 (July 2025) sec. 2.2.2; OMB M-22-09; OpenID Connect EAP ACR Values 1.0. AAL3 is not added; QC systems are Moderate impact (SP 800-63-4 sec. 3.3).

@@ -6,7 +6,7 @@
  * @module domain/documents/service
  * @see settings/sources (stored source texts that approval quotes must match)
  * @remarks
- * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type signature check, a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
+ * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
  * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:hold` and `doc:dispose:approve` (a second person) for lifecycle.
  */
 import {createHash, randomUUID} from 'node:crypto';
@@ -25,6 +25,7 @@ import {
   SOURCE_SEEDS,
 } from './reference.js';
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
+import {IMAGE_FORMATS, pictureHeader, tooManyPixels} from './screen_file.js';
 
 const ymd = (v: unknown): string | null =>
   v === null || v === undefined
@@ -45,16 +46,15 @@ const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const norm = (s: string) =>
   s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. */
+/** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
 const SIGNATURES: Record<string, (b: Buffer) => boolean> = {
   'application/pdf': b => b.subarray(0, 5).toString('latin1') === '%PDF-',
-  'image/png': b =>
-    b
-      .subarray(0, 8)
-      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   'text/plain': b => !b.includes(0),
 };
+const MEDIA_TYPES = [
+  ...Object.keys(SIGNATURES),
+  ...Object.keys(IMAGE_FORMATS),
+] as [string, ...string[]];
 const UploadSchema = z
   .object({
     docType: z.enum(DOC_TYPES as [string, ...string[]]).optional(),
@@ -72,7 +72,7 @@ const UploadSchema = z
           ),
         'file name may not contain path or control characters',
       ),
-    mediaType: z.enum(Object.keys(SIGNATURES) as [string, ...string[]]),
+    mediaType: z.enum(MEDIA_TYPES),
     contentBase64: z.string().min(1),
     periodStart: DATE.optional(),
     periodEnd: DATE.optional(),
@@ -142,7 +142,7 @@ export class DocumentService {
     return this.cfg.agencyId;
   }
   private maxBytes() {
-    return this.cfg.documents?.maxUploadBytes ?? 10_000_000;
+    return this.cfg.documents.maxUploadBytes;
   }
 
   private async deny(
@@ -322,15 +322,26 @@ export class DocumentService {
     if (bytes.length > this.maxBytes())
       throw new DomainError(
         'too_large',
-        `File is larger than the ${this.maxBytes()} byte limit`,
+        `File is larger than the ${this.maxBytes()} byte limit. Make the file smaller, or split it into parts, and upload it again.`,
         413,
       );
-    if (!SIGNATURES[b.mediaType](bytes))
-      throw new DomainError(
+    const mismatch = () =>
+      new DomainError(
         'type_mismatch',
-        'The file contents do not match the declared type',
+        'The file contents do not match the declared type. Choose the file again and pick the type that matches it.',
         415,
       );
+    if (b.mediaType in IMAGE_FORMATS) {
+      const head = await pictureHeader(bytes);
+      if (head?.format !== IMAGE_FORMATS[b.mediaType]) throw mismatch();
+      const max = this.cfg.documents.maxImagePixels;
+      if (head.width * head.height > max)
+        throw new DomainError(
+          'too_large',
+          tooManyPixels(head.width * head.height, max),
+          413,
+        );
+    } else if (!SIGNATURES[b.mediaType](bytes)) throw mismatch();
     if (
       b.requirementCode &&
       !(await one(
