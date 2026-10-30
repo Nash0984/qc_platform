@@ -9,6 +9,7 @@
     "start": "tsx server/server.ts",
     "build": "pnpm --dir portal run build",
     "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
+    "test:coverage": "node --import tsx --test --test-concurrency=3 --experimental-test-coverage --test-coverage-exclude='test/**' test/*.test.ts",
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "verify": "bash scripts/verify.sh",
     "scan:secrets": "tsx scripts/scan_secrets.ts .",

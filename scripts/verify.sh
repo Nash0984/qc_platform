@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once.
+# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once; a third argument, a file path, also writes an lcov coverage report of the server and script code there.
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
@@ -11,16 +11,17 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 part="${1:-all}"
 shard="${2:-}"
+coverage_file="${3:-}"
 case "$part" in
 all | checks) ;;
 tests)
   [[ "$shard" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || {
-    echo "usage: verify.sh [checks | tests <index>/<total>]" >&2
+    echo "usage: verify.sh [checks | tests <index>/<total> [coverage-file]]" >&2
     exit 2
   }
   ;;
 *)
-  echo "usage: verify.sh [checks | tests <index>/<total>]" >&2
+  echo "usage: verify.sh [checks | tests <index>/<total> [coverage-file]]" >&2
   exit 2
   ;;
 esac
@@ -77,15 +78,21 @@ if [ "$part" = checks ]; then
   exit 0
 fi
 # Limit for the test step, about 25 percent above the measured time: a full run takes 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s) and 992 s on the embedded database (1240 s).
-# One part of 3 on a Postgres server took at most 369 s in CI (part 2, 2 CPUs, 2026-10-25), so a part gets 460 s. A part on the embedded database is not measured and keeps the full-run limit.
+# One part of 3 on a Postgres server took at most 369 s on GitHub Actions (part 2, 2 CPUs, 2026-10-25) and 367 s on CircleCI (2026-10-27), so a part gets 460 s. With the coverage report it took 445 s on CircleCI (part 2, 2026-10-27), so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
 [ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && tests_secs=460
+[ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && [ -n "$coverage_file" ] && tests_secs=560
 # The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
 # A --test-reporter already in NODE_OPTIONS is removed first: Node needs one destination per reporter.
 node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
 [ -n "$shard" ] && node_options="$node_options --test-shard=$shard"
-NODE_OPTIONS="$node_options --test-reporter=tap --test-reporter-destination=stdout" step "tests" "$tests_secs" npm test --silent
+reporters="--test-reporter=tap --test-reporter-destination=stdout"
+# Node's lcov reporter writes repository-relative paths, which Codacy needs; it adds no test results, so it rides beside the TAP reporter (Node docs, "Test runner", lcov reporter). The coverage flags themselves are not allowed in NODE_OPTIONS, so they sit in the test:coverage script.
+test_script="test"
+[ -n "$coverage_file" ] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
+[ -n "$coverage_file" ] && reporters="$reporters --test-reporter=lcov --test-reporter-destination=$coverage_file"
+NODE_OPTIONS="$node_options $reporters" step "tests" "$tests_secs" npm run --silent "$test_script"
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
 echo
