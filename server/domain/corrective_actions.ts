@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module.
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers, with thresholds from rule records.
  * @module domain/corrective_actions
- * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4
+ * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
- * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding.
+ * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads only yearly rates and sample counts.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
@@ -19,6 +19,7 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {diffDays} from './deadlines.js';
 import {todayYmd} from './deadlines.js';
+import type {QcRules, RuleThreshold} from './qc_rules.js';
 
 export const PLAN_STATUSES = [
   'draft',
@@ -43,6 +44,131 @@ const NOTE_REQUIRED: PlanStatus[] = ['draft', 'withdrawn'];
 export const DUE_SOON_DAYS = 7;
 /** X-2.7: what a view shows for a plan that names no owner. A plan cannot be submitted without one, but older drafts and plans made by alert rules may have none. */
 export const NO_OWNER = 'No owner named';
+
+/** One sample's size and how many of its cases were coded "not complete" under 7 CFR 275.12(g)(1). */
+export interface SampleCount {
+  sampled: number;
+  notComplete: number;
+}
+/** The year's QC figures that 7 CFR 275.16(b) tests. Rates are percents. A missing figure is null or left out. */
+export interface TriggerInput {
+  paymentErrorRatePct?: number | null;
+  negativeErrorRatePct?: number | null;
+  active?: SampleCount | null;
+  negative?: SampleCount | null;
+}
+export type TriggerStatus = 'met' | 'not_met' | 'unavailable' | 'needs_person';
+export interface TriggerResult {
+  item: '1' | '2' | '3' | '4_active' | '4_negative' | '5';
+  label: string;
+  status: TriggerStatus;
+  threshold: number | null;
+  value: number | null;
+  citation: string;
+  ruleId: string | null;
+  /** The jurisdiction whose rule record gave the threshold; null when no record is read. */
+  jurisdiction: string | null;
+}
+const PERCENT = 100;
+const pctOf = (s: SampleCount | null | undefined): number | null =>
+  s &&
+  Number.isInteger(s.sampled) &&
+  Number.isInteger(s.notComplete) &&
+  s.sampled > 0 &&
+  s.notComplete >= 0 &&
+  s.notComplete <= s.sampled
+    ? (s.notComplete * PERCENT) / s.sampled
+    : null;
+/** A figure at or above its threshold meets the trigger; a missing figure cannot be tested. */
+function statusOf(value: number | null, threshold: number): TriggerStatus {
+  if (value === null) return 'unavailable';
+  return value >= threshold ? 'met' : 'not_met';
+}
+const rate = (v: number | null | undefined): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+
+/**
+ * Tests the year's QC figures against the 7 CFR 275.16(b) corrective action triggers. Thresholds come from the qc.cap.* records through QcRules, for the agency's jurisdiction and the sample month.
+ * A trigger is met at its threshold or above. A missing figure, or a sample of zero cases, gives "unavailable", never "not met".
+ * Items (3) and (5) come from outside reviews and agency practices, so they always need a person to check.
+ */
+export function correctiveActionTriggers(
+  rules: Pick<QcRules, 'correctiveActionThresholds'>,
+  sampleMonth: string,
+  input: TriggerInput,
+): TriggerResult[] {
+  const t = rules.correctiveActionThresholds(sampleMonth);
+  const test = (
+    item: TriggerResult['item'],
+    label: string,
+    th: RuleThreshold,
+    citation: string,
+    value: number | null,
+  ): TriggerResult => ({
+    item,
+    label,
+    status: statusOf(value, th.value),
+    threshold: th.value,
+    value,
+    citation,
+    ruleId: th.ruleId,
+    jurisdiction: th.jurisdiction,
+  });
+  const person = (
+    item: TriggerResult['item'],
+    label: string,
+    citation: string,
+  ): TriggerResult => ({
+    item,
+    label,
+    status: 'needs_person',
+    threshold: null,
+    value: null,
+    citation,
+    ruleId: null,
+    jurisdiction: null,
+  });
+  return [
+    test(
+      '1',
+      'Payment error rate',
+      t.paymentErrorRate,
+      t.paymentErrorRate.citation,
+      rate(input.paymentErrorRatePct),
+    ),
+    test(
+      '2',
+      'Error rate in negative cases',
+      t.negativeErrorRate,
+      t.negativeErrorRate.citation,
+      rate(input.negativeErrorRatePct),
+    ),
+    person(
+      '3',
+      'Problems found by a federal review or audit, such as one by the Food and Nutrition Administration (FNA, formerly FNS), GAO or USDA',
+      '7 CFR 275.16(b)(3)',
+    ),
+    test(
+      '4_active',
+      'Share of the active sample coded "not complete"',
+      t.notCompleteShare,
+      t.notCompleteShare.citation,
+      pctOf(input.active),
+    ),
+    test(
+      '4_negative',
+      'Share of the negative sample coded "not complete"',
+      t.notCompleteShare,
+      t.notCompleteShare.citation,
+      pctOf(input.negative),
+    ),
+    person(
+      '5',
+      'Benefits held back from eligible households because of agency rules or practices',
+      '7 CFR 275.16(b)(5)',
+    ),
+  ];
+}
 
 const Create = z
   .object({
