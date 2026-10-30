@@ -15,7 +15,7 @@
             "name": "extract_topology",
             "kind": "module",
             "language": "python",
-            "loc": 634,
+            "loc": 643,
             "file": "analysis/qc_platform/extract_topology.py"
           },
           {
@@ -5503,6 +5503,11 @@
       "source": "portal/lib/terms",
       "target": "portal/lib/api",
       "kind": "call"
+    },
+    {
+      "source": "portal/lib/terms",
+      "target": "reference_data/jurisdictions",
+      "kind": "read"
     },
     {
       "source": "portal/main",
