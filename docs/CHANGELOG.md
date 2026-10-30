@@ -12,6 +12,10 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 Codacy configuration file
+
+- `.codacy.yaml` is new, at the repository root where Codacy reads it (from the default branch). It leaves `research/**` out of Codacy's analysis: the research notes are Markdown working papers, and a local scan on 2026-10-27 found their style warnings made up about half of the 560 Markdown findings. Per Codacy's docs the file's excluded paths replace the "Ignored files" list in the Codacy app, and the file cannot turn tools or patterns on or off; that stays in the Codacy app and the Codacy CLI.
+
 ## 2026-10-27 Test coverage reports go to Codacy (PR #71)
 
 - `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
@@ -20,6 +24,12 @@ How to read an entry:
 ## 2026-10-27 One list of CI tool versions
 
 - `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
+
+## 2026-10-26 The uncapped benefit feature can go above 1.0
+
+- `unc_rawben_rel_max` in `server/domain/second_look_features.ts` now lets net income go below zero, as the Better Government Lab defines it (brief of May 22, 2026, Table 1). Before, it reused FNS-380 line 33, which is built from net income floored at zero, so the ratio never passed 1.0 and every delivered rule that needs more than 1.0 could never fire (6, 11, 8 and 11 rules in the four Delaware lists). The share of net income is read from the rate line 33 used, not typed in the feature.
+- Below zero the share is exact; upstream rounds it to the dollar, a difference under $1 on a maximum allotment of hundreds. The FNS-380 lines in `calc.ts` are unchanged.
+- Rerun the back-test and evidence before the screen is turned on: earlier numbers were computed with the floored feature.
 
 ## 2026-10-25 CI runs on CircleCI, GitHub Actions is off
 

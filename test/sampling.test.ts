@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
-import {bootWorld} from './support.js';
+import {apiEnv, bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {OfficialRates} from '../server/domain/official_rates.js';
@@ -502,3 +502,57 @@ import type {AgencyConfig} from '../server/config.js';
 function require_(rel: string): string {
   return readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 }
+
+test('sample routes: each reply passes the reply schema in the contract, and a signed-out caller gets 401 before any check of the request', async () => {
+  const e = await apiEnv(c => {
+    c.brand.jurisdictionId = 'DE';
+  });
+  for (const [method, url, body] of [
+    ['PUT', '/api/sample/frames', {}],
+    ['POST', '/api/sample/list', {}],
+    ['PUT', '/api/sample/plan', {}],
+    ['GET', '/api/sample/plan', undefined],
+    ['GET', '/api/payment-error-rate', undefined],
+  ] as const)
+    assert.equal((await e.call({}, method, url, body)).status, 401, url);
+
+  const jar = await e.signin('director@demo.example');
+  const frame = await e.call(jar, 'PUT', '/api/sample/frames', {
+    sampleMonth: '2026-01',
+    caseType: 'Active',
+    universeSize: 40000,
+  });
+  assert.equal(frame.status, 200);
+  assert.deepEqual(frame.json, {ok: true});
+  const plan = await e.call(jar, 'PUT', '/api/sample/plan', {
+    fiscalYear: 2026,
+    caseType: 'Active',
+    avgMonthlyCaseload: 40000,
+  });
+  assert.equal(plan.status, 200);
+  assert.equal(typeof plan.json.requiredAnnual, 'number');
+  const list = await e.call(jar, 'POST', '/api/sample/list', {
+    sampleMonth: '2026-01',
+    caseType: 'Active',
+    records: [{reviewNo: '810001', caseNumber: 'DE-810001'}],
+  });
+  assert.equal(list.status, 200);
+  assert.deepEqual(list.json, {added: 1, skipped: 0});
+  const read = await e.call(jar, 'GET', '/api/sample/plan?fy=2026');
+  assert.equal(read.status, 200);
+  assert.equal(read.json.plan.requiredAnnual, plan.json.requiredAnnual);
+  assert.equal(read.json.months.length, 12);
+  const rate = await e.call(jar, 'GET', '/api/payment-error-rate?fy=2026');
+  assert.equal(rate.status, 200);
+  assert.equal(rate.json.fiscalYear, 2026);
+  assert.equal(
+    (await e.call(jar, 'GET', '/api/sample/plan?fy=1999')).status,
+    400,
+    'a year outside 2000 to 2100 is refused',
+  );
+  assert.equal(
+    (await e.call(jar, 'GET', '/api/payment-error-rate?fy=1999')).status,
+    400,
+    'the rate route refuses a year outside 2000 to 2100 as well',
+  );
+});
