@@ -42,8 +42,10 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Commands and layout
 
-- `npm run test:fast` for quick checks. `npm test` runs all 1,284 tests in about 29 min.
-- `npm run verify` before finishing. `npm run typecheck` uses `@typescript/native`.
+- `npm run test:fast` runs the quick checks.
+- `npm test` runs the full suite. Its output gives the current test count and time.
+- `npm run verify` runs before finishing.
+- `npm run typecheck` uses `@typescript/native`.
 - `npm run dev` starts the server with `QCP_ALLOW_DEV_KEY=1`.
 - `server/`: Fastify 5 API on PGlite 0.5. `portal/`: staff web app with its own pnpm build.
 - `ml_pipeline/`: Python models, checked by ruff. `settings/`: inputs read by `server/config.ts`. `reference_data/`: read by `server/rules/`.
