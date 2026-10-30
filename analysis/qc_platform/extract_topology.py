@@ -139,10 +139,8 @@ def route_regex(path):
 
 
 def call_segments(call):
-    """Path segments of a portal /api/ literal, and whether it is a prefix.
-
-    A literal whose last segment ends in ${...} matches any longer route.
-    """
+    """Path segments of a portal /api/ literal, and whether it is a prefix."""
+    # A literal whose last segment ends in ${...} matches any longer route.
     path = call.split("?")[0]
     path = re.sub(r"\$\{[^}]*\}", ":p", path)
     segs = path.strip("/").split("/")
