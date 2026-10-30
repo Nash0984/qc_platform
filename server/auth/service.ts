@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Accounts, passwords, sessions, second factors and API keys: create users, check roles, sign in with lockout, run TOTP and recovery-code checks, and issue and read sessions and service keys, including the hourly provider check on sessions from a State sign-in (due time, refusal once due, keeping the session when the provider confirms the person).
+ * @file Accounts, passwords, sessions, second factors and API keys: create users, check roles, sign in with lockout, decide who must use a passkey or security key (everyone but roles in auth.mfa.appCodeRoles), run authenticator app (TOTP) checks for those roles, reset a person's second factors after a lost key (gate HG-13), and issue and read sessions and service keys, including the hourly provider check on sessions from a State sign-in (due time, refusal once due, keeping the session when the provider confirms the person).
  * @module auth/service
- * @see DE-6.4, DE-7.4 and DE-8.1 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md
+ * @see DE-6.4, DE-7.4 and DE-8.1 (docs/TEST_MAP.md); HG-13; docs/AUTH_DESIGN.md; NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
  * @remarks
- * Data handled: Email, display name, password, TOTP seed and recovery codes, session and API tokens. Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, recovery codes, session tokens and API keys stored as SHA-256 hashes.
- * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict.
+ * Data handled: Email, display name, password, TOTP seed, session and API tokens, and the reason given for a sign-in reset. Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
  */
 import {randomUUID} from 'node:crypto';
 import type {Db} from '../db/client.js';
@@ -25,7 +25,7 @@ import {
   token,
   verifyPassword,
 } from './crypto.js';
-import {checkTotp, newRecoveryCodes, newTotp, qrDataUrl} from './totp.js';
+import {checkTotp, newTotp, qrDataUrl} from './totp.js';
 
 export class AuthError extends Error {
   constructor(
@@ -309,7 +309,8 @@ export class AuthService {
         | 'identity_removed'
         | 'account_disabled'
         | 'account_enabled'
-        | 'inactivity_warning';
+        | 'inactivity_warning'
+        | 'sign_in_reset';
       message: string;
       createdAt: Date;
     }>(
@@ -523,7 +524,10 @@ export class AuthService {
     return {...s, stage, keyOnly: await this.keyOnly(u.id)};
   }
 
-  /** True when this person's second factor must be a passkey or security key: the break-glass administrator always, and anyone holding a role in auth.mfa.phishingResistantRoles. */
+  /**
+   * True when this person's second factor must be phishing resistant: a passkey or security key (NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09).
+   * That is everyone, unless every role the person holds is in auth.mfa.appCodeRoles. A person with no role, or with one role not listed, needs a key. The break-glass administrator always does.
+   */
   async keyOnly(userId: string): Promise<boolean> {
     const u = await one<{email: string}>(
       this.db,
@@ -532,8 +536,8 @@ export class AuthService {
     );
     const bg = this.cfg.breakGlass?.email.toLowerCase();
     if (bg && u?.email?.toLowerCase() === bg) return true;
-    const want = this.cfg.auth.mfa.phishingResistantRoles;
-    if (!want.length) return false;
+    const allowed = this.cfg.auth.mfa.appCodeRoles;
+    if (!allowed.length) return true;
     const roles = (
       await q<{role_id: string}>(
         this.db,
@@ -541,7 +545,7 @@ export class AuthService {
         [userId],
       )
     ).map(r => r.role_id as string);
-    return roles.some(r => want.includes(r));
+    return !(roles.length && roles.every(r => allowed.includes(r)));
   }
   private async refuseIfKeyOnly(userId: string, what: string) {
     if (!(await this.keyOnly(userId))) return;
@@ -553,7 +557,7 @@ export class AuthService {
     });
     throw new AuthError(
       'phishing_resistant_required',
-      'This account must use a passkey or security key.',
+      'This account must use a passkey or security key. If you lost yours, ask your security manager to reset your sign-in.',
       403,
     );
   }
@@ -949,23 +953,14 @@ export class AuthService {
       'UPDATE totp_secrets SET confirmed_at=now(), last_counter=$2 WHERE user_id=$1',
       [s.userId, counter],
     );
-    const codes = newRecoveryCodes(this.cfg.auth.mfa.recoveryCodes);
-    await this.db.query('DELETE FROM recovery_codes WHERE user_id=$1', [
-      s.userId,
-    ]);
-    for (const c of codes)
-      await this.db.query(
-        'INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1,$2)',
-        [s.userId, sha256(c)],
-      );
     await this.promote(s.idHash, 2);
     await this.audit.append({
       actorId: s.userId,
       action: 'auth.mfa.enroll',
       outcome: 'success',
-      detail: {method: 'totp'},
+      detail: {method: 'totp', allowedBecause: this.cfg.auth.mfa.appCodeReason},
     });
-    return {recoveryCodes: codes};
+    return {ok: true as const};
   }
 
   async verifyTotp(s: SessionInfo, code: string, purpose: 'login' | 'stepup') {
@@ -1011,50 +1006,7 @@ export class AuthService {
       actorId: s.userId,
       action: `auth.mfa.${purpose}`,
       outcome: 'success',
-      detail: {method: 'totp'},
-    });
-  }
-
-  async verifyRecovery(s: SessionInfo, code: string) {
-    await this.refuseIfKeyOnly(s.userId, 'recovery code');
-    await this.refuseIfLocked(s.userId, 'auth.mfa.recovery');
-    const h = sha256(code.trim().toLowerCase());
-    const row = await one<{id: number}>(
-      this.db,
-      'SELECT id FROM recovery_codes WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL',
-      [s.userId, h],
-    );
-    if (!row) {
-      const lock = await this.recordFailedAttempt(s.userId);
-      await this.audit.append({
-        actorId: s.userId,
-        action: 'auth.mfa.recovery',
-        outcome: 'failure',
-        detail: {locked: !!lock},
-      });
-      throw new AuthError('bad_code', 'That recovery code is not valid', 401);
-    }
-    if (!(await this.clearFailedAttempts(s.userId)))
-      return this.denyLocked(s.userId, 'auth.mfa.recovery');
-    const used = await one<{id: string}>(
-      this.db,
-      'UPDATE recovery_codes SET used_at=now() WHERE id=$1 AND used_at IS NULL RETURNING id',
-      [row.id],
-    );
-    if (!used) {
-      await this.audit.append({
-        actorId: s.userId,
-        action: 'auth.mfa.recovery',
-        outcome: 'failure',
-        detail: {why: 'replay'},
-      });
-      throw new AuthError('bad_code', 'That recovery code is not valid', 401);
-    }
-    await this.promote(s.idHash, 2);
-    await this.audit.append({
-      actorId: s.userId,
-      action: 'auth.mfa.recovery',
-      outcome: 'success',
+      detail: {method: 'totp', allowedBecause: this.cfg.auth.mfa.appCodeReason},
     });
   }
 
@@ -1063,6 +1015,107 @@ export class AuthService {
       "UPDATE sessions SET stage='full', aal=$2, mfa_at=now() WHERE id_hash=$1",
       [idHash, aal],
     );
+  }
+
+  /**
+   * Resets another person's second factors after a lost passkey or security key: their passkeys, security keys and authenticator app are removed and every session they hold ends.
+   * The person then signs in with their password or agency sign-in and must register a new passkey before any case data (the existing enroll stage).
+   * Needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor, written reason); never on one's own account. The change and its audit entry commit together (auth.mfa.reset).
+   */
+  async resetSignIn(
+    p: Principal,
+    userId: string,
+    reason: string,
+  ): Promise<{passkeys: number; appCode: boolean; sessions: number}> {
+    const refuse = async (why: string, err: AuthError): Promise<never> => {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'auth.mfa.reset',
+        resourceType: 'user',
+        resourceId: userId,
+        outcome: 'deny',
+        detail: {why},
+      });
+      throw err;
+    };
+    if (!this.policy.has(p, 'user:reset_sign_in'))
+      return refuse(
+        'requires user:reset_sign_in',
+        new AuthError(
+          'forbidden',
+          'Only a security manager can reset a sign-in.',
+          403,
+        ),
+      );
+    const gate = this.policy.canDecide(p, 'HG-13');
+    if (!gate.allow)
+      return refuse(
+        gate.reason,
+        gate.needsStepUp
+          ? new AuthError(
+              'step_up_required',
+              'Confirm it is you with your passkey or security key, then reset the sign-in again.',
+              401,
+            )
+          : new AuthError('forbidden', gate.reason, 403),
+      );
+    if (userId === p.id)
+      return refuse(
+        'own account',
+        new AuthError(
+          'self',
+          'You cannot reset your own sign-in. Ask another security manager to do it.',
+          403,
+        ),
+      );
+    const target = await one<{kind: 'human' | 'service'}>(
+      this.db,
+      'SELECT kind FROM users WHERE id=$1 AND agency_id=$2',
+      [userId, this.cfg.agencyId],
+    );
+    if (!target || target.kind !== 'human')
+      throw new AuthError('not_found', 'No staff account has that id.', 404);
+    const {done, notify} = await this.db.transaction(async tx => {
+      const keys = await tx.query(
+        'DELETE FROM webauthn_credentials WHERE user_id=$1',
+        [userId],
+      );
+      const app = await tx.query('DELETE FROM totp_secrets WHERE user_id=$1', [
+        userId,
+      ]);
+      const ended = await tx.query(
+        'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+        [userId],
+      );
+      const done = {
+        passkeys: keys.affectedRows ?? 0,
+        appCode: (app.affectedRows ?? 0) > 0,
+        sessions: ended.affectedRows ?? 0,
+      };
+      // Account recovery SHALL notify the subscriber (NIST SP 800-63B-4 sec. 4.2.3). The person sees it after their next sign-in.
+      await tx.query(
+        "INSERT INTO account_notices (id, agency_id, user_id, kind, message) VALUES ($1,$2,$3,'sign_in_reset',$4)",
+        [
+          randomUUID(),
+          this.cfg.agencyId,
+          userId,
+          'Your security manager reset your sign-in. Your old passkeys, security keys and authenticator app no longer work. If you did not ask for this, tell your security manager now.',
+        ],
+      );
+      const notify = await this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'auth.mfa.reset',
+        resourceType: 'user',
+        resourceId: userId,
+        outcome: 'success',
+        detail: {reason, gate: 'HG-13', ...done},
+      });
+      return {done, notify};
+    });
+    notify();
+    return done;
   }
 
   // ---------- service principals ----------

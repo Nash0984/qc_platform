@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, and boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL).
+ * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL), and plays a software passkey so test sign-ins use the default second factor.
  * @module support
  * @see settings/rules
  * @remarks
- * Data handled: synthetic test data only.
+ * Data handled: synthetic test data only; throwaway passkey key pairs held in memory.
  * Access: none - test helpers; sign-in helpers act as the seeded demo users. When TEST_DATABASE_URL is set, connects to that Postgres server as a login that may create and drop databases named qcp_tpl_*, qcp_t_* and qcp_b_*; each test's copy is dropped when the test ends.
  */
 import {after, afterEach} from 'node:test';
@@ -146,10 +146,149 @@ type EmbeddedDb = PGlite & DbApi;
 import {loadStateConfig} from '../server/config.js';
 import {buildApp} from '../server/app.js';
 import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
-import {currentCode} from '../server/auth/totp.js';
 import {addDays, todayYmd} from '../server/domain/deadlines.js';
+import {createHash, createSign, generateKeyPairSync} from 'node:crypto';
+import {isoCBOR} from '@simplewebauthn/server/helpers';
 
 export type Jar = {cookie?: string; csrf?: string};
+
+/**
+ * A software passkey for tests: an ES256 (P-256) key that answers the server's WebAuthn registration and sign-in options the way a browser and authenticator would
+ * (W3C Web Authentication Level 3: attestation "none", user present and user verified flags). No maintained Node package plays the authenticator side, so this is written here.
+ */
+export class SoftPasskey {
+  private key = generateKeyPairSync('ec', {namedCurve: 'prime256v1'});
+  readonly id = randomBytes(16);
+  private count = 0;
+  constructor(private origin: string) {}
+  private rpHash() {
+    return createHash('sha256').update(new URL(this.origin).hostname).digest();
+  }
+  private clientData(type: string, challenge: string) {
+    return Buffer.from(
+      JSON.stringify({
+        type,
+        challenge,
+        origin: this.origin,
+        crossOrigin: false,
+      }),
+    );
+  }
+  private counter() {
+    const b = Buffer.alloc(4);
+    b.writeUInt32BE(++this.count);
+    return b;
+  }
+  /** The browser's answer to `navigator.credentials.create` for the given registration options. */
+  register(opts: {challenge: string}) {
+    const jwk = this.key.publicKey.export({format: 'jwk'});
+    const cose = isoCBOR.encode(
+      new Map<number, number | Uint8Array>([
+        [1, 2],
+        [3, -7],
+        [-1, 1],
+        [-2, Buffer.from(jwk.x!, 'base64url')],
+        [-3, Buffer.from(jwk.y!, 'base64url')],
+      ]),
+    );
+    const len = Buffer.alloc(2);
+    len.writeUInt16BE(this.id.length);
+    const authData = Buffer.concat([
+      this.rpHash(),
+      Buffer.from([0x45]),
+      this.counter(),
+      Buffer.alloc(16),
+      len,
+      this.id,
+      Buffer.from(cose),
+    ]);
+    const att = isoCBOR.encode(
+      new Map<string, string | Uint8Array | Map<string, string>>([
+        ['fmt', 'none'],
+        ['attStmt', new Map<string, string>()],
+        ['authData', authData],
+      ]),
+    );
+    const id = this.id.toString('base64url');
+    return {
+      id,
+      rawId: id,
+      type: 'public-key',
+      clientExtensionResults: {},
+      response: {
+        clientDataJSON: this.clientData(
+          'webauthn.create',
+          opts.challenge,
+        ).toString('base64url'),
+        attestationObject: Buffer.from(att).toString('base64url'),
+        transports: ['internal'],
+      },
+    };
+  }
+  /** The browser's answer to `navigator.credentials.get` for the given sign-in options. */
+  assert(opts: {challenge: string}) {
+    const authData = Buffer.concat([
+      this.rpHash(),
+      Buffer.from([0x05]),
+      this.counter(),
+    ]);
+    const cd = this.clientData('webauthn.get', opts.challenge);
+    const sig = createSign('sha256')
+      .update(
+        Buffer.concat([authData, createHash('sha256').update(cd).digest()]),
+      )
+      .sign(this.key.privateKey);
+    const id = this.id.toString('base64url');
+    return {
+      id,
+      rawId: id,
+      type: 'public-key',
+      clientExtensionResults: {},
+      response: {
+        clientDataJSON: cd.toString('base64url'),
+        authenticatorData: authData.toString('base64url'),
+        signature: sig.toString('base64url'),
+      },
+    };
+  }
+}
+type Call<J extends Jar = Jar> = (
+  jar: J,
+  method: string,
+  url: string,
+  body?: unknown,
+) => Promise<{status: number; json: any}>;
+/** Registers a new software passkey through the API for a session at the enroll stage, and returns it. */
+export async function enrollPasskey<J extends Jar>(
+  call: Call<J>,
+  jar: J,
+  origin: string,
+): Promise<SoftPasskey> {
+  const key = new SoftPasskey(origin);
+  const o = await call(jar, 'POST', '/api/auth/webauthn/register/options');
+  assert.equal(o.status, 200, JSON.stringify(o.json));
+  const v = await call(jar, 'POST', '/api/auth/webauthn/register/verify', {
+    response: key.register(o.json),
+  });
+  assert.equal(v.status, 200, JSON.stringify(v.json));
+  return key;
+}
+/** Signs in or steps up with a registered software passkey through the API; returns the verify status. */
+export async function usePasskey<J extends Jar>(
+  call: Call<J>,
+  jar: J,
+  key: SoftPasskey,
+  purpose: 'login' | 'stepup' = 'login',
+): Promise<number> {
+  const o = await call(jar, 'POST', '/api/auth/webauthn/auth/options');
+  assert.equal(o.status, 200, JSON.stringify(o.json));
+  return (
+    await call(jar, 'POST', '/api/auth/webauthn/auth/verify', {
+      response: key.assert(o.json),
+      purpose,
+    })
+  ).status;
+}
 /** A stand-in for the built web app, one per test process, so the tests never depend on a build: it holds one app page. Removed after the file's tests. */
 export const WEB_ROOT = mkdtempSync(join(tmpdir(), 'qcp-web-'));
 writeFileSync(
@@ -313,6 +452,8 @@ export function agencyDay(offsetDays = 0, state?: string): string {
   const tz = loadStateConfig(state).accountManagement.workHours.timeZone;
   return addDays(todayYmd(tz), offsetDays);
 }
+/** The address the test app runs at. The WebAuthn relying party and origin come from it. */
+export const BASE_URL = 'http://localhost:3999';
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
 export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
@@ -326,7 +467,7 @@ export async function bootWorld(
     db,
     cfg,
     key: randomBytes(32),
-    baseUrl: 'http://localhost:3999',
+    baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
   });
   return {cfg, db, ...built};
@@ -361,6 +502,10 @@ export async function apiEnv(
     }
     return {status: r.statusCode, json};
   };
+  /** The software passkey each person registered in this environment, by email. */
+  const passkeys = new Map<string, SoftPasskey>();
+  const origin = new URL(BASE_URL).origin;
+  /** Signs in with the demo password and a passkey (the default second factor, NIST SP 800-63B-4 sec. 2.2.2): registers one at the first sign-in, uses it after. */
   const signin = async (email: string): Promise<Jar> => {
     const jar: Jar = {};
     const l = await call(jar, 'POST', '/api/auth/login', {
@@ -369,20 +514,16 @@ export async function apiEnv(
     });
     assert.equal(l.status, 200);
     jar.csrf = l.json.csrf;
-    if (l.json.stage === 'enroll') {
-      const s = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
-      assert.equal(
-        (
-          await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
-            code: currentCode(s.json.secret),
-          })
-        ).status,
-        200,
-      );
-    }
+    if (l.json.stage === 'enroll')
+      passkeys.set(email, await enrollPasskey(call, jar, origin));
+    else if (l.json.stage === 'pending' && passkeys.has(email))
+      assert.equal(await usePasskey(call, jar, passkeys.get(email)!), 200);
     return jar;
   };
-  return {...built, db, cfg, call, signin};
+  /** Steps up a signed-in person with their passkey, for gates that need a fresh second factor. */
+  const stepUp = async (email: string, jar: Jar) =>
+    usePasskey(call, jar, passkeys.get(email)!, 'stepup');
+  return {...built, db, cfg, call, signin, stepUp, passkeys, origin};
 }
 
 /** The tables the given tables point to through foreign keys, as "table -> target" lines, read from the migrated database. Used to prove one feature's tables never depend on another's. */

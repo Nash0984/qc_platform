@@ -200,10 +200,15 @@ export const AgencyConfigSchema = z.object({
     mfa: z.object({
       requiredForAll: z.boolean(),
       methods: z.array(z.string()),
-      recoveryCodes: z.number(),
       stepUpMinutes: z.number(),
-      /** Roles whose second factor must be phishing resistant: a passkey or security key (WebAuthn), never an app code or a recovery code. The break-glass administrator always is. NIST SP 800-63B-4 sec. 3.2.5; OMB M-22-09. */
-      phishingResistantRoles: z.array(z.string()).default([]),
+      /**
+       * Roles that may use an authenticator app (TOTP) code as their second factor. Empty by default, so every staff role uses a passkey or security key (WebAuthn; a synced passkey is fine at AAL2),
+       * or an agency sign-in whose ID token carries acr "phr" or "phrh". NIST SP 800-63B-4 sec. 2.2.2 says federal staff SHALL use phishing-resistant authentication; OMB M-22-09.
+       * A person needs a key unless every role they hold is listed. The break-glass administrator never may use an app code.
+       */
+      appCodeRoles: z.array(z.string()).default([]),
+      /** Why the agency lets the roles in appCodeRoles use app codes. Required when appCodeRoles lists a role; kept in the audit entry of each app-code sign-in. */
+      appCodeReason: z.string().trim().default(''),
     }),
     oidc: z.object({providers: z.array(z.custom<OidcProvider>())}),
     saml: z.object({providers: z.array(z.custom<SamlProvider>())}),
@@ -510,6 +515,13 @@ export function validateInvariants(c: AgencyConfig): string[] {
         'accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays',
       );
   }
+  for (const r of c.auth.mfa.appCodeRoles)
+    if (!c.roles[r])
+      errs.push(`auth.mfa.appCodeRoles names a role that does not exist: ${r}`);
+  if (c.auth.mfa.appCodeRoles.length && !c.auth.mfa.appCodeReason)
+    errs.push(
+      'auth.mfa.appCodeRoles lets roles use authenticator app codes; give the reason in auth.mfa.appCodeReason',
+    );
   if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',

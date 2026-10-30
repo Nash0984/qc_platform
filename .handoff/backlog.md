@@ -40,8 +40,7 @@ Defects found outside the file being changed. Each entry names the file and line
 - `portal/pages/rules/try_it.tsx:100` takes the jurisdiction as a 2-letter free-text box, so NYC cannot be entered; `portal/pages/rules/rule_display.ts:162` shows "State NYC" for the city; `portal/pages/rules/rules_list.tsx:202` filters only federal, state and office layers. All three read the rule `layer` values; make them pick from the jurisdiction list.
 - Found while rewriting the docs (2026-10-23):
   - `server/routes/gate.ts:154`: the `/scim/v2/` check is dead because line 150 returns first.
-  - `server/auth/federation.ts:692`: `trustIdpMfa` with `amr` skips the passkey rule for `phishingResistantRoles`.
-  - `server/domain/account_watch.ts:816`: `locked_out` fires only for `auth.login` failures, not wrong authenticator or recovery codes; the `transferred` notice says "State's sign-in system" for admin changes.
+  - `server/domain/account_watch.ts` (`transferred` notice): the text says "State's sign-in system". Only SCIM writes `user.update` today (checked 2026-10-30), so the text is right for now; the word "State" waits on the copy-standard question.
   - `server/config.ts:160`: typo "A agency".
   - "State" used as the general idea in copy: `gate.ts:10,198`, `routes/scim.ts:115`, `provisioning.ts:99,214,335`, `scim.ts:580,1019`, `federation.ts:299`, `service.ts:124,246,336`.
   - `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
@@ -99,3 +98,4 @@ Defects found outside the file being changed. Each entry names the file and line
   - Z3 runs only in `test/smt_proof.test.ts`. The app writes the proof script (`server/rules/smt.ts`) but does not run Z3 on a case, so no audit row says a case's computation was proven.
 - Portal `money()` (`portal/lib/api.ts`) and server `usd()` (`server/domain/lines.ts`) are two copies that must match. No test compares them: `api.ts` needs the browser's types, so the server's type check refuses a test that imports it. Put `money` in a plain module with no browser types (the name needs approval), then add a test that both give the same text for the same cents. Also open: `server/domain/case_file_pdf.ts:56` keeps its own `usd` that always prints two decimals ($1,183.00), so the printed case file reads differently from the screen ($1,183).
 - 2026-10-25: the pre-commit hook on Node 22.22.0 prints "[SYNCKIT_GUARD_ORDERING] Warning: synckit: this Node rejected the worker environment" while Prettier or ESLint runs (`.githooks/pre-commit`). The repo pins Node 24 (`.nvmrc`); check whether the warning also appears on Node 24 and, if so, find which preload in `NODE_OPTIONS` causes it.
+- Found 2026-10-30: no portal screen calls `POST /api/admin/users/{id}/reset-sign-in`; the security manager pages (`portal/pages/security_notices.tsx`) need a reset button and a reason box.

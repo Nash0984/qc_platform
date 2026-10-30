@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Public deployment settings and every sign-in route: password, authenticator codes, step-up, security keys, and the OIDC and SAML hand-offs.
+ * @file Public deployment settings and every sign-in route: password, passkeys and security keys, authenticator app codes for the roles allowed them, step-up, and the OIDC and SAML hand-offs.
  * @module routes/auth_routes
  * @remarks
  * Data handled: Passwords and one-time codes arrive in request bodies and go straight to the sign-in service; nothing is stored here. Session cookies are set HttpOnly and SameSite strict.
@@ -173,20 +173,14 @@ export function registerAuthRoutes(h: Hub): void {
     '/api/auth/mfa/verify',
     {config: {rateLimit: {max: 15, timeWindow: '1 minute'}}},
     async req => {
-      const b = z
-        .object({
-          code: z.string().optional(),
-          recoveryCode: z.string().optional(),
-        })
-        .parse(req.body);
+      const b = z.object({code: z.string().optional()}).parse(req.body);
       if (req.sess!.stage === 'enroll')
         throw new AuthError(
           'enroll_first',
-          'Set up an authenticator first',
+          'Register a passkey or security key first',
           403,
         );
-      if (b.recoveryCode) await auth.verifyRecovery(req.sess!, b.recoveryCode);
-      else await auth.verifyTotp(req.sess!, b.code ?? '', 'login');
+      await auth.verifyTotp(req.sess!, b.code ?? '', 'login');
       return {ok: true};
     },
   );

@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS account_notices (
   id         TEXT PRIMARY KEY,
   agency_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
-  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning')),
+  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning','sign_in_reset')),
   message    TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   read_at    TIMESTAMPTZ,
@@ -87,13 +87,6 @@ CREATE TABLE IF NOT EXISTS totp_secrets (
   secret_enc TEXT NOT NULL,
   confirmed_at TIMESTAMPTZ,
   last_counter BIGINT
-);
-
-CREATE TABLE IF NOT EXISTS recovery_codes (
-  id SERIAL PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id),
-  code_hash TEXT NOT NULL,
-  used_at TIMESTAMPTZ
 );
 
 CREATE TABLE IF NOT EXISTS webauthn_credentials (
@@ -1478,7 +1471,6 @@ CREATE INDEX IF NOT EXISTS alert_actions_alert ON alert_actions (alert_id);
 CREATE INDEX IF NOT EXISTS letters_batch ON letters (batch_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS api_keys_user ON api_keys (user_id);
-CREATE INDEX IF NOT EXISTS recovery_codes_user ON recovery_codes (user_id);
 CREATE INDEX IF NOT EXISTS webauthn_credentials_user ON webauthn_credentials (user_id);
 
 -- ===== Creates access_changes: State-made changes to what a role may do, each versioned, effective-dated, with a reason, a legal or operational bas
@@ -2527,7 +2519,7 @@ DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', curren
 DO $$
 DECLARE t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['scim_group_members','user_roles','totp_secrets','recovery_codes','webauthn_credentials','sessions','challenges',
+  FOREACH t IN ARRAY ARRAY['scim_group_members','user_roles','totp_secrets','webauthn_credentials','sessions','challenges',
     'api_keys','rule_records','hearing_continuances','training_lessons','training_badge_awards','iee_rejects','iee_recompute_results',
     'rule_start_corrections','qa_flag_items','security_notice_recipients','access_review_items','jurisdictions'] LOOP
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS agency_id TEXT NOT NULL DEFAULT qcp_current_agency()', t);
@@ -2550,7 +2542,7 @@ REVOKE INSERT, UPDATE, DELETE ON db_login_agency, schema_migrations FROM qcp_app
 REVOKE UPDATE, DELETE ON audit_log FROM qcp_app;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO qcp_reporting;
 -- Reporting reads case and workload data, never sign-in secrets or the login map.
-REVOKE SELECT ON db_login_agency, totp_secrets, recovery_codes, webauthn_credentials, sessions, challenges, api_keys FROM qcp_reporting;
+REVOKE SELECT ON db_login_agency, totp_secrets, webauthn_credentials, sessions, challenges, api_keys FROM qcp_reporting;
 REVOKE SELECT ON users FROM qcp_reporting;
 DO $$ BEGIN
   EXECUTE (SELECT format('GRANT SELECT (%s) ON users TO qcp_reporting', string_agg(quote_ident(column_name), ', '))
