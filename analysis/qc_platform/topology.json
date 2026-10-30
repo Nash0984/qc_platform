@@ -14544,7 +14544,9 @@
     "tools/dev/dev_sign_in_setup",
     "tools/list_manual_links"
   ],
-  "deadEnds": ["server/rules/load"],
+  "deadEnds": [
+    "server/rules/load"
+  ],
   "observations": [
     "8 route modules (admin, analytics, auth_routes, break_glass, cases, disputes, reference, transmittals) receive the whole shared hub from server/app.ts, so each gets a dispatch edge to all 9 hub services. Those edges are an upper bound. Passing each module only the services it calls would make the wiring exact.",
     "server/domain/cases (2,438 lines) writes 8 tables, including cases, clearances and transmittals, and has 7 direct importers. Case work, supervisory review and the transmittal sit in one class. The transmittal part (with server/export/snapqcs) is the cleanest service to split out first.",
@@ -14606,11 +14608,18 @@
         },
         {
           "label": "The finding is saved in the case record and the work log",
-          "nodes": ["cases", "case_events", "case_results"]
+          "nodes": [
+            "cases",
+            "case_events",
+            "case_results"
+          ]
         },
         {
           "label": "Each read and change is written to the audit log",
-          "nodes": ["server/audit/chain", "audit_log"]
+          "nodes": [
+            "server/audit/chain",
+            "audit_log"
+          ]
         }
       ]
     },
@@ -14629,7 +14638,12 @@
         },
         {
           "label": "In supervisory review the supervisor approves the finding or sends it back",
-          "nodes": ["server/domain/cases", "clearances", "hitl_tasks", "cases"]
+          "nodes": [
+            "server/domain/cases",
+            "clearances",
+            "hitl_tasks",
+            "cases"
+          ]
         },
         {
           "label": "Approved cases are drafted into a transmittal",
@@ -14643,11 +14657,16 @@
         },
         {
           "label": "A second person approves the transmittal",
-          "nodes": ["server/domain/cases", "transmittals"]
+          "nodes": [
+            "server/domain/cases",
+            "transmittals"
+          ]
         },
         {
           "label": "Upload to FNS SNAP-QCS: no code; staff upload the file outside the platform",
-          "nodes": ["server/export/snapqcs"]
+          "nodes": [
+            "server/export/snapqcs"
+          ]
         }
       ]
     },
@@ -14676,7 +14695,10 @@
         },
         {
           "label": "Flagged cases and a random comparison group form the work list",
-          "nodes": ["second_look_worklist", "hitl_tasks"]
+          "nodes": [
+            "second_look_worklist",
+            "hitl_tasks"
+          ]
         },
         {
           "label": "The analyst assigns each flagged case and records a decision",
@@ -14689,11 +14711,15 @@
         },
         {
           "label": "Results are watched for drift and fairness",
-          "nodes": ["server/domain/model_monitoring"]
+          "nodes": [
+            "server/domain/model_monitoring"
+          ]
         },
         {
           "label": "Model from ml_pipeline: no code; the list runs on rules, not a trained model",
-          "nodes": ["ml_pipeline/build_public_qc"]
+          "nodes": [
+            "ml_pipeline/build_public_qc"
+          ]
         }
       ]
     },
@@ -14712,7 +14738,11 @@
         },
         {
           "label": "The approved template is merged with the case details",
-          "nodes": ["server/domain/letters", "letter_templates", "cases"]
+          "nodes": [
+            "server/domain/letters",
+            "letter_templates",
+            "cases"
+          ]
         },
         {
           "label": "Reading level and address are checked",
@@ -14733,11 +14763,16 @@
         },
         {
           "label": "Letters are grouped into a batch for printing",
-          "nodes": ["server/domain/letters", "letter_batches"]
+          "nodes": [
+            "server/domain/letters",
+            "letter_batches"
+          ]
         },
         {
           "label": "Mailing: no code; the mail house receives the batch files",
-          "nodes": ["letter_batches"]
+          "nodes": [
+            "letter_batches"
+          ]
         }
       ]
     }
