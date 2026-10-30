@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-30 Coverage is checked on changed lines, in the repository
+
+- `.circleci/config.yml`: the `coverage-upload` job, which sent coverage to Codacy and waited on a `CODACY_PROJECT_TOKEN` that was never added, is replaced by `coverage-check`. It merges the 3 lcov parts with diff-cover 11.0.0 and fails when lines a branch adds or changes are under 90 percent covered. No job reads a secret now. Codacy's pull request check for code issues is unchanged; it needs no token.
+- `npm run test:coverage` adds `--enable-source-maps`. Without it, a function that never ran counted as covered.
+- `docs/CONVENTIONS.md` (Running the tests) gives the rule, the source and the local command.
+
 ## 2026-10-27 Codacy configuration file
 
 - `.codacy.yaml` is new, at the repository root where Codacy reads it (from the default branch). It leaves `research/**` out of Codacy's analysis: the research notes are Markdown working papers, and a local scan on 2026-10-27 found their style warnings made up about half of the 560 Markdown findings. Per Codacy's docs the file's excluded paths replace the "Ignored files" list in the Codacy app, and the file cannot turn tools or patterns on or off; that stays in the Codacy app and the Codacy CLI.

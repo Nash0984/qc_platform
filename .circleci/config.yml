@@ -3,14 +3,14 @@
 #
 # Runs npm run verify on each push and pull request, split across machines that run at once:
 # one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard, through scripts/verify.sh).
-# This replaced the GitHub Actions workflow, which is removed and turned off. Jobs: checks, parts 1 to 3 on Node from .nvmrc (with coverage) and on Node 26, and coverage-upload.
+# This replaced the GitHub Actions workflow, which is removed and turned off. Jobs: checks, parts 1 to 3 on Node from .nvmrc (with coverage) and on Node 26, and coverage-check.
 # Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
 # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
 # Every job installs its own tools, at the versions pinned in this file (install-lint-tools, and playwright-core from package.json): this needs no registry login and no secret.
 # A Linux virtual machine (Ubuntu 24.04, like the old runner), because the PDF browser needs a sandbox a container does not give, and Docker runs the Postgres server there.
 # Orb circleci/node 7.2.1: its source was read through the CircleCI connector on 2026-10-25. Its install command reads .nvmrc when no node-version is given.
-# Coverage: the 3 parts on the pinned Node write lcov reports (scripts/verify.sh, third argument) and hand them on. Only the coverage-upload job, which runs none of the branch's package code, receives the CODACY_PROJECT_TOKEN secret (from the CircleCI context named codacy, once `context: codacy` is added to it), and it sends the 3 reports to Codacy as partial reports and then closes the report. It skips itself while the token is missing.
-# Data handled: the repository's synthetic test data only. The only secret is CODACY_PROJECT_TOKEN, read from the CircleCI context codacy, never from this file.
+# Coverage: the 3 parts on the pinned Node write lcov reports (scripts/verify.sh, third argument) and hand them on. The coverage-check job merges them and fails when the lines a branch adds or changes are under 90 percent covered (diff-cover, against origin/main).
+# Data handled: the repository's synthetic test data only. No job reads a secret.
 version: 2.1
 
 orbs:
@@ -41,6 +41,7 @@ commands:
             pipx install shellcheck-py==0.11.0.1
             pipx install shfmt-py==4.2.0
             pipx install reuse==6.2.0
+            pipx install diff-cover==11.0.0
             echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
 
   install-pdf-browser:
@@ -81,7 +82,7 @@ jobs:
         description: Which third of the test files to run, 1 to 3.
         type: integer
       coverage:
-        description: Write an lcov report for this part and hand it to the coverage-upload job.
+        description: Write an lcov report for this part and hand it to the coverage-check job.
         type: boolean
         default: false
     machine:
@@ -128,35 +129,24 @@ jobs:
                 no_output_timeout: 15m
                 command: npm run verify -- tests << parameters.part >>/3
 
-  coverage-upload:
+  coverage-check:
     description: >-
-      The only job that sees the Codacy token, and it runs no npm, test or package code from the branch: it checks out, receives the
-      3 lcov reports, checks Codacy's get.sh against a pinned SHA-256 and runs it. get.sh checks the reporter program it downloads
-      against Codacy's published SHA-512 (reporter version pinned below, so "latest" is never used). With no CODACY_PROJECT_TOKEN
-      it stops before any download. To update the script or reporter: download https://coverage.codacy.com/get.sh, read it, run
-      sha256sum on it, and change the hash and the reporter version together.
-    docker:
-      - image: cimg/base:current
-    resource_class: small
-    environment:
-      CODACY_REPORTER_VERSION: 14.1.3
+      Merges the 3 lcov reports (a line counts as covered when any part covers it) and fails when the lines this branch adds or
+      changes, compared with origin/main, are under 90 percent covered. 90 percent is the lower limit Google gives for coverage per
+      change (Google Testing Blog, "Code coverage best practices", August 2020). On main itself the diff is empty and the check passes.
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
     steps:
       - checkout
       - attach_workspace:
           at: .
+      - install-lint-tools
       - run:
-          name: Send the 3 coverage parts to Codacy, then close the report
+          name: Check coverage of the changed lines
           command: |
-            if [ -z "${CODACY_PROJECT_TOKEN:-}" ]; then
-              echo "CODACY_PROJECT_TOKEN is not set: skipping the Codacy coverage upload"
-              exit 0
-            fi
-            curl -sSL --fail --retry 3 -o get.sh https://coverage.codacy.com/get.sh
-            echo "f7fbb3417019d0f73f50426c78cbcd59ed0d57d3c43b25096d0f600ce579cf69  get.sh" | sha256sum -c -
-            for part in 1 2 3; do
-              bash get.sh report --partial --skip -r "coverage/part-${part}.lcov"
-            done
-            bash get.sh final --skip
+            git fetch --quiet origin main
+            diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov --compare-branch=origin/main --fail-under=90
 
 workflows:
   check-every-pull-request:
@@ -168,8 +158,7 @@ workflows:
           matrix:
             parameters:
               part: [1, 2, 3]
-      - coverage-upload:
-          # After the CircleCI context named codacy exists and holds CODACY_PROJECT_TOKEN, add `context: codacy` here. CircleCI's docs do not say what happens when a job names a context that does not exist, so the line stays out until then; without it the job sees no token and skips itself.
+      - coverage-check:
           requires:
             - tests-pinned-1
             - tests-pinned-2
