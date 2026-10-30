@@ -4966,9 +4966,23 @@
     },
     "/api/sample/frames": {
       "put": {
+        "operationId": "sample.frameSet",
+        "summary": "Set the size of the monthly sampling frame",
         "tags": ["sample"],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"ok": {"type": "boolean", "enum": [true]}},
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -4977,9 +4991,34 @@
     },
     "/api/sample/list": {
       "post": {
+        "operationId": "sample.listLoad",
+        "summary": "Load the drawn sample list for a month",
         "tags": ["sample"],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "added": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["added", "skipped"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -4988,18 +5027,182 @@
     },
     "/api/sample/plan": {
       "put": {
+        "operationId": "sample.planSet",
+        "summary": "Set the annual sampling plan",
         "tags": ["sample"],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requiredAnnual": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "monthlyTarget": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ruleId": {"type": "string"},
+                    "ruleTier": {"type": "number"}
+                  },
+                  "required": [
+                    "requiredAnnual",
+                    "monthlyTarget",
+                    "ruleId",
+                    "ruleTier"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
         }
       },
       "get": {
+        "operationId": "sample.planRead",
+        "summary": "Read the sampling plan with what has happened against it",
         "tags": ["sample"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "query",
+            "name": "fy",
+            "required": false,
+            "description": "Fiscal year from 2000 to 2100. Required; checked after sign-in."
+          },
+          {
+            "schema": {"type": "string", "enum": ["Active", "Negative"]},
+            "in": "query",
+            "name": "caseType",
+            "required": false,
+            "description": "Defaults to Active."
+          }
+        ],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fiscalYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "caseType": {
+                      "type": "string",
+                      "enum": ["Active", "Negative"]
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "avgMonthlyCaseload": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "formula": {
+                              "type": "string",
+                              "enum": ["standard", "reduced"]
+                            },
+                            "requiredAnnual": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "monthlyTarget": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "ruleId": {"type": "string"},
+                            "ruleTier": {"type": "number"},
+                            "reliabilityStatement": {"type": "boolean"}
+                          },
+                          "required": [
+                            "avgMonthlyCaseload",
+                            "formula",
+                            "requiredAnnual",
+                            "monthlyTarget",
+                            "ruleId",
+                            "ruleTier",
+                            "reliabilityStatement"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {"type": "null"}
+                      ]
+                    },
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": {"type": "string"},
+                          "universe": {"type": ["number", "null"]},
+                          "listed": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "received": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["month", "universe", "listed", "received"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "growth": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "actualAvg": {"type": "number"},
+                            "pctOverEstimate": {"type": "number"},
+                            "largerSampleRequired": {"type": "boolean"},
+                            "requiredAtActual": {"type": ["number", "null"]}
+                          },
+                          "required": [
+                            "actualAvg",
+                            "pctOverEstimate",
+                            "largerSampleRequired",
+                            "requiredAtActual"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {"type": "null"}
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fiscalYear",
+                    "caseType",
+                    "plan",
+                    "months",
+                    "growth"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -5008,9 +5211,279 @@
     },
     "/api/payment-error-rate": {
       "get": {
+        "operationId": "sample.paymentErrorRate",
+        "summary": "Read the weighted payment error rate beside the published rates",
         "tags": ["sample"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "query",
+            "name": "fy",
+            "required": false,
+            "description": "Fiscal year from 2000 to 2100. Required; checked after sign-in."
+          }
+        ],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fiscalYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "method": {"type": "string"},
+                    "jurisdiction": {"type": ["string", "null"]},
+                    "computed": {
+                      "type": "object",
+                      "properties": {
+                        "overRate": {"type": ["number", "null"]},
+                        "underRate": {"type": ["number", "null"]},
+                        "rate": {"type": ["number", "null"]},
+                        "months": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "month": {"type": "string"},
+                              "completed": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "universe": {"type": ["number", "null"]},
+                              "weight": {"type": ["number", "null"]}
+                            },
+                            "required": [
+                              "month",
+                              "completed",
+                              "universe",
+                              "weight"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "missingFrames": {
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "overPct": {"type": ["number", "null"]},
+                        "underPct": {"type": ["number", "null"]},
+                        "ratePct": {"type": ["number", "null"]},
+                        "unratedReviews": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "overRate",
+                        "underRate",
+                        "rate",
+                        "months",
+                        "missingFrames",
+                        "completed",
+                        "overPct",
+                        "underPct",
+                        "ratePct",
+                        "unratedReviews"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "published": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "pct": {"type": "number"},
+                                "overPct": {"type": ["number", "null"]},
+                                "underPct": {"type": ["number", "null"]},
+                                "citation": {"type": "string"},
+                                "tier": {"type": "number"}
+                              },
+                              "required": [
+                                "pct",
+                                "overPct",
+                                "underPct",
+                                "citation",
+                                "tier"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {"type": "null"}
+                          ]
+                        },
+                        "national": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "pct": {"type": "number"},
+                                "overPct": {"type": ["number", "null"]},
+                                "underPct": {"type": ["number", "null"]},
+                                "citation": {"type": "string"},
+                                "tier": {"type": "number"}
+                              },
+                              "required": [
+                                "pct",
+                                "overPct",
+                                "underPct",
+                                "citation",
+                                "tier"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {"type": "null"}
+                          ]
+                        },
+                        "stateRankLowToHigh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "position": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "of": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": ["position", "of"],
+                              "additionalProperties": false
+                            },
+                            {"type": "null"}
+                          ]
+                        }
+                      },
+                      "required": ["state", "national", "stateRankLowToHigh"],
+                      "additionalProperties": false
+                    },
+                    "comparison": {
+                      "type": "object",
+                      "properties": {
+                        "computedMinusPublishedPoints": {
+                          "type": ["number", "null"]
+                        },
+                        "computedMinusNationalPoints": {
+                          "type": ["number", "null"]
+                        },
+                        "publishedToNationalPct": {"type": ["number", "null"]}
+                      },
+                      "required": [
+                        "computedMinusPublishedPoints",
+                        "computedMinusNationalPoints",
+                        "publishedToNationalPct"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "costShare": {
+                      "type": "object",
+                      "properties": {
+                        "computed": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "inForce": {
+                                      "type": "boolean",
+                                      "enum": [true]
+                                    },
+                                    "sharePct": {"type": "number"},
+                                    "tier": {"type": "string"}
+                                  },
+                                  "required": ["inForce", "sharePct", "tier"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "inForce": {
+                                      "type": "boolean",
+                                      "enum": [false]
+                                    },
+                                    "code": {"type": "string"}
+                                  },
+                                  "required": ["inForce", "code"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {"type": "null"}
+                          ]
+                        },
+                        "published": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "inForce": {
+                                      "type": "boolean",
+                                      "enum": [true]
+                                    },
+                                    "sharePct": {"type": "number"},
+                                    "tier": {"type": "string"}
+                                  },
+                                  "required": ["inForce", "sharePct", "tier"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "inForce": {
+                                      "type": "boolean",
+                                      "enum": [false]
+                                    },
+                                    "code": {"type": "string"}
+                                  },
+                                  "required": ["inForce", "code"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {"type": "null"}
+                          ]
+                        },
+                        "rateYearMapping": {"type": "string"}
+                      },
+                      "required": ["computed", "published", "rateYearMapping"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "fiscalYear",
+                    "method",
+                    "jurisdiction",
+                    "computed",
+                    "published",
+                    "comparison",
+                    "costShare"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
