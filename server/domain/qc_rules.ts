@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month, and turns a missing rule into a clear domain error. Also lists rules used below the minimum evidence tier as provisional.
+ * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values, corrective action trigger thresholds) from rule records as of a sample month, and turns a missing rule into a clear domain error. Also lists rules used below the minimum evidence tier as provisional.
  * @module domain/qc_rules
- * @see 7 USC 2013(a)(2)(B); rule ids qc.* and snap.param.*
+ * @see 7 USC 2013(a)(2)(B); 7 CFR 275.16(b); rule ids qc.* and snap.param.*
  * @remarks
  * Data handled: none - rule parameters only; no personal data.
  * Access: none - read-only lookups; callers enforce access.
@@ -18,6 +18,17 @@ import {rulesInForceOnForSampleMonth, type RuleContext} from './calc.js';
 import type {HolidayRules} from './deadlines.js';
 import {DomainError} from './errors.js';
 import type {Band} from './sampling.js';
+
+/** A threshold read from a rule record, with where it comes from. */
+export interface RuleThreshold {
+  value: number;
+  ruleId: string;
+  citation: string;
+  /** The jurisdiction whose record gave the value. */
+  jurisdiction: string;
+}
+export type CorrectiveActionTriggerKey =
+  'paymentErrorRate' | 'negativeErrorRate' | 'notCompleteShare';
 
 /** Evidence tier above which a rule counts as provisional. Tier 2 rules still compute, and the case reports them. */
 const MIN_TIER = 1;
@@ -169,6 +180,33 @@ export class QcRules {
         rulesInForceOn,
         jurisdiction: this.jurisdiction,
       }).rule.source.tier,
+    };
+  }
+  /**
+   * The three 7 CFR 275.16(b) corrective action thresholds for a sample month, from the qc.cap.* records.
+   * Each is resolved for this jurisdiction through the rule set, so a nearer jurisdiction's record wins over the federal one, and the result names whose record was used.
+   */
+  correctiveActionThresholds(
+    sampleMonth: string,
+  ): Record<CorrectiveActionTriggerKey, RuleThreshold> {
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const read = (ruleId: string): RuleThreshold => {
+      const value = this.valueAt<number>(ruleId, at);
+      const {rule} = this.rules.resolve(ruleId, {
+        rulesInForceOn: at,
+        jurisdiction: this.jurisdiction,
+      });
+      return {
+        value,
+        ruleId,
+        citation: rule.source.citation,
+        jurisdiction: rule.jurisdiction,
+      };
+    };
+    return {
+      paymentErrorRate: read('qc.cap.payment_error_trigger_pct'),
+      negativeErrorRate: read('qc.cap.negative_error_trigger_pct'),
+      notCompleteShare: read('qc.cap.not_complete_trigger_pct'),
     };
   }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
