@@ -84,7 +84,11 @@ const idp: Server = createServer(async (req, res) => {
       return res.end(JSON.stringify({error: 'invalid_grant'}));
     }
     codes.delete(new URLSearchParams(body).get('code')!);
-    const id_token = await new SignJWT({nonce: c.nonce, amr: ['mfa']})
+    const id_token = await new SignJWT({
+      nonce: c.nonce,
+      amr: ['mfa'],
+      acr: 'phr',
+    })
       .setProtectedHeader({alg: 'RS256', kid: 'k1'})
       .setIssuer(base)
       .setAudience(CLIENT)

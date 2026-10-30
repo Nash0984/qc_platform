@@ -12,6 +12,16 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-30 Every staff role signs in with a passkey; recovery codes are gone
+
+- Default: every staff account needs a phishing-resistant second factor. That is a passkey or security key (WebAuthn; a synced passkey is fine at AAL2), or an agency OIDC sign-in whose ID token says `acr` is `phr` or `phrh`. Authenticator app codes are refused. Sources: NIST SP 800-63B-4 (July 2025) sec. 2.2.2; OMB M-22-09; OpenID Connect EAP ACR Values 1.0. AAL3 is not added; QC systems are Moderate impact (SP 800-63-4 sec. 3.3).
+- Settings: `auth.mfa.phishingResistantRoles` and `auth.mfa.recoveryCodes` are removed. `auth.mfa.appCodeRoles` (default empty) lists roles that may use app codes, and `auth.mfa.appCodeReason` says why. The settings check fails on listed roles with no reason and on unknown roles. The break-glass administrator never may use app codes.
+- Recovery codes are removed: the `recovery_codes` table, the `recoveryCode` field on `POST /api/auth/mfa/verify`, the recovery screens and the `recovery_code_used` notice.
+- Lost key: `POST /api/admin/users/{id}/reset-sign-in` (`admin.resetSignIn`). It needs the new permission `user:reset_sign_in` (security manager only) and the new gate HG-13 (fresh second factor, reason). It removes the person's passkeys and app, ends their sessions, writes `auth.mfa.reset` and tells the person and the security role. Nobody can reset their own sign-in.
+- Agency sign-in: a provider with `trustIdpMfa` is asked for `acr_values=phr`. Only `acr` `phr` or `phrh` skips the local key. `amr` `mfa` alone counts only for roles in `appCodeRoles`. SAML never counts.
+- `locked_out` notices now also fire on a lock from wrong app codes.
+- Tests sign in with a software passkey (`test/support.ts`).
+
 ## 2026-10-30 Coverage is checked on changed lines, in the repository
 
 - `.circleci/config.yml`: the `coverage-upload` job, which sent coverage to Codacy and waited on a `CODACY_PROJECT_TOKEN` that was never added, is replaced by `coverage-check`. It merges the 3 lcov parts with diff-cover 11.0.0 and fails when lines a branch adds or changes are under 90 percent covered. No job reads a secret now. Codacy's pull request check for code issues is unchanged; it needs no token.

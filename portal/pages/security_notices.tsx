@@ -47,7 +47,7 @@ const SIGNAL: Record<string, string> = {
   break_glass_enabled: 'Emergency account switched on',
   key_revoked: 'Unused key revoked',
   authenticator_added: 'New sign-in method',
-  recovery_code_used: 'Recovery code used',
+  sign_in_reset: 'Sign-in reset',
   locked_out: 'Locked out',
   review_opened: 'Access review opened',
   review_overdue: 'Access review late',

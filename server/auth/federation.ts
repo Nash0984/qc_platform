@@ -4,10 +4,10 @@
 /**
  * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning. Every call to a provider (discovery, token, signing keys) is refused unless its host is on outboundHosts (X-21.1). The role claim and the staff id claim may be a dotted path into an object claim, as Clerk sends custom data.
  * @module auth/federation
- * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2; X-21.1
+ * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2; OpenID Connect EAP ACR Values 1.0; NIST SP 800-63B-4 sec. 2.2.2; X-21.1
  * @remarks
  * Data handled: Identity-provider issuer, subject, email and whether the provider verified it, display name, group claims and staff id; logout tokens; the page to return to; a hash of the browser's round-trip cookie and of the session going back for its check. Protection: round-trip records expire in 10 minutes and are deleted as they are used; a return must come from the browser that started it; provider secrets come from the environment; logout tokens are checked against the provider's published keys and used once.
- * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA. The hourly check keeps only the caller's own fully signed-in session from the same provider for the same person; any failure ends that session.
+ * Access: none before sign-in; this establishes the session. The local passkey or security key still applies, except for an OIDC provider with trustIdpMfa whose ID token says acr "phr" or "phrh" (phishing resistant), or says amr "mfa" for a person whose every role is in auth.mfa.appCodeRoles. SAML never counts. The hourly check keeps only the caller's own fully signed-in session from the same provider for the same person; any failure ends that session.
  */
 import * as client from 'openid-client';
 import {
@@ -101,6 +101,9 @@ function sameBrowser(stored: unknown, presented: string | undefined): boolean {
 }
 
 const CHALLENGE_MS = 10 * 60_000;
+
+/** The acr values that say the provider used a phishing-resistant authenticator: "phr", and "phrh" when it is also hardware protected (OpenID Connect EAP ACR Values 1.0, sec. 2). */
+const PHISHING_RESISTANT_ACR = ['phr', 'phrh'];
 
 /** A page path inside the web app, or undefined. The finish always redirects to "/#" plus this path, so it can never leave the platform's own address. */
 export function safeReturnTo(v: unknown): string | undefined {
@@ -265,6 +268,8 @@ export class Federation {
       code_challenge_method: 'S256',
       state,
       nonce,
+      // Ask a trusted provider for a phishing-resistant sign-in; only an ID token that says so skips the local key (OpenID Connect Core 1.0 sec. 3.1.2.1).
+      ...(p.trustIdpMfa ? {acr_values: 'phr'} : {}),
     });
     return url.href;
   }
@@ -328,6 +333,7 @@ export class Federation {
           string[] | undefined,
         staffRef: this.staffRefOf(claims),
         mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
+        acr: typeof claims.acr === 'string' ? claims.acr : undefined,
       },
       ctx,
       {returnTo: v.returnTo, sessionHash: v.sessionHash},
@@ -644,7 +650,7 @@ export class Federation {
 
   private async finish(
     p: (OidcProvider | SamlProvider) & {kind: 'oidc' | 'saml'},
-    id: Asserted & {mfa: boolean},
+    id: Asserted & {mfa: boolean; acr?: string},
     ctx: {ip?: string; ua?: string},
     trip: RoundTrip = {},
   ): Promise<{
@@ -705,7 +711,8 @@ export class Federation {
           },
         });
     }
-    const skipLocal = !!(p.trustIdpMfa && id.mfa);
+    const viaProvider = await this.providerSecondFactor(p, id, u.id);
+    const skipLocal = viaProvider !== null;
     const has = await this.auth.hasMfa(u.id);
     const stage = skipLocal ? 'full' : has ? 'pending' : 'enroll';
     const s = await this.auth.newSession(
@@ -719,8 +726,28 @@ export class Federation {
       actorId: u.id,
       action: 'auth.federated',
       outcome: 'success',
-      detail: {provider: p.id, next: stage},
+      detail: {
+        provider: p.id,
+        next: stage,
+        ...(viaProvider ? {secondFactor: viaProvider, acr: id.acr} : {}),
+      },
     });
     return {...s, stage, returnTo};
+  }
+
+  /**
+   * Whether the provider's own sign-in stands in for the local second factor, and why. Only an OIDC provider with trustIdpMfa counts.
+   * "acr" when the ID token says acr "phr" or "phrh" (phishing resistant, NIST SP 800-63B-4 sec. 2.2.2). "amr" when it says only amr "mfa", which counts
+   * only for a person who may use app codes (every role in auth.mfa.appCodeRoles). SAML never counts: the person also uses a local passkey or key.
+   */
+  private async providerSecondFactor(
+    p: (OidcProvider | SamlProvider) & {kind: 'oidc' | 'saml'},
+    id: {mfa: boolean; acr?: string},
+    userId: string,
+  ): Promise<'acr' | 'amr' | null> {
+    if (p.kind !== 'oidc' || !p.trustIdpMfa) return null;
+    if (id.acr && PHISHING_RESISTANT_ACR.includes(id.acr)) return 'acr';
+    if (id.mfa && !(await this.auth.keyOnly(userId))) return 'amr';
+    return null;
   }
 }
