@@ -16,6 +16,7 @@
 
 import importlib.util
 import json
+import os
 import re
 import sys
 from collections import defaultdict
@@ -428,10 +429,18 @@ def load_data_dirs(root):
 
 
 def add_data_reads(code, data_dirs, edges):
-    """Settings and reference data folders read by path."""
+    """Settings and reference data folders read by path or JSON import."""
     for mid, text in code.items():
+        # A JSON import such as '../../reference_data/jurisdictions.json'.
+        src_dir = Path(mid).parent
+        for m in IMPORT_RE.finditer(text):
+            spec = m.group(3)
+            if spec.startswith(".") and spec.endswith(".json"):
+                key = os.path.normpath(src_dir / spec).removesuffix(".json")
+                if key in data_dirs:
+                    edges.add((mid, key, "read"))
         if mid.startswith("portal/"):
-            continue
+            continue  # portal strings such as /api/second-look/settings/... are URLs
         for lit in literals(text):
             if re.search(r"\s", lit):
                 continue  # a sentence (a message), not a path
