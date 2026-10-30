@@ -527,7 +527,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
       );
   }
   for (const r of c.auth.mfa.appCodeRoles)
-    if (!c.roles[r])
+    if (!Object.hasOwn(c.roles, r))
       errs.push(`auth.mfa.appCodeRoles names a role that does not exist: ${r}`);
   if (c.auth.mfa.appCodeRoles.length && !c.auth.mfa.appCodeReason)
     errs.push(

@@ -86,8 +86,11 @@ const BROWSER_ENV = [
 export function browserEnv(
   from: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
+  const keep = new Set<string>(BROWSER_ENV);
   return Object.fromEntries(
-    BROWSER_ENV.flatMap(k => (from[k] === undefined ? [] : [[k, from[k]]])),
+    Object.entries(from).filter(
+      (e): e is [string, string] => keep.has(e[0]) && e[1] !== undefined,
+    ),
   );
 }
 
@@ -205,7 +208,7 @@ export async function printHtmlPdfs(docs: string[]): Promise<Uint8Array[]> {
 export async function makeLetterPdfs(letters: LetterPage[]): Promise<Buffer[]> {
   const printed = await printHtmlPdfs(letters.map(pdfDocumentHtml));
   return Promise.all(
-    printed.map((pdf, i) => withPdfUaMetadata(pdf, letters[i])),
+    letters.map((l, i) => withPdfUaMetadata(printed.at(i)!, l)),
   );
 }
 
