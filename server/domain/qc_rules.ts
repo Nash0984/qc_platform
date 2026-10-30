@@ -25,6 +25,12 @@ import type {HolidayRules} from './deadlines.js';
 import {DomainError} from './errors.js';
 import type {Band} from './sampling.js';
 
+/** Reads the value an evaluation computed for `id`. Reads own properties only, so an id such as "constructor" gives undefined, never an Object.prototype value. */
+const ownValue = (values: Record<string, unknown>, id: string): unknown =>
+  Object.hasOwn(values, id)
+    ? Object.getOwnPropertyDescriptor(values, id)?.value
+    : undefined;
+
 /** A percent from 0 to 100. Only asPercent makes one, so a value of this type has been checked. */
 export type Percent = number & {readonly __percent: unique symbol};
 /** Bounds of a percent: math, not a rule. */
@@ -118,12 +124,15 @@ export class QcRules {
   private valueAt<T>(id: string, rulesInForceOn: string): T {
     return this.engine(
       () =>
-        evaluate(
-          this.rules,
-          {},
-          {rulesInForceOn, jurisdiction: this.jurisdiction},
-          [id],
-        ).values[id] as T,
+        ownValue(
+          evaluate(
+            this.rules,
+            {},
+            {rulesInForceOn, jurisdiction: this.jurisdiction},
+            [id],
+          ).values,
+          id,
+        ) as T,
     );
   }
   /** Runs a rule engine call. Rule errors a person can fix become domain errors with a plain message, so none reaches the user as a server error. */
@@ -329,9 +338,12 @@ export class QcRules {
       meets: (factId, value) =>
         this.engine(
           () =>
-            evaluate(this.rules, {...off, [factId]: value}, scope, [
+            ownValue(
+              evaluate(this.rules, {...off, [factId]: value}, scope, [
+                CORRECTIVE_ACTION_TEST_RULE,
+              ]).values,
               CORRECTIVE_ACTION_TEST_RULE,
-            ]).values[CORRECTIVE_ACTION_TEST_RULE] === true,
+            ) === true,
         ),
       belowNeedsPerson: id => BELOW_NEEDS_PERSON.has(id),
     };

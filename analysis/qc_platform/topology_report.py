@@ -14,6 +14,7 @@ from collections import defaultdict
 
 
 def fan(doc, kind, end):
+    """Map each edge end of one kind to the set of nodes at its other end."""
     out = defaultdict(set)
     other = "source" if end == "target" else "target"
     for e in doc["edges"]:
@@ -24,7 +25,8 @@ def fan(doc, kind, end):
 
 # Each observation function returns one sentence group, or None when the
 # extraction found nothing to say about it.
-def hub_observation(doc, stats):
+def hub_observation(_doc, stats):
+    """Describe the route modules that receive the whole service hub."""
     hub = stats["hub_routes"]
     if not hub:
         return None
@@ -40,6 +42,7 @@ def hub_observation(doc, stats):
 
 
 def core_observation(doc, stats):
+    """Describe the size, table writes and importers of server/domain/cases."""
     mods = stats["mods"]
     core = "server/domain/cases"
     if core not in mods:
@@ -56,7 +59,8 @@ def core_observation(doc, stats):
     )
 
 
-def shared_tables_observation(doc, stats):
+def shared_tables_observation(doc, _stats):
+    """Describe the two tables read by the most modules."""
     readers = fan(doc, "read", "target")
     writers = fan(doc, "write", "target")
     busiest = sorted(readers, key=lambda t: -len(readers[t]))[:2]
@@ -71,7 +75,8 @@ def shared_tables_observation(doc, stats):
     )
 
 
-def unresolved_observation(doc, stats):
+def unresolved_observation(_doc, stats):
+    """Describe what the extractor could not resolve or suppressed."""
     return (
         "Unresolved by the extractor: "
         + (", ".join(stats["dyn_sql"]) or "none")
@@ -84,6 +89,7 @@ def unresolved_observation(doc, stats):
 
 
 def test_only_observation(doc, stats):
+    """Describe dead-end modules that only tests import."""
     test_users = stats["test_users"]
     only_tests = [m for m in doc["deadEnds"] if test_users[m]]
     if not only_tests:
@@ -96,7 +102,8 @@ def test_only_observation(doc, stats):
     )
 
 
-def ml_observation(doc, stats):
+def ml_observation(doc, _stats):
+    """Describe how many edges join ml_pipeline to the rest of the system."""
     py = [e for e in doc["edges"] if e["source"].startswith("ml_pipeline/")]
     return (
         f"ml_pipeline has {len(py)} edges to the rest of the system. The"
@@ -106,7 +113,8 @@ def ml_observation(doc, stats):
     )
 
 
-def handoff_observation(doc, stats):
+def handoff_observation(_doc, _stats):
+    """Describe the two hand-offs that leave the platform as files."""
     return (
         "Two hand-offs leave the platform as files with no sending code:"
         " the SNAP-QCS transmittal file (server/export/snapqcs) is never"
@@ -126,7 +134,8 @@ OBSERVATIONS = [
 ]
 
 
-def observations(doc, stats, tables):
+def observations(doc, stats):
+    """Return up to 7 observation sentences that have something to say."""
     found = (make(doc, stats) for make in OBSERVATIONS)
     return [o for o in found if o is not None][:7]
 
@@ -378,6 +387,7 @@ def kind_counts(items):
 
 
 def print_domains(doc):
+    """Print each domain with its leaf count and lines of code."""
     print(f"domains: {len(doc['root']['children'])}")
     for d in doc["root"]["children"]:
         loc = sum(x["loc"] for x in d["children"] if x["kind"] != "datastore")
@@ -385,6 +395,7 @@ def print_domains(doc):
 
 
 def print_flows(doc, missing):
+    """Print each persona flow, its steps and any flow ids not found."""
     print("flows:")
     for f in doc["flows"]:
         print(f"  {f['name']} ({len(f['steps'])} steps)")
@@ -395,6 +406,7 @@ def print_flows(doc, missing):
 
 
 def summary(doc, stats, out_dir):
+    """Print the counts, dead ends, observations and flows of the map."""
     leaves = [x for d in doc["root"]["children"] for x in d["children"]]
     routes = stats["routes"]
     print(f"wrote {out_dir / 'topology.json'}")
