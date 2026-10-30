@@ -12,6 +12,15 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-27 Test coverage reports go to Codacy (PR #71)
+
+- `npm run test:coverage` is new. `scripts/verify.sh tests <part> <file>` writes an lcov report for one part of the tests (Node's built-in coverage, paths relative to the repository). `.gitignore` lists `/coverage`.
+- `.circleci/config.yml`: the 3 test parts on the pinned Node write an lcov report and hand it on. A new `coverage-upload` job, the only one that receives the `CODACY_PROJECT_TOKEN` secret (from a CircleCI context named `codacy`, once `context: codacy` is added to the job; the line is left out until the context exists because CircleCI's docs do not say what happens otherwise) and the only one that runs none of the branch's package code, sends the 3 reports to Codacy as partial reports and then closes the report. It stops before any download while the token is missing, checks Codacy's `get.sh` against a pinned SHA-256 and pins the reporter to 14.1.3 (the script checks the reporter's own SHA-512); updating either is one deliberate edit in that job. The config compiles with the CircleCI connector (org gh/Nash0984). Two independent reviews of the pull request led to the separate job, the token guard and the `coverage/` folder creation in `verify.sh`.
+
+## 2026-10-27 One list of CI tool versions
+
+- `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
+
 ## 2026-10-26 The uncapped benefit feature can go above 1.0
 
 - `unc_rawben_rel_max` in `server/domain/second_look_features.ts` now lets net income go below zero, as the Better Government Lab defines it (brief of May 22, 2026, Table 1). Before, it reused FNS-380 line 33, which is built from net income floored at zero, so the ratio never passed 1.0 and every delivered rule that needs more than 1.0 could never fire (6, 11, 8 and 11 rules in the four Delaware lists). The share of net income is read from the rate line 33 used, not typed in the feature.
@@ -27,7 +36,7 @@ How to read an entry:
 ## 2026-10-25 CI runs the tests in 3 parts at once
 
 - `.github/workflows/check-every-pull-request.yml` has one checks job on the pinned Node and 6 test jobs: parts 1 to 3 on Node 24 and Node 26. Each test job has its own Postgres 18. A pull request finishes in about 7.5 minutes, down from about 10.5.
-- `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds; the slowest measured part took 369.
+- `scripts/verify.sh` takes `checks` (every step but the tests) or `tests <index>/<total>` (one part, Node's `--test-shard`). With no argument it runs everything, as before. A part on Postgres gets 460 seconds (560 with the coverage report, which added about 79 seconds on CircleCI: 367 s without, 445 s with); the slowest measured part took 369.
 - Every CI job runs inside one image, `dev/ci/Dockerfile` (`ghcr.io/nash0984/qc-platform-ci`): Chromium from the `playwright-core` version in `package.json`, the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts the letters use, and ruff, ShellCheck, shfmt and reuse at pinned versions. No job calls `apt-get`, so a slow Ubuntu mirror (about 40 KB/s on 2026-10-25, two jobs stopped at the 5-minute install limit) no longer stops a run. The first job builds the image only when `package.json`'s Playwright version or the Dockerfile changes.
 
 ## 2026-10-25 sign-in: the role claim can be a path, and a Clerk setup page

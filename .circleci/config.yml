@@ -3,13 +3,14 @@
 #
 # Runs npm run verify on each push and pull request, split across machines that run at once:
 # one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard, through scripts/verify.sh).
-# This replaces .github/workflows/check-every-pull-request.yml, turned off because GitHub Actions uses the repository's app tokens. The jobs are the same: checks, and parts 1 to 3 on Node from .nvmrc and on Node 26.
+# This replaced the GitHub Actions workflow, which is removed and turned off. Jobs: checks, parts 1 to 3 on Node from .nvmrc (with coverage) and on Node 26, and coverage-upload.
 # Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
 # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
-# Every job installs its own tools, at the versions pinned in dev/ci/Dockerfile (keep the two in step): this needs no registry login and no secret.
+# Every job installs its own tools, at the versions pinned in this file (install-lint-tools, and playwright-core from package.json): this needs no registry login and no secret.
 # A Linux virtual machine (Ubuntu 24.04, like the old runner), because the PDF browser needs a sandbox a container does not give, and Docker runs the Postgres server there.
 # Orb circleci/node 7.2.1: its source was read through the CircleCI connector on 2026-10-25. Its install command reads .nvmrc when no node-version is given.
-# Data handled: the repository's synthetic test data only. No secrets are set.
+# Coverage: the 3 parts on the pinned Node write lcov reports (scripts/verify.sh, third argument) and hand them on. Only the coverage-upload job, which runs none of the branch's package code, receives the CODACY_PROJECT_TOKEN secret (from the CircleCI context named codacy, once `context: codacy` is added to it), and it sends the 3 reports to Codacy as partial reports and then closes the report. It skips itself while the token is missing.
+# Data handled: the repository's synthetic test data only. The only secret is CODACY_PROJECT_TOKEN, read from the CircleCI context codacy, never from this file.
 version: 2.1
 
 orbs:
@@ -29,7 +30,7 @@ commands:
           pnpm-version: '10'
 
   install-lint-tools:
-    description: The lint tools npm run verify needs, at the versions in dev/ci/Dockerfile. reuse needs the file package.
+    description: The lint tools npm run verify needs. This is the one place their versions are pinned. reuse needs the file package.
     steps:
       - run:
           name: Install lint tools
@@ -79,6 +80,10 @@ jobs:
       part:
         description: Which third of the test files to run, 1 to 3.
         type: integer
+      coverage:
+        description: Write an lcov report for this part and hand it to the coverage-upload job.
+        type: boolean
+        default: false
     machine:
       image: ubuntu-2404:current
     resource_class: medium
@@ -104,10 +109,54 @@ jobs:
             done
             echo 'Postgres did not start' >&2
             exit 1
+      - when:
+          condition: << parameters.coverage >>
+          steps:
+            - run:
+                name: Verify (tests, part << parameters.part >> of 3, with coverage)
+                no_output_timeout: 15m
+                command: npm run verify -- tests << parameters.part >>/3 coverage/part-<< parameters.part >>.lcov
+            - persist_to_workspace:
+                root: .
+                paths:
+                  - coverage/part-<< parameters.part >>.lcov
+      - unless:
+          condition: << parameters.coverage >>
+          steps:
+            - run:
+                name: Verify (tests, part << parameters.part >> of 3)
+                no_output_timeout: 15m
+                command: npm run verify -- tests << parameters.part >>/3
+
+  coverage-upload:
+    description: >-
+      The only job that sees the Codacy token, and it runs no npm, test or package code from the branch: it checks out, receives the
+      3 lcov reports, checks Codacy's get.sh against a pinned SHA-256 and runs it. get.sh checks the reporter program it downloads
+      against Codacy's published SHA-512 (reporter version pinned below, so "latest" is never used). With no CODACY_PROJECT_TOKEN
+      it stops before any download. To update the script or reporter: download https://coverage.codacy.com/get.sh, read it, run
+      sha256sum on it, and change the hash and the reporter version together.
+    docker:
+      - image: cimg/base:current
+    resource_class: small
+    environment:
+      CODACY_REPORTER_VERSION: 14.1.3
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
       - run:
-          name: Verify (tests, part << parameters.part >> of 3)
-          no_output_timeout: 15m
-          command: npm run verify -- tests << parameters.part >>/3
+          name: Send the 3 coverage parts to Codacy, then close the report
+          command: |
+            if [ -z "${CODACY_PROJECT_TOKEN:-}" ]; then
+              echo "CODACY_PROJECT_TOKEN is not set: skipping the Codacy coverage upload"
+              exit 0
+            fi
+            curl -sSL --fail --retry 3 -o get.sh https://coverage.codacy.com/get.sh
+            echo "f7fbb3417019d0f73f50426c78cbcd59ed0d57d3c43b25096d0f600ce579cf69  get.sh" | sha256sum -c -
+            for part in 1 2 3; do
+              bash get.sh report --partial --skip -r "coverage/part-${part}.lcov"
+            done
+            bash get.sh final --skip
 
 workflows:
   check-every-pull-request:
@@ -115,9 +164,16 @@ workflows:
       - checks
       - tests:
           name: tests-pinned-<< matrix.part >>
+          coverage: true
           matrix:
             parameters:
               part: [1, 2, 3]
+      - coverage-upload:
+          # After the CircleCI context named codacy exists and holds CODACY_PROJECT_TOKEN, add `context: codacy` here. CircleCI's docs do not say what happens when a job names a context that does not exist, so the line stays out until then; without it the job sees no token and skips itself.
+          requires:
+            - tests-pinned-1
+            - tests-pinned-2
+            - tests-pinned-3
       - tests:
           name: tests-node-26-<< matrix.part >>
           node-version: '26'
