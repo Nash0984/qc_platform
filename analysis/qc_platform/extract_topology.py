@@ -3,9 +3,10 @@
 
 # @file Builds the code-modernization topology map: TypeScript imports, Fastify
 # route wiring, the portal route table, SQL table reads and writes, entry
-# points and dead-end candidates, written to topology.json. Persona flows,
-# observations and the printed summary come from topology_report.py.
-# Usage: python3 -I analysis/qc_platform/extract_topology.py <repo> [<out>]
+# points and dead-end candidates, written to topology.json and into the data
+# line of TOPOLOGY.html. Persona flows, observations and the printed summary
+# come from topology_report.py.
+# Usage: npm run analysis:topology (python3 -I extract_topology.py <repo> [<out>])
 # @module analysis/qc_platform/extract_topology
 # @remarks
 # Data handled: none; reads source code, package.json and server/db/schema.sql
@@ -58,6 +59,8 @@ DOMAINS = [
     ("ml_pipeline/", "ml_pipeline"),
     ("scripts/", "scripts and tools"),
     ("tools/", "scripts and tools"),
+    ("design/", "scripts and tools"),
+    ("analysis/", "analysis"),
 ]
 SQL_HINT = re.compile(r"\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|TRUNCATE)\b")
 WRITE_RE = re.compile(
@@ -87,7 +90,9 @@ API_LIT_RE = re.compile(r"""['"`](/api/[^'"`\s]*)""")
 PY_IMPORT_RE = re.compile(
     r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))", re.M
 )
-SCRIPT_RUN_RE = re.compile(r"(?:tsx|python3(?:\s+-I)?)\s+([\w/.-]+\.(?:ts|py))")
+SCRIPT_RUN_RE = re.compile(
+    r"(?:tsx|bash|python3(?:\s+-I)?)\s+([\w/.-]+\.(?:ts|py|sh))"
+)
 APP_MOD = "server/app"
 # Modules started by the runtime rather than by a package.json script.
 FIXED_ENTRIES = ("server/server", "server/background", "portal/main")
@@ -224,7 +229,10 @@ def load_sources(root):
     files = []
     for top in ("server", "portal", "scripts", "tools"):
         files += walk(root, top, TS_EXT)
-    py = walk(root, "ml_pipeline", (".py",))
+    # Python and shell programs; shell files become leaves with no edges.
+    py = []
+    for top in ("ml_pipeline", "scripts", "tools", "design", "analysis"):
+        py += walk(root, top, (".py", ".sh"))
     return files, py
 
 
@@ -251,9 +259,10 @@ def load_modules(root, ts_files, py_files):
         code[mid] = strip_comments(text)
     for p in py_files:
         rel = str(p.relative_to(root))
-        mid = rel[:-3]
+        mid = rel[: -len(p.suffix)]
+        language = "python" if p.suffix == ".py" else "shell"
         mods[mid] = module_leaf(
-            mid, "python", p.read_text(encoding="utf-8"), rel
+            mid, language, p.read_text(encoding="utf-8"), rel
         )
     if "server/background" in mods:
         mods["server/background"]["kind"] = "job"
@@ -297,10 +306,19 @@ def ts_imports(mid, text, src, known, graph):
 
 def py_imports(root, py_files, known, edges):
     for p in py_files:
+        if p.suffix != ".py":
+            continue
         mid = str(p.relative_to(root))[:-3]
-        for m in PY_IMPORT_RE.finditer(p.read_text(encoding="utf-8")):
-            name = (m.group(1) or m.group(2)).split(".")[0]
-            target = f"ml_pipeline/{name}"
+        folder = mid.rsplit("/", 1)[0]
+        text = p.read_text(encoding="utf-8")
+        names = [
+            (m.group(1) or m.group(2)) for m in PY_IMPORT_RE.finditer(text)
+        ]
+        # Modules loaded by file name, as extract_topology loads its report.
+        names += re.findall(r"with_name\(\s*['\"](\w+)\.py['\"]", text)
+        for name in names:
+            name = name.split(".")[0]
+            target = f"{folder}/{name}"
             if target in known and target != mid:
                 edges.add((mid, target, "call"))
 
@@ -427,7 +445,7 @@ def entry_points(pkg, known, screens, route_count):
     entries = set()
     for cmd in pkg.get("scripts", {}).values():
         for m in SCRIPT_RUN_RE.finditer(cmd):
-            mid = re.sub(r"\.(ts|py)$", "", m.group(1))
+            mid = re.sub(r"\.(ts|py|sh)$", "", m.group(1))
             if mid in known:
                 entries.add(mid)
     entries |= {mid for mid in FIXED_ENTRIES if mid in known}
@@ -529,6 +547,30 @@ def write_topology(doc, out_dir):
     (out_dir / "topology.json").write_text(json.dumps(doc, indent=2) + "\n")
 
 
+VIEWER_DATA_RE = re.compile(r"/\*__TOPOLOGY_DATA__\*/ .*;$", re.M)
+
+
+def write_viewer(doc, out_dir):
+    """Put doc into the data line of TOPOLOGY.html, the code-modernization
+    plugin's topology-viewer.html that /modernize-map first wrote here."""
+    path = out_dir / "TOPOLOGY.html"
+    if not path.exists():
+        print(f"skipped {path}: run /modernize-map once to create the viewer")
+        return
+    # Node names come from file names, so escape < > & to keep a name from
+    # closing the <script> block (same escape as /modernize-map).
+    data = json.dumps(doc)
+    for ch, esc in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026")):
+        data = data.replace(ch, esc)
+    html, count = VIEWER_DATA_RE.subn(
+        lambda _m: f"/*__TOPOLOGY_DATA__*/ {data};", path.read_text()
+    )
+    if count != 1:
+        raise SystemExit(f"{path}: expected 1 data line, found {count}")
+    path.write_text(html)
+    print(f"wrote {path}")
+
+
 def main(argv):
     args = parse_args(argv)
     if args is None:
@@ -575,8 +617,9 @@ def main(argv):
         "mods": mods,
     }
     doc["observations"] = report.observations(doc, stats, tables)
-    doc["flows"] = report.checked_flows(leaf_ids)
+    doc["flows"], stats["missing_flow_ids"] = report.checked_flows(leaf_ids)
     write_topology(doc, out_dir)
+    write_viewer(doc, out_dir)
     report.summary(doc, stats, out_dir)
     return 0
 

@@ -6,6 +6,29 @@
     "kind": "system",
     "children": [
       {
+        "id": "dom:analysis",
+        "name": "analysis",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "analysis/qc_platform/extract_topology",
+            "name": "extract_topology",
+            "kind": "module",
+            "language": "python",
+            "loc": 634,
+            "file": "analysis/qc_platform/extract_topology.py"
+          },
+          {
+            "id": "analysis/qc_platform/topology_report",
+            "name": "topology_report",
+            "kind": "module",
+            "language": "python",
+            "loc": 405,
+            "file": "analysis/qc_platform/topology_report.py"
+          }
+        ]
+      },
+      {
         "id": "dom:database tables",
         "name": "database tables",
         "kind": "domain",
@@ -2460,6 +2483,14 @@
         "kind": "domain",
         "children": [
           {
+            "id": "design/make",
+            "name": "make",
+            "kind": "module",
+            "language": "python",
+            "loc": 62,
+            "file": "design/make.py"
+          },
+          {
             "id": "scripts/api_spec",
             "name": "api_spec",
             "kind": "module",
@@ -2476,6 +2507,14 @@
             "file": "scripts/backfill_snippet_hashes.ts"
           },
           {
+            "id": "scripts/browser_check",
+            "name": "browser_check",
+            "kind": "module",
+            "language": "python",
+            "loc": 159,
+            "file": "scripts/browser_check.py"
+          },
+          {
             "id": "scripts/check_headers",
             "name": "check_headers",
             "kind": "module",
@@ -2488,7 +2527,7 @@
             "name": "check_scripts",
             "kind": "module",
             "language": "typescript",
-            "loc": 112,
+            "loc": 120,
             "file": "scripts/check_scripts.ts"
           },
           {
@@ -2524,6 +2563,14 @@
             "file": "scripts/db_login.ts"
           },
           {
+            "id": "scripts/first_admin",
+            "name": "first_admin",
+            "kind": "module",
+            "language": "shell",
+            "loc": 48,
+            "file": "scripts/first_admin.sh"
+          },
+          {
             "id": "scripts/load_check",
             "name": "load_check",
             "kind": "module",
@@ -2548,12 +2595,36 @@
             "file": "scripts/release_manifest.ts"
           },
           {
+            "id": "scripts/role_sweep",
+            "name": "role_sweep",
+            "kind": "module",
+            "language": "python",
+            "loc": 119,
+            "file": "scripts/role_sweep.py"
+          },
+          {
             "id": "scripts/scan_secrets",
             "name": "scan_secrets",
             "kind": "module",
             "language": "typescript",
             "loc": 64,
             "file": "scripts/scan_secrets.ts"
+          },
+          {
+            "id": "scripts/test_tier",
+            "name": "test_tier",
+            "kind": "module",
+            "language": "shell",
+            "loc": 28,
+            "file": "scripts/test_tier.sh"
+          },
+          {
+            "id": "scripts/verify",
+            "name": "verify",
+            "kind": "module",
+            "language": "shell",
+            "loc": 102,
+            "file": "scripts/verify.sh"
           },
           {
             "id": "tools/demo/seed",
@@ -2890,7 +2961,7 @@
             "name": "corrective_actions",
             "kind": "module",
             "language": "typescript",
-            "loc": 502,
+            "loc": 531,
             "file": "server/domain/corrective_actions.ts"
           },
           {
@@ -3130,7 +3201,7 @@
             "name": "manual",
             "kind": "module",
             "language": "typescript",
-            "loc": 833,
+            "loc": 843,
             "file": "server/domain/manual.ts"
           },
           {
@@ -3346,7 +3417,7 @@
             "name": "qc_rules",
             "kind": "module",
             "language": "typescript",
-            "loc": 286,
+            "loc": 400,
             "file": "server/domain/qc_rules.ts"
           },
           {
@@ -3458,7 +3529,7 @@
             "name": "second_look_features",
             "kind": "module",
             "language": "typescript",
-            "loc": 207,
+            "loc": 227,
             "file": "server/domain/second_look_features.ts"
           },
           {
@@ -4085,7 +4156,7 @@
             "name": "sample",
             "kind": "module",
             "language": "typescript",
-            "loc": 43,
+            "loc": 209,
             "file": "server/routes/sample.ts"
           },
           {
@@ -4363,6 +4434,11 @@
     ]
   },
   "edges": [
+    {
+      "source": "analysis/qc_platform/extract_topology",
+      "target": "analysis/qc_platform/topology_report",
+      "kind": "call"
+    },
     {
       "source": "portal/app",
       "target": "portal/components/app/auth",
@@ -9685,6 +9761,11 @@
     },
     {
       "source": "server/domain/corrective_actions",
+      "target": "server/domain/qc_rules",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/corrective_actions",
       "target": "server/policy/permissions",
       "kind": "call"
     },
@@ -14430,6 +14511,8 @@
     }
   ],
   "entryPoints": [
+    "analysis/qc_platform/extract_topology",
+    "design/make",
     "ml_pipeline/build_public_qc",
     "portal/main",
     "screen:access",
@@ -14480,16 +14563,21 @@
     "screen:unit-workload",
     "scripts/api_spec",
     "scripts/backfill_snippet_hashes",
+    "scripts/browser_check",
     "scripts/check_headers",
     "scripts/check_scripts",
     "scripts/compliance_docs",
     "scripts/create_admin",
     "scripts/db_check",
     "scripts/db_login",
+    "scripts/first_admin",
     "scripts/load_check",
     "scripts/load_test",
     "scripts/release_manifest",
+    "scripts/role_sweep",
     "scripts/scan_secrets",
+    "scripts/test_tier",
+    "scripts/verify",
     "server/background",
     "server/routes/access",
     "server/routes/account_watch",
@@ -14554,7 +14642,7 @@
     "Unresolved by the extractor: server/domain/ops builds table names at run time (FROM ${...}), so its table reads are missing; 6 portal /api strings match no declared route. Dead-end claims were suppressed for types only (import type) (1); build tool config, loaded by its tool (1); plugin runtime guard, loaded by the plugin (1).",
     "server/rules/load has no importer outside test/; only the test suite uses it (8 test imports). It can move under test/ or be marked test-only.",
     "ml_pipeline has 0 edges to the rest of the system. The Extra check list runs on the rule list in server/domain/second_look_rules, not on a model built by ml_pipeline.",
-    "Two hand-offs leave the platform as files with no sending code: the SNAP-QCS transmittal file (server/export/snapqcs) is never uploaded to FNS, and letter batches go to a mail house as CSV and PDF files."
+    "Two hand-offs leave the platform as files with no sending code: the SNAP-QCS transmittal file (server/export/snapqcs) is never uploaded to FNA, and letter batches go to a mail house as CSV and PDF files."
   ],
   "flows": [
     {
@@ -14624,9 +14712,9 @@
       ]
     },
     {
-      "name": "A supervisor checks a finding before it goes to FNS",
+      "name": "A supervisor checks a finding before it goes to FNA",
       "persona": "QC supervisor",
-      "description": "A supervisor reviews a finished case, clears it or sends it back, then approves the transmittal file for FNS.",
+      "description": "A supervisor reviews a finished case, clears it or sends it back, then approves the transmittal file for FNA.",
       "steps": [
         {
           "label": "The supervisor opens the review list",
@@ -14663,7 +14751,7 @@
           ]
         },
         {
-          "label": "Upload to FNS SNAP-QCS: no code; staff upload the file outside the platform",
+          "label": "Upload to FNA SNAP-QCS: no code; staff upload the file outside the platform",
           "nodes": [
             "server/export/snapqcs"
           ]
