@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-10-30 The letter PDF browser is shut in
+
+- `server/domain/letters_pdf.ts`: Chromium starts with only the environment it needs (`PATH`, `HOME`, `TMPDIR`, locale, `TZ`, fontconfig and XDG folders). It no longer gets the server's whole environment, so `QCP_DATA_KEY`, `DATABASE_URL` and tokens stay out of the browser process. playwright-core 1.64.1 `launch({env})`.
+- Each letter context is offline (`offline: true`), JavaScript stays off, and `context.route('**/*')` aborts every request except the page's own content (`about:` and `data:`). A letter that names an outside picture, style sheet or font still prints, without it.
+- `printHtmlPdfs` prints whole HTML documents in these contexts; `makeLetterPdfs` uses it and adds the PDF/UA-1 metadata as before.
+- Tests (`test/letters.verify.test.ts`): a letter with an outside picture, style sheet and font prints and the test server gets no request (the same page in a plain context asks for 2); the browser processes, read from `/proc`, hold none of `QCP_DATA_KEY`, the SCIM token variable named in `server/config.ts`, `DATABASE_URL`, `SIEM_TOKEN`, `NOTIFY_INBOUND_SECRET` or `CALL_HASH_KEY`.
+
 ## 2026-10-30 Pictures are checked with sharp, under a pixel limit
 
 - `server/domain/documents/screen_file.ts` opens every picture with sharp 0.35.5 (libvips 8.18.7) in place of the hand-written PNG reader and JPEG size reader. The old PNG reader inflated the whole image with no size limit. The blank, blurry, too-small and damaged checks now run on PNG, JPEG, WebP, TIFF and HEIC/HEIF. A JPEG is measured directly, so the `low_detail` guess from bytes per pixel is no longer raised; the code stays in the list so stored flags still read. Flag codes and reasons are unchanged.
