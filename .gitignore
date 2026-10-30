@@ -2,6 +2,8 @@ node_modules
 portal/node_modules
 # local database and its key: never committed
 /data
+# test coverage reports written by npm run verify -- tests <part> <file>
+/coverage
 *.log
 .env
 .env.*
