@@ -174,13 +174,15 @@ export function registerAuthRoutes(h: Hub): void {
     {config: {rateLimit: {max: 15, timeWindow: '1 minute'}}},
     async req => {
       const b = z.object({code: z.string().optional()}).parse(req.body);
-      if (req.sess!.stage === 'enroll')
+      const s = req.sess;
+      if (!s) throw new AuthError('unauthenticated', 'Sign in first', 401);
+      if (s.stage === 'enroll')
         throw new AuthError(
           'enroll_first',
           'Register a passkey or security key first',
           403,
         );
-      await auth.verifyTotp(req.sess!, b.code ?? '', 'login');
+      await auth.verifyTotp(s, b.code ?? '', 'login');
       return {ok: true};
     },
   );
