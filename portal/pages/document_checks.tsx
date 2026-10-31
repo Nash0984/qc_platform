@@ -196,7 +196,7 @@ function Measure() {
         />
         {files.map((x, i) => (
           <fieldset key={i} className="usa-fieldset">
-            <legend className="usa-legend margin-top-0 [overflow-wrap:anywhere]">
+            <legend className="usa-legend margin-top-0 wrap-anywhere">
               Problems in file {i + 1}: {x.file.name}
             </legend>
             {CODES.map(([c, l]) => (

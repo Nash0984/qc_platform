@@ -299,14 +299,14 @@ export default function AccessSettings() {
                     <Disclosure
                       summary={n === 1 ? '1 permission' : `${n} permissions`}
                     >
-                      <p className="break-words text-sm">
+                      <p className="wrap-break-word text-sm">
                         <Perms
                           list={[...data.effective[r].permissions].sort()}
                         />
                       </p>
                     </Disclosure>
                   </TableCell>
-                  <TableCell className="break-words text-sm">
+                  <TableCell className="wrap-break-word text-sm">
                     {c.add.length + c.remove.length === 0 ? (
                       'No'
                     ) : (

@@ -838,7 +838,7 @@ export function How() {
                 Sees results only after they are sent to the Federal office.
               </p>
             )}
-            <ul className="mb-3 list-disc space-y-1 break-words pl-5">
+            <ul className="mb-3 list-disc space-y-1 wrap-break-word pl-5">
               {r.duties.map(d => (
                 <li key={d.text}>
                   {fna(d.text)}

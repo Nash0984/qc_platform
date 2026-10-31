@@ -37,10 +37,10 @@ commands:
           command: |
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends file pipx
-            pipx install ruff==0.17.2
+            pipx install ruff==0.17.3
             pipx install shellcheck-py==0.11.0.1
             pipx install shfmt-py==4.2.0
-            pipx install reuse==6.2.0
+            pipx install reuse==6.3.0
             pipx install diff-cover==11.0.0
             echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
 

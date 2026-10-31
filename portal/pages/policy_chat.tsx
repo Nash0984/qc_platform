@@ -143,7 +143,7 @@ function SourceChip({
       onClick={() => open(p)}
       title={p.label}
       aria-label={`Source ${n}: ${p.label.split(' - ')[0]}`}
-      className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card px-3 py-1 text-left text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card px-3 py-1 text-left text-sm hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
         {n}
@@ -531,7 +531,7 @@ export default function PolicyChat() {
             }}
             className="sticky bottom-0 -mx-1 border-t bg-background px-1 pb-3 pt-3"
           >
-            <div className="rounded-2xl border bg-card p-2 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
+            <div className="rounded-2xl border bg-card p-2 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-2">
               <label htmlFor="chat-q" className="sr-only">
                 Your question
               </label>
@@ -557,7 +557,7 @@ export default function PolicyChat() {
                     ? 'Ask a follow-up'
                     : 'Ask about a rule, a deduction, or a case'
                 }
-                className="block max-h-52 w-full resize-none bg-transparent px-2 py-1 outline-none"
+                className="block max-h-52 w-full resize-none bg-transparent px-2 py-1 outline-hidden"
               />
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm">

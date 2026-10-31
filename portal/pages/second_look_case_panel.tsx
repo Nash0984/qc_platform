@@ -74,7 +74,7 @@ export function SecondLookCasePanel({id}: {id: string}) {
               tone: 'neutral' as const,
             };
             return (
-              <li key={l.id} className="min-w-0 py-2 [overflow-wrap:anywhere]">
+              <li key={l.id} className="min-w-0 py-2 wrap-anywhere">
                 <Chip tone={r.tone}>{r.word}</Chip>{' '}
                 <span className="text-xs text-muted-foreground">
                   Sample month {fmtM(l.sampleMonth)} · {fmtD(l.createdAt)}

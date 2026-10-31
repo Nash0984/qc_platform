@@ -297,7 +297,7 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
           <TextField
             id={sched.id('date')}
             error={sched.err('date')}
-            className="max-w-[12rem]"
+            className="max-w-48"
             label="Hearing date"
             type="date"
             value={f.date}
@@ -384,7 +384,7 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
               <TextField
                 id={interp.id('lang')}
                 error={interp.err('lang')}
-                className="max-w-[10rem]"
+                className="max-w-40"
                 label="Interpreter language code"
                 value={f.lang}
                 onChange={e => setF({...f, lang: e.target.value})}
@@ -414,7 +414,7 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
           >
             <p>Later date asked for: {k.reason}</p>
             <TextField
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="New hearing date"
               type="date"
               value={f.newDate}
@@ -669,7 +669,7 @@ function Notices() {
             <TextField
               id={chk.id('date')}
               error={chk.err('date')}
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Notice date"
               type="date"
               value={f.noticeDate}
@@ -677,7 +677,7 @@ function Notices() {
             />
             <TextField
               optional
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Change takes effect on"
               type="date"
               value={f.effectiveDate}
@@ -685,7 +685,7 @@ function Notices() {
             />
             <TextField
               optional
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Monthly benefit before the change"
               type="number"
               min={0}
@@ -758,7 +758,7 @@ function Settings() {
         {LABELS.map(([k, label, hint]) => (
           <TextField
             key={k}
-            className="max-w-[10rem]"
+            className="max-w-40"
             label={label}
             hint={hint || undefined}
             type="number"

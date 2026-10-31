@@ -529,7 +529,7 @@ function Rules() {
             />
             {needsN && (
               <TextField
-                className="max-w-[10rem]"
+                className="max-w-40"
                 label={
                   isPct(f.trigger) ? 'Percent (0 to 40)' : 'Number of days'
                 }

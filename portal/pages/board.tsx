@@ -168,7 +168,7 @@ export default function Board({go}: {go: (to: string) => void}) {
                     return (
                       <li
                         key={c.id}
-                        className={`box-border min-w-0 break-words border-2 border-l-8 border-border bg-card p-3 ${edge}`}
+                        className={`box-border min-w-0 wrap-break-word border-2 border-l-8 border-border bg-card p-3 ${edge}`}
                       >
                         <h3 className="text-base font-bold">
                           <a

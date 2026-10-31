@@ -445,7 +445,7 @@ export default function EligibilitySystem() {
                     )}
                     {c.testOnly && <Chip>Test only</Chip>}
                   </div>
-                  <div className="mt-1 break-words">{c.reason}</div>
+                  <div className="mt-1 wrap-break-word">{c.reason}</div>
                   <div className="text-xs text-muted-foreground">
                     Proposed {fmtD(c.proposedAt)}
                     {c.decisionNote
@@ -569,7 +569,7 @@ export default function EligibilitySystem() {
               {data.extracts.map(x => (
                 <li key={x.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <b className="break-words">{x.sourceLabel}</b>
+                    <b className="wrap-break-word">{x.sourceLabel}</b>
                     <Chip tone={x.nRejects ? 'warn' : 'ok'}>
                       {x.nCases} cases
                       {x.nRejects ? `, ${x.nRejects} rejected` : ''}
@@ -695,7 +695,10 @@ export default function EligibilitySystem() {
                             (results.rows.length ? (
                               <ul className="mt-2 list-disc pl-5">
                                 {results.rows.map(z => (
-                                  <li key={z.caseKey} className="break-words">
+                                  <li
+                                    key={z.caseKey}
+                                    className="wrap-break-word"
+                                  >
                                     {RESULT[z.status] ?? z.status}:{' '}
                                     {z.status === 'variance'
                                       ? `recomputed ${usd(z.recomputedCents)}, agency ${usd(z.agencyCents)}`

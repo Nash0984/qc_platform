@@ -2,15 +2,89 @@
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
  *
- * @file The web app's global styles: Tailwind's layers and the USWDS color tokens every screen uses (docs/DESIGN_TOKENS.md).
+ * @file The web app's global styles: the USWDS stylesheet and Tailwind in one cascade order, Tailwind's color, size and motion names, and the USWDS color tokens every screen uses (docs/DESIGN_TOKENS.md).
  * @module index
  * @remarks
  * Data handled: none.
  * Access: none - styles only.
  */
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Tailwind's own parts, imported one by one so USWDS can share the base layer with Tailwind's reset. Inside one
+   layer the more specific rule wins, so .usa-alert keeps its border over the reset's "* { border: 0 }", as it did
+   when main.tsx loaded uswds.min.css before this file. Utility classes sit in a later layer and win over both. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import '@uswds/uswds/css/uswds.min.css' layer(base);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@plugin 'tailwindcss-animate';
+@custom-variant dark (&:is(.dark *));
+
+/* Tailwind color, size and motion names. Each color points at a name in the :root block below, so a theme change
+   happens there only; Tailwind adds the opacity for a modifier such as bg-primary/10 itself. */
+@theme inline {
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-rail: var(--rail);
+  --color-rail-fg: var(--rail-fg);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+@theme {
+  /* Nothing on screen is smaller than 14px (USWDS minimum for supporting text). */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  /* font-sans is Public Sans, the same stack the [class*='font-sans'] rule below sets. */
+  --font-sans:
+    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
 
 @layer base {
   /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping. */
@@ -405,6 +479,21 @@
       animation: none !important;
     }
   }
+  /* Tailwind's reset clears margins on "*", and the USWDS rule "h1 { margin: 0.67em 0 }" is more specific, so headings start with no margin only if this rule says so. */
+  h1 {
+    margin: 0;
+  }
+  /* Tailwind's reset makes every form field transparent; USWDS fields set no background and are white. */
+  input,
+  textarea,
+  select {
+    background-color: var(--color-surface);
+  }
+  /* Tailwind's reset gives buttons the arrow cursor; the pointer shows staff that a button can be pressed. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* The toast library sets its own system font stack on its container; keep it on Public Sans. */
@@ -413,19 +502,4 @@
 [data-sonner-toast] * {
   font-family:
     'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
-}
-
-/* Tailwind's reset sets background-color: transparent on every [type="submit"], and it loads after USWDS with the same specificity,
-   so a default submit button (Continue, Create account, Add rule, Save) was white text on a white page. Restore the USWDS primary button colours. */
-.usa-button[type='submit']:not([class*='usa-button--']) {
-  background-color: var(--color-action);
-}
-.usa-button[type='submit']:not([class*='usa-button--']):hover {
-  background-color: var(--color-action-hover);
-}
-.usa-button[type='submit']:not([class*='usa-button--']):active {
-  background-color: var(--color-action-hover);
-}
-.usa-button[type='submit']:not([class*='usa-button--']):disabled {
-  background-color: #c9c9c9;
 }

@@ -184,7 +184,7 @@ export default function CorrectiveActions() {
               onChange={set('owner')}
             />
             <TextField
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Due date"
               optional
               hint="You can add it later. A plan needs one before you submit it for approval."
