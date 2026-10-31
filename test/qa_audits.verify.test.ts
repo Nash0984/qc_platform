@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-14.2 and X-14.3: the post-QA audit draw, auditor assignment, recorded score and escalation, and the reviewer feedback report.
+ * @file Proves X-14.2 and X-14.3: the post-QA audit draw, auditor assignment, recorded score and escalation, and the reviewer feedback report. Months are counted on the agency's own calendar, whatever time zone the database or computer uses.
  * @module qa_audits.verify.test
  * @see X-14.2; X-14.3
  * @remarks
@@ -18,7 +18,12 @@ import {stageMarks} from '../server/domain/stages.js';
 import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
-async function world() {
+const SEPT_15 = '2026-09-15T10:00:00Z';
+/** 9:30 pm on 30 September in New York, the demo agency's zone: already 1 October in UTC. */
+const LATE_SEPT_30 = '2026-10-01T01:30:00Z';
+
+/** `firstClearedAt` sets when the first finished review was cleared; a cleared case cannot be changed afterwards. */
+async function world(firstClearedAt = SEPT_15) {
   const {cfg, db, audit, auth, svc} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = (email: string): Promise<Principal> =>
@@ -34,17 +39,19 @@ async function world() {
   ).rows as {id: string; reviewer_id: string}[];
   // Four reviews finished in September 2026; the rest are still open.
   const done = all.slice(0, 4);
-  for (const c of done)
-    await db.query(
-      "UPDATE cases SET stage=$2, cleared_at='2026-09-15T10:00:00Z' WHERE id=$1",
-      [c.id, stageMarks(cfg).cleared],
-    );
+  for (const [i, c] of done.entries())
+    await db.query('UPDATE cases SET stage=$2, cleared_at=$3 WHERE id=$1', [
+      c.id,
+      stageMarks(cfg).cleared,
+      i === 0 ? firstClearedAt : SEPT_15,
+    ]);
   const open = all.slice(4);
   for (const c of open)
     await db.query('UPDATE cases SET stage=1, cleared_at=NULL WHERE id=$1', [
       c.id,
     ]);
   return {
+    cfg,
     db,
     audits,
     lead,
@@ -58,6 +65,32 @@ async function world() {
 }
 const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
   (await w.db.query(sql, args)).rows;
+/** The month (YYYY-MM) of an instant on the agency's calendar. */
+const agencyMonth = (timeZone: string, at: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+  }).format(at);
+
+test("a review cleared late on the month's last evening counts in that month on the agency's calendar", async () => {
+  const w = await world(LATE_SEPT_30);
+  const tz = w.cfg.accountManagement.workHours.timeZone;
+  assert.equal(agencyMonth(tz, new Date(LATE_SEPT_30)), '2026-09');
+  await w.audits.setPercent(w.lead, 'peer', 100);
+  await w.audits.draw(w.lead, '2026-09');
+  assert.equal((await w.audits.list(w.lead, '2026-09')).length, 4);
+  await w.audits.addFeedback(w.lead, {reviewerId: w.r1.id, score: 90});
+  await w.db.query('UPDATE qa_feedback SET created_at=$1', [LATE_SEPT_30]);
+  const rep = await w.audits.feedbackReport(w.lead, {
+    from: '2026-09',
+    to: '2026-09',
+  });
+  assert.deepEqual(
+    rep.groups.map(g => g.month),
+    ['2026-09'],
+  );
+});
 
 test("X-14.2: an audited review shows the auditor's score and escalation", async () => {
   const w = await world();
@@ -138,7 +171,10 @@ test("X-14.3: a reviewer's report matches the feedback rows by reviewer and mont
     note: 'Missed a rent change',
   });
   await w.audits.addFeedback(w.lead, {reviewerId: w.r2.id, score: 50});
-  const month = new Date().toISOString().slice(0, 7);
+  const month = agencyMonth(
+    w.cfg.accountManagement.workHours.timeZone,
+    new Date(),
+  );
   const rep = await w.audits.feedbackReport(w.lead, {});
   const g1 = rep.groups.find(g => g.reviewerId === w.r1.id);
   const g2 = rep.groups.find(g => g.reviewerId === w.r2.id);
