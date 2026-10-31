@@ -1,5 +1,5 @@
 ---
-description: 'The code rules for qc-platform: file headers, scripts, formatting, names, the API contract, jurisdiction settings, outbound calls and tests, and the check that enforces each.'
+description: 'The code rules for qc-platform: file headers, scripts, formatting, names, the API contract, jurisdiction settings, outbound calls, dependencies and tests, and the check that enforces each.'
 ---
 
 # Conventions
@@ -127,6 +127,15 @@ A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X
 1. Send every outbound HTTP call through `guardFetch(cfg.outboundHosts)` in `server/outbound.ts`. A client that is not fetch (the SMTP mail server) calls `checkOutbound(url, cfg.outboundHosts)` first.
 2. Give a library that takes its own fetch the same wrapper: openid-client `customFetch`, jose `customFetch`.
 3. Check a host that the deployment file names (an identity provider issuer, a hosted AI provider) at start-up in `validateInvariants`. Check a host that comes from the environment (`SMTP_URL`, `SMS_GATEWAY_URL`, `SIEM_URL`) when its client starts.
+
+## Dependencies
+
+The `dependency-check` job in `.circleci/config.yml` runs osv-scanner on `package-lock.json` and `portal/pnpm-lock.yaml`. It fails a pull request that locks a package with a known vulnerability or a license outside the allow-list.
+
+1. Keep the license allow-list in `ALLOWED_LICENSES` in that job. It holds permissive licenses only, as SPDX ids.
+2. Put each exception in `osv-scanner.toml` with its reason. Give an ignored vulnerability an `ignoreUntil` date. Allow a copyleft license only for named packages, never for all packages.
+3. Use the npm version in `devEngines` in `package.json`. npm 12 runs no package install script unless `allowScripts` in `package.json` approves that package and version. Approve with `npm approve-scripts <package>` only when the package fails without its script. The web app's pnpm already skips install scripts.
+4. Pin each CI image: a machine image to its dated release, a Docker image to its digest. Pin a downloaded tool to its version and SHA-256.
 
 ## Security headers
 
