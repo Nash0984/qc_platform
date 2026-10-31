@@ -24,6 +24,12 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
+## Skills for development tasks
+
+- For each development task, use the installed agent-engineering skill that matches what was asked. Use `deliver-change` for a full build. Use the matching step skill for a narrower request, such as `plan-change` for a plan only.
+- Read `docs/agent_engineering.md` before planning, building, checking or reviewing. It maps each topic to the file that owns it and lists the skill for each task.
+- The limits in the request and the rules in this file win. If a skill is missing, say so. This section gives no permission to install anything, publish, merge or deploy.
+
 ## Deliverables
 
 - Anything the owner reads goes in the chat as a file, in a claude.ai artifact, or in the claude.ai Project. The scratchpad holds working files only.
