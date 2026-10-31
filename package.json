@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=26.13.0"
+  },
   "description": "White-label SNAP QC platform: Handbook 310 workflow, real authentication, configurable roles and human-in-the-loop gates",
   "scripts": {
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx server/server.ts",
