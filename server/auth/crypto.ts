@@ -6,7 +6,7 @@
  * @module auth/crypto
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Passwords and secrets such as TOTP seeds. Protection: sealed with AES-256-GCM, passwords hashed with PBKDF2-HMAC-SHA-512 and a random salt, compared in constant time. Every primitive here is in the OpenSSL FIPS provider except the scrypt check kept for earlier hashes.
+ * Data handled: Passwords and secrets such as TOTP seeds. Protection: sealed with AES-256-GCM with a full 16-byte tag (a shorter tag is refused), passwords hashed with PBKDF2-HMAC-SHA-512 and a random salt, compared in constant time. Every primitive here is in the OpenSSL FIPS provider except the scrypt check kept for earlier hashes.
  * Access: none - pure computation; the data key must be supplied by the environment (QCP_DATA_KEY).
  */
 import {
@@ -51,6 +51,9 @@ export function loadDataKey(): Buffer {
   return Buffer.from(readFileSync(f, 'utf8').trim(), 'hex');
 }
 
+/** The GCM authentication tag length seal() writes and open() requires. */
+const GCM_TAG_BYTES = 16;
+
 export function seal(key: Buffer, plain: string): string {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', key, iv);
@@ -63,7 +66,10 @@ export function seal(key: Buffer, plain: string): string {
 }
 export function open(key: Buffer, sealed: string): string {
   const [iv, tag, ct] = sealed.split('.').map(x => Buffer.from(x, 'base64'));
-  const d = createDecipheriv('aes-256-gcm', key, iv);
+  // A GCM tag shorter than 16 bytes is refused on every Node version (DEP0182, end of life in Node 26).
+  const d = createDecipheriv('aes-256-gcm', key, iv, {
+    authTagLength: GCM_TAG_BYTES,
+  });
   d.setAuthTag(tag);
   return Buffer.concat([d.update(ct), d.final()]).toString('utf8');
 }
