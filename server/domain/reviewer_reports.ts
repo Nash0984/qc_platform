@@ -27,14 +27,14 @@ const mean = (xs: number[]) =>
 export const NOT_FOR_RANKING =
   'For coaching and training only. Not for ranking, comparing or disciplining reviewers.';
 
-type Ev = {
+interface Ev {
   case_id: string;
   from_value: string | null;
   to_value: string;
   how: string;
   at: Date;
-};
-type CaseRow = {
+}
+interface CaseRow {
   id: string;
   reviewer_id: string;
   assigned_date: string | null;
@@ -42,7 +42,7 @@ type CaseRow = {
   stage: number;
   created_at: Date;
   data: string;
-};
+}
 
 export class ReviewerReportService {
   readonly policy: Policy;

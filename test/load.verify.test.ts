@@ -22,7 +22,11 @@ const MONTHLY = (ACTIVE_PER_YEAR + NEGATIVE_PER_YEAR) / 12;
 /** Length of the paced window. scripts/load_test.ts runs 60 s; this is shorter to keep the suite fast. */
 const WINDOW_MS = 12_000;
 
-type Jar = {cookie?: string; csrf?: string; ip: string};
+interface Jar {
+  cookie?: string;
+  csrf?: string;
+  ip: string;
+}
 
 test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every call in a paced window succeeds and each reviewer sees exactly their own cases', async t => {
   assert.equal(MONTHLY, 160, '95 active and 65 negative reviews a month');

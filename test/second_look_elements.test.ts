@@ -82,7 +82,7 @@ test('a code tied to an input gets a rule, and codes with no link are listed as 
   });
   const by = (c: string) => m.results.find(x => x.code === c)!;
   assert.equal(by('311').status, 'rule');
-  assert.ok(m.lists['311']!.rules.length >= 1);
+  assert.ok(m.lists['311'].rules.length >= 1);
   assert.equal(by('363').status, 'no_rule_yet');
   assert.match(by('363').reason, /No pattern held up|Not enough cases/);
   assert.equal(by('111').status, 'no_rule_yet');
@@ -94,8 +94,8 @@ test('an unknown element code is refused when cases are uploaded', () => {
   assert.equal(isElementCode('311'), true);
   assert.equal(isElementCode('999'), false);
   const [c] = build(['2023-01'], 1, 9);
-  const good = {...c!, error: true, errorDollars: 10, elements: ['311']};
-  assert.equal(parseLabelledCases([good])[0]!.elements![0], '311');
+  const good = {...c, error: true, errorDollars: 10, elements: ['311']};
+  assert.equal(parseLabelledCases([good])[0].elements![0], '311');
   assert.throws(
     () => parseLabelledCases([{...good, elements: ['999']}]),
     /element codes/,

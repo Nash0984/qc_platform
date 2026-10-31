@@ -521,7 +521,7 @@ export class OpsService {
   /** Incidents with the deadline for telling the State and where each stands against it. */
   async incidents(p: Principal) {
     await this.need(p, 'ops:read', 'ops.incidents');
-    const hours = (await this.targets(p)).incident_notify_hours!.value;
+    const hours = (await this.targets(p)).incident_notify_hours.value;
     const rows = await q<{
       id: string;
       detectedAt: Date;
@@ -596,10 +596,10 @@ export class OpsService {
       tls = await latest(['tls_scan']),
       enc = await latest(['encryption_check']),
       backup = await latest(['backup_run']);
-    const v = (n: Target) => T[n]!.value;
+    const v = (n: Target) => T[n].value;
     /** Adds "provisional target" to a verdict when any target it used has not yet been agreed. */
     const verdict = (ok: boolean, used: Target[]) =>
-      `${ok ? 'meets target' : 'does not meet target'}${used.some(n => T[n]!.provisional) ? ' (provisional target)' : ''}`;
+      `${ok ? 'meets target' : 'does not meet target'}${used.some(n => T[n].provisional) ? ' (provisional target)' : ''}`;
     const scanRow = (s: Evidence | null | undefined) => {
       if (!s) return {status: 'no report on file'};
       const by = (s.findingsBySeverity ?? {}) as Record<

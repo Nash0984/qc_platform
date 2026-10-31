@@ -108,7 +108,7 @@ const RequirementSchema = z
   })
   .strict();
 
-type CaseRow = {
+interface CaseRow {
   id: string;
   reviewer_id: string | null;
   office: string;
@@ -116,7 +116,7 @@ type CaseRow = {
   cleared_by: string | null;
   reviewer_supervisor_id: string | null;
   reviewer_grade: string | null;
-};
+}
 
 export class DocumentService {
   readonly policy: Policy;
@@ -460,7 +460,7 @@ export class DocumentService {
           p.id,
         ],
       );
-      return {documentId: docId!, version};
+      return {documentId: docId, version};
     });
     await this.log(p, 'document.upload', out.documentId, {
       caseId,
@@ -562,7 +562,7 @@ export class DocumentService {
         'The content of this document has been disposed of',
         410,
       );
-    const bytes = Buffer.from(v.content as Uint8Array);
+    const bytes = Buffer.from(v.content);
     if (sha(bytes) !== v.content_hash) {
       await this.audit.append({
         actorId: p.id,

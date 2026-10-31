@@ -694,7 +694,7 @@ const isObj = (v: unknown): v is Json =>
 export function mergeConfig(base: Json, over: Json): Json {
   const out: Json = {...base};
   for (const [k, v] of Object.entries(over))
-    out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k] as Json, v) : v;
+    out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k], v) : v;
   return out;
 }
 const withoutNotes = (o: Json): Json =>

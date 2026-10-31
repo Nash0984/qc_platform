@@ -61,7 +61,7 @@ test('keeping the vendor credit needs the vendor name', () => {
     validateInvariants({
       ...base,
       brand: {...base.brand, showVendor: true},
-    }).some(e => /vendorName/.test(e)),
+    }).some(e => e.includes('vendorName')),
   );
   assert.deepEqual(
     validateInvariants({

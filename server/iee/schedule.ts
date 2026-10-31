@@ -72,7 +72,7 @@ export function scheduleEnvFromProcess(
   };
 }
 
-type ScheduleRow = {
+interface ScheduleRow {
   id: string;
   agency_id: string;
   state_code: string;
@@ -91,7 +91,7 @@ type ScheduleRow = {
   last_message: string | null;
   last_extract_id: string | null;
   last_run_at: Date | null;
-};
+}
 export class IeeScheduleService {
   private policy: Policy;
   private breakers = new Map<string, CircuitBreaker>();
@@ -345,7 +345,7 @@ export class IeeScheduleService {
         this.breakers.set(s.id, br);
       }
       const read = (src: string) =>
-        br!.run(() =>
+        br.run(() =>
           this.connector(s, src).read({
             timeoutMs: TIMEOUT_MS,
             maxBytes: MAX_BYTES,

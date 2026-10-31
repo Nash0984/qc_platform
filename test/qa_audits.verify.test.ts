@@ -53,7 +53,7 @@ async function world() {
     P,
     done,
     open,
-    ids: seeded.ids as Record<string, string>,
+    ids: seeded.ids,
   };
 }
 const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>

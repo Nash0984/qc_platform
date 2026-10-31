@@ -37,7 +37,7 @@ import {
 } from '@/components/app/bits';
 import {daysText, plural} from '@/lib/terms';
 
-type BCase = {
+interface BCase {
   id: string;
   caseNumber?: string;
   reviewNo?: string;
@@ -49,7 +49,7 @@ type BCase = {
   reviewerId?: string | null;
   stageName?: string;
   version: number;
-};
+}
 
 /** Time in a stage is shown only after this many days, so the cards carry it only when it says something. */
 const STUCK_DAYS = 14;

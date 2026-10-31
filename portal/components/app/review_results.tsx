@@ -26,7 +26,7 @@ import {
 
 const pc = (v: number | null) => (v === null ? 'No data' : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
-type ResultRow = {
+interface ResultRow {
   month: string;
   office: string;
   cases: number;
@@ -35,13 +35,13 @@ type ResultRow = {
   issuedDollars: number;
   errorDollars: number;
   dollarErrorRatePct: number | null;
-};
-type Results = {
+}
+interface Results {
   csv: string;
   rows: ResultRow[];
   total: ResultRow;
   unrated: {month: string}[];
-};
+}
 
 /** The report panel. */
 export function ReviewResults() {

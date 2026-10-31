@@ -157,7 +157,7 @@ test('stale State energy-assistance wording ends 2025-07-03 and is never used af
     const id = `snap.state.${st.toLowerCase()}.liheap_route_without_elderly_disabled`;
     const v = rules.versions(id);
     assert.equal(v.length, 1, id);
-    assert.equal(v[0]!.effective.to, '2025-07-03', id);
+    assert.equal(v[0].effective.to, '2025-07-03', id);
     assert.throws(
       () => rules.resolve(id, {rulesInForceOn: '2026-10-01', jurisdiction: st}),
       /no_rule|No rule/i,
@@ -195,7 +195,7 @@ test('lint: a rule that reuses the id of a rule above must carry an overriding a
   );
   assert.deepEqual(lintRule(st('jurisdiction_only'), rs), []);
   assert.match(
-    lintRule({...fed, authority: 'option'} as RuleRecord, rs).join('|'),
+    lintRule({...fed, authority: 'option'}, rs).join('|'),
     /no authority label/,
   );
 });

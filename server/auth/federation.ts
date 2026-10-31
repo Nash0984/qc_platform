@@ -182,12 +182,12 @@ export class Federation {
 
   list() {
     return [
-      ...(this.cfg.auth.oidc.providers as OidcProvider[]).map(p => ({
+      ...this.cfg.auth.oidc.providers.map(p => ({
         id: p.id,
         label: p.label,
         type: 'oidc',
       })),
-      ...(this.cfg.auth.saml.providers as SamlProvider[]).map(p => ({
+      ...this.cfg.auth.saml.providers.map(p => ({
         id: p.id,
         label: p.label,
         type: 'saml',
@@ -195,9 +195,7 @@ export class Federation {
     ];
   }
   private oidcProvider(id: string) {
-    const p = (this.cfg.auth.oidc.providers as OidcProvider[]).find(
-      x => x.id === id,
-    );
+    const p = this.cfg.auth.oidc.providers.find(x => x.id === id);
     if (!p)
       throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
     return p;
@@ -448,9 +446,7 @@ export class Federation {
   }
 
   private samlFor(id: string, requestId?: string) {
-    const p = (this.cfg.auth.saml.providers as SamlProvider[]).find(
-      x => x.id === id,
-    );
+    const p = this.cfg.auth.saml.providers.find(x => x.id === id);
     if (!p)
       throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
     return {
@@ -662,10 +658,7 @@ export class Federation {
     const ref: ProviderRef = {
       id: p.id,
       kind: p.kind,
-      issuer:
-        p.kind === 'oidc'
-          ? (p as OidcProvider).issuer
-          : samlIssuerOf(p as SamlProvider),
+      issuer: p.kind === 'oidc' ? (p as OidcProvider).issuer : samlIssuerOf(p),
       jitProvision: !!p.jitProvision,
       accountResolution: p.accountResolution ?? 'subject',
     };

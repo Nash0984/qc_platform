@@ -79,21 +79,21 @@ export default function Staff() {
   );
 }
 
-type WorkloadRow = {
+interface WorkloadRow {
   id: string;
   name: string;
   grade: string | null;
   open: number;
   byStage: Record<string, number>;
-};
-type AccessRow = {
+}
+interface AccessRow {
   id: string;
   name: string;
   email: string;
   roles: string | null;
   status: string;
   lastSignIn: string | null;
-};
+}
 
 function Workload() {
   const [grade, setGrade] = useState('');

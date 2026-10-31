@@ -65,7 +65,7 @@ const when = (iso: string) =>
     timeZone: agencyZone(),
   });
 
-type Notice = {
+interface Notice {
   id: string;
   kind: string;
   signal: string;
@@ -73,7 +73,7 @@ type Notice = {
   happenedAt: string;
   acknowledgedAt: string | null;
   acknowledgedBy: string | null;
-};
+}
 
 export default function SecurityNotices() {
   const [open, setOpen] = useState(true);

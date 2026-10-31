@@ -18,9 +18,9 @@ export function citedSections(see: string): string[] {
     if (t && !out.includes(t)) out.push(t);
   };
   for (const m of see.matchAll(/Handbook\s+\d{3}\s+ss?\.\s*([\d.,\s]+)/g))
-    for (const tok of m[1]!.split(/[,\s]+/))
+    for (const tok of m[1].split(/[,\s]+/))
       if (/^\d+(\.\d+)*\.?$/.test(tok)) add(tok);
-  for (const m of see.matchAll(/\bCFR\s+(\d{3}\.\d+)/g)) add(m[1]!);
+  for (const m of see.matchAll(/\bCFR\s+(\d{3}\.\d+)/g)) add(m[1]);
   return out;
 }
 
@@ -31,6 +31,6 @@ export function seeText(source: string): string {
     source.indexOf('*/') > 0 ? source.indexOf('*/') : 4000,
   );
   return [...head.matchAll(/^\s*\*\s*@see\s+(.+)$/gm)]
-    .map(m => m[1]!)
+    .map(m => m[1])
     .join('; ');
 }

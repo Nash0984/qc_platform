@@ -86,7 +86,7 @@ export default function Hearings() {
   );
 }
 
-type Hearing = {
+interface Hearing {
   id: string;
   reviewNo: string;
   status: string;
@@ -105,15 +105,15 @@ type Hearing = {
   complianceOverdue?: boolean;
   interpreterRequestId?: string | null;
   openContinuances?: {id: string; reason: string}[];
-};
-type NoticeRow = {
+}
+interface NoticeRow {
   id: string;
   reviewNo: string;
   kind: string;
   noticeDate: string;
   effectiveDate?: string | null;
   hasHearing?: boolean;
-};
+}
 
 function List({toNotices}: {toNotices: () => void}) {
   const {data, error, loading, reload} = useApi<Hearing[]>('/api/hearings');

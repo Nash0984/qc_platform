@@ -83,26 +83,26 @@ export function networkOf(ip: string | null | undefined): string | null {
 /** The browser family and operating system of a sign-in, without version numbers. */
 export function deviceOf(ua: string | null | undefined): string | null {
   if (!ua) return null;
-  const browser = /Edg\//.test(ua)
+  const browser = ua.includes('Edg/')
     ? 'Edge'
-    : /Firefox\//.test(ua)
+    : ua.includes('Firefox/')
       ? 'Firefox'
       : /Chrome\/|CriOS\//.test(ua)
         ? 'Chrome'
-        : /Safari\//.test(ua)
+        : ua.includes('Safari/')
           ? 'Safari'
           : 'Other';
-  const os = /Windows/.test(ua)
+  const os = ua.includes('Windows')
     ? 'Windows'
     : /iPhone|iPad/.test(ua)
       ? 'iOS'
       : /Mac OS X|Macintosh/.test(ua)
         ? 'macOS'
-        : /Android/.test(ua)
+        : ua.includes('Android')
           ? 'Android'
-          : /CrOS/.test(ua)
+          : ua.includes('CrOS')
             ? 'ChromeOS'
-            : /Linux/.test(ua)
+            : ua.includes('Linux')
               ? 'Linux'
               : 'Other';
   return `${browser} on ${os}`;

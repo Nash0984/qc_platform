@@ -32,10 +32,10 @@ const b64 = (f: File) =>
     r.onerror = () => no(r.error);
     r.readAsDataURL(f);
   });
-type UploadResult = {
+interface UploadResult {
   version: number;
   checks: {flags: {code: string; reason: string}[]; measured?: boolean};
-};
+}
 
 /** The upload form and the result of the checks. */
 export function DocumentUpload({

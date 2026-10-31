@@ -11,17 +11,19 @@
  */
 import {guardFetch} from '../outbound.js';
 
-export type BookingRequest = {
+export interface BookingRequest {
   language: string;
   serviceType: string;
   context: string;
   neededOn: string | null;
-};
+}
 export type BookingResult =
   | {result: 'booked'; reference: string; scheduledFor: string | null}
   | {result: 'declined'; reason: string};
 /** What a provider is handed for each booking. A provider that calls a service over the network must use this `fetch`: it refuses a host not on the deployment's outboundHosts (X-21.1). */
-export type BookingContext = {fetch: typeof fetch};
+export interface BookingContext {
+  fetch: typeof fetch;
+}
 export interface InterpreterProvider {
   name: string;
   book(req: BookingRequest, ctx: BookingContext): Promise<BookingResult>;

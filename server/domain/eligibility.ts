@@ -112,12 +112,7 @@ export function evaluateEligibility(
 
   let vehicles = 0;
   block.vehicles.forEach((v, i) => {
-    const ev = run(
-      ctx,
-      v as Facts,
-      ['snap.elig.vehicle_countable'],
-      `Vehicle ${i + 1}`,
-    );
+    const ev = run(ctx, v, ['snap.elig.vehicle_countable'], `Vehicle ${i + 1}`);
     vehicles += ev.values['snap.elig.vehicle_countable'] as number;
     keep(ev.trace);
   });
@@ -142,7 +137,7 @@ export function evaluateEligibility(
   const members: MemberResult[] = block.members.map(m => {
     const ev = run(
       ctx,
-      m.facts as Facts,
+      m.facts,
       [MEMBER_ROOT, ...memberParts],
       `Member ${m.id}`,
     );

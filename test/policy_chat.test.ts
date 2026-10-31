@@ -132,7 +132,7 @@ test('X-9.2: a model answer that states a number not in the material is dropped'
   let first: string | undefined;
   const p = fake(i => {
     first = i.passages[0]?.id;
-    return {text: 'The amount is 987654.', cites: [first!]};
+    return {text: 'The amount is 987654.', cites: [first]};
   });
   const w = await world(p);
   const r = await w.chat.ask(await w.P('reviewer1@demo.example'), {

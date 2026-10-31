@@ -23,7 +23,7 @@ export type MenuGroup = (typeof MENU_GROUPS)[number];
 /** A page opens when the rule allows it: open to every signed-in user, or the user holds at least one listed ability. */
 export type PageRule = {open: true} | {any: readonly string[]};
 
-export type Page = {
+export interface Page {
   /** First segment of the page address, empty for Home. */
   key: string;
   /** Menu text, also the page name in the page inventory. */
@@ -33,7 +33,7 @@ export type Page = {
   rule: PageRule;
   /** Runtime switch from the public configuration that must also be on. */
   flag?: 'callCenter';
-};
+}
 
 /** Any one of these lets a user read cases. */
 export const CASE_READ = [
@@ -302,7 +302,11 @@ export const PAGES: readonly Page[] = [
 ];
 
 /** What the browser needs to know about one page the user may open. */
-export type PageView = {key: string; label: string; group?: MenuGroup};
+export interface PageView {
+  key: string;
+  label: string;
+  group?: MenuGroup;
+}
 
 /** The pages this user may open, in registry order. */
 export function pagesFor(

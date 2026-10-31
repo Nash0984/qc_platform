@@ -28,8 +28,7 @@ export const TERMS = {
 
 /** The name of the supervisory review stage (7 CFR 275.10(c)(3)), as the State's settings call it ("Supervisory review" by default). Buttons, menus and banners use this word. */
 export const supervisoryReviewStage = (): string =>
-  (S.ref?.stages as string[] | undefined)?.[marks().supervisory_review] ??
-  'Supervisory review';
+  S.ref?.stages?.[marks().supervisory_review] ?? 'Supervisory review';
 
 /** A label inside a sentence: "Supervisory review" becomes "supervisory review", while an acronym such as "QC review" stays as it is. */
 export const inSentence = (t: string): string =>

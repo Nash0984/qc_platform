@@ -49,7 +49,10 @@ const pretty = (v: unknown) =>
   v === undefined ? '' : JSON.stringify(v, null, 2);
 
 /** What the server sends back for a rejected proposal: a message plus, for lint failures, the list of problems. */
-type Failure = {message: string; problems?: string[]};
+interface Failure {
+  message: string;
+  problems?: string[];
+}
 
 /** Plain words for what each governing document does for the rule. */
 const ROLE_WORDS: Record<GoverningRole, string> = {
@@ -82,23 +85,23 @@ export function ChangeForm({
   );
   const governing: GoverningSource[] = base.source.governing ?? [];
   const [f, setF] = useState(() => ({
-    title: base.title as string,
-    program: base.program as string,
-    unit: base.unit as string,
-    status: base.status as string,
+    title: base.title,
+    program: base.program,
+    unit: base.unit,
+    status: base.status,
     from: mode === 'revise' ? base.effective.from : '',
-    to: (base.effective.to ?? '') as string,
+    to: base.effective.to ?? '',
     value: pretty(base.value),
     expr: pretty(base.expr),
     inputs: (base.inputs ?? []).join(', '),
     tier: String(base.source.tier),
-    citation: base.source.citation as string,
-    url: (base.source.url ?? '') as string,
-    snippet: (base.source.snippet ?? '') as string,
+    citation: base.source.citation,
+    url: base.source.url ?? '',
+    snippet: base.source.snippet ?? '',
     verifiedBy:
       (mode === 'revise' && base.source.verifiedBy) || S.me?.user?.email || '',
     verifiedAt: todayYmd(),
-    notes: (base.notes ?? '') as string,
+    notes: base.notes ?? '',
     why: '',
   }));
   const [fail, setFail] = useState<Failure | null>(null);

@@ -12,8 +12,11 @@
 import sharp from 'sharp';
 import {DOC_TYPE_LABEL} from './reference.js';
 
-export type Flag = {code: string; reason: string};
-export type ScreenContext = {
+export interface Flag {
+  code: string;
+  reason: string;
+}
+export interface ScreenContext {
   docType?: string;
   acceptedTypes?: string[];
   requirementTitle?: string;
@@ -22,7 +25,7 @@ export type ScreenContext = {
   today: string;
   /** The jurisdiction's `documents.maxImagePixels`: a picture with more pixels is not opened (sharp `limitInputPixels`). */
   maxImagePixels: number;
-};
+}
 
 export const FLAG_CODES = [
   'damaged',

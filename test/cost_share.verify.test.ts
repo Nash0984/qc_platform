@@ -17,13 +17,13 @@ import {SampleService} from '../server/domain/sample_service.js';
 import {OfficialRates} from '../server/domain/official_rates.js';
 import type {Principal} from '../server/policy/permissions.js';
 
-type Fact = {
+interface Fact {
   sampleMonth: string;
   allot: number;
   over: number;
   under: number;
   rated: boolean;
-};
+}
 
 /** One booted world per test, whose sample service reads the reviews in `facts`, so the rate under test is known to the cent. The test database is dropped or emptied after each test, so the world is rebuilt for the next one. */
 let shared: Promise<{sample: SampleService; dir: Principal}> | undefined;

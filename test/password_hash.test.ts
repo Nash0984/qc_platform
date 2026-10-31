@@ -82,7 +82,7 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
     await e.db.query<{password_hash: string | null}>(
       "SELECT password_hash FROM users WHERE email='reviewer1@demo.example'",
     )
-  ).rows[0].password_hash as string;
+  ).rows[0].password_hash!;
   assert.ok(h.startsWith('pbkdf2-sha512$1000$'));
   const acts = (
     await e.db.query<{action: string}>(

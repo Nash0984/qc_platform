@@ -1034,7 +1034,7 @@ export class LetterService {
         'This letter has no address waiting for a decision',
         409,
       );
-    let address = l.address as string;
+    let address = l.address!;
     if (b.decision === 'use_corrected') {
       if (!l.suggested_address)
         throw new DomainError(

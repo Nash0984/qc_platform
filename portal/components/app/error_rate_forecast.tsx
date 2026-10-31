@@ -16,7 +16,7 @@ import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 const pc = (v: number | null | undefined) =>
   v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(1)}%`;
 
-type Forecast = {
+interface Forecast {
   forMonth: string;
   rate: number | null;
   range: {low: number; high: number} | null;
@@ -24,7 +24,7 @@ type Forecast = {
   evidence: 'weak' | 'some' | 'none';
   evidenceNote: string;
   thinMonths: string[];
-};
+}
 
 /** The forecast panel. */
 export function ErrorRateForecast() {
