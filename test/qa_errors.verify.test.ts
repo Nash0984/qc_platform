@@ -156,7 +156,7 @@ test('X-2.5: each error carries a cause from the list, and the report groups err
   // A cause outside the list is refused and nothing is stored for it.
   await assert.rejects(
     () =>
-      w.errors.record(w.sup, w.start['A1'].reviewId, {
+      w.errors.record(w.sup, w.start.A1.reviewId, {
         findingIndex: 0,
         causeId: 'not-a-cause',
         due: '2026-09-15',
@@ -255,7 +255,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
   const worker = await w.P('ieeworker@demo.example');
   const boss = await w.P('ieesupervisor@demo.example');
   const rev2 = await w.P('reviewer2@demo.example');
-  const rec = await w.errors.record(w.sup, w.start['A1'].reviewId, {
+  const rec = await w.errors.record(w.sup, w.start.A1.reviewId, {
     findingIndex: 0,
     causeId: policy,
     due: '2026-09-15',

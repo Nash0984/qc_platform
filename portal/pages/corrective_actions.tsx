@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dialog';
 import {daysText} from '@/lib/terms';
 
-type Plan = {
+interface Plan {
   id: string;
   title: string;
   description?: string | null;
@@ -61,7 +61,7 @@ type Plan = {
   daysLeft: number | null;
   flag: 'overdue' | 'due_soon' | null;
   moves: string[];
-};
+}
 const STATUS: Record<string, string> = {
   draft: 'Draft',
   submitted: 'Waiting for approval',

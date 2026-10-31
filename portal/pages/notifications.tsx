@@ -33,7 +33,7 @@ import {
 import {Button} from '@/components/ui/button';
 import {AlertTriangle, ClipboardCheck, Clock, Check} from 'lucide-react';
 
-export type Note = {
+export interface Note {
   id: string;
   kind: 'action' | 'approval' | 'alert';
   title: string;
@@ -42,7 +42,7 @@ export type Note = {
   to: string;
   /** A case past its limit. Counts as action needed. */
   late?: boolean;
-};
+}
 const key = () => `read:${S.me?.user?.id}`;
 const readSet = (): Set<string> => {
   try {

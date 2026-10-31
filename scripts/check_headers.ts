@@ -41,12 +41,18 @@ const LICENSE = `${TAG}License-Identifier: ${OWN_LICENSE}`;
 export function syntaxOf(file: string, text?: string): Syntax | undefined {
   const name = file.split('/').pop()!;
   if (name.includes('.')) return COMMENT[name.split('.').pop()!];
-  const first = (text ?? readFileSync(file, 'utf8')).split('\n', 1)[0]!;
+  const first = (text ?? readFileSync(file, 'utf8')).split('\n', 1)[0];
   return first.startsWith('#!') ? HASH : undefined;
 }
 
-type Licensing = {value: string; source_type: string};
-type ReuseFile = {path: string; spdx_expressions: Licensing[]};
+interface Licensing {
+  value: string;
+  source_type: string;
+}
+interface ReuseFile {
+  path: string;
+  spdx_expressions: Licensing[];
+}
 let reuseCache: Map<string, Licensing[]> | undefined;
 /**
  * Each file's license expressions and where each was found (its own header or REUSE.toml), from `reuse lint --json`.
@@ -75,7 +81,10 @@ export function licensing(): Map<string, Licensing[]> {
 const thirdParty = (lic: Licensing[] | undefined) =>
   !!lic?.length && !lic.some(l => l.value === OWN_LICENSE);
 
-export type Problem = {file: string; message: string};
+export interface Problem {
+  file: string;
+  message: string;
+}
 
 /**
  * Personal data the "Data handled" line must name when the code touches it. `uses` matches a code identifier (a variable, a property, an object key or a
@@ -298,7 +307,7 @@ export function checkFile(
               `@see names ${id}, which is not a human gate in settings/policy/base.json`,
             ),
           );
-      } else if (refs.prefixes.has(x[1]!) && !specIdExists(id, refs.ids))
+      } else if (refs.prefixes.has(x[1]) && !specIdExists(id, refs.ids))
         out.push(
           bad(
             `@see names ${id}, which is not a row in the requirements spec (settings/spec/row-ids.json)`,

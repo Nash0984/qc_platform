@@ -19,7 +19,6 @@ import {
   isLate,
   roleName,
   canOpen,
-  type PageView,
   type Case,
   type HitlTask,
 } from '@/lib/api';
@@ -68,13 +67,13 @@ import {
   Database,
 } from 'lucide-react';
 
-type Item = {
+interface Item {
   to: string;
   label: string;
   icon: ReactNode;
   show: boolean;
   badge?: number;
-};
+}
 export const canCases = () => canOpen('cases');
 
 const ICONS: Record<string, ReactNode> = {
@@ -141,7 +140,7 @@ export function navGroups(
   counts: Record<string, number>,
 ): {group: string; items: Item[]}[] {
   const out: {group: string; items: Item[]}[] = [];
-  for (const p of (S.me?.pages ?? []) as PageView[]) {
+  for (const p of S.me?.pages ?? []) {
     if (!p.group) continue;
     let g = out.find(x => x.group === p.group);
     if (!g) out.push((g = {group: p.group, items: []}));

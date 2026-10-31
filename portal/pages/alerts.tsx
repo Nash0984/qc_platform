@@ -149,7 +149,7 @@ export default function Alerts() {
   );
 }
 
-type AlertRow = {
+interface AlertRow {
   id: string;
   message: string;
   status: string;
@@ -157,15 +157,15 @@ type AlertRow = {
   subjectKind: string;
   caseRef?: string | null;
   createdAt: string;
-};
-type AlertRule = {
+}
+interface AlertRule {
   id: string;
   name: string;
   trigger: string;
   threshold: number | null;
   enabled: boolean;
   draftsPlan?: boolean;
-};
+}
 
 function Inbox() {
   const {data, error, loading, reload} = useApi<AlertRow[]>('/api/alerts');

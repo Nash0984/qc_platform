@@ -44,7 +44,7 @@ export function registerAuthRoutes(h: Hub): void {
     const lead = Math.min(10 * 60_000, period / 4);
     return {
       provider: s.idpProvider,
-      label: (o ?? m)!.label as string,
+      label: (o ?? m)!.label,
       start: o
         ? `/api/auth/oidc/${encodeURIComponent(s.idpProvider)}/start`
         : `/api/auth/saml/${encodeURIComponent(s.idpProvider)}/login`,

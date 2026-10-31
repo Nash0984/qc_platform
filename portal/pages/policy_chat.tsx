@@ -22,15 +22,19 @@ import {
 } from '@/components/ui/sheet';
 import {toast} from 'sonner';
 
-type Passage = {
+interface Passage {
   id: string;
   label: string;
   text?: string;
   citation?: string;
   url?: string;
-};
-type Computed = {id: string; label: string; value: string};
-type Turn = {
+}
+interface Computed {
+  id: string;
+  label: string;
+  value: string;
+}
+interface Turn {
   key: string;
   id?: string;
   question: string;
@@ -46,9 +50,9 @@ type Turn = {
   decision?: string | null;
   state: 'waiting' | 'sources' | 'done' | 'failed';
   problem?: string;
-};
+}
 /** What the answer stream sends with each event. */
-type StreamData = {
+interface StreamData {
   passages?: Passage[];
   computed?: Computed[];
   threadId?: string;
@@ -60,18 +64,18 @@ type StreamData = {
   notCoveredBySources?: string[];
   auditHead?: string;
   message?: string;
-};
-type ThreadRow = {
+}
+interface ThreadRow {
   id: string;
   title: string;
   lastAt?: string | null;
   startedAt: string;
-};
-type Thread = {
+}
+interface Thread {
   id: string;
   caseId?: string | null;
   exchanges: (Omit<Turn, 'key' | 'state' | 'id'> & {id: string})[];
-};
+}
 const SUGGESTIONS = [
   'What is the standard deduction for a household?',
   'How does the excess shelter deduction work?',

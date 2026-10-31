@@ -100,14 +100,14 @@ const DollarField = ({
   </Field>
 );
 
-type Measurement = {
+interface Measurement {
   id: string;
   runAt: string;
   sampleSize: number;
   agreement: number;
   byFlag: {code: string; expected: number; raised: number; matched: number}[];
-};
-type IncomeSettingsData = {
+}
+interface IncomeSettingsData {
   selfAttestationAllowed: boolean;
   defaultWindowDays: number | null;
   conflictToleranceCents: number;
@@ -117,28 +117,28 @@ type IncomeSettingsData = {
   restrictedIncomeAllowed: boolean;
   restrictedIncomeReason?: string | null;
   restrictedIncomeChangedAt?: string | null;
-};
-type SettingsDraft = {
+}
+interface SettingsDraft {
   self: boolean;
   days: string;
   tol: string;
   consent: boolean;
   wording: string;
   wage: string;
-};
-type WageRow = {
+}
+interface WageRow {
   caseNumber: string;
   employer: string;
   periodMonth: string;
   amountCents: number;
   dataSource?: string;
-};
-type WageResult = {
+}
+interface WageResult {
   loaded: number;
   received: number;
   rejects: {row: number; reason: string}[];
   unreadable: string[];
-};
+}
 
 function Measure() {
   const past = useApi<Measurement[]>('/api/document-screening/measurements');

@@ -544,7 +544,7 @@ export class AuthService {
         'SELECT role_id FROM user_roles WHERE user_id=$1',
         [userId],
       )
-    ).map(r => r.role_id as string);
+    ).map(r => r.role_id);
     return !(roles.length && roles.every(r => allowed.includes(r)));
   }
   private async refuseIfKeyOnly(userId: string, what: string) {

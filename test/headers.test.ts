@@ -109,7 +109,7 @@ test('personal data in code must be named; words in comments, JSX text and sente
       'c.ts',
       head('', 'none.') +
         'export const f = (c: { ssnLast4: string }) => c.ssnLast4;\n',
-    ).some(m => /SSN/.test(m)),
+    ).some(m => m.includes('SSN')),
   );
   assert.ok(
     problems(

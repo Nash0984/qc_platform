@@ -150,7 +150,10 @@ import {addDays, todayYmd} from '../server/domain/deadlines.js';
 import {createHash, createSign, generateKeyPairSync} from 'node:crypto';
 import {isoCBOR} from '@simplewebauthn/server/helpers';
 
-export type Jar = {cookie?: string; csrf?: string};
+export interface Jar {
+  cookie?: string;
+  csrf?: string;
+}
 
 /**
  * A software passkey for tests: an ES256 (P-256) key that answers the server's WebAuthn registration and sign-in options the way a browser and authenticator would

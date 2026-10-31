@@ -220,7 +220,7 @@ test('Delaware: every active value is listed beside its counterpart above, and n
     );
   for (const r of all.filter(x => x.floorId))
     assert.deepEqual(
-      lintRule(r, rs).filter(p => /floorId/.test(p)),
+      lintRule(r, rs).filter(p => p.includes('floorId')),
       [],
       r.id,
     );

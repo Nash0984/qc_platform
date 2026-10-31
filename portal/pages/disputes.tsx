@@ -52,12 +52,12 @@ import {
 import {toast} from 'sonner';
 import {fmtLong, plural} from '@/lib/terms';
 
-type DisputeClock = {
+interface DisputeClock {
   status: string;
   windowOpen: boolean;
   overdue: boolean;
   daysRemaining: number;
-};
+}
 type DisputeDetail = DisputeClock & {
   lastDay: string;
   extendedFrom?: string | null;

@@ -15,13 +15,17 @@ import {apiEnv} from './support.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import type {AgencyConfig} from '../server/config.js';
 
-type AdminUser = {
+interface AdminUser {
   id: string;
   email: string;
   roles: string[];
   status: string;
-};
-type AccessRow = {id: string; roles: string; status: string};
+}
+interface AccessRow {
+  id: string;
+  roles: string;
+  status: string;
+}
 const BG = 'breakglass@demo.example';
 const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};

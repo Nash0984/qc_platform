@@ -143,7 +143,7 @@ export function holdOutLatestYear(
 ): {train: LabelledCase[]; holdout: LabelledCase[]; year: string} | null {
   const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort();
   if (years.length < 2) return null;
-  const year = years[years.length - 1]!;
+  const year = years[years.length - 1];
   return {
     train: cases.filter(c => c.month.slice(0, 4) !== year),
     holdout: cases.filter(c => c.month.slice(0, 4) === year),

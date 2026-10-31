@@ -47,7 +47,7 @@ async function request(
     [env.cfg.agencyId],
   );
   const notice = await env.call(sup, 'POST', '/api/notices', {
-    caseId: rows[0]!.id,
+    caseId: rows[0].id,
     kind,
     noticeDate: '2026-10-01',
     ...(priorBenefit === undefined ? {} : {priorBenefit}),
@@ -72,7 +72,7 @@ async function writeDecision(
   id: string,
   outcome: 'upheld' | 'reversed' | 'remanded',
 ) {
-  const steps: Array<[string, unknown]> = [
+  const steps: [string, unknown][] = [
     [
       `/api/hearings/${id}/schedule`,
       {date: '2026-10-20', officer: 'Test Officer'},
@@ -171,7 +171,7 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
     'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
     [env.cfg.agencyId],
   );
-  const caseId = rows[0]!.id;
+  const caseId = rows[0].id;
   const notice = await env.call(sup, 'POST', '/api/notices', {
     caseId,
     kind: 'reduction-guard',
@@ -286,7 +286,7 @@ test('hearings: a request with no earlier benefit amount continues nothing, and 
     'SELECT case_id, anchor_id FROM hearings WHERE id=$1',
     [h.id],
   );
-  const {case_id, anchor_id} = caseRow.rows[0]!;
+  const {case_id, anchor_id} = caseRow.rows[0];
   // 7 CFR 273.15(k)(1): benefits continued pending the hearing stay at the amount authorized before the adverse-action
   // notice, so a row with aid_pending 'active' must carry that amount.
   // The rows are withdrawn, so the one-open-hearing index skips them and only the amount check can refuse the first.

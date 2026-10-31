@@ -88,7 +88,7 @@ import {
 } from '@/lib/terms';
 
 /** The case inputs one side of the comparison starts from. */
-type Inputs = {
+interface Inputs {
   hh: number;
   ed: boolean;
   cat: boolean;
@@ -110,15 +110,15 @@ type Inputs = {
     phone: boolean;
     region?: string;
   };
-};
+}
 /** One computed side of the comparison; L holds the result lines by number. */
-type Calc = {
+interface Calc {
   L: Record<number, number>;
   elig: boolean;
   reason: string;
   allot: number;
-};
-type Variance = {
+}
+interface Variance {
   a: Calc;
   b: Calc;
   amt: number;
@@ -134,8 +134,8 @@ type Variance = {
     | 'ineligible_unresolved'
     | 'threshold_unpublished';
   authorizedCents: number | null;
-};
-type Finding = {
+}
+interface Finding {
   elem: number;
   nature: number;
   cause: number;
@@ -145,7 +145,7 @@ type Finding = {
   verified: number;
   occurrence: number;
   note?: string;
-};
+}
 type CaseData = {
   face: {
     head: string;
@@ -174,7 +174,7 @@ type CaseData = {
   returnComment?: string;
 };
 /** One case in full, as /api/cases/:id sends it. */
-type CaseRecord = {
+interface CaseRecord {
   summary: Case & {
     caseNumber: string;
     type: string;
@@ -207,7 +207,7 @@ type CaseRecord = {
   toleranceCents: number | null;
   lines: [number, string][];
   provisional: unknown;
-};
+}
 /** One input by name. Money and counts are numbers and the yes/no inputs are booleans; the table rows treat both by their `n` or `b` kind. */
 const field = (o: Inputs, k: string): number =>
   (o as unknown as Record<string, number>)[k];
@@ -244,7 +244,7 @@ const BASIS: Record<string, string> = {
   non_heating: 'State limited utility standard',
   phone_only: 'State telephone standard',
 };
-type UtilityResult = {
+interface UtilityResult {
   status: string;
   reason?: string;
   basis?: string;
@@ -252,7 +252,7 @@ type UtilityResult = {
   relation?: string;
   entered?: number;
   ruleId?: string;
-};
+}
 /** What the utility standard panel says for each answer of the server's utility check. */
 function utilityMessage(r: UtilityResult | null): string {
   if (!r) return 'Checking';
@@ -1860,9 +1860,7 @@ function AuthorizedPanel({
   editable: boolean;
   patch: (p: object) => void;
 }) {
-  const a = data.authorized as
-    | {cents: number; restoredCents: number; source: string; note?: string}
-    | undefined;
+  const a = data.authorized;
   const save = (cents: number, restoredCents: number) => {
     if (
       !Number.isFinite(cents) ||

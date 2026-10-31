@@ -144,7 +144,7 @@ test('S-19: a failed scan shows as a gap, and the markdown document carries area
   assert.ok(
     r.areas
       .find(a => a.id === 'software-data')!
-      .gaps.some(g => /did not pass/.test(g)),
+      .gaps.some(g => g.includes('did not pass')),
   );
   const md = renderReviewMarkdown(r);
   for (const h of [

@@ -20,7 +20,10 @@ import {
 import {loadStateConfig} from '../server/config.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 
-type Jar = {cookie?: string; csrf?: string};
+interface Jar {
+  cookie?: string;
+  csrf?: string;
+}
 async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
   const {cfg, db, ...built} = await bootWorld(mut);
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 8);

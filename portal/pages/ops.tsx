@@ -166,13 +166,13 @@ export default function Ops() {
 
 type AccountWatch = {running?: boolean; lastRun?: string} | null | undefined;
 type OpsStatus = Record<string, unknown> & {accountWatch?: AccountWatch};
-type Target = {
+interface Target {
   value?: number;
   provisional?: boolean;
   agreementRef?: string;
   agreedOn?: string;
-};
-type Release = {
+}
+interface Release {
   id: string;
   action: string;
   version: string;
@@ -180,8 +180,8 @@ type Release = {
   at?: string;
   createdAt: string;
   notes: string;
-};
-type Incident = {
+}
+interface Incident {
   id: string;
   notice: string;
   severity: string;
@@ -190,14 +190,14 @@ type Incident = {
   noticeDueAt: string;
   stateNotifiedAt?: string | null;
   summary: string;
-};
-type IdentifierScan = {
+}
+interface IdentifierScan {
   clean: boolean;
   casesNotMarkedSynthetic?: number;
   casesWithSsnPattern?: number;
   usersWithRealLookingEmail?: number;
-};
-type EvidenceForm = {
+}
+interface EvidenceForm {
   kind: string;
   performedOn: string;
   performedBy: string;
@@ -208,7 +208,7 @@ type EvidenceForm = {
   reportRef: string;
   summary: string;
   sev: Record<string, {open: string; oldest: string}>;
-};
+}
 
 const opts = (o: Record<string, string>) =>
   Object.entries(o).map(([value, label]) => ({value, label}));

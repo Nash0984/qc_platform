@@ -36,7 +36,7 @@ export function exprProblems(
   const o = e as Record<string, unknown>;
   const sub = (x: unknown) => exprProblems(x, depth + 1, out);
   const str = (k: string, what: string) => {
-    if (typeof o[k] !== 'string' || !(o[k] as string).trim())
+    if (typeof o[k] !== 'string' || !o[k].trim())
       out.push(`${what} must be a name`);
   };
   if ('fact' in o) {

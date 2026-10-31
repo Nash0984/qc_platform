@@ -26,7 +26,7 @@ const inOrder = <T, R>(
   );
 
 /** What one letter page needs. The text is already merged and checked; nothing is looked up here. */
-export type LetterPage = {
+export interface LetterPage {
   /** The document title a screen reader announces and a PDF viewer shows, for example "Verification request". */
   title: string;
   language: string;
@@ -34,7 +34,7 @@ export type LetterPage = {
   returnAddress: string;
   address: string | null;
   rendered: string;
-};
+}
 
 /** Makes text safe inside HTML: `<b>` becomes `&lt;b&gt;`. Each pattern matches one character, `&`, `<`, `>` or `"`; "a" has none to change. */
 export const esc = (s: string): string =>

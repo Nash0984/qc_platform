@@ -36,7 +36,7 @@ import {
 import {IeeSchedules} from '@/components/app/iee_schedules';
 import {JURISDICTION_NAMES, jurisdictionName} from '@/lib/terms';
 
-type Change = {
+interface Change {
   id: string;
   stateCode: string;
   version: number | null;
@@ -47,8 +47,8 @@ type Change = {
   decidedAt: string | null;
   decisionNote: string | null;
   testOnly: boolean;
-};
-type Extract = {
+}
+interface Extract {
   id: string;
   sourceLabel: string;
   mappingId: string;
@@ -56,16 +56,16 @@ type Extract = {
   nCases: number;
   nRejects: number;
   loadedAt: string;
-};
-type View = {
+}
+interface View {
   changes: Change[];
   active: Record<
     string,
     {version: number; mappingId: string; mappingVersion: number} | null
   >;
   extracts: Extract[];
-};
-type Run = {
+}
+interface Run {
   id: string;
   sampleMonth: string;
   stateCode: string;
@@ -74,17 +74,21 @@ type Run = {
   complete: boolean;
   runAt: string;
   counts: Record<string, number>;
-};
-type Result = {
+}
+interface Result {
   caseKey: string;
   status: string;
   recomputedCents: number | null;
   agencyCents: number | null;
   differenceCents: number | null;
   detail: string | null;
-};
+}
 const usd = (c: number | null) => (c === null ? 'none' : money(c));
-type Reject = {source: string; line: number | null; reason: string};
+interface Reject {
+  source: string;
+  line: number | null;
+  reason: string;
+}
 
 const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
   proposed: 'warn',
@@ -219,10 +223,8 @@ export default function EligibilitySystem() {
   if (error) return <ErrorBox e={error} />;
   if (!data) return null;
 
-  const mine = S.me?.user?.id as string | undefined;
-  const isDirector = !!(S.me?.user?.roles as string[] | undefined)?.includes(
-    'qc_director',
-  );
+  const mine = S.me?.user?.id;
+  const isDirector = !!S.me?.user?.roles?.includes('qc_director');
   const states = Object.keys(data.active)
     .filter(s => data.active[s])
     .sort();

@@ -14,13 +14,17 @@ import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
 import type {AgencyConfig} from '../server/config.js';
 
-type Person = {id: string; email: string; display_name: string};
-type Load = {
+interface Person {
+  id: string;
+  email: string;
+  display_name: string;
+}
+interface Load {
   name: string;
   grade: string | null;
   open: number;
   byStage: Record<string, number>;
-};
+}
 const withGrades = (c: AgencyConfig) => {
   c.grades = ['PCS I', 'PCS II'];
   c.workflow.returnedReopensAt = 'determination';

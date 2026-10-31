@@ -49,6 +49,14 @@ const gts = [
   {
     files: ['**/*.ts', '**/*.tsx'],
     extends: [tseslint.configs.recommended],
+  },
+  {
+    // Owner's choice, 2026-10-31: typescript-eslint's stable type-checked presets on top of the gts rules, because gts has had no release since 2025-12-15 and typescript-eslint releases weekly.
+    files: ['**/*.ts', '**/*.tsx'],
+    extends: [
+      tseslint.configs.recommendedTypeChecked,
+      tseslint.configs.stylisticTypeChecked,
+    ],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {

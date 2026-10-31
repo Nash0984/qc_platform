@@ -34,7 +34,7 @@ export function registerSecondLookRoutes(
   },
 ): void {
   const p = (req: FastifyRequest, k = 'id') =>
-    (req.params as Record<string, string>)[k]!;
+    (req.params as Record<string, string>)[k];
   const body = (req: FastifyRequest) =>
     (req.body ?? {}) as Record<string, unknown>;
 
