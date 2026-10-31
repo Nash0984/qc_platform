@@ -11,7 +11,7 @@
  */
 import {execSync, spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
-import ts from 'typescript-api';
+import ts from 'typescript';
 
 /** How a file type writes a comment: a line prefix, or an opening and closing mark around a block. */
 type Syntax = {line: string} | {open: string; close: string};
