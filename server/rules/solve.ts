@@ -83,12 +83,49 @@ async function turn<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The parts of the Emscripten module that `evalScript` uses. */
+interface Wasm {
+  HEAPU8: Uint8Array;
+  _malloc(n: number): number;
+  _free(p: number): void;
+  ccall(name: string, ret: null, types: string[], args: number[]): void;
+  async_call(f: () => void): Promise<string>;
+}
+/**
+ * Hands the script to Z3's worker thread from heap memory that stays allocated until Z3 answers. z3-solver 5.2.0's own
+ * `eval_smtlib2_string` passes the text through `ccall` with type 'string', which places it on the caller's stack and frees it when the call
+ * returns, while Z3 still reads it on another thread. Under load the text was overwritten: the full test suite showed "unknown constant r_sna".
+ */
+async function evalScript(
+  z3: Z3,
+  ctx: Z3_context,
+  script: string,
+): Promise<string> {
+  const em = z3.em as Wasm;
+  const bytes = new TextEncoder().encode(script);
+  const at = em._malloc(bytes.length + 1);
+  em.HEAPU8.set(bytes, at);
+  em.HEAPU8[at + bytes.length] = 0;
+  try {
+    return await em.async_call(() =>
+      em.ccall(
+        'async_Z3_eval_smtlib2_string',
+        null,
+        ['number', 'number'],
+        [ctx as unknown as number, at],
+      ),
+    );
+  } finally {
+    em._free(at);
+  }
+}
+
 /** Runs one SMT-LIB script on the process's single Z3 context and returns the solver's printed output as tokens. */
 function run(script: string): Promise<string[]> {
   return turn(async () => {
     engine ??= start();
     const {z3, ptr} = await engine;
-    const out = await z3.Z3.eval_smtlib2_string(ptr, script);
+    const out = await evalScript(z3, ptr, script);
     if (out.includes('(error'))
       throw new SolverFailed(`The solver refused the script: ${out.trim()}`);
     return tokens(out);
