@@ -12,7 +12,6 @@ Defects found outside the file being changed. Each entry names the file and line
 
 ## Security findings not yet fixed (2026-10-21)
 
-- SEC-002 `gts` pulls `tmp` (dev only). Update or drop `gts`.
 - SEC-003 `tailwindcss` pulls `braces` (portal build only).
 - SEC-006 `server/routes/gate.ts`: no global rate limit. 4 of 387 routes are limited. Needs a new setting name in `server/config.ts`.
 - SEC-007 `server/domain/notify/providers.ts:56-66`: webhook signature has no replay window.
@@ -68,7 +67,7 @@ Defects found outside the file being changed. Each entry names the file and line
   - No error rate for denials and closures (CAPER, 7 CFR 275) anywhere in the platform.
   - Neon project `qc-platform` holds 971 rule records seeded 2026-10-16; the repo has 997. Reload from the repo.
   - Full check of `jawn-iee` (jawnarch main 5282692eb, 1,768 TypeScript files) as a neurosymbolic rules engine against `server/rules/` and `server/iee/`. Start from `research/rules-mining/replit-jawn-iee-findings.md`.
-- `npm audit` (2026-10-30, after the upgrade to the newest stable releases) reports 4 findings, all through `gts` 7.0.0, the newest gts: `tmp` 0.2.5 or older (high), `external-editor` and `inquirer` (low), and `gts` itself. No fix is available. gts 7.0.0 also installs its own `eslint` 9.39.5, which ESLint no longer supports, for its unused command-line tool. The fix is a gts release on ESLint 10, or the gts rules written out in `code_style_guide.js` (owner's choice).
+- `npm audit` (2026-10-31, after the gts package was replaced by its rules in `code_style_guide.js`) reports 28 moderate findings and none high, down from 33 with 1 high (`tmp` through `gts`). Most are `minimatch` and `glob` advisories (GHSA-g3hv-75wg-m249) through ESLint 10, the remark tools, c8 and `@fastify/static`. Recheck when those packages release fixes. Go back to the gts package when google/gts PR #959 (ESLint 10) is released.
 - `settings/screening/giannella-snap-qc/` is left out of `npm run check:links` because its files are copied unchanged from snap_qc; its 3 broken links are upstream's.
 - Workflow walk of review 260001 (2026-10-23, all 7 stages, browser). Fixed on branch `workflow-defect-fixes-2026-10-25`: the finding form (nothing starts chosen, every item required), the computation sheet (cents shown, lines add up), `$1183` (shared `usd` with commas), document kind names, names in the work log, the upload file id in the Transmitted reason. Still open:
   - `server/domain/cases.ts:1053`: "Verification documents filed by element number" reads only the reviewer's own Filed or Missing marks in `d.docs`, not the documents uploaded on the case. A case with every mark on Filed and no uploaded document passes. An uploaded document carries no element number (`documents` table: kind, title, checklist item, period), so the check cannot match them. Decide: link an uploaded document to an element number (new column, needs an approved name), then require one per finding element.

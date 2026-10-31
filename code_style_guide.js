@@ -1,16 +1,86 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
-// SPDX-License-Identifier: LicenseRef-Proprietary
+// SPDX-FileCopyrightText: 2019 Google LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary AND Apache-2.0
 
 /**
- * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app.
+ * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app. The gts rules are copied from gts 7.0.0 (build/src/index.js, Apache-2.0, Google LLC), because gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06, and its ESLint 10 update (google/gts PR #959) is not released. Go back to `import gts from 'gts'` once a gts release supports ESLint 10.
  * @module code_style_guide
+ * @see https://github.com/google/gts (7.0.0); https://eslint.org/version-support/ (read 2026-10-31)
  * @remarks
  * Data handled: none; it reads code files only.
  * Access: run by a developer or the commit hook through npm run lint and npm run format; no credentials.
  * Departures from gts, each needed by this repo and nothing else: the type information comes from the project service instead of one tsconfig.json, because the web app and scripts have their own compiler files; the ignore list adds this repo's generated and data folders; no-floating-promises accepts the node:test calls (test, it, describe and the hooks), because the test runner collects their promises; no-explicit-any is a warning until stages 2 and 3 of the gts adoption remove the last uses of any, and then goes back to an error. no-unused-vars ignores names that start with an underscore, the typescript-eslint option for a place that must exist but is not read, such as the first parameters of a callback.
  */
-import gts from 'gts';
+import eslint from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import prettierConfig from 'eslint-config-prettier';
+import pluginN from 'eslint-plugin-n';
+import pluginPrettier from 'eslint-plugin-prettier';
+import globals from 'globals';
 import {defineConfig} from 'eslint/config';
+
+/** gts 7.0.0's rules (build/src/index.js), as published. */
+const gts = [
+  eslint.configs.recommended,
+  prettierConfig,
+  {
+    plugins: {n: pluginN, prettier: pluginPrettier},
+    rules: {
+      'prettier/prettier': 'error',
+      'block-scoped-var': 'error',
+      eqeqeq: 'error',
+      'no-var': 'error',
+      'prefer-const': 'error',
+      'eol-last': 'error',
+      'prefer-arrow-callback': 'error',
+      'no-trailing-spaces': 'error',
+      quotes: ['warn', 'single', {avoidEscape: true}],
+      'no-restricted-properties': [
+        'error',
+        {object: 'describe', property: 'only'},
+        {object: 'it', property: 'only'},
+      ],
+    },
+  },
+  {
+    files: ['**/.prettierrc.js', '**/eslint.config.js', '**/eslint.ignores.js'],
+    languageOptions: {sourceType: 'commonjs', globals: globals.node},
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    extends: [tseslint.configs.recommended],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        ecmaVersion: 2018,
+        sourceType: 'module',
+        project: './tsconfig.json',
+      },
+    },
+    rules: {
+      '@typescript-eslint/ban-ts-comment': 'warn',
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-use-before-define': 'off',
+      '@typescript-eslint/no-warning-comments': 'off',
+      '@typescript-eslint/no-empty-function': 'off',
+      '@typescript-eslint/no-var-requires': 'off',
+      '@typescript-eslint/no-require-imports': 'off',
+      '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/explicit-module-boundary-types': 'off',
+      '@typescript-eslint/ban-types': 'off',
+      '@typescript-eslint/camelcase': 'off',
+      'n/no-missing-import': 'off',
+      'n/no-empty-function': 'off',
+      'n/no-unsupported-features/es-syntax': 'off',
+      'n/no-missing-require': 'off',
+      'n/shebang': 'off',
+      'no-dupe-class-members': 'off',
+      'require-atomic-updates': 'off',
+    },
+  },
+];
 
 export default defineConfig([
   {
