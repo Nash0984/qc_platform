@@ -271,7 +271,7 @@ export function Shell({
             <p className="font-sans-xs text-base-dark text-bold margin-0 padding-x-2 padding-y-1">
               {g.group}
             </p>
-            <ul className="usa-sidenav [&_a]:!py-2">
+            <ul className="usa-sidenav [&_a]:py-2!">
               {items.map(x => (
                 <li key={x.to} className={cn('usa-sidenav__item')}>
                   <a
@@ -432,7 +432,7 @@ export function Shell({
         <main
           id="main"
           tabIndex={-1}
-          className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
+          className="outline-hidden mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
         >
           <RecheckSignIn />
           <AccountNotices />

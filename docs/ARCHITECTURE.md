@@ -11,7 +11,7 @@ qc-platform is one codebase. Each agency gets its own settings, its own database
 | Part     | Folder                 | What it uses                                                                                                                                                                                     |
 | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Server   | `server/`              | Fastify 5 and TypeScript. Route schemas use zod. `npm run api:spec` turns them into `openapi.json`.                                                                                              |
-| Web app  | `portal/`              | React 19, Vite, Tailwind 3 and the U.S. Web Design System (USWDS). `npm run build` writes it to `public/`. Git does not track `public/`. See [Design tokens](DESIGN_TOKENS.md).                  |
+| Web app  | `portal/`              | React 19, Vite, Tailwind 4 and the U.S. Web Design System (USWDS). `npm run build` writes it to `public/`. Git does not track `public/`. See [Design tokens](DESIGN_TOKENS.md).                  |
 | Database | `server/db/schema.sql` | Postgres 18. The embedded copy (PGlite) runs when `DATABASE_URL` is empty. See [Database](DATABASE.md).                                                                                          |
 | Settings | `settings/`            | `settings/policy/base.json` is the shared starting policy. Each folder in `settings/agencies/` holds one agency's `deployment.json` and `policy.json`. `settings/rules/` holds the rule records. |
 

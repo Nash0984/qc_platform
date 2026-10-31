@@ -308,7 +308,7 @@ function Send({go}: {go?: (to: string) => void}) {
               <TextField
                 id={many.id('eff')}
                 error={many.err('eff')}
-                className="max-w-[12rem]"
+                className="max-w-48"
                 label="Change takes effect on"
                 type="date"
                 value={eff}
@@ -316,7 +316,7 @@ function Send({go}: {go?: (to: string) => void}) {
               />
               <TextField
                 optional
-                className="max-w-[12rem]"
+                className="max-w-48"
                 label="Monthly benefit before the change"
                 type="number"
                 min={0}

@@ -617,7 +617,7 @@ function Reading() {
             <TextField
               id={gradeChk.id('grade')}
               error={gradeChk.err('grade')}
-              className="max-w-[8rem]"
+              className="max-w-32"
               label="Highest grade"
               type="number"
               min={3}
@@ -852,7 +852,7 @@ function Interpreters() {
             <TextField
               id={chk.id('lang')}
               error={chk.err('lang')}
-              className="max-w-[10rem]"
+              className="max-w-40"
               label="Language code"
               hint="For example es or vi."
               value={f.language}
@@ -885,7 +885,7 @@ function Interpreters() {
             />
             <TextField
               optional
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Needed on"
               type="date"
               value={f.neededOn}

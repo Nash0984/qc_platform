@@ -75,7 +75,7 @@ const Cell = ({
   suf?: string;
 } & React.ComponentProps<'input'>) =>
   pre || suf ? (
-    <div className="usa-input-group margin-top-0 min-w-[8rem]">
+    <div className="usa-input-group margin-top-0 min-w-32">
       {pre && (
         <div className="usa-input-prefix" aria-hidden="true">
           {pre}
@@ -90,7 +90,7 @@ const Cell = ({
     </div>
   ) : (
     <input
-      className="usa-input margin-top-0 min-w-[6rem]"
+      className="usa-input margin-top-0 min-w-24"
       aria-label={label}
       {...p}
     />

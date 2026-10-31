@@ -293,8 +293,8 @@ function Backtest({b, label}: {b: Back; label: string}) {
 
 function EvidenceCard({e}: {e: Evidence}) {
   return (
-    <li className="min-w-0 py-3 text-sm [overflow-wrap:anywhere]">
-      <div className="font-semibold [overflow-wrap:anywhere]">
+    <li className="min-w-0 py-3 text-sm wrap-anywhere">
+      <div className="font-semibold wrap-anywhere">
         {listLabel(e.listFile)}{' '}
         <span className="font-normal text-muted-foreground">
           · {roleWords(e.roles)}
@@ -330,7 +330,7 @@ function EvidenceCard({e}: {e: Evidence}) {
               tabIndex={0}
               role="region"
               aria-label={`Groups by ${e.fairness.groupName}: error-free cases flagged, errors found, flags and share of flags`}
-              className="mt-1 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              className="mt-1 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
             >
               <table className="w-full whitespace-nowrap text-left text-xs">
                 <thead>
@@ -881,10 +881,7 @@ function SettingsTab() {
         {cur?.enabled ? (
           <>
             The extra check list is <b>on</b> (version {cur.version}) using{' '}
-            <span className="[overflow-wrap:anywhere]">
-              {listLabel(cur.listFile)}
-            </span>
-            .
+            <span className="wrap-anywhere">{listLabel(cur.listFile)}</span>.
           </>
         ) : (
           <>
@@ -1127,7 +1124,7 @@ function SettingsTab() {
                 {c.version !== null && c.version !== undefined && (
                   <span className="ml-2 text-xs">Version {c.version}</span>
                 )}
-                <div className="mt-1 [overflow-wrap:anywhere]">
+                <div className="mt-1 wrap-anywhere">
                   <b>
                     {c.emergency
                       ? 'Emergency switch-off'

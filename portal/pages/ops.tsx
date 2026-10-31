@@ -279,7 +279,7 @@ function Status({onRecord}: {onRecord?: () => void}) {
                       {STATUS[k] ?? TARGET[k] ?? EVID[k] ?? words(k)}
                     </TableCell>
                     <TableCell>{s ? TAG[s] : null}</TableCell>
-                    <TableCell className="whitespace-normal break-words">
+                    <TableCell className="whitespace-normal wrap-break-word">
                       {k === 'accountWatch'
                         ? (v as AccountWatch)?.running
                           ? 'Running'
@@ -416,7 +416,7 @@ function Targets({manage}: {manage: boolean}) {
               options={opts(TARGET)}
             />
             <TextField
-              className="max-w-[10rem]"
+              className="max-w-40"
               label="Value"
               id={chk.id('value')}
               error={chk.err('value')}
@@ -581,7 +581,7 @@ function Evidence() {
         />
         {f.result !== 'pass' && !scan && (
           <TextField
-            className="max-w-[10rem]"
+            className="max-w-40"
             label="Problems still open"
             type="number"
             min={0}
@@ -636,7 +636,7 @@ function Evidence() {
         )}
         {f.kind === 'restore_test' && (
           <TextField
-            className="max-w-[10rem]"
+            className="max-w-40"
             label="Minutes the restore took"
             id={chk.id('rest')}
             error={chk.err('rest')}
@@ -648,7 +648,7 @@ function Evidence() {
         )}
         {f.kind === 'incident_drill' && (
           <TextField
-            className="max-w-[10rem]"
+            className="max-w-40"
             label="Minutes it took to tell the State"
             id={chk.id('notify')}
             error={chk.err('notify')}

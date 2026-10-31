@@ -1177,7 +1177,7 @@ export default function CasePage({
                     onChange={e => setCt({...ct, source: e.target.value})}
                   />
                   <TextField
-                    className="max-w-[12rem]"
+                    className="max-w-48"
                     label="Information is from"
                     type="date"
                     optional
