@@ -329,7 +329,7 @@ export class IeeScheduleService {
     extractId: string | null;
   }> {
     let status: 'ok' | 'unchanged' | 'failed' = 'failed',
-      message = '',
+      message: string,
       extractId: string | null = null;
     try {
       const active = await this.registry.active(s.state_code);

@@ -737,6 +737,7 @@ export function loadStateConfig(
   } catch (e) {
     throw new Error(
       `Cannot load the configuration for "${state}" from ${dir}: ${e instanceof Error ? e.message : String(e)}`,
+      {cause: e},
     );
   }
   const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));
