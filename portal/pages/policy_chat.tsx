@@ -561,7 +561,7 @@ export default function PolicyChat() {
                     ? 'Ask a follow-up'
                     : 'Ask about a rule, a deduction, or a case'
                 }
-                className="block max-h-52 w-full resize-none bg-transparent px-2 py-1 outline-hidden"
+                className="block max-h-52 w-full resize-none bg-transparent px-2 py-1"
               />
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm">
