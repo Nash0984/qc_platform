@@ -66,8 +66,8 @@ export interface EligibilityResult {
   trace: TraceEntry[];
 }
 
-const HOUSEHOLD_ROOT = 'snap.elig.hh.non_financial_ok';
-const MEMBER_ROOT = 'snap.elig.member.all_ok';
+export const HOUSEHOLD_ROOT = 'snap.elig.hh.non_financial_ok';
+export const MEMBER_ROOT = 'snap.elig.member.all_ok';
 
 /** The tests a root rule is made of, read from the rule's own inputs so this list cannot drift from the rules. */
 function parts(ctx: RuleContext, root: string): string[] {
@@ -83,6 +83,7 @@ function run(ctx: RuleContext, facts: Facts, targets: string[], what: string) {
     return evaluate(ctx.rules, facts, ctx.scope, targets, {
       minTier: ctx.minTier,
       enforceTier: ctx.enforceTier,
+      record: ctx.record,
     });
   } catch (e) {
     if (e instanceof RuleError && e.code === 'missing_fact')
