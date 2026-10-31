@@ -417,6 +417,11 @@
       'Roboto Mono Web', 'Bitstream Vera Sans Mono', Consolas, Courier,
       monospace;
   }
+  /* Hint text in fields: the muted text color, 9.6:1 on white (WCAG 2.1 SC 1.4.3 asks 4.5:1). Tailwind 4's preflight would mix it to half the text color. */
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
   :focus-visible {
     outline: 0.25rem solid var(--color-focus);
