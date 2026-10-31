@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Computes the FNS-380 worksheet (lines 1-34) and the QC variance between the reviewer's and the State's figures, evaluated from rule records. No policy number or formula lives here; all money is whole cents.
+ * @file Computes the FNS-380 worksheet (lines 1-34) and the QC variance between the reviewer's and the State's figures, evaluated from rule records. `decide` has the Z3 solver decide every question the worksheet asks; the evaluator's steps are kept for display and must match Z3's answers. No policy number or formula lives here; all money is whole cents.
  * @module domain/calc
  * @see settings/rules/snap.json; FNS-380-1; Handbook 310 ss.621.3, 622, 1231; 7 CFR 273.10(e)(2)(ii)(B)-(C)
  * @remarks
  * Data handled: household income, expense and eligibility figures in cents, supplied by the caller; no names, SSN or DOB; nothing stored.
  * Access: none - pure computation.
  */
-import {evaluate} from '../rules/evaluate.js';
+import {evaluate, type Recorded} from '../rules/evaluate.js';
+import {solve, type Because} from '../rules/solve.js';
 import type {RuleSet} from '../rules/ruleset.js';
 import {
   RuleError,
@@ -19,6 +20,8 @@ import {
 } from '../rules/types.js';
 import {
   evaluateEligibility,
+  HOUSEHOLD_ROOT,
+  MEMBER_ROOT,
   type EligibilityBlock,
   type EligibilityResult,
 } from './eligibility.js';
@@ -55,6 +58,10 @@ export interface RuleContext {
   scope: Scope;
   minTier?: Tier;
   enforceTier?: boolean;
+  /** Longest one Z3 query may run, in milliseconds (deployment setting `solverTimeoutMs`). `decide` needs it. */
+  solverTimeoutMs?: number;
+  /** Set by `decide`: every question the evaluator answers is kept here for Z3. */
+  record?: Recorded[];
 }
 export interface CalcResult {
   L: Record<number, number>;
@@ -156,7 +163,72 @@ const LINES = [
 const opts = (c: RuleContext) => ({
   minTier: c.minTier,
   enforceTier: c.enforceTier,
+  record: c.record,
 });
+
+/** True/false answers whose `false` Z3 explains with the rules and facts behind it. */
+const EXPLAINED = ['snap.eligible', HOUSEHOLD_ROOT, MEMBER_ROOT];
+
+/** Z3 and the evaluator gave different answers. The case stops: a rule is written in a way the two read differently, which is a defect to fix. */
+export class EngineMismatch extends Error {
+  constructor(
+    public ruleId: string,
+    public solver: unknown,
+    public evaluator: unknown,
+  ) {
+    super(
+      `The solver and the step display disagree on "${ruleId}" (solver ${JSON.stringify(solver)}, steps ${JSON.stringify(evaluator)}). The case is not decided until the rule is fixed`,
+    );
+    this.name = 'EngineMismatch';
+  }
+}
+export interface Decided<T> {
+  result: T;
+  /** One entry per question Z3 answered: what it was asked and the hashes that let the answer be checked again. */
+  proofs: {targets: string[]; ruleSetHash: string; scriptSha256: string}[];
+  /** For each explained answer that came out false: the rules and facts that force it. */
+  because: Record<string, Because>;
+}
+
+/**
+ * Z3 decides. `work` runs the worksheet with the evaluator, which records each question it answers; Z3 then answers every one of those questions
+ * from the same rules and facts. Each value must be the same, or the case stops with EngineMismatch. Missing facts stop the case with FactsNeeded,
+ * and a solver failure stops it with SolverFailed. Nothing falls back to the evaluator.
+ */
+export async function decide<T>(
+  ctx: RuleContext,
+  work: (ctx: RuleContext) => T,
+): Promise<Decided<T>> {
+  if (ctx.solverTimeoutMs === undefined)
+    throw new Error('decide() needs solverTimeoutMs in the rule context');
+  const timeoutMs = ctx.solverTimeoutMs;
+  const record: Recorded[] = [];
+  const result = work({...ctx, record});
+  const answers = await Promise.all(
+    record.map(async q => ({
+      q,
+      z: await solve(ctx.rules, q.facts, ctx.scope, q.targets, {
+        timeoutMs,
+        explain: q.targets.filter(t => EXPLAINED.includes(t)),
+      }),
+    })),
+  );
+  answers.forEach(({q, z}) =>
+    q.targets.forEach(t => {
+      if (z.values[t] !== q.values[t])
+        throw new EngineMismatch(t, z.values[t], q.values[t]);
+    }),
+  );
+  return {
+    result,
+    proofs: answers.map(({q, z}) => ({
+      targets: q.targets,
+      ruleSetHash: z.ruleSetHash,
+      scriptSha256: z.scriptSha256,
+    })),
+    because: Object.assign({}, ...answers.map(({z}) => z.because)),
+  };
+}
 
 /** First day of a sample month: the date from which the benefit tables and thresholds are read. */
 export const rulesInForceOnForSampleMonth = (sampleMonth: string): string =>

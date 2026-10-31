@@ -387,6 +387,8 @@ export const AgencyConfigSchema = z.object({
   apiDocs: z
     .object({public: z.boolean().default(true)})
     .default({public: true}),
+  /** Longest one Z3 solver query may run while deciding a case, in milliseconds. A query that runs longer stops the case with a clear error and decides nothing. One case takes about 30 ms today. */
+  solverTimeoutMs: z.number().int().positive().max(60_000).default(2_000),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(['production', 'test', 'training']).default('production'),
   /** X-21.1: the only hosts this deployment may call (its identity provider, AI provider, mail server, text gateway, log collector, extract sources). Each entry is a host name or host:port. The default is an empty list, so nothing leaves the deployment until the State lists it (S-8, X-20.3). */

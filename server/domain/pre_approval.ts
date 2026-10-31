@@ -214,7 +214,13 @@ export class PreApprovalService {
         unchecked: had.n_unchecked,
       };
 
-    const ctx = (await QcRules.fromDb(this.db, state.toUpperCase())).context(
+    const ctx = (
+      await QcRules.fromDb(
+        this.db,
+        state.toUpperCase(),
+        this.cfg.solverTimeoutMs,
+      )
+    ).context(
       todayYmd(this.cfg.accountManagement.workHours.timeZone, now).slice(0, 7),
     );
     const indexed = lists.map(l => ({

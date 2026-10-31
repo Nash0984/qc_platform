@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the proof script for a SNAP result: 60 invented households each give a script that the Z3 solver answers `unsat` (the engine's result follows from the rules and facts); a script with a wrong allotment is answered `sat`; the rule set hash changes when a rule changes. Z3 runs inside the test process through the npm `z3-solver` package (WebAssembly).
- * @module smt_proof.test
- * @see X-10.3
+ * @file Tests that Z3 decides a case: for 60 invented households Z3's worksheet values equal the evaluator's steps, and a second query proves no other values fit; a case with facts left out lists every one and gets no answer; an over-income household's denial names the gross income rules and facts; a disagreement between Z3 and the steps stops the case; and every expression rule compiles in every jurisdiction but one, which is named with its reason. Also tests the proof script an outside solver can check (X-10.3): a wrong allotment is answered `sat`, and the rule set hash changes when a rule changes. Z3 runs inside the test process through the npm `z3-solver` package (WebAssembly).
+ * @module solve.test
+ * @see X-10.3; server/rules/solve.ts
  * @remarks
  * Data handled: invented household figures; no real data.
  * Access: none - pure functions plus Z3 run in this process.
@@ -13,9 +13,13 @@ import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {init} from 'z3-solver';
 import {apiEnv, testParams} from './support.js';
-import {proveResult} from '../server/rules/smt.js';
+import {compile, proveResult, SmtUnsupported} from '../server/rules/smt.js';
 import {RuleSet} from '../server/rules/ruleset.js';
-import type {Facts} from '../server/rules/types.js';
+import {RuleError, type Facts} from '../server/rules/types.js';
+import {FactsNeeded, solve, stopSolver} from '../server/rules/solve.js';
+import {evaluate} from '../server/rules/evaluate.js';
+import {calc, decide, EngineMismatch} from '../server/domain/calc.js';
+import {loadStateConfig} from '../server/config.js';
 
 const TARGETS = [
   'snap.l1',
@@ -80,10 +84,17 @@ const household = (): Facts => ({
 
 const z3 = await init();
 // Z3 runs on WebAssembly worker threads; ending them lets the test process exit.
-after(() => z3.em.PThread.terminateAllThreads());
+after(async () => {
+  await stopSolver();
+  z3.em.PThread.terminateAllThreads();
+});
+/** The deployment setting the server passes to Z3, read from the demo State's configuration. */
+const TIMEOUT_MS = loadStateConfig('demo').solverTimeoutMs;
+/** The rule context the server builds, with the solver time limit. */
+const decidingCtx = () => ({...testParams(), solverTimeoutMs: TIMEOUT_MS});
 
 /** Checks each script with its own solver, one at a time (Z3's async calls are not thread-safe), and returns the answers in order. */
-async function solve(scripts: string[]): Promise<string[]> {
+async function check(scripts: string[]): Promise<string[]> {
   const ctx = z3.Context('main');
   return scripts.reduce(
     async (done, script) => {
@@ -103,13 +114,125 @@ const ALLOTMENT_LINE = /\(= r_snap_allotment \d+\)/;
 // Tester: https://regex101.com/?regex=%5E%5B0-9a-f%5D%7B64%7D%24
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
+test('Z3 decides 60 households: each value equals the steps, and no other value fits', async () => {
+  const ctx = decidingCtx();
+  const homes = Array.from({length: HOUSEHOLDS}, () => household());
+  const decided = await Promise.all(
+    homes.map(f =>
+      decide(ctx, c => calc(f as unknown as Parameters<typeof calc>[0], c)),
+    ),
+  );
+  assert.equal(decided.length, HOUSEHOLDS);
+  decided.forEach(d => assert.ok(d.proofs.length > 0));
+  const direct = await Promise.all(
+    homes.map(f =>
+      solve(ctx.rules, f, ctx.scope, TARGETS, {timeoutMs: TIMEOUT_MS}),
+    ),
+  );
+  homes.forEach((f, i) =>
+    assert.deepEqual(
+      direct[i]!.values,
+      Object.fromEntries(
+        TARGETS.map(t => [
+          t,
+          evaluate(ctx.rules, f, ctx.scope, TARGETS).values[t],
+        ]),
+      ),
+    ),
+  );
+});
+
+test('a case with facts left out gets no answer, and every missing fact is listed', async () => {
+  const ctx = decidingCtx();
+  const {earned: _e, rent: _r, util: _u, ...rest} = household();
+  await assert.rejects(
+    solve(ctx.rules, rest, ctx.scope, TARGETS, {timeoutMs: TIMEOUT_MS}),
+    (e: unknown) =>
+      e instanceof FactsNeeded &&
+      JSON.stringify(e.facts) === JSON.stringify(['earned', 'rent', 'util']),
+  );
+});
+
+test('a denial for gross income names the gross income rules and the income facts', async () => {
+  const ctx = decidingCtx();
+  const f = {
+    ...household(),
+    hh: 1,
+    ed: false,
+    cat: false,
+    earned: MAX_EARNED * 2,
+  };
+  const z = await solve(
+    ctx.rules,
+    f,
+    ctx.scope,
+    ['snap.eligible', 'snap.ineligible_reason'],
+    {
+      timeoutMs: TIMEOUT_MS,
+      explain: ['snap.eligible'],
+    },
+  );
+  assert.equal(z.values['snap.eligible'], false);
+  assert.equal(
+    z.values['snap.ineligible_reason'],
+    evaluate(ctx.rules, f, ctx.scope, ['snap.ineligible_reason']).values[
+      'snap.ineligible_reason'
+    ],
+  );
+  const why = z.because['snap.eligible']!;
+  assert.ok(why.rules.includes('snap.gross_fail'));
+  assert.ok(why.facts.includes('earned'));
+});
+
+test('when Z3 and the steps disagree, the case stops', async () => {
+  const ctx = decidingCtx();
+  const f = household();
+  const right = evaluate(ctx.rules, f, ctx.scope, ['snap.allotment']).values[
+    'snap.allotment'
+  ] as number;
+  await assert.rejects(
+    decide(ctx, c => {
+      c.record!.push({
+        facts: f,
+        targets: ['snap.allotment'],
+        values: {'snap.allotment': right + NUDGE},
+      });
+    }),
+    (e: unknown) =>
+      e instanceof EngineMismatch && e.ruleId === 'snap.allotment',
+  );
+});
+
+test('every expression rule compiles for Z3 in every jurisdiction, except one named rule', () => {
+  const {rules, scope} = testParams();
+  const all = rules.all();
+  const ids = [...new Set(all.filter(r => r.expr).map(r => r.id))];
+  const places = [...new Set(all.map(r => r.jurisdiction))];
+  const refused = new Set(
+    places.flatMap(j =>
+      ids.flatMap(id => {
+        try {
+          compile(rules, {}, {...scope, jurisdiction: j}, [id]);
+          return [];
+        } catch (e) {
+          if (e instanceof RuleError && e.code === 'no_rule') return [];
+          if (e instanceof SmtUnsupported) return [e.ruleId];
+          throw e;
+        }
+      }),
+    ),
+  );
+  // qc.liability.amount_cents multiplies decimals with no rounding step, so its result is not whole cents (.handoff/backlog.md, 2026-10-31).
+  assert.deepEqual([...refused], ['qc.liability.amount_cents']);
+});
+
 test('the solver confirms the engine on 60 households, and rejects a wrong allotment', async () => {
   const ctx = testParams();
   const proofs = Array.from({length: HOUSEHOLDS}, () =>
     proveResult(ctx.rules, household(), ctx.scope, TARGETS),
   );
   assert.deepEqual(
-    [...new Set(await solve(proofs.map(p => p.smt)))],
+    [...new Set(await check(proofs.map(p => p.smt)))],
     ['unsat'],
   );
   const eligible = proofs.find(
@@ -120,7 +243,7 @@ test('the solver confirms the engine on 60 households, and rejects a wrong allot
     `(= r_snap_allotment ${(eligible.claimed['snap.allotment'] as number) + NUDGE})`,
   );
   assert.notEqual(wrong, eligible.smt);
-  assert.deepEqual(await solve([wrong]), ['sat']);
+  assert.deepEqual(await check([wrong]), ['sat']);
 });
 
 test('the solver confirms the engine for households of 17, 18 and 25, where line 32 turns into the flat figure', async () => {
@@ -133,7 +256,7 @@ test('the solver confirms the engine for households of 17, 18 and 25, where line
     ]),
   );
   assert.deepEqual(
-    [...new Set(await solve(proofs.map(p => p.smt)))],
+    [...new Set(await check(proofs.map(p => p.smt)))],
     ['unsat'],
   );
   assert.deepEqual(
@@ -174,11 +297,11 @@ test('a reviewer gets a proof script for a case through the API, and the solver 
   );
   assert.equal(r.status, OK);
   assert.match(r.json.ruleSetHash, SHA256_HEX);
-  assert.deepEqual(await solve([r.json.smt]), ['unsat']);
+  assert.deepEqual(await check([r.json.smt]), ['unsat']);
   const state = await e.call(
     rev,
     'GET',
     `/api/cases/${mine[0]!.id}/proof?side=state`,
   );
-  assert.deepEqual(await solve([state.json.smt]), ['unsat']);
+  assert.deepEqual(await check([state.json.smt]), ['unsat']);
 });
