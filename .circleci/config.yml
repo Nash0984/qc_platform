@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 #
 # Runs npm run verify on each push and pull request, split across machines that run at once:
-# one job runs every check but the tests, and 3 jobs per Node version each run a third of the test files (Node's --test-shard, through scripts/verify.sh).
-# This replaced the GitHub Actions workflow, which is removed and turned off. Jobs: checks, parts 1 to 3 on Node from .nvmrc (with coverage) and on Node 26, and coverage-check.
-# Node: the version in .nvmrc, and Node 26 (LTS from 2026-10-28) so the pin can move once it passes.
+# one job runs every check but the tests, and 3 jobs each run a third of the test files (Node's --test-shard, through scripts/verify.sh).
+# This replaced the GitHub Actions workflow, which is removed and turned off. Jobs: checks, parts 1 to 3 on Node from .nvmrc (with coverage), and coverage-check.
+# Node: the version in .nvmrc, 26.13.0 (LTS "Lithium" from 2026-10-28, nodejs.org/dist/index.json, read 2026-10-31). The second Node 26 test run was dropped when the pin moved to 26; the move proved no test result changed (analysis/qc_platform/PLAYBOOK.md).
 # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL (docs/CONVENTIONS.md, "Running the tests").
 # Every job installs its own tools, at the versions pinned in this file (install-lint-tools, and playwright-core from package.json): this needs no registry login and no secret.
 # A Linux virtual machine (Ubuntu 24.04, like the old runner), because the PDF browser needs a sandbox a container does not give, and Docker runs the Postgres server there.
@@ -163,9 +163,3 @@ workflows:
             - tests-pinned-1
             - tests-pinned-2
             - tests-pinned-3
-      - tests:
-          name: tests-node-26-<< matrix.part >>
-          node-version: '26'
-          matrix:
-            parameters:
-              part: [1, 2, 3]

@@ -7,7 +7,7 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 ## Run it
 
 ```
-nvm use                          # Node 24, the version in .nvmrc (on Windows, nvm-windows: nvm install 24, then nvm use 24)
+nvm use                          # Node 26.13.0, the version in .nvmrc (on Windows, nvm-windows: nvm install 26.13.0, then nvm use 26.13.0)
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
