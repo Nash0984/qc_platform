@@ -51,6 +51,20 @@ This is the proven recipe for moving one unit of qc_platform to Node 26.13.0 wit
 - Code changes needed: none. The undici 8 fetch path (D10) (`server/iee/connector.ts` through `server/outbound.ts`) streams, aborts, refuses and limits size the same on both versions.
 - Deltas fixed alongside the pilot, outside `server/iee/`: D1/D8 GCM tag length (4d445bb), D5/D9 the agency's time zone (5c63886). SAML (D12): 12 of 12 tests pass on both versions, with no change.
 
+## Dual run against BASELINE.md (2026-10-31, at 5c63886)
+
+The full suite ran on both versions with the new packages, using the same command as the baseline with each Node binary.
+
+| Run                                            | Tests | Pass  | Fail | Skipped | Todo | Time  |
+| ---------------------------------------------- | ----- | ----- | ---- | ------- | ---- | ----- |
+| Baseline, Node 24.22.2, old packages (d0595dd) | 1,304 | 1,291 | 9    | 3       | 1    | 690 s |
+| Node 24.22.2, new packages                     | 1,307 | 1,294 | 9    | 3       | 1    | 585 s |
+| Node 26.13.0, new packages                     | 1,307 | 1,294 | 9    | 3       | 1    | 513 s |
+
+- Per test, from the junit reports: 0 tests changed result on either version. The 9 failures are the same PDF-browser tests as the baseline (Chromium 1243 here, 1248 wanted).
+- The 3 extra tests are the ones written first for this uplift: the real-fetch connector test, the short GCM tag test and the month-end time zone test. All 3 pass on both versions.
+- The comparison matches tests by file and name. 22 tests share a name with another test in the same file, so they count once each in the diff, on both sides.
+
 ## Not done yet (step 8, after Graham sees the pilot)
 
 `.nvmrc` to 26.13.0; drop the second CI Node matrix; an `engines` field; pnpm 12; portal TypeScript 7; and the Tailwind 4 screen checks (focus outline, cascade layers, space and divide selectors, placeholder color, hover).
