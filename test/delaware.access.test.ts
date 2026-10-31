@@ -314,7 +314,8 @@ test('security events go to the collector without case content; a collector outa
   stop();
   const all = seen.join('\n');
   assert.match(all, /auth\.login/);
-  assert.doesNotMatch(all, /Maria Secret|999/, 'detail never leaves');
+  // Look for the detail's name and field, not the bare number: a timestamp such as 13:46:05.999Z also holds 999.
+  assert.doesNotMatch(all, /Maria Secret|"amount"/, 'detail never leaves');
   assert.doesNotMatch(
     all,
     /case\.view/,
