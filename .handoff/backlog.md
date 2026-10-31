@@ -99,3 +99,15 @@ Defects found outside the file being changed. Each entry names the file and line
   - Z3 runs only in `test/smt_proof.test.ts`. The app writes the proof script (`server/rules/smt.ts`) but does not run Z3 on a case, so no audit row says a case's computation was proven.
 - Portal `money()` (`portal/lib/api.ts`) and server `usd()` (`server/domain/lines.ts`) are two copies that must match. No test compares them: `api.ts` needs the browser's types, so the server's type check refuses a test that imports it. Put `money` in a plain module with no browser types (the name needs approval), then add a test that both give the same text for the same cents. Also open: `server/domain/case_file_pdf.ts:56` keeps its own `usd` that always prints two decimals ($1,183.00), so the printed case file reads differently from the screen ($1,183).
 - 2026-10-25: the pre-commit hook on Node 22.22.0 prints "[SYNCKIT_GUARD_ORDERING] Warning: synckit: this Node rejected the worker environment" while Prettier or ESLint runs (`.githooks/pre-commit`). The repo pins Node 24 (`.nvmrc`); check whether the warning also appears on Node 24 and, if so, find which preload in `NODE_OPTIONS` causes it.
+
+## Workflow setup findings (2026-10-31)
+
+Found by read-only discovery for `docs/agent_engineering.md`. None checked by running code.
+
+- `README.md:5` calls rule values "unverified placeholders". `settings/rules/` holds 968 active entries, and `docs/TEST_MAP.md` row DE-9.1 says the FY2027 tables are in force. One of the two is stale.
+- `docs/CONVENTIONS.md:91` asks for snake_case file names. The 20 files in `settings/rules/` use kebab case (`snap-eligibility.json`), and 6 `test/delaware.*.test.ts` files use dots. Either rename them or write the exception into the rule.
+- `docs/CONVENTIONS.md:105` heading "State settings", `server/config.ts:5` and `server/domain/security_review.ts:5` use "State" as the general idea. The owner's rule is "agency" or "jurisdiction". `docs/COPY_STANDARD.md:50` and `:54` disagree with each other on this.
+- `portal/package.json:9` runs oxlint on the web app. No root script and no step in `scripts/verify.sh` runs it, so it never gates a change. `docs/CONVENTIONS.md` "Formatting" says ESLint covers the web app.
+- `portal/` holds both `pnpm-lock.yaml` and `package-lock.json`. `README.md:12` and `.circleci/config.yml:67` install with pnpm, so `portal/package-lock.json` has no use and can drift.
+- `docs/README.md:19` and `docs/SUMMARY.md` say "Extra checks before approval" for `PRE_APPROVAL_CHECKS.md`. `docs/COPY_STANDARD.md:128` says "Extra check before approval". One name per thing.
+- Docs name 3 paths that do not exist: `settings/screening/georgetown-trees.json`, `test/risk.test.ts`, `tools/trees`.
