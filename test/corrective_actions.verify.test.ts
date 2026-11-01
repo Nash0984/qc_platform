@@ -669,7 +669,7 @@ test('trigger check: staff enter the FNA figures, a met item makes one draft pla
     )
   ).rows[0];
   assert.deepEqual(plan, {
-    title: triggerPlanTitle(fy),
+    title: triggerPlanTitle(FED.source.citation, fy),
     status: 'draft',
     created_by: w.author.id,
   });

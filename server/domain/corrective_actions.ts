@@ -20,6 +20,7 @@ import {DomainError} from './errors.js';
 import {EngineMismatch} from './calc.js';
 import {FactsNeeded, SolverFailed} from '../rules/solve.js';
 import {diffDays} from './deadlines.js';
+import {monthsOfFiscalYear} from './sampling.js';
 import {todayYmd} from './deadlines.js';
 import {
   asPercent,
@@ -238,7 +239,7 @@ export async function proveCorrectiveActionTriggers(
 /** The fiscal year's figures for the trigger check. FNA tells each State its official payment and negative error rates by June 30 (7 CFR 275.23(c)). */
 const TriggerCheck = z
   .object({
-    fiscalYear: z.number().int().min(2000).max(2100),
+    fiscalYear: z.number().int().positive(),
     fnaNoticeDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -260,11 +261,11 @@ const TriggerCheck = z
       .optional(),
   })
   .strict();
-/** The last sample month of a federal fiscal year (October to September): its rules are the ones in force for the year's test. */
-const lastMonthOf = (fy: number) => `${fy}-09`;
-/** The title of the draft plan the check makes. One open plan with this title stands for the fiscal year. */
-export const triggerPlanTitle = (fy: number) =>
-  `7 CFR 275.16(b) corrective action plan, fiscal year ${fy}`;
+/** The last sample month of a fiscal year, from monthsOfFiscalYear (server/domain/sampling.ts): its rules are the ones in force for the year's test. */
+const lastMonthOf = (fy: number) => monthsOfFiscalYear(fy).at(-1)!;
+/** The title of the draft plan the check makes, with the test record's own citation. One open plan with this title stands for the fiscal year. */
+export const triggerPlanTitle = (citation: string, fy: number) =>
+  `${citation} corrective action plan, fiscal year ${fy}`;
 
 /** A date such as 2026-06-30 written as "June 30, 2026" (docs/COPY_STANDARD.md). */
 const longDate = (ymd: string) =>
@@ -357,7 +358,10 @@ export class CorrectiveActionService {
           ]
         : [],
     );
-    const title = triggerPlanTitle(fiscalYear);
+    const title = triggerPlanTitle(
+      this.qc.correctiveActionTest(lastMonthOf(fiscalYear)).citation,
+      fiscalYear,
+    );
     const plan = met.length
       ? await this.db.transaction(async tx => {
           // One plan per year: two checks at once wait here, so the second finds the first one's plan.
@@ -377,7 +381,7 @@ export class CorrectiveActionService {
               id,
               this.cfg.agencyId,
               title,
-              `Made by the trigger check on the Food and Nutrition Administration (FNA, formerly FNS) figures of ${longDate(fnaNoticeDate)}. These limits were reached: ${met.join('; ')}. Add the owner, due date and actions, then submit the plan.`,
+              `Made by the trigger check on the federal figures of ${longDate(fnaNoticeDate)}. These limits were reached: ${met.join('; ')}. Add the owner, due date and actions, then submit the plan.`,
               p.id,
             ],
           );
