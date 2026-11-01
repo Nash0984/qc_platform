@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-01 The web app is linted for React hooks and accessibility
+
+- `code_style_guide.js` runs `eslint-plugin-react-hooks` 7.1.1 and `eslint-plugin-jsx-a11y-x` 0.2.0 (recommended rules) on `portal/**/*.tsx`. `eslint-plugin-jsx-a11y` 6.10.2 declares ESLint 9 at most, so the es-tooling fork is used until a release supports ESLint 10.
+- The 27 hits they found are fixed in the code, so `eslint-suppressions.json` did not grow. Scroll boxes now carry `role="region"`; `usePages`, the menu and `useApi` set state during render when their input changes (react.dev, "You Might Not Need an Effect"); app start-up and `useApi` set state only when a request settles; the sign-in page reads its session with `useEffectEvent`; the Timeliness page builds its groups with a plain function; the sign-in notice and Reports read the clock outside render; 2 `autoFocus` props are removed.
+- `osv-scanner.toml` allows axe-core (MPL-2.0) and caniuse-lite (CC-BY-4.0) by name, as lint-only packages that are not shipped.
+
 ## 2026-11-01 The 7 CFR 275.16(b) trigger check runs on Z3 and makes the year's draft plan
 
 - `POST /api/corrective-actions/trigger-check` (permission `ca:write`): a person enters the fiscal year's FNA-published payment and negative error rates, the FNA notice date, and the active and negative sample counts. The check tests them against the `qc.cap.state_level_action_required` record on the rule engine and on Z3. A different answer from the two stops the check (`EngineMismatch`).

@@ -78,28 +78,42 @@ export function useApi<T>(url: string | null, deps: unknown[] = []) {
       alive.current = false;
     };
   }, []);
-  const load = useCallback(async () => {
-    if (!url) {
-      setLoading(false);
-      return;
-    }
+  // State is set only when the request settles, never during the effect that starts it.
+  const load = useCallback(() => {
+    // No url: nothing to load; `loading` already follows `!!url` (set during render below).
+    if (!url) return Promise.resolve();
     const mine = ++seq.current; // a slower, older response must not overwrite a newer one
-    try {
-      const d = await api<T>('GET', url);
-      if (alive.current && mine === seq.current) {
-        setError(null);
-        setData(d);
-      }
-    } catch (e) {
-      if (alive.current && mine === seq.current) setError(e as ApiError);
-    } finally {
-      if (alive.current && mine === seq.current) setLoading(false);
-    }
+    const current = () => alive.current && mine === seq.current;
+    return api<T>('GET', url)
+      .then(
+        d => {
+          if (!current()) return;
+          setError(null);
+          setData(d);
+        },
+        (e: unknown) => {
+          if (current()) setError(e as ApiError);
+        },
+      )
+      .finally(() => {
+        if (current()) setLoading(false);
+      });
   }, [url]);
+  // A new url or new deps start a load: loading turns on during render (react.dev, "You Might Not Need an Effect"), and `version` is the one value the effect below depends on.
+  const key = [url, ...deps];
+  const [lastKey, setLastKey] = useState(key);
+  const [version, setVersion] = useState(0);
+  if (
+    key.length !== lastKey.length ||
+    key.some((k, i) => !Object.is(k, lastKey[i]))
+  ) {
+    setLastKey(key);
+    setVersion(v => v + 1);
+    setLoading(!!url);
+  }
   useEffect(() => {
-    setLoading(true);
     void load();
-  }, [load, ...deps]);
+  }, [load, version]);
   return {data, error, loading, reload: load, setData};
 }
 
@@ -183,7 +197,6 @@ export function StepUpProvider({children}: {children: ReactNode}) {
               onKeyDown={e => e.key === 'Enter' && go()}
               aria-label="6-digit code"
               className="mono text-center text-lg tracking-[0.4em]"
-              autoFocus
             />
           )}
           {err && (

@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # qc_platform modernization brief
 
-Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01 and done; Phases 2 to 7 wait for approval of this updated brief. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
+Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01 and done; Phases 2 to 7 approved by Graham O'Neill on 2026-11-01, as written in this brief. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
 
 Built from these inputs (git commit dates):
 
