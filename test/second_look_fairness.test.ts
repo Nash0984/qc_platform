@@ -127,7 +127,9 @@ test('error-free households flagged far more often in one group is a finding; th
   );
   assert.equal(diff.comparable, true);
   assert.ok(diff.comparisons.every(x => x.falseFlag.flagged && x.flagged));
-  assert.ok(diff.findings.some(f => f.startsWith('B:') && /no error/.test(f)));
+  assert.ok(
+    diff.findings.some(f => f.startsWith('B:') && f.includes('no error')),
+  );
   assert.ok(diff.rows.find(x => x.group === 'B')!.burdenShare! > 0.8);
   // B has more errors and is flagged more often, but every extra flag is an error: the false-flag rate is the same, so no finding on it.
   const earned = fairnessReport(
@@ -170,7 +172,9 @@ test('a real but tiny difference on a large file is not a finding; recall and pr
   );
   assert.ok(miss.comparisons.find(x => x.group === 'B')!.recall.flagged);
   assert.ok(miss.comparisons.find(x => x.group === 'B')!.precision.flagged);
-  assert.ok(miss.findings.some(f => f.startsWith('B:') && /errors/.test(f)));
+  assert.ok(
+    miss.findings.some(f => f.startsWith('B:') && f.includes('errors')),
+  );
 });
 
 test('cases with no group value are shown and never compared; an unscorable group shows an unavailable-rate difference', () => {
@@ -194,7 +198,7 @@ test('cases with no group value are shown and never compared; an unscorable grou
     ),
   );
   assert.ok(ng.comparisons.every(x => x.group !== '(no group recorded)'));
-  assert.ok(ng.findings.some(f => /no g recorded/.test(f)));
+  assert.ok(ng.findings.some(f => f.includes('no g recorded')));
   const unscored = Array.from({length: 100}, (_, i) => ({
     key: `u${i}`,
     month: '2024-01',

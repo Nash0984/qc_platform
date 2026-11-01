@@ -347,7 +347,8 @@
         "access:read",
         "access:notices",
         "access:review",
-        "policy:concur"
+        "policy:concur",
+        "user:reset_sign_in"
       ],
       "duties": [
         {
@@ -594,6 +595,15 @@
       "stepUp": false,
       "reasonRequired": true,
       "systemMayDecide": false
+    },
+    {
+      "id": "HG-13",
+      "name": "Sign-in reset",
+      "decides": "reset another person's passkeys, security keys and authenticator app after a lost key, and end their sessions",
+      "requiredRole": "security_manager",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
     }
   ],
   "auth": {
@@ -616,8 +626,10 @@
     "mfa": {
       "requiredForAll": true,
       "methods": ["totp", "webauthn"],
-      "recoveryCodes": 10,
-      "stepUpMinutes": 5
+      "stepUpMinutes": 5,
+      "appCodeRoles": [],
+      "appCodeReason": "",
+      "$note": "Every staff role uses a passkey or security key, or an agency sign-in whose ID token says acr phr or phrh (NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09). appCodeRoles lists roles that may use an authenticator app code instead; appCodeReason must say why."
     },
     "oidc": {
       "providers": []

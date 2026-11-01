@@ -46,7 +46,7 @@ const verify = (w: W, id: string, body: Record<string, unknown>) =>
     `/api/cases/${w.caseId}/income/${id}/verification`,
     body,
   );
-type Line = {
+interface Line {
   id: string;
   flags: {code: string; reason: string}[];
   verification: {
@@ -56,7 +56,7 @@ type Line = {
     standardCode: string;
     standard: string;
   };
-};
+}
 const lines = async (w: W, rulesInForceOn: string) => {
   const r = await w.e.call(
     w.rev,
@@ -88,7 +88,7 @@ const caseNumber = async (w: W) =>
       'SELECT case_number FROM cases WHERE id=$1',
       [w.caseId],
     )
-  ).rows[0]!.case_number;
+  ).rows[0].case_number;
 
 test('X-6.1: each income line shows method, date and the standard it meets', async () => {
   const w = await world();

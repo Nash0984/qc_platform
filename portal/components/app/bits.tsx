@@ -134,7 +134,7 @@ export const CaseRow = ({
     onClick={onOpen}
     className={cn(
       variant === 'card'
-        ? 'block w-full rounded-md border bg-card p-3 text-left shadow-sm hover:border-primary'
+        ? 'block w-full rounded-md border bg-card p-3 text-left shadow-xs hover:border-primary'
         : 'flex w-full items-center gap-3 py-3 text-left hover:bg-accent/50',
     )}
   >
@@ -159,7 +159,7 @@ export const Stat = ({
     )}
   >
     <div className="text-sm text-muted-foreground">{label}</div>
-    <div className="mt-1 break-words text-3xl font-bold">{value}</div>
+    <div className="mt-1 wrap-break-word text-3xl font-bold">{value}</div>
     {note && <div className="mt-0.5 text-sm text-muted-foreground">{note}</div>}
   </div>
 );

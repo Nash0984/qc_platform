@@ -31,20 +31,20 @@ const WHAT: Record<string, string> = {
 };
 const list = (a: string[]) => a.map(k => WHAT[k]).join(' and ');
 
-type Member = {
+interface Member {
   id: string;
   personNo: string | null;
   givenName: string;
   familyName: string;
   relationship: string;
-};
-type Proposal = {
+}
+interface Proposal {
   personNo: string;
   caseIds: string[];
   otherCases: number;
   matchedOn: string[];
   differsOn: string[];
-};
+}
 
 /** One person's row: their number, how many other cases they are in, and a way to check or undo a match. */
 function PersonRow({

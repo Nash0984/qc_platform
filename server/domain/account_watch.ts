@@ -83,26 +83,26 @@ export function networkOf(ip: string | null | undefined): string | null {
 /** The browser family and operating system of a sign-in, without version numbers. */
 export function deviceOf(ua: string | null | undefined): string | null {
   if (!ua) return null;
-  const browser = /Edg\//.test(ua)
+  const browser = ua.includes('Edg/')
     ? 'Edge'
-    : /Firefox\//.test(ua)
+    : ua.includes('Firefox/')
       ? 'Firefox'
       : /Chrome\/|CriOS\//.test(ua)
         ? 'Chrome'
-        : /Safari\//.test(ua)
+        : ua.includes('Safari/')
           ? 'Safari'
           : 'Other';
-  const os = /Windows/.test(ua)
+  const os = ua.includes('Windows')
     ? 'Windows'
     : /iPhone|iPad/.test(ua)
       ? 'iOS'
       : /Mac OS X|Macintosh/.test(ua)
         ? 'macOS'
-        : /Android/.test(ua)
+        : ua.includes('Android')
           ? 'Android'
-          : /CrOS/.test(ua)
+          : ua.includes('CrOS')
             ? 'ChromeOS'
-            : /Linux/.test(ua)
+            : ua.includes('Linux')
               ? 'Linux'
               : 'Other';
   return `${browser} on ${os}`;
@@ -129,7 +129,8 @@ const parse = (s: string | null) => {
  * - Account changes (AC-2(h)): read from the audit log, so every path (administrator, SCIM, break-glass, review, inactivity) is covered,
  *   and told to the security role well inside 8 hours.
  * - Unusual use of privileged accounts (AC-2(12)): new network or browser, outside work hours, bulk reads, repeated refusals,
- *   a privileged role granted, the break-glass account switched on or used, a new sign-in method or recovery code, a lock-out.
+ *   a privileged role granted, the break-glass account switched on or used, a new sign-in method, a lock-out after wrong passwords or app codes.
+ * - A sign-in reset after a lost passkey or security key (AC-2(h)), for every account.
  * - Access reviews (AC-2(j)): opens a review of privileged accounts every 3 months and of the rest every 12.
  */
 export class AccountWatch {
@@ -741,6 +742,17 @@ export class AccountWatch {
           message: `${await this.nameOf(r.resource_id)} no longer has these roles: ${this.roleNames(d.removed)}.`,
           detail: {removed: d.removed},
         });
+      // A security manager removed a person's passkeys and app so they can register a new one (gate HG-13).
+      if (r.action === 'auth.mfa.reset' && ok && r.resource_id)
+        await this.tell({
+          kind: 'account_change',
+          signal: 'sign_in_reset',
+          subject: r.resource_id,
+          at,
+          key: `audit:${r.seq}`,
+          message: `${await this.nameOf(r.resource_id)}'s sign-in was reset by ${await this.nameOf(r.actor_id)}. They must register a new passkey or security key. Reason: ${d.reason ?? 'none given'}.`,
+          detail: {reason: d.reason ?? null},
+        });
       if (
         r.action === 'user.update' &&
         ok &&
@@ -828,17 +840,8 @@ export class AccountWatch {
           key: `audit:${r.seq}`,
           message: `${await this.nameOf(actor)} added a sign-in method (${d.method ?? 'authenticator'}) to a privileged account.`,
         });
-      if (ok && r.action === 'auth.mfa.recovery')
-        await this.tell({
-          kind: 'unusual_use',
-          signal: 'recovery_code_used',
-          subject: actor,
-          at,
-          key: `audit:${r.seq}`,
-          message: `${await this.nameOf(actor)} used a recovery code to sign in to a privileged account.`,
-        });
       if (
-        r.action === 'auth.login' &&
+        (r.action === 'auth.login' || r.action.startsWith('auth.mfa.')) &&
         !ok &&
         (d.locked === true || d.why === 'locked')
       )

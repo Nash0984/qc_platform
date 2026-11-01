@@ -5,12 +5,12 @@
  * @file Turns merged letter text into tagged US Letter PDFs with a shared headless Chromium (playwright-core), joins PDFs into one file (pdf-lib), and fingerprints a PDF with SHA-256. Also holds the HTML for one letter, shared with the mail-house print file.
  * @module domain/letters_pdf
  * @remarks
- * Data handled: Letter text, household head name and mailing address pass through memory to the browser and back as PDF bytes; nothing is written to disk and no network is used (JavaScript is off in the browser).
+ * Data handled: Letter text, household head name and mailing address pass through memory to the browser and back as PDF bytes; nothing is written to disk. The browser gets only the environment it needs to run (no secrets), JavaScript is off, each page is offline and every request for anything but the page's own content is aborted.
  * Access: none - helper code; the callers in domain/letters check `letter:send` and case access before asking for a PDF.
  */
 import {createHash} from 'node:crypto';
 import {PDFDocument, PDFName} from 'pdf-lib';
-import {chromium, type Browser} from 'playwright-core';
+import {chromium, type Browser, type BrowserContext} from 'playwright-core';
 import {DomainError} from './errors.js';
 
 const HTTP_SERVICE_UNAVAILABLE = 503;
@@ -26,7 +26,7 @@ const inOrder = <T, R>(
   );
 
 /** What one letter page needs. The text is already merged and checked; nothing is looked up here. */
-export type LetterPage = {
+export interface LetterPage {
   /** The document title a screen reader announces and a PDF viewer shows, for example "Verification request". */
   title: string;
   language: string;
@@ -34,7 +34,7 @@ export type LetterPage = {
   returnAddress: string;
   address: string | null;
   rendered: string;
-};
+}
 
 /** Makes text safe inside HTML: `<b>` becomes `&lt;b&gt;`. Each pattern matches one character, `&`, `<`, `>` or `"`; "a" has none to change. */
 export const esc = (s: string): string =>
@@ -58,6 +58,56 @@ function pdfDocumentHtml(l: LetterPage): string {
   return `<!doctype html><html lang="${esc(l.language)}" dir="${l.rtl ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>${esc(l.title)}</title><style>@page{size:Letter;margin:1in}body{margin:0}.l{white-space:pre-wrap;font:12pt ${LETTER_FONTS}}</style><body>${letterBlockHtml(l)}</body></html>`;
 }
 
+/**
+ * The only environment variables the browser may see. Chromium needs a search path, a home and temp folder for its profile,
+ * the locale and time zone, and the fontconfig and XDG folders to find the letter fonts. Everything else, such as QCP_DATA_KEY,
+ * DATABASE_URL or a token, stays out of the browser process. playwright-core 1.64.1 passes `launch({env})` to the process
+ * in place of `process.env`.
+ */
+const BROWSER_ENV = [
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'LANG',
+  'LANGUAGE',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TZ',
+  'FONTCONFIG_FILE',
+  'FONTCONFIG_PATH',
+  'XDG_CACHE_HOME',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_DIRS',
+  'XDG_DATA_HOME',
+  'XDG_RUNTIME_DIR',
+] as const;
+
+/** The browser's environment: the names in BROWSER_ENV that are set in `from`, and nothing else. */
+export function browserEnv(
+  from: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const keep = new Set<string>(BROWSER_ENV);
+  return Object.fromEntries(
+    Object.entries(from).filter(
+      (e): e is [string, string] => keep.has(e[0]) && e[1] !== undefined,
+    ),
+  );
+}
+
+/**
+ * A page context for letters: JavaScript off, offline, and every request aborted except the page's own content
+ * (`about:` and `data:` addresses). A letter that names an outside picture, font or style sheet still prints, without it.
+ */
+async function letterContext(b: Browser): Promise<BrowserContext> {
+  const ctx = await b.newContext({javaScriptEnabled: false, offline: true});
+  await ctx.route('**/*', route =>
+    /^(about|data):/.test(route.request().url())
+      ? route.continue()
+      : route.abort('blockedbyclient'),
+  );
+  return ctx;
+}
+
 let browserPromise: Promise<Browser> | undefined;
 /** One browser serves every request. It starts on first use and starts again if it has closed. */
 async function browser(): Promise<Browser> {
@@ -67,7 +117,7 @@ async function browser(): Promise<Browser> {
     browserPromise = undefined;
   }
   // Playwright finds the browser itself, in PLAYWRIGHT_BROWSERS_PATH when that is set.
-  browserPromise = chromium.launch({headless: true});
+  browserPromise = chromium.launch({headless: true, env: browserEnv()});
   try {
     return await browserPromise;
   } catch (e) {
@@ -110,35 +160,34 @@ async function withPdfUaMetadata(
 const PARALLEL_PAGES = 4;
 
 /**
- * Makes one tagged PDF per letter, in the same order. Tagged PDFs carry headings and reading order for screen readers (Section 508).
- * Library: playwright-core 1.64.1, `page.pdf({tagged: true})`; the PDF/UA-1 metadata block is added with pdf-lib 1.17.1.
- * A merged batch PDF (mergePdfs) loses the tags, so each saved letter PDF is the tagged record and the batch PDF is a copy for printing.
+ * Prints each whole HTML document as a tagged US Letter PDF, in the same order, in letter contexts (offline, outside requests aborted).
+ * Library: playwright-core 1.64.1, `page.pdf({tagged: true})`.
  */
-export async function makeLetterPdfs(letters: LetterPage[]): Promise<Buffer[]> {
-  if (!letters.length) return [];
+export async function printHtmlPdfs(docs: string[]): Promise<Uint8Array[]> {
+  if (!docs.length) return [];
   const b = await browser();
-  // Lane n takes letters n, n + 4, n + 8 and so on, each lane on its own browser page.
+  // Lane n takes documents n, n + 4, n + 8 and so on, each lane on its own browser page.
   const lanes = Array.from(
-    {length: Math.min(PARALLEL_PAGES, letters.length)},
+    {length: Math.min(PARALLEL_PAGES, docs.length)},
     (_, n) =>
-      letters.map((l, i) => ({l, i})).filter(({i}) => i % PARALLEL_PAGES === n),
+      docs
+        .map((html, i) => ({html, i}))
+        .filter(({i}) => i % PARALLEL_PAGES === n),
   );
   const made = await Promise.all(
     lanes.map(async lane => {
-      const ctx = await b.newContext({javaScriptEnabled: false});
+      const ctx = await letterContext(b);
       try {
         const page = await ctx.newPage();
-        return await inOrder(lane, async ({l, i}) => {
-          await page.setContent(pdfDocumentHtml(l), {
-            waitUntil: 'load',
-          });
-          const printed = await page.pdf({
+        return await inOrder(lane, async ({html, i}) => {
+          await page.setContent(html, {waitUntil: 'load'});
+          const pdf = await page.pdf({
             format: 'Letter',
             preferCSSPageSize: true,
             printBackground: false,
             tagged: true,
           });
-          return {i, pdf: await withPdfUaMetadata(printed, l)};
+          return {i, pdf};
         });
       } finally {
         await ctx.close();
@@ -149,6 +198,18 @@ export async function makeLetterPdfs(letters: LetterPage[]): Promise<Buffer[]> {
     .flat()
     .sort((a, b2) => a.i - b2.i)
     .map(x => x.pdf);
+}
+
+/**
+ * Makes one tagged PDF per letter, in the same order. Tagged PDFs carry headings and reading order for screen readers (Section 508).
+ * The PDF/UA-1 metadata block is added with pdf-lib 1.17.1.
+ * A merged batch PDF (mergePdfs) loses the tags, so each saved letter PDF is the tagged record and the batch PDF is a copy for printing.
+ */
+export async function makeLetterPdfs(letters: LetterPage[]): Promise<Buffer[]> {
+  const printed = await printHtmlPdfs(letters.map(pdfDocumentHtml));
+  return Promise.all(
+    letters.map((l, i) => withPdfUaMetadata(printed.at(i)!, l)),
+  );
 }
 
 /** Joins finished PDFs into one, in the order given. */

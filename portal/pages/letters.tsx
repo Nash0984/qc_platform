@@ -51,23 +51,30 @@ import {
 
 const PdfViewer = lazy(() => import('@/components/pdf_viewer'));
 /** A PDF open in the viewer dialog. */
-type ViewedPdf = {url: string; title: string; filename: string};
-type Held = {
+interface ViewedPdf {
+  url: string;
+  title: string;
+  filename: string;
+}
+interface Held {
   letterId: string;
   caseId: string;
   check: 'moved' | 'undeliverable';
   address: string;
   suggestedAddress: string | null;
-};
-type Prepared = {
+}
+interface Prepared {
   letterIds: string[];
   skipped: {caseId: string; reason: string}[];
   held: Held[];
   batch?: string;
   files?: {printHtml: string; mailHouseCsv: string};
-};
-type Preview = {text: string; warnings?: string[]};
-type MailedRow = {
+}
+interface Preview {
+  text: string;
+  warnings?: string[];
+}
+interface MailedRow {
   id: string;
   kind: string;
   sentOn: string;
@@ -77,8 +84,8 @@ type MailedRow = {
   certifiedTrackingNumber: string | null;
   returnReceiptOn: string | null;
   reviewNo: string;
-};
-type Template = {
+}
+interface Template {
   id: string;
   kind: string;
   language: string;
@@ -86,7 +93,7 @@ type Template = {
   status: string;
   readingGrade?: number | null;
   translationReviewedBy?: string | null;
-};
+}
 
 const KIND: Record<string, string> = {
   interview_request: 'Interview request',
@@ -308,7 +315,7 @@ function Send({go}: {go?: (to: string) => void}) {
               <TextField
                 id={many.id('eff')}
                 error={many.err('eff')}
-                className="max-w-[12rem]"
+                className="max-w-48"
                 label="Change takes effect on"
                 type="date"
                 value={eff}
@@ -316,7 +323,7 @@ function Send({go}: {go?: (to: string) => void}) {
               />
               <TextField
                 optional
-                className="max-w-[12rem]"
+                className="max-w-48"
                 label="Monthly benefit before the change"
                 type="number"
                 min={0}

@@ -67,10 +67,10 @@ const MemberIn = z
   })
   .strict();
 
-type CaseReader = {
+interface CaseReader {
   get(p: Principal, id: string, opts?: {review?: boolean}): Promise<unknown>;
   list(p: Principal): Promise<{id: string}[]>;
-};
+}
 type Matcher = 'dob' | 'ssn4' | 'family';
 
 /** Household members and the person index number. Exact matches share a number; near matches are only proposed, and a person decides. */

@@ -45,14 +45,14 @@ import {
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import Patterns from '@/pages/training';
 
-type Assigned = {
+interface Assigned {
   id: string;
   title: string;
   reason: string;
   due?: string | null;
   overdue?: boolean;
-};
-type ModuleRow = {
+}
+interface ModuleRow {
   id: string;
   title: string;
   status: string;
@@ -61,9 +61,13 @@ type ModuleRow = {
   description?: string;
   minutes?: number | null;
   element?: string | number | null;
-};
-type Badge = {code: string; title: string; awardedAt: string};
-type Lesson = {
+}
+interface Badge {
+  code: string;
+  title: string;
+  awardedAt: string;
+}
+interface Lesson {
   id: string;
   title: string;
   body: string;
@@ -73,22 +77,22 @@ type Lesson = {
   commonErrors: {title: string; explanation: string}[];
   citations: string[];
   questions: {prompt: string; options: string[]}[];
-};
+}
 type ModuleDetail = ModuleRow & {objectives: string[]; lessons: Lesson[]};
-type Attempt = {
+interface Attempt {
   score: number;
   passScore: number;
   passed: boolean;
   badges?: string[];
   review: {lesson: string; i: number; correct: number; explanation: string}[];
-};
-type Progress = {
+}
+interface Progress {
   userId: string;
   name: string;
   passed: number;
   outstanding: number;
-};
-type Trend = {
+}
+interface Trend {
   elements: {
     element: string | number;
     current: number;
@@ -97,7 +101,7 @@ type Trend = {
     modules: {title: string}[];
   }[];
   uncovered: (string | number)[];
-};
+}
 
 const today = () => todayYmd().slice(0, 7);
 const err = (e: unknown) => toast.error((e as Error).message);

@@ -10,15 +10,15 @@
  * Access: none of its own. The analytics scope is applied before the numbers reach it, and the route asks for released cases only, the same cases the office error-rate alerts use.
  */
 
-type Bucket = {
+interface Bucket {
   n: number;
   err: number;
   dollars: number;
   issued: number;
   over: number;
   under: number;
-};
-type Analytics = {
+}
+interface Analytics {
   cases: number;
   errors: number;
   issuedDollars: number;
@@ -27,7 +27,7 @@ type Analytics = {
   underissuedDollars: number;
   byMonthOffice: Record<string, Bucket>;
   unratedReviewsByMonth: Record<string, number>;
-};
+}
 
 export interface ReviewResultsRow {
   month: string;

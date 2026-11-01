@@ -92,7 +92,7 @@ export interface PreApprovalView {
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** One flag from `PreApprovalService.SELECT`, with the latest response to it. */
-type FlagRow = {
+interface FlagRow {
   id: string;
   case_key: string;
   worker_ref: string | null;
@@ -103,7 +103,7 @@ type FlagRow = {
   outcome: Outcome | null;
   reason: string | null;
   responded_at: Date | null;
-};
+}
 const asView = (
   rows: FlagRow[],
   dir: string,
@@ -130,9 +130,7 @@ const asView = (
   for (const r of rows) {
     const item = byCase.get(r.case_key) ?? {
       caseCode: String(r.case_key).slice(0, 12),
-      ...(withWorker && r.worker_ref
-        ? {workerRef: r.worker_ref as string}
-        : {}),
+      ...(withWorker && r.worker_ref ? {workerRef: r.worker_ref} : {}),
       flags: [],
     };
     item.flags.push({
@@ -142,7 +140,7 @@ const asView = (
       response: r.outcome
         ? {
             outcome: r.outcome,
-            label: OUTCOME_LABEL[r.outcome as Outcome],
+            label: OUTCOME_LABEL[r.outcome],
             reason: r.reason ?? null,
             at: new Date(r.responded_at!).toISOString(),
           }

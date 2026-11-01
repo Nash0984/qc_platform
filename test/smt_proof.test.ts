@@ -170,7 +170,7 @@ test('a reviewer gets a proof script for a case through the API, and the solver 
   const r = await e.call(
     rev,
     'GET',
-    `/api/cases/${mine[0]!.id}/proof?side=reviewer`,
+    `/api/cases/${mine[0].id}/proof?side=reviewer`,
   );
   assert.equal(r.status, OK);
   assert.match(r.json.ruleSetHash, SHA256_HEX);
@@ -178,7 +178,7 @@ test('a reviewer gets a proof script for a case through the API, and the solver 
   const state = await e.call(
     rev,
     'GET',
-    `/api/cases/${mine[0]!.id}/proof?side=state`,
+    `/api/cases/${mine[0].id}/proof?side=state`,
   );
   assert.deepEqual(await solve([state.json.smt]), ['unsat']);
 });

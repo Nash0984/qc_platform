@@ -54,8 +54,8 @@ The FedRAMP penetration test guidance (section 3.1.4) still asks for an agency-t
 
 ### Known limits
 
-- The schema adds `agency_id` to 19 tables that had none, with no backfill. It runs only on an empty database. That holds before launch. After launch, add a numbered migration that backfills from the parent row.
-- Reporting logins read every table except the sign-in secrets and the login map. The excluded tables are `totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys` and `db_login_agency`. They also cannot read `users.password_hash`.
+- The schema adds `agency_id` to 18 tables that had none, with no backfill. It runs only on an empty database. That holds before launch. After launch, add a numbered migration that backfills from the parent row.
+- Reporting logins read every table except the sign-in secrets and the login map. The excluded tables are `totp_secrets`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys` and `db_login_agency`. They also cannot read `users.password_hash`.
 
 ### Add an agency login
 

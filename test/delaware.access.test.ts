@@ -15,13 +15,17 @@ import {apiEnv} from './support.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import type {AgencyConfig} from '../server/config.js';
 
-type AdminUser = {
+interface AdminUser {
   id: string;
   email: string;
   roles: string[];
   status: string;
-};
-type AccessRow = {id: string; roles: string; status: string};
+}
+interface AccessRow {
+  id: string;
+  roles: string;
+  status: string;
+}
 const BG = 'breakglass@demo.example';
 const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
@@ -310,7 +314,8 @@ test('security events go to the collector without case content; a collector outa
   stop();
   const all = seen.join('\n');
   assert.match(all, /auth\.login/);
-  assert.doesNotMatch(all, /Maria Secret|999/, 'detail never leaves');
+  // Look for the detail's name and field, not the bare number: a timestamp such as 13:46:05.999Z also holds 999.
+  assert.doesNotMatch(all, /Maria Secret|"amount"/, 'detail never leaves');
   assert.doesNotMatch(
     all,
     /case\.view/,

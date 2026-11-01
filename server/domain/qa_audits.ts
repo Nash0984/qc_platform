@@ -119,8 +119,13 @@ export class QaAuditService {
     const cleared = stageMarks(this.cfg).cleared;
     const pool = await q<{id: string}>(
       this.db,
-      "SELECT id FROM cases WHERE agency_id=$1 AND kind='qc' AND stage>=$2 AND to_char(cleared_at,'YYYY-MM')=$3 ORDER BY id",
-      [this.cfg.agencyId, cleared, period],
+      "SELECT id FROM cases WHERE agency_id=$1 AND kind='qc' AND stage>=$2 AND to_char(cleared_at AT TIME ZONE $4,'YYYY-MM')=$3 ORDER BY id",
+      [
+        this.cfg.agencyId,
+        cleared,
+        period,
+        this.cfg.accountManagement.workHours.timeZone,
+      ],
     );
     const shares = await this.settings(p);
     const out: {auditorType: AuditorType; drawn: number; target: number}[] = [];
@@ -476,9 +481,14 @@ export class QaAuditService {
       audit_id: string | null;
     }>(
       this.db,
-      `SELECT f.id, f.reviewer_id, u.display_name AS reviewer, to_char(f.created_at,'YYYY-MM') AS month, f.score, f.escalate, f.note, f.audit_id
-      FROM qa_feedback f JOIN users u ON u.id=f.reviewer_id WHERE f.agency_id=$1 AND ($2::text IS NULL OR to_char(f.created_at,'YYYY-MM')>=$2) AND ($3::text IS NULL OR to_char(f.created_at,'YYYY-MM')<=$3) ORDER BY month, u.display_name`,
-      [this.cfg.agencyId, r.from ?? null, r.to ?? null],
+      `SELECT f.id, f.reviewer_id, u.display_name AS reviewer, to_char(f.created_at AT TIME ZONE $4,'YYYY-MM') AS month, f.score, f.escalate, f.note, f.audit_id
+      FROM qa_feedback f JOIN users u ON u.id=f.reviewer_id WHERE f.agency_id=$1 AND ($2::text IS NULL OR to_char(f.created_at AT TIME ZONE $4,'YYYY-MM')>=$2) AND ($3::text IS NULL OR to_char(f.created_at AT TIME ZONE $4,'YYYY-MM')<=$3) ORDER BY month, u.display_name`,
+      [
+        this.cfg.agencyId,
+        r.from ?? null,
+        r.to ?? null,
+        this.cfg.accountManagement.workHours.timeZone,
+      ],
     );
     const by = new Map<
       string,

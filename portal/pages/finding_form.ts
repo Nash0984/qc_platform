@@ -9,14 +9,14 @@
  * Data handled: none - code numbers only.
  * Access: none - pure computation; the case page decides who may add a finding.
  */
-export type FindingChoices = {
+export interface FindingChoices {
   elem?: number;
   nature?: number;
   cause?: number;
   discovery?: number;
   verified?: number;
   occurrence?: number;
-};
+}
 
 /** The numbers of the FNS-380-1 items a reviewer must choose, with the choice each one is read from. */
 const CHOSEN_ITEMS: [item: number, key: keyof FindingChoices][] = [

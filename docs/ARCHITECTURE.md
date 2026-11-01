@@ -11,7 +11,7 @@ qc-platform is one codebase. Each agency gets its own settings, its own database
 | Part     | Folder                 | What it uses                                                                                                                                                                                     |
 | -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Server   | `server/`              | Fastify 5 and TypeScript. Route schemas use zod. `npm run api:spec` turns them into `openapi.json`.                                                                                              |
-| Web app  | `portal/`              | React 19, Vite, Tailwind 3 and the U.S. Web Design System (USWDS). `npm run build` writes it to `public/`. Git does not track `public/`. See [Design tokens](DESIGN_TOKENS.md).                  |
+| Web app  | `portal/`              | React 19, Vite, Tailwind 4 and the U.S. Web Design System (USWDS). `npm run build` writes it to `public/`. Git does not track `public/`. See [Design tokens](DESIGN_TOKENS.md).                  |
 | Database | `server/db/schema.sql` | Postgres 18. The embedded copy (PGlite) runs when `DATABASE_URL` is empty. See [Database](DATABASE.md).                                                                                          |
 | Settings | `settings/`            | `settings/policy/base.json` is the shared starting policy. Each folder in `settings/agencies/` holds one agency's `deployment.json` and `policy.json`. `settings/rules/` holds the rule records. |
 
@@ -20,7 +20,7 @@ qc-platform is one codebase. Each agency gets its own settings, its own database
 | Module                         | What it does                                                                                                                                                                        |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `server/config.ts`             | Reads an agency's settings with a zod schema. At start it checks the rules in the next section and refuses to boot when one fails.                                                  |
-| `server/auth/`                 | Password hashing (PBKDF2-HMAC-SHA-512), one-time codes (TOTP), recovery codes, WebAuthn, OpenID Connect (OIDC), SAML, SCIM, break-glass access, sessions and API keys.              |
+| `server/auth/`                 | Password hashing (PBKDF2-HMAC-SHA-512), one-time codes (TOTP), WebAuthn, OpenID Connect (OIDC), SAML, SCIM, break-glass access, sessions and API keys.                              |
 | `server/policy/permissions.ts` | One place that answers "may this person do this to this case". It covers permissions, case reading scope, human decision gates, step-up sign-in and separation of duties.           |
 | `server/domain/`               | The business logic. Examples: the FNS-380 worksheet (`calc.ts`), findings, case stages, deadlines, disputes, corrective actions, letters, the extra check list and the policy chat. |
 | `server/rules/`                | The rules engine. It loads dated rule records, picks the rule in force for a date and jurisdiction, and evaluates it. See [Rule file layout](rules-layout.md).                      |
@@ -75,6 +75,7 @@ A gate names who may decide, whether a recent multi-factor sign-in is needed (st
 | HG-10         | The extra check list settings.                                                                |
 | HG-11         | An eligibility-system field mapping.                                                          |
 | HG-12         | The help contacts and help topics each role sees.                                             |
+| HG-13         | A sign-in reset after a lost passkey or security key. The security manager decides.           |
 
 Every gate needs a person signed in with multi-factor sign-in. The system can suggest, but it cannot decide. `Policy.canDecide` in `server/policy/permissions.ts` enforces this. An API key cannot decide either.
 
