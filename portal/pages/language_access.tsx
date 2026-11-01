@@ -54,16 +54,20 @@ const onlyOn = (l: InterpreterOption[] | undefined) =>
   ) as Record<string, string>;
 
 type LanguageItem = LanguageList['languages'][number];
-type Section = {
+interface Section {
   key: string;
   title: string;
   content: string;
   source: string;
   sortOrder: number;
   enabled: boolean;
-};
-type Term = {term: string; plain: string; enabled: boolean};
-type InterpreterRequest = {
+}
+interface Term {
+  term: string;
+  plain: string;
+  enabled: boolean;
+}
+interface InterpreterRequest {
   id: string;
   language: string;
   serviceType: string;
@@ -74,12 +78,12 @@ type InterpreterRequest = {
   bookingReference: string | null;
   bookedFor: string | null;
   bookingNote: string | null;
-};
-type LangReport = {
+}
+interface LangReport {
   letters: {language: string; letters: number}[];
   households: {language: string; households: number}[];
   interpreterRequests: {language: string; status: string; n: number}[];
-};
+}
 
 export default function LanguageAccess() {
   const [tab, setTab] = useUrlTab('languages', [
@@ -617,7 +621,7 @@ function Reading() {
             <TextField
               id={gradeChk.id('grade')}
               error={gradeChk.err('grade')}
-              className="max-w-[8rem]"
+              className="max-w-32"
               label="Highest grade"
               type="number"
               min={3}
@@ -852,7 +856,7 @@ function Interpreters() {
             <TextField
               id={chk.id('lang')}
               error={chk.err('lang')}
-              className="max-w-[10rem]"
+              className="max-w-40"
               label="Language code"
               hint="For example es or vi."
               value={f.language}
@@ -885,7 +889,7 @@ function Interpreters() {
             />
             <TextField
               optional
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Needed on"
               type="date"
               value={f.neededOn}

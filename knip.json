@@ -11,7 +11,7 @@
       "entry": ["scripts/*.ts", "tools/**/*.ts", "test/**/*.test.ts"]
     },
     "portal": {
-      "project": ["**/*.{ts,tsx}"]
+      "project": ["**/*.{ts,tsx,css}"]
     }
   },
   "ignoreBinaries": ["ruff", "shellcheck", "shfmt", "reuse", "openssl"],

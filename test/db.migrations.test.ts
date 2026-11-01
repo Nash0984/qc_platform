@@ -61,8 +61,8 @@ test('a database that ran an older copy of the baseline refuses to start and say
       openLocalDb(dir),
       (e: unknown) =>
         e instanceof MigrationChangedError &&
-        /rebuild this database/.test(e.message) &&
-        /schema\.sql/.test(e.message),
+        e.message.includes('rebuild this database') &&
+        e.message.includes('schema.sql'),
     );
   }));
 
@@ -85,7 +85,7 @@ test('a row recorded before checksums existed gets the current checksum', async 
           await again.query<{checksum: string}>(
             "SELECT checksum FROM schema_migrations WHERE name = 'schema.sql'",
           )
-        ).rows[0]!.checksum,
+        ).rows[0].checksum,
         baseline,
       );
       await again.close();

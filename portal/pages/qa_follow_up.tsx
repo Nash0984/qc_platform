@@ -47,7 +47,7 @@ const pct = (r: number | null) =>
     : `${(r * 100).toFixed(1)}%`;
 const today = () => todayYmd();
 
-type QaError = {
+interface QaError {
   id: string;
   due: string;
   status: string;
@@ -57,21 +57,21 @@ type QaError = {
   amountCents: number;
   cause: string;
   correction?: string | null;
-};
-type RateRow = {
+}
+interface RateRow {
   key: string;
   reviews: number;
   withError: number;
   rate: number | null;
-};
-type QaReport = {
+}
+interface QaReport {
   trend: RateRow[];
   byOffice: RateRow[];
   byUnit: RateRow[];
   byWorker: RateRow[];
   byCause: {cause: string; n: number}[];
-};
-type Accountable = {
+}
+interface Accountable {
   corrections: {
     owner: string;
     open: number;
@@ -87,8 +87,12 @@ type Accountable = {
     late?: boolean;
     ageDays: number;
   }[];
-};
-type QaCause = {id: string; name: string; active: boolean};
+}
+interface QaCause {
+  id: string;
+  name: string;
+  active: boolean;
+}
 
 function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
   const rows = useApi<QaError[]>(url);

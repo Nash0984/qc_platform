@@ -493,7 +493,7 @@ export class HelpContentService {
           "SELECT COALESCE(MAX(version),0) AS v FROM help_content WHERE agency_id=$1 AND status='active'",
           [this.cfg.agencyId],
         )
-      ).rows[0].v as number;
+      ).rows[0].v;
       if (live !== r.base_version)
         throw new DomainError(
           'stale',
@@ -505,7 +505,7 @@ export class HelpContentService {
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM help_content WHERE agency_id=$1',
           [this.cfg.agencyId],
         )
-      ).rows[0].v as number;
+      ).rows[0].v;
       await tx.query(
         "UPDATE help_content SET status='superseded' WHERE agency_id=$1 AND status='active'",
         [this.cfg.agencyId],

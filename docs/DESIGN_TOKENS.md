@@ -13,7 +13,7 @@ The tokens have two layers.
 1. **Layer 1, raw values** (`--uswds-*`). These are USWDS hex values. Nothing in the web app uses them directly.
 2. **Layer 2, meaning** (`--color-*`). They name the job of a color: surface, text, action, error, warning, success, info, focus, border and menu footer. Components use only these.
 
-The older shadcn-style names point at layer 2, so existing classes keep working. The names are `--primary`, `--foreground`, `--muted-foreground`, `--ok`, `--warn`, `--bad`, `--info`, `--rail`, `--ring`, `--input` and `--border`. `portal/tailwind.config.js` wraps them in `color-mix`, so opacity classes such as `bg-primary/10` still work.
+The older shadcn-style names point at layer 2, so existing classes keep working. The names are `--primary`, `--foreground`, `--muted-foreground`, `--ok`, `--warn`, `--bad`, `--info`, `--rail`, `--ring`, `--input` and `--border`. The `@theme inline` block in `portal/index.css` maps each one to a Tailwind color name, and Tailwind 4 adds the opacity for classes such as `bg-primary/10`.
 
 To change what a color means, change the layer 2 token. Components stay the same.
 
@@ -21,7 +21,7 @@ To change what a color means, change the layer 2 token. Components stay the same
 
 - Public Sans is the font for all text, headings and USWDS components. `portal/index.css` points USWDS's Source Sans Pro Web and Merriweather Web names at the Public Sans files.
 - Roboto Mono is the font for codes (the `.mono` class and `.field-mono` fields).
-- Body text is 16px. The smallest text is 14px. `text-xs` and `text-sm` both map to 0.875rem in `portal/tailwind.config.js`.
+- Body text is 16px. The smallest text is 14px. `text-xs` and `text-sm` both map to 0.875rem in the `@theme` block of `portal/index.css`.
 
 ## Contrast
 

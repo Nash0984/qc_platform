@@ -46,7 +46,7 @@ const scopeName = (s: string) =>
     ? 'Privileged accounts (every 3 months)'
     : 'All other accounts (every 12 months)';
 
-type AccessReview = {
+interface AccessReview {
   id: string;
   scope: string;
   openedAt: string;
@@ -55,8 +55,8 @@ type AccessReview = {
   accounts: number;
   decided: number;
   removed: number;
-};
-type ReviewAccount = {
+}
+interface ReviewAccount {
   userId: string;
   name: string;
   email: string;
@@ -68,7 +68,7 @@ type ReviewAccount = {
   decidedBy?: string | null;
   decidedAt?: string | null;
   self?: boolean;
-};
+}
 
 export default function AccessReviews() {
   const {data, error, loading, reload} = useApi<AccessReview[]>(

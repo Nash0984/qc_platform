@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests document screening: a blurred test picture is flagged with a plain reason and a wrong document type is flagged for its item (X-5.1), a flag is advice that a non-uploader confirms or dismisses with who and when kept (X-5.2), and the checks are measured against a labelled sample whose result is on file (X-5.4).
+ * @file Tests document screening: a blurred test picture is flagged with a plain reason and a wrong document type is flagged for its item (X-5.1); JPEG, WebP, TIFF and HEIF pictures get the blank, blurry, too-small and damaged checks through sharp; a PNG decompression bomb and any picture over `documents.maxImagePixels` are refused from the header, on screening and on upload; a flag is advice that a non-uploader confirms or dismisses with who and when kept (X-5.2), and the checks are measured against a labelled sample whose result is on file (X-5.4).
  * @module document_screening.verify.test
  * @see X-5.1; X-5.2; X-5.4
  * @remarks
@@ -11,13 +11,18 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {crc32, deflateSync} from 'node:zlib';
+import {crc32, createDeflate, deflateSync} from 'node:zlib';
+import sharpLib from 'sharp';
+import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {DocumentService} from '../server/domain/documents/service.js';
 import {DOC_TYPE_LABEL} from '../server/domain/documents/reference.js';
 import {DocumentScreeningService} from '../server/domain/documents/screening.js';
-import {screenFile} from '../server/domain/documents/screen_file.js';
+import {
+  screenFile,
+  tooManyPixels,
+} from '../server/domain/documents/screen_file.js';
 
 /** A grey 8-bit PNG of `n` by `n` pixels; `px(x, y)` gives each pixel's grey value. */
 function png(n: number, px: (x: number, y: number) => number): Buffer {
@@ -43,22 +48,23 @@ function png(n: number, px: (x: number, y: number) => number): Buffer {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
-const CTX = {today: '2026-10-17'};
+const MAX_PIXELS = loadStateConfig().documents.maxImagePixels;
+const CTX = {today: '2026-10-17', maxImagePixels: MAX_PIXELS};
 // A smooth ramp has no edges (blurred); a 2-pixel checkerboard is all edges (sharp).
 const blurred = png(640, x => Math.floor((x / 640) * 255));
 const sharp = png(640, (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20));
 
-test('X-5.1: a blurred test image is flagged with a plain reason, a sharp one is not, and a wrong document type is flagged for its item', () => {
-  assert.deepEqual(screenFile(blurred, 'image/png', CTX), [
+test('X-5.1: a blurred test image is flagged with a plain reason, a sharp one is not, and a wrong document type is flagged for its item', async () => {
+  assert.deepEqual(await screenFile(blurred, 'image/png', CTX), [
     {
       code: 'blurry',
       reason:
         'The picture looks blurry: its edges are soft. Ask for a clearer copy.',
     },
   ]);
-  assert.deepEqual(screenFile(sharp, 'image/png', CTX), []);
+  assert.deepEqual(await screenFile(sharp, 'image/png', CTX), []);
   assert.deepEqual(
-    screenFile(sharp, 'image/png', {
+    await screenFile(sharp, 'image/png', {
       ...CTX,
       docType: 'LEASE',
       acceptedTypes: ['PAYSTUB'],
@@ -197,7 +203,7 @@ test('X-5.4: flags are not yet measured until a labelled sample is measured, and
 });
 
 test('a wrong kind is named in words, not by its code', async () => {
-  const r = screenFile(sharp, 'image/png', {
+  const r = await screenFile(sharp, 'image/png', {
     ...CTX,
     docType: 'PAYSTUB',
     acceptedTypes: ['W2'],
@@ -207,4 +213,192 @@ test('a wrong kind is named in words, not by its code', async () => {
     r[0].reason,
     `This kind of document (${DOC_TYPE_LABEL.PAYSTUB}) is not on the list that proves wages.`,
   );
+});
+
+/** A raw grey picture of `n` by `n` pixels in the given sharp output format. */
+async function picture(
+  n: number,
+  px: (x: number, y: number) => number,
+  format: 'jpeg' | 'webp' | 'tiff' | 'heif',
+): Promise<Buffer> {
+  const raw = Buffer.alloc(n * n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) raw[y * n + x] = px(x, y);
+  const img = sharpLib(raw, {raw: {width: n, height: n, channels: 1}});
+  if (format === 'heif') return img.heif({compression: 'av1'}).toBuffer();
+  if (format === 'jpeg') return img.jpeg({quality: 95}).toBuffer();
+  return img[format]().toBuffer();
+}
+const codes = async (b: Buffer, type: string, ctx = CTX) =>
+  (await screenFile(b, type, ctx)).map(f => f.code);
+
+test('JPEG pictures are measured, not guessed: blank and blurry are flagged, a sharp one passes, a cut-off one is damaged', async () => {
+  const flat = await picture(640, () => 128, 'jpeg');
+  assert.deepEqual(await screenFile(flat, 'image/jpeg', CTX), [
+    {
+      code: 'blank',
+      reason: 'The picture looks blank: almost every part is the same shade.',
+    },
+  ]);
+  const ramp = await picture(640, x => Math.floor((x / 640) * 255), 'jpeg');
+  assert.deepEqual(await codes(ramp, 'image/jpeg'), ['blurry']);
+  const crisp = await picture(
+    640,
+    (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20),
+    'jpeg',
+  );
+  assert.deepEqual(await codes(crisp, 'image/jpeg'), []);
+  const small = await picture(
+    300,
+    (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 230 : 20),
+    'jpeg',
+  );
+  assert.deepEqual(await screenFile(small, 'image/jpeg', CTX), [
+    {
+      code: 'low_resolution',
+      reason:
+        'The picture is only 300 by 300 pixels. Small print may not be readable.',
+    },
+  ]);
+  assert.deepEqual(
+    await screenFile(crisp.subarray(0, crisp.length - 400), 'image/jpeg', CTX),
+    [
+      {
+        code: 'damaged',
+        reason:
+          'The picture file is cut off before its end. Ask for a new copy.',
+      },
+    ],
+  );
+  assert.deepEqual(
+    await screenFile(Buffer.from('not a picture'), 'image/jpeg', CTX),
+    [
+      {
+        code: 'damaged',
+        reason: 'The picture file has no readable size. Ask for a new copy.',
+      },
+    ],
+  );
+});
+
+test('WebP, TIFF and HEIF pictures get the same blank and blurry checks', async () => {
+  for (const [format, type] of [
+    ['webp', 'image/webp'],
+    ['tiff', 'image/tiff'],
+    ['heif', 'image/heif'],
+  ] as const) {
+    const flat = await picture(640, () => 128, format);
+    assert.deepEqual(await codes(flat, type), ['blank'], format);
+    const ramp = await picture(640, x => Math.floor((x / 640) * 255), format);
+    assert.deepEqual(await codes(ramp, type), ['blurry'], format);
+  }
+});
+
+/** A grey PNG that says it is `n` by `n` pixels, built row by row so the test never holds the decoded size. */
+async function bomb(n: number): Promise<Buffer> {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(n, 0);
+  ihdr.writeUInt32BE(n, 4);
+  ihdr[8] = 8;
+  const z = createDeflate({level: 9});
+  const parts: Buffer[] = [];
+  z.on('data', (c: Buffer) => parts.push(c));
+  const done = new Promise(r => z.on('end', r));
+  const row = Buffer.alloc(n + 1);
+  for (let y = 0; y < n; y++) z.write(row);
+  z.end();
+  await done;
+  const chunk = (type: string, body: Buffer) => {
+    const t = Buffer.from(type, 'latin1');
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(body.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([t, body])));
+    return Buffer.concat([len, t, body, crc]);
+  };
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', Buffer.concat(parts)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+test('a PNG decompression bomb (small file, huge pixel count) is refused without decoding it', async () => {
+  const n = 12_000;
+  const b = await bomb(n);
+  assert.ok(b.length < 1_000_000, `the file is small (${b.length} bytes)`);
+  const before = process.memoryUsage().rss;
+  const flags = await screenFile(b, 'image/png', CTX);
+  const grew = process.memoryUsage().rss - before;
+  assert.deepEqual(flags, [
+    {code: 'damaged', reason: tooManyPixels(n * n, MAX_PIXELS)},
+  ]);
+  assert.match(flags[0].reason, /Scan it again at a lower resolution/);
+  // Decoding would need n * n = 144,000,000 bytes; refusing from the header needs almost none.
+  assert.ok(grew < 32_000_000, `memory grew by ${grew} bytes`);
+});
+
+test('documents.maxImagePixels: the default, an override, a refused value, and the limit applied to a picture', async () => {
+  const base = loadStateConfig();
+  assert.equal(base.documents.maxImagePixels, 100_000_000);
+  const ok = AgencyConfigSchema.safeParse({
+    ...base,
+    documents: {...base.documents, maxImagePixels: 20_000_000},
+  });
+  assert.equal(ok.success && ok.data.documents.maxImagePixels, 20_000_000);
+  for (const bad of [1000, 300_000_000])
+    assert.equal(
+      AgencyConfigSchema.safeParse({
+        ...base,
+        documents: {...base.documents, maxImagePixels: bad},
+      }).success,
+      false,
+      String(bad),
+    );
+  const side = 640 * 640;
+  assert.deepEqual(
+    await codes(sharp, 'image/png', {...CTX, maxImagePixels: side}),
+    [],
+  );
+  assert.deepEqual(
+    await screenFile(sharp, 'image/png', {...CTX, maxImagePixels: side - 1}),
+    [{code: 'damaged', reason: tooManyPixels(side, side - 1)}],
+  );
+});
+
+test('an upload over the pixel limit is refused with words that ask for a lower resolution', async () => {
+  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+    c.documents.maxImagePixels = 360_000;
+  });
+  const seeded = await seedDemo(db, cfg, auth, svc, 6);
+  const r1 = await auth.principalOf(
+    seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const docs = new DocumentService(db, cfg, audit, () => '2026-10-17');
+  const caseId = (await svc.list(r1))[0].id;
+  const up = (mediaType: string, b: Buffer) =>
+    docs.upload(r1, caseId, {
+      docType: 'PAYSTUB',
+      title: 'Pay stub',
+      fileName: 'stub',
+      mediaType,
+      contentBase64: b.toString('base64'),
+    });
+  await assert.rejects(
+    up('image/png', sharp),
+    (e: {status?: number; message?: string}) =>
+      e.status === 413 && e.message === tooManyPixels(640 * 640, 360_000),
+  );
+  await assert.rejects(
+    up('image/webp', sharp),
+    /do not match the declared type/,
+  );
+  const ok = await up(
+    'image/png',
+    png(600, (x, y) => ((x + y) % 2 ? 230 : 20)),
+  );
+  assert.equal(ok.version, 1);
 });

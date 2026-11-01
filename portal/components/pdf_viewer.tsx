@@ -34,7 +34,7 @@ const ZOOM_DEFAULT = PERCENT;
 /** Zoom steps, in percent: half size up to double size. */
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2].map(x => x * PERCENT);
 
-type Props = {
+interface Props {
   /** The server address of the PDF, for example /api/letters/<id>/letter.pdf. Null keeps the dialog closed. */
   url: string | null;
   /** What the dialog title says, for example "Letter for case 24-0113". */
@@ -42,7 +42,7 @@ type Props = {
   /** The name the file gets when the person downloads it. */
   filename: string;
   onClose: () => void;
-};
+}
 
 /** Asks for the PDF with the person's session. A refusal becomes the server's own message. */
 async function fetchPdf(url: string): Promise<Blob> {

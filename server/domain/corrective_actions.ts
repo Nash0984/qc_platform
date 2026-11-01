@@ -184,9 +184,7 @@ export class CorrectiveActionService {
       closedAt: r.closed_at,
       createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
-      moves: this.policy.has(p, 'ca:write')
-        ? PLAN_MOVES[r.status as PlanStatus]
-        : [],
+      moves: this.policy.has(p, 'ca:write') ? PLAN_MOVES[r.status] : [],
     }));
   }
 
@@ -304,7 +302,7 @@ export class CorrectiveActionService {
     );
     if (!a)
       throw new DomainError('not_found', 'Corrective action not found', 404);
-    const from = a.status as PlanStatus;
+    const from = a.status;
     if (!PLAN_MOVES[from].includes(to))
       throw new DomainError(
         'wrong_state',

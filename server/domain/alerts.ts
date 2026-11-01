@@ -66,13 +66,13 @@ const NEEDS_THRESHOLD: readonly string[] = [
 const isOfficeTrigger = (t: string) =>
   t === 'office_case_error_rate' || t === 'office_dollar_error_rate';
 /** The parts of an alert rule that raising and mailing an alert read. */
-type RuleToRaise = {
+interface RuleToRaise {
   id: string;
   name: string;
   recipients: string[];
   channels: string[];
-};
-type Subject = {
+}
+interface Subject {
   id: string;
   ref: string;
   kind:
@@ -85,15 +85,15 @@ type Subject = {
     | 'qa_list'
     | 'training'
     | 'model';
-};
+}
 /** The office rates the system reads for the rate alerts. */
-export type OfficeRate = {
+export interface OfficeRate {
   office: string;
   cases: number;
   errors: number;
   caseRate: number | null;
   dollarRate: number | null;
-};
+}
 const Channel = z.enum(['in_app', 'email']);
 export const RuleSchema = z
   .object({

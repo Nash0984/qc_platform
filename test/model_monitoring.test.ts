@@ -35,10 +35,10 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const caseId = (
     await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1')
-  ).rows[0].id as string;
+  ).rows[0].id;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",

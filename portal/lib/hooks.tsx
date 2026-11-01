@@ -6,7 +6,7 @@
  * @module lib/hooks
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Collects a 6-digit authenticator code, held in component state only and sent to the server, never stored. The open tab name is written to the address (`?tab=`); it holds no personal data.
+ * Data handled: Collects a 6-digit authenticator code (only from a person the agency allows app codes; others see the passkey button alone), held in component state only and sent to the server, never stored. The open tab name is written to the address (`?tab=`); it holds no personal data.
  * Access: none - the server decides when step-up is required; the dialog appears when it answers step_up_required.
  */
 import {
@@ -19,7 +19,7 @@ import {
   useContext,
   type ReactNode,
 } from 'react';
-import {api, ApiError, passkeyAuth} from './api';
+import {api, ApiError, passkeyAuth, S} from './api';
 import {
   Dialog,
   DialogContent,
@@ -152,6 +152,8 @@ export function StepUpProvider({children}: {children: ReactNode}) {
       setErr((e as Error).message);
     }
   };
+  // Accounts that must use a passkey or security key (every account unless the agency allows app codes for all its roles) see no code box.
+  const keyOnly = S.me?.keyOnly !== false;
   const cancel = () => {
     pending?.reject(new Error('Decision cancelled. Nothing was changed.'));
     setPending(null);
@@ -166,31 +168,33 @@ export function StepUpProvider({children}: {children: ReactNode}) {
           <DialogHeader>
             <DialogTitle className="serif">Confirm it is you</DialogTitle>
             <DialogDescription>
-              This decision needs a recent second sign-in step. Enter the
-              6-digit code from your authenticator app, or use your security
-              key.
+              {keyOnly
+                ? 'This decision needs a recent second sign-in step. Use your passkey or security key.'
+                : 'This decision needs a recent second sign-in step. Enter the 6-digit code from your authenticator app, or use your security key.'}
             </DialogDescription>
           </DialogHeader>
-          <Input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={e => setCode(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && go()}
-            aria-label="6-digit code"
-            className="mono text-center text-lg tracking-[0.4em]"
-            autoFocus
-          />
+          {!keyOnly && (
+            <Input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={e => setCode(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && go()}
+              aria-label="6-digit code"
+              className="mono text-center text-lg tracking-[0.4em]"
+              autoFocus
+            />
+          )}
           {err && (
             <p role="alert" className="text-sm text-bad">
               {err}
             </p>
           )}
           <div className="flex gap-2">
-            <Button onClick={go}>Confirm</Button>
-            <Button variant="outline" onClick={pk}>
-              Use security key
+            {!keyOnly && <Button onClick={go}>Confirm</Button>}
+            <Button variant={keyOnly ? 'default' : 'outline'} onClick={pk}>
+              Use passkey or security key
             </Button>
             <Button variant="ghost" onClick={cancel}>
               Cancel the decision

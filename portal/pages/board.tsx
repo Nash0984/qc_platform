@@ -37,7 +37,7 @@ import {
 } from '@/components/app/bits';
 import {daysText, plural} from '@/lib/terms';
 
-type BCase = {
+interface BCase {
   id: string;
   caseNumber?: string;
   reviewNo?: string;
@@ -49,7 +49,7 @@ type BCase = {
   reviewerId?: string | null;
   stageName?: string;
   version: number;
-};
+}
 
 /** Time in a stage is shown only after this many days, so the cards carry it only when it says something. */
 const STUCK_DAYS = 14;
@@ -168,7 +168,7 @@ export default function Board({go}: {go: (to: string) => void}) {
                     return (
                       <li
                         key={c.id}
-                        className={`box-border min-w-0 break-words border-2 border-l-8 border-border bg-card p-3 ${edge}`}
+                        className={`box-border min-w-0 wrap-break-word border-2 border-l-8 border-border bg-card p-3 ${edge}`}
                       >
                         <h3 className="text-base font-bold">
                           <a

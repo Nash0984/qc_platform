@@ -108,9 +108,9 @@ export function proveResult(
   };
   const chain = (t: Record<string, number>, key: string): string => {
     const ks = Object.keys(t).sort((a, b) => Number(a) - Number(b));
-    let out = lit(t[ks[ks.length - 1]!]!).t;
+    let out = lit(t[ks[ks.length - 1]]).t;
     for (let i = ks.length - 2; i >= 0; i--)
-      out = `(ite (= ${key} ${lit(Number(ks[i])).t}) ${lit(t[ks[i]!]!).t} ${out})`;
+      out = `(ite (= ${key} ${lit(Number(ks[i])).t}) ${lit(t[ks[i]]).t} ${out})`;
     return out;
   };
   const need = (x: Term, s: Sort, owner: string, what: string): string => {
@@ -136,7 +136,7 @@ export function proveResult(
         const t = tableOf(e.field.ref, o);
         if (!(e.key in t))
           throw new SmtUnsupported(o, `table has no entry "${e.key}"`);
-        return lit(t[e.key]!);
+        return lit(t[e.key]);
       }
       throw new SmtUnsupported(o, 'a field of something other than a table');
     }
@@ -148,13 +148,13 @@ export function proveResult(
           s: 'Int',
           t:
             a.length === 1
-              ? a[0]!
+              ? a[0]
               : `(${e.op === 'add' ? '+' : '*'} ${a.join(' ')})`,
         };
       }
       case 'sub': {
         const a = e.args.map(x => int(comp(x, o), o, 'sub'));
-        return {s: 'Int', t: a.length === 1 ? a[0]! : `(- ${a.join(' ')})`};
+        return {s: 'Int', t: a.length === 1 ? a[0] : `(- ${a.join(' ')})`};
       }
       case 'min':
       case 'max': {
@@ -172,7 +172,7 @@ export function proveResult(
         const a = e.args.map(x => need(comp(x, o), 'Bool', o, e.op));
         return {
           s: 'Bool',
-          t: a.length === 1 ? a[0]! : `(${e.op} ${a.join(' ')})`,
+          t: a.length === 1 ? a[0] : `(${e.op} ${a.join(' ')})`,
         };
       }
       case 'not':
@@ -304,7 +304,7 @@ export function proveResult(
   const goals = targets.map(t => {
     const d = ensure(t);
     if (!d) throw new SmtUnsupported(t, 'a table cannot be a result');
-    const c = claimed[t]!;
+    const c = claimed[t];
     return `(= ${d.name} ${typeof c === 'boolean' ? String(c) : lit(c).t})`;
   });
   const ruleSetHash = createHash('sha256')

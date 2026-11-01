@@ -162,8 +162,8 @@ test('initial month: no minimum benefit, and an allotment under $10 is not issue
     u3 !== undefined,
     'a categorically eligible 3-person case with an allotment of $1 to $9 exists',
   );
-  assert.ok(run({hh: 3, cat: true, unearned: u3!}).allot >= 1);
-  assert.equal(run({hh: 3, cat: true, unearned: u3!, initial: true}).allot, 0);
+  assert.ok(run({hh: 3, cat: true, unearned: u3}).allot >= 1);
+  assert.equal(run({hh: 3, cat: true, unearned: u3, initial: true}).allot, 0);
   // 1-2 person households: the minimum benefit ($25) outside an initial month; in an initial month the formula result decides, and under $10 gives nothing
   const low = run({hh: 2, unearned: 2021}); // formula gives $20 (see the golden case above)
   assert.equal(low.allot, 25);

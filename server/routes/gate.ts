@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The gate in front of every request: security headers, the error handler, the session, CSRF and sign-in stage checks, and the helpers that say who is calling.
+ * @file The gate in front of every request: security headers (@fastify/helmet), the Fetch Metadata check that refuses changes started by another site, the error handler, the session, CSRF and sign-in stage checks, and the helpers that say who is calling.
  * @module routes/gate
  * @see DE-7.4
  * @remarks
@@ -22,8 +22,20 @@ import {AuthError, type AuthService} from '../auth/service.js';
 import {DomainError} from '../domain/cases.js';
 import {S_ERROR, ScimError} from '../auth/scim.js';
 import type {Deps} from './hub.js';
+import helmet from '@fastify/helmet';
 
-export function installGate(
+/**
+ * Style sources for the web app. 'unsafe-inline' stays: without it, a Playwright load of the built app on 2026-10-30 found 2 CSP violations on
+ * each of the sign-in page, Home, Letters, Policy chat and My account. sonner 2 (`portal/components/ui/sonner.tsx`) adds a `<style>` element
+ * when it loads, and react-remove-scroll (under `portal/components/ui/dialog.tsx` and `sheet.tsx`) adds one when a dialog opens.
+ */
+const STYLE_SRC = ["'self'", "'unsafe-inline'"];
+/** Methods that only read. Every other method changes something. */
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** The SAML return: a form POST from the identity provider, cross-site by design (SAML 2.0 HTTP-POST binding). */
+const SAML_RETURN = /^\/api\/auth\/saml\/[^/]+\/acs$/;
+
+export async function installGate(
   app: FastifyInstance,
   d: Deps,
   auth: AuthService,
@@ -31,23 +43,32 @@ export function installGate(
 ) {
   // Over https the cookie takes the __Host- prefix: the browser then refuses any cookie of that name set by a sibling site or for a wider path.
   const cookieName = (secure ? '__Host-' : '') + d.cfg.auth.session.cookie;
+  // Security headers on every reply, set by @fastify/helmet 13.2.0 (helmet 8.3.0). Only the choices that differ from helmet's defaults are listed.
+  // CSP Level 3 (W3C); Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy same-origin and Origin-Agent-Cluster (helmet defaults);
+  // Strict-Transport-Security only over https (RFC 6797 sec. 7.2: a host sends it only over a secure transport).
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        styleSrc: STYLE_SRC,
+        scriptSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'self'"],
+      },
+    },
+    xFrameOptions: {action: 'deny'},
+    referrerPolicy: {policy: 'no-referrer'},
+    strictTransportSecurity: secure
+      ? {maxAge: 31_536_000, includeSubDomains: true}
+      : false,
+  });
   app.addHook('onSend', async (_req, reply) => {
-    reply
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('X-Frame-Options', 'DENY')
-      .header('Referrer-Policy', 'no-referrer');
     // Case data is never cached. The one exception is the built web app, whose static handler sets its own caching below.
     if (!reply.getHeader('cache-control'))
       reply.header('Cache-Control', 'no-store');
-    reply.header(
-      'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    );
-    if (secure)
-      reply.header(
-        'Strict-Transport-Security',
-        'max-age=31536000; includeSubDomains',
-      );
   });
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
@@ -147,11 +168,26 @@ export function installGate(
           .send({error: 'bad_request', message: 'The address is not valid'});
       }
     }
+    // Fetch Metadata resource isolation (OWASP CSRF Prevention Cheat Sheet; W3C Fetch Metadata Request Headers): a browser marks a request
+    // that another site started with Sec-Fetch-Site: cross-site, and such a request may not change anything. A request with no header
+    // (an older browser, a service client) is allowed, and the CSRF token below still applies. The SAML return is exempt.
+    const samlReturn = req.method === 'POST' && SAML_RETURN.test(url);
+    if (
+      !SAFE_METHODS.has(req.method) &&
+      req.headers['sec-fetch-site'] === 'cross-site' &&
+      !samlReturn
+    )
+      return reply.status(403).send({
+        error: 'cross_site',
+        message:
+          'Another website sent this request, so it was refused. Open the platform in its own tab and try again.',
+      });
     if (!url.startsWith('/api/')) return;
     // A route opts out of sign-in with `config: { public: true }`; the API contract reads the same flag (api/openapi.ts).
+    // SCIM (/scim/v2/) never reaches here: it is outside /api/ and checks its own bearer token.
     const pub =
       (req.routeOptions?.config as {public?: boolean} | undefined)?.public ===
-        true || url.startsWith('/scim/v2/');
+      true;
     // Service principals use API keys: no cookies, no CSRF, no MFA stage. The key must still be valid here, so a route that
     // forgets to check who is calling cannot be opened by sending any header that merely starts with "Bearer qcp_".
     // The sign-in routes under /api/auth/ are session-only, so a key is not accepted there.
@@ -171,8 +207,6 @@ export function installGate(
     }
     // The SAML return is a form POST from the provider. Its signed response, request id and round-trip cookie authenticate it, and a provider on the
     // same site as the platform (login.state.gov and qc.state.gov) would carry the session cookie with it, so the CSRF header cannot be asked for there.
-    const samlReturn =
-      req.method === 'POST' && /^\/api\/auth\/saml\/[^/]+\/acs$/.test(url);
     if (
       req.method !== 'GET' &&
       req.method !== 'HEAD' &&

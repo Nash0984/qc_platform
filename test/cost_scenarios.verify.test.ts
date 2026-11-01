@@ -137,9 +137,7 @@ test('X-8.2: an invalid record is refused with the review and the field named', 
   assert.deepEqual(one({sampleMonth: '2026-10'}), [
     'Review 100001: sample month must be MMYYYY',
   ]);
-  assert.deepEqual(one({item8: 7 as 1}), [
-    'Review 100001: finding must be 1-4',
-  ]);
+  assert.deepEqual(one({item8: 7}), ['Review 100001: finding must be 1-4']);
   assert.deepEqual(one({allotment: 10000}), [
     'Review 100001: dollar amounts exceed the 4-digit field',
   ]);
@@ -175,7 +173,7 @@ test('X-8.2: a text field longer than its SNAP-QCS field is refused with the rev
     one({caseNumber: 'C-12345678', lac: '012', reviewer: 'R'.repeat(50)}),
     [],
   );
-  assert.deepEqual(one({supervisor: undefined as unknown as string}), []);
+  assert.deepEqual(one({supervisor: undefined}), []);
   assert.doesNotThrow(() =>
     buildUpload([{...GOOD, supervisor: null as unknown as string}], {
       caseType: 'Active',
@@ -228,7 +226,7 @@ test('X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 
 test('X-8.2: no file is produced for an invalid record', () => {
   assert.throws(
     () =>
-      buildUpload([{...GOOD, item8: 9 as 1}], {
+      buildUpload([{...GOOD, item8: 9}], {
         caseType: 'Active',
         fy: 2027,
         jurisdictionFips: '24',
