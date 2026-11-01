@@ -48,6 +48,14 @@ ecosystem = "npm"
 license.override = ["MIT"]
 reason = "LICENSE file in the npm package is MIT"
 
+# electron-to-chromium 1.5.472 (browserslist data, via @babel in eslint-plugin-react-hooks) declares ISC in its package.json and LICENSE file; osv-scanner reports it as UNKNOWN.
+[[PackageOverrides]]
+name = "electron-to-chromium"
+version = "1.5.472"
+ecosystem = "npm"
+license.override = ["ISC"]
+reason = "package.json and LICENSE in the npm package are ISC"
+
 # USWDS LICENSE.md: GSA's work is CC0-1.0; it bundles Apache-2.0 icons and OFL-1.1 fonts.
 [[PackageOverrides]]
 name = "@uswds/uswds"
