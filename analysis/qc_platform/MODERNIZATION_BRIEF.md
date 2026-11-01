@@ -105,7 +105,15 @@ flowchart LR
 - Scope: one representative unit, the 7 CFR 275.16(b) corrective action triggers (payment, negative and not-complete records `qc.cap.*_trigger_pct`), run through the rule engine and Z3. It touches rule records, the engine, a JAWN source (`jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts`, whose rolling 6-month trigger is rejected as a legal trigger) and the corrective action screens.
 - Entry: Phase 0 exit met; `jawnarch` cloned in full at `b75fbe6cf` (read only); the harvest recipe written as a playbook in `analysis/qc_platform/`.
 - Exit: CAP-07 to CAP-10 at High confidence (a test proves each); Z3 and the evaluator agree on every trigger case (no `EngineMismatch`); the commit names the JAWN source file and commit; this brief regenerated with the pilot's findings.
-- Scale: S. Risk: medium. Risks: the trigger records are unsigned tier 2 (mitigation: SME confirms each against the stored eCFR text first); the recipe misses a step that later phases need (mitigation: that is the pilot's purpose; the playbook is revised before fan-out).
+- Scale: S. Risk: medium. Risks: the recipe misses a step that later phases need (mitigation: that is the pilot's purpose; the playbook is revised before fan-out); the trigger rates differ from FNA's official rates (mitigation: staff enter the FNA-published rates).
+- Entry check, 2026-11-01: Phase 0 met (`main` at `680fcc9` holds #77, #78, #74, #79). `jawnarch` cloned in full at `b75fbe6cf` (15 branches, 4,837 files, push disabled). The 3 threshold records are tier 0, signed off by Graham O'Neill on 2026-10-12, and each quoted snippet is in the stored `settings/sources/ecfr-7cfr-275.xml`: `qc.cap.payment_error_trigger_pct` 6 (275.16(b)(1)), `qc.cap.negative_error_trigger_pct` 1 (275.16(b)(2)), `qc.cap.not_complete_trigger_pct` 5 (275.16(b)(4)). The playbook is still to write.
+- Found at entry: `correctiveActionTriggers()` (`server/domain/corrective_actions.ts:165`) is tested in `test/corrective_actions.verify.test.ts` (13 tests) but has no caller, no route and no screen, and it runs on the evaluator only.
+- Approved plan, Graham O'Neill, 2026-11-01:
+  1. `QcRules.correctiveActionTest` answers on Z3 as well as the evaluator; a difference throws `EngineMismatch`.
+  2. A trigger check that staff run: they enter the FNA-published payment and negative error rates with the FNA notice date; the platform counts the not-complete shares from its own sample records.
+  3. Adapted from JAWN `checkThresholdAndAutoFlag` (`jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts:205-273` at `b75fbe6cf`): when an item is met and no open plan exists for the fiscal year, a draft plan is made for a person to complete and approve. Not carried: the rolling 6-month count of open error reports, the fixed 0.06 and the invented FNS XML export.
+  4. Route `POST /api/corrective-actions/trigger-check` (permission `ca:write`), audit action `ca.trigger_check`.
+  5. The harvest recipe in `analysis/qc_platform/HARVEST_PLAYBOOK.md`.
 
 ### Phase 2: SNAP QC complete (`/modernize-transform`)
 
