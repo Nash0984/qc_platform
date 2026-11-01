@@ -77,7 +77,7 @@ export function Timeliness({go}: {go: (t: string) => void}) {
       </ul>
     );
   };
-  const Group = ({
+  const group = ({
     t,
     rows,
     tone,
@@ -114,18 +114,18 @@ export function Timeliness({go}: {go: (t: string) => void}) {
           </li>
         </ul>
       </Panel>
-      <Group
-        t="Past due"
-        rows={b.late}
-        tone="bad"
-        empty="No open case is past due."
-      />
-      <Group
-        t={`Due within ${plural(dueSoonDays(), 'day')}`}
-        rows={b.soon}
-        tone="warn"
-        empty={`No open case is due in the next ${plural(dueSoonDays(), 'day')}.`}
-      />
+      {group({
+        t: 'Past due',
+        rows: b.late,
+        tone: 'bad',
+        empty: 'No open case is past due.',
+      })}
+      {group({
+        t: `Due within ${plural(dueSoonDays(), 'day')}`,
+        rows: b.soon,
+        tone: 'warn',
+        empty: `No open case is due in the next ${plural(dueSoonDays(), 'day')}.`,
+      })}
       <Panel title={`On track (${b.ok.length})`} className="mb-4">
         {b.ok.length === 0 ? (
           <Empty>

@@ -9,7 +9,7 @@
  * Data handled: Collects email, password and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useEffectEvent, useState, type ReactNode} from 'react';
 import {api, S, passkeyAuth, passkeyRegister, type Me} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
@@ -116,11 +116,15 @@ export function Auth({onDone}: {onDone: () => void}) {
       setStage('enroll');
     }
   }
+  // Read on mount only; the event reads the newest `go` (React 19.2 useEffectEvent).
+  const onMe = useEffectEvent((me: Me) => {
+    if (me.authenticated) go(me.stage!, !!me.keyOnly);
+  });
   useEffect(() => {
     (async () => {
       const me = await api<Me>('GET', '/api/auth/me');
       if (me.csrf) S.csrf = me.csrf;
-      if (me.authenticated) go(me.stage!, !!me.keyOnly);
+      onMe(me);
     })().catch(() => {});
   }, []);
 
@@ -154,7 +158,6 @@ export function Auth({onDone}: {onDone: () => void}) {
       inputMode="numeric"
       autoComplete="one-time-code"
       maxLength={6}
-      autoFocus
     />
   );
 

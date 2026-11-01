@@ -39,18 +39,18 @@ const time = (iso: string) =>
  */
 export function RecheckSignIn() {
   const r = recheck();
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
     if (!r) return;
     // Re-render when the notice should appear and when the check falls due; the 30-second tick covers a sleeping laptop.
     const at = [r.earlyAt, r.dueAt].map(x =>
       setTimeout(
-        () => tick(n => n + 1),
+        () => setNow(Date.now()),
         Math.max(0, Date.parse(x) - Date.now()) + 500,
       ),
     );
-    const t = setInterval(() => tick(n => n + 1), 30_000);
+    const t = setInterval(() => setNow(Date.now()), 30_000);
     const on = () => setBlocked(true);
     window.addEventListener('qc:reauth', on);
     return () => {
@@ -69,7 +69,7 @@ export function RecheckSignIn() {
               <p className="usa-alert__text">
                 Once an hour, {r.label} checks that your account is still
                 active.{' '}
-                {Date.now() >= Date.parse(r.dueAt)
+                {now >= Date.parse(r.dueAt)
                   ? 'The check is due now.'
                   : `The next check is at ${time(r.dueAt)}.`}{' '}
                 Save your work, then select Check now. It takes a few seconds

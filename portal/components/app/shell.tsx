@@ -249,9 +249,12 @@ export function Shell({
       live = false;
     };
   }, [route, tick]);
-  useEffect(() => {
+  // Close the menu on each page change, set during render (react.dev, "You Might Not Need an Effect").
+  const [menuRoute, setMenuRoute] = useState(route);
+  if (menuRoute !== route) {
+    setMenuRoute(route);
     setMenu(false);
-  }, [route]);
+  }
   // The menu scrolls inside its own column; keep the current page's link in view after every page change.
   useEffect(() => {
     document

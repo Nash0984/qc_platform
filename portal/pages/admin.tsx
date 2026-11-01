@@ -549,7 +549,7 @@ export function Audit() {
     from: '',
     to: '',
   });
-  const rows = a.data?.rows ?? [];
+  const rows = useMemo(() => a.data?.rows ?? [], [a.data]);
   const list = useMemo(
     () =>
       rows.filter(
@@ -697,6 +697,7 @@ export function Audit() {
                     <Disclosure summary="Full entry">
                       <pre
                         tabIndex={0}
+                        role="region"
                         aria-label={`Full entry ${r.seq}`}
                         className="mono max-h-56 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-sm bg-secondary p-2 text-sm"
                       >
