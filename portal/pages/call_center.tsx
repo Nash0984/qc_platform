@@ -32,22 +32,22 @@ import {
   Panel,
 } from '@/components/app/bits';
 
-type Pop = {
+interface Pop {
   callId: string;
   reviewNo: string | null;
   name: string | null;
   language: string;
   at: string;
   caseId: string | null;
-};
-type Callback = {
+}
+interface Callback {
   id: string;
   reviewNo: string;
   language: string;
   dueAt: string;
   overdue: boolean;
   status: string;
-};
+}
 const err = (e: unknown) => toast.error((e as Error).message);
 
 /** Optional phone module: incoming calls pop up with the case, and callbacks wait in a queue. */

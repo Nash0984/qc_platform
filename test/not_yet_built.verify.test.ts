@@ -81,7 +81,7 @@ test('X-19.12: when the model engine fails, the chat refuses and gives no weaker
 });
 
 test('X-19.13: desk aids come from a generator that prints the rule edition and manual section', async () => {
-  const m = await import('../server/domain/desk_aids.js' as string);
+  const m = await import('../server/domain/desk_aids.js');
   assert.equal(typeof m.generateDeskAid, 'function');
 });
 
@@ -147,10 +147,10 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
   const listed = 'llm.state.example';
   const sent: string[] = [];
   const realFetch = globalThis.fetch;
-  globalThis.fetch = guardFetch([listed], (async (u: unknown) => {
+  globalThis.fetch = guardFetch([listed], async (u: unknown) => {
     sent.push(String(u));
     return new Response('{}');
-  }) as typeof fetch);
+  });
   try {
     const e = await apiEnv(cfg => {
       cfg.outboundHosts = [listed];

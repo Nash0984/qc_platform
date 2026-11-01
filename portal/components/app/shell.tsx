@@ -19,7 +19,6 @@ import {
   isLate,
   roleName,
   canOpen,
-  type PageView,
   type Case,
   type HitlTask,
 } from '@/lib/api';
@@ -68,13 +67,13 @@ import {
   Database,
 } from 'lucide-react';
 
-type Item = {
+interface Item {
   to: string;
   label: string;
   icon: ReactNode;
   show: boolean;
   badge?: number;
-};
+}
 export const canCases = () => canOpen('cases');
 
 const ICONS: Record<string, ReactNode> = {
@@ -141,7 +140,7 @@ export function navGroups(
   counts: Record<string, number>,
 ): {group: string; items: Item[]}[] {
   const out: {group: string; items: Item[]}[] = [];
-  for (const p of (S.me?.pages ?? []) as PageView[]) {
+  for (const p of S.me?.pages ?? []) {
     if (!p.group) continue;
     let g = out.find(x => x.group === p.group);
     if (!g) out.push((g = {group: p.group, items: []}));
@@ -271,7 +270,7 @@ export function Shell({
             <p className="font-sans-xs text-base-dark text-bold margin-0 padding-x-2 padding-y-1">
               {g.group}
             </p>
-            <ul className="usa-sidenav [&_a]:!py-2">
+            <ul className="usa-sidenav [&_a]:py-2!">
               {items.map(x => (
                 <li key={x.to} className={cn('usa-sidenav__item')}>
                   <a
@@ -432,7 +431,7 @@ export function Shell({
         <main
           id="main"
           tabIndex={-1}
-          className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
+          className="outline-hidden mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
         >
           <RecheckSignIn />
           <AccountNotices />

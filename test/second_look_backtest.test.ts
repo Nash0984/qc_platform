@@ -36,7 +36,7 @@ const feats = (o: Record<string, number | null>): FeatureSet =>
       n,
       o[n] === undefined || o[n] === null
         ? {ok: false, needs: ['x.' + n]}
-        : v(o[n] as number),
+        : v(o[n]),
     ]),
   ) as FeatureSet;
 const rule = (

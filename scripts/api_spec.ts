@@ -18,14 +18,14 @@ import {openLocalDb} from '../server/db/client.js';
 import {webRootFromEnv} from '../server/routes/web.js';
 
 const OUT = 'openapi.json';
-type Operation = {
+interface Operation {
   tags?: string[];
   security?: unknown[];
   requestBody?: unknown;
   parameters?: unknown[];
   responses?: Record<string, {content?: unknown} | undefined>;
-};
-type Contract = {
+}
+interface Contract {
   openapi: string;
   info: Record<string, unknown>;
   servers: unknown;
@@ -35,7 +35,7 @@ type Contract = {
     string,
     unknown
   >;
-};
+}
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'query'] as const;
 
 /** The contract as a State-neutral file: the serving deployment fills in its own name, contact and address (routes/api_docs.ts). */

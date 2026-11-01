@@ -1,5 +1,5 @@
 ---
-description: 'The code rules for qc-platform: file headers, scripts, formatting, names, the API contract, jurisdiction settings, outbound calls and tests, and the check that enforces each.'
+description: 'The code rules for qc-platform: file headers, scripts, formatting, names, the API contract, jurisdiction settings, outbound calls, dependencies and tests, and the check that enforces each.'
 ---
 
 # Conventions
@@ -55,7 +55,7 @@ To add top matter to a new file:
 
 ## Scripts
 
-`package.json` is the one list of scripts. A shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/` or `ml_pipeline/` must meet one of three tests. A `package.json` script runs it, a file that one runs imports it, or `HELPERS` in `scripts/check_scripts.ts` names it with the program that imports it.
+`package.json` is the one list of scripts. A shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/`, `ml_pipeline/` or `analysis/` must meet one of three tests. A `package.json` script runs it, a file that one runs imports it, or `HELPERS` in `scripts/check_scripts.ts` names it with the program that imports it.
 
 To add a script:
 
@@ -77,13 +77,14 @@ To add a script:
 
 ## Formatting
 
-TypeScript and JavaScript follow Google's style guide through [gts](https://github.com/google/gts) 7.0.0, with every gts rule on. `code_style_guide.js` loads the gts rules for ESLint and Prettier. It covers the server, tests, scripts and the web app. Each other language has one formatter on its default settings. To fix every file, run `npm run format`. To report what is left, run `npm run format:check`.
+TypeScript and JavaScript follow Google's style guide through [gts](https://github.com/google/gts) 7.0.0, with every gts rule on. `code_style_guide.js` holds the gts 7.0.0 rules, copied from gts's `build/src/index.js` under its Apache-2.0 license, and runs them on ESLint 10 with Prettier. gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06 (eslint.org/version-support, read 2026-10-31), and its ESLint 10 update (google/gts PR #959) is not released. When a gts release supports ESLint 10, go back to `import gts from 'gts'` and delete the copy. It covers the server, tests, scripts and the web app. Each other language has one formatter on its default settings. To fix every file, run `npm run format`. To report what is left, run `npm run format:check`.
 
-- **ESLint:** it runs the gts rules, and the commit hook runs them. `code_style_guide.js` lists each departure from gts and why: type information from the project service, this repo's ignore list, node:test calls allowed without `await`, underscore names allowed unused, and `no-explicit-any` as a warning until stage 3 of the gts adoption.
-- **Prettier:** it formats every TypeScript, JavaScript, JSON, CSS, Markdown and YAML file. `.prettierrc.json` holds the four gts values: single quotes, no spaces inside braces, trailing commas everywhere and no parentheses around a single arrow parameter. `package.json` pins Prettier to an exact version, because its patch releases can change output. `.prettierignore` lists the generated, vendored and data files that keep their own layout.
+- **ESLint:** it runs the gts rules plus typescript-eslint's stable `recommended-type-checked` and `stylistic-type-checked` presets (owner's choice, 2026-10-31, because typescript-eslint releases every week and gts has had no release since 2025-12-15), and the commit hook runs them. `code_style_guide.js` lists each departure from gts and why: type information from the project service, this repo's ignore list, node:test calls allowed without `await`, underscore names allowed unused, and `no-explicit-any` as a warning until stage 3 of the gts adoption. Errors that existed when the presets were turned on are listed in `eslint-suppressions.json` (ESLint's bulk suppressions, `eslint --suppress-all`), so they do not block a commit and every new line must pass. A change that fixes listed errors runs `npx eslint --config code_style_guide.js --prune-suppressions .` in the same commit, so the list only shrinks. Never add to it by hand or with `--suppress-all`.
+- **Prettier:** it formats every TypeScript, JavaScript, JSON, CSS, Markdown and YAML file. `.prettierrc.json` holds the four gts values: single quotes, no spaces inside braces, trailing commas everywhere and no parentheses around a single arrow parameter. `package-lock.json` holds the exact Prettier version, because its patch releases can change output; an upgrade that changes output is formatted in the same commit. `.prettierignore` lists the generated, vendored and data files that keep their own layout.
 - **Compiler flags:** `tsconfig.json` uses the gts flags, except `module: commonjs`, `composite` and `outDir`. This repo runs on ES modules (`NodeNext`), and the gts `commonjs` setting would stop the build.
-- **TypeScript versions:** `typescript` in `package.json` points at TypeScript 6, because typescript-eslint (which gts needs) cannot run on TypeScript 7. `@typescript/native` holds TypeScript 7, and `npm run typecheck` calls it directly. Remove both aliases when typescript-eslint supports TypeScript 7.1.
+- **TypeScript versions:** `typescript` in `package.json` points at TypeScript 6 (`@typescript/typescript6`), because typescript-eslint (which the gts rules need) accepts TypeScript below 6.1 only (typescript-eslint 8.72.1 peer range, npm registry 2026-10-30). `scripts/check_headers.ts` reads its syntax trees from the same package, because the TypeScript 7.0 package exports no compiler API outside `unstable/` paths (typescript-go README: "API: not ready", read 2026-10-30). `@typescript/native` holds TypeScript 7, and `npm run typecheck` calls it directly. Remove both aliases when typescript-eslint supports TypeScript 7 and TypeScript 7 ships a stable compiler API.
 - **Python and shell:** Ruff formats Python at 80 columns (`ruff.toml`), to match Prettier's width. shfmt formats shell scripts.
+- **Web app browsers and focus:** the web app is built for the oldest browsers Tailwind CSS 4 supports, Chrome and Edge 111, Safari 16.4 and Firefox 128 (tailwindcss.com/docs/compatibility, read 2026-10-31). `portal/vite.config.ts` sets that as the build target. Every focusable control shows the USWDS focus outline from `portal/index.css` (0.25rem in the focus color), so no control uses `outline-hidden`; the page body `#main` is the one exception, because it is not a control. Placeholder text uses the muted text color (9.6:1 on white; WCAG 2.1 SC 1.4.3 asks 4.5:1). Hover styles apply only on devices that can hover, Tailwind 4's default.
 - **Blame:** the commits that formatted or renamed the whole repo are in `.git-blame-ignore-revs`. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` skips them.
 
 ## Names
@@ -125,7 +126,20 @@ A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X
 
 1. Send every outbound HTTP call through `guardFetch(cfg.outboundHosts)` in `server/outbound.ts`. A client that is not fetch (the SMTP mail server) calls `checkOutbound(url, cfg.outboundHosts)` first.
 2. Give a library that takes its own fetch the same wrapper: openid-client `customFetch`, jose `customFetch`.
-3. Check a host that the deployment file names (an identity provider issuer, a hosted AI provider) at start-up in `validateInvariants`. Check a host that comes from the environment (`SMTP_URL`, `SMS_GATEWAY_URL`, `SIEM_URL`) when its client starts.
+3. Check a host that the deployment file names (an identity provider issuer, a hosted AI provider, the ClamAV server in `documents.virusScan`) at start-up in `validateInvariants`. Check a host that comes from the environment (`SMTP_URL`, `SMS_GATEWAY_URL`, `SIEM_URL`) when its client starts.
+
+## Dependencies
+
+The `dependency-check` job in `.circleci/config.yml` runs osv-scanner on `package-lock.json` and `portal/pnpm-lock.yaml`. It fails a pull request that locks a package with a known vulnerability or a license outside the allow-list.
+
+1. Keep the license allow-list in `ALLOWED_LICENSES` in that job. It holds permissive licenses only, as SPDX ids.
+2. Put each exception in `osv-scanner.toml` with its reason. Give an ignored vulnerability an `ignoreUntil` date. Allow a copyleft license only for named packages, never for all packages.
+3. Use the npm version in `devEngines` in `package.json`. npm 12 runs no package install script unless `allowScripts` in `package.json` approves that package and version. Approve with `npm approve-scripts <package>` only when the package fails without its script. The web app's pnpm already skips install scripts.
+4. Pin each CI image: a machine image to its dated release, a Docker image to its digest. Pin a downloaded tool to its version and SHA-256.
+
+## Security headers
+
+`@fastify/helmet`, registered in `server/routes/gate.ts`, sets the security headers on every reply. Change them there, in its options. Do not set a security header by hand in a route. `test/routes.guard.test.ts` checks each header.
 
 ## Copy standard
 
@@ -147,6 +161,6 @@ Know these facts about the templates and timing:
 - To remove the template, run `DROP DATABASE` on the `qcp_tpl_` database on the test server. The next run rebuilds it.
 - A full run takes about 567 seconds with `TEST_DATABASE_URL` set and about 992 seconds without it (2 CPUs). `npm run verify` allows 720 seconds with the variable and 1240 without (`scripts/verify.sh`).
 - CI splits the tests into 3 parts on separate machines with Node's `--test-shard`: `npm run verify -- tests 1/3` runs part 1. The slowest part took 369 seconds, so a part gets 460 seconds; with the coverage report it took 445 seconds (CircleCI, 2026-10-27), so a part with coverage gets 560 seconds. `npm run verify -- checks` runs every step but the tests.
-- `npm run test:coverage` runs the same tests with Node's built-in coverage (`--experimental-test-coverage`, test files left out). `npm run verify -- tests 2/3 coverage/part-2.lcov` runs one part and writes an lcov report there (Node's lcov reporter; `verify.sh` creates the folder). In CI the 3 parts on the pinned Node hand their reports to the `coverage-upload` job, which sends them to Codacy. That job needs a CircleCI context named `codacy` holding `CODACY_PROJECT_TOKEN`, a Codacy repository token (not an account token), and the line `context: codacy` added to the job in the workflow (CircleCI's docs do not say what a job does when its context does not exist, so the line is added only after the context exists). Save the token only in that context, never as a project variable, and keep "Pass secrets to builds from forked pull requests" off in the CircleCI project. Without the token the job stops without doing anything.
+- `npm run test:coverage` runs the same tests with Node's built-in coverage (`--experimental-test-coverage`, test files left out). It needs `--enable-source-maps`: without it Node maps coverage onto the code tsx emits and marks lines of a function that never ran as covered (measured 2026-10-30 on a planted function in `server/api/openapi.ts`: 5 of 5 lines covered without the flag, 1 of 5 with it). `npm run verify -- tests 2/3 coverage/part-2.lcov` runs one part and writes an lcov report there (Node's lcov reporter; `verify.sh` creates the folder). In CI the 3 parts on the pinned Node hand their reports to the `coverage-check` job. It runs diff-cover (version pinned in `install-lint-tools`), which counts a line as covered when any part covers it, and fails when the lines a branch adds or changes, compared with `origin/main`, are under 90 percent covered. The gate is on changed lines because a project-wide number hides untested new code; 90 percent is the lower limit per change in the Google Testing Blog post "Code coverage best practices" (August 2020). The check lives in the repository and needs no outside service or secret. To run it locally, write the 3 parts, then run `diff-cover coverage/part-*.lcov --compare-branch=origin/main --fail-under=90`.
 - `test/pg.contract.test.ts` also runs against this server, in the database named in the URL.
 - `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.

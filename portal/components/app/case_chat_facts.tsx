@@ -48,7 +48,7 @@ const parse = (s: string): boolean | number | string =>
         ? Number(s)
         : s;
 
-type ChatFact = {
+interface ChatFact {
   id: string;
   factKey?: string | null;
   memberId?: string | null;
@@ -57,7 +57,7 @@ type ChatFact = {
   statement: string;
   proposedBy: string;
   decidedBy?: string | null;
-};
+}
 
 export default function CaseChatFacts({
   caseId,

@@ -280,9 +280,9 @@ export class DeskAidService {
     if (!m)
       throw new DomainError('not_found', 'Training module not found', 404);
     return {
-      id: m.id as string,
-      code: m.code as string,
-      title: m.title as string,
+      id: m.id,
+      code: m.code,
+      title: m.title,
     };
   }
   private async build(

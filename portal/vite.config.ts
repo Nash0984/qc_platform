@@ -2,19 +2,26 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Vite settings for the web app: the React plugin, the @ import alias for the portal folder, the build output in ../public, and the /api proxy to the local server.
+ * @file Vite settings for the web app: the React and Tailwind CSS plugins, the @ import alias for the portal folder, the build output in ../public with the oldest browsers Tailwind CSS 4 supports as the build target, and the /api proxy to the local server.
+ * @see https://tailwindcss.com/docs/compatibility (Chrome 111, Safari 16.4, Firefox 128; read 2026-10-31)
  * @module portal/vite.config
  * @remarks
  * Data handled: none.
  * Access: none - build configuration.
  */
 import path from 'path';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {alias: {'@': path.resolve(import.meta.dirname, '.')}},
-  build: {outDir: '../public', emptyOutDir: true},
+  // The oldest browsers Tailwind CSS 4 is built for. Vite's own default allows Firefox 114, which renders rings, shadows and colors wrongly.
+  build: {
+    outDir: '../public',
+    emptyOutDir: true,
+    target: ['chrome111', 'edge111', 'firefox128', 'safari16.4'],
+  },
   server: {proxy: {'/api': 'http://localhost:3000'}},
 });

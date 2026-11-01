@@ -333,7 +333,7 @@ export class EmployerVerificationService {
     return {
       body: wording.replace(
         /\{(employer|person|income|date|consent_date)\}/g,
-        (_, k: string) => fill[k]!,
+        (_, k: string) => fill[k],
       ),
     };
   }

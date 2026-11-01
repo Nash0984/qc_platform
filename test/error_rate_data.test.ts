@@ -15,13 +15,13 @@ import {readFileSync} from 'node:fs';
 import {documentText, loadSourceManifest} from '../server/rules/sources.js';
 import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
 
-type Row = {
+interface Row {
   fiscalYear: string;
   jurisdiction: string;
   overpaymentPct: number;
   underpaymentPct: number;
   paymentErrorRatePct: number;
-};
+}
 const states: {
   rows: Row[];
   source: {storedSource?: string};

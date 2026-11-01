@@ -798,7 +798,7 @@ export class ScimService {
             'SELECT user_id FROM scim_group_members WHERE group_id=$1',
             [groupId],
           )
-        ).map(r => r.user_id as string);
+        ).map(r => r.user_id);
     const affected = [...new Set([...before, ...next.members])];
     for (const uid of affected) {
       const others = (
@@ -807,7 +807,7 @@ export class ScimService {
           'SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.id<>$2 AND g.agency_id=$3',
           [uid, groupId, this.cfg.agencyId],
         )
-      ).map(r => r.display_name as string);
+      ).map(r => r.display_name);
       const groups = next.members.includes(uid) ? [...others, name] : others;
       const staff = (
         await one<{staff_ref: string | null}>(
@@ -912,7 +912,7 @@ export class ScimService {
       throw bad('schemas must be the PatchOp message', 'invalidSyntax');
     if (!Array.isArray(Operations) || !Operations.length)
       throw bad('Operations must be a list', 'invalidSyntax');
-    let name = g.display_name as string;
+    let name = g.display_name;
     let ext: string | null | undefined;
     let members = (
       await q<{user_id: string}>(
@@ -920,7 +920,7 @@ export class ScimService {
         'SELECT user_id FROM scim_group_members WHERE group_id=$1',
         [id],
       )
-    ).map(r => r.user_id as string);
+    ).map(r => r.user_id);
     for (const item of Operations as unknown[]) {
       const op = json(item);
       const kind = String(op.op ?? '').toLowerCase();
@@ -985,7 +985,7 @@ export class ScimService {
         'SELECT user_id FROM scim_group_members WHERE group_id=$1',
         [id],
       )
-    ).map(r => r.user_id as string);
+    ).map(r => r.user_id);
     await this.db.query('DELETE FROM scim_groups WHERE id=$1', [id]);
     for (const uid of members) await this.prov.applyScimGroups(uid);
     await this.audit.append({

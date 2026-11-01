@@ -70,8 +70,8 @@ The roles in `accountManagement.notifyRoles` get them. The default is `security_
 | `bulk_reads`              | Privileged only | An hourly check finds a day of reads at or above the larger of `bulk.minimum` (50) and `bulk.factor` (3) times the person's median day over 30 days. |
 | `repeated_refusals`       | Privileged only | `refusals.count` (10) refusals in `refusals.windowMinutes` (15) minutes.                                                                             |
 | `authenticator_added`     | Privileged only | A new authenticator app or passkey was added.                                                                                                        |
-| `recovery_code_used`      | Privileged only | A recovery code was used.                                                                                                                            |
-| `locked_out`              | Privileged only | The account locked after failed password sign-ins.                                                                                                   |
+| `locked_out`              | Privileged only | The account locked after failed password sign-ins or wrong app codes.                                                                                |
+| `sign_in_reset`           | Every account   | A security manager reset the person's passkeys and app after a lost key (gate HG-13).                                                                |
 
 The work hours default to Monday to Friday, 06:00 to 20:00, in the time zone `America/New_York`. Each jurisdiction sets its own in `accountManagement.workHours`. The time zone must be an IANA name, and the start must be before the end.
 

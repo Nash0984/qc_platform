@@ -88,10 +88,9 @@ tests_secs=1240
 node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-destination)?(=| )[^ ]+//g')
 [ -n "$shard" ] && node_options="$node_options --test-shard=$shard"
 reporters="--test-reporter=tap --test-reporter-destination=stdout"
-# Node's lcov reporter writes repository-relative paths, which Codacy needs; it adds no test results, so it rides beside the TAP reporter (Node docs, "Test runner", lcov reporter). The coverage flags themselves are not allowed in NODE_OPTIONS, so they sit in the test:coverage script.
+# Coverage comes from c8 (the test:coverage script), which reads V8's coverage and the source maps tsx writes, so lines are TypeScript lines. Node's own --experimental-test-coverage marks lines of a function that never ran as covered without --enable-source-maps, and with it writes "undefined" line numbers that diff-cover cannot read (Node 24.22.2 and 26.13.0, measured 2026-10-30). c8 writes coverage/lcov.info with repository-relative paths; the file is moved to the path given.
 test_script="test"
 [ -n "$coverage_file" ] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
-[ -n "$coverage_file" ] && reporters="$reporters --test-reporter=lcov --test-reporter-destination=$coverage_file"
 NODE_OPTIONS="$node_options $reporters" step "tests" "$tests_secs" npm run --silent "$test_script"
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
@@ -100,4 +99,5 @@ grep -q "^# fail 0" "$OUT/tests.log" || {
   echo "FAIL  tests reported failures"
   exit 1
 }
+if [ -n "$coverage_file" ] && [ "$coverage_file" != coverage/lcov.info ]; then mv coverage/lcov.info "$coverage_file"; fi
 echo "verify: all steps passed"

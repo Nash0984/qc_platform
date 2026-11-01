@@ -514,8 +514,7 @@ export class IncomeService {
         verification: last
           ? {
               method: last.method,
-              methodLabel:
-                METHOD_LABEL[last.method as (typeof METHODS)[number]],
+              methodLabel: METHOD_LABEL[last.method],
               verifiedOn: ymd(last.verified_on),
               standardCode: last.requirement_code,
               standard: last.standard ?? null,

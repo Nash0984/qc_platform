@@ -49,7 +49,7 @@ const OK: Finding = {
   occurrence: 2,
 };
 const fp = (o: Partial<Finding>, V: Variance | null = null) =>
-  findingProblems([{...OK, ...o} as Finding], V, ANY_NAT);
+  findingProblems([{...OK, ...o}], V, ANY_NAT);
 const V = (over: boolean, item8: 1 | 2 | 3 | 4): Variance =>
   ({over, item8, amt: 100, code: item8, diff: 0}) as unknown as Variance;
 

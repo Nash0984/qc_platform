@@ -6,8 +6,7 @@
 # @remarks
 # Data handled: USDA public-use QC records, which USDA publishes with identifiers removed; no State case data.
 # Access: run by a developer with npm run ml:build-public; reads the downloaded files and writes to the output folder given.
-"""
-Step 1 (data inspection) for the QC prediction work.
+"""Step 1 (data inspection) for the QC prediction work.
 
 Builds one table from the USDA SNAP Quality Control Database public-use files (FY2020 period 1, FY2021,
 FY2022, FY2023), downloaded from Ag Data Commons, and profiles it with the ml-pipeline guard.

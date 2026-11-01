@@ -277,7 +277,7 @@ async function world() {
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -521,9 +521,7 @@ test('the extra check list reads the case record: facts the IEE supplied are use
 // ---- static proofs ----
 import {readdirSync} from 'node:fs';
 test('PROOF: nothing under server/iee names the sample tables or sampling code, and only the extract store and the mapping registry touch the database', async () => {
-  const files = (readdirSync('server/iee') as string[]).map(
-    f => `server/iee/${f}`,
-  );
+  const files = readdirSync('server/iee').map(f => `server/iee/${f}`);
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(f, 'utf8')
@@ -553,7 +551,7 @@ test('PROOF: nothing under server/iee names the sample tables or sampling code, 
   const fks = await foreignKeysFrom(['iee_']);
   assert.ok(fks.length > 0, 'the check must find the extract tables');
   assert.deepEqual(
-    fks.filter(x => /-> sample_/.test(x)),
+    fks.filter(x => x.includes('-> sample_')),
     [],
     'extract tables must not point at the sample tables',
   );
