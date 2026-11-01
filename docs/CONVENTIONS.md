@@ -126,7 +126,7 @@ A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X
 
 1. Send every outbound HTTP call through `guardFetch(cfg.outboundHosts)` in `server/outbound.ts`. A client that is not fetch (the SMTP mail server) calls `checkOutbound(url, cfg.outboundHosts)` first.
 2. Give a library that takes its own fetch the same wrapper: openid-client `customFetch`, jose `customFetch`.
-3. Check a host that the deployment file names (an identity provider issuer, a hosted AI provider) at start-up in `validateInvariants`. Check a host that comes from the environment (`SMTP_URL`, `SMS_GATEWAY_URL`, `SIEM_URL`) when its client starts.
+3. Check a host that the deployment file names (an identity provider issuer, a hosted AI provider, the ClamAV server in `documents.virusScan`) at start-up in `validateInvariants`. Check a host that comes from the environment (`SMTP_URL`, `SMS_GATEWAY_URL`, `SIEM_URL`) when its client starts.
 
 ## Dependencies
 

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case document service: stores uploaded files as hashed, versioned content with type checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
+ * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
  * @module domain/documents/service
  * @see settings/sources (stored source texts that approval quotes must match)
  * @remarks
- * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
+ * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a virus scan by the jurisdiction's ClamAV server before anything is saved (a virus or a silent scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
  * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:hold` and `doc:dispose:approve` (a second person) for lifecycle.
  */
 import {createHash, randomUUID} from 'node:crypto';
@@ -26,6 +26,7 @@ import {
 } from './reference.js';
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
 import {IMAGE_FORMATS, pictureHeader, tooManyPixels} from './screen_file.js';
+import {scanForViruses} from './virus_scan.js';
 
 const ymd = (v: unknown): string | null =>
   v === null || v === undefined
@@ -143,6 +144,39 @@ export class DocumentService {
   }
   private maxBytes() {
     return this.cfg.documents.maxUploadBytes;
+  }
+
+  /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. With no scanner set (test and training copies only; production refuses to start), the file is not scanned. */
+  private async virusCheck(p: Principal, caseId: string, bytes: Buffer) {
+    const setting = this.cfg.documents.virusScan;
+    if (!setting) return;
+    const r = await scanForViruses(bytes, setting, this.cfg.outboundHosts);
+    if (r.outcome === 'clean') return;
+    if (r.outcome === 'virus_found') {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'document.virus_found',
+        resourceType: 'case',
+        resourceId: caseId,
+        outcome: 'failure',
+        detail: {
+          signatures: r.signatures,
+          sizeBytes: bytes.length,
+          contentHash: sha(bytes),
+        },
+      });
+      throw new DomainError(
+        'virus_found',
+        'The virus scanner found a virus in this file, so it was not saved. Do not open the file again. Ask the person who sent it for a new copy.',
+        422,
+      );
+    }
+    throw new DomainError(
+      'scan_unavailable',
+      'The virus scanner did not answer, so the file was not saved. Try again in a few minutes. If it keeps happening, tell your system administrator.',
+      503,
+    );
   }
 
   private async deny(
@@ -355,6 +389,7 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
+    await this.virusCheck(p, caseId, bytes);
     const hash = sha(bytes);
     const retention = this.cfg.documents?.keepDays;
     const out = await this.db.transaction(async tx => {
