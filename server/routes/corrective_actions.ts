@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for corrective action plans: list, create, move to another status, and read a plan's history.
+ * @file HTTP routes for corrective action plans: list, create, move to another status, read a plan's history, and run the 7 CFR 275.16(b) trigger check on the year's FNA figures.
  * @module routes/corrective_actions
  * @remarks
  * Data handled: plan titles, offices, elements, owners and notes; no client data. Protection: none.
@@ -50,6 +50,9 @@ export function registerCorrectiveActionRoutes(
       b.owner,
     );
   });
+  app.post('/api/corrective-actions/trigger-check', async req =>
+    d.svc.checkTriggers(await d.principalOf(req), req.body),
+  );
   app.get('/api/corrective-actions/:id/history', async req =>
     d.svc.history(await d.principalOf(req), id(req)),
   );

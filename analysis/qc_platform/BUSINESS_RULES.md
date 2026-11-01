@@ -777,7 +777,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### CAP-07 State corrective action required for deficiencies resulting from a payment error rate at or above this percent
 
-- Priority P0. Confidence Low.
+- Priority P0. Confidence High (raised 2026-11-01: `test/corrective_actions.verify.test.ts` checks it on the rule engine and on Z3).
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.payment_error_trigger_pct`. Source text: "Result from a payment error rate of 6 percent or greater"
 - Citation: 7 CFR 275.16(b)(1).
 - Source: record `qc.cap.payment_error_trigger_pct` (`settings/rules/snap-qc-procedure.json:2569`).
@@ -785,7 +785,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### CAP-08 State corrective action required for deficiencies resulting from a negative case error rate at or above this percent
 
-- Priority P0. Confidence Low.
+- Priority P0. Confidence High (raised 2026-11-01: `test/corrective_actions.verify.test.ts` checks it on the rule engine and on Z3).
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.negative_error_trigger_pct`. Source text: "including error rates of 1 percent or more in negative cases"
 - Citation: 7 CFR 275.16(b)(2).
 - Source: record `qc.cap.negative_error_trigger_pct` (`settings/rules/snap-qc-procedure.json:2604`).
@@ -793,7 +793,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### CAP-09 State corrective action required when this percent or more of the QC sample is coded not complete (applied separately to active and negative samples)
 
-- Priority P0. Confidence Low.
+- Priority P0. Confidence High (raised 2026-11-01: `test/corrective_actions.verify.test.ts` checks it on the rule engine and on Z3).
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.not_complete_trigger_pct`. Source text: "Result from 5 percent or more of the State agency's QC sample being coded"
 - Citation: 7 CFR 275.16(b)(4).
 - Source: record `qc.cap.not_complete_trigger_pct` (`settings/rules/snap-qc-procedure.json:2639`).
@@ -801,7 +801,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### CAP-10 Deficiency needs State-level corrective action: payment error rate 6% or more, negative error rate 1% or more, or not-complete share 5% or more in either sample
 
-- Priority P0. Confidence Low.
+- Priority P0. Confidence High (raised 2026-11-01: `test/corrective_actions.verify.test.ts` checks it on the rule engine and on Z3).
 - Given the facts the source names, when a review reaches this check, then the test in `qc.cap.state_level_action_required` decides it. Source text: "Deficiencies requiring action by the State agency or the combined efforts of the State agency and the project area(s)/management unit(s)"
 - Citation: 7 CFR 275.16(b).
 - Source: record `qc.cap.state_level_action_required` (`settings/rules/snap-qc-procedure.json:2674`).

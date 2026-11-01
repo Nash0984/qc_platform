@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # qc_platform modernization brief
 
-Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01; Phases 2 to 6 wait for a brief regenerated after the pilot. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
+Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01 and done; Phases 2 to 7 approved by Graham O'Neill on 2026-11-01, as written in this brief. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
 
 Built from these inputs (git commit dates):
 
@@ -91,6 +91,9 @@ flowchart LR
   P4 --> R
   P5 --> R
   P6 --> R
+  P2 --> P7[Phase 7: path to a first agency]
+  P4 --> P7
+  P7 --> R
 ```
 
 ### Phase 0: merge and baseline (no command; owner merges)
@@ -105,25 +108,41 @@ flowchart LR
 - Scope: one representative unit, the 7 CFR 275.16(b) corrective action triggers (payment, negative and not-complete records `qc.cap.*_trigger_pct`), run through the rule engine and Z3. It touches rule records, the engine, a JAWN source (`jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts`, whose rolling 6-month trigger is rejected as a legal trigger) and the corrective action screens.
 - Entry: Phase 0 exit met; `jawnarch` cloned in full at `b75fbe6cf` (read only); the harvest recipe written as a playbook in `analysis/qc_platform/`.
 - Exit: CAP-07 to CAP-10 at High confidence (a test proves each); Z3 and the evaluator agree on every trigger case (no `EngineMismatch`); the commit names the JAWN source file and commit; this brief regenerated with the pilot's findings.
-- Scale: S. Risk: medium. Risks: the trigger records are unsigned tier 2 (mitigation: SME confirms each against the stored eCFR text first); the recipe misses a step that later phases need (mitigation: that is the pilot's purpose; the playbook is revised before fan-out).
+- Scale: S. Risk: medium. Risks: the recipe misses a step that later phases need (mitigation: that is the pilot's purpose; the playbook is revised before fan-out); the trigger rates differ from FNA's official rates (mitigation: staff enter the FNA-published rates).
+- Entry check, 2026-11-01: Phase 0 met (`main` at `680fcc9` holds #77, #78, #74, #79). `jawnarch` cloned in full at `b75fbe6cf` (15 branches, 4,837 files, push disabled). The 3 threshold records are tier 0, signed off by Graham O'Neill on 2026-10-12, and each quoted snippet is in the stored `settings/sources/ecfr-7cfr-275.xml`: `qc.cap.payment_error_trigger_pct` 6 (275.16(b)(1)), `qc.cap.negative_error_trigger_pct` 1 (275.16(b)(2)), `qc.cap.not_complete_trigger_pct` 5 (275.16(b)(4)). The playbook is still to write.
+- Found at entry: `correctiveActionTriggers()` (`server/domain/corrective_actions.ts:165`) is tested in `test/corrective_actions.verify.test.ts` (13 tests) but has no caller, no route and no screen, and it runs on the evaluator only.
+- Approved plan, Graham O'Neill, 2026-11-01:
+  1. `QcRules.correctiveActionTest` answers on Z3 as well as the evaluator; a difference throws `EngineMismatch`.
+  2. A trigger check that staff run: they enter the FNA-published payment and negative error rates with the FNA notice date; the platform counts the not-complete shares from its own sample records.
+  3. Adapted from JAWN `checkThresholdAndAutoFlag` (`jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts:205-273` at `b75fbe6cf`): when an item is met and no open plan exists for the fiscal year, a draft plan is made for a person to complete and approve. Not carried: the rolling 6-month count of open error reports, the fixed 0.06 and the invented FNS XML export.
+  4. Route `POST /api/corrective-actions/trigger-check` (permission `ca:write`), audit action `ca.trigger_check`.
+  5. The harvest recipe in `analysis/qc_platform/HARVEST_PLAYBOOK.md`.
+
+- Result, 2026-11-01 (`8695df2`, PR #80): exit criteria met. CAP-07 to CAP-10 are High; Z3 and the evaluator agree at, below and above every threshold; the commit names the JAWN source and commit. The playbook is `HARVEST_PLAYBOOK.md`.
+- What the pilot taught, for Phases 2 to 5:
+  - The SMT compiler needed a fix before Z3 could read percents (`server/rules/smt.ts`). Expect more such gaps in the money and rate rules of Phase 2; `eq` and `ne` still refuse an Int beside a Real.
+  - Built and tested code can still be unreachable. Check for a caller, a route and a screen before counting a rule as done.
+  - QC cases store no completed or not-complete disposition, so 7 CFR 275.16(b)(4) and the FNS-380 reporting rules need one. This is Phase 2 work.
+  - Official FNA figures are typed in with their notice date. A Phase 2 unit should compare them with `OfficialRates`.
+  - The JAWN code read so far is a pattern, not a source of values. Each piece needed its numbers moved into rule records.
 
 ### Phase 2: SNAP QC complete (`/modernize-transform`)
 
-- Scope: the 79 Low and 2 Medium P0 rules in `BUSINESS_RULES.md`: sampling plan rules (SAM-12 to 16), variance exclusions and negative cases with the FNS-245 schedule (REV-05 to 29), reporting (REP-07, 10, 11, 16, 17), liability and cost share under 7 CFR 275.23 (LIA-06 to 50), federal re-review (ARB-10 to 14). Also the verified SNAP-QCS layout and a test upload, the duplicate tier 0 and tier 2 records reduced to one, and `qc.liability.amount_cents` rounding.
+- Scope: the `[P2]` items in `.handoff/backlog.md`, and the 75 Low and 2 Medium P0 rules in `BUSINESS_RULES.md`: sampling plan rules (SAM-12 to 16), variance exclusions and negative cases with the FNS-245 schedule (REV-05 to 29), reporting (REP-07, 10, 11, 16, 17), liability and cost share under 7 CFR 275.23 (LIA-06 to 50), federal re-review (ARB-10 to 14). Also the verified SNAP-QCS layout and a test upload, the duplicate tier 0 and tier 2 records reduced to one, and `qc.liability.amount_cents` rounding.
 - Entry: Phase 1 exit met; harvest playbook approved; SME confirmation recorded for each Low rule before its unit starts.
 - Exit: every SNAP P0 rule at High confidence; a test FNA upload passes; `git grep -w FNS` returns only citations and history.
 - Scale: L. Risk: high. Risks: money rules wrong in front of FNA (mitigation: Z3 proofs plus characterization tests from published FNA examples); the SNAP-QCS layout has no public spec (mitigation: the test upload is the oracle; Graham obtains the procedure).
 
 ### Phase 3: Extra check list on harvested models (`/modernize-transform`)
 
-- Scope: the 7 legal controls decided 2026-10-31; the `jawn-quality-control` models for prediction, drift and fairness (`computeSmtDemographicProxyParity`, CCN 90, needs equivalence tests); Second look, pre-approval and labelled cases moved onto Z3; `ml_pipeline` wired with a caller.
+- Scope: the `[P3]` items in `.handoff/backlog.md`, and the 7 legal controls decided 2026-10-31; the `jawn-quality-control` models for prediction, drift and fairness (`computeSmtDemographicProxyParity`, CCN 90, needs equivalence tests); Second look, pre-approval and labelled cases moved onto Z3; `ml_pipeline` wired with a caller.
 - Entry: Phase 2 exit for the SNAP rules the list reads; the back-test (FY2022 train, FY2023 test) reproduced on the harvested code.
 - Exit: GRD-01 to 06 still High; the monthly equity report runs; the per-flag log exists; the FNS advanced-automation approval packet (memo of 2025-02-24) is drafted per agency.
 - Scale: M. Risk: high. Risks: disparate-impact exposure under 7 CFR 15b.4(b)(4) and 45 CFR 90.12(b) (mitigation: age, disability and protected traits never inputs; false-flag gap tests); a model that drifts after harvest (mitigation: drift watch and the 19.1% earned-income false-flag gap tracked monthly).
 
 ### Phase 4: production controls (`/modernize-transform`, security units)
 
-- Scope: S1 SAML assurance, S5 SIEM audit events, S6 agency SSO first with passkeys as fallback, S8 envelope encryption with agency KMS, S10 Semgrep or CodeQL plus a CycloneDX SBOM; encrypted database connections; a deployment description for the agency's FedRAMP host.
+- Scope: the `[P4]` items in `.handoff/backlog.md`, and S1 SAML assurance, S5 SIEM audit events, S6 agency SSO first with passkeys as fallback, S8 envelope encryption with agency KMS, S10 Semgrep or CodeQL plus a CycloneDX SBOM; encrypted database connections; a deployment description for the agency's FedRAMP host.
 - Entry: Phase 0 exit; a name approved for each new setting and file (S5, S6, S8, S10); the Semgrep rules license answered.
 - Exit: each control has a test through its real interface; `docs/NIST_800_53_MAP.md` updated; the production start-up checks refuse a deployment missing any control.
 - Scale: M. Risk: medium. Risks: an agency SSO that lacks phishing-resistant claims (mitigation: the S1 SAML and OIDC acr rules); key handling mistakes (mitigation: follow the IRS Direct File envelope pattern and Pub 1075).
@@ -137,10 +156,38 @@ flowchart LR
 
 ### Phase 6: staff screens and design system (`/modernize-transform`, UI units)
 
-- Scope: the 25 QC screens from `jawn-benefits-portal`, copied once with no runtime tie; the design tokens; USWDS layer (D3); screenshot checks (D11).
+- Scope: the `[P6]` items in `.handoff/backlog.md`, and the 25 QC screens from `jawn-benefits-portal`, copied once with no runtime tie; the design tokens; USWDS layer (D3); screenshot checks (D11).
 - Entry: Phase 0 exit; a design system choice from the token sources; the browser floor per agency (D13) answered.
 - Exit: each screen passes axe-core with 0 WCAG 2.1 AA violations and a signed-in walk; Copy standard grade 8 or lower.
 - Scale: M. Risk: medium. Risks: portal code ties back to JAWN services (mitigation: rule 15, no runtime tie, checked by the typecheck); screen text drifts from the Copy standard (mitigation: review each screen against `docs/COPY_STANDARD.md`).
+
+### Phase 7: path to a first agency (owner work with engineering support)
+
+- Scope: what a State needs before it can run qc_platform on real cases. The `[P7]` items in `.handoff/backlog.md`, plus:
+  - One pilot State and its sponsor, picked by Graham. Each of the 41 States plus DC above 6% in FY2025 faces the cost share from FY2028 (7 USC 2013(a)(2)(B)).
+  - The State's security approval: an Authority to Operate on the State's FedRAMP host, and GovRAMP (formerly StateRAMP) where the State uses it. Phase 4 supplies the controls and `docs/NIST_800_53_MAP.md`; the State signs the approval.
+  - Federal funding: an Advance Planning Document when the State's project reaches $6 million or more (7 CFR 277.18).
+  - Graham's 3 field tests: 2 States' re-review points, the False Claims Act lawyer, and one State's vendor rules.
+  - The FNS advanced-automation approval packet for the Extra check list (memo of 2025-02-24), drafted in Phase 3 and filed by the State.
+- Entry: Phase 2 exit (SNAP P0 rules proved, a test FNA upload passes) and Phase 4 exit (production controls tested).
+- Exit: one State has signed to pilot; its security approval and funding path are written down with dates; the field test answers are in this brief.
+- Scale: L. Risk: high. Risks: a long State approval cycle (mitigation: start the State talks during Phases 2 and 4); procurement rules that need a vendor of record (mitigation: Applied Policy Systems LLC holds the contract; the APD shows the cost).
+
+## Project management: one source of truth
+
+The repository holds the plan and every work item. Everything else reads from it.
+
+| Kind of thing                                                             | Source of truth                                           | Read-only copies                              |
+| ------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------- |
+| Phases, their scope, entry and exit gates, approvals                      | This brief, `analysis/qc_platform/MODERNIZATION_BRIEF.md` | Notion page, synced once per phase change     |
+| Every open work item (defect, gap, follow-up), each tagged with its phase | `.handoff/backlog.md`                                     | Notion harvest board, synced from the backlog |
+| Requirement rows                                                          | `settings/spec/row-ids.json`                              | Claude Docs spec                              |
+| What was built, checked and merged                                        | Git commits and pull requests on GitHub                   | none                                          |
+| Rules for how code is written                                             | `docs/CONVENTIONS.md`                                     | none                                          |
+
+- A work item starts as one backlog line with its phase tag, file and line. It leaves the backlog in the commit that does it.
+- A change to a phase's scope or gate is an edit to this brief, committed and approved. A note in chat or in Notion changes nothing.
+- Notion and Claude Docs are views for people. When they disagree with the repository, the repository wins and the view is resynced.
 
 ## 4. Business walkthroughs
 
@@ -153,17 +200,18 @@ flowchart LR
 
 ## 5. Behavior contract
 
-`BUSINESS_RULES.md` holds 122 P0 rules. 41 are at High confidence and form the regression suite that every phase must keep green:
+`BUSINESS_RULES.md` holds 122 P0 rules. 45 are at High confidence and form the regression suite that every phase must keep green:
 
 - Sampling: SAM-01 to SAM-08.
 - Case review: REV-01 to REV-04.
 - Error findings: ERR-01 to ERR-05, ERR-08 to ERR-10.
 - Reporting: REP-01 to REP-06.
+- Corrective action: CAP-07 to CAP-10 (Phase 1).
 - Liability and cost share: LIA-01 to LIA-04.
 - Arbitration: ARB-01 to ARB-05.
 - Error prediction guardrails: GRD-01 to GRD-06.
 
-81 P0 rules are below High confidence (2 Medium, 79 Low). Each one blocks the phase that implements it until an SME confirms its record against the stored source: SAM-12, 13, 14, 16; REV-05 to 07, 10, 12 to 23, 26 to 29; ERR-07; REP-07, 10, 11, 16, 17; CAP-07 to 10; LIA-06 to 22, 24 to 44, 47 to 50; ARB-10 to 14.
+77 P0 rules are below High confidence (2 Medium, 75 Low); Phase 1 raised CAP-07 to CAP-10 to High. Each one blocks the phase that implements it until an SME confirms its record against the stored source: SAM-12, 13, 14, 16; REV-05 to 07, 10, 12 to 23, 26 to 29; ERR-07; REP-07, 10, 11, 16, 17; LIA-06 to 22, 24 to 44, 47 to 50; ARB-10 to 14.
 
 ## 6. Validation strategy
 
