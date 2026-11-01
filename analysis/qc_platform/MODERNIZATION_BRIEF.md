@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # qc_platform modernization brief
 
-Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01; Phases 2 to 6 wait for a brief regenerated after the pilot. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
+Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01 and done; Phases 2 to 6 wait for approval of this updated brief. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
 
 Built from these inputs (git commit dates):
 
@@ -114,6 +114,14 @@ flowchart LR
   3. Adapted from JAWN `checkThresholdAndAutoFlag` (`jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts:205-273` at `b75fbe6cf`): when an item is met and no open plan exists for the fiscal year, a draft plan is made for a person to complete and approve. Not carried: the rolling 6-month count of open error reports, the fixed 0.06 and the invented FNS XML export.
   4. Route `POST /api/corrective-actions/trigger-check` (permission `ca:write`), audit action `ca.trigger_check`.
   5. The harvest recipe in `analysis/qc_platform/HARVEST_PLAYBOOK.md`.
+
+- Result, 2026-11-01 (`8695df2`, PR #80): exit criteria met. CAP-07 to CAP-10 are High; Z3 and the evaluator agree at, below and above every threshold; the commit names the JAWN source and commit. The playbook is `HARVEST_PLAYBOOK.md`.
+- What the pilot taught, for Phases 2 to 5:
+  - The SMT compiler needed a fix before Z3 could read percents (`server/rules/smt.ts`). Expect more such gaps in the money and rate rules of Phase 2; `eq` and `ne` still refuse an Int beside a Real.
+  - Built and tested code can still be unreachable. Check for a caller, a route and a screen before counting a rule as done.
+  - QC cases store no completed or not-complete disposition, so 7 CFR 275.16(b)(4) and the FNS-380 reporting rules need one. This is Phase 2 work.
+  - Official FNA figures are typed in with their notice date. A Phase 2 unit should compare them with `OfficialRates`.
+  - The JAWN code read so far is a pattern, not a source of values. Each piece needed its numbers moved into rule records.
 
 ### Phase 2: SNAP QC complete (`/modernize-transform`)
 
