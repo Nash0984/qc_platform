@@ -8,14 +8,19 @@
  * Data handled: none - shows page numbers only.
  * Access: none - presentation only.
  */
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {cn} from '@/lib/utils';
 
 /** Splits a list into pages of `size`. Goes back to page 1 whenever `reset` changes (for example when a filter changes). */
 export function usePages<T>(rows: T[], size: number, reset: unknown) {
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(rows.length / size));
-  useEffect(() => setPage(1), [reset]);
+  // Back to page 1 when `reset` changes, set during render (react.dev, "You Might Not Need an Effect", adjusting state when a prop changes).
+  const [lastReset, setLastReset] = useState(reset);
+  if (lastReset !== reset) {
+    setLastReset(reset);
+    setPage(1);
+  }
   const p = Math.min(page, pages);
   return {
     page: p,
