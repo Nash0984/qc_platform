@@ -36,7 +36,8 @@ const Table = React.forwardRef<
   return (
     <div
       tabIndex={0}
-      {...(label ? {role: 'region', 'aria-label': label} : {})}
+      role="region"
+      aria-label={label}
       className="relative w-full overflow-auto"
     >
       <table

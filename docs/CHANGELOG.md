@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-01 The web app is linted for React hooks and accessibility
+
+- `code_style_guide.js` runs `eslint-plugin-react-hooks` 7.1.1 and `eslint-plugin-jsx-a11y-x` 0.2.0 (recommended rules) on `portal/**/*.tsx`. `eslint-plugin-jsx-a11y` 6.10.2 declares ESLint 9 at most, so the es-tooling fork is used until a release supports ESLint 10.
+- The 27 hits they found are fixed in the code, so `eslint-suppressions.json` did not grow. Scroll boxes now carry `role="region"`; `usePages`, the menu and `useApi` set state during render when their input changes (react.dev, "You Might Not Need an Effect"); app start-up and `useApi` set state only when a request settles; the sign-in page reads its session with `useEffectEvent`; the Timeliness page builds its groups with a plain function; the sign-in notice and Reports read the clock outside render; 2 `autoFocus` props are removed.
+- `osv-scanner.toml` allows axe-core (MPL-2.0) and caniuse-lite (CC-BY-4.0) by name, as lint-only packages that are not shipped.
+
 ## 2026-11-01 Every upload is scanned for viruses before it is saved
 
 - New setting `documents.virusScan` (`url`, `timeoutMs`, default 30,000 ms) in `server/config.ts` names the jurisdiction's ClamAV server. `server/domain/documents/virus_scan.ts` sends each upload there with the clamd INSTREAM command (clamd(8)) after the file-type check and before anything is saved. It uses Node's `net` and `tls`, sends the host name (SNI) over TLS, and ends the scan at `timeoutMs`. clamscan 2.4.0, the most used npm client, was tried and dropped: its timeout does not end a scan that has started, so a scanner that never answers holds the upload, sends no SNI, and runs a local clamdscan binary on each call.
