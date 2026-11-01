@@ -27,7 +27,7 @@ npx prettier --check . >/dev/null || {
   echo "prettier: files are not formatted; run npm run format"
   exit 1
 }
-npx eslint --config code_style_guide.js --quiet . || {
+npx eslint --quiet . || {
   echo "eslint: code style errors; run npm run format, then fix what is left"
   exit 1
 }
