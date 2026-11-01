@@ -493,7 +493,7 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerCorrectiveActionRoutes(app, {
-    svc: new CorrectiveActionService(d.db, d.cfg, audit),
+    svc: new CorrectiveActionService(d.db, d.cfg, audit, qc),
     principalOf,
   });
   await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
