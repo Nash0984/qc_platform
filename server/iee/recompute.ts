@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Recomputes every case in a loaded extract with the platform's own engine and State rules, compares it with the agency's certified allotment, and keeps each run as append-only rows; a run can be resumed, and a rerun adds a new run rather than replacing an old one.
+ * @file Recomputes every case in a loaded extract with the platform's own engine and State rules (the Z3 solver decides each allotment, and the evaluator's steps must agree), compares it with the agency's certified allotment, and keeps each run as append-only rows; a run can be resumed, and a rerun adds a new run rather than replacing an old one.
  * @module iee/recompute
  * @see docs/IEE_ADAPTERS_DESIGN.md; server/db/schema.sql
  * @remarks
@@ -16,7 +16,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from '../domain/errors.js';
-import {calc, type Inputs} from '../domain/calc.js';
+import {calc, decide, type Inputs} from '../domain/calc.js';
 import {RuleError} from '../rules/types.js';
 import {loadRuleSet} from '../rules/store.js';
 import {QcRules} from '../domain/qc_rules.js';
@@ -219,7 +219,11 @@ export class IeeRecompute {
       [runId, this.cfg.agencyId],
     );
     if (!run) throw new DomainError('not_found', 'No such run', 404);
-    const rules = await QcRules.fromDb(this.db, run.state_code);
+    const rules = await QcRules.fromDb(
+      this.db,
+      run.state_code,
+      this.cfg.solverTimeoutMs,
+    );
     const ctx = rules.context(run.sample_month);
     for (;;) {
       const todo = await q<{case_key: string; canonical: string}>(
@@ -240,7 +244,10 @@ export class IeeRecompute {
               caseSchema.parse(JSON.parse(t.canonical)),
               ctx,
             );
-            const r = compareAllotment(c, i => calc(i, ctx).allot);
+            // Z3 decides the correct allotment; the evaluator's steps must agree (domain/calc decide).
+            const {result: r} = await decide(ctx, z =>
+              compareAllotment(c, i => calc(i, z).allot),
+            );
             status = r.status;
             if (r.status === 'unavailable') detail = r.needs.join(',');
             else {

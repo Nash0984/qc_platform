@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns the rules a result depends on, plus the facts of one case, into an SMT-LIB 2 script that an outside solver can check. The script re-derives the result from the rules and states that the claimed value is wrong; the answer `unsat` proves the claim. It carries a hash of the exact rules used.
+ * @file Turns the rules a result depends on, plus the facts of one case, into SMT-LIB 2 text. `compile` lists every missing fact and can name each rule and fact for an unsat core; rules/solve uses it to have Z3 decide the case. `proveResult` writes a script an outside solver can check: it re-derives the result and states that the claimed value is wrong, so the answer `unsat` proves the claim. Both carry a hash of the exact rules used.
  * @module rules/smt
  * @see X-10.3
  * @remarks
@@ -23,10 +23,17 @@ export class SmtUnsupported extends Error {
     this.name = 'SmtUnsupported';
   }
 }
-type Sort = 'Int' | 'Bool' | 'Real';
+export type Sort = 'Int' | 'Bool' | 'Real';
 interface Term {
   s: Sort;
   t: string;
+  /** Stands in for a missing fact so the rest of the rules can still be read and every missing fact listed. Such a script is never solved. */
+  hole?: true;
+}
+interface Def {
+  name: string;
+  s: Sort;
+  hole?: true;
 }
 export interface Proof {
   smt: string;
@@ -49,6 +56,28 @@ const ident = (prefix: string, s: string, taken: Set<string>): string => {
   return n;
 };
 
+export interface CompileOptions {
+  /** Write each rule and fact as a named assertion, so the solver can name the ones behind an `unsat` answer. */
+  named?: boolean;
+}
+/** The rules a set of targets depends on and one case's facts, as SMT-LIB 2 text with no question asked yet. */
+export interface Compiled {
+  /** Comment lines and `set-logic`. */
+  head: string[];
+  /** Declarations, definitions and fact assertions. */
+  body: string[];
+  /** The SMT-LIB name and type of each target. */
+  targets: Record<string, {name: string; s: Sort}>;
+  /** Text values, numbered: each text value is the whole number it stands for. */
+  codes: Map<string, number>;
+  ruleSetHash: string;
+  rulesUsed: string[];
+  /** Facts the rules read that the case did not supply. Nothing is solved while any is missing. */
+  missing: string[];
+  /** With `named`: each assertion name, mapped to `rule:<id>` or `fact:<key>`. */
+  named: Record<string, string>;
+}
+
 /** Builds the script. The claimed values come from the rule engine; the solver independently re-derives them from the rules and facts. */
 export function proveResult(
   rules: RuleSet,
@@ -67,26 +96,71 @@ export function proveResult(
       );
     claimed[t] = v;
   }
+  const c = compile(rules, facts, scope, targets);
+  if (c.missing.length)
+    throw new SmtUnsupported(
+      targets[0],
+      `input "${c.missing[0]}" has no value`,
+    );
+  const goals = targets.map(t => {
+    const d = c.targets[t];
+    const v = claimed[t];
+    return `(= ${d.name} ${typeof v === 'boolean' ? String(v) : lit(v).t})`;
+  });
+  const smt = [
+    ...c.head,
+    `; Expected answer: unsat (the claimed result cannot be wrong).`,
+    ...c.body,
+    `(assert (not (and ${goals.join(' ')})))`,
+    '(check-sat)',
+    '',
+  ].join('\n');
+  return {smt, ruleSetHash: c.ruleSetHash, claimed, rulesUsed: c.rulesUsed};
+}
 
+/** Writes the rules `targets` depend on, and the facts they read, as SMT-LIB 2. Every fact becomes a constant with its value: the script has no free inputs. */
+export function compile(
+  rules: RuleSet,
+  facts: Facts,
+  scope: Scope,
+  targets: string[],
+  opt: CompileOptions = {},
+): Compiled {
   const names = new Set<string>();
   const lines: string[] = [];
   const used = new Map<string, RuleRecord>();
-  const defs = new Map<string, {name: string; s: Sort}>();
+  const defs = new Map<string, Def>();
   const tables = new Map<string, Record<string, number>>();
   const factDecl = new Map<string, Term>();
   const strings = new Map<string, number>();
   const active = new Set<string>();
+  const missing = new Set<string>();
+  const named: Record<string, string> = {};
+  /** Declares a constant equal to `val`; in named mode the equation is a named assertion the solver can report. */
+  const define = (nm: string, s: Sort, val: string, what: string) => {
+    if (opt.named) {
+      named[`a_${nm}`] = what;
+      lines.push(
+        `(declare-const ${nm} ${s})`,
+        `(assert (! (= ${nm} ${val}) :named a_${nm}))`,
+      );
+    } else if (what.startsWith('fact:'))
+      lines.push(`(declare-const ${nm} ${s})`, `(assert (= ${nm} ${val}))`);
+    else lines.push(`(define-fun ${nm} () ${s} ${val})`);
+  };
   const strCode = (v: string): Term => {
     if (!strings.has(v)) strings.set(v, strings.size + 1);
     return {s: 'Int', t: String(strings.get(v))};
   };
 
-  const factTerm = (k: string, owner: string): Term => {
+  const factTerm = (k: string): Term => {
     const have = factDecl.get(k);
     if (have) return have;
-    const v = facts[k];
-    if (v === undefined || v === null)
-      throw new SmtUnsupported(owner, `input "${k}" has no value`);
+    const v = Object.hasOwn(facts, k) ? facts[k] : undefined;
+    if (v === undefined || v === null) {
+      missing.add(k);
+      return {s: 'Int', t: '0', hole: true};
+    }
     const nm = ident('f_', k, names);
     const val: Term =
       typeof v === 'boolean'
@@ -94,7 +168,7 @@ export function proveResult(
         : typeof v === 'string'
           ? strCode(v)
           : lit(v);
-    lines.push(`(declare-const ${nm} ${val.s})`, `(assert (= ${nm} ${val.t}))`);
+    define(nm, val.s, val.t, `fact:${k}`);
     const t = {s: val.s, t: nm};
     factDecl.set(k, t);
     return t;
@@ -114,6 +188,7 @@ export function proveResult(
     return out;
   };
   const need = (x: Term, s: Sort, owner: string, what: string): string => {
+    if (x.hole) return s === 'Bool' ? 'false' : s === 'Real' ? '0.0' : '0';
     if (x.s !== s)
       throw new SmtUnsupported(owner, `${what} must be ${s}, found ${x.s}`);
     return x.t;
@@ -124,12 +199,12 @@ export function proveResult(
     if (typeof e === 'number') return lit(e);
     if (typeof e === 'boolean') return {s: 'Bool', t: String(e)};
     if (typeof e === 'string') return strCode(e);
-    if ('fact' in e) return factTerm(e.fact, o);
+    if ('fact' in e) return factTerm(e.fact);
     if ('ref' in e) {
       const d = ensure(e.ref);
       if (!d)
         throw new SmtUnsupported(o, `"${e.ref}" is a table used as a value`);
-      return {s: d.s, t: d.name};
+      return {s: d.s, t: d.name, ...(d.hole ? {hole: true as const} : {})};
     }
     if ('field' in e) {
       if (typeof e.field === 'object' && 'ref' in e.field) {
@@ -182,7 +257,9 @@ export function proveResult(
         };
       case 'eq':
       case 'ne': {
-        const [a, b] = [comp(e.args[0], o), comp(e.args[1], o)];
+        let [a, b] = [comp(e.args[0], o), comp(e.args[1], o)];
+        if (a.hole) a = {s: b.s, t: need(a, b.s, o, e.op)};
+        if (b.hole) b = {s: a.s, t: need(b, a.s, o, e.op)};
         if (a.s !== b.s)
           throw new SmtUnsupported(
             o,
@@ -203,8 +280,10 @@ export function proveResult(
         };
       case 'if': {
         const c = need(comp(e.args[0], o), 'Bool', o, 'if');
-        const a = comp(e.args[1], o),
+        let a = comp(e.args[1], o),
           b = comp(e.args[2], o);
+        if (a.hole) a = {s: b.s, t: need(a, b.s, o, 'if')};
+        if (b.hole) b = {s: a.s, t: need(b, a.s, o, 'if')};
         if (a.s !== b.s)
           throw new SmtUnsupported(
             o,
@@ -257,7 +336,7 @@ export function proveResult(
   };
 
   /** Writes the rule once and returns its name and type, or null for a table. */
-  function ensure(id: string): {name: string; s: Sort} | null {
+  function ensure(id: string): Def | null {
     const have = defs.get(id);
     if (have) return have;
     if (tables.has(id)) return null;
@@ -284,7 +363,7 @@ export function proveResult(
                     throw new SmtUnsupported(id, 'a parameter of this type');
                   })();
         const nm = ident('r_', id, names);
-        lines.push(`(define-fun ${nm} () ${t.s} ${t.t})`);
+        define(nm, t.s, t.t, `rule:${id}`);
         const d = {name: nm, s: t.s};
         defs.set(id, d);
         return d;
@@ -292,8 +371,9 @@ export function proveResult(
       if (!rule.expr) throw new SmtUnsupported(id, 'no expression');
       const t = comp(rule.expr, id);
       const nm = ident('r_', id, names);
-      lines.push(`(define-fun ${nm} () ${t.s} ${t.t})`);
-      const d = {name: nm, s: t.s};
+      define(nm, t.s, t.t, `rule:${id}`);
+      // A rule that is only a missing fact is itself missing, so callers read it as a gap and not as a number.
+      const d: Def = {name: nm, s: t.s, ...(t.hole ? {hole: true} : {})};
       defs.set(id, d);
       return d;
     } finally {
@@ -301,12 +381,12 @@ export function proveResult(
     }
   }
 
-  const goals = targets.map(t => {
+  const out: Compiled['targets'] = {};
+  for (const t of targets) {
     const d = ensure(t);
     if (!d) throw new SmtUnsupported(t, 'a table cannot be a result');
-    const c = claimed[t];
-    return `(= ${d.name} ${typeof c === 'boolean' ? String(c) : lit(c).t})`;
-  });
+    out[t] = d;
+  }
   const ruleSetHash = createHash('sha256')
     .update(
       JSON.stringify(
@@ -324,8 +404,8 @@ export function proveResult(
     )
     .digest('hex');
   const head = [
-    `; Proof script. Rules as of ${scope.rulesInForceOn}${scope.jurisdiction ? `, jurisdiction ${scope.jurisdiction}` : ''}. Rule set SHA-256: ${ruleSetHash}`,
-    `; ${used.size} rules used. Expected answer: unsat (the claimed result cannot be wrong).`,
+    `; Rules as of ${scope.rulesInForceOn}${scope.jurisdiction ? `, jurisdiction ${scope.jurisdiction}` : ''}. Rule set SHA-256: ${ruleSetHash}`,
+    `; ${used.size} rules used.`,
     ...(strings.size
       ? [
           `; Text values are numbered: ${[...strings].map(([k, v]) => `${v}=${JSON.stringify(k)}`).join(', ')}`,
@@ -333,12 +413,14 @@ export function proveResult(
       : []),
     '(set-logic ALL)',
   ];
-  const smt = [
-    ...head,
-    ...lines,
-    `(assert (not (and ${goals.join(' ')})))`,
-    '(check-sat)',
-    '',
-  ].join('\n');
-  return {smt, ruleSetHash, claimed, rulesUsed: [...used.keys()].sort()};
+  return {
+    head,
+    body: lines,
+    targets: out,
+    codes: strings,
+    ruleSetHash,
+    rulesUsed: [...used.keys()].sort(),
+    missing: [...missing].sort(),
+    named,
+  };
 }
