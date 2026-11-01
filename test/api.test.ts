@@ -5,17 +5,25 @@
  * @file End-to-end tests of the HTTP API through the real app: session stages and CSRF, API keys, step-up re-confirmation, and OIDC sign-in with a mock identity provider.
  * @module api.test
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated households); passwords, TOTP secrets and tokens are throwaway test values.
+ * Data handled: synthetic test data only (demo users, fabricated households); passwords, software passkeys and tokens are throwaway test values.
  * Access: enforced by the API under test; the tests sign in as demo roles (reviewer, supervisor, admin, adapter key).
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {
+  bootWorld,
+  BASE_URL,
+  enrollPasskey,
+  usePasskey,
+  type SoftPasskey,
+} from './support.js';
 import {loadStateConfig} from '../server/config.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
-import {currentCode} from '../server/auth/totp.js';
 
-type Jar = {cookie?: string; csrf?: string};
+interface Jar {
+  cookie?: string;
+  csrf?: string;
+}
 async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
   const {cfg, db, ...built} = await bootWorld(mut);
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 8);
@@ -46,7 +54,8 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
     }
     return {status: r.statusCode, json, headers: r.headers, body: r.body};
   };
-  const secrets: Record<string, string> = {};
+  const keys: Record<string, SoftPasskey> = {};
+  const origin = new URL(BASE_URL).origin;
   const signin = async (email: string): Promise<Jar> => {
     const jar: Jar = {};
     const l = await call(jar, 'POST', '/api/auth/login', {
@@ -55,17 +64,11 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
     });
     assert.equal(l.status, 200);
     jar.csrf = l.json.csrf;
-    if (l.json.stage === 'enroll') {
-      const s = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
-      secrets[email] = s.json.secret;
-      const c = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
-        code: currentCode(s.json.secret),
-      });
-      assert.equal(c.status, 200);
-    }
+    if (l.json.stage === 'enroll')
+      keys[email] = await enrollPasskey(call, jar, origin);
     return jar;
   };
-  return {...built, cfg, db, seeded, call, signin, secrets};
+  return {...built, cfg, db, seeded, call, signin, keys, origin};
 }
 
 test('session stages: password alone cannot reach data; MFA enrolment unlocks it; CSRF is required', async () => {
@@ -92,20 +95,11 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
   );
   assert.equal(noCsrf.status, 403);
   assert.equal(noCsrf.json.error, 'csrf');
+  // App codes are refused by default (NIST SP 800-63B-4 sec. 2.2.2); a passkey unlocks the data.
   const s = await e.call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
-  assert.match(s.json.qr, /^data:image\/png/);
-  assert.equal(
-    (
-      await e.call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
-        code: '123456',
-      })
-    ).status,
-    401,
-  );
-  const c = await e.call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
-    code: currentCode(s.json.secret),
-  });
-  assert.equal(c.json.recoveryCodes.length, 10);
+  assert.equal(s.status, 403);
+  assert.equal(s.json.error, 'phishing_resistant_required');
+  await enrollPasskey(e.call, jar, e.origin);
   const me = await e.call(jar, 'GET', '/api/auth/me');
   assert.equal(me.json.aal, 2);
   assert.equal(me.json.stage, 'full');
@@ -205,7 +199,7 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   assert.equal((await e.call(aud, 'GET', '/api/cases')).json.length, 0);
 });
 
-test('step-up: supervisor must re-confirm with a fresh code before clearing', async () => {
+test('step-up: supervisor must re-confirm with a passkey before clearing', async () => {
   const e = await env();
   const rev = await e.signin('reviewer1@demo.example');
   const sup = await e.signin('supervisor@demo.example');
@@ -223,21 +217,10 @@ test('step-up: supervisor must re-confirm with a fresh code before clearing', as
   });
   assert.equal(r.status, 401);
   assert.equal(r.json.error, 'step_up_required');
-  const later = Date.now() + 31_000;
-  const real = Date.now;
-  Date.now = () => later;
-  try {
-    assert.equal(
-      (
-        await e.call(sup, 'POST', '/api/auth/stepup', {
-          code: currentCode(e.secrets['supervisor@demo.example'], later),
-        })
-      ).status,
-      200,
-    );
-  } finally {
-    Date.now = real;
-  }
+  assert.equal(
+    await usePasskey(e.call, sup, e.keys['supervisor@demo.example'], 'stepup'),
+    200,
+  );
   const ok = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',
   });
@@ -344,6 +327,126 @@ test('OIDC: the role claim can be a path inside an object claim, the way Clerk s
     assert.equal(done.status, 302, done.body);
     const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
     assert.deepEqual(me.user.roles, ['qc_supervisor']);
+  } finally {
+    await idp.stop();
+  }
+});
+
+/** Signs in once through a mock OIDC provider with trustIdpMfa on; `claims` go into the ID token. Returns the session and what the platform asked for. */
+async function trustedOidc(
+  claims: Record<string, unknown>,
+  mut?: (c: ReturnType<typeof loadStateConfig>) => void,
+) {
+  const {OAuth2Server} = await import('oauth2-mock-server');
+  const idp = new OAuth2Server();
+  await idp.issuer.keys.generate('RS256');
+  await idp.start(0, '127.0.0.1');
+  const issuer = idp.issuer.url!;
+  idp.service.on(
+    'beforeTokenSigning',
+    (tok: {payload: Record<string, unknown>}) => {
+      tok.payload.email = 'trusted@state.example';
+      tok.payload.name = 'Trusted Reviewer';
+      tok.payload.groups = ['qc-revs'];
+      Object.assign(tok.payload, claims);
+    },
+  );
+  try {
+    const e = await env(c => {
+      c.auth.oidc.providers.push({
+        id: 'mock',
+        label: 'State SSO',
+        issuer,
+        clientId: 'qc',
+        clientSecret: 'secret',
+        allowInsecureHttp: true,
+        jitProvision: true,
+        trustIdpMfa: true,
+      });
+      c.auth.idpRoleMapping.map = {'qc-revs': ['qc_reviewer']};
+      c.outboundHosts = [new URL(issuer).host];
+      mut?.(c);
+    });
+    const jar: Jar = {};
+    const start = await e.call(jar, 'GET', '/api/auth/oidc/mock/start');
+    const asked = new URL(String(start.headers.location));
+    const authz = await fetch(asked, {redirect: 'manual'});
+    const cb = new URL(String(authz.headers.get('location')));
+    const done = await e.call(jar, 'GET', cb.pathname + cb.search);
+    assert.equal(done.status, 302, done.body);
+    const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+    return {e, me, asked};
+  } finally {
+    await idp.stop();
+  }
+}
+
+test('agency sign-in: a trusted provider is asked for acr phr, and an ID token with acr phr counts as the second factor', async () => {
+  const {me, asked, e} = await trustedOidc({acr: 'phr'});
+  assert.equal(asked.searchParams.get('acr_values'), 'phr');
+  assert.equal(me.stage, 'full');
+  assert.equal(me.aal, 2);
+  const row = (
+    await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='auth.federated' AND outcome='success'",
+    )
+  ).rows[0];
+  assert.equal(JSON.parse(String(row.detail)).secondFactor, 'acr');
+  const hw = await trustedOidc({acr: 'phrh'});
+  assert.equal(hw.me.stage, 'full', 'phrh (hardware protected) counts too');
+});
+
+test('agency sign-in: amr mfa alone does not count, unless every role may use app codes', async () => {
+  const {me} = await trustedOidc({amr: ['mfa', 'otp']});
+  assert.equal(me.stage, 'enroll', 'amr mfa without acr phr needs a local key');
+  assert.equal(me.keyOnly, true);
+  const listed = await trustedOidc({amr: ['mfa']}, c => {
+    c.auth.mfa.appCodeRoles = ['qc_reviewer'];
+    c.auth.mfa.appCodeReason = 'Test: reviewers may use app codes';
+  });
+  assert.equal(listed.me.stage, 'full', 'amr mfa counts for an app-code role');
+});
+
+test('agency sign-in: a provider not trusted for MFA is not asked for acr and acr phr does not count', async () => {
+  const {OAuth2Server} = await import('oauth2-mock-server');
+  const idp = new OAuth2Server();
+  await idp.issuer.keys.generate('RS256');
+  await idp.start(0, '127.0.0.1');
+  const issuer = idp.issuer.url!;
+  idp.service.on(
+    'beforeTokenSigning',
+    (tok: {payload: Record<string, unknown>}) => {
+      tok.payload.email = 'untrusted@state.example';
+      tok.payload.groups = ['qc-revs'];
+      tok.payload.acr = 'phr';
+    },
+  );
+  try {
+    const e = await env(c => {
+      c.auth.oidc.providers.push({
+        id: 'mock',
+        label: 'State SSO',
+        issuer,
+        clientId: 'qc',
+        clientSecret: 'secret',
+        allowInsecureHttp: true,
+        jitProvision: true,
+        trustIdpMfa: false,
+      });
+      c.auth.idpRoleMapping.map = {'qc-revs': ['qc_reviewer']};
+      c.outboundHosts = [new URL(issuer).host];
+    });
+    const jar: Jar = {};
+    const start = await e.call(jar, 'GET', '/api/auth/oidc/mock/start');
+    const asked = new URL(String(start.headers.location));
+    assert.equal(asked.searchParams.get('acr_values'), null);
+    const authz = await fetch(asked, {redirect: 'manual'});
+    const cb = new URL(String(authz.headers.get('location')));
+    await e.call(jar, 'GET', cb.pathname + cb.search);
+    assert.equal(
+      (await e.call(jar, 'GET', '/api/auth/me')).json.stage,
+      'enroll',
+    );
   } finally {
     await idp.stop();
   }

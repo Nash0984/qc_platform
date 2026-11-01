@@ -39,13 +39,13 @@ for (const f of readdirSync('test')
 const app = readFileSync('portal/app.tsx', 'utf8');
 const fileOf = new Map(
   [...app.matchAll(/import\s+(\w+)\s+from\s+"@\/pages\/(\w+)"/g)].map(m => [
-    m[1]!,
-    m[2]!,
+    m[1],
+    m[2],
   ]),
 );
 for (const m of app.matchAll(/(?:"([\w-]+)"|(\b[a-z]\w*)):\s*\[(\w+),/g)) {
-  const route = m[1] ?? m[2]!;
-  const file = fileOf.get(m[3]!);
+  const route = m[1] ?? m[2];
+  const file = fileOf.get(m[3]);
   if (!file) continue;
   let src: string;
   try {

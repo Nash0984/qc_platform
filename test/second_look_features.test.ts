@@ -313,7 +313,7 @@ test('shelter expenses: a null or non-numeric rent or utility is unavailable and
   assert.ok(!a.ok && a.needs.join() === 'ew.rent');
   const b = direct({util: true as unknown as number});
   assert.ok(!b.ok && b.needs.join() === 'ew.util');
-  const c = direct({rent: undefined as unknown as number, util: -1});
+  const c = direct({rent: undefined, util: -1});
   assert.ok(!c.ok && c.needs.join() === 'ew.rent,ew.util');
 });
 

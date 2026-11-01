@@ -56,5 +56,5 @@ export async function startQaReview(
     participation: 'Participating',
     ew: QA_EW,
   });
-  return {caseId, reviewId: rv.id as string};
+  return {caseId, reviewId: rv.id};
 }

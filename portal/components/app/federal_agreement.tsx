@@ -26,7 +26,7 @@ import {
 
 const pc = (v: number | null) => (v === null ? 'No data' : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
-type AgreementRow = {
+interface AgreementRow {
   month: string;
   element?: number | null;
   elementName: string;
@@ -39,13 +39,13 @@ type AgreementRow = {
   alternate: number;
   undecided: number;
   returned: number;
-};
-type Agreement = {
+}
+interface Agreement {
   csv: string;
   rows: AgreementRow[];
   total: AgreementRow;
   notCompared: {month: string; cases: number}[];
-};
+}
 
 /** The agreement report panel. */
 export function FederalAgreement() {

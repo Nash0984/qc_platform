@@ -28,22 +28,22 @@ import {
   Panel,
 } from '@/components/app/bits';
 
-type MyFinding = {
+interface MyFinding {
   elem: string;
   finding: string;
   nature: string;
   cause: string;
   amount: number;
   note?: string | null;
-};
-type MyCase = {
+}
+interface MyCase {
   id: string;
   caseNumber: string;
   sampleMonth: string;
   office: string;
   workerRef?: string;
   findings: MyFinding[];
-};
+}
 
 /** Findings on the cases you handled, shown only after the case is sent to the Federal office. */
 export default function MyFindings() {

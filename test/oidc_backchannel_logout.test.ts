@@ -72,7 +72,7 @@ async function world() {
     await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
-  ).rows[0].id as string;
+  ).rows[0].id;
   await e.db.query(
     'UPDATE users SET idp_issuer=$2, idp_subject=$3 WHERE id=$1',
     [uid, ISSUER, 'sub-reviewer1'],

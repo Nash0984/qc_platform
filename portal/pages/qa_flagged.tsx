@@ -65,14 +65,14 @@ const show = (field: string, v: number) =>
     ? `$${(v / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`
     : String(v);
 
-type FlagRule = {
+interface FlagRule {
   id: string;
   name: string;
   field: string;
   op: string;
   value: number;
   enabled: boolean;
-};
+}
 
 function Rules() {
   const rules = useApi<FlagRule[]>('/api/qa/flag-rules');

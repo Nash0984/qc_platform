@@ -153,7 +153,7 @@ test('full review: reviewer completes, supervisor clears in supervisory review, 
     () => svc.approveTransmittal(staleDir, t.id),
     (e: {code?: string}) => e.code === 'step_up_required',
   );
-  const file = (await svc.getTransmittal(dir, t.id)).file_text as string;
+  const file = (await svc.getTransmittal(dir, t.id)).file_text;
   assert.match(file, /^\$Active\n\d{6}\n/);
   assert.match(file, /\$TRAIL\$2026\$99\$Demonstration State\$1\n$/);
   assert.match(
@@ -343,13 +343,14 @@ test('a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2031),
     (e: {message: string}) =>
-      /No cleared cases for fiscal year 2031/.test(e.message),
+      e.message.includes('No cleared cases for fiscal year 2031'),
   );
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1);
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
-    (e: {message: string}) => /not already in an upload file/.test(e.message),
+    (e: {message: string}) =>
+      e.message.includes('not already in an upload file'),
     'the same case is not drafted twice',
   );
   await svc.approveTransmittal(dir, t.id);
@@ -408,13 +409,7 @@ test('household size must be a whole number from 1 to 30', async () => {
   g = await svc.get(rev1, c.id);
   for (const hh of [0, 0.4, 31, 1e12, -1])
     await assert.rejects(
-      () =>
-        svc.update(
-          rev1,
-          c.id,
-          {sq: {...g.data.sq, hh}} as never,
-          g.summary.version,
-        ),
+      () => svc.update(rev1, c.id, {sq: {...g.data.sq, hh}}, g.summary.version),
       (e: {code?: string}) => e.code === 'bad_value',
       `hh ${hh}`,
     );

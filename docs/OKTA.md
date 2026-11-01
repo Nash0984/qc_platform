@@ -121,7 +121,7 @@ Add this to `deployment.json`. Replace each placeholder.
 
 ## Okta's multi-factor authentication
 
-By default the platform still asks for its own second sign-in step. Set `trustIdpMfa: true` only when two things hold. First, the Okta app's authentication policy requires multi-factor authentication for every staff sign-in. Second, you accept that the platform then skips its own step when the ID token's `amr` claim contains `mfa`. Read the open question in [Authentication design](AUTH_DESIGN.md) about roles that need a passkey.
+By default the platform still asks for its own second sign-in step. Set `trustIdpMfa: true` only when two things hold. First, the Okta app's authentication policy requires multi-factor authentication for every staff sign-in. Second, the policy uses only phishing-resistant methods. The platform then sends `acr_values=phr` and skips its own passkey only when the ID token says `acr` is `phr` or `phrh`. See [Authentication design](AUTH_DESIGN.md#the-providers-second-step).
 
 ## Set up account feeds with SCIM
 

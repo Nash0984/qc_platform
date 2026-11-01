@@ -110,8 +110,8 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1);
   const tx = await svc.getTransmittal(dir, t.id);
-  assert.deepEqual(JSON.parse(tx.case_ids as string), [qc.summary.id]);
-  assert.equal((tx.file_text as string).includes('QA9001'), false);
+  assert.deepEqual(JSON.parse(tx.case_ids), [qc.summary.id]);
+  assert.equal(tx.file_text.includes('QA9001'), false);
 });
 
 test('X-2.1: a QA case cannot go past supervisory review or be sent to the Federal office, and a QC-sample case number cannot be a QA case', async () => {

@@ -24,6 +24,12 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
+## Skills for development tasks
+
+- For each development task, use the installed agent-engineering skill that matches what was asked. Use `deliver-change` for a full build. Use the matching step skill for a narrower request, such as `plan-change` for a plan only.
+- Read `docs/agent_engineering.md` before planning, building, checking or reviewing. It maps each topic to the file that owns it and lists the skill for each task.
+- The limits in the request and the rules in this file win. If a skill is missing, say so. This section gives no permission to install anything, publish, merge or deploy.
+
 ## Deliverables
 
 - Anything the owner reads goes in the chat as a file, in a claude.ai artifact, or in the claude.ai Project. The scratchpad holds working files only.
@@ -39,3 +45,15 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 ## Copy
 
 - Every word a person reads (web pages, API messages, letters, notifications, docs for staff) follows `docs/COPY_STANDARD.md`: plain language, grade 8 or lower, one name per thing, errors that say what to do. The stricter rule wins over what the code says today. The list screen is named "Extra check list".
+
+## Commands and layout
+
+- `npm run test:fast` runs the quick checks.
+- `npm test` runs the full suite. Its output gives the current test count and time.
+- `npm run verify` runs before finishing.
+- `npm run typecheck` uses `@typescript/native`.
+- `npm run dev` starts the server with `QCP_ALLOW_DEV_KEY=1`.
+- `server/`: Fastify 5 API on PGlite 0.5. `portal/`: staff web app with its own pnpm build.
+- `ml_pipeline/`: Python models, checked by ruff. `settings/`: inputs read by `server/config.ts`. `reference_data/`: read by `server/rules/`.
+- 9 tests fail without Chromium and the `reuse` tool. Install both or expect those 9.
+- Harvested JAWN code names its jawnarch source file and commit in the commit message.

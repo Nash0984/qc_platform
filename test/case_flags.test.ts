@@ -26,7 +26,7 @@ test('a dormant account is flagged only past the State limit', () => {
     'exactly 90 days is not past the limit',
   );
   assert.match(
-    workerFlags({ebtLastUsed: '2026-06-01'}, 90, TODAY)[0]!.text,
+    workerFlags({ebtLastUsed: '2026-06-01'}, 90, TODAY)[0].text,
     /136 days.*limit is 90/,
   );
 });

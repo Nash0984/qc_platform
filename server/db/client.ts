@@ -55,13 +55,13 @@ export class MigrationChangedError extends Error {
   }
 }
 
-type MigrationRunner = {
+interface MigrationRunner {
   exec(sql: string): Promise<unknown>;
   query(
     sql: string,
     params?: unknown[],
   ): Promise<{rows: Record<string, unknown>[]}>;
-};
+}
 /**
  * Runs each schema file that has not run yet and records it with its checksum, so a file runs once.
  * A file already run must still match its recorded checksum; if it does not, the database is out of date and start-up stops.
@@ -118,7 +118,7 @@ const types = {
     if (oid === 1082) return (v: string) => new Date(`${v}T00:00:00Z`);
     return pg.types.getTypeParser(oid, format);
   },
-} as pg.CustomTypesConfig;
+};
 
 class PgDb implements Db {
   constructor(private readonly pool: pg.Pool) {}
@@ -162,14 +162,14 @@ class PgDb implements Db {
   }
 }
 
-export type PgOptions = {
+export interface PgOptions {
   /** Connection used by the running app. On Neon this is the pooled address. */
   url: string;
   /** Connection used only to migrate. On Neon this is the direct (non-pooled) address, because the migration lock needs one fixed connection. Defaults to `url`. */
   migrationUrl?: string;
   /** Largest number of connections this server keeps open. */
   max?: number;
-};
+}
 
 const newPool = (url: string, max: number): pg.Pool => {
   const pool = new pg.Pool({
