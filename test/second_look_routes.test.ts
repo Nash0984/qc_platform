@@ -100,10 +100,10 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
     await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='admin@demo.example'",
     )
-  ).rows[0].id as string;
+  ).rows[0].id;
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const good = await insertEvidence(e.db, agency, FILE, 'core', adminId);
   const prop = await e.call(
     admin,

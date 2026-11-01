@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests password hashing: new hashes use PBKDF2-HMAC-SHA-512 with a random salt, wrong passwords and damaged hashes are refused, an earlier scrypt hash still signs in and is replaced at that sign-in, and a raised iteration count is applied the same way.
+ * @file Tests password hashing: new hashes use PBKDF2-HMAC-SHA-512 with a random salt, wrong passwords and damaged hashes are refused, an earlier scrypt hash still signs in and is replaced at that sign-in, and a raised iteration count is applied the same way. Also tests sealing: a sealed value opens with its full 16-byte tag, and a value whose tag is cut short is refused on every Node version.
  * @module password_hash.test
  * @see S-5 (FIPS 140 validated modules); NIST SP 800-63B-4 sec. 3.1.1.2; NIST SP 800-132
  * @remarks
@@ -15,6 +15,8 @@ import {randomBytes, scryptSync} from 'node:crypto';
 import {
   hashPassword,
   needsRehash,
+  open,
+  seal,
   verifyPassword,
 } from '../server/auth/crypto.js';
 import {apiEnv} from './support.js';
@@ -82,7 +84,7 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
     await e.db.query<{password_hash: string | null}>(
       "SELECT password_hash FROM users WHERE email='reviewer1@demo.example'",
     )
-  ).rows[0].password_hash as string;
+  ).rows[0].password_hash!;
   assert.ok(h.startsWith('pbkdf2-sha512$1000$'));
   const acts = (
     await e.db.query<{action: string}>(
@@ -113,4 +115,22 @@ test('demo accounts are created with PBKDF2 hashes', async () => {
   assert.ok(
     rows.every(r => String(r.password_hash).startsWith('pbkdf2-sha512$')),
   );
+});
+
+test('a sealed value opens with its full tag, and a value whose tag is cut short is refused', () => {
+  // Node 24 still opened a GCM value with a cut tag (DEP0182); Node 26 refuses it. open() sets the tag length, so both refuse.
+  const FULL_TAG_BYTES = 16;
+  const SHORT_TAG_BYTES = 12;
+  const key = randomBytes(32);
+  const sealed = seal(key, 'totp-seed');
+  assert.equal(open(key, sealed), 'totp-seed');
+  const [iv, tag, ct] = sealed.split('.');
+  const tagBytes = Buffer.from(tag, 'base64');
+  assert.equal(tagBytes.length, FULL_TAG_BYTES);
+  const cut = [
+    iv,
+    tagBytes.subarray(0, SHORT_TAG_BYTES).toString('base64'),
+    ct,
+  ].join('.');
+  assert.throws(() => open(key, cut));
 });

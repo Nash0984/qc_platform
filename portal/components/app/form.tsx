@@ -124,14 +124,14 @@ export function ErrorSummary({
     </div>
   );
 }
-type C = {
+interface C {
   id?: string;
   label: string;
   hint?: ReactNode;
   error?: string;
   optional?: boolean;
   className?: string;
-};
+}
 export const TextField = ({
   id,
   label,
@@ -202,7 +202,10 @@ export const FileField = ({
     )}
   </Field>
 );
-export type Opt = {value: string; label: string};
+export interface Opt {
+  value: string;
+  label: string;
+}
 /** Dropdown: the native select (usa-select), so it works with every keyboard, phone and screen reader. An empty value shows the placeholder first. */
 export const PickField = ({
   id,

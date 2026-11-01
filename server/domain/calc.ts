@@ -226,7 +226,9 @@ export async function decide<T>(
       ruleSetHash: z.ruleSetHash,
       scriptSha256: z.scriptSha256,
     })),
-    because: Object.assign({}, ...answers.map(({z}) => z.because)),
+    because: Object.fromEntries(
+      answers.flatMap(({z}) => Object.entries(z.because)),
+    ),
   };
 }
 

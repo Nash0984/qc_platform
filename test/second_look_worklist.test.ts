@@ -764,7 +764,9 @@ test('PROOF 1 (by reading the code and the schema): the file run never names the
     );
   }
   assert.deepEqual(
-    (await foreignKeysFrom(['second_look_'])).filter(x => /-> sample_/.test(x)),
+    (await foreignKeysFrom(['second_look_'])).filter(x =>
+      x.includes('-> sample_'),
+    ),
     [],
     'second-look tables must not point at the sample tables',
   );

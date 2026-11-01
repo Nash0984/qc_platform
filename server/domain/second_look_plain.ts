@@ -141,6 +141,6 @@ export function plainCondition(c: Condition): string {
 export function plainRule(r: Pick<SecondLookRule, 'conditions'>): string {
   const parts = r.conditions.map(plainCondition);
   return parts.length === 1
-    ? parts[0]!
+    ? parts[0]
     : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }

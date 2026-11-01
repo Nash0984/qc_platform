@@ -133,7 +133,7 @@ async function world(opts: {on?: boolean} = {}) {
   // Only the wages list is published, so the expected flags are the same in every test.
   publishElementLists(dir, {
     ...model,
-    trained: {'311': model.trained['311']!},
+    trained: {'311': model.trained['311']},
   });
   const user = async (
     id: string,
@@ -164,7 +164,7 @@ async function world(opts: {on?: boolean} = {}) {
       office: o.office ?? null,
       staffRef: o.ref ?? null,
       mfaAt: new Date(),
-    } as Principal;
+    };
   };
   const w1 = await user('w1', 'iee_worker', {
     ref: 'W1',
@@ -315,11 +315,11 @@ test('each role sees only its own scope, and the order says nothing about people
   assert.equal(await codes(w.countyK), 1);
   assert.equal(await codes(w.callR), 2);
   assert.equal(
-    (await w.svc.list(w.w1)).items[0]!.workerRef,
+    (await w.svc.list(w.w1)).items[0].workerRef,
     undefined,
     'a worker is not shown a worker id',
   );
-  assert.equal((await w.svc.list(w.countyR)).items[0]!.workerRef, undefined);
+  assert.equal((await w.svc.list(w.countyR)).items[0].workerRef, undefined);
   assert.equal((await w.svc.list(w.w1)).practiceData, true);
 });
 
@@ -364,12 +364,9 @@ test('a lookup by case number finds the note without keeping the number, and hid
   await w.extract(CASES(), '2026-10-14T06:00:00Z');
   await w.svc.generate('system', NOW);
   const own = await w.svc.forCase(w.w1, ' 1001 ');
-  assert.equal(own.items[0]!.flags[0]!.element.code, '311');
-  assert.ok(
-    own.items[0]!.flags[0]!.why[0]!.length > 10,
-    'the reason is in words',
-  );
-  assert.doesNotMatch(own.items[0]!.flags[0]!.why[0]!, /_by_hh_size|_i /);
+  assert.equal(own.items[0].flags[0].element.code, '311');
+  assert.ok(own.items[0].flags[0].why[0].length > 10, 'the reason is in words');
+  assert.doesNotMatch(own.items[0].flags[0].why[0], /_by_hh_size|_i /);
   const other = await w.svc.forCase(w.w1, '1003'),
     none = await w.svc.forCase(w.w1, '9999'),
     clear = await w.svc.forCase(w.w1, '1002');
@@ -394,7 +391,7 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
   const w = await world();
   await w.extract(CASES(), '2026-10-14T06:00:00Z');
   await w.svc.generate('system', NOW);
-  const flag = (await w.svc.list(w.w1)).items[0]!.flags[0]!;
+  const flag = (await w.svc.list(w.w1)).items[0].flags[0];
   await assert.rejects(
     () => w.svc.respond(w.w1, {flagId: flag.id, outcome: 'not_needed'}),
     (x: {code?: string}) => x.code === 'reason_needed',
@@ -426,13 +423,13 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
     {outcome: 'checked_fixed', label: 'Checked and fixed'},
   );
   assert.equal(
-    (await w.svc.list(w.w1)).items[0]!.flags[0]!.response!.label,
+    (await w.svc.list(w.w1)).items[0].flags[0].response!.label,
     'Checked and fixed',
   );
-  assert.equal((await w.svc.list(w.sup)).summary![0]!.answered, 1);
+  assert.equal((await w.svc.list(w.sup)).summary![0].answered, 1);
   await w.svc.respond(w.sup, {
     flagId: (await w.svc.list(w.sup)).items.find(i => i.workerRef === 'W2')!
-      .flags[0]!.id,
+      .flags[0].id,
     outcome: 'not_needed',
     reason: 'Income was entered twice by mistake',
   });
@@ -463,7 +460,7 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
   await w.extract(CASES(), '2026-10-15T06:00:00Z');
   assert.equal((await w.svc.generate('system', NOW))!.created, true);
   assert.equal(
-    (await w.svc.list(w.w1)).items[0]!.flags[0]!.response!.outcome,
+    (await w.svc.list(w.w1)).items[0].flags[0].response!.outcome,
     'checked_no_change',
   );
   await assert.rejects(
@@ -500,7 +497,7 @@ test('a run and an answer change no table outside the extra-check tables and the
   const before = await snap();
   await w.svc.generate('system', NOW);
   await w.svc.respond(w.w1, {
-    flagId: (await w.svc.list(w.w1)).items[0]!.flags[0]!.id,
+    flagId: (await w.svc.list(w.w1)).items[0].flags[0].id,
     outcome: 'checked_fixed',
   });
   await w.svc.list(w.sup);
@@ -557,9 +554,9 @@ test('the service never names the QC sample, due dates, documents, letters or th
     'iee_supervisor',
     'iee_worker',
   ]);
-  assert.deepEqual(base.call_center_staff!.permissions, ['preapproval:read']);
+  assert.deepEqual(base.call_center_staff.permissions, ['preapproval:read']);
   assert.deepEqual(
-    base.county_staff!.permissions.filter(p => p.startsWith('preapproval:')),
+    base.county_staff.permissions.filter(p => p.startsWith('preapproval:')),
     ['preapproval:read'],
   );
 });
@@ -578,7 +575,7 @@ test('published element lists load through the digest check and an altered file 
     Object.keys(m.lists).sort(),
   );
   assert.ok(got.every(g => g.provenance === 'seeded'));
-  const f = join(dir, 'lists', got[0]!.file);
+  const f = join(dir, 'lists', got[0].file);
   require_write(f, readFileSync(f, 'utf8') + '\n# edited\n');
   assert.throws(() => loadElementLists(dir));
 });

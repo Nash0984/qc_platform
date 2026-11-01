@@ -84,7 +84,7 @@ export interface EvidenceRecord {
   preparedAt: string;
 }
 /** One row of the second-look evidence table, with the preparer's name joined in. */
-type EvidenceRow = {
+interface EvidenceRow {
   id: string;
   agency_id: string;
   list_file: string;
@@ -100,7 +100,7 @@ type EvidenceRow = {
   prepared_by: string;
   prepared_at: Date;
   prepared_by_name: string;
-};
+}
 const toRecord = (r: EvidenceRow): EvidenceRecord => ({
   id: r.id,
   listFile: r.list_file,
@@ -186,7 +186,7 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
       for (const [k, v] of Object.entries(c.groups)) {
         if (typeof v !== 'string' || v.length > 60 || k.length > 60)
           bad(`${at}: group values must be short text`);
-        groups[k] = v as string;
+        groups[k] = v;
       }
     }
     let elements: string[] | undefined;
@@ -199,7 +199,7 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
         bad(`${at}: elements must be a short list of FNS 380-1 element codes`);
       if (!c.error && c.elements.length)
         bad(`${at}: a case without an error cannot have element codes`);
-      elements = c.elements as string[];
+      elements = c.elements;
     }
     return {
       key: c.key,
@@ -231,9 +231,9 @@ function featureAuc(
   let i = 0;
   while (i < pts.length) {
     let j = i;
-    while (j + 1 < pts.length && pts[j + 1]!.v === pts[i]!.v) j++;
+    while (j + 1 < pts.length && pts[j + 1].v === pts[i].v) j++;
     const avg = (i + j) / 2 + 1;
-    for (let k = i; k <= j; k++) if (pts[k]!.e) rankSum += avg;
+    for (let k = i; k <= j; k++) if (pts[k].e) rankSum += avg;
     i = j + 1;
   }
   return (rankSum - (pos * (pos + 1)) / 2) / (pos * neg);

@@ -105,11 +105,11 @@ export async function seedRulesReport(
         x.id === rule.id &&
         x.jurisdiction === rule.jurisdiction &&
         x.rule_key !== key &&
-        !(x.record as RuleRecord).changedBy &&
+        !x.record.changedBy &&
         sameButDate(x.record, rule),
     );
     if (old.length === 1) {
-      const o = old[0]!;
+      const o = old[0];
       await db.query(
         'UPDATE rule_records SET rule_key=$1, effective_from=$2, record=$3::jsonb, updated_at=now() WHERE rule_key=$4',
         [key, rule.effective.from, JSON.stringify(rule), o.rule_key],

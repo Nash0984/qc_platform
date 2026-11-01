@@ -135,9 +135,9 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
   // The case, and the stamp for a case not yet cleared
   assert.ok(text.includes(w.mine.reviewNo));
   assert.match(text, /NOT COMPLETE/);
-  assert.equal(/No findings recorded/.test(text), false);
-  assert.equal(/No contacts recorded/.test(text), false);
-  assert.equal(/No documents stored/.test(text), false);
+  assert.equal(text.includes('No findings recorded'), false);
+  assert.equal(text.includes('No contacts recorded'), false);
+  assert.equal(text.includes('No documents stored'), false);
   // The print is audited.
   const logged = await q<{detail: string}>(
     w.db,

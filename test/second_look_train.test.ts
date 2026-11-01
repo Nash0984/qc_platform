@@ -127,5 +127,5 @@ test('seeded case output names no real county or state', async () => {
   );
   const text = JSON.stringify(seedCases(hh));
   assert.ok(!/wicomico|howard|maryland|pennsylvania|allegh/i.test(text));
-  assert.ok(/County 01/.test(text) && /State A/.test(text));
+  assert.ok(text.includes('County 01') && text.includes('State A'));
 });

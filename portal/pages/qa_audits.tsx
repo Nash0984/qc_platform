@@ -50,7 +50,7 @@ const TYPES: Record<string, string> = {
   peer: 'Peer reviewer',
 };
 
-type Audit = {
+interface Audit {
   id: string;
   reviewNo: string;
   office: string;
@@ -61,9 +61,12 @@ type Audit = {
   score?: number | null;
   escalate?: boolean;
   result?: string | null;
-};
-type Person = {id: string; name: string};
-type FeedbackReport = {
+}
+interface Person {
+  id: string;
+  name: string;
+}
+interface FeedbackReport {
   groups: {
     reviewerId: string;
     reviewer: string;
@@ -72,7 +75,7 @@ type FeedbackReport = {
     averageScore: number;
     escalated: number;
   }[];
-};
+}
 
 function Result({a, done}: {a: Audit; done: () => void}) {
   const [f, setF] = useState({

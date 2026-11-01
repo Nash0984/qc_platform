@@ -12,14 +12,14 @@ Defects found outside the file being changed. Each entry names the file and line
 
 ## Security findings not yet fixed (2026-10-21)
 
-- SEC-002 `gts` pulls `tmp` (dev only). Update or drop `gts`.
 - SEC-003 `tailwindcss` pulls `braces` (portal build only).
 - SEC-006 `server/routes/gate.ts`: no global rate limit. 4 of 387 routes are limited. Needs a new setting name in `server/config.ts`.
 - SEC-007 `server/domain/notify/providers.ts:56-66`: webhook signature has no replay window.
-- SEC-009 `server/routes/gate.ts:38`: CSP `style-src 'unsafe-inline'`.
+- SEC-009 `server/routes/gate.ts` (`STYLE_SRC`): CSP `style-src 'unsafe-inline'` stays. A Playwright load of the built app (2026-10-30) found 2 violations on each page without it: sonner 2 (`portal/components/ui/sonner.tsx`) adds a `<style>` element at load, and react-remove-scroll (under `portal/components/ui/dialog.tsx`, `sheet.tsx`) adds one when a dialog opens. Drop it once both take a nonce or a style sheet.
 - SEC-010 `server/auth/service.ts` near line 922: API keys have no expiry.
-- SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy. `gate.ts:148` holds dead code.
+- SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy.
 - SBOMs lack supplier and hashes (CISA 2026 Minimum Elements).
+- `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reports `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5). `package.json` line 74 allows zod 4.6.6; the lock still holds the older one. Found 2026-10-30.
 
 ## Docs and copy
 
@@ -29,19 +29,16 @@ Defects found outside the file being changed. Each entry names the file and line
 - Proposed rule 91 FR 37837 (SNAP admin cost share 50 to 25 percent from FY2027) is unverified.
 - `server/config.ts` near line 388 cites a FedRAMP baseline workbook that could not be read.
 - A-67: no id found in the repo. 7 CFR 272.1(f) 3-year retention is confirmed; `settings/rules/snap-procedure.json` holds 36 months.
-- Portal styling overlap (known, decided visually later): USWDS classes appear 339 times in 45 files; Tailwind 3.4.1 with Radix and shadcn appears in 11 files. Other design systems are likely in other places (old `web/` screens on the 2026-10-16 branches, `design/`, docs) and need an inventory before a choice.
+- Portal styling overlap (known, decided visually later): USWDS classes appear 339 times in 45 files; Tailwind (4.3.3 since 2026-10-30) with Radix and shadcn appears in 11 files. Other design systems are likely in other places (old `web/` screens on the 2026-10-16 branches, `design/`, docs) and need an inventory before a choice.
 - "this state" in staff error messages, which the copy standard replaces with "agency": `server/auth/break_glass.ts:38`, `server/domain/staff.ts:63`, `server/domain/letters.ts:160`, `server/domain/callcenter.ts:57`.
 - `npm run lint:dead` (knip 6.38.0) prints a configuration hint: `.css` in `portal` is excluded by the project pattern in `knip.json`, so imports inside CSS files are not followed.
-- `package.json:81` pins `eslint` 9.39.5. `npm ci` (2026-10-23) warns: "This version is no longer supported." The npm registry lists 10.13.0. The lint rules in `code_style_guide.js` import `gts`, and gts 7.0.0 (latest) needs `eslint ^9.37.0`. The upgrade waits for a gts release that supports ESLint 10.
 - `docs/ARCHITECTURE.md:11` describes the audit chain (`server/audit/chain.ts`) but names no SNAP QC integrity case. DOJ settled False Claims Act cases over SNAP QC with Texas ($15M, 2019), Mississippi ($5M, 2020, DOJ Office of Public Affairs), Louisiana ($3,984,254, 2020), Florida ($17.5M, 2021), Tennessee ($6,854,416, 2021) and a consultant ($751,571, 2019). 7 U.S.C. 2025(c)(1)(B)(ii) requires debarment for knowingly false QC information. Check that the audit trail and supervisory review screens show every change to a finding with who and when, and cite these cases there.
 - 26 places in `test/*.ts` use "State" as the general idea in test titles and comments (for example `test/api_docs.test.ts:37`, `test/cost_share.verify.test.ts:97`, `test/notify.verify.test.ts:222`, `test/ops.verify.test.ts:134`). Change each to "jurisdiction" or "agency".
 - `npm run build` (2026-10-23) warns "Some chunks are larger than 500 kB after minification": `public/assets/index-*.js` is 935.51 kB and `pdf_viewer-*.js` 632.57 kB. Split the pages with dynamic `import()` per route (Vite code splitting) and keep the PDF viewer in its own chunk.
 - The portal's jurisdiction pickers (`portal/pages/eligibility_system.tsx`, `portal/components/app/iee_schedules.tsx`) read `reference_data/jurisdictions.json` at build time, so a jurisdiction added in the app (the `jurisdictions` table) does not show there. A read route over `server/rules/store.ts:193` would serve both; its path needs a name.
 - `portal/pages/rules/try_it.tsx:100` takes the jurisdiction as a 2-letter free-text box, so NYC cannot be entered; `portal/pages/rules/rule_display.ts:162` shows "State NYC" for the city; `portal/pages/rules/rules_list.tsx:202` filters only federal, state and office layers. All three read the rule `layer` values; make them pick from the jurisdiction list.
 - Found while rewriting the docs (2026-10-23):
-  - `server/routes/gate.ts:154`: the `/scim/v2/` check is dead because line 150 returns first.
-  - `server/auth/federation.ts:692`: `trustIdpMfa` with `amr` skips the passkey rule for `phishingResistantRoles`.
-  - `server/domain/account_watch.ts:816`: `locked_out` fires only for `auth.login` failures, not wrong authenticator or recovery codes; the `transferred` notice says "State's sign-in system" for admin changes.
+  - `server/domain/account_watch.ts` (`transferred` notice): the text says "State's sign-in system". Only SCIM writes `user.update` today (checked 2026-10-30), so the text is right for now; the word "State" waits on the copy-standard question.
   - `server/config.ts:160`: typo "A agency".
   - "State" used as the general idea in copy: `gate.ts:10,198`, `routes/scim.ts:115`, `provisioning.ts:99,214,335`, `scim.ts:580,1019`, `federation.ts:299`, `service.ts:124,246,336`.
   - `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
@@ -70,7 +67,7 @@ Defects found outside the file being changed. Each entry names the file and line
   - No error rate for denials and closures (CAPER, 7 CFR 275) anywhere in the platform.
   - Neon project `qc-platform` holds 971 rule records seeded 2026-10-16; the repo has 997. Reload from the repo.
   - Full check of `jawn-iee` (jawnarch main 5282692eb, 1,768 TypeScript files) as a neurosymbolic rules engine against `server/rules/` and `server/iee/`. Start from `research/rules-mining/replit-jawn-iee-findings.md`.
-- `npm audit` (2026-10-23) reports 8 findings in existing dependencies, none from the link checker: zod below 4.6.6 (high, memory exhaustion; `package.json` pins ^4.6.5), fastify 5.12.2 to 5.12.5 (low, header validation), fast-uri and ip-address (moderate, transitive), and tmp, inquirer and external-editor through gts (no fix available). Upgrade zod and fastify, then rerun `npm audit`.
+- `npm audit` (2026-10-31, after the gts package was replaced by its rules in `code_style_guide.js`) reports 28 moderate findings and none high, down from 33 with 1 high (`tmp` through `gts`). Most are `minimatch` and `glob` advisories (GHSA-g3hv-75wg-m249) through ESLint 10, the remark tools, c8 and `@fastify/static`. Recheck when those packages release fixes. Go back to the gts package when google/gts PR #959 (ESLint 10) is released.
 - `settings/screening/giannella-snap-qc/` is left out of `npm run check:links` because its files are copied unchanged from snap_qc; its 3 broken links are upstream's.
 - Workflow walk of review 260001 (2026-10-23, all 7 stages, browser). Fixed on branch `workflow-defect-fixes-2026-10-25`: the finding form (nothing starts chosen, every item required), the computation sheet (cents shown, lines add up), `$1183` (shared `usd` with commas), document kind names, names in the work log, the upload file id in the Transmitted reason. Still open:
   - `server/domain/cases.ts:1053`: "Verification documents filed by element number" reads only the reviewer's own Filed or Missing marks in `d.docs`, not the documents uploaded on the case. A case with every mark on Filed and no uploaded document passes. An uploaded document carries no element number (`documents` table: kind, title, checklist item, period), so the check cannot match them. Decide: link an uploaded document to an element number (new column, needs an approved name), then require one per finding element.
@@ -103,3 +100,15 @@ Defects found outside the file being changed. Each entry names the file and line
   - Second look (`server/domain/second_look_service.ts:384`), pre-approval (`server/domain/pre_approval.ts:280`) and labelled cases (`server/domain/labelled_cases.ts:84`) still use the evaluator alone. They feed the Extra check list, which moves to Z3 with that work.
   - `server/domain/calc.ts` `decide`: when several household members fail, the explanation for `snap.elig.member.all_ok` keeps the last member's rules and facts only. Key it by member when the screen shows it.
   - Speed: Z3 takes about 35 ms per question on one thread (2 queries). An IEE recompute of 100,000 cases runs several questions each, so it takes hours. Measure on a full extract and add a worker pool if needed.
+- Found 2026-10-30: no portal screen calls `POST /api/admin/users/{id}/reset-sign-in`; the security manager pages (`portal/pages/security_notices.tsx`) need a reset button and a reason box.
+- 2026-10-31, Tailwind CSS 4 checks left from the Node 26 uplift (`analysis/qc_platform/DELTA_CATALOG.md`):
+  - D3: USWDS now sits in the `base` cascade layer, so a Tailwind utility beats any USWDS rule. 33 lines mix a `usa-*` class with a utility. Compare their computed styles on the Tailwind 3 build (d0595dd) and the Tailwind 4 build on signed-in screens (`scripts/browser_check.py` drives that walk), then fix each place USWDS must win.
+  - D11: screenshot the Extra check list, a dialog and the letters viewer on both builds and compare them, including the tailwindcss-animate 1.0.7 dialog classes.
+  - D13: Graham asks each State which browser versions staff use. The build targets Chrome and Edge 111, Safari 16.4 and Firefox 128 (`portal/vite.config.ts`, docs/CONVENTIONS.md).
+  - The sign-in page and the built CSS were checked on 2026-10-31 (Chromium 1243, axe-core 4.14.0): 0 WCAG 2.1 AA violations, and a 4px focus outline on every probed control. Screens behind sign-in were not run through axe.
+- 2026-10-31: `.circleci/config.yml` `install-node` pins pnpm `'10'` for `portal/`. pnpm 12.16.1 is the newest stable (registry.npmjs.org, read 2026-10-31). Move the portal to it and regenerate `portal/pnpm-lock.yaml`. Also remove `portal/package-lock.json`, which nothing installs from.
+- 2026-10-31: `osv-scanner.toml` ignores GHSA-g3hv-75wg-m249 (minimatch) and GHSA-3g3m-2fjr-6pw4 (glob) until 2026-11-30. The fixes are glob 14.0.2 and minimatch 11.0.1 (the lock has glob 13.0.6 and 10.5.0, minimatch 10.2.6 and 9.0.9), which `@fastify/static` 10.1.8, `test-exclude` 8.0.0, `eslint` 10.14.0 and `unified-engine` 11.2.2 do not allow yet. Check those parents before that date.
+- 2026-11-01: `server/routes/documents.ts:29` (`POST /api/cases/:id/documents`) has no route schema, so `openapi.json` lists none of its errors (400, 413, 415, 422 `virus_found`, 503 `scan_unavailable`). Add a `response` schema.
+- 2026-11-01: `test/virus_scan.test.ts` has no successful scan over TLS: the self-signed test certificate is refused, as it should be. A child process started with `NODE_EXTRA_CA_CERTS` set to that certificate could check a clean answer for a host name and an IP address.
+- 2026-11-01: a `scan_unavailable` upload writes only a server log line, no audit row. An audit action for it needs a name from the owner.
+- 2026-11-01: `instream()` in `server/domain/documents/virus_scan.ts` copies the file into one buffer (about 50 MB held for a 25 MB upload). Writing each chunk to the socket in turn avoids the copy.

@@ -25,7 +25,7 @@ const PDF = (s = 'a') => Buffer.from(`%PDF-1.4 ${s}`).toString('base64');
 const QUOTE = 'dependent child for purposes of this paragraph';
 
 /** The demo jurisdiction's document keep period, read from its settings, and the date it ends for a file uploaded on the default test day. */
-const KEEP_DAYS = loadStateConfig('demo').documents!.keepDays!;
+const KEEP_DAYS = loadStateConfig('demo').documents.keepDays!;
 const plusDays = (ymd: string, n: number) =>
   new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000)
     .toISOString()
@@ -570,7 +570,7 @@ test('document kinds: every kind has a written name that a person can read, and 
   assert.equal(new Set(names).size, names.length);
   for (const n of names) {
     assert.ok(n.length > 2, n);
-    assert.ok(!/_/.test(n), `${n} shows an underscore`);
+    assert.ok(!n.includes('_'), `${n} shows an underscore`);
     assert.ok(/^[A-Z0-9]/.test(n), `${n} starts in lower case`);
   }
 });

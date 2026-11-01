@@ -137,7 +137,10 @@ export function stopSolver(): Promise<void> {
   return turn(async () => {
     if (!engine) return;
     const {z3} = await engine;
-    z3.em.PThread.terminateAllThreads();
+    // z3-solver 5.3.3 types its Emscripten module as any; this is the one call used here.
+    (
+      z3.em as {PThread: {terminateAllThreads(): void}}
+    ).PThread.terminateAllThreads();
   });
 }
 
@@ -170,8 +173,8 @@ function readList(t: string[], at: number, acc: Sx[]): [Sx, number] {
 }
 
 const OPS: Record<string, (a: number[]) => number> = {
-  '-': a => (a.length === 1 ? -a[0]! : a[0]! - a[1]!),
-  '/': a => a[0]! / a[1]!,
+  '-': a => (a.length === 1 ? -a[0] : a[0] - a[1]),
+  '/': a => a[0] / a[1],
 };
 /** A printed value: whole numbers, decimals, `(- n)`, `(/ a b)`, true and false. */
 function value(x: Sx): number | boolean {
@@ -213,7 +216,7 @@ export async function solve(
 ): Promise<Solved> {
   const c = compile(rules, facts, scope, targets);
   if (c.missing.length) throw new FactsNeeded(c.missing);
-  const name = (t: string): string => c.targets[t]!.name;
+  const name = (t: string): string => c.targets[t].name;
   const script = [
     ...setup(opt.timeoutMs),
     ...c.head,
@@ -231,10 +234,7 @@ export async function solve(
     );
   const [pairs] = read(out, 1);
   const got = new Map(
-    (pairs as Sx[]).map(p => [
-      (p as Sx[])[0] as string,
-      value((p as Sx[])[1]!),
-    ]),
+    (pairs as Sx[]).map(p => [(p as Sx[])[0] as string, value((p as Sx[])[1])]),
   );
   const raw = Object.fromEntries(
     targets.map(t => {
@@ -251,7 +251,7 @@ export async function solve(
       ...setup(opt.timeoutMs),
       ...c.head,
       ...c.body,
-      `(assert (not (and ${targets.map(t => `(= ${name(t)} ${literal(raw[t]!)})`).join(' ')})))`,
+      `(assert (not (and ${targets.map(t => `(= ${name(t)} ${literal(raw[t])})`).join(' ')})))`,
       '(check-sat)',
       '',
     ].join('\n'),
@@ -272,7 +272,7 @@ export async function solve(
   const text = new Map([...c.codes].map(([k, v]) => [v, k]));
   const values = Object.fromEntries(
     targets.map(t => {
-      const v = raw[t]!;
+      const v = raw[t];
       const isText =
         typeof v === 'number' && rules.resolve(t, scope).rule.unit === 'text';
       return [t, isText ? (text.get(v) ?? v) : v];
@@ -301,7 +301,7 @@ async function explain(
       ...setup(opt.timeoutMs, true),
       ...c.head,
       ...c.body,
-      `(assert ${c.targets[target]!.name})`,
+      `(assert ${c.targets[target].name})`,
       '(check-sat)',
       '(get-unsat-core)',
       '',

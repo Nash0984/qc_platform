@@ -103,7 +103,7 @@ export class RuleSet {
     );
     const [rule, ...rest] = cands;
     const rivals = new Set(
-      cands.filter(x => near(x) === near(rule!)).map(x => x.jurisdiction),
+      cands.filter(x => near(x) === near(rule)).map(x => x.jurisdiction),
     );
     if (rivals.size > 1)
       throw new RuleError(
@@ -112,8 +112,8 @@ export class RuleSet {
         id,
       );
     return {
-      rule: rule!,
-      overrides: rest.filter(x => near(x) > near(rule!)),
+      rule: rule,
+      overrides: rest.filter(x => near(x) > near(rule)),
     };
   }
 

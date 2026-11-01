@@ -86,7 +86,9 @@ const z3 = await init();
 // Z3 runs on WebAssembly worker threads; ending them lets the test process exit.
 after(async () => {
   await stopSolver();
-  z3.em.PThread.terminateAllThreads();
+  (
+    z3.em as {PThread: {terminateAllThreads(): void}}
+  ).PThread.terminateAllThreads();
 });
 /** The deployment setting the server passes to Z3, read from the demo State's configuration. */
 const TIMEOUT_MS = loadStateConfig('demo').solverTimeoutMs;
@@ -131,7 +133,7 @@ test('Z3 decides 60 households: each value equals the steps, and no other value 
   );
   homes.forEach((f, i) =>
     assert.deepEqual(
-      direct[i]!.values,
+      direct[i].values,
       Object.fromEntries(
         TARGETS.map(t => [
           t,
@@ -179,7 +181,7 @@ test('a denial for gross income names the gross income rules and the income fact
       'snap.ineligible_reason'
     ],
   );
-  const why = z.because['snap.eligible']!;
+  const why = z.because['snap.eligible'];
   assert.ok(why.rules.includes('snap.gross_fail'));
   assert.ok(why.facts.includes('earned'));
 });
@@ -293,15 +295,16 @@ test('a reviewer gets a proof script for a case through the API, and the solver 
   const r = await e.call(
     rev,
     'GET',
-    `/api/cases/${mine[0]!.id}/proof?side=reviewer`,
+    `/api/cases/${mine[0].id}/proof?side=reviewer`,
   );
   assert.equal(r.status, OK);
-  assert.match(r.json.ruleSetHash, SHA256_HEX);
-  assert.deepEqual(await check([r.json.smt]), ['unsat']);
+  const proof = r.json as {ruleSetHash: string; smt: string};
+  assert.match(proof.ruleSetHash, SHA256_HEX);
+  assert.deepEqual(await check([proof.smt]), ['unsat']);
   const state = await e.call(
     rev,
     'GET',
-    `/api/cases/${mine[0]!.id}/proof?side=state`,
+    `/api/cases/${mine[0].id}/proof?side=state`,
   );
-  assert.deepEqual(await check([state.json.smt]), ['unsat']);
+  assert.deepEqual(await check([(state.json as {smt: string}).smt]), ['unsat']);
 });

@@ -13,7 +13,7 @@ import {fmtD, fmtM, has} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
-type Look = {
+interface Look {
   id: string;
   runKind: string;
   sampleMonth: string;
@@ -25,7 +25,7 @@ type Look = {
   provenance: string;
   runBy: string;
   createdAt: string;
-};
+}
 /** A rule list's plain name from its file name, for example "blended_delivery_Delaware_2022_2024_budget05.csv" becomes "Blended, Delaware 2022 to 2024, flags about 5% of cases". The file name stays in the value sent to the server only. */
 export function listLabel(file: string): string {
   const m =
@@ -34,7 +34,7 @@ export function listLabel(file: string): string {
     );
   if (m)
     return `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)}, ${m[2]} ${m[3]} to ${m[4]}, flags about ${Number(m[5])}% of cases`;
-  if (/^learned_/.test(file))
+  if (file.startsWith('learned_'))
     return "Learned from this State's past QC results";
   return file.replace(/\.csv$/, '').replace(/_/g, ' ');
 }
@@ -74,7 +74,7 @@ export function SecondLookCasePanel({id}: {id: string}) {
               tone: 'neutral' as const,
             };
             return (
-              <li key={l.id} className="min-w-0 py-2 [overflow-wrap:anywhere]">
+              <li key={l.id} className="min-w-0 py-2 wrap-anywhere">
                 <Chip tone={r.tone}>{r.word}</Chip>{' '}
                 <span className="text-xs text-muted-foreground">
                   Sample month {fmtM(l.sampleMonth)} · {fmtD(l.createdAt)}

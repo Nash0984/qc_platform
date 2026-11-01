@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case document service: stores uploaded files as hashed, versioned content with type checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
+ * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
  * @module domain/documents/service
  * @see settings/sources (stored source texts that approval quotes must match)
  * @remarks
- * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type signature check, a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
+ * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a virus scan by the jurisdiction's ClamAV server before anything is saved (a virus or a silent scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
  * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:hold` and `doc:dispose:approve` (a second person) for lifecycle.
  */
 import {createHash, randomUUID} from 'node:crypto';
@@ -25,6 +25,8 @@ import {
   SOURCE_SEEDS,
 } from './reference.js';
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
+import {IMAGE_FORMATS, pictureHeader, tooManyPixels} from './screen_file.js';
+import {scanForViruses} from './virus_scan.js';
 
 const ymd = (v: unknown): string | null =>
   v === null || v === undefined
@@ -45,16 +47,15 @@ const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const norm = (s: string) =>
   s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. */
+/** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
 const SIGNATURES: Record<string, (b: Buffer) => boolean> = {
   'application/pdf': b => b.subarray(0, 5).toString('latin1') === '%PDF-',
-  'image/png': b =>
-    b
-      .subarray(0, 8)
-      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   'text/plain': b => !b.includes(0),
 };
+const MEDIA_TYPES = [
+  ...Object.keys(SIGNATURES),
+  ...Object.keys(IMAGE_FORMATS),
+] as [string, ...string[]];
 const UploadSchema = z
   .object({
     docType: z.enum(DOC_TYPES as [string, ...string[]]).optional(),
@@ -72,7 +73,7 @@ const UploadSchema = z
           ),
         'file name may not contain path or control characters',
       ),
-    mediaType: z.enum(Object.keys(SIGNATURES) as [string, ...string[]]),
+    mediaType: z.enum(MEDIA_TYPES),
     contentBase64: z.string().min(1),
     periodStart: DATE.optional(),
     periodEnd: DATE.optional(),
@@ -108,7 +109,7 @@ const RequirementSchema = z
   })
   .strict();
 
-type CaseRow = {
+interface CaseRow {
   id: string;
   reviewer_id: string | null;
   office: string;
@@ -116,7 +117,7 @@ type CaseRow = {
   cleared_by: string | null;
   reviewer_supervisor_id: string | null;
   reviewer_grade: string | null;
-};
+}
 
 export class DocumentService {
   readonly policy: Policy;
@@ -142,7 +143,40 @@ export class DocumentService {
     return this.cfg.agencyId;
   }
   private maxBytes() {
-    return this.cfg.documents?.maxUploadBytes ?? 10_000_000;
+    return this.cfg.documents.maxUploadBytes;
+  }
+
+  /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. With no scanner set (test and training copies only; production refuses to start), the file is not scanned. */
+  private async virusCheck(p: Principal, caseId: string, bytes: Buffer) {
+    const setting = this.cfg.documents.virusScan;
+    if (!setting) return;
+    const r = await scanForViruses(bytes, setting, this.cfg.outboundHosts);
+    if (r.outcome === 'clean') return;
+    if (r.outcome === 'virus_found') {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'document.virus_found',
+        resourceType: 'case',
+        resourceId: caseId,
+        outcome: 'failure',
+        detail: {
+          signatures: r.signatures,
+          sizeBytes: bytes.length,
+          contentHash: sha(bytes),
+        },
+      });
+      throw new DomainError(
+        'virus_found',
+        'The virus scanner found a virus in this file, so it was not saved. Do not open the file again. Ask the person who sent it for a new copy.',
+        422,
+      );
+    }
+    throw new DomainError(
+      'scan_unavailable',
+      'The virus scanner did not answer, so the file was not saved. Try again in a few minutes. If it keeps happening, tell your system administrator.',
+      503,
+    );
   }
 
   private async deny(
@@ -322,15 +356,26 @@ export class DocumentService {
     if (bytes.length > this.maxBytes())
       throw new DomainError(
         'too_large',
-        `File is larger than the ${this.maxBytes()} byte limit`,
+        `File is larger than the ${this.maxBytes()} byte limit. Make the file smaller, or split it into parts, and upload it again.`,
         413,
       );
-    if (!SIGNATURES[b.mediaType](bytes))
-      throw new DomainError(
+    const mismatch = () =>
+      new DomainError(
         'type_mismatch',
-        'The file contents do not match the declared type',
+        'The file contents do not match the declared type. Choose the file again and pick the type that matches it.',
         415,
       );
+    if (b.mediaType in IMAGE_FORMATS) {
+      const head = await pictureHeader(bytes);
+      if (head?.format !== IMAGE_FORMATS[b.mediaType]) throw mismatch();
+      const max = this.cfg.documents.maxImagePixels;
+      if (head.width * head.height > max)
+        throw new DomainError(
+          'too_large',
+          tooManyPixels(head.width * head.height, max),
+          413,
+        );
+    } else if (!SIGNATURES[b.mediaType](bytes)) throw mismatch();
     if (
       b.requirementCode &&
       !(await one(
@@ -344,6 +389,7 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
+    await this.virusCheck(p, caseId, bytes);
     const hash = sha(bytes);
     const retention = this.cfg.documents?.keepDays;
     const out = await this.db.transaction(async tx => {
@@ -449,7 +495,7 @@ export class DocumentService {
           p.id,
         ],
       );
-      return {documentId: docId!, version};
+      return {documentId: docId, version};
     });
     await this.log(p, 'document.upload', out.documentId, {
       caseId,
@@ -551,7 +597,7 @@ export class DocumentService {
         'The content of this document has been disposed of',
         410,
       );
-    const bytes = Buffer.from(v.content as Uint8Array);
+    const bytes = Buffer.from(v.content);
     if (sha(bytes) !== v.content_hash) {
       await this.audit.append({
         actorId: p.id,

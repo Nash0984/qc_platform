@@ -1288,6 +1288,76 @@
         }
       }
     },
+    "/api/admin/users/{id}/reset-sign-in": {
+      "post": {
+        "operationId": "admin.resetSignIn",
+        "summary": "Reset another person's passkeys, security keys and authenticator app after a lost key, and end their sessions",
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "description": "Why the sign-in is reset. Required, 3 to 500 characters.",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "maxLength": 80},
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The account whose sign-in is reset."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "passkeys": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Passkeys and security keys removed."
+                    },
+                    "appCode": {
+                      "type": "boolean",
+                      "description": "Whether an authenticator app was removed."
+                    },
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Sessions ended."
+                    }
+                  },
+                  "required": ["ok", "passkeys", "appCode", "sessions"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/admin/users/{id}/api-key": {
       "post": {
         "tags": ["admin"],
