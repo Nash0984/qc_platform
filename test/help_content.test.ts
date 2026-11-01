@@ -22,7 +22,7 @@ async function world() {
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const mk = async (
     id: string,
     role: string,

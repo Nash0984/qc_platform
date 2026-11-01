@@ -45,14 +45,14 @@ const WORD: Record<string, string> = {
   expired: 'Ran out',
 };
 
-type BreakGlassRow = {
+interface BreakGlassRow {
   id: string;
   status: string;
   reason: string;
   approvals: number;
   createdAt: string;
   expiresAt: string | null;
-};
+}
 
 /** Emergency account: two different people must approve before it switches on, and it switches off by itself. */
 export default function BreakGlass() {

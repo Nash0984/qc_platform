@@ -12,7 +12,7 @@
 import {fmtD, money} from '@/lib/api';
 import type {GoverningSource} from '../../../server/rules/governing';
 
-export type RuleRow = {
+export interface RuleRow {
   id: string;
   title: string;
   layer: string;
@@ -29,9 +29,9 @@ export type RuleRow = {
   inForce: boolean;
   hash: 'ok' | 'missing' | 'mismatch' | 'none';
   problems: number;
-};
+}
 /** One version of a rule as /api/rules/:id sends it. */
-export type RuleVersion = {
+export interface RuleVersion {
   id: string;
   title: string;
   layer: string;
@@ -61,9 +61,9 @@ export type RuleVersion = {
     verifiedAt?: string | null;
     governing?: GoverningSource[];
   };
-};
+}
 /** One line of the rule change list (/api/rule-changes). */
-export type RuleChangeRow = {
+export interface RuleChangeRow {
   id: string;
   title: string;
   ruleId: string;
@@ -73,7 +73,7 @@ export type RuleChangeRow = {
   proposedBy?: string | null;
   proposedAt: string;
   changes: {field: string; from: unknown; to: unknown}[];
-};
+}
 /** One rule change in full (/api/rule-changes/:id). */
 export type RuleChangeDetail = RuleChangeRow & {
   proposedById?: string;
@@ -87,7 +87,7 @@ export type RuleChangeDetail = RuleChangeRow & {
   decisionNote?: string | null;
 };
 /** What /api/rules/evaluate sends back: every value and the trace of rules read. */
-export type RuleEvaluation = {
+export interface RuleEvaluation {
   values: Record<string, unknown>;
   trace: {
     id: string;
@@ -102,8 +102,8 @@ export type RuleEvaluation = {
     citation: string;
     overrides?: {layer: string}[];
   }[];
-};
-export type Health = {
+}
+export interface Health {
   rulesInForceOn: string;
   total: number;
   inForce: number;
@@ -113,7 +113,7 @@ export type Health = {
   overlaps: {id: string; a: string; b: string}[];
   hashMismatch: number;
   hashMissingChecked: number;
-};
+}
 
 export const TIER: Record<
   number,

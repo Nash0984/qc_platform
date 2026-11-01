@@ -20,7 +20,12 @@ import {DomainError} from '../errors.js';
 import type {DocumentService} from './service.js';
 
 type ScreenDoc = Awaited<ReturnType<DocumentService['docFor']>>;
-import {FLAG_CODES, screenFile, type Flag} from './screen_file.js';
+import {
+  FLAG_CODES,
+  IMAGE_FORMATS,
+  screenFile,
+  type Flag,
+} from './screen_file.js';
 
 const Decision = z
   .object({
@@ -33,8 +38,7 @@ const Sample = z
     fileName: z.string().min(1).max(200),
     mediaType: z.enum([
       'application/pdf',
-      'image/png',
-      'image/jpeg',
+      ...(Object.keys(IMAGE_FORMATS) as [string, ...string[]]),
       'text/plain',
     ]),
     contentBase64: z.string().min(1),
@@ -134,6 +138,7 @@ export class DocumentScreeningService {
           ).slice(0, 10)
         : null,
       today: this.today(),
+      maxImagePixels: this.cfg.documents.maxImagePixels,
     };
   }
   private async store(
@@ -192,7 +197,7 @@ export class DocumentScreeningService {
       );
     const latest = await this.latestMeasurement();
     const measured = latest !== null && latest !== undefined;
-    const flags = screenFile(
+    const flags = await screenFile(
       Buffer.from(v.content),
       v.media_type,
       await this.contextFor(doc, requirementCode),
@@ -389,14 +394,17 @@ export class DocumentScreeningService {
           `No approved requirement ${s.requirementCode}`,
           404,
         );
-      const raised = screenFile(bytes, s.mediaType, {
-        docType: s.docType,
-        acceptedTypes: req?.accepted_types,
-        requirementTitle: req?.title,
-        maxAgeDays: req?.max_age_days ?? null,
-        periodEnd: s.periodEnd ?? null,
-        today,
-      }).map(f => f.code);
+      const raised = (
+        await screenFile(bytes, s.mediaType, {
+          docType: s.docType,
+          acceptedTypes: req?.accepted_types,
+          requirementTitle: req?.title,
+          maxAgeDays: req?.max_age_days ?? null,
+          periodEnd: s.periodEnd ?? null,
+          today,
+          maxImagePixels: this.cfg.documents.maxImagePixels,
+        })
+      ).map(f => f.code);
       for (const c of FLAG_CODES) {
         const e = s.expected.includes(c),
           r = raised.includes(c);

@@ -48,7 +48,7 @@ function walk(dir: string) {
       walk(p);
       continue;
     }
-    if ((!TEXT.test(name) && !/^\.env/.test(name)) || st.size > 2_000_000)
+    if ((!TEXT.test(name) && !name.startsWith('.env')) || st.size > 2_000_000)
       continue;
     readFileSync(p, 'utf8')
       .split('\n')

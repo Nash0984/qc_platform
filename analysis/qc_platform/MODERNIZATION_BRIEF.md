@@ -1,0 +1,198 @@
+<!--
+SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+SPDX-License-Identifier: LicenseRef-Proprietary
+-->
+
+# qc_platform modernization brief
+
+Written 2026-11-01 by `/code-modernization:modernize-brief`. Status: Phases 0 and 1 approved by Graham O'Neill on 2026-11-01; Phases 2 to 6 wait for a brief regenerated after the pilot. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands; a note in chat does not.
+
+Built from these inputs (git commit dates):
+
+| Input                                                                                                                            | Branch and commit | Date       |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------- |
+| `ASSESSMENT.md`, `topology.json`, `call-graph.mmd`, `critical-path.mmd`, `data-lineage.mmd`, `BUSINESS_RULES.md`, `PREFLIGHT.md` | PR #74, `91884f0` | 2026-10-30 |
+| `DELTA_CATALOG.md`, `BASELINE.md`, `PLAYBOOK.md`, `UPLIFT_NOTES.md`                                                              | PR #77, `6169269` | 2026-10-31 |
+
+Known drift since those inputs: PR #77 added S4, S9 and S11 (2026-10-31 to 11-01) and has 1,307 tests; PR #78 makes Z3 decide every case. The counts quoted below are from the inputs and read slightly low.
+
+## 1. Objective
+
+qc_platform is a 127,351-line TypeScript system (Fastify 5, PGlite or Postgres, React portal) that covers SNAP quality control under 7 CFR 275. The target is the same stack on its newest stable versions, holding every QC piece from every JAWN repo for the 12 release-1 programs, each piece checked against the law and against its source by an equivalence test. The timing comes from P.L. 119-21: from FY2028 a State with a payment error rate of 6% or more pays 5% to 15% of SNAP benefit costs (7 USC 2013(a)(2)(B)). FY2025's national rate was 10.62%, and 41 States plus DC are above 6%. The stack uplift is done (Node 26.13.0, every package current, 0 test results changed), so the remaining work is the harvest and the release-1 gaps.
+
+## 2. Target architecture
+
+```mermaid
+C4Container
+  title qc_platform release 1 (one deployment per agency)
+  Person(reviewer, "QC reviewer and supervisor", "Agency staff")
+  Person(analyst, "Agency analyst", "Works the Extra check list")
+  Person(admin, "Agency administrator")
+  System_Ext(sso, "Agency sign-in", "Entra, Okta or Google over OIDC or SAML")
+  System_Ext(iee, "Agency eligibility system", "Read only")
+  System_Ext(fna, "FNA SNAP-QCS", "Federal QC upload")
+  System_Ext(siem, "Agency SIEM", "Audit events")
+  System_Ext(kms, "Agency KMS", "Data keys")
+  System_Ext(clam, "Agency ClamAV", "Upload scan")
+  System_Boundary(qc, "qc_platform") {
+    Container(portal, "Staff web app", "React, Vite, USWDS layer", "Screens from jawn-benefits-portal, WCAG 2.1 AA")
+    Container(api, "API server", "Node 26, Fastify 5", "Routes, gates, policy, audit chain")
+    Container(engine, "Rule engine", "Rule records + Z3", "Decides each case; unsat cores name failed rules")
+    Container(flag, "Extra check list", "Rules plus harvested models", "7 legal controls, drift and fairness watch")
+    Container(letters, "Letters", "Templates + PDF browser", "Plain language, PDF/UA")
+    Container(export, "SNAP-QCS export", "File builder", "Verified layout, test upload")
+    ContainerDb(db, "Database", "Postgres on the agency's FedRAMP host", "Cases, findings, audit log")
+    ContainerDb(settings, "Settings and sources", "JSON + stored law texts", "Per-agency, per-program settings")
+  }
+  Rel(reviewer, portal, "Uses")
+  Rel(analyst, portal, "Uses")
+  Rel(admin, portal, "Configures")
+  Rel(portal, api, "HTTPS JSON")
+  Rel(api, engine, "Asks for eligibility and benefit")
+  Rel(api, flag, "Runs monthly lists")
+  Rel(api, letters, "Makes letters")
+  Rel(api, export, "Builds transmittals")
+  Rel(api, db, "SQL over TLS")
+  Rel(engine, settings, "Reads rule records")
+  Rel(api, sso, "Signs staff in")
+  Rel(api, iee, "Reads case facts")
+  Rel(export, fna, "Upload file")
+  Rel(api, siem, "Sends audit events")
+  Rel(api, kms, "Wraps data keys")
+  Rel(api, clam, "Scans uploads")
+```
+
+| Today (component or source)                                                  | Target                                                                                      |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `server/domain/*` (101 modules), `server/routes/*` (51)                      | API server; `server/domain/cases.ts` (2,474 lines, 8 tables) split by duty                  |
+| `server/rules/*` evaluator and `smt.ts`                                      | Rule engine: Z3 decides, the evaluator shows steps (PR #78)                                 |
+| `server/domain/second_look_*`, `ml_pipeline/` (0 edges today)                | Extra check list with harvested `jawn-quality-control` models (prediction, drift, fairness) |
+| `server/export/snapqcs.ts` (layout unverified, no upload)                    | SNAP-QCS export with a verified layout and a passing test upload                            |
+| `portal/pages/*` (56), `portal/components/*` (42)                            | Staff web app with the 25 QC screens from `jawn-benefits-portal`                            |
+| `settings/rules/*` (977 SNAP rows, 12 Medicaid, 0 for 10 programs)           | Rule records for all 12 programs, each from a named, stored primary source                  |
+| `jawn-iee` and `jawn-quality-control` prediction code (two diverging copies) | One harvested copy per program, with equivalence tests                                      |
+| PGlite in development                                                        | Postgres on each agency's FedRAMP host; Supabase for development only                       |
+| Audit hash chain                                                             | SIEM events as the main control, chain and signed checkpoints as extra (S5)                 |
+
+## 3. Phased sequence
+
+The stack uplift (Node 24 to 26, every package) is finished and is not a phase: `PLAYBOOK.md` and `UPLIFT_NOTES.md` record it. The remaining work rebuilds by harvest. Each piece comes in once from JAWN, passes the five checks (law agrees, tests prove the legal answer, security and privacy hold, it fits the product design, the product needs it) and lands as is, adapted, rebuilt, or raised to Graham. The execution command for harvest phases is `/code-modernization:modernize-transform`, module by module into the existing tree. Phase 1 is a pilot, and this brief is a hypothesis: what the pilot surfaces is expected to change the later phases, and a brief regenerated after the pilot is the normal path.
+
+```mermaid
+flowchart LR
+  P0[Phase 0: merge and baseline] --> P1[Phase 1: pilot harvest, 275.16 b triggers]
+  P1 --> P2[Phase 2: SNAP QC complete]
+  P2 --> P3[Phase 3: Extra check list on models]
+  P1 --> P5[Phase 5: 11 more programs]
+  P0 --> P4[Phase 4: production controls]
+  P0 --> P6[Phase 6: staff screens and design]
+  P2 --> R[Release 1]
+  P3 --> R
+  P4 --> R
+  P5 --> R
+  P6 --> R
+```
+
+### Phase 0: merge and baseline (no command; owner merges)
+
+- Scope: merge PR #77 (uplift, S2 to S4, S7, S9, S11), then rebase and merge PR #78 (Z3 decides), then PR #74 (analysis files) and PR #79 (workflow guide).
+- Entry: PR #77 and PR #78 green on CircleCI at their current heads.
+- Exit: `main` holds all four; `npm run verify` passes on `main` in CircleCI; one `analysis/qc_platform/` folder on `main`.
+- Scale: S. Risk: low. Risks: the #78 rebase conflicts in `package.json` (mitigation: rebase onto merged #77 and rerun `test/solve.test.ts`); stale counts in this brief (mitigation: regenerate after Phase 1).
+
+### Phase 1: pilot harvest (`/modernize-transform`)
+
+- Scope: one representative unit, the 7 CFR 275.16(b) corrective action triggers (payment, negative and not-complete records `qc.cap.*_trigger_pct`), run through the rule engine and Z3. It touches rule records, the engine, a JAWN source (`jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts`, whose rolling 6-month trigger is rejected as a legal trigger) and the corrective action screens.
+- Entry: Phase 0 exit met; `jawnarch` cloned in full at `b75fbe6cf` (read only); the harvest recipe written as a playbook in `analysis/qc_platform/`.
+- Exit: CAP-07 to CAP-10 at High confidence (a test proves each); Z3 and the evaluator agree on every trigger case (no `EngineMismatch`); the commit names the JAWN source file and commit; this brief regenerated with the pilot's findings.
+- Scale: S. Risk: medium. Risks: the trigger records are unsigned tier 2 (mitigation: SME confirms each against the stored eCFR text first); the recipe misses a step that later phases need (mitigation: that is the pilot's purpose; the playbook is revised before fan-out).
+
+### Phase 2: SNAP QC complete (`/modernize-transform`)
+
+- Scope: the 79 Low and 2 Medium P0 rules in `BUSINESS_RULES.md`: sampling plan rules (SAM-12 to 16), variance exclusions and negative cases with the FNS-245 schedule (REV-05 to 29), reporting (REP-07, 10, 11, 16, 17), liability and cost share under 7 CFR 275.23 (LIA-06 to 50), federal re-review (ARB-10 to 14). Also the verified SNAP-QCS layout and a test upload, the duplicate tier 0 and tier 2 records reduced to one, and `qc.liability.amount_cents` rounding.
+- Entry: Phase 1 exit met; harvest playbook approved; SME confirmation recorded for each Low rule before its unit starts.
+- Exit: every SNAP P0 rule at High confidence; a test FNA upload passes; `git grep -w FNS` returns only citations and history.
+- Scale: L. Risk: high. Risks: money rules wrong in front of FNA (mitigation: Z3 proofs plus characterization tests from published FNA examples); the SNAP-QCS layout has no public spec (mitigation: the test upload is the oracle; Graham obtains the procedure).
+
+### Phase 3: Extra check list on harvested models (`/modernize-transform`)
+
+- Scope: the 7 legal controls decided 2026-10-31; the `jawn-quality-control` models for prediction, drift and fairness (`computeSmtDemographicProxyParity`, CCN 90, needs equivalence tests); Second look, pre-approval and labelled cases moved onto Z3; `ml_pipeline` wired with a caller.
+- Entry: Phase 2 exit for the SNAP rules the list reads; the back-test (FY2022 train, FY2023 test) reproduced on the harvested code.
+- Exit: GRD-01 to 06 still High; the monthly equity report runs; the per-flag log exists; the FNS advanced-automation approval packet (memo of 2025-02-24) is drafted per agency.
+- Scale: M. Risk: high. Risks: disparate-impact exposure under 7 CFR 15b.4(b)(4) and 45 CFR 90.12(b) (mitigation: age, disability and protected traits never inputs; false-flag gap tests); a model that drifts after harvest (mitigation: drift watch and the 19.1% earned-income false-flag gap tracked monthly).
+
+### Phase 4: production controls (`/modernize-transform`, security units)
+
+- Scope: S1 SAML assurance, S5 SIEM audit events, S6 agency SSO first with passkeys as fallback, S8 envelope encryption with agency KMS, S10 Semgrep or CodeQL plus a CycloneDX SBOM; encrypted database connections; a deployment description for the agency's FedRAMP host.
+- Entry: Phase 0 exit; a name approved for each new setting and file (S5, S6, S8, S10); the Semgrep rules license answered.
+- Exit: each control has a test through its real interface; `docs/NIST_800_53_MAP.md` updated; the production start-up checks refuse a deployment missing any control.
+- Scale: M. Risk: medium. Risks: an agency SSO that lacks phishing-resistant claims (mitigation: the S1 SAML and OIDC acr rules); key handling mistakes (mitigation: follow the IRS Direct File envelope pattern and Pub 1075).
+
+### Phase 5: the other 11 programs (`/modernize-transform`, one program per unit)
+
+- Scope: Medicaid (12 rows today), TANF, WIC, LIHEAP, SSI, CCDF, Section 8, EITC, VITA, Philadelphia city programs and Summer EBT. For each: the review rule source named and stored, rule records written, the harvested prediction model with equivalence tests. The pilot unit is Medicaid, the only one with rows today.
+- Entry: Phase 1 exit; for each program, its primary review source stored in `settings/sources/` and named by Graham; the Medicaid pilot passes before the other 10 start.
+- Exit: each program's P0 rules at High confidence; per-agency, per-program settings read from published sources with source and date.
+- Scale: XL. Risk: high. Risks: no federal QC regime exists for some programs (LIHEAP says no national improper-payment rate exists) (mitigation: Graham decides what "QC" means per program before its unit); scope sprawl across 11 programs (mitigation: one program per unit, each through the gate).
+
+### Phase 6: staff screens and design system (`/modernize-transform`, UI units)
+
+- Scope: the 25 QC screens from `jawn-benefits-portal`, copied once with no runtime tie; the design tokens; USWDS layer (D3); screenshot checks (D11).
+- Entry: Phase 0 exit; a design system choice from the token sources; the browser floor per agency (D13) answered.
+- Exit: each screen passes axe-core with 0 WCAG 2.1 AA violations and a signed-in walk; Copy standard grade 8 or lower.
+- Scale: M. Risk: medium. Risks: portal code ties back to JAWN services (mitigation: rule 15, no runtime tie, checked by the typecheck); screen text drifts from the Copy standard (mitigation: review each screen against `docs/COPY_STANDARD.md`).
+
+## 4. Business walkthroughs
+
+| Persona                   | What happens                                                                                                                                                                                             | Code today                                                                                                 | Phase that changes it                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| QC reviewer               | Loads the month's sample, opens an assigned case, reads the household record, enters the finding, gets the variance against the Handbook codes, saves it with an audit entry                             | `server/domain/sample_service`, `cases`, `case_file`, `findings`, `calc`, `qc_rules`, `server/audit/chain` | Phase 2 (sampling plan rules, variance exclusions, negative cases); Z3 in Phase 0 |
+| QC supervisor             | Opens the review list, approves or returns a finding, drafts a transmittal, a second person approves it, staff upload the file to FNA outside the platform                                               | `server/domain/cases`, `server/routes/transmittals`, `server/export/snapqcs`                               | Phase 2 (verified layout and test upload); `cases.ts` split                       |
+| Agency analyst            | Opens the Extra check list, a run scores the month's cases with the approved rule list, flagged and random cases form the list, each is assigned and decided, results are watched for drift and fairness | `server/domain/second_look_*`, `model_monitoring`; `ml_pipeline` unused                                    | Phase 3                                                                           |
+| Caseworker or QC reviewer | Picks a case in Letters, merges the approved template, checks reading level and address, saves the letter and PDF, batches letters for the mail house                                                    | `server/domain/letters`, `reading_level`, `address_check`, `letters_pdf`                                   | Phase 6 (screens); mailing stays outside the platform                             |
+
+## 5. Behavior contract
+
+`BUSINESS_RULES.md` holds 122 P0 rules. 41 are at High confidence and form the regression suite that every phase must keep green:
+
+- Sampling: SAM-01 to SAM-08.
+- Case review: REV-01 to REV-04.
+- Error findings: ERR-01 to ERR-05, ERR-08 to ERR-10.
+- Reporting: REP-01 to REP-06.
+- Liability and cost share: LIA-01 to LIA-04.
+- Arbitration: ARB-01 to ARB-05.
+- Error prediction guardrails: GRD-01 to GRD-06.
+
+81 P0 rules are below High confidence (2 Medium, 79 Low). Each one blocks the phase that implements it until an SME confirms its record against the stored source: SAM-12, 13, 14, 16; REV-05 to 07, 10, 12 to 23, 26 to 29; ERR-07; REP-07, 10, 11, 16, 17; CAP-07 to 10; LIA-06 to 22, 24 to 44, 47 to 50; ARB-10 to 14.
+
+## 6. Validation strategy
+
+| Phase      | Validation                                                                                                                                              | Why                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 0          | CircleCI full run; `BASELINE.md` comparison                                                                                                             | The merge changes no behavior; the baseline proves it                                         |
+| 1, 2       | Characterization tests from published FNA and eCFR examples; Z3 and evaluator agreement on every case; equivalence tests against the JAWN source commit | Money and federal rules; the law is the oracle, and JAWN is checked against it, never trusted |
+| 2 (export) | Test upload to SNAP-QCS                                                                                                                                 | No public layout spec exists; the upload is the only oracle                                   |
+| 3          | Back-test on public QC data; property tests on the 7 controls; monthly equity report                                                                    | Disparate-impact exposure; models need measured, not assumed, behavior                        |
+| 4          | Integration tests through each real interface (SSO, SIEM, KMS, ClamAV stand-ins); start-up refusal tests                                                | Controls fail closed only if the real boundary is tested                                      |
+| 5          | Same as 1 and 2, per program; the Medicaid pilot first                                                                                                  | Each program has its own law                                                                  |
+| 6          | axe-core, signed-in walk, Copy standard review                                                                                                          | WCAG 2.1 AA and Section 508                                                                   |
+
+## 7. Open questions
+
+- [x] Phase 0: merge order confirmed as #77, then #78 rebased, then #74 and #79.
+- [x] Execution command: `/modernize-transform` into the existing tree (this brief) instead of `/modernize-reimagine`, which the 2026-10-30 plan named and which scaffolds new services under `modernized/`.
+- [x] Phase 1 pilot unit: 7 CFR 275.16(b) triggers.
+- [ ] Phase 5: what "QC review" means for programs with no federal QC regime (LIHEAP, Philadelphia city programs, VITA), and the primary source for each.
+- [ ] Phase 2: who signs off the tier 2 sampling and trigger records; the SNAP-QCS test upload procedure; the 2026 FNA form names for the 380 and 245.
+- [ ] Phase 2: rounding for `qc.liability.amount_cents` (7 CFR 275.23(d)(2)).
+- [ ] Phase 3: the 2 States for re-review points, the FCA lawyer, one State's vendor rules (field tests).
+- [ ] Phase 4: Semgrep rules license or CodeQL; names for S5, S6, S8, S10.
+- [ ] Phase 6: browser versions each State's staff use (D13); who runs the signed-in walks (D3, D11).
+- [ ] The Codacy CLI needs a `CODACY_API_TOKEN` network secret in the environment settings.
+
+## 8. Approval
+
+```
+Approved by: Graham O'Neill  Date: 2026-11-01
+Approval covers: Phase 1 only (with Phase 0)
+```

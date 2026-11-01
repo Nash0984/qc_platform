@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Failure-injection tests for the eligibility-system connectors and readers: refused connection, 5xx, no body, slow start, stalled or oversize body, path escape, symlink, truncated or wrongly encoded file, credential leaks, and the circuit breaker.
+ * @file Failure-injection tests for the eligibility-system connectors and readers: refused connection, 5xx, no body, slow start, stalled or oversize body (also through Node's own fetch against a local server), path escape, symlink, truncated or wrongly encoded file, credential leaks, and the circuit breaker.
  * @module iee_connectors.test
  * @see docs/IEE_ADAPTERS_DESIGN.md (Conformance suite and failure injection)
  * @remarks
- * Data handled: synthetic test data only; test doubles stand in for every remote source.
+ * Data handled: synthetic test data only; test doubles or a local server stand in for every remote source.
  * Access: none - tests.
  */
 import {test} from 'node:test';
@@ -14,6 +14,8 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, writeFileSync, symlinkSync, mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
 import {
   uploadConnector,
   pathConnector,
@@ -118,6 +120,56 @@ test('http: a good transfer, a refused connection, a 5xx, no body, a slow start,
     ),
     'too_large',
   );
+});
+
+test("http: with Node's own fetch, a good transfer, a 5xx, a refused connection, a stalled body and an oversize body each give their own reason", async () => {
+  // A local server stands in for the eligibility system, so the bundled fetch (undici) streams, aborts and refuses for real.
+  const STALL_MS = 300;
+  const LONG_MS = 5_000;
+  const UNAVAILABLE = 503;
+  const BIG_BYTES = 200;
+  const LIMIT_BYTES = 1_000;
+  const SMALL_LIMIT_BYTES = 100;
+  const server = createServer((req, res) => {
+    if (req.url === '/ok') {
+      res.write('a|b\n');
+      res.end('1|2\n');
+    } else if (req.url === '/down') {
+      res.writeHead(UNAVAILABLE).end();
+    } else if (req.url === '/stall') {
+      res.write('a|b\n');
+    } else res.end('x'.repeat(BIG_BYTES));
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  const {port} = server.address() as AddressInfo;
+  const local: FetchLike = (u, init) =>
+    fetch(`http://127.0.0.1:${port}${new URL(u).pathname}`, init);
+  const read = (
+    path: string,
+    o = {timeoutMs: LONG_MS, maxBytes: LIMIT_BYTES},
+  ) =>
+    httpConnector({
+      url: `https://ee.example.test${path}`,
+      fetchImpl: local,
+    }).read(o);
+  try {
+    assert.equal(await read('/ok'), 'a|b\n1|2\n');
+    assert.equal(await code(read('/down')), 'http_error');
+    assert.equal(
+      await code(read('/stall', {timeoutMs: STALL_MS, maxBytes: LIMIT_BYTES})),
+      'timeout',
+    );
+    assert.equal(
+      await code(
+        read('/big', {timeoutMs: LONG_MS, maxBytes: SMALL_LIMIT_BYTES}),
+      ),
+      'too_large',
+    );
+  } finally {
+    server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+  assert.equal(await code(read('/ok')), 'refused');
 });
 
 test('http: only https, and a missing setting fails closed rather than using a default', () => {

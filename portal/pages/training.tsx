@@ -31,7 +31,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-type Certificate = {
+interface Certificate {
   serial: string;
   moduleCode: string;
   moduleTitle: string;
@@ -39,7 +39,7 @@ type Certificate = {
   expiresOn?: string | null;
   status: string;
   expired?: boolean;
-};
+}
 
 /** Error patterns and the training that answers them. Rank is by error dollars, and no trend is shown because results carry no time series yet. */
 export default function Training({go}: {go: (t: string) => void}) {

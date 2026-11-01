@@ -126,13 +126,13 @@ export class StaffService {
         p.id,
       ],
     );
-    type Row = {
+    interface Row {
       id: string;
       name: string;
       grade: string | null;
       byStage: Record<string, number>;
       open: number;
-    };
+    }
     const by = new Map<string, Row>();
     for (const r of rows) {
       const e: Row = by.get(r.id) ?? {

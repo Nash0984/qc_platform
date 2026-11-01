@@ -402,7 +402,7 @@ test('every run is audited, with the model, list digest and result but no case f
     )
   ).rows;
   assert.equal(rows.length, before + 1);
-  const d = JSON.parse(rows[rows.length - 1]!.detail) as {
+  const d = JSON.parse(rows[rows.length - 1].detail) as {
     result: string;
     sha256: string;
   };
@@ -441,7 +441,7 @@ test('PROOF 1 (by reading the code and the schema): the screen modules never nam
   const fks = await foreignKeysFrom(['second_look_']);
   assert.ok(fks.length > 0, 'the check must find the second-look tables');
   assert.deepEqual(
-    fks.filter(x => /-> sample_/.test(x)),
+    fks.filter(x => x.includes('-> sample_')),
     [],
     'second-look tables must not point at the sample tables',
   );

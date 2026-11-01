@@ -52,12 +52,12 @@ import {
 import {toast} from 'sonner';
 import {fmtLong, plural} from '@/lib/terms';
 
-type DisputeClock = {
+interface DisputeClock {
   status: string;
   windowOpen: boolean;
   overdue: boolean;
   daysRemaining: number;
-};
+}
 type DisputeDetail = DisputeClock & {
   lastDay: string;
   extendedFrom?: string | null;
@@ -497,7 +497,7 @@ export default function Disputes() {
           <TextField
             id={chk.id('letter')}
             error={chk.err('letter')}
-            className="max-w-[12rem]"
+            className="max-w-48"
             label="Date the State got the letter"
             type="date"
             value={f.letterReceived}
@@ -505,7 +505,7 @@ export default function Disputes() {
           />
           <TextField
             optional
-            className="max-w-[12rem]"
+            className="max-w-48"
             label="Date the State disposed of the review"
             hint="Disposed means the State gave its final decision on the review. Fill this in only if the review has no date cleared."
             type="date"

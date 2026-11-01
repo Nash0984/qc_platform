@@ -120,7 +120,7 @@ test('the evidence service scores a learned list and names every gate; a seeded 
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-9',$1,'adm-9@example.test','adm-9','human','active')",
     [agency],

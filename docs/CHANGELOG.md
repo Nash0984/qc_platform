@@ -12,6 +12,52 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-01 Every upload is scanned for viruses before it is saved
+
+- New setting `documents.virusScan` (`url`, `timeoutMs`, default 30,000 ms) in `server/config.ts` names the jurisdiction's ClamAV server. `server/domain/documents/virus_scan.ts` sends each upload there with the clamd INSTREAM command (clamd(8)) after the file-type check and before anything is saved. It uses Node's `net` and `tls`, sends the host name (SNI) over TLS, and ends the scan at `timeoutMs`. clamscan 2.4.0, the most used npm client, was tried and dropped: its timeout does not end a scan that has started, so a scanner that never answers holds the upload, sends no SNI, and runs a local clamdscan binary on each call.
+- A file with a virus is refused with 422 `virus_found`, and the audit trail gets `document.virus_found` with the virus names, size and hash. If the scanner does not answer, the upload is refused with 503 `scan_unavailable`. Nothing unscanned is stored. The OWASP File Upload Cheat Sheet (read 2026-11-01) says to run each file through an antivirus.
+- A production deployment must set `documents.virusScan`, use a `tls://` address (a TLS proxy in front of clamd; put the agency's own certificate authority in `NODE_EXTRA_CA_CERTS`) and list its host in `outboundHosts`, or it refuses to start. Test and training copies without it print a warning at start-up.
+- Tests in `test/virus_scan.test.ts` run a stand-in ClamAV server on a local port with the EICAR test file.
+
+## 2026-10-30 Security headers come from helmet; changes sent by another site are refused
+
+- `server/routes/gate.ts` sets the security headers with @fastify/helmet 13.2.0 (helmet 8.3.0) in place of hand-written headers. The Content-Security-Policy is the same as before. New: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `Origin-Agent-Cluster: ?1`, plus helmet's other defaults. `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and HSTS only over https are kept. `Cache-Control: no-store` is unchanged.
+- `style-src 'unsafe-inline'` stays. Without it, the built app loaded in Playwright had 2 CSP violations on each of the sign-in page, Home, Letters, Policy chat and My account. sonner 2 (`portal/components/ui/sonner.tsx`) adds a `<style>` element at load; react-remove-scroll (under `portal/components/ui/dialog.tsx` and `sheet.tsx`) adds one when a dialog opens.
+- Fetch Metadata resource isolation (OWASP CSRF Prevention Cheat Sheet): a request that changes data and carries `Sec-Fetch-Site: cross-site` is refused with 403 `cross_site`. No header, `same-origin`, `same-site` and `none` pass. The SAML return is exempt. The CSRF token check is unchanged.
+- Removed a dead `/scim/v2/` check in the gate (backlog item).
+- Docs: `docs/AUTH_DESIGN.md` (Sessions), `docs/CONVENTIONS.md` (Security headers). Tests in `test/routes.guard.test.ts`.
+
+## 2026-10-30 The letter PDF browser is shut in
+
+- `server/domain/letters_pdf.ts`: Chromium starts with only the environment it needs (`PATH`, `HOME`, `TMPDIR`, locale, `TZ`, fontconfig and XDG folders). It no longer gets the server's whole environment, so `QCP_DATA_KEY`, `DATABASE_URL` and tokens stay out of the browser process. playwright-core 1.64.1 `launch({env})`.
+- Each letter context is offline (`offline: true`), JavaScript stays off, and `context.route('**/*')` aborts every request except the page's own content (`about:` and `data:`). A letter that names an outside picture, style sheet or font still prints, without it.
+- `printHtmlPdfs` prints whole HTML documents in these contexts; `makeLetterPdfs` uses it and adds the PDF/UA-1 metadata as before.
+- Tests (`test/letters.verify.test.ts`): a letter with an outside picture, style sheet and font prints and the test server gets no request (the same page in a plain context asks for 2); the browser processes, read from `/proc`, hold none of `QCP_DATA_KEY`, the SCIM token variable named in `server/config.ts`, `DATABASE_URL`, `SIEM_TOKEN`, `NOTIFY_INBOUND_SECRET` or `CALL_HASH_KEY`.
+
+## 2026-10-30 Pictures are checked with sharp, under a pixel limit
+
+- `server/domain/documents/screen_file.ts` opens every picture with sharp 0.35.5 (libvips 8.18.7) in place of the hand-written PNG reader and JPEG size reader. The old PNG reader inflated the whole image with no size limit. The blank, blurry, too-small and damaged checks now run on PNG, JPEG, WebP, TIFF and HEIC/HEIF. A JPEG is measured directly, so the `low_detail` guess from bytes per pixel is no longer raised; the code stays in the list so stored flags still read. Flag codes and reasons are unchanged.
+- New setting `documents.maxImagePixels` (default 100,000,000; floor 360,000; ceiling 268,402,689, sharp's own default). It is passed to sharp's `limitInputPixels`. A picture over it is read from its header only. Screening flags it as damaged, and an upload is refused (413), with words that ask for a scan at a lower resolution.
+- Uploads may now declare `image/webp`, `image/tiff`, `image/heic` and `image/heif`. A picture upload is checked by sharp's reading of the header, which must name the declared format. PDF and text checks are unchanged.
+- `screenFile` is async; `server/domain/documents/screening.ts` awaits it. The `documents` settings block now always exists (`prefault`), so `documents.maxUploadBytes` is read without a second default in `service.ts`.
+- Upload errors say what to do next (`docs/COPY_STANDARD.md`).
+
+## 2026-10-30 Every staff role signs in with a passkey; recovery codes are gone
+
+- Default: every staff account needs a phishing-resistant second factor. That is a passkey or security key (WebAuthn; a synced passkey is fine at AAL2), or an agency OIDC sign-in whose ID token says `acr` is `phr` or `phrh`. Authenticator app codes are refused. Sources: NIST SP 800-63B-4 (July 2025) sec. 2.2.2; OMB M-22-09; OpenID Connect EAP ACR Values 1.0. AAL3 is not added; QC systems are Moderate impact (SP 800-63-4 sec. 3.3).
+- Settings: `auth.mfa.phishingResistantRoles` and `auth.mfa.recoveryCodes` are removed. `auth.mfa.appCodeRoles` (default empty) lists roles that may use app codes, and `auth.mfa.appCodeReason` says why. The settings check fails on listed roles with no reason and on unknown roles. The break-glass administrator never may use app codes.
+- Recovery codes are removed: the `recovery_codes` table, the `recoveryCode` field on `POST /api/auth/mfa/verify`, the recovery screens and the `recovery_code_used` notice.
+- Lost key: `POST /api/admin/users/{id}/reset-sign-in` (`admin.resetSignIn`). It needs the new permission `user:reset_sign_in` (security manager only) and the new gate HG-13 (fresh second factor, reason). It removes the person's passkeys and app, ends their sessions, writes `auth.mfa.reset` and tells the person and the security role. Nobody can reset their own sign-in.
+- Agency sign-in: a provider with `trustIdpMfa` is asked for `acr_values=phr`. Only `acr` `phr` or `phrh` skips the local key. `amr` `mfa` alone counts only for roles in `appCodeRoles`. SAML never counts.
+- `locked_out` notices now also fire on a lock from wrong app codes.
+- Tests sign in with a software passkey (`test/support.ts`).
+
+## 2026-10-30 Coverage is checked on changed lines, in the repository
+
+- `.circleci/config.yml`: the `coverage-upload` job, which sent coverage to Codacy and waited on a `CODACY_PROJECT_TOKEN` that was never added, is replaced by `coverage-check`. It merges the 3 lcov parts with diff-cover 11.0.0 and fails when lines a branch adds or changes are under 90 percent covered. No job reads a secret now. Codacy's pull request check for code issues is unchanged; it needs no token.
+- `npm run test:coverage` adds `--enable-source-maps`. Without it, a function that never ran counted as covered.
+- `docs/CONVENTIONS.md` (Running the tests) gives the rule, the source and the local command.
+
 ## 2026-10-27 Codacy configuration file
 
 - `.codacy.yaml` is new, at the repository root where Codacy reads it (from the default branch). It leaves `research/**` out of Codacy's analysis: the research notes are Markdown working papers, and a local scan on 2026-10-27 found their style warnings made up about half of the 560 Markdown findings. Per Codacy's docs the file's excluded paths replace the "Ignored files" list in the Codacy app, and the file cannot turn tools or patterns on or off; that stays in the Codacy app and the Codacy CLI.

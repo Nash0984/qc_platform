@@ -10,13 +10,13 @@ Scope: the whole repo. There is one instruction file, `CLAUDE.md` in the repo ro
 
 ## Read before each step
 
-| Step               | Read                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning           | `CLAUDE.md` "How to work", [Architecture](ARCHITECTURE.md), `.handoff/backlog.md`, `.handoff/closed_questions.md`, and open branches for the same work.           |
-| Building           | [Conventions](CONVENTIONS.md) for the code rules, [Copy standard](COPY_STANDARD.md) for any words a person reads, and `server/config.ts` for per-agency settings. |
-| Checking           | [Conventions](CONVENTIONS.md) "How it is enforced" and "Running the tests", `package.json` scripts, and [Test map](TEST_MAP.md).                                  |
-| Review             | The same files as building, plus the change's own requirement rows in `settings/spec/row-ids.json`.                                                               |
-| Commit, push or PR | `CLAUDE.md` "Git". The commit hook is `.githooks/pre-commit`. Never skip it.                                                                                      |
+| Step               | Read                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Planning           | `CLAUDE.md` "How to work", `analysis/qc_platform/MODERNIZATION_BRIEF.md`, [Architecture](ARCHITECTURE.md), `.handoff/backlog.md`, `.handoff/closed_questions.md`, and open branches for the same work. |
+| Building           | [Conventions](CONVENTIONS.md) for the code rules, [Copy standard](COPY_STANDARD.md) for any words a person reads, and `server/config.ts` for per-agency settings.                                      |
+| Checking           | [Conventions](CONVENTIONS.md) "How it is enforced" and "Running the tests", `package.json` scripts, and [Test map](TEST_MAP.md).                                                                       |
+| Review             | The same files as building, plus the change's own requirement rows in `settings/spec/row-ids.json`.                                                                                                    |
+| Commit, push or PR | `CLAUDE.md` "Git". The commit hook is `.githooks/pre-commit`. Never skip it.                                                                                                                           |
 
 ## Where each topic lives
 
@@ -38,6 +38,9 @@ Scope: the whole repo. There is one instruction file, `CLAUDE.md` in the repo ro
 | Setup on a new machine      | First run, a new container                            | `README.md` "Run it"; `.nvmrc`; `.env.example` for setting names; `dev/keycloak/` for local sign-in                          |
 | Test database               | Tests on Postgres                                     | [Conventions](CONVENTIONS.md) "Running the tests". Never point tests at an agency database.                                  |
 | Training data and ML        | `ml_pipeline/` changes                                | `ml_pipeline/PIPELINE.md`; [Review of the predictive modules](ML_PIPELINE_REVIEW_2026-10-14.md)                              |
+| Modernization plan          | Planning harvest or release-1 work                    | `analysis/qc_platform/MODERNIZATION_BRIEF.md`; its phase entry and exit criteria bind the work                               |
+| Commands and layout         | Finding a command or a folder                         | `CLAUDE.md` "Commands and layout"; `package.json` scripts                                                                    |
+| Dependencies                | Adding or updating a package                          | [Conventions](CONVENTIONS.md) "Dependencies"; exceptions in `osv-scanner.toml`                                               |
 | Licenses                    | New files that are not source code, third-party files | `REUSE.toml`                                                                                                                 |
 
 ## Which skill fits each task

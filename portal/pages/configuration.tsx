@@ -29,7 +29,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-type Dep = {
+interface Dep {
   agencyId: string;
   brand: {
     agency: string;
@@ -50,8 +50,8 @@ type Dep = {
     how?: string;
     page?: string;
   }[];
-};
-type Row = {
+}
+interface Row {
   id: string;
   title: string;
   authority: string | null;
@@ -63,7 +63,7 @@ type Row = {
   differs: boolean | null;
   citation: string;
   tier: number;
-};
+}
 const show = (v: unknown, unit: string) =>
   v === null || v === undefined
     ? 'not set'

@@ -136,7 +136,7 @@ export class Provisioning {
         [userId],
       )
     )
-      .map(r => r.role_id as string)
+      .map(r => r.role_id)
       .sort();
     if (cur.join(',') !== roles.join(','))
       await this.auth.setRoles(userId, roles, via, true);
@@ -151,7 +151,7 @@ export class Provisioning {
         'SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.agency_id=$2',
         [userId, this.cfg.agencyId],
       )
-    ).map(r => r.display_name as string);
+    ).map(r => r.display_name);
     return this.applyGroups(userId, names, 'scim');
   }
 
@@ -213,7 +213,7 @@ export class Provisioning {
           'identity_removed',
           'Your account here was turned off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.',
         );
-    } else if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id!);
+    } else if (rebind) await this.bind(userId, p.issuer, u.scim_external_id!);
   }
 
   /** Links a provider identity (issuer plus subject) to an account. One identity belongs to one account. */

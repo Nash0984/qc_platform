@@ -77,7 +77,7 @@ async function world() {
         'Checked against the cited sections',
       );
     await training.publish(checker, id);
-    return {id, lessons: g.lessons.map(l => l.id as string)};
+    return {id, lessons: g.lessons.map(l => l.id)};
   };
   return {
     ...env,
@@ -117,7 +117,7 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       'Checked against nothing at all',
     ),
     (e: {code: string; message: string}) =>
-      e.code === 'no_citations' && /cannot be verified/.test(e.message),
+      e.code === 'no_citations' && e.message.includes('cannot be verified'),
   );
   assert.equal(
     (await w.training.get(w.author, id)).lessons[1].verification,

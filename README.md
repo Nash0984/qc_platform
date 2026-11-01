@@ -7,7 +7,8 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 ## Run it
 
 ```
-nvm use                          # Node 24, the version in .nvmrc (on Windows, nvm-windows: nvm install 24, then nvm use 24)
+nvm use                          # Node 26.13.0, the version in .nvmrc (on Windows, nvm-windows: nvm install 26.13.0, then nvm use 26.13.0)
+npm install -g npm@12.2.1        # the npm version in devEngines in package.json; npm 12 runs no package install script unless allowScripts in package.json approves it
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
@@ -22,7 +23,7 @@ npm test                         # every test in test/; to run them on Postgres,
 npm run typecheck
 ```
 
-Demo logins: `reviewer1@`, `supervisor@`, `director@`, `county@`, `policy@`, `corrective@`, `fns@`, `admin@`, `auditor@demo.example`; password `Demo-Passphrase-2026!`. First login forces authenticator enrolment (scan the QR, or type the key into any TOTP app) and shows 10 one-time recovery codes. Seeding is refused when `NODE_ENV=production`.
+Demo logins: `reviewer1@`, `supervisor@`, `director@`, `county@`, `policy@`, `corrective@`, `fns@`, `admin@`, `auditor@demo.example`; password `Demo-Passphrase-2026!`. First login forces authenticator enrolment: scan the QR, or type the key into any TOTP app. Seeding is refused when `NODE_ENV=production`.
 
 Data lives in an embedded Postgres (PGlite) under `./data`. No hosting or external database is assumed; the SQL is plain Postgres so any server can replace it later.
 

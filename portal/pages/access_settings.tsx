@@ -58,13 +58,13 @@ const Perms = ({list, none = 'nothing'}: {list: string[]; none?: string}) =>
     </>
   );
 
-type Role = {
+interface Role {
   permissions: string[];
   casework: boolean;
   postTransmissionOnly?: boolean;
   duties?: {text: string; source: string}[];
-};
-type Change = {
+}
+interface Change {
   id: string;
   version: number | null;
   status: string;
@@ -79,13 +79,13 @@ type Change = {
   concurred_at?: string;
   decision_note?: string;
   rollback_of?: string;
-};
-type View = {
+}
+interface View {
   catalog: string[];
   baseline: Record<string, Role>;
   effective: Record<string, Role>;
   changes: Change[];
-};
+}
 
 const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral' | 'info'> = {
   proposed: 'warn',
@@ -173,7 +173,7 @@ export default function AccessSettings() {
       ),
     );
   };
-  const mine = S.me?.user?.id as string | undefined;
+  const mine = S.me?.user?.id;
 
   const propose = chk.submit(async () => {
     try {
@@ -299,14 +299,14 @@ export default function AccessSettings() {
                     <Disclosure
                       summary={n === 1 ? '1 permission' : `${n} permissions`}
                     >
-                      <p className="break-words text-sm">
+                      <p className="wrap-break-word text-sm">
                         <Perms
                           list={[...data.effective[r].permissions].sort()}
                         />
                       </p>
                     </Disclosure>
                   </TableCell>
-                  <TableCell className="break-words text-sm">
+                  <TableCell className="wrap-break-word text-sm">
                     {c.add.length + c.remove.length === 0 ? (
                       'No'
                     ) : (
