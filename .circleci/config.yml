@@ -11,6 +11,7 @@
 # A Linux virtual machine (Ubuntu 24.04, like the old runner), because the PDF browser needs a sandbox a container does not give, and Docker runs the Postgres server there.
 # Orb circleci/node 7.2.1: its source was read through the CircleCI connector on 2026-10-25. Its install command reads .nvmrc when no node-version is given.
 # Coverage: the 3 parts on the pinned Node write lcov reports (scripts/verify.sh, third argument) and hand them on. The coverage-check job merges them and fails when the lines a branch adds or changes are under 90 percent covered (diff-cover, against origin/main).
+# Test results: each tests job writes a JUnit report (TEST_RESULTS_FILE, read by scripts/verify.sh) and stores it, so CircleCI lists every test, its time and any failure.
 # Data handled: the repository's synthetic test data only. No job reads a secret.
 version: 2.1
 
@@ -95,6 +96,8 @@ jobs:
     environment:
       # Trust sign-in: the database lives only inside this job, so no password is stored or printed.
       TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # verify.sh adds Node's junit reporter when this is set; store_test_results below reads the folder.
+      TEST_RESULTS_FILE: test-results/node/results.xml
     steps:
       - checkout
       - run:
@@ -132,6 +135,9 @@ jobs:
                 name: Verify (tests, part << parameters.part >> of 3)
                 no_output_timeout: 15m
                 command: npm run verify -- tests << parameters.part >>/3
+      # Runs after a failed step too (CircleCI configuration reference, "store_test_results"), so a red job lists its failing tests.
+      - store_test_results:
+          path: test-results
 
   coverage-check:
     description: >-

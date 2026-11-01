@@ -2,11 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once; a third argument, a file path, also writes an lcov coverage report of the server and script code there.
+# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once; a third argument, a file path, also writes an lcov coverage report of the server and script code there. When TEST_RESULTS_FILE is set, the tests also write a JUnit report there for CI.
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
-# Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests").
+# Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 part="${1:-all}"
@@ -91,6 +91,11 @@ reporters="--test-reporter=tap --test-reporter-destination=stdout"
 # Coverage comes from c8 (the test:coverage script), which reads V8's coverage and the source maps tsx writes, so lines are TypeScript lines. Node's own --experimental-test-coverage marks lines of a function that never ran as covered without --enable-source-maps, and with it writes "undefined" line numbers that diff-cover cannot read (Node 24.22.2 and 26.13.0, measured 2026-10-30). c8 writes coverage/lcov.info with repository-relative paths; the file is moved to the path given.
 test_script="test"
 [ -n "$coverage_file" ] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
+# A JUnit report lets CI list each test with its result and time (Node docs, "Test runner", junit reporter). TEST_RESULTS_FILE names the file; unset, none is written.
+if [ -n "${TEST_RESULTS_FILE:-}" ]; then
+  mkdir -p "$(dirname "$TEST_RESULTS_FILE")"
+  reporters="$reporters --test-reporter=junit --test-reporter-destination=$TEST_RESULTS_FILE"
+fi
 NODE_OPTIONS="$node_options $reporters" step "tests" "$tests_secs" npm run --silent "$test_script"
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
