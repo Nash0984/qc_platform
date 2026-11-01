@@ -23,6 +23,23 @@ ecosystem = "npm"
 license.ignore = true
 reason = "MPL-2.0 build tool used unchanged; its files are not changed or shipped"
 
+# axe-core (MPL-2.0) is Deque's accessibility rule engine, which eslint-plugin-jsx-a11y-x runs when the web app is linted. It is not built into the app or shipped.
+# MPL 2.0 FAQ Q5, Q6 and Q11 (mozilla.org, read 2026-11-01): duties apply only on distribution, and only to the MPL files. Google's license policy (opensource.google, read 2026-11-01) files MPL as reciprocal.
+# Owner asked for the professional answer, 2026-11-01: allow this package only. Any other MPL package still fails the check.
+[[PackageOverrides]]
+name = "axe-core"
+ecosystem = "npm"
+license.ignore = true
+reason = "MPL-2.0 lint dependency used unchanged; its files are not changed or shipped"
+
+# caniuse-lite (CC-BY-4.0) is browser-support data read by @babel, which eslint-plugin-react-hooks uses when the web app is linted. It is not shipped.
+# Google's license policy (opensource.google, read 2026-11-01) files CC BY as a notice license. Allow this package only.
+[[PackageOverrides]]
+name = "caniuse-lite"
+ecosystem = "npm"
+license.ignore = true
+reason = "CC-BY-4.0 data used at lint time only; not shipped"
+
 # png-js 2.0.0 ships an MIT LICENSE file but its package.json names no license.
 [[PackageOverrides]]
 name = "png-js"
@@ -30,6 +47,14 @@ version = "2.0.0"
 ecosystem = "npm"
 license.override = ["MIT"]
 reason = "LICENSE file in the npm package is MIT"
+
+# electron-to-chromium 1.5.472 (browserslist data, via @babel in eslint-plugin-react-hooks) declares ISC in its package.json and LICENSE file; osv-scanner reports it as UNKNOWN.
+[[PackageOverrides]]
+name = "electron-to-chromium"
+version = "1.5.472"
+ecosystem = "npm"
+license.override = ["ISC"]
+reason = "package.json and LICENSE in the npm package are ISC"
 
 # USWDS LICENSE.md: GSA's work is CC0-1.0; it bundles Apache-2.0 icons and OFL-1.1 fonts.
 [[PackageOverrides]]

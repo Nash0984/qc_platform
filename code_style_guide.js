@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary AND Apache-2.0
 
 /**
- * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app. The gts rules are copied from gts 7.0.0 (build/src/index.js, Apache-2.0, Google LLC), because gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06, and its ESLint 10 update (google/gts PR #959) is not released. Go back to `import gts from 'gts'` once a gts release supports ESLint 10.
+ * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app. The web app's .tsx files also run React's hooks rules (eslint-plugin-react-hooks) and the accessibility rules of eslint-plugin-jsx-a11y-x, the ESLint 10 fork of eslint-plugin-jsx-a11y. The gts rules are copied from gts 7.0.0 (build/src/index.js, Apache-2.0, Google LLC), because gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06, and its ESLint 10 update (google/gts PR #959) is not released. Go back to `import gts from 'gts'` once a gts release supports ESLint 10.
  * @module code_style_guide
- * @see https://github.com/google/gts (7.0.0); https://eslint.org/version-support/ (read 2026-10-31)
+ * @see https://github.com/google/gts (7.0.0); https://react.dev/reference/rules/rules-of-hooks; https://github.com/es-tooling/eslint-plugin-jsx-a11y-x (0.2.0); https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075; https://eslint.org/version-support/ (read 2026-10-31)
  * @remarks
  * Data handled: none; it reads code files only.
  * Access: run by a developer or the commit hook through npm run lint and npm run format; no credentials.
@@ -17,6 +17,8 @@ import prettierConfig from 'eslint-config-prettier';
 import pluginN from 'eslint-plugin-n';
 import pluginPrettier from 'eslint-plugin-prettier';
 import globals from 'globals';
+import pluginReactHooks from 'eslint-plugin-react-hooks';
+import pluginJsxA11y from 'eslint-plugin-jsx-a11y-x';
 import {defineConfig} from 'eslint/config';
 
 /** gts 7.0.0's rules (build/src/index.js), as published. */
@@ -109,6 +111,35 @@ export default defineConfig([
     ],
   },
   ...gts,
+  {
+    // The web app's React rules: React's own hooks rules (react.dev, "Rules of Hooks") and the accessibility checks for WCAG 2.1 AA. jsx-a11y-x is the es-tooling fork of eslint-plugin-jsx-a11y, because jsx-a11y 6.10.2 declares ESLint 9 at most and its ESLint 10 support (jsx-eslint/eslint-plugin-jsx-a11y issue #1075) is not released. Go back to eslint-plugin-jsx-a11y when a release supports ESLint 10.
+    files: ['portal/**/*.tsx'],
+    extends: [
+      pluginReactHooks.configs.flat.recommended,
+      pluginJsxA11y.configs.recommended,
+    ],
+    rules: {
+      // A box that scrolls takes tabIndex 0 with role="region" and a name, so keyboard users can scroll it (axe rule scrollable-region-focusable, WCAG 2.1.1).
+      'jsx-a11y-x/no-noninteractive-tabindex': [
+        'error',
+        {tags: [], roles: ['tabpanel', 'region'], allowExpressionValues: true},
+      ],
+      // These components in portal/components/ui render a native input, textarea, button or Radix control, so a label that wraps one names it.
+      'jsx-a11y-x/label-has-associated-control': [
+        'error',
+        {
+          controlComponents: [
+            'Input',
+            'Textarea',
+            'RadioGroupItem',
+            'Checkbox',
+            'Switch',
+            'SelectTrigger',
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['**/*.ts', '**/*.tsx'],
     languageOptions: {

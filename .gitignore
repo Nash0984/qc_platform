@@ -4,6 +4,8 @@ portal/node_modules
 /data
 # test coverage reports written by npm run verify -- tests <part> <file>
 /coverage
+# JUnit test results written when TEST_RESULTS_FILE is set (CI)
+/test-results
 *.log
 .env
 .env.*

@@ -35,8 +35,10 @@ const Table = React.forwardRef<
   };
   return (
     <div
-      tabIndex={0}
-      {...(label ? {role: 'region', 'aria-label': label} : {})}
+      // A named region that keyboard users can focus and scroll; with no name, it stays a plain box (an unnamed region is not a landmark).
+      tabIndex={label ? 0 : undefined}
+      role={label ? 'region' : undefined}
+      aria-label={label}
       className="relative w-full overflow-auto"
     >
       <table

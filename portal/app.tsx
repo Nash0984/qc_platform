@@ -90,33 +90,43 @@ export default function App() {
   const go = useCallback((to: string) => {
     location.hash = to;
   }, []);
-  const boot = useCallback(async () => {
-    setBootErr('');
-    try {
-      const me = await loadMe();
-      // DE-7.4: the hourly check with the State's sign-in is due; nothing is in progress yet, so go now.
-      if (me.recheck?.due && recheckTrip()) return;
-      const full = !!(me.authenticated && me.stage === 'full');
-      if (full) await loadContext();
-      else {
-        try {
-          S.pub = await api('GET', '/api/config/public');
-        } catch {
-          /* the sign-in page works without it */
+  // Loads the session and context; state is set only when the promise settles, never during the effect that calls it.
+  const boot = useCallback(
+    () =>
+      (async () => {
+        const me = await loadMe();
+        // DE-7.4: the hourly check with the State's sign-in is due; nothing is in progress yet, so go now.
+        if (me.recheck?.due && recheckTrip()) return null;
+        const full = !!(me.authenticated && me.stage === 'full');
+        if (full) await loadContext();
+        else {
+          try {
+            S.pub = await api('GET', '/api/config/public');
+          } catch {
+            /* the sign-in page works without it */
+          }
         }
-      }
-      setAuthed(full);
-    } catch (e) {
-      setAuthed(false);
-      // A network failure throws a raw browser error ("Failed to fetch"); people see plain words instead.
-      setBootErr(
-        e instanceof ApiError && e.message
-          ? e.message
-          : 'The app could not connect to the server.',
-      );
-    }
-    setReady(true);
-  }, []);
+        return full;
+      })().then(
+        full => {
+          // null: the page is leaving for the State's sign-in check, so it stays on the loading screen.
+          if (full === null) return;
+          setAuthed(full);
+          setReady(true);
+        },
+        (e: unknown) => {
+          setAuthed(false);
+          // A network failure throws a raw browser error ("Failed to fetch"); people see plain words instead.
+          setBootErr(
+            e instanceof ApiError && e.message
+              ? e.message
+              : 'The app could not connect to the server.',
+          );
+          setReady(true);
+        },
+      ),
+    [],
+  );
   useEffect(() => {
     void boot();
     const h = () => {
@@ -165,6 +175,7 @@ export default function App() {
         <ErrorBox
           e={{message: `${bootErr} Check your network.`}}
           retry={() => {
+            setBootErr('');
             setReady(false);
             void boot();
           }}

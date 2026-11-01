@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns the rules a result depends on, plus the facts of one case, into SMT-LIB 2 text. `compile` lists every missing fact and can name each rule and fact for an unsat core; rules/solve uses it to have Z3 decide the case. `proveResult` writes a script an outside solver can check: it re-derives the result and states that the claimed value is wrong, so the answer `unsat` proves the claim. Both carry a hash of the exact rules used.
+ * @file Turns the rules a result depends on, plus the facts of one case, into SMT-LIB 2 text. Comparisons take whole numbers as Int and percents or rates as Real. `compile` lists every missing fact and can name each rule and fact for an unsat core; rules/solve uses it to have Z3 decide the case. `proveResult` writes a script an outside solver can check: it re-derives the result and states that the claimed value is wrong, so the answer `unsat` proves the claim. Both carry a hash of the exact rules used.
  * @module rules/smt
  * @see X-10.3
  * @remarks
@@ -273,11 +273,23 @@ export function compile(
       case 'lt':
       case 'le':
       case 'gt':
-      case 'ge':
+      case 'ge': {
+        // Whole numbers (cents, counts) compare as Int; a percent or rate compares as Real. An Int beside a Real is widened with to_real,
+        // the same comparison the evaluator makes on JavaScript numbers.
+        const a = comp(e.args[0], o),
+          b = comp(e.args[1], o);
+        const real = a.s === 'Real' || b.s === 'Real';
+        const side = (x: Term): string =>
+          real
+            ? x.s === 'Int' && !x.hole
+              ? `(to_real ${x.t})`
+              : need(x, 'Real', o, e.op)
+            : int(x, o, e.op);
         return {
           s: 'Bool',
-          t: `(${{lt: '<', le: '<=', gt: '>', ge: '>='}[e.op]} ${int(comp(e.args[0], o), o, e.op)} ${int(comp(e.args[1], o), o, e.op)})`,
+          t: `(${{lt: '<', le: '<=', gt: '>', ge: '>='}[e.op]} ${side(a)} ${side(b)})`,
         };
+      }
       case 'if': {
         const c = need(comp(e.args[0], o), 'Bool', o, 'if');
         let a = comp(e.args[1], o),

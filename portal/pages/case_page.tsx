@@ -535,6 +535,7 @@ function RecordPreview({id}: {id: string}) {
     >
       <pre
         tabIndex={0}
+        role="region"
         aria-label="Scrollable text"
         className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs"
       >
@@ -1249,6 +1250,7 @@ export default function CasePage({
               </DialogHeader>
               <pre
                 tabIndex={0}
+                role="region"
                 aria-label="Scrollable text"
                 className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs"
               >
