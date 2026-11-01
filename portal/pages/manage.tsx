@@ -305,6 +305,7 @@ export function Transmit() {
           </div>
           <pre
             tabIndex={0}
+            role="region"
             aria-label="Scrollable text"
             className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs"
           >

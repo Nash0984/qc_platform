@@ -153,6 +153,7 @@ export function ChangeReview({
                 {c.kind === 'new' && (
                   <pre
                     tabIndex={0}
+                    role="region"
                     aria-label="Scrollable text"
                     className="mono mt-2 max-h-48 overflow-auto rounded-sm bg-secondary p-2 text-xs"
                   >

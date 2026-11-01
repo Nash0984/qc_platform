@@ -338,8 +338,10 @@ export default function Reports() {
     'monthly',
     ...(has('coaching:errors:unit') ? ['errors'] : []),
   ]);
-  const [from, setFrom] = useState(iso(new Date(Date.now() - 90 * 864e5)));
-  const [to, setTo] = useState(iso(new Date()));
+  const [from, setFrom] = useState(() =>
+    iso(new Date(Date.now() - 90 * 864e5)),
+  );
+  const [to, setTo] = useState(() => iso(new Date()));
   const q = `from=${from}&to=${to}`;
   return (
     <>
