@@ -181,11 +181,11 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 ## 8. Data & facts (exact)
 
-| Repo / branch                                                       | Head      | State (2026-11-01 ~19:30 UTC)                                                                                        |
-| ------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| qc_platform main                                                    | 8312f63   | #80 39f3b1c, #82 550b931, #76 b7ac44a, #83 8312f63 merged today; #81 9ad3eb8 earlier                                 |
-| PR #75 learner-fdr-and-budget-2026-10-27 (ready to merge on verify) | eb19519   | session verify running in worktree scratchpad/wt75; Codacy PR view shows 6 stale ESLint 8 issues from commit d632391 |
-| jawnarch                                                            | b75fbe6cf | read only, not cloned here                                                                                           |
+| Repo / branch                            | Head           | State (2026-11-01 ~19:30 UTC)                                                                                                     |
+| ---------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| qc_platform main                         | f2a9264        | #80 39f3b1c, #82 550b931, #76 b7ac44a, #83 8312f63, #75 f2a9264 merged today; #81 9ad3eb8 earlier                                 |
+| PR #75 learner-fdr-and-budget-2026-10-27 | merged f2a9264 | session verify passed 1,336 of 1,340 (3 skipped, 1 todo); Codacy PR view still showed 6 stale ESLint 8 issues from commit d632391 |
+| jawnarch                                 | b75fbe6cf      | read only, not cloned here                                                                                                        |
 
 - PR #83 session verify (c242cfe): all checks ok; tests 1,337: 1,324 pass, 3 skipped, 1 todo, 9 fail; the 9 are letter PDF tests needing Chromium build 1248 (playwright-core 1.64.1); with it, test/delaware.letters.test.ts and test/letters.verify.test.ts pass 13 of 13.
 - Chromium 1248 installed with `npx playwright-core install chromium` into PLAYWRIGHT_BROWSERS_PATH (scratchpad/pw); container preinstall is 1243.
@@ -207,18 +207,32 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 ## 10. Work state
 
-| Item                        | Status                 | Location                                             | Notes                                                                                                                                                                                          |
-| --------------------------- | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR #75 Second Look FDR      | verify running         | eb19519; worktree scratchpad/wt75                    | merge on pass; Codacy stale view clears after ESLint 8 is retired                                                                                                                              |
-| Remove .circleci/config.yml | approved, not started  | new PR                                               | move dependency-check (osv-scanner) and coverage-check (diff-cover) into `npm run verify`; edit README.md, docs/CONVENTIONS.md, docs/agent_engineering.md, osv-scanner.toml, scripts/verify.sh |
-| Codacy Cloud tuning         | prepared, not imported | scratchpad/cc/auto.config.json (lost with container) | import with `codacy tools --import <file> -y`, disable TSQLLint via Cloud CLI, reanalyze, confirm ESLint 9 results appear                                                                      |
-| Backlog additions           | not started            | .handoff/backlog.md                                  | 19 assessment findings, 2 stale lines (22, 96), the junit todo-shown-as-failure note                                                                                                           |
-| Phase 2                     | approved, not started  | brief                                                | per-case disposition first                                                                                                                                                                     |
+| Item                        | Status                                      | Location                                             | Notes                                                                                                                     |
+| --------------------------- | ------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| PR #75 Second Look FDR      | merged                                      | main f2a9264                                         | session verify 1,340 tests, 1,336 pass, 0 fail; Codacy stale view clears after ESLint 8 is retired                        |
+| Remove .circleci/config.yml | done on branch ccr-aa20d4f1-pw8sbv, PR open | this PR                                              | dependency-check (osv-scanner) and coverage-check (diff-cover) now run in `npm run verify`                                |
+| Codacy Cloud tuning         | prepared, not imported                      | scratchpad/cc/auto.config.json (lost with container) | import with `codacy tools --import <file> -y`, disable TSQLLint via Cloud CLI, reanalyze, confirm ESLint 9 results appear |
+| Backlog additions           | not started                                 | .handoff/backlog.md                                  | 19 assessment findings, 2 stale lines (22, 96), the junit todo-shown-as-failure note                                      |
+| Phase 2                     | approved, not started                       | brief                                                | per-case disposition first                                                                                                |
+
+### New Claude Code container setup
+
+A new cloud container has none of this session's tools or scratch files. Run these before the first commit, because the pre-commit hook needs them:
+
+1. Node 26.13.0: download `node-v26.13.0-linux-x64.tar.xz` from nodejs.org/dist/v26.13.0, check it against that folder's `SHASUMS256.txt`, unpack it and put its `bin` first on `PATH`.
+2. `npm install -g npm@12.2.1 pnpm@10` (npm version from `devEngines` in package.json).
+3. `pip3 install ruff shellcheck-py shfmt-py reuse diff-cover`.
+4. `npm ci` and `pnpm --dir portal install --frozen-lockfile`.
+5. `npm run hooks` (sets `core.hooksPath` to `.githooks`).
+6. Chromium for the letter PDF tests: `PLAYWRIGHT_BROWSERS_PATH=<folder> npx playwright-core install chromium` (playwright-core 1.64.1 needs build 1248; the container preinstall is 1243). Export the same `PLAYWRIGHT_BROWSERS_PATH` for `npm run verify`.
+7. Codacy work only: `npm install -g @codacy/codacy-cloud-cli @codacy/analysis-cli`, then `codacy login --token <token>` (ask Graham for a token). Set `LANG=C.UTF-8` or Opengrep fails with an ASCII decode error.
+8. Run long jobs such as `npm run verify` in a separate `git worktree`, so switching branches cannot change their files.
+9. The tuned Codacy config is not in the repo; rebuild it with `/codacy-skills:configure-codacy-cloud` using the decisions in section 6.
 
 ## 11. Next steps
 
-1. **Next action:** when PR #75's verify passes, post the result on #75 and merge it.
-2. Open a PR that removes `.circleci/config.yml` and adds osv-scanner and diff-cover steps to `npm run verify`.
+1. **Next action:** finish the CircleCI-removal PR: post its `npm run verify` result on the PR and merge it.
+2. In a new session, set up the container with the list at the end of section 10.
 3. Import the Codacy setup, reanalyze, confirm ESLint 9 results and that #75's stale issues are gone.
 4. Add the 19 findings to the backlog; decide the strict typescript-eslint rules.
 5. Start Phase 2 with `/agent-engineering:deliver-change` and `/code-modernization:modernize-transform` (per-case disposition, 7 CFR 275.12(g)(1), 275.13(e)(1)).
