@@ -51,7 +51,7 @@ Every open work item for qc_platform: defects found outside the file being chang
   - [P6] `portal/pages/policy_chat.tsx:534`: `rounded-2xl` (16px) breaks the 0/2/4/8/pill radius rule.
   - [P6] `server/config.ts:109-117`: `brand.accent` checks USWDS membership only, not contrast. `portal/index.css` says contrast pairs are rechecked on a brand change; no script or test does it.
   - [P2] `server/domain/cases.ts`: a rule below the minimum evidence tier is listed (`provisional`) but not blocked at transmission.
-  - [P4] `code_style_guide.js:10,65`: says `no-explicit-any` is a warning, but explicit `any` was removed on 2026-10-22 (54 grep matches remain).
+  - [P4] `eslint.config.js:10,65`: says `no-explicit-any` is a warning, but explicit `any` was removed on 2026-10-22 (54 grep matches remain).
   - [P4] `test/delaware.access.test.ts:5,7,9`: header describes a masked copy; the masking code was removed.
   - [P7] `docs/SECOND_LOOK_DESIGN.md:61` says M-25-21 treats the extra check list as high-impact; `docs/M-25-21_DETERMINATION.md` proposes it is not. The owner decides.
   - [P4] `server/domain/alerts.ts:39,62`: the hearing alert rules have no test.
