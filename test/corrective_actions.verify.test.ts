@@ -9,13 +9,15 @@
  * Data handled: synthetic test data only (made-up plan titles and users).
  * Access: runs as a policy staff user (ca:write), a second policy staff user for approval, and a QC reviewer owner.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, agencyDay} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {
   CorrectiveActionService,
   correctiveActionTriggers,
+  proveCorrectiveActionTriggers,
+  triggerPlanTitle,
   TRIGGER_FACTS,
   type TriggerInput,
   type TriggerResult,
@@ -36,6 +38,8 @@ import {seedRuleSet} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import type {Expr, RuleRecord} from '../server/rules/types.js';
 import {AlertService} from '../server/domain/alerts.js';
+import {stopSolver} from '../server/rules/solve.js';
+import {loadStateConfig} from '../server/config.js';
 
 async function world() {
   const {cfg, db, audit, auth} = await bootWorld();
@@ -62,7 +66,13 @@ async function world() {
   return {
     cfg,
     db,
-    ca: new CorrectiveActionService(db, cfg, audit),
+    ca: new CorrectiveActionService(
+      db,
+      cfg,
+      audit,
+      new QcRules(seedRuleSet(), cfg.brand.jurisdictionId, cfg.solverTimeoutMs),
+    ),
+    audit,
     alerts: new AlertService(db, cfg, audit),
     supId,
     ownerId,
@@ -593,3 +603,144 @@ function before1(d: string): string {
   t.setUTCDate(t.getUTCDate() - 1);
   return t.toISOString().slice(0, 10);
 }
+
+// ---- Phase 1 pilot: the same 7 CFR 275.16(b) answers from Z3, and the trigger check staff run. ----
+/** The deployment's Z3 time limit, read from the demo State's settings. */
+const TIMEOUT_MS = loadStateConfig('demo').solverTimeoutMs;
+const QC_Z3 = new QcRules(RULES, undefined, TIMEOUT_MS);
+// Z3 runs on WebAssembly worker threads; ending them lets the test process exit.
+after(() => stopSolver());
+/** Figures at, just below and just above each threshold, as rates and as sample counts. */
+const edges = (th: number) => [th - ONE_CASE, th, th + ONE_CASE];
+
+test('275.16(b) on Z3: Z3 gives the same answer as the rule engine at, below and above every threshold', async () => {
+  const pay = thOf(F.paymentErrorRatePct);
+  const neg = thOf(F.negativeErrorRatePct);
+  const share = thOf(F.active);
+  const cases: TriggerInput[] = [
+    ...edges(pay).map(v => ({paymentErrorRatePct: v})),
+    ...edges(neg).map(v => ({negativeErrorRatePct: v})),
+    ...[-1, 0, 1].map(extra => ({
+      active: sample(share, extra),
+      negative: sample(share, -extra),
+    })),
+  ];
+  const all = await Promise.all(
+    cases.map(input => proveCorrectiveActionTriggers(QC_Z3, MONTH, input)),
+  );
+  all.forEach(({results, proofs}, i) => {
+    assert.ok(proofs.length >= 1, `case ${i} asks Z3 at least once`);
+    proofs.forEach(z => {
+      assert.match(z.ruleSetHash, /^[0-9a-f]{64}$/);
+      const r = results.find(x => x.item === z.item)!;
+      if (r.status === 'met' || r.status === 'not_met')
+        assert.equal(z.met, r.status === 'met', `${z.item} in case ${i}`);
+    });
+  });
+});
+
+test('275.16(b) on Z3: the proof needs the Z3 time limit setting', async () => {
+  await assert.rejects(
+    proveCorrectiveActionTriggers(QC, MONTH, {paymentErrorRatePct: 1}),
+    /solverTimeoutMs/,
+  );
+});
+
+test('trigger check: staff enter the FNA figures, a met item makes one draft plan for the year, and each check is logged', async () => {
+  const w = await world();
+  const fy = 2026;
+  const over = {
+    fiscalYear: fy,
+    fnaNoticeDate: '2026-06-24',
+    paymentErrorRatePct: thOf(F.paymentErrorRatePct) + 1,
+    negativeErrorRatePct: thOf(F.negativeErrorRatePct) - ONE_CASE,
+    active: sample(thOf(F.active), -1),
+    negative: sample(thOf(F.negative), -1),
+  };
+  const first = await w.ca.checkTriggers(w.author, over);
+  const byIt = byItem(first.results);
+  assert.equal(byIt[F.paymentErrorRatePct].status, 'met');
+  assert.equal(byIt[F.active].status, 'not_met');
+  assert.equal(first.plan?.created, true);
+  const plan = (
+    await w.db.query<{title: string; status: string; created_by: string}>(
+      'SELECT title, status, created_by FROM corrective_actions WHERE id=$1',
+      [first.plan.id],
+    )
+  ).rows[0];
+  assert.deepEqual(plan, {
+    title: triggerPlanTitle(fy),
+    status: 'draft',
+    created_by: w.author.id,
+  });
+
+  const words = (
+    await w.db.query<{description: string}>(
+      'SELECT description FROM corrective_actions WHERE id=$1',
+      [first.plan.id],
+    )
+  ).rows[0].description;
+  assert.ok(
+    words.includes(recordOf(refOf(F.paymentErrorRatePct)).title),
+    'the plan names the limit by its record title',
+  );
+  assert.ok(words.includes('June 24, 2026'), 'the date reads as words');
+  assert.ok(
+    words.includes(`the figure entered is ${over.paymentErrorRatePct}%`),
+    'the plan shows the entered rate',
+  );
+  assert.ok(!words.includes(F.paymentErrorRatePct), 'no fact ids for staff');
+
+  const again = await w.ca.checkTriggers(w.approver, over);
+  assert.deepEqual(again.plan, {id: first.plan.id, created: false});
+
+  const under = await w.ca.checkTriggers(w.author, {
+    ...over,
+    fiscalYear: fy + 1,
+    paymentErrorRatePct: thOf(F.paymentErrorRatePct) - 1,
+  });
+  assert.equal(under.plan, null, 'nothing met, no plan');
+
+  const logged = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='ca.trigger_check' ORDER BY seq",
+    )
+  ).rows.map(
+    r => JSON.parse(r.detail) as {planCreated: boolean; fnaNoticeDate: string},
+  );
+  assert.deepEqual(
+    logged.map(d => d.planCreated),
+    [true, false, false],
+  );
+  assert.equal(logged[0].fnaNoticeDate, over.fnaNoticeDate);
+});
+
+test('trigger check: a person without ca:write is refused, and a bad request is refused before any check', async () => {
+  const w = await world();
+  await assert.rejects(
+    w.ca.checkTriggers(w.owner, {
+      fiscalYear: 2026,
+      fnaNoticeDate: '2026-06-24',
+    }),
+    isDomain('forbidden'),
+  );
+  await assert.rejects(
+    w.ca.checkTriggers(w.author, {fiscalYear: 2026}),
+    /fnaNoticeDate/,
+  );
+  await assert.rejects(
+    w.ca.checkTriggers(w.author, {
+      fiscalYear: 2026,
+      fnaNoticeDate: '2026-02-30',
+    }),
+    /real date/,
+  );
+  await assert.rejects(
+    w.ca.checkTriggers(w.author, {
+      fiscalYear: 2026,
+      fnaNoticeDate: '2026-06-24',
+      extra: 1,
+    }),
+    /Unrecognized|unrecognized/,
+  );
+});
