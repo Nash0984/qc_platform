@@ -68,6 +68,9 @@ osv_check() {
   "$bin" scan source --config=osv-scanner.toml --licenses="$ALLOWED_LICENSES" \
     --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml
 }
+# step runs its command through timeout, which cannot call a shell function, so the function and its settings are exported for bash -c.
+export OSV_SCANNER_VERSION OSV_SCANNER_SHA256 ALLOWED_LICENSES
+export -f osv_check
 if [ "$part" != tests ]; then
   step "headers" 60 npx tsx scripts/check_headers.ts
   step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
@@ -87,7 +90,7 @@ if [ "$part" != tests ]; then
   }
   step "reuse-lint" 300 reuse lint
   step "scan-secrets" 60 npm run --silent scan:secrets
-  step "dependency-check" 300 osv_check
+  step "dependency-check" 300 bash -c osv_check
   step "typecheck-server" 120 npm run --silent typecheck
   # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
   step "build-web" 300 npm run --silent build
