@@ -362,6 +362,28 @@ export const AgencyConfigSchema = z.object({
         .min(360_000)
         .max(268_402_689)
         .default(100_000_000),
+      /** The jurisdiction's ClamAV server. Every upload is sent there before it is saved; a file with a virus is refused, and so is every upload while the
+       *  scanner cannot answer, so nothing unscanned is stored (OWASP File Upload Cheat Sheet, read 2026-11-01). `url` is tls://host:port (a TLS proxy in front of clamd) or
+       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNS rule sets it.
+       *  `timeoutMs` is how long one scan may take; 30 seconds covers the largest upload `maxUploadBytes` allows. */
+      virusScan: z
+        .object({
+          url: z
+            .string()
+            .url()
+            .refine(
+              // Matches "tls://clamav.agency.gov:3310" and "tcp://10.0.0.5:3310"; rejects "tls://clamav.agency.gov" (no port), "tls://h:0" and "tls://user@h:3310".
+              u => {
+                const port = /^(?:tls|tcp):\/\/[^/:@]+:([1-9]\d{0,4})\/?$/.exec(
+                  u,
+                )?.[1];
+                return port !== undefined && Number(port) <= 65_535;
+              },
+              'documents.virusScan.url must be tls://host:port or tcp://host:port, with a port from 1 to 65535',
+            ),
+          timeoutMs: z.number().int().min(1000).max(120_000).default(30_000),
+        })
+        .optional(),
     })
     .prefault({}),
   /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
@@ -573,6 +595,19 @@ export function validateInvariants(c: AgencyConfig): string[] {
         `policyChat.provider "${c.policyChat.provider}" calls ${new URL(u).host}: add it to outboundHosts, or pick a provider on the list`,
       );
   }
+  const scan = c.documents.virusScan;
+  if (scan && !hostAllowed(scan.url, c.outboundHosts))
+    errs.push(
+      `documents.virusScan: add the host of ${scan.url} to outboundHosts, or uploads cannot be scanned`,
+    );
+  if (c.environment === 'production' && !scan)
+    errs.push(
+      'documents.virusScan: a production deployment must name its ClamAV server, so every upload is scanned before it is saved',
+    );
+  if (c.environment === 'production' && scan && !scan.url.startsWith('tls://'))
+    errs.push(
+      'documents.virusScan: a production deployment must reach its ClamAV server over TLS (tls://host:port)',
+    );
   if (c.environment === 'production')
     for (const p of c.auth.oidc.providers as {
       id?: string;

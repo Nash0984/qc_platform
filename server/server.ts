@@ -41,6 +41,10 @@ if (process.env.NODE_ENV === 'production' && process.env.QCP_SCHEDULER !== '1')
   console.warn(
     'This server runs no scheduled security work. At least one server must set QCP_SCHEDULER=1 (break-glass expiry, inactive accounts, access reviews, security notices).',
   );
+if (!cfg.documents.virusScan)
+  console.warn(
+    `WARNING: documents.virusScan is not set, so uploads are saved without a virus scan. Only a ${cfg.environment} copy may run this way; production refuses to start.`,
+  );
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
 if (process.env.NODE_ENV === 'production' && !baseUrl.startsWith('https://')) {

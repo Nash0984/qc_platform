@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-01 Every upload is scanned for viruses before it is saved
+
+- New setting `documents.virusScan` (`url`, `timeoutMs`, default 30,000 ms) in `server/config.ts` names the jurisdiction's ClamAV server. `server/domain/documents/virus_scan.ts` sends each upload there with the clamd INSTREAM command (clamd(8)) after the file-type check and before anything is saved. It uses Node's `net` and `tls`, sends the host name (SNI) over TLS, and ends the scan at `timeoutMs`. clamscan 2.4.0, the most used npm client, was tried and dropped: its timeout does not end a scan that has started, so a scanner that never answers holds the upload, sends no SNI, and runs a local clamdscan binary on each call.
+- A file with a virus is refused with 422 `virus_found`, and the audit trail gets `document.virus_found` with the virus names, size and hash. If the scanner does not answer, the upload is refused with 503 `scan_unavailable`. Nothing unscanned is stored. The OWASP File Upload Cheat Sheet (read 2026-11-01) says to run each file through an antivirus.
+- A production deployment must set `documents.virusScan`, use a `tls://` address (a TLS proxy in front of clamd; put the agency's own certificate authority in `NODE_EXTRA_CA_CERTS`) and list its host in `outboundHosts`, or it refuses to start. Test and training copies without it print a warning at start-up.
+- Tests in `test/virus_scan.test.ts` run a stand-in ClamAV server on a local port with the EICAR test file.
+
 ## 2026-10-30 Security headers come from helmet; changes sent by another site are refused
 
 - `server/routes/gate.ts` sets the security headers with @fastify/helmet 13.2.0 (helmet 8.3.0) in place of hand-written headers. The Content-Security-Policy is the same as before. New: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `Origin-Agent-Cluster: ?1`, plus helmet's other defaults. `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and HSTS only over https are kept. `Cache-Control: no-store` is unchanged.
