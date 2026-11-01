@@ -52,7 +52,7 @@ import {
 import {toast} from 'sonner';
 import {gradeWords} from '@/lib/grades';
 
-type AdminUser = {
+interface AdminUser {
   id: string;
   display_name: string;
   email: string;
@@ -62,8 +62,8 @@ type AdminUser = {
   roles: string[];
   grade?: string | null;
   status?: string;
-};
-type AuditRow = {
+}
+interface AuditRow {
   seq: number;
   ts: string;
   actor_id?: string | null;
@@ -75,22 +75,22 @@ type AuditRow = {
   resource_id?: string | null;
   detail?: unknown;
   hash?: string;
-};
-type AuditVerify = {
+}
+interface AuditVerify {
   ok: boolean;
   checked?: number;
   brokenAtSeq?: number;
   reason?: string;
-};
-type HowRole = {
+}
+interface HowRole {
   label?: string;
   kind?: string;
   postTransmissionOnly?: boolean;
   readOnly?: boolean;
   permissions: string[];
   duties: {text: string; source: string}[];
-};
-type HowItWorks = {
+}
+interface HowItWorks {
   roles: Record<string, HowRole>;
   gates: {
     id: string;
@@ -102,7 +102,7 @@ type HowItWorks = {
   sod: {id: string; text: string}[];
   exclusions: string[][];
   params: Record<string, {verified?: boolean}>;
-};
+}
 
 /** "Authenticator, 2 security keys" or "Not set up". */
 const factors = (x: AdminUser) => {
@@ -569,7 +569,7 @@ export function Audit() {
   if (v.loading || a.loading) return <Loading />;
   if (v.error || a.error) return <ErrorBox e={(v.error || a.error)!} />;
   const people = [...new Set(rows.map(r => r.actor_name ?? 'System'))].sort();
-  const actions = [...new Set(rows.map(r => r.action as string))]
+  const actions = [...new Set(rows.map(r => r.action))]
     .map(c => [c, actionName(c)] as [string, string])
     .sort((x, y) => x[1].localeCompare(y[1]));
   const sel = (
@@ -838,7 +838,7 @@ export function How() {
                 Sees results only after they are sent to the Federal office.
               </p>
             )}
-            <ul className="mb-3 list-disc space-y-1 break-words pl-5">
+            <ul className="mb-3 list-disc space-y-1 wrap-break-word pl-5">
               {r.duties.map(d => (
                 <li key={d.text}>
                   {fna(d.text)}

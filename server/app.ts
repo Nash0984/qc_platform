@@ -189,7 +189,11 @@ export async function buildApp(d: Deps): Promise<{
   await seedRules(d.db);
   await syncWorkflowMarks(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);
-  const qc = await QcRules.fromDb(d.db, d.cfg.brand.jurisdictionId);
+  const qc = await QcRules.fromDb(
+    d.db,
+    d.cfg.brand.jurisdictionId,
+    d.cfg.solverTimeoutMs,
+  );
   const svc = new CaseService(d.db, d.cfg, audit, qc);
   const bg = new BreakGlassService(d.db, d.cfg, audit, auth);
   const access = new AccessSettingsService(d.db, d.cfg, audit);
@@ -219,7 +223,7 @@ export async function buildApp(d: Deps): Promise<{
     transformObject: withContractReplies(jsonSchemaTransformObject),
   });
 
-  const {ctxOf, setCookie, need, principalOf, openStream} = installGate(
+  const {ctxOf, setCookie, need, principalOf, openStream} = await installGate(
     app,
     d,
     auth,
@@ -328,11 +332,8 @@ export async function buildApp(d: Deps): Promise<{
     () => caseKeyFrom(loadDataKey()),
     () => scheduleEnvFromProcess(),
     // The outbound call is injected here so no file under server/iee names it. X-21.1: it refuses a host not on outboundHosts.
-    ((u: string, i: unknown) =>
-      guardFetch(d.cfg.outboundHosts)(
-        u,
-        i as RequestInit,
-      )) as unknown as FetchLike,
+    (u: string, i: unknown) =>
+      guardFetch(d.cfg.outboundHosts)(u, i as RequestInit),
   );
   // X-4.4: scheduled extract loads. Like the other timers, they run only when QCP_SCHEDULER=1, never in tests.
   if (process.env.QCP_SCHEDULER === '1') {

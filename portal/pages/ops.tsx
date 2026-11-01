@@ -166,13 +166,13 @@ export default function Ops() {
 
 type AccountWatch = {running?: boolean; lastRun?: string} | null | undefined;
 type OpsStatus = Record<string, unknown> & {accountWatch?: AccountWatch};
-type Target = {
+interface Target {
   value?: number;
   provisional?: boolean;
   agreementRef?: string;
   agreedOn?: string;
-};
-type Release = {
+}
+interface Release {
   id: string;
   action: string;
   version: string;
@@ -180,8 +180,8 @@ type Release = {
   at?: string;
   createdAt: string;
   notes: string;
-};
-type Incident = {
+}
+interface Incident {
   id: string;
   notice: string;
   severity: string;
@@ -190,14 +190,14 @@ type Incident = {
   noticeDueAt: string;
   stateNotifiedAt?: string | null;
   summary: string;
-};
-type IdentifierScan = {
+}
+interface IdentifierScan {
   clean: boolean;
   casesNotMarkedSynthetic?: number;
   casesWithSsnPattern?: number;
   usersWithRealLookingEmail?: number;
-};
-type EvidenceForm = {
+}
+interface EvidenceForm {
   kind: string;
   performedOn: string;
   performedBy: string;
@@ -208,7 +208,7 @@ type EvidenceForm = {
   reportRef: string;
   summary: string;
   sev: Record<string, {open: string; oldest: string}>;
-};
+}
 
 const opts = (o: Record<string, string>) =>
   Object.entries(o).map(([value, label]) => ({value, label}));
@@ -279,7 +279,7 @@ function Status({onRecord}: {onRecord?: () => void}) {
                       {STATUS[k] ?? TARGET[k] ?? EVID[k] ?? words(k)}
                     </TableCell>
                     <TableCell>{s ? TAG[s] : null}</TableCell>
-                    <TableCell className="whitespace-normal break-words">
+                    <TableCell className="whitespace-normal wrap-break-word">
                       {k === 'accountWatch'
                         ? (v as AccountWatch)?.running
                           ? 'Running'
@@ -416,7 +416,7 @@ function Targets({manage}: {manage: boolean}) {
               options={opts(TARGET)}
             />
             <TextField
-              className="max-w-[10rem]"
+              className="max-w-40"
               label="Value"
               id={chk.id('value')}
               error={chk.err('value')}
@@ -581,7 +581,7 @@ function Evidence() {
         />
         {f.result !== 'pass' && !scan && (
           <TextField
-            className="max-w-[10rem]"
+            className="max-w-40"
             label="Problems still open"
             type="number"
             min={0}
@@ -636,7 +636,7 @@ function Evidence() {
         )}
         {f.kind === 'restore_test' && (
           <TextField
-            className="max-w-[10rem]"
+            className="max-w-40"
             label="Minutes the restore took"
             id={chk.id('rest')}
             error={chk.err('rest')}
@@ -648,7 +648,7 @@ function Evidence() {
         )}
         {f.kind === 'incident_drill' && (
           <TextField
-            className="max-w-[10rem]"
+            className="max-w-40"
             label="Minutes it took to tell the State"
             id={chk.id('notify')}
             error={chk.err('notify')}

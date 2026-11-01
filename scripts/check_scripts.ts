@@ -30,7 +30,10 @@ const HELPERS: Record<string, string> = {
     'loaded by analysis/qc_platform/extract_topology.py (npm run analysis:topology) through importlib',
 };
 
-type Problem = {file: string; message: string};
+interface Problem {
+  file: string;
+  message: string;
+}
 
 /** Tracked and untracked (not ignored) files under the script folders. */
 export function scriptFiles(): string[] {
@@ -93,7 +96,7 @@ export function check(
   const reached = new Set<string>([...named].filter(p => existsSync(p)));
   const queue = [...reached];
   while (queue.length) {
-    const f = queue.pop() as string;
+    const f = queue.pop()!;
     if (!/\.(ts|mts|js|mjs)$/.test(f)) continue;
     for (const dep of relativeImports(f, read(f)))
       if (!reached.has(dep)) {

@@ -30,9 +30,9 @@ function lgamma(x: number): number {
   ];
   if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
   x -= 1;
-  let a = c[0]!;
+  let a = c[0];
   const t = x + 7.5;
-  for (let i = 1; i < 9; i++) a += c[i]! / (x + i);
+  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
   return (
     0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a)
   );
@@ -154,14 +154,14 @@ export function fairnessReport(
     throw new RangeError(
       'minimum difference must be a fraction from 0 up to 1',
     );
-  type Acc = {
+  interface Acc {
     n: number;
     scored: number;
     unavail: number;
     flagged: number;
     errors: number;
     flaggedErrors: number;
-  };
+  }
   const empty = (): Acc => ({
     n: 0,
     scored: 0,
@@ -233,7 +233,10 @@ export function fairnessReport(
   const sub = (x: number | null, y: number | null) =>
     x === null || y === null ? null : x - y;
   // Every test is built first, then corrected together, so the correction divides by the true number of tests run.
-  type Raw = {difference: number | null; p: number | null};
+  interface Raw {
+    difference: number | null;
+    p: number | null;
+  }
   const raw = okNames.map(g => {
     const a = acc.get(g)!;
     const r = {
@@ -304,10 +307,10 @@ export function fairnessReport(
   const comparisons: GroupComparison[] = raw.map((x, i) => {
     const c = {
       group: x.g,
-      falseFlag: finish(x.falseFlag, adjusted[4 * i]!),
-      recall: finish(x.recall, adjusted[4 * i + 1]!),
-      precision: finish(x.precision, adjusted[4 * i + 2]!),
-      unavailable: finish(x.unavailable, adjusted[4 * i + 3]!),
+      falseFlag: finish(x.falseFlag, adjusted[4 * i]),
+      recall: finish(x.recall, adjusted[4 * i + 1]),
+      precision: finish(x.precision, adjusted[4 * i + 2]),
+      unavailable: finish(x.unavailable, adjusted[4 * i + 3]),
       flagged: false,
     };
     c.flagged =

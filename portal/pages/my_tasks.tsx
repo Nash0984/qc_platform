@@ -34,7 +34,7 @@ import {
 } from '@/components/ui/table';
 import {daysText} from '@/lib/terms';
 
-type Task = {
+interface Task {
   key: string;
   caseId: string;
   reviewNo: string;
@@ -44,7 +44,7 @@ type Task = {
   status: string;
   due: string;
   dueFrom: 'task' | 'case';
-};
+}
 
 /** One short status per task: what kind of item it is and where it stands. */
 const STATUS = (

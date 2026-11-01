@@ -282,7 +282,10 @@ const recordOf = (id: string, rules = RULES, jurisdiction?: string) =>
 const FED = recordOf(CAP);
 /** The federal jurisdiction, read from the federal record. */
 const US = FED.jurisdiction;
-type Part = {fact: string; ref?: string};
+interface Part {
+  fact: string;
+  ref?: string;
+}
 /** The test record's items, in record order: a fact, and the threshold record it is compared with if any. */
 const PARTS: Part[] = (FED.expr as {args: Expr[]}).args.map(a =>
   typeof a === 'object' && 'fact' in a
@@ -475,7 +478,7 @@ test('275.16(b): a change to the test record changes the result', () => {
                     JSON.stringify(a).includes(F.paymentErrorRatePct)
                   ),
               ),
-            } as Expr,
+            },
           }
         : r,
     ),

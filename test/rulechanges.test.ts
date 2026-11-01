@@ -321,7 +321,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   assert.equal(badExpr.json.error, 'lint_failed');
   assert.ok(
     badExpr.json.detail.problems.some((p: string) =>
-      /Unknown operator/.test(p),
+      p.includes('Unknown operator'),
     ),
   );
 
@@ -332,7 +332,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   });
   assert.equal(overlap.status, 422);
   assert.ok(
-    overlap.json.detail.problems.some((p: string) => /overlap/.test(p)),
+    overlap.json.detail.problems.some((p: string) => p.includes('overlap')),
   );
 
   const fy = await post({
@@ -375,7 +375,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   assert.equal(gate.status, 422);
   assert.ok(
     gate.json.detail.problems.some((p: string) =>
-      /can only come from a top jurisdiction/.test(p),
+      p.includes('can only come from a top jurisdiction'),
     ),
   );
 });

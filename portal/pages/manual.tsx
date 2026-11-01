@@ -77,7 +77,7 @@ export default function Manual({
   );
 }
 
-type ManualRule = {
+interface ManualRule {
   id: string;
   title: string;
   kind: string;
@@ -85,9 +85,14 @@ type ManualRule = {
   value?: unknown;
   unit?: string | null;
   effective: {from: string; to?: string | null};
-};
-type ManualLink = {id: string; kind: string; ref: string; label: string};
-type ManualPage = {
+}
+interface ManualLink {
+  id: string;
+  kind: string;
+  ref: string;
+  label: string;
+}
+interface ManualPage {
   id: string;
   section: string;
   title: string;
@@ -95,19 +100,19 @@ type ManualPage = {
   openFlags: number;
   rules: ManualRule[];
   links: ManualLink[];
-};
-type ManualBook = {
+}
+interface ManualBook {
   title: string;
   edition: string;
   effectiveOn?: string | null;
   pages: ManualPage[];
   notPlaced: {id: string; title: string}[];
-};
-type Answer = {
+}
+interface Answer {
   answer?: string | null;
   passages: {id: string; citation?: string; label?: string; text: string}[];
-};
-type ManualFlag = {
+}
+interface ManualFlag {
   id: string;
   book: string;
   edition: string;
@@ -121,7 +126,7 @@ type ManualFlag = {
   note: string;
   canDecide: boolean;
   blockedBy?: string | null;
-};
+}
 
 function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
   const books =

@@ -78,7 +78,7 @@ export function labelReview(
   if ((r.data.face?.program ?? '').trim().toUpperCase() !== 'SNAP')
     return 'not_snap';
   if (authorizedNet(r.data) === undefined) return 'no_authorized_allotment';
-  const ew = r.data.ew as Inputs;
+  const ew = r.data.ew;
   let result;
   try {
     result = calc(ew, qc.context(r.sampleMonth));
@@ -96,8 +96,7 @@ export function labelReview(
   const error =
     rule === 'any_variance'
       ? r.item8 !== 1
-      : r.item8 === 4 ||
-        (r.item8 !== 1 && Math.abs(r.errorAmountCents) > (tol as number));
+      : r.item8 === 4 || (r.item8 !== 1 && Math.abs(r.errorAmountCents) > tol!);
   const elements = error
     ? [
         ...new Set(

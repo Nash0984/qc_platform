@@ -47,7 +47,7 @@ const CHANNELS = [
   {value: 'phone', label: 'Phone'},
 ];
 
-type EmployerRequest = {
+interface EmployerRequest {
   id: string;
   employerName: string;
   incomeLabel: string;
@@ -56,21 +56,21 @@ type EmployerRequest = {
   answeredOn?: string | null;
   responseAmountCents?: number | null;
   responseNote?: string | null;
-};
-type EmployerConsent = {
+}
+interface EmployerConsent {
   id: string;
   personName: string;
   givenOn: string;
   expiresOn?: string | null;
   status: string;
   expired?: boolean;
-};
-type EmployerData = {
+}
+interface EmployerData {
   offered: boolean;
   wordingSet?: boolean;
   consents: EmployerConsent[];
   requests: EmployerRequest[];
-};
+}
 
 function Response({
   caseId,

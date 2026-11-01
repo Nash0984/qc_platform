@@ -64,7 +64,7 @@ export function backtestMethod(
 ): MethodScore {
   const rows: BacktestRow[] = [];
   for (let i = 1; i < months.length; i++) {
-    const m = months[i]!;
+    const m = months[i];
     if (m.cases < THIN_CASES) continue;
     const p = predict(method, months.slice(0, i));
     if (p === null) continue;
@@ -112,9 +112,7 @@ export function forecastErrorRate(history: readonly MonthCount[]): Forecast {
   const months = [...history].sort((a, b) => a.month.localeCompare(b.month));
   const thinMonths = months.filter(m => m.cases < THIN_CASES).map(m => m.month);
   const none = (note: string): Forecast => ({
-    forMonth: months.length
-      ? nextMonth(months[months.length - 1]!.month)
-      : null,
+    forMonth: months.length ? nextMonth(months[months.length - 1].month) : null,
     method: null,
     methodLabel: null,
     rate: null,
@@ -142,14 +140,14 @@ export function forecastErrorRate(history: readonly MonthCount[]): Forecast {
       ),
       scores,
     };
-  const best = ranked[0]!;
+  const best = ranked[0];
   const w = months.slice(-WINDOW[best.method]);
   const n = w.reduce((s, m) => s + m.cases, 0);
   const k = w.reduce((s, m) => s + m.errors, 0);
   const rates = w.filter(m => m.cases > 0).map(m => m.errors / m.cases);
   const weak = best.periods <= WEAK_PERIODS;
   return {
-    forMonth: nextMonth(months[months.length - 1]!.month),
+    forMonth: nextMonth(months[months.length - 1].month),
     method: best.method,
     methodLabel: best.label,
     rate: n ? k / n : null,

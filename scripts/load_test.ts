@@ -31,7 +31,11 @@ console.log(
   `loaded ${CASES} cases in ${Math.round(performance.now() - t0)} ms`,
 );
 const supervisorId = seeded.ids['supervisor@demo.example'];
-type Jar = {cookie?: string; csrf?: string; ip?: string};
+interface Jar {
+  cookie?: string;
+  csrf?: string;
+  ip?: string;
+}
 const call = async (jar: Jar, method: string, url: string, body?: unknown) => {
   const r = await w.app.inject({
     method: method as 'GET',

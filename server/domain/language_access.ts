@@ -233,7 +233,7 @@ export class LanguageAccessService {
       'SELECT language, count(*)::int AS n FROM letter_legal_sections WHERE agency_id=$1 AND enabled GROUP BY language',
       [this.cfg.agencyId],
     );
-    const n = new Map(secs.map(s => [s.language, s.n as number]));
+    const n = new Map(secs.map(s => [s.language, s.n]));
     return {
       languages: langs.map(r => ({
         ...r,
@@ -433,7 +433,7 @@ export class LanguageAccessService {
           'SELECT language FROM letter_languages WHERE agency_id=$1 AND rtl',
           [this.cfg.agencyId],
         )
-      ).map(r => r.language as string),
+      ).map(r => r.language),
     );
   }
   /** English words and phrases from the State's list that appear in the text. */
@@ -444,7 +444,7 @@ export class LanguageAccessService {
       [this.cfg.agencyId],
     );
     return rows
-      .map(r => r.term as string)
+      .map(r => r.term)
       .filter(t => new RegExp(`\\b${esc(t)}\\b`, 'i').test(text))
       .sort();
   }
@@ -598,9 +598,9 @@ export class LanguageAccessService {
       rows
         .filter(r => r.list_kind === k)
         .map(r => ({
-          code: r.code as string,
-          label: r.label as string,
-          enabled: r.enabled as boolean,
+          code: r.code,
+          label: r.label,
+          enabled: r.enabled,
           sortOrder: Number(r.sort_order),
           locked: LOCKED.has(`${k}:${r.code}`),
         }));

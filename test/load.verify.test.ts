@@ -7,13 +7,12 @@
  * @see DB-1; DQ-6
  * @remarks
  * Data handled: synthetic demo cases and generated users only; nothing leaves the process.
- * Access: the generated users are reviewers who sign in with a password and an authenticator code; the supervisor spreads the cases.
+ * Access: the generated users are reviewers who sign in with a password and a passkey; the supervisor spreads the cases.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {bootWorld, BASE_URL, enrollPasskey} from './support.js';
 import {seedDemo, DEMO_PASSWORD} from '../tools/demo/seed.js';
-import {currentCode} from '../server/auth/totp.js';
 
 // Spec figures (DB-1, DQ-6), stated here as the fixed inputs of the test.
 const ACTIVE_PER_YEAR = 1140,
@@ -23,7 +22,11 @@ const MONTHLY = (ACTIVE_PER_YEAR + NEGATIVE_PER_YEAR) / 12;
 /** Length of the paced window. scripts/load_test.ts runs 60 s; this is shorter to keep the suite fast. */
 const WINDOW_MS = 12_000;
 
-type Jar = {cookie?: string; csrf?: string; ip: string};
+interface Jar {
+  cookie?: string;
+  csrf?: string;
+  ip: string;
+}
 
 test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every call in a paced window succeeds and each reviewer sees exactly their own cases', async t => {
   assert.equal(MONTHLY, 160, '95 active and 65 negative reviews a month');
@@ -88,11 +91,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     });
     assert.equal(l.status, 200, `sign-in for user ${i}`);
     jar.csrf = l.json.csrf;
-    const s = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
-    const c = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
-      code: currentCode(s.json.secret),
-    });
-    assert.equal(c.status, 200, `second sign-in step for user ${i}`);
+    await enrollPasskey(call, jar, new URL(BASE_URL).origin);
     jars.push(jar);
   }
   // The supervisor gives each reviewer a share of the cases.

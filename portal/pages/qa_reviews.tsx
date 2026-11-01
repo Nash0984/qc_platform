@@ -72,7 +72,7 @@ const BLANK = {
   homeless: false,
 };
 
-type Draw = {
+interface Draw {
   id: string;
   period: string;
   source: string;
@@ -80,8 +80,8 @@ type Draw = {
   poolSize: number;
   excludedQc: number;
   drawn: number;
-};
-type DrawReviews = {
+}
+interface DrawReviews {
   workers: {workerRef: string; target: number; drawn: number; done: number}[];
   reviews: {
     id: string;
@@ -93,7 +93,7 @@ type DrawReviews = {
     status: string;
     caseId?: string | null;
   }[];
-};
+}
 
 export default function QaReviews({go}: {go: (t: string) => void}) {
   const settings = useApi<{perWorkerCount: number | null}>('/api/qa/settings');
