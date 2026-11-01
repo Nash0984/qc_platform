@@ -263,7 +263,7 @@ test('DE-10.7: the training environment is its own agency, marked training, hold
   assert.equal(cases, 6);
   const emails = (
     await w.db.query<{email: string}>('SELECT email FROM users')
-  ).rows.map(r => r.email as string);
+  ).rows.map(r => r.email);
   assert.ok(emails.length > 10);
   assert.ok(
     emails.every(e => /@(demo\.example|example\.invalid)$/.test(e)),

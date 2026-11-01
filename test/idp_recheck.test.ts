@@ -84,7 +84,11 @@ const idp: Server = createServer(async (req, res) => {
       return res.end(JSON.stringify({error: 'invalid_grant'}));
     }
     codes.delete(new URLSearchParams(body).get('code')!);
-    const id_token = await new SignJWT({nonce: c.nonce, amr: ['mfa']})
+    const id_token = await new SignJWT({
+      nonce: c.nonce,
+      amr: ['mfa'],
+      acr: 'phr',
+    })
       .setProtectedHeader({alg: 'RS256', kid: 'k1'})
       .setIssuer(base)
       .setAudience(CLIENT)
@@ -146,12 +150,12 @@ async function world() {
     await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
-  ).rows[0].id as string;
+  ).rows[0].id;
   const other = (
     await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer2@demo.example'",
     )
-  ).rows[0].id as string;
+  ).rows[0].id;
   await e.db.query(
     'UPDATE users SET idp_issuer=$2, idp_subject=$3 WHERE id=$1',
     [uid, ISSUER, 'sub-reviewer1'],
@@ -183,7 +187,7 @@ async function world() {
     }
     return {
       status: r.statusCode,
-      location: r.headers.location as string | undefined,
+      location: r.headers.location,
       json,
     };
   };
@@ -477,7 +481,7 @@ test('an escaped address is checked like the plain one, and open event streams s
   const w = await world();
   const b = new Browser();
   await w.federate(b);
-  const hash = (await w.sessionRow(b)).id_hash as string;
+  const hash = (await w.sessionRow(b)).id_hash;
   assert.equal(await w.e.auth.sessionStillValid(hash), true);
   await w.age(61);
   assert.equal(

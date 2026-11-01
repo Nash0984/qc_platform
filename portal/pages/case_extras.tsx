@@ -52,15 +52,15 @@ export const fmtWhen = (iso: string) =>
     })
     .replace(/\s?([AP])M/, (_m, x: string) => ` ${x.toLowerCase()}m`);
 
-type Entry = {
+interface Entry {
   at: string;
   text: string;
   how?: string;
   by?: string;
   reason?: string;
-};
+}
 
-type CaseEvent = {
+interface CaseEvent {
   kind: string;
   at: string;
   how?: string;
@@ -72,8 +72,8 @@ type CaseEvent = {
   by?: string | null;
   byName?: string | null;
   reason?: string | null;
-};
-type RegionalOutcome = {
+}
+interface RegionalOutcome {
   id: string;
   outcome: string;
   letterDate: string;
@@ -81,7 +81,7 @@ type RegionalOutcome = {
   elements?: number[];
   disputeId?: string | null;
   reopenedTo?: number | null;
-};
+}
 
 const REGIONAL: Record<string, string> = {
   approved: 'Regional Office approved the review',

@@ -43,6 +43,7 @@
 - [Copy standard](COPY_STANDARD.md)
 - [Design tokens](DESIGN_TOKENS.md)
 - [Rule file layout](rules-layout.md)
+- [Workflow guide](agent_engineering.md)
 
 ## History
 

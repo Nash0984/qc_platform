@@ -20,7 +20,7 @@ export function registerIdentityRoutes(
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
-  const id = (req: FastifyRequest) => (req.params as {id: string}).id as string;
+  const id = (req: FastifyRequest) => (req.params as {id: string}).id;
   app.post('/api/cases/:id/members', async req =>
     d.svc.addMembers(await d.principalOf(req), id(req), req.body),
   );

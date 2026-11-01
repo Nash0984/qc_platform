@@ -135,7 +135,7 @@ const canon = (v: unknown): string =>
     : Array.isArray(v)
       ? '[' + v.map(canon).join(',') + ']'
       : '{' +
-        Object.keys(v as object)
+        Object.keys(v)
           .sort()
           .map(
             k =>
@@ -602,7 +602,7 @@ export class RuleChangeService {
         409,
       );
     const rec: RuleRecord = {
-      ...(r.proposed as RuleRecord),
+      ...r.proposed,
       changedBy: r.proposed_by,
       changedAt: this.today(),
       reason: r.reason,
@@ -659,7 +659,7 @@ export class RuleChangeService {
         key: r.rule_key,
         kind: r.kind,
         proposedBy: r.proposed_by,
-        fields: (r.changes as FieldChange[]).map(c => c.field),
+        fields: r.changes.map(c => c.field),
         tier: rec.source.tier,
       },
     });

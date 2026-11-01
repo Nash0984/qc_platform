@@ -43,7 +43,7 @@ Not built:
 
 `settings/policy/base.json` defines 16 roles. Examples: `qc_reviewer`, `qc_supervisor`, `qc_director`, `policy_staff`, `fns_reviewer` (read and respond), `system_admin`, `security_auditor` (read only) and `service_adapter` (intake only). An agency can rename or add roles in its own settings.
 
-Permissions are data. They combine a role, an action and an office scope. The rules for human gates (HG-1 to HG-12) and separation of duties (SOD-1 to SOD-7) are in the permission checks, not in the web app. Gates that need a recent multi-factor sign-in (step-up) include supervisory review, transmittal approval, disputes and rule changes. The table in [Architecture](ARCHITECTURE.md) lists the gates.
+Permissions are data. They combine a role, an action and an office scope. The rules for human gates (HG-1 to HG-13) and separation of duties (SOD-1 to SOD-7) are in the permission checks, not in the web app. Gates that need a recent multi-factor sign-in (step-up) include supervisory review, transmittal approval, disputes and rule changes. The table in [Architecture](ARCHITECTURE.md) lists the gates.
 
 ## What is built
 
@@ -60,7 +60,7 @@ Status words: **Built** means code and tests exist. **Partly built** means some 
 | Cost-share simulator                      | Built        | `server/domain/costshare.ts`, `server/domain/cost_scenarios.ts`.                                                                                                                                                                              |
 | Comparison II logic                       | Built        | `server/domain/calc.ts`, `test/comparison2.test.ts`.                                                                                                                                                                                          |
 | Audit log                                 | Built        | `server/audit/chain.ts`. A hash chain that a database trigger protects.                                                                                                                                                                       |
-| Sign-in                                   | Built        | Passwords, one-time codes, recovery codes, WebAuthn, OIDC, SAML, SCIM, sessions, API keys. SAML has a test in `test/saml.verify.test.ts` and no check against a live provider.                                                                |
+| Sign-in                                   | Built        | Passwords, WebAuthn passkeys, one-time codes for allowed roles, OIDC, SAML, SCIM, sessions, API keys. SAML has a test in `test/saml.verify.test.ts` and no check against a live provider.                                                     |
 | Letters and notices                       | Partly built | `server/domain/letters.ts`. Templates are versioned. A reading-grade check runs on each letter. A non-English template needs a translation review. Letters print as tagged PDFs. The mail-house print format is not confirmed.                |
 | Sampling (7 CFR 275.11)                   | Partly built | `server/domain/sampling.ts` does the sample-size math. `server/domain/sample_service.ts` stores frames, plans and sample lists. The platform loads the list that the agency draws. A platform-run seeded draw is not built.                   |
 | Corrective action plans                   | Partly built | `server/domain/corrective_actions.ts` has the state machine and routes. The trigger from the agency PER is not built.                                                                                                                         |
@@ -103,7 +103,7 @@ Not built: a back-test against QC outcomes with real data. The formula for PER s
 
 ## Human review
 
-Gates HG-1 to HG-12 are human-only. The server refuses a gate decision from an API key or from a machine draft. Machine drafts, such as translations and text suggestions, wait in a review queue until a named person signs.
+Gates HG-1 to HG-13 are human-only. The server refuses a gate decision from an API key or from a machine draft. Machine drafts, such as translations and text suggestions, wait in a review queue until a named person signs.
 
 ## Connections to other systems
 

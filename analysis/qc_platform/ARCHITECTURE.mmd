@@ -1,0 +1,61 @@
+%% qc_platform domain dependencies at 680fcc9 (2026-11-01). Solid: import edges with counts (TypeScript compiler API). Dotted: shared tables (server/db/schema.sql). Imports of config.ts, db/client.ts and domain/errors.ts by every domain are left out.
+graph TD
+  subgraph Core["Server core"]
+    ROOT["app.ts / server.ts / background.ts"]
+    PLAT[Platform]
+    ACC[Identity, access, audit]
+  end
+  subgraph Policy["Policy"]
+    RULES[Rules engine and Z3]
+    KNOW[Manual, policy chat, training]
+  end
+  subgraph Life["Case lifecycle"]
+    SAMP[Sampling]
+    CASE[QC casework]
+    EVID[Evidence]
+    COMMS[Notices, hearings, contact]
+  end
+  subgraph Data["Data and models"]
+    IEE[Eligibility system integration]
+    SL["Extra check list (gated)"]
+    QA[QA]
+  end
+  subgraph UI["Portal"]
+    SHELL[Portal shell]
+  end
+  ROOT --> PLAT
+  PLAT -->|22| ACC
+  PLAT -->|7| RULES
+  CASE -->|20| ACC
+  COMMS -->|20| ACC
+  KNOW -->|19| ACC
+  EVID -->|15| ACC
+  SL -->|15| ACC
+  QA -->|15| ACC
+  IEE -->|9| ACC
+  SAMP -->|7| ACC
+  RULES -->|6| ACC
+  CASE -->|20| RULES
+  KNOW -->|12| RULES
+  SL -->|7| RULES
+  IEE -->|6| RULES
+  SAMP -->|3| RULES
+  EVID -->|2| RULES
+  SL -->|6| IEE
+  QA -->|2| IEE
+  EVID -->|1| IEE
+  QA -->|6| CASE
+  KNOW -->|3| CASE
+  SAMP -->|3| CASE
+  CASE -->|2| EVID
+  CASE -->|2| SAMP
+  CASE -->|2| SL
+  KNOW -->|2| COMMS
+  SHELL -->|13| CASE
+  SHELL -->|9| ACC
+  SL -.->|hitl_tasks| CASE
+  COMMS -.->|contacts, corrective_actions| CASE
+  CASE -.->|sample_list| SAMP
+  COMMS -.->|reads qa_reviews, qa_errors| QA
+  CASE -.->|reads training_*| KNOW
+  EVID -.->|reads iee_cases| IEE

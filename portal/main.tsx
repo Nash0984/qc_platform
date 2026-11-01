@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Browser entry point: loads the USWDS and app stylesheets and mounts the App component.
+ * @file Browser entry point: loads the app stylesheet (index.css, which imports USWDS and Tailwind) and mounts the App component.
  * @module main
  * @see docs/DESIGN_TOKENS.md
  * @remarks
@@ -11,7 +11,6 @@
  */
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-import '@uswds/uswds/css/uswds.min.css';
 import './index.css';
 import App from './app.tsx';
 

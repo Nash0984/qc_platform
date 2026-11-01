@@ -76,7 +76,7 @@ test('a corrected start date in a rule file reaches a database seeded earlier, a
   };
   await db.query(
     "UPDATE rule_records SET rule_key=$1, effective_from='2026-10-12', record=$2::jsonb WHERE rule_key=$3",
-    [ruleKey(stale), JSON.stringify(stale), old!.rule_key],
+    [ruleKey(stale), JSON.stringify(stale), old.rule_key],
   );
   const r = await seedRulesReport(db);
   assert.deepEqual(r, {added: 0, corrected: 1});

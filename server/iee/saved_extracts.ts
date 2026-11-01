@@ -39,7 +39,7 @@ export interface ExtractRow {
   loadedAt: string;
 }
 
-type ExtractTableRow = {
+interface ExtractTableRow {
   id: string;
   agency_id: string;
   source_label: string;
@@ -50,7 +50,7 @@ type ExtractTableRow = {
   n_rejects: number;
   loaded_by: string;
   loaded_at: Date;
-};
+}
 
 export class IeeExtractStore {
   private policy: Policy;
@@ -148,7 +148,7 @@ export class IeeExtractStore {
       ...input.readRejects.flatMap(r =>
         r.rejects.map(x => ({
           source: r.source,
-          line: x.line as number | null,
+          line: x.line,
           reason: x.reason,
         })),
       ),

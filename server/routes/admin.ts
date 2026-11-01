@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Administration routes: accounts, roles, service keys, the configuration view, and the audit log and its check.
+ * @file Administration routes: accounts, roles, service keys, the sign-in reset after a lost passkey or security key, the configuration view, and the audit log and its check.
  * @module routes/admin
  * @remarks
  * Data handled: Account details (names, emails, roles, reviewer grades) and the audit log, shown with the name of the person behind each entry. No case data.
- * Access: user:admin for accounts and roles, config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Access: user:admin for accounts and roles, user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {Hub} from './hub.js';
 import {z} from 'zod';
@@ -170,6 +170,70 @@ export function registerAdminRoutes(h: Hub): void {
     await auth.enableAccount(id, {actorId: p.id, reason: b.reason});
     return {ok: true};
   });
+  // NIST SP 800-63B-4 sec. 4.2: a security manager resets a lost key; the person registers a new one at their next sign-in.
+  const ResetParams = z.object({
+    id: z.string().max(80).describe('The account whose sign-in is reset.'),
+  });
+  const ResetReason = z.object({
+    reason: z
+      .string({error: 'Say why you are resetting this sign-in.'})
+      .trim()
+      .min(3, 'Say why you are resetting this sign-in.')
+      .max(500),
+  });
+  app.post(
+    '/api/admin/users/:id/reset-sign-in',
+    {
+      schema: {
+        operationId: 'admin.resetSignIn',
+        summary:
+          "Reset another person's passkeys, security keys and authenticator app after a lost key, and end their sessions",
+        params: ResetParams,
+        // Every field is optional here so a caller who is not signed in gets "sign in required"; the reason is required and checked after sign-in.
+        body: z
+          .object({
+            reason: z
+              .string()
+              .max(500)
+              .optional()
+              .describe(
+                'Why the sign-in is reset. Required, 3 to 500 characters.',
+              ),
+          })
+          .optional(),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            passkeys: z
+              .number()
+              .int()
+              .describe('Passkeys and security keys removed.'),
+            appCode: z
+              .boolean()
+              .describe('Whether an authenticator app was removed.'),
+            sessions: z.number().int().describe('Sessions ended.'),
+          }),
+        },
+      },
+    },
+    async req => {
+      const p = await principalOf(req);
+      const r = ResetReason.safeParse(req.body ?? {});
+      if (!r.success)
+        throw new DomainError(
+          'invalid',
+          r.error.issues[0]?.message ??
+            'Say why you are resetting this sign-in.',
+          400,
+        );
+      const done = await auth.resetSignIn(
+        p,
+        ResetParams.parse(req.params).id,
+        r.data.reason,
+      );
+      return {ok: true as const, ...done};
+    },
+  );
   app.post('/api/admin/users/:id/api-key', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))

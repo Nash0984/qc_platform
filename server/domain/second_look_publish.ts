@@ -122,7 +122,7 @@ export function publishElementLists(
   if (!codes.length)
     throw new Error('nothing to publish: no element code kept a rule');
   const out = codes.map(c =>
-    publishLearned(dir, elementListFile(c), model.trained[c]!),
+    publishLearned(dir, elementListFile(c), model.trained[c]),
   );
   const mp = join(dir, 'MANIFEST.json');
   const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
