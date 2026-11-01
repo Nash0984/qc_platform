@@ -18,6 +18,14 @@ How to read an entry:
 - The 27 hits they found are fixed in the code, so `eslint-suppressions.json` did not grow. Scroll boxes now carry `role="region"`; `usePages`, the menu and `useApi` set state during render when their input changes (react.dev, "You Might Not Need an Effect"); app start-up and `useApi` set state only when a request settles; the sign-in page reads its session with `useEffectEvent`; the Timeliness page builds its groups with a plain function; the sign-in notice and Reports read the clock outside render; 2 `autoFocus` props are removed.
 - `osv-scanner.toml` allows axe-core (MPL-2.0) and caniuse-lite (CC-BY-4.0) by name, as lint-only packages that are not shipped.
 
+## 2026-11-01 The 7 CFR 275.16(b) trigger check runs on Z3 and makes the year's draft plan
+
+- `POST /api/corrective-actions/trigger-check` (permission `ca:write`): a person enters the fiscal year's FNA-published payment and negative error rates, the FNA notice date, and the active and negative sample counts. The check tests them against the `qc.cap.state_level_action_required` record on the rule engine and on Z3. A different answer from the two stops the check (`EngineMismatch`).
+- When an item is met and the year has no open plan, a draft plan named for the fiscal year is made for a person to complete. Each check writes the audit action `ca.trigger_check` with the figures, results and Z3 hashes.
+- Adapted from JAWN `jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts` (`checkThresholdAndAutoFlag`, `b75fbe6cf`). Its rolling 6-month count of open error reports, its fixed 6% and its fiscal year from the clock were not carried over.
+- `server/rules/smt.ts`: `lt`, `le`, `gt` and `ge` now compare percents as Real values. Before this, Z3 could not read percent thresholds.
+- Phase 1 of `analysis/qc_platform/MODERNIZATION_BRIEF.md`; the recipe is in `analysis/qc_platform/HARVEST_PLAYBOOK.md`.
+
 ## 2026-11-01 Every upload is scanned for viruses before it is saved
 
 - New setting `documents.virusScan` (`url`, `timeoutMs`, default 30,000 ms) in `server/config.ts` names the jurisdiction's ClamAV server. `server/domain/documents/virus_scan.ts` sends each upload there with the clamd INSTREAM command (clamd(8)) after the file-type check and before anything is saved. It uses Node's `net` and `tls`, sends the host name (SNI) over TLS, and ends the scan at `timeoutMs`. clamscan 2.4.0, the most used npm client, was tried and dropped: its timeout does not end a scan that has started, so a scanner that never answers holds the upload, sends no SNI, and runs a local clamdscan binary on each call.
