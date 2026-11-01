@@ -78,6 +78,7 @@ function Version({
               </summary>
               <pre
                 tabIndex={0}
+                role="region"
                 aria-label="Formula code"
                 className="mono max-h-56 overflow-auto rounded-sm bg-secondary p-2 text-xs"
               >
