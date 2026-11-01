@@ -516,7 +516,7 @@
       "family": "IA",
       "title": "Identification and authentication",
       "status": "implemented",
-      "how": "Staff sign in through the jurisdiction's identity provider (OIDC or SAML) and are identified by issuer plus subject. The platform's own second step applies unless the jurisdiction trusts the provider's second step. Break-glass uses a password plus a passkey or security key only.",
+      "how": "Staff sign in through the jurisdiction's identity provider (OIDC or SAML) and are identified by issuer plus subject. Every staff account must use a phishing-resistant second factor (IA-2(1), IA-2(2), IA-2(8); NIST SP 800-63B-4 sec. 2.2.2): a passkey or security key, or a trusted OIDC sign-in whose ID token says acr phr or phrh. App codes are refused unless the agency lists the role in auth.mfa.appCodeRoles with a reason. SAML never stands in for the local key. Break-glass uses a password plus a passkey or security key only.",
       "evidence": [
         {
           "type": "code",
@@ -570,7 +570,7 @@
       "family": "IA",
       "title": "Authenticator management",
       "status": "implemented",
-      "how": "Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules; recovery codes are one time.",
+      "how": "Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules. There are no recovery codes: a security manager resets a lost key with a reason and a fresh second factor (gate HG-13), never their own, and the person registers a new passkey.",
       "evidence": [
         {
           "type": "code",

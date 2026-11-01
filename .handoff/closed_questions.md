@@ -26,6 +26,7 @@ Read this before starting any research or review. Each line is one settled quest
 - 2026-10-23: `unc_rawben_rel_max` in `server/domain/second_look_features.ts` floors net income at zero, so it never passes 1.0 and rules testing above 1.0 never fire. Verdict: defect, logged in `backlog.md`. Evidence: the uncapped benefit brief (May 22, 2026) and the June 1, 2026 evaluation deck.
 - 2026-10-23: upstream retired its grid search on 2026-08-16. Verdict: do not build one. Evidence: snap_qc v2.7.0 workbook notes.
 
+- 2026-10-26: `unc_rawben_rel_max` fixed: net income may go below zero, the share comes from the line 33 rate, and a household with more deductions than income reads above 1.0. Evidence: `test/second_look_features.test.ts`, the Better Government Lab brief of May 22, 2026.
 - 2026-10-24: `rawben_rel_max` uses the certified allotment; upstream uses a reconstruction of the same certified figure that agrees within $1 on 97.9 percent of clean cases. Verdict: keep the certified figure. Evidence: snap_qc findings section 38.
 - 2026-10-24: excess shelter after the homeless deduction matches snap_qc `staging-v2.7`, which sets shelter to zero when a homeless deduction applies. Verdict: no change.
 - 2026-10-24: `homeless` reads the case's homeless flag, matching upstream (`homeded != 1`, munging line 979). Verdict: no change; open question 3 in `docs/SECOND_LOOK_DESIGN.md` can close.

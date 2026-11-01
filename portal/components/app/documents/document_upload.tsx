@@ -32,10 +32,10 @@ const b64 = (f: File) =>
     r.onerror = () => no(r.error);
     r.readAsDataURL(f);
   });
-type UploadResult = {
+interface UploadResult {
   version: number;
   checks: {flags: {code: string; reason: string}[]; measured?: boolean};
-};
+}
 
 /** The upload form and the result of the checks. */
 export function DocumentUpload({
@@ -171,8 +171,8 @@ export function DocumentUpload({
           label="File"
           id={chk.id('file')}
           error={chk.err('file')}
-          hint="PDF, PNG, JPEG or plain text."
-          accept="application/pdf,image/png,image/jpeg,text/plain"
+          hint="PDF, a picture (PNG, JPEG, WebP, TIFF or HEIC) or plain text."
+          accept="application/pdf,image/png,image/jpeg,image/webp,image/tiff,image/heic,image/heif,text/plain"
           onFile={setFile}
         />
         <Actions>

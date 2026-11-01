@@ -42,26 +42,30 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-type Response = {
+interface Response {
   outcome: string;
   label: string;
   reason: string | null;
   at: string;
-};
-type Flag = {
+}
+interface Flag {
   id: string;
   element: {code: string; name: string};
   why: string[];
   response: Response | null;
-};
-type Item = {caseCode: string; workerRef?: string; flags: Flag[]};
-type View = {
+}
+interface Item {
+  caseCode: string;
+  workerRef?: string;
+  flags: Flag[];
+}
+interface View {
   checkedAt: string | null;
   practiceData: boolean;
   uncheckedCases: number;
   items: Item[];
   summary?: {code: string; name: string; flagged: number; answered: number}[];
-};
+}
 
 const OUTCOMES: [string, string][] = [
   ['checked_no_change', 'Checked, no change needed'],

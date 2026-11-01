@@ -218,7 +218,7 @@ export class SecondLookService {
   /** Facts beyond calc(), read from the case's canonical IEE record when it carries one. A case without one (or with an unreadable one) supplies none, so only the features that need them are unavailable: never defaulted. */
   protected certFacts(data: unknown): CertFacts {
     // One definition of the certified facts, shared with the labelled-case loader so training and scoring read the same inputs.
-    return certFactsOf((data ?? {}) as Parameters<typeof certFactsOf>[0]);
+    return certFactsOf(data ?? {});
   }
 
   /**

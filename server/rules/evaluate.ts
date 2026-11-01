@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Evaluates the rules a request depends on against supplied facts as of a date, with a full trace, and finds the smallest input change that flips a result.
+ * @file Evaluates the rules a request depends on against supplied facts as of a date, with a full trace, and finds the smallest input change that flips a result. It can record each question it answered, so the Z3 solver (rules/solve) decides the same question and the two answers are compared.
  * @module rules/evaluate
  * @see DE-9.2 (docs/TEST_MAP.md)
  * @remarks
@@ -69,6 +69,14 @@ export interface EvalOptions {
   minTier?: Tier;
   /** Throw instead of flagging. Use for anything that decides a finding. */
   enforceTier?: boolean;
+  /** When given, each finished evaluation is added here, so the solver can be asked the same question (rules/solve). */
+  record?: Recorded[];
+}
+/** One question the evaluator answered: the facts, the targets, and its value for each target. */
+export interface Recorded {
+  facts: Facts;
+  targets: string[];
+  values: Record<string, unknown>;
 }
 
 /** Evaluates `targets` (and only what they depend on) against `facts` under the rules in force at `scope.rulesInForceOn`. Pure and deterministic. */
@@ -84,7 +92,7 @@ export function evaluate(
   const active = new Set<string>();
   const minTier = opt.minTier ?? 3;
   const ref = (id: string): unknown => {
-    if (id in values) return values[id];
+    if (Object.hasOwn(values, id)) return values[id];
     if (active.has(id))
       throw new RuleError('cycle', `Rule "${id}" depends on itself`, id);
     active.add(id);
@@ -100,7 +108,7 @@ export function evaluate(
       const seen: Record<string, unknown> = {};
       const env = {
         fact: (k: string) => {
-          if (!(k in facts))
+          if (!Object.hasOwn(facts, k))
             throw new RuleError(
               'missing_fact',
               `Input "${k}" was not provided`,
@@ -154,6 +162,11 @@ export function evaluate(
     }
   };
   for (const t of targets) ref(t);
+  opt.record?.push({
+    facts,
+    targets,
+    values: Object.fromEntries(targets.map(t => [t, values[t]])),
+  });
   return {values, trace};
 }
 

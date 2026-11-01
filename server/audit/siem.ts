@@ -32,7 +32,7 @@ export function startSecurityExport(
     outboundHosts: readonly string[];
   },
 ): () => void {
-  if (!/^https:\/\//.test(opts.url))
+  if (!opts.url.startsWith('https://'))
     throw new Error(
       'The security event collector address must start with https://',
     );

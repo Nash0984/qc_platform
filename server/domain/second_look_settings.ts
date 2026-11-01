@@ -47,7 +47,7 @@ export interface SettingsChange {
   decidedAt: string | null;
   decisionNote: string | null;
 }
-type SettingsRow = {
+interface SettingsRow {
   id: string;
   agency_id: string;
   version: number | null;
@@ -64,7 +64,7 @@ type SettingsRow = {
   decision_note: string | null;
   evidence_id: string | null;
   emergency: boolean;
-};
+}
 const toChange = (
   r: SettingsRow & {proposed_by_name?: string | null},
 ): SettingsChange => ({
@@ -358,7 +358,7 @@ export class SecondLookSettingsService {
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
         )
-      ).rows[0].v as number;
+      ).rows[0].v;
       await tx.query(
         'INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)',
         [
@@ -487,7 +487,7 @@ export class SecondLookSettingsService {
           "SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE agency_id=$1 AND status='active'",
           [this.cfg.agencyId],
         )
-      ).rows[0].v as number;
+      ).rows[0].v;
       if (live !== r.base_version)
         throw new DomainError(
           'stale',
@@ -499,7 +499,7 @@ export class SecondLookSettingsService {
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
         )
-      ).rows[0].v as number;
+      ).rows[0].v;
       await tx.query(
         "UPDATE second_look_settings SET status='superseded' WHERE agency_id=$1 AND status='active'",
         [this.cfg.agencyId],

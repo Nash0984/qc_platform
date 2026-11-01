@@ -34,7 +34,7 @@ export interface MappingChange {
   decidedAt: string | null;
   decisionNote: string | null;
 }
-type MappingRow = {
+interface MappingRow {
   id: string;
   agency_id: string;
   state_code: string;
@@ -50,7 +50,7 @@ type MappingRow = {
   decided_by: string | null;
   decided_at: Date | null;
   decision_note: string | null;
-};
+}
 const toChange = (r: MappingRow): MappingChange => ({
   id: r.id,
   stateCode: r.state_code,
@@ -77,7 +77,7 @@ function sortKeys(v: unknown): unknown {
     ? v.map(sortKeys)
     : v && typeof v === 'object'
       ? Object.fromEntries(
-          Object.entries(v as object)
+          Object.entries(v)
             .sort(([a], [b]) => (a < b ? -1 : 1))
             .map(([k, x]) => [k, sortKeys(x)]),
         )
@@ -346,7 +346,7 @@ export class MappingRegistry {
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM iee_mappings WHERE agency_id=$1 AND state_code=$2',
           [this.cfg.agencyId, r.state_code],
         )
-      ).rows[0].v as number;
+      ).rows[0].v;
       await tx.query(
         "UPDATE iee_mappings SET status='superseded' WHERE agency_id=$1 AND state_code=$2 AND status='active'",
         [this.cfg.agencyId, r.state_code],

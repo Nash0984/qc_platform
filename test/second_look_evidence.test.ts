@@ -32,7 +32,7 @@ async function world() {
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -97,7 +97,7 @@ test('evidence that fails a gate is refused at proposal, and every failing gate 
   await assert.rejects(
     async () => propose(await ev({failAccuracy: true})),
     (x: {status?: number; code?: string; message?: string}) =>
-      x.code === 'evidence_failing' && /accuracy/.test(x.message!),
+      x.code === 'evidence_failing' && x.message!.includes('accuracy'),
   );
   // A skewed group is reported to the approver and never blocks the proposal (Graham, 2026-10-16).
   assert.ok((await propose(await ev({skewB: true}))).id);
@@ -155,7 +155,7 @@ test('replacing a live list also needs a healthy record from production', async 
   await assert.rejects(
     async () => propose(await ev({health: null}, 'adm-1', FILE)),
     (x: {status?: number; code?: string; message?: string}) =>
-      x.code === 'evidence_failing' && /health/.test(x.message!),
+      x.code === 'evidence_failing' && x.message!.includes('health'),
   );
   await assert.rejects(
     async () =>
@@ -195,16 +195,16 @@ test('labelled cases are checked field by field; a bad file is refused whole', (
     parseLabelledCases(JSON.parse(JSON.stringify(good))).length,
     good.length,
   );
-  type Bad = {
+  interface Bad {
     key: unknown;
     month: unknown;
     error: unknown;
     errorDollars: unknown;
     features: Record<string, unknown>;
     groups: Record<string, unknown>;
-  };
+  }
   const clone = () => JSON.parse(JSON.stringify(good));
-  const bads: Array<(c: Bad[]) => void> = [
+  const bads: ((c: Bad[]) => void)[] = [
     c => {
       c[0].month = '2024-13';
     },

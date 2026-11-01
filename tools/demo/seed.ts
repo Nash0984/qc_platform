@@ -423,10 +423,10 @@ function pickElement(h: Household): string[] {
   const total = w.reduce((a, b) => a + b, 0);
   let t = u(h.id, 'element') * total;
   for (let i = 0; i < w.length; i++) {
-    t -= w[i]!;
-    if (t < 0) return [ELEMENT_CODES[i]!.code];
+    t -= w[i];
+    if (t < 0) return [ELEMENT_CODES[i].code];
   }
-  return [ELEMENT_CODES[ELEMENT_CODES.length - 1]!.code];
+  return [ELEMENT_CODES[ELEMENT_CODES.length - 1].code];
 }
 /** More synthetic households by resampling the real-shaped ones with new ids and incomes moved by up to 15 percent, so a run can reach a target number of errors per code. */
 export function expandHouseholds(
@@ -435,7 +435,7 @@ export function expandHouseholds(
 ): Household[] {
   const out = [...base];
   for (let k = 0; out.length < target; k++) {
-    const b = base[Math.floor(u(String(k), 'pick') * base.length)]!;
+    const b = base[Math.floor(u(String(k), 'pick') * base.length)];
     const f = 0.85 + 0.3 * u(String(k), 'jit');
     out.push({
       ...b,

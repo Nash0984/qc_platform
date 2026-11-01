@@ -32,7 +32,7 @@ async function world() {
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -49,7 +49,7 @@ async function world() {
       aal: 2,
       office: null,
       mfaAt: new Date(),
-    } as Principal;
+    };
   };
   const dir = await mk('r-dir', 'qc_director'),
     rev = await mk('r-rev', 'qc_reviewer'),
@@ -202,12 +202,12 @@ test('with no rules in force for the State and month the run is refused loudly: 
     (er: {code: string; message: string; status: number}) =>
       er.code === 'no_rules_in_force' &&
       er.status === 409 &&
-      /federal benefit rules/.test(er.message),
+      er.message.includes('federal benefit rules'),
   );
   await assert.rejects(
     rc.start(dir, x.id, 'ZZ', '2026-10'),
     (er: {code: string; message: string}) =>
-      er.code === 'no_rules_in_force' && /ZZ State rules/.test(er.message),
+      er.code === 'no_rules_in_force' && er.message.includes('ZZ State rules'),
   );
   assert.equal(
     (

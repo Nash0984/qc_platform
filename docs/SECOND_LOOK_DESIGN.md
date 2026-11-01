@@ -70,7 +70,7 @@ Each feature is a number or `unavailable` with the inputs it needed. A value tha
 Two features need care:
 
 - `rawben_rel_max` uses the benefit the agency certified, divided by the maximum allotment for the household size. It never uses the engine's recalculation.
-- `unc_rawben_rel_max` uses the engine's own figures for the maximum allotment and net income, before the floor and the cap.
+- `unc_rawben_rel_max` uses the engine's own figures for the maximum allotment and the deductions, with net income allowed below zero and no cap, so a household whose deductions exceed its income reads above 1.0 (Better Government Lab brief, May 22, 2026).
 
 `FEATURE_NAMES` and `FEATURE_LABELS` in `server/domain/second_look_features.ts` hold the names and the plain labels. `settings/screening/giannella-snap-qc/DATA_DICTIONARY.md` holds the upstream meaning of each one. Features that need facts the case record lacks, such as months since certification, stay unavailable. The eligibility system supplies those facts when the case has a record there. See [Eligibility system adapters](IEE_ADAPTERS_DESIGN.md).
 

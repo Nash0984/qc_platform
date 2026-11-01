@@ -20,7 +20,7 @@ import {
 import {S} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 
-type Help = {
+interface Help {
   source: 'approved' | 'default';
   contacts: {
     name: string;
@@ -31,7 +31,7 @@ type Help = {
   }[];
   topics: string[];
   policyChat: boolean;
-};
+}
 
 const EVENT = 'qcp:help';
 /** Opens the help panel from anywhere on the page. */

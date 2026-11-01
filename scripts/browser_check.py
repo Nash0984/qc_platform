@@ -1,18 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Real-browser check of the running app: signs in as a demo reviewer, enrols an authenticator, uses the policy chat and the case list, and saves a screenshot per step. Usage: python3 scripts/browser_check.py http://127.0.0.1:3100 docs/browser-evidence
+# @file Real-browser check of the running app: signs in as a demo reviewer, registers a passkey on Chromium's virtual authenticator (DevTools Protocol WebAuthn domain), uses the policy chat and the case list, and saves a screenshot per step. Usage: python3 scripts/browser_check.py http://127.0.0.1:3100 docs/browser-evidence
 # @module scripts/browser_check
 # @remarks
 # Data handled: synthetic demo users and cases only; screenshots and results.json are written to the folder named on the command line.
 # Access: needs a freshly seeded demo database (the demo user enrols once), a running server, python playwright and Chromium.
 
-import base64
-import hashlib
-import hmac
 import json
 import re
-import struct
 import sys
 import time
 from playwright.sync_api import sync_playwright
@@ -21,22 +17,11 @@ base, out = sys.argv[1], sys.argv[2]
 PW = "Demo-Passphrase-2026!"
 
 
-def totp(secret):
-    s = secret.replace(" ", "").upper()
-    s += "=" * (-len(s) % 8)
-    h = hmac.new(
-        base64.b32decode(s),
-        struct.pack(">Q", int(time.time()) // 30),
-        hashlib.sha1,
-    ).digest()
-    o = h[-1] & 15
-    return f"{(struct.unpack('>I', h[o : o + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
-
-
 results = []
 
 
 def step(page, name, ok=True, note=""):
+    """Save a screenshot of the step and record and print its result."""
     page.screenshot(path=f"{out}/{name}.png", full_page=True)
     results.append({"step": name, "ok": ok, "note": note})
     print(("PASS " if ok else "FAIL ") + name, note)
@@ -46,6 +31,21 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 1280, "height": 900})
     page = ctx.new_page()
+    # A passkey is the default second step; Chromium's virtual authenticator answers for it.
+    cdp = ctx.new_cdp_session(page)
+    cdp.send("WebAuthn.enable")
+    cdp.send(
+        "WebAuthn.addVirtualAuthenticator",
+        {
+            "options": {
+                "protocol": "ctap2",
+                "transport": "internal",
+                "hasResidentKey": True,
+                "hasUserVerification": True,
+                "isUserVerified": True,
+            }
+        },
+    )
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
@@ -60,19 +60,10 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Sign in").click()
     page.wait_for_load_state("networkidle")
     time.sleep(1)
-    step(page, "02-enrol-second-step")
-    page.get_by_text("Can't scan the code? Type the key instead").click()
-    key = page.locator("code, .mono").first.inner_text().strip()
-    page.get_by_label("6-digit code").fill(totp(key))
-    page.get_by_role("button", name="Confirm code").click()
-    page.wait_for_load_state("networkidle")
-    time.sleep(1)
-    step(page, "03-recovery-codes")
-    for name in ("Continue", "I have saved", "Done"):
-        btn = page.get_by_role("button", name=re.compile(name, re.I))
-        if btn.count():
-            btn.first.click()
-            break
+    step(page, "02-register-passkey")
+    page.get_by_role(
+        "button", name="Register a passkey or security key"
+    ).click()
     page.wait_for_load_state("networkidle")
     time.sleep(1)
     step(page, "04-home")

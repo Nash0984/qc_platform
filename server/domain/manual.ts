@@ -230,25 +230,35 @@ export class ManualService {
         p.id,
       ],
     );
-    for (const [i, pg] of pages.entries()) {
+    if (pages.length) {
       await this.db.query(
-        'INSERT INTO manual_pages (id,agency_id,book_id,section,title,ordinal,body,hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        'INSERT INTO manual_pages (id,agency_id,book_id,section,title,ordinal,body,hash) SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::int[], $7::text[], $8::text[])',
         [
-          pg.id,
-          this.cfg.agencyId,
-          id,
-          pg.section,
-          pg.title,
-          i + 1,
-          pg.text,
-          pg.hash,
+          pages.map(pg => pg.id),
+          pages.map(() => this.cfg.agencyId),
+          pages.map(() => id),
+          pages.map(pg => pg.section),
+          pages.map(pg => pg.title),
+          pages.map((_, i) => i + 1),
+          pages.map(pg => pg.text),
+          pages.map(pg => pg.hash),
         ],
       );
-      for (const ps of passagesOf(pg))
+      const allPassages = pages.flatMap(pg =>
+        passagesOf(pg).map(ps => ({pg, ps})),
+      );
+      if (allPassages.length) {
         await this.db.query(
-          'INSERT INTO manual_passages (id,agency_id,page_id,ordinal,body) VALUES ($1,$2,$3,$4,$5)',
-          [ps.id, this.cfg.agencyId, pg.id, ps.ordinal, ps.text],
+          'INSERT INTO manual_passages (id,agency_id,page_id,ordinal,body) SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::int[], $5::text[])',
+          [
+            allPassages.map(x => x.ps.id),
+            allPassages.map(() => this.cfg.agencyId),
+            allPassages.map(x => x.pg.id),
+            allPassages.map(x => x.ps.ordinal),
+            allPassages.map(x => x.ps.text),
+          ],
         );
+      }
     }
     await this.audit.append({
       actorId: p.id,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks that package.json is the one list of runnable scripts: every shell, Python, TypeScript or JavaScript file under scripts/, tools/, design/ or ml_pipeline/ must be named by a package.json script, be imported by a file that is, or be a helper module listed in HELPERS below. Every package.json script that names a file must name one that exists.
+ * @file Checks that package.json is the one list of runnable scripts: every shell, Python, TypeScript or JavaScript file under scripts/, tools/, design/, ml_pipeline/ or analysis/ must be named by a package.json script, be imported by a file that is, or be a helper module listed in HELPERS below. Every package.json script that names a file must name one that exists.
  * @module scripts/check_scripts
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -13,16 +13,27 @@ import {execSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {dirname, extname, join, normalize} from 'node:path';
 
-const SCRIPT_DIRS = ['scripts/', 'tools/', 'design/', 'ml_pipeline/'];
+const SCRIPT_DIRS = [
+  'scripts/',
+  'tools/',
+  'design/',
+  'ml_pipeline/',
+  'analysis/',
+];
 const EXTS = new Set(['.sh', '.py', '.ts', '.mts', '.js', '.mjs']);
 
 /** Helper modules that run only when another program imports them. Each entry says who uses it. */
 const HELPERS: Record<string, string> = {
   'ml_pipeline/guard.py':
     'imported by the ml-pipeline skill notebooks; copied from the skill, not run on its own',
+  'analysis/qc_platform/topology_report.py':
+    'loaded by analysis/qc_platform/extract_topology.py (npm run analysis:topology) through importlib',
 };
 
-type Problem = {file: string; message: string};
+interface Problem {
+  file: string;
+  message: string;
+}
 
 /** Tracked and untracked (not ignored) files under the script folders. */
 export function scriptFiles(): string[] {
@@ -85,7 +96,7 @@ export function check(
   const reached = new Set<string>([...named].filter(p => existsSync(p)));
   const queue = [...reached];
   while (queue.length) {
-    const f = queue.pop() as string;
+    const f = queue.pop()!;
     if (!/\.(ts|mts|js|mjs)$/.test(f)) continue;
     for (const dep of relativeImports(f, read(f)))
       if (!reached.has(dep)) {
@@ -116,6 +127,6 @@ if (process.argv[1]?.endsWith('check_scripts.ts')) {
     process.exit(1);
   }
   console.log(
-    `check-scripts: ok (${files.length} files, ${Object.keys(pkg.scripts).length} package.json scripts, ${Object.keys(HELPERS).length} helper)`,
+    `check-scripts: ok (${files.length} files, ${Object.keys(pkg.scripts).length} package.json scripts, ${Object.keys(HELPERS).length} helpers)`,
   );
 }

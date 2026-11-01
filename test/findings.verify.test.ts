@@ -43,8 +43,8 @@ test("X-10.2: a model suggestion changes no finding and no case data, blocks mov
   const rev1 = await w.P('reviewer1@demo.example'),
     rev2 = await w.P('reviewer2@demo.example');
   const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
-  const worked = await workCase(w.svc, rev1, mine[0]!.id, false);
-  const id = worked.summary.id as string;
+  const worked = await workCase(w.svc, rev1, mine[0].id, false);
+  const id = worked.summary.id;
   const before = await caseRow(w, id);
 
   const sl = new FullFacts(w.db, w.cfg, w.audit, w.qc);
@@ -125,8 +125,8 @@ test('X-10.4: each case result stores a rule-set hash, and a rule change alters 
   const rev1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');
   const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
-  const a = await workCase(w.svc, rev1, mine[0]!.id);
-  const b = await workCase(w.svc, rev1, mine[1]!.id);
+  const a = await workCase(w.svc, rev1, mine[0].id);
+  const b = await workCase(w.svc, rev1, mine[1].id);
   await w.svc.clearance(sup, a.summary.id, {decision: 'cleared'});
   const frozen = async (id: string) =>
     (

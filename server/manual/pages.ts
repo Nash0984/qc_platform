@@ -92,7 +92,7 @@ export function profileProblems(p: unknown): string[] {
       return ['Give a heading pattern of up to 300 characters'];
     try {
       const re = new RegExp(o.pattern);
-      if (!/\(\?<section>/.test(o.pattern))
+      if (!o.pattern.includes('(?<section>'))
         return ['The pattern needs a (?<section>...) part'];
       void re;
     } catch {

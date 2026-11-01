@@ -29,7 +29,7 @@ const KINDS = [
   {value: 'path', label: "A file in the deployment's folder"},
   {value: 'http', label: 'An https address on the allowed list'},
 ];
-type Sched = {
+interface Sched {
   id: string;
   stateCode: string;
   label: string;
@@ -41,7 +41,7 @@ type Sched = {
   lastStatus: string | null;
   lastMessage: string | null;
   lastRunAt: string | null;
-};
+}
 
 /** The scheduled loads panel. */
 export function IeeSchedules({states}: {states: string[]}) {
