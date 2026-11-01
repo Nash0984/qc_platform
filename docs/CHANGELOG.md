@@ -12,6 +12,17 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-01 CircleCI spends fewer credits
+
+- `dependency-check` runs on CircleCI's small base image, `cimg/base:2026.11-24.04` pinned by digest, in place of a medium machine VM. It needs only curl and sha256sum.
+- The tests and coverage-check jobs stop at once, as passed, when a branch changes only `.handoff/`, `analysis/` or `research/`. No test reads those folders. `docs/` is not on the list, because tests read `docs/CHANGELOG.md` and `docs/NIST_800_53_MAP.md`. The checks job still runs on every commit, and main always runs everything. The stop uses `circleci-agent step halt` (CircleCI configuration reference, "Ending a job from within a step", read 2026-11-01).
+- Working rule: one green run per pull request. Main is merged into a branch only when GitHub reports a conflict.
+
+## 2026-11-01 The ESLint config has ESLint's default name, eslint.config.js
+
+- `code_style_guide.js` is now `eslint.config.js`, the file ESLint looks for by default (eslint.org, "Configuration Files"). The commit hook and the `format` and `format:check` scripts run `eslint` with no `--config` flag. Codacy Cloud finds an ESLint config only by this name, so it can run the repo's own rules.
+- The gts block that treats `eslint.config.js` as CommonJS no longer lists it, because this repo's file is an ES module (`"type": "module"`).
+
 ## 2026-11-01 The web app is linted for React hooks and accessibility
 
 - `code_style_guide.js` runs `eslint-plugin-react-hooks` 7.1.1 and `eslint-plugin-jsx-a11y-x` 0.2.0 (recommended rules) on `portal/**/*.tsx`. `eslint-plugin-jsx-a11y` 6.10.2 declares ESLint 9 at most, so the es-tooling fork is used until a release supports ESLint 10.
