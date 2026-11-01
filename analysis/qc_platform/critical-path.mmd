@@ -1,0 +1,18 @@
+%% SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+%% SPDX-License-Identifier: LicenseRef-Proprietary
+%% Critical path: A QC reviewer pulls a sampled SNAP case and records a finding.
+%% No telemetry exists for this system, so steps carry no p50 or p99 times.
+flowchart TD
+  s1["1. The month's sample list is loaded<br/><small>server/routes/sample<br/>server/domain/sample_service<br/>sample_frames<br/>sample_list</small>"]
+  s2["2. The reviewer opens the case list and picks an assigned case<br/><small>screen:cases<br/>portal/pages/cases<br/>server/routes/cases<br/>server/domain/cases<br/>cases</small>"]
+  s3["3. The case page shows the household record and documents<br/><small>screen:case/:id<br/>portal/pages/case_page<br/>server/routes/case_file<br/>server/domain/case_file</small>"]
+  s4["4. The reviewer enters the finding on the finding form<br/><small>portal/pages/finding_form<br/>server/routes/cases<br/>server/domain/cases</small>"]
+  s5["5. The finding is checked against the Handbook codes and the variance is computed<br/><small>server/domain/findings<br/>server/domain/calc<br/>server/domain/qc_rules</small>"]
+  s6["6. The finding is saved in the case record and the work log<br/><small>cases<br/>case_events<br/>case_results</small>"]
+  s7["7. Each read and change is written to the audit log<br/><small>server/audit/chain<br/>audit_log</small>"]
+  s1 --> s2
+  s2 --> s3
+  s3 --> s4
+  s4 --> s5
+  s5 --> s6
+  s6 --> s7

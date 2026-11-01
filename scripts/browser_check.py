@@ -21,6 +21,7 @@ results = []
 
 
 def step(page, name, ok=True, note=""):
+    """Save a screenshot of the step and record and print its result."""
     page.screenshot(path=f"{out}/{name}.png", full_page=True)
     results.append({"step": name, "ok": ok, "note": note})
     print(("PASS " if ok else "FAIL ") + name, note)
