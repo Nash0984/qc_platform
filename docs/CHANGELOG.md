@@ -96,6 +96,14 @@ How to read an entry:
 
 - `dev/ci/Dockerfile` is removed. It was the recipe for the old GitHub CI image, nothing built it after GitHub Actions went off, and `.circleci/config.yml` repeated its versions. `.circleci/config.yml` is now the only place that pins ruff, ShellCheck, shfmt and reuse. `docs/CONVENTIONS.md` points there, and the README no longer names the file.
 
+## 2026-10-27 second look: the learner keeps a rule only after a false-discovery check
+
+- Problem: the second-look learner kept a rule when its error rate on later cases was at least 1.3 times the group's rate. That cutoff did not account for how many rules a run tried, so some kept rules could be chance.
+- Fix: `learnRules()` in `server/domain/second_look_train.ts` tests every rule a run tries on the earlier cases. Each rule needs at least 30 earlier cases and gets an exact one-sided binomial p value against the group's base rate. One Benjamini-Hochberg pass at 10 percent admits rules across the whole run. An admitted rule is kept only if the 99 percent Wilson lower bound on the later cases is at least the later cases' base rate. Kept rules are ranked by their lower bound on the earlier cases. Later cases confirm a rule and never choose between rules.
+- The binomial tail and the Benjamini-Hochberg step are short custom code, because the repo has no statistics package. `docs/SECOND_LOOK_DESIGN.md` describes the new check.
+- Test: `test/second_look_train.test.ts` has 3 new cases (a planted pattern passes the check and kept rules are in lower-bound order, the binomial tail matches hand-worked values, Benjamini-Hochberg admits the right prefix). All 338 second-look tests pass.
+- Commits: `9ba9646`.
+
 ## 2026-10-26 The uncapped benefit feature can go above 1.0
 
 - `unc_rawben_rel_max` in `server/domain/second_look_features.ts` now lets net income go below zero, as the Better Government Lab defines it (brief of May 22, 2026, Table 1). Before, it reused FNS-380 line 33, which is built from net income floored at zero, so the ratio never passed 1.0 and every delivered rule that needs more than 1.0 could never fire (6, 11, 8 and 11 rules in the four Delaware lists). The share of net income is read from the rate line 33 used, not typed in the feature.
