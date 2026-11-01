@@ -189,7 +189,11 @@ export async function buildApp(d: Deps): Promise<{
   await seedRules(d.db);
   await syncWorkflowMarks(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);
-  const qc = await QcRules.fromDb(d.db, d.cfg.brand.jurisdictionId);
+  const qc = await QcRules.fromDb(
+    d.db,
+    d.cfg.brand.jurisdictionId,
+    d.cfg.solverTimeoutMs,
+  );
   const svc = new CaseService(d.db, d.cfg, audit, qc);
   const bg = new BreakGlassService(d.db, d.cfg, audit, auth);
   const access = new AccessSettingsService(d.db, d.cfg, audit);

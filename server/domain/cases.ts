@@ -21,9 +21,13 @@ import {
   variance,
   calcFacts,
   CALC_TARGETS,
+  decide,
+  EngineMismatch,
+  type Decided,
   type Inputs,
   type Variance,
 } from './calc.js';
+import {FactsNeeded, SolverFailed} from '../rules/solve.js';
 import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
@@ -900,7 +904,7 @@ export class CaseService {
     const d = this.policy.canReadCase(p, this.ref(r), opts);
     if (!d.allow) return this.deny(p, 'case.read', id, d.reason);
     const s = this.shape(r);
-    const V = s.data.face.program === 'Negative' ? null : this.vary(s);
+    const V = s.data.face.program === 'Negative' ? null : await this.vary(s);
     const tasks = await q<{
       id: string;
       gate_id: string;
@@ -982,15 +986,38 @@ export class CaseService {
     };
   }
 
-  /** Comparison I and, when given, Comparison II, both measured against the State's authorized allotment. */
-  private vary(s: CaseShape): Variance {
+  /** Comparison I and, when given, Comparison II, both measured against the State's authorized allotment, worked through by the evaluator for its steps. */
+  private recompute(s: CaseShape, ctx = this.ctx(s.sample_month)): Variance {
     return variance(
       s.data.ew,
       s.data.sq,
-      this.ctx(s.sample_month),
+      ctx,
       s.data.cmp2,
       authorizedNet(s.data),
     );
+  }
+  /** The variance as Z3 decides it: every question the worksheet asks is answered by the solver and must match the steps shown. */
+  private async decided(s: CaseShape): Promise<Decided<Variance>> {
+    try {
+      return await decide(this.ctx(s.sample_month), c => this.recompute(s, c));
+    } catch (e) {
+      if (e instanceof FactsNeeded)
+        throw new DomainError('facts_needed', e.message, 422, {facts: e.facts});
+      if (e instanceof EngineMismatch)
+        throw new DomainError('engine_mismatch', e.message, 500, {
+          rule: e.ruleId,
+        });
+      if (e instanceof SolverFailed)
+        throw new DomainError(
+          'solver_failed',
+          `${e.message}. Try again. If it happens again, tell your system administrator`,
+          503,
+        );
+      throw e;
+    }
+  }
+  private async vary(s: CaseShape): Promise<Variance> {
+    return (await this.decided(s)).result;
   }
 
   // ---------- gate: what must be true before the case may advance ----------
@@ -1236,7 +1263,7 @@ export class CaseService {
     const dec = this.policy.canWorkCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'case.advance', id, dec.reason);
     const s = this.shape(r);
-    const V = this.vary(s);
+    const V = await this.vary(s);
     this.requireTolerance(V, s.sample_month);
     const g = this.gate(s, V);
     if (!g.ok)
@@ -1451,7 +1478,7 @@ export class CaseService {
     const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);
     if (!dec.allow) return this.deny(p, 'record.preview', id, dec.reason);
     const s = this.shape(r);
-    const V = s.case_type === 'Negative' ? null : this.vary(s);
+    const V = s.case_type === 'Negative' ? null : await this.vary(s);
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -1601,6 +1628,14 @@ export class CaseService {
     const s = this.shape(r);
     const cl = this.cfg.workflow.supervisoryReview;
     const am = body.amendments ?? [];
+    let frozen:
+      | {
+          inputHash: string;
+          ruleSetHash: string;
+          questions: number;
+          scriptSha256: string[];
+        }
+      | undefined;
     if (
       body.decision === 'returned' &&
       cl.returnRequiresComment &&
@@ -1668,7 +1703,7 @@ export class CaseService {
         `A supervisor cleared the case${am.length ? ` with ${am.length} recorded ${am.length === 1 ? 'amendment' : 'amendments'}` : ''}`,
       );
       // Freeze first: if the stage change then fails, the case stays awaiting supervisory review and a retry finds the same frozen result (inputs cannot change at this stage).
-      await this.freezeResult(p, r, s);
+      frozen = await this.freezeResult(p, r, s);
       await this.save(id, s.data, {
         stage: this.marks.cleared,
         cleared_by: p.id,
@@ -1691,7 +1726,11 @@ export class CaseService {
       resourceType: 'case',
       resourceId: id,
       outcome: 'success',
-      detail: {decision: body.decision, amendments: am.length},
+      detail: {
+        decision: body.decision,
+        amendments: am.length,
+        ...(frozen ? {frozen} : {}),
+      },
     });
   }
 
@@ -1823,7 +1862,8 @@ export class CaseService {
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: CaseRow, s: CaseShape) {
-    const V = this.vary(s);
+    const D = await this.decided(s);
+    const V = D.result;
     this.requireTolerance(V, s.sample_month);
     if (V.authorizedCents === null)
       throw new DomainError(
@@ -1887,6 +1927,13 @@ export class CaseService {
         p.id,
       ],
     );
+    // The audit chain commits to what the cleared result used: its inputs, its rules, and each script Z3 answered.
+    return {
+      inputHash,
+      ruleSetHash,
+      questions: D.proofs.length,
+      scriptSha256: D.proofs.map(x => x.scriptSha256),
+    };
   }
   private async exportRows(rows: CaseTableRow[]): Promise<ExportCase[]> {
     const frozen = new Map<string, FrozenResult>();
@@ -2176,7 +2223,8 @@ export class CaseService {
     under: number;
     rated: boolean;
   } {
-    const V = this.vary(s);
+    // Reports read the issued amount of reviews already decided at clearance, so the steps alone are enough here.
+    const V = this.recompute(s);
     const amt = Number(s.error_amount ?? 0);
     const tol = this.qc.toleranceCentsOrNull(s.sample_month);
     const err = Number(s.item8) === 4 || (tol !== null && amt > tol) ? amt : 0;

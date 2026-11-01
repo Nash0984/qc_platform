@@ -30,12 +30,15 @@ export class QcRules {
   constructor(
     private rules: RuleSet,
     private jurisdiction?: string,
+    /** Deployment setting `solverTimeoutMs`: the longest one Z3 query may run when a case is decided. */
+    private solverTimeoutMs?: number,
   ) {}
   static async fromDb(
     db: Pick<Db, 'query'>,
     jurisdiction?: string,
+    solverTimeoutMs?: number,
   ): Promise<QcRules> {
-    return new QcRules(await loadRuleSet(db), jurisdiction);
+    return new QcRules(await loadRuleSet(db), jurisdiction, solverTimeoutMs);
   }
   /** Re-reads the rules after a change. */
   async reload(db: Pick<Db, 'query'>): Promise<void> {
@@ -52,6 +55,7 @@ export class QcRules {
       },
       minTier: MIN_TIER,
       enforceTier: false,
+      solverTimeoutMs: this.solverTimeoutMs,
     };
   }
   private value<T>(id: string, sampleMonth: string): T {
