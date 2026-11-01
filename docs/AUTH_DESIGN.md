@@ -31,7 +31,7 @@ The break-glass administrator has a password and must also use a passkey or secu
 - An older scrypt hash still works. The platform replaces it at the next successful sign-in.
 - `auth.lockout` sets how many wrong attempts lock an account (1 to 100) and for how many minutes (at least 1). The defaults are 5 attempts and a 15-minute lock.
 - The count of wrong attempts has no time window. It resets only after a right password and, for people with an authenticator app, a right code.
-- Wrong authenticator app codes and wrong recovery codes add to the same count.
+- Wrong authenticator app codes add to the same count.
 - While an account is locked, the platform refuses every code check, even a right code.
 - A passkey signature does not add to the count, because a signature cannot be guessed.
 
@@ -44,27 +44,50 @@ stateDiagram-v2
     [*] --> enroll: Password right, no second step yet
     [*] --> pending: Password right, second step exists
     enroll --> full: Set up and confirm a second step
-    pending --> full: Enter a code or use a key
+    pending --> full: Use a passkey or key
     full --> [*]: Sign out, idle limit, absolute limit, role change, or turn-off
 ```
 
 The methods are:
 
-- **Authenticator app.** A time-based one-time password (TOTP, RFC 6238). The platform refuses a code it has already accepted.
-- **Passkey or security key.** WebAuthn, at authentication assurance level 2 (AAL2).
-- **Recovery codes.** The count is in `auth.mfa.recoveryCodes` (10 by default). Each code works once. The platform stores only a hash of each code.
+- **Passkey or security key.** WebAuthn, at authentication assurance level 2 (AAL2). A synced passkey is fine at AAL2. This is the default for every staff role.
+- **Agency sign-in.** An OIDC provider with `trustIdpMfa: true` whose ID token says `acr` is `phr` or `phrh` (see [The provider's second step](#the-providers-second-step)).
+- **Authenticator app.** A time-based one-time password (TOTP, RFC 6238), only for the roles in `auth.mfa.appCodeRoles`. The platform refuses a code it has already accepted.
+
+There are no recovery codes. A person who loses their key asks a security manager for a sign-in reset (see [Lost key](#lost-key)).
 
 The platform seals each TOTP secret with AES-256-GCM. The key comes from `QCP_DATA_KEY`. The server refuses to start without it. The one exception is `QCP_ALLOW_DEV_KEY=1`, which the dev and seed scripts set so a generated key can be used.
 
 ### Accounts that need a passkey or security key
 
-The break-glass administrator must use a passkey or security key. So must anyone who holds a role listed in `auth.mfa.phishingResistantRoles`. The base file lists no roles, so only the break-glass account is affected until a jurisdiction adds some.
+Every staff account must use a passkey or security key, or an agency sign-in that counts. NIST SP 800-63B-4 (July 2025) section 2.2.2 says federal agencies SHALL require their staff, contractors and partners to use phishing-resistant authentication. OMB M-22-09 says the same. QC systems are Moderate impact, which maps to AAL2 (SP 800-63-4 section 3.3). The platform does not offer AAL3.
 
-For these accounts the platform refuses and logs authenticator app codes and recovery codes. An authenticator app set up earlier does not count. The source for the rule is NIST SP 800-63B-4 section 3.2.5. Test: `test/key_only.test.ts`.
+An agency may let some roles use authenticator app codes:
+
+- `auth.mfa.appCodeRoles` lists the role ids. The default is empty.
+- `auth.mfa.appCodeReason` says why. The settings check fails when roles are listed and the reason is empty, and when a listed role does not exist.
+- A person may use app codes only when every role they hold is listed. One role not on the list means a key.
+- The break-glass administrator never may use app codes.
+- Each app-code set-up and sign-in writes the reason into its audit entry.
+
+For everyone else the platform refuses and logs app codes. An authenticator app set up earlier does not count. Test: `test/key_only.test.ts`.
+
+### Lost key
+
+A person who loses their passkey or security key asks a security manager to reset their sign-in. NIST SP 800-63B-4 section 4.2 covers account recovery. The security manager first checks who the person is, for example in person or through the person's supervisor.
+
+1. The security manager sends `POST /api/admin/users/<id>/reset-sign-in` with a reason. It needs the permission `user:reset_sign_in`, which only the `security_manager` role holds.
+2. Gate HG-13 applies: a human, signed in at AAL2, with a fresh second factor (`auth.mfa.stepUpMinutes`) and a written reason.
+3. Nobody can reset their own sign-in.
+4. The platform removes the person's passkeys, security keys and authenticator app, and ends every session they hold.
+5. The audit log gets `auth.mfa.reset` with the security manager, the person and the reason. The person gets an account notice (section 4.2.3 says recovery SHALL notify the person). The security role gets a `sign_in_reset` notice.
+6. The person signs in with their password or agency sign-in. They must register a new passkey before any case data.
+
+Code: `AuthService.resetSignIn` in `server/auth/service.ts`. Test: `test/key_only.test.ts`.
 
 ### Step-up
 
-Decisions at a human gate marked `stepUp` need a second-step check within `auth.mfa.stepUpMinutes` (5 by default). The web app asks for the code and retries.
+Decisions at a human gate marked `stepUp` need a second-step check within `auth.mfa.stepUpMinutes` (5 by default). The web app asks for the passkey or security key, or the app code for a role allowed one, and retries.
 
 ## Sessions
 
@@ -73,9 +96,11 @@ Decisions at a human gate marked `stepUp` need a second-step check within `auth.
 - A session ends after `auth.session.idleMinutes` without use (15 by default, at most 60) or after `auth.session.absoluteHours` (8 by default, at most 24).
 - A role change, a turn-off, or an inactivity turn-off ends every session of that person at once.
 - Every request that changes data must carry the header `x-csrf-token` with the session's token. One route is exempt: the SAML return. Its signed answer, request ID and round-trip cookie prove it is genuine.
+- A request that changes data and that the browser marks `Sec-Fetch-Site: cross-site` is refused (403, `cross_site`), even with a good CSRF token. This is Fetch Metadata resource isolation from the OWASP CSRF Prevention Cheat Sheet. A request with no such header, or marked `same-origin`, `same-site` or `none`, goes on to the CSRF check. The SAML return is exempt, because the provider posts it from its own site.
+- Every reply carries security headers from `@fastify/helmet`: a Content-Security-Policy (`default-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`; styles still allow `'unsafe-inline'`, see `STYLE_SRC` in `gate.ts`), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` `same-origin`, `Origin-Agent-Cluster` and `X-Content-Type-Options: nosniff`. `Strict-Transport-Security` is sent only over https. API replies carry `Cache-Control: no-store`.
 - The gate checks the route the router matched, not the raw address. An escaped address such as `/%61pi/cases` gets the same checks as `/api/cases`.
 
-Code: `server/routes/gate.ts`. Tests: `test/session.verify.test.ts` and `test/routes.guard.test.ts`.
+Code: `server/routes/gate.ts`. Tests: `test/session.verify.test.ts` and `test/routes.guard.test.ts` (headers and Fetch Metadata).
 
 ## Sign in through the jurisdiction's identity provider
 
@@ -109,11 +134,13 @@ The platform identifies a person by the provider's issuer plus subject, never by
 
 ### The provider's second step
 
-By default the platform still asks for its own second sign-in step. If a provider sets `trustIdpMfa: true` and its ID token carries `amr` with `mfa`, the platform skips its own step for OIDC sign-ins. SAML sign-ins never skip it.
+By default the platform still asks for its own passkey or security key. A provider's sign-in counts as the second step only in these cases:
 
-{% hint style="info" %}
-Open question for Graham: a person with a role in `auth.mfa.phishingResistantRoles` skips the passkey rule when they sign in through a provider with `trustIdpMfa: true` (`server/auth/federation.ts`, line 692). Should the platform still require a passkey for these roles?
-{% endhint %}
+- The provider is OIDC and sets `trustIdpMfa: true`. The platform then sends `acr_values=phr` in the sign-in request.
+- The ID token says `acr` is `phr` (phishing resistant) or `phrh` (phishing resistant and hardware protected). These values come from OpenID Connect EAP ACR Values 1.0 (June 15, 2025), section 2.
+- An ID token that says only `amr` with `mfa` counts only for a person whose every role is in `auth.mfa.appCodeRoles`.
+
+SAML sign-ins never count. The person also uses a local passkey or security key. Tests: `test/api.test.ts` and `test/saml.verify.test.ts`.
 
 ## Hourly check with the identity provider
 
@@ -158,6 +185,6 @@ The platform writes every sign-in, failure, second-step event, decision, refusal
 
 ## Not built
 
-- Account recovery through a help desk.
+- A screen for the sign-in reset. The security manager uses the API route for now.
 - Device trust and risk-based sign-in.
 - A penetration test report.

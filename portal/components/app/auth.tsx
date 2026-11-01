@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sign-in screens: the State sign-in buttons and the message when a return from the State's sign-in fails, email and password, authenticator or passkey enrollment, one-time code check, recovery code, and the one-time display of new recovery codes.
+ * @file Sign-in screens: the State sign-in buttons and the message when a return from the State's sign-in fails, email and password, passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
  * @module components/app/auth
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Collects email, password, 6-digit code and recovery codes, and shows the authenticator QR code and secret and the recovery codes once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
+ * Data handled: Collects email, password and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
 import {useEffect, useState, type ReactNode} from 'react';
@@ -41,7 +41,7 @@ function signinMessage(): string {
   return SIGNIN_FAILED[code] ?? SIGNIN_FAILED.failed;
 }
 
-type Stage = 'signin' | 'enroll' | 'verify' | 'recovery' | 'codes';
+type Stage = 'signin' | 'enroll' | 'verify';
 const Frame = ({children}: {children: ReactNode}) => (
   <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
     <aside className="relative hidden flex-col justify-between overflow-hidden bg-rail p-10 text-rail-fg lg:flex">
@@ -82,8 +82,7 @@ export function Auth({onDone}: {onDone: () => void}) {
   const [enroll, setEnroll] = useState<{qr: string; secret: string} | null>(
     null,
   );
-  const [codes, setCodes] = useState<string[]>([]);
-  // Key-only accounts (the break-glass administrator, and roles the State lists) use a passkey or security key, never an app code or recovery code.
+  // Every account uses a passkey or security key unless the agency lets all of its roles use app codes (auth.mfa.appCodeRoles).
   const [keyOnly, setKeyOnly] = useState(false);
   const go = (st: string, ko = false) => {
     setKeyOnly(ko);
@@ -135,9 +134,6 @@ export function Auth({onDone}: {onDone: () => void}) {
       /^\d{6}$/.test(code.trim()),
       'Enter the 6-digit code from your app',
     ],
-  ]);
-  const chkRec = useCheck([
-    ['rc', code.trim().length > 0, 'Enter one of your recovery codes'],
   ]);
   const Err = () =>
     err ? (
@@ -317,9 +313,9 @@ export function Auth({onDone}: {onDone: () => void}) {
           Register a passkey or security key
         </h1>
         <p className="mt-1 mb-4 text-muted-foreground">
-          This account can only use a passkey or a security key as its second
-          sign-in step. Authenticator app codes and recovery codes are not
-          accepted.
+          Your second sign-in step is a passkey or a security key. You can use a
+          passkey saved on your phone or computer. Authenticator app codes are
+          not accepted.
         </p>
         {Err()}
         {passkeyEnroll}
@@ -357,15 +353,10 @@ export function Auth({onDone}: {onDone: () => void}) {
           check={chkOtp}
           onSubmit={chkOtp.submit(() =>
             wrap(async () => {
-              const r = await api<{recoveryCodes: string[]}>(
-                'POST',
-                '/api/auth/mfa/totp/enroll/confirm',
-                {
-                  code: code.trim(),
-                },
-              );
-              setCodes(r.recoveryCodes);
-              setStage('codes');
+              await api('POST', '/api/auth/mfa/totp/enroll/confirm', {
+                code: code.trim(),
+              });
+              onDone();
             }),
           )}
         >
@@ -380,62 +371,6 @@ export function Auth({onDone}: {onDone: () => void}) {
         {passkeyEnroll}
       </Frame>
     );
-  if (stage === 'codes')
-    return (
-      <Frame>
-        <h1 className="text-2xl font-semibold">Save your recovery codes</h1>
-        <p className="mt-1 mb-4 text-muted-foreground">
-          Each code works once if you lose your authenticator app. These codes
-          are shown only once.
-        </p>
-        <div className="mono grid grid-cols-2 gap-2 rounded-md border bg-card p-3 text-sm">
-          {codes.map(c => (
-            <span key={c}>{c}</span>
-          ))}
-        </div>
-        <Button className="mt-4 w-full" onClick={onDone}>
-          I have saved them
-        </Button>
-      </Frame>
-    );
-  if (stage === 'recovery')
-    return (
-      <Frame>
-        <h1 className="text-2xl font-semibold">Recovery code</h1>
-        <p className="mt-1 mb-4 text-muted-foreground">
-          Enter one recovery code you have not used yet.
-        </p>
-        <Form
-          check={chkRec}
-          onSubmit={chkRec.submit(() =>
-            wrap(async () => {
-              await api('POST', '/api/auth/mfa/verify', {
-                recoveryCode: code.trim(),
-              });
-              onDone();
-            }),
-          )}
-        >
-          {Err()}
-          <div className="field-mono">
-            <TextField
-              label="Recovery code"
-              id={chkRec.id('rc')}
-              error={chkRec.err('rc')}
-              value={code}
-              onChange={e => setCode(e.target.value)}
-              autoComplete="off"
-              autoFocus
-            />
-          </div>
-          <Actions>
-            <Button className="w-full" type="submit">
-              Sign in with code
-            </Button>
-          </Actions>
-        </Form>
-      </Frame>
-    );
   if (keyOnly)
     return (
       <Frame>
@@ -443,8 +378,9 @@ export function Auth({onDone}: {onDone: () => void}) {
           Use your passkey or security key
         </h1>
         <p className="mt-1 mb-4 text-muted-foreground">
-          This account can only use a passkey or a security key as its second
-          sign-in step.
+          Your second sign-in step is a passkey or a security key. Lost it? Ask
+          your security manager to reset your sign-in. Then sign in again and
+          register a new one.
         </p>
         {Err()}
         <Button
@@ -508,16 +444,10 @@ export function Auth({onDone}: {onDone: () => void}) {
         <KeyRound className="mr-2 h-4 w-4" />
         Use a security key or passkey
       </Button>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Lost your app or key? Ask your security manager to reset your sign-in.
+      </p>
       <div className="mt-2 flex flex-wrap gap-x-6">
-        <Button
-          variant="link"
-          onClick={() => {
-            setCode('');
-            setStage('recovery');
-          }}
-        >
-          Use a recovery code
-        </Button>
         <Button
           variant="link"
           onClick={() =>

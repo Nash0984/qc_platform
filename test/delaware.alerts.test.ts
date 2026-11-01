@@ -190,7 +190,7 @@ test('alerts: acknowledge, snooze (and wake) and escalate are each logged; an un
       "SELECT note FROM alert_actions WHERE action='escalate' AND actor_id='system'",
     )
   ).rows as {note: string}[];
-  assert.ok(esc.length > 0 && /24h/.test(esc[0].note));
+  assert.ok(esc.length > 0 && esc[0].note.includes('24h'));
   // The audit chain recorded the escalation.
   const au = (
     await w.db.query(

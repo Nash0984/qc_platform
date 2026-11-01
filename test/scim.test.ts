@@ -758,7 +758,7 @@ test('configuration: the SCIM provider must exist and cannot also create account
       m.includes("not one of the State's sign-in providers"),
     ),
   );
-  c.auth.scim!.provider = 'okta';
+  c.auth.scim.provider = 'okta';
   assert.ok(
     validateInvariants(c).some(m => m.includes('jitProvision must be off')),
   );

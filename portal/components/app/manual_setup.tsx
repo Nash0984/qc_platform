@@ -54,8 +54,12 @@ export default function ManualSetup() {
   );
 }
 
-type Profile = {id: string; name: string; profile: {mode: string}};
-type Comparison = {
+interface Profile {
+  id: string;
+  name: string;
+  profile: {mode: string};
+}
+interface Comparison {
   changed: unknown[];
   added: unknown[];
   removed: unknown[];
@@ -66,7 +70,7 @@ type Comparison = {
     title: string;
     openCases: number;
   }[];
-};
+}
 
 function Profiles() {
   const {data, loading, reload} = useApi<Profile[]>('/api/manual/profiles');

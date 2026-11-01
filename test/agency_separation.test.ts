@@ -37,7 +37,7 @@ const rows = async (sql: string) =>
 before(async () => {
   db = await openLocalDb();
   migrationLogin = (await db.query<{u: string}>('SELECT session_user AS u'))
-    .rows[0]!.u;
+    .rows[0].u;
   await db.exec(`
     CREATE ROLE app_a; CREATE ROLE app_b; CREATE ROLE report_a; CREATE ROLE auditor_a; CREATE ROLE stray;
     GRANT qcp_app TO app_a, app_b; GRANT qcp_reporting TO report_a; GRANT qcp_audit_read TO auditor_a; GRANT qcp_app TO stray;
@@ -159,7 +159,7 @@ test('the start-up check accepts the right login and refuses a wrong one, a stra
       bindAgency(db, 'agency-b', {allowMigrationLogin: false}),
       e =>
         e instanceof AgencyLoginError &&
-        /belongs to agency agency-a/.test(e.message),
+        e.message.includes('belongs to agency agency-a'),
     ),
   );
   await as('stray', () =>
@@ -194,7 +194,7 @@ test('db_login makes the SCRAM-SHA-256 verifier of RFC 7677, so the server can c
   const hmac = (key: Buffer, text: string) =>
     createHmac('sha256', key).update(text).digest();
   assert.equal(
-    hmac(Buffer.from(server!, 'base64'), auth).toString('base64'),
+    hmac(Buffer.from(server, 'base64'), auth).toString('base64'),
     '6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=',
     'server signature from the RFC',
   );
@@ -202,8 +202,8 @@ test('db_login makes the SCRAM-SHA-256 verifier of RFC 7677, so the server can c
     'dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ=',
     'base64',
   );
-  const signature = hmac(Buffer.from(stored!, 'base64'), auth);
-  const clientKey = Buffer.from(proof.map((b, i) => b ^ signature[i]!));
+  const signature = hmac(Buffer.from(stored, 'base64'), auth);
+  const clientKey = Buffer.from(proof.map((b, i) => b ^ signature[i]));
   assert.equal(
     createHash('sha256').update(clientKey).digest('base64'),
     stored,
@@ -229,9 +229,9 @@ test('db_login makes a role with no superuser rights, stores only a verifier, an
   const [role] = await rows(
     "SELECT rolpassword, rolsuper, pg_has_role('app_c','qcp_app','MEMBER') AS member FROM pg_authid WHERE rolname='app_c'",
   );
-  assert.match(String(role!.rolpassword), /^SCRAM-SHA-256\$4096:/);
-  assert.ok(!String(role!.rolpassword).includes(password));
-  assert.deepEqual([role!.rolsuper, role!.member], [false, true]);
+  assert.match(String(role.rolpassword), /^SCRAM-SHA-256\$4096:/);
+  assert.ok(!String(role.rolpassword).includes(password));
+  assert.deepEqual([role.rolsuper, role.member], [false, true]);
   assert.deepEqual(
     await rows(
       "SELECT agency_id, purpose FROM db_login_agency WHERE role_name='app_c'",

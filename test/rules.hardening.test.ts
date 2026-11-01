@@ -183,19 +183,19 @@ test('lint: dates must be real ISO dates', () => {
   const rs = new RuleSet();
   assert.ok(
     lintRule(C('x', 1, [], {effective: {from: '2026-02-30'}}), rs).some(p =>
-      /real YYYY-MM-DD/.test(p),
+      p.includes('real YYYY-MM-DD'),
     ),
   );
   assert.ok(
     lintRule(C('x', 1, [], {effective: {from: '10/01/2026'}}), rs).some(p =>
-      /real YYYY-MM-DD/.test(p),
+      p.includes('real YYYY-MM-DD'),
     ),
   );
   assert.ok(
     lintRule(
       C('x', 1, [], {effective: {from: '2026-01-01', to: '2026-1-31'}}),
       rs,
-    ).some(p => /Effective end/.test(p)),
+    ).some(p => p.includes('Effective end')),
   );
   assert.deepEqual(lintRule(C('x', 1), rs), []);
 });
@@ -203,7 +203,7 @@ test('lint: a rule must come from a jurisdiction in the list', () => {
   const rs = new RuleSet();
   assert.ok(
     lintRule(C('x', 1, [], {jurisdiction: 'ZZ'}), rs).some(p =>
-      /not in the jurisdiction list/.test(p),
+      p.includes('not in the jurisdiction list'),
     ),
   );
   assert.deepEqual(lintRule(C('x', 1, [], {jurisdiction: 'NYC'}), rs), []);
@@ -212,7 +212,7 @@ test('lint: a top jurisdiction carries no authority label; a rule below it may',
   const rs = new RuleSet();
   assert.ok(
     lintRule(C('x', 1, [], {authority: 'option'}), rs).some(p =>
-      /no authority label/.test(p),
+      p.includes('no authority label'),
     ),
   );
   assert.deepEqual(
@@ -231,12 +231,12 @@ test('lint: a jurisdiction below the top may not define gates, permissions or tr
           jurisdiction: 'PA',
         }),
         rs,
-      ).some(p => /only come from a top jurisdiction/.test(p)),
+      ).some(p => p.includes('only come from a top jurisdiction')),
       kind,
     );
     assert.ok(
       !lintRule(C('x', true, [], {kind, unit: 'bool'}), rs).some(p =>
-        /only come from a top jurisdiction/.test(p),
+        p.includes('only come from a top jurisdiction'),
       ),
       `${kind} at the top is fine`,
     );
@@ -246,7 +246,7 @@ test('lint: overlapping active versions of one rule are reported', () => {
   const a = P('r', 1, {effective: {from: '2024-01-01', to: '2025-12-31'}});
   const b = P('r', 2, {effective: {from: '2025-06-01'}});
   const flagged = lintAll(new RuleSet([a, b]));
-  assert.ok(flagged.some(x => x.problems.some(p => /overlap/.test(p))));
+  assert.ok(flagged.some(x => x.problems.some(p => p.includes('overlap'))));
   const ok = lintAll(
     new RuleSet([a, P('r', 2, {effective: {from: '2026-01-01'}})]),
   );
@@ -255,7 +255,7 @@ test('lint: overlapping active versions of one rule are reported', () => {
     new RuleSet([P('r', 1), P('r', 2, {effective: {from: '2024-01-01'}})]),
   );
   assert.ok(
-    open.some(x => x.problems.some(p => /overlap/.test(p))),
+    open.some(x => x.problems.some(p => p.includes('overlap'))),
     'an open-ended version overlaps any later one',
   );
   const differentJurisdictions = lintAll(
@@ -323,9 +323,9 @@ test('lint: malformed expression trees are reported before evaluation', async ()
   assert.ok(exprProblems(Infinity).length > 0);
   let deep: unknown = 1;
   for (let i = 0; i < 30; i++) deep = {op: 'not', args: [deep]};
-  assert.ok(exprProblems(deep).some(p => /nested/.test(p)));
+  assert.ok(exprProblems(deep).some(p => p.includes('nested')));
   const bad = lintRule(C('x', {op: 'pow', args: [1, 2]}, []), new RuleSet());
-  assert.ok(bad.some(p => /Unknown operator/.test(p)));
+  assert.ok(bad.some(p => p.includes('Unknown operator')));
 });
 
 test('every checked (tier 0/1) shipped rule that quotes a source carries a matching hash', async () => {
@@ -373,6 +373,6 @@ test('tolerance follows the fiscal year: FY2026 is $58, FY2027 is $59, and a mon
     (e: {code: string; message: string; status: number}) =>
       e.code === 'tolerance_not_published' &&
       e.status === 409 &&
-      /not been published/.test(e.message),
+      e.message.includes('not been published'),
   );
 });

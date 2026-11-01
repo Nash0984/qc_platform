@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dialog';
 import {daysText} from '@/lib/terms';
 
-type Plan = {
+interface Plan {
   id: string;
   title: string;
   description?: string | null;
@@ -61,7 +61,7 @@ type Plan = {
   daysLeft: number | null;
   flag: 'overdue' | 'due_soon' | null;
   moves: string[];
-};
+}
 const STATUS: Record<string, string> = {
   draft: 'Draft',
   submitted: 'Waiting for approval',
@@ -184,7 +184,7 @@ export default function CorrectiveActions() {
               onChange={set('owner')}
             />
             <TextField
-              className="max-w-[12rem]"
+              className="max-w-48"
               label="Due date"
               optional
               hint="You can add it later. A plan needs one before you submit it for approval."

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests password policy, MFA enrolment and TOTP login (including replay and lockout), tamper detection on the audit chain, and the rule that service accounts never hold decision permissions.
+ * @file Tests password policy, MFA enrolment and authenticator app (TOTP) login for a role the agency allows app codes (including replay and lockout), tamper detection on the audit chain, and the rule that service accounts never hold decision permissions.
  * @module auth.test
  * @remarks
  * Data handled: synthetic test data only (demo users, throwaway passwords and TOTP secrets).
@@ -14,8 +14,12 @@ import {bootWorld} from './support.js';
 import {loadStateConfig} from '../server/config.js';
 import {currentCode} from '../server/auth/totp.js';
 
+/** App codes are refused by default; these tests run the TOTP checks for a role the agency lists in auth.mfa.appCodeRoles. */
 async function setup() {
-  const {cfg, db, audit, auth} = await bootWorld();
+  const {cfg, db, audit, auth} = await bootWorld(c => {
+    c.auth.mfa.appCodeRoles = ['qc_reviewer'];
+    c.auth.mfa.appCodeReason = 'TOTP mechanics test';
+  });
   return {cfg, db, audit, auth};
 }
 const PW = 'correct horse battery staple 77';
@@ -75,8 +79,11 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
     () => auth.confirmTotpEnroll(sess, '000000', {}),
     (e: {code?: string}) => e.code === 'bad_code',
   );
-  const rc = await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
-  assert.equal(rc.recoveryCodes.length, 10);
+  assert.deepEqual(
+    await auth.confirmTotpEnroll(sess, currentCode(en.secret), {}),
+    {ok: true},
+    'no recovery codes are issued',
+  );
   sess = (await auth.getSession(s.token))!;
   assert.equal(sess.stage, 'full');
   assert.equal(sess.principal.aal, 2);
@@ -100,20 +107,6 @@ test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain v
   }
   p2 = (await auth.getSession(s2.token))!;
   assert.equal(p2.stage, 'full');
-
-  // recovery code works once
-  const s3 = await auth.login('rev@x.gov', PW, {});
-  const p3 = (await auth.getSession(s3.token))!;
-  await auth.verifyRecovery(p3, rc.recoveryCodes[0]);
-  const s4 = await auth.login('rev@x.gov', PW, {});
-  await assert.rejects(
-    async () =>
-      auth.verifyRecovery(
-        (await auth.getSession(s4.token))!,
-        rc.recoveryCodes[0],
-      ),
-    (e: {code?: string}) => e.code === 'bad_code',
-  );
 
   const v = await audit.verify();
   assert.equal(v.ok, true);
@@ -214,7 +207,7 @@ async function enrolledReviewer(email: string) {
   const s = await auth.login(email, PW, {});
   const sess = (await auth.getSession(s.token))!;
   const en = await auth.startTotpEnroll(sess, email);
-  const rc = await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
+  await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
   const pendingSession = async () => {
     const token = (await auth.login(email, PW, {})).token;
     return {...(await auth.getSession(token))!, token};
@@ -225,7 +218,6 @@ async function enrolledReviewer(email: string) {
     db,
     maxFailures,
     secret: en.secret,
-    codes: rc.recoveryCodes,
     pendingSession,
   };
 }
@@ -270,30 +262,6 @@ test('a session opened before the lock cannot keep guessing, and a right code do
   assert.equal((await auth.getSession(second.token))!.stage, 'pending');
 });
 
-test('wrong recovery codes lock the account, and a right one is refused during the lock', async () => {
-  const {auth, db, codes, maxFailures, pendingSession} =
-    await enrolledReviewer('rc@x.gov');
-  const first = await pendingSession();
-  for (let i = 0; i < maxFailures; i++)
-    await assert.rejects(
-      () => auth.verifyRecovery(first, 'aaaaa-aaaaa'),
-      (e: {code?: string}) => e.code === 'bad_code',
-    );
-  await assert.rejects(
-    () => auth.verifyRecovery(first, codes[0]),
-    (e: {code?: string}) => e.code === 'locked',
-  );
-  // A wrong code during the lock gets the same answer and does not move the count.
-  await assert.rejects(
-    () => auth.verifyRecovery(first, 'bbbbb-bbbbb'),
-    (e: {code?: string}) => e.code === 'locked',
-  );
-  const u = (
-    await db.query("SELECT failed_attempts FROM users WHERE email='rc@x.gov'")
-  ).rows[0];
-  assert.equal(Number(u.failed_attempts), 0);
-});
-
 test('a lock that starts after the early check still refuses a right code', async () => {
   const {auth, db, secret, pendingSession} = await enrolledReviewer('gd@x.gov');
   const s = await pendingSession();
@@ -321,17 +289,6 @@ test('two requests with the same right authenticator code cannot both sign in', 
       auth.verifyTotp(b, currentCode(secret, later), 'login'),
     ]),
   );
-  assert.equal(out.filter(o => o.status === 'fulfilled').length, 1);
-});
-
-test('two requests with the same recovery code cannot both sign in', async () => {
-  const {auth, codes, pendingSession} = await enrolledReviewer('rr@x.gov');
-  const a = await pendingSession();
-  const b = await pendingSession();
-  const out = await Promise.allSettled([
-    auth.verifyRecovery(a, codes[0]),
-    auth.verifyRecovery(b, codes[0]),
-  ]);
   assert.equal(out.filter(o => o.status === 'fulfilled').length, 1);
 });
 

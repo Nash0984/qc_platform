@@ -118,7 +118,7 @@ Set the environment variable `AUTH0_CLIENT_SECRET` on the host. Never put the se
 - `issuer` must end with `/`. It must match the `iss` claim in the ID token exactly. A production deployment requires https.
 - Leave `groups` out of `scopes`. Auth0 does not define that scope. The platform asks for `openid email profile groups` only when `scopes` is missing.
 - `clientSecretEnv` names the environment variable. The secret itself stays out of the file.
-- `trustIdpMfa: true` skips the platform's second sign-in step when the ID token carries `amr` with `mfa`. Leave it `false` until you confirm that Auth0 enforces multi-factor authentication for every staff sign-in. Auth0 puts `amr` in the token only after a person passes an MFA challenge in the hosted login. It leaves `amr` out when an app uses silent authentication or refresh tokens.
+- `trustIdpMfa: true` sends `acr_values=phr` and skips the platform's passkey only when the ID token says `acr` is `phr` or `phrh`. An `amr` with `mfa` alone counts only for roles in `auth.mfa.appCodeRoles`. Leave it `false` until you confirm that Auth0 enforces multi-factor authentication for every staff sign-in. Auth0 puts `amr` in the token only after a person passes an MFA challenge in the hosted login. It leaves `amr` out when an app uses silent authentication or refresh tokens.
 
 ## How an account is created or found
 

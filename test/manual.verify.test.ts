@@ -223,11 +223,11 @@ test('X-19.1: loading a book stores every page and every passage with one insert
   const w = await world();
   const inserts: string[] = [];
   const query = w.db.query.bind(w.db);
-  w.db.query = ((sql: string, params?: unknown[]) => {
+  w.db.query = (sql: string, params?: unknown[]) => {
     const m = /^INSERT INTO (manual_pages|manual_passages)\b/.exec(sql);
     if (m) inserts.push(m[1]);
     return query(sql, params);
-  }) as typeof w.db.query;
+  };
   const b = await load(w, '2027', EDITION_2);
   w.db.query = query;
   assert.deepEqual(

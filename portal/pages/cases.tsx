@@ -181,7 +181,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
       </div>
       {view === 'board' ? (
         <div
-          className="grid grid-cols-1 gap-3 pb-2 md:overflow-x-auto md:[grid-template-columns:repeat(var(--n),minmax(190px,1fr))]"
+          className="grid grid-cols-1 gap-3 pb-2 md:overflow-x-auto md:grid-cols-[repeat(var(--n),minmax(190px,1fr))]"
           style={{'--n': stages.length} as React.CSSProperties}
         >
           {stages.map((s, i) => {

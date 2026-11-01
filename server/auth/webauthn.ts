@@ -57,7 +57,7 @@ export class WebAuthn {
       userId,
       kind,
     ]);
-    return c.value as string;
+    return c.value;
   }
 
   async registerOptions(s: SessionInfo, email: string) {

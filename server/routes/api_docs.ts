@@ -43,7 +43,7 @@ export async function registerApiDocsRoutes(
   app.get(
     '/api/openapi.json',
     {
-      schema: {hide: true} as Record<string, unknown>,
+      schema: {hide: true},
       config: {public: true},
     },
     async (_req, reply) =>

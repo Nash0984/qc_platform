@@ -39,7 +39,7 @@ const num = (v: number | null | undefined, d = 1, none = 'None') =>
 /** True when every figure in the table would be zero or blank, so a one-line note can stand in for it. */
 const allZero = (vals: (number | null | undefined)[]) => vals.every(v => !v);
 
-type ReviewerRow = {
+interface ReviewerRow {
   reviewerId: string;
   name: string;
   open: number;
@@ -51,21 +51,21 @@ type ReviewerRow = {
   avgCycleDays: number | null;
   avgHoursInStage: Record<string, number | null>;
   regionalOutcomes: Record<string, number | undefined>;
-};
-type MonthRow = {
+}
+interface MonthRow {
   month: string;
   submitted: number;
   returned: number;
   avgReviewDays: number | null;
   returnedRate: number | null;
-};
-type ErrorTypeRow = {
+}
+interface ErrorTypeRow {
   reviewerId: string;
   name: string;
   reviews: number;
   byElement: Record<string, {n: number; dollars: number}>;
   byCause: Record<string, number>;
-};
+}
 
 function Activity({q}: {q: string}) {
   const {

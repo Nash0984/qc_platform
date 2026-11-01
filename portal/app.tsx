@@ -29,7 +29,6 @@ import {
   recheckSoon,
   recheckTrip,
   ApiError,
-  type PageView,
 } from '@/lib/api';
 import {StepUpProvider} from '@/lib/hooks';
 import {Auth} from '@/components/app/auth';
@@ -155,9 +154,7 @@ export default function App() {
     const brand = S.pub?.brand?.product || 'QC Platform';
     const h1 = document.querySelector('#main h1')?.textContent?.trim();
     // Before the heading renders, the menu label from the page registry names the tab, never the route key.
-    const menu = (S.me?.pages as PageView[] | undefined)?.find(
-      p => p.key === (k ?? ''),
-    )?.label;
+    const menu = S.me?.pages?.find(p => p.key === (k ?? ''))?.label;
     document.title = `${h1 || menu || brand} · ${brand}`;
     document.getElementById('main')?.focus();
   }, [route]);

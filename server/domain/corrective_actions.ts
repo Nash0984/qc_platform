@@ -49,7 +49,8 @@ export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
 /** The moves a plan in `status` may make. Reads own properties only, so a stored status outside PLAN_STATUSES gives no moves, never an Object.prototype value. */
 const movesFrom = (status: string): PlanStatus[] =>
   Object.hasOwn(PLAN_MOVES, status)
-    ? (Object.getOwnPropertyDescriptor(PLAN_MOVES, status)?.value ?? [])
+    ? ((Object.getOwnPropertyDescriptor(PLAN_MOVES, status)?.value as
+        PlanStatus[] | undefined) ?? [])
     : [];
 const NOTE_REQUIRED: PlanStatus[] = ['draft', 'withdrawn'];
 export const DUE_SOON_DAYS = 7;
@@ -461,7 +462,7 @@ export class CorrectiveActionService {
     );
     if (!a)
       throw new DomainError('not_found', 'Corrective action not found', 404);
-    const from = a.status as PlanStatus;
+    const from = a.status;
     if (!movesFrom(from).includes(to))
       throw new DomainError(
         'wrong_state',
