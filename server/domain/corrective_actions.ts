@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input.
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates and sample counts from a person, and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
  * @module domain/corrective_actions
  * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
  * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads only yearly rates and sample counts.
- * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans. Nobody approves a plan they wrote.
+ * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -17,6 +17,8 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
+import {EngineMismatch} from './calc.js';
+import {FactsNeeded, SolverFailed} from '../rules/solve.js';
 import {diffDays} from './deadlines.js';
 import {todayYmd} from './deadlines.js';
 import {
@@ -204,6 +206,99 @@ export function correctiveActionTriggers(
   });
 }
 
+/** One Z3 answer behind a tested item, with the hashes that let it be checked again. */
+export interface TriggerProof {
+  item: string;
+  met: boolean;
+  ruleSetHash: string;
+  scriptSha256: string;
+}
+/**
+ * Runs the 7 CFR 275.16(b) test as correctiveActionTriggers() does, then asks Z3 the same question for every item that has a figure.
+ * A different answer from Z3 throws EngineMismatch, so a result is only returned when both engines agree.
+ */
+export async function proveCorrectiveActionTriggers(
+  rules: Pick<QcRules, 'correctiveActionTest'>,
+  sampleMonth: string,
+  input: TriggerInput,
+): Promise<{results: TriggerResult[]; proofs: TriggerProof[]}> {
+  const results = correctiveActionTriggers(rules, sampleMonth, input);
+  const t = rules.correctiveActionTest(sampleMonth);
+  const proofs = await Promise.all(
+    results.flatMap(r => {
+      const c = checkFor(r.item, input);
+      return c.ok
+        ? [t.prove(r.item, c.value).then(z => ({item: r.item, ...z}))]
+        : [];
+    }),
+  );
+  return {results, proofs};
+}
+
+/** The fiscal year's figures for the trigger check. FNA tells each State its official payment and negative error rates by June 30 (7 CFR 275.23(c)). */
+const TriggerCheck = z
+  .object({
+    fiscalYear: z.number().int().min(2000).max(2100),
+    fnaNoticeDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(d => {
+        const t = Date.parse(`${d}T00:00:00Z`);
+        return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
+      }, 'Enter the FNA notice date as a real date, year-month-day, such as 2026-06-30.'),
+    paymentErrorRatePct: z.number().nullable().optional(),
+    negativeErrorRatePct: z.number().nullable().optional(),
+    active: z
+      .object({sampled: z.number(), notComplete: z.number()})
+      .strict()
+      .nullable()
+      .optional(),
+    negative: z
+      .object({sampled: z.number(), notComplete: z.number()})
+      .strict()
+      .nullable()
+      .optional(),
+  })
+  .strict();
+/** The last sample month of a federal fiscal year (October to September): its rules are the ones in force for the year's test. */
+const lastMonthOf = (fy: number) => `${fy}-09`;
+/** The title of the draft plan the check makes. One open plan with this title stands for the fiscal year. */
+export const triggerPlanTitle = (fy: number) =>
+  `7 CFR 275.16(b) corrective action plan, fiscal year ${fy}`;
+
+/** A date such as 2026-06-30 written as "June 30, 2026" (docs/COPY_STANDARD.md). */
+const longDate = (ymd: string) =>
+  new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+/** The proved trigger test, with each solver failure turned into the error a person sees, as server/domain/cases.ts does. */
+async function provedOrDomainError(
+  rules: Pick<QcRules, 'correctiveActionTest'>,
+  sampleMonth: string,
+  input: TriggerInput,
+) {
+  try {
+    return await proveCorrectiveActionTriggers(rules, sampleMonth, input);
+  } catch (e) {
+    if (e instanceof FactsNeeded)
+      throw new DomainError('facts_needed', e.message, 422, {facts: e.facts});
+    if (e instanceof EngineMismatch)
+      throw new DomainError('engine_mismatch', e.message, 500, {
+        rule: e.ruleId,
+      });
+    if (e instanceof SolverFailed)
+      throw new DomainError(
+        'solver_failed',
+        `${e.message}. Try again. If it happens again, tell your system administrator`,
+        503,
+      );
+    throw e;
+  }
+}
+
 const Create = z
   .object({
     title: z.string().trim().min(3).max(200),
@@ -226,8 +321,82 @@ export class CorrectiveActionService {
     private db: Db,
     private cfg: AgencyConfig,
     private audit: Audit,
+    /** The QC rule records, for the 7 CFR 275.16(b) trigger check. */
+    private qc?: Pick<QcRules, 'correctiveActionTest'>,
   ) {
     this.policy = new Policy(cfg);
+  }
+
+  /**
+   * 7 CFR 275.16(b): a person enters the fiscal year's FNA-published rates and the sample counts, and the check tests them on the rule engine and Z3.
+   * When an item is met and the year has no open plan, a draft plan is made for a person to complete and approve. Adapted from JAWN
+   * jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts checkThresholdAndAutoFlag (b75fbe6cf); its rolling 6-month count, fixed 6% and
+   * automatic fiscal year from the clock are not carried over.
+   */
+  async checkTriggers(p: Principal, input: unknown) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'ca:write'))
+      return this.deny(
+        p,
+        'ca.trigger_check',
+        undefined,
+        'no permission to write corrective actions',
+      );
+    if (!this.qc)
+      throw new Error('The trigger check needs the QC rule records');
+    const b = TriggerCheck.parse(input);
+    const {fiscalYear, fnaNoticeDate, ...figures} = b;
+    const {results, proofs} = await provedOrDomainError(
+      this.qc,
+      lastMonthOf(fiscalYear),
+      figures,
+    );
+    const met = results.flatMap(r =>
+      r.status === 'met'
+        ? [
+            `${r.label}: the limit is ${r.threshold}%, the figure entered is ${r.value}%`,
+          ]
+        : [],
+    );
+    const title = triggerPlanTitle(fiscalYear);
+    const plan = met.length
+      ? await this.db.transaction(async tx => {
+          // One plan per year: two checks at once wait here, so the second finds the first one's plan.
+          await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+            `${this.cfg.agencyId}:${title}`,
+          ]);
+          const open = await one<{id: string}>(
+            tx,
+            "SELECT id FROM corrective_actions WHERE agency_id=$1 AND title=$2 AND status NOT IN ('closed','withdrawn') ORDER BY created_at LIMIT 1 FOR UPDATE",
+            [this.cfg.agencyId, title],
+          );
+          if (open) return {id: open.id, created: false};
+          const id = randomUUID();
+          await tx.query(
+            'INSERT INTO corrective_actions (id,agency_id,title,description,created_by) VALUES ($1,$2,$3,$4,$5)',
+            [
+              id,
+              this.cfg.agencyId,
+              title,
+              `Made by the trigger check on the Food and Nutrition Administration (FNA, formerly FNS) figures of ${longDate(fnaNoticeDate)}. These limits were reached: ${met.join('; ')}. Add the owner, due date and actions, then submit the plan.`,
+              p.id,
+            ],
+          );
+          await tx.query(
+            'INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,by_user) VALUES ($1,$2,NULL,$3,$4)',
+            [this.cfg.agencyId, id, 'draft', p.id],
+          );
+          return {id, created: true};
+        })
+      : null;
+    await this.log(p, 'ca.trigger_check', plan?.id ?? `fy-${fiscalYear}`, {
+      fiscalYear,
+      fnaNoticeDate,
+      figures,
+      results: results.map(r => ({item: r.item, status: r.status})),
+      proofs,
+      planCreated: plan?.created ?? false,
+    });
+    return {fiscalYear, results, proofs, plan};
   }
 
   private async deny(
