@@ -39,3 +39,15 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 ## Copy
 
 - Every word a person reads (web pages, API messages, letters, notifications, docs for staff) follows `docs/COPY_STANDARD.md`: plain language, grade 8 or lower, one name per thing, errors that say what to do. The stricter rule wins over what the code says today. The list screen is named "Extra check list".
+
+## Commands and layout
+
+- `npm run test:fast` runs the quick checks.
+- `npm test` runs the full suite. Its output gives the current test count and time.
+- `npm run verify` runs before finishing.
+- `npm run typecheck` uses `@typescript/native`.
+- `npm run dev` starts the server with `QCP_ALLOW_DEV_KEY=1`.
+- `server/`: Fastify 5 API on PGlite 0.5. `portal/`: staff web app with its own pnpm build.
+- `ml_pipeline/`: Python models, checked by ruff. `settings/`: inputs read by `server/config.ts`. `reference_data/`: read by `server/rules/`.
+- 9 tests fail without Chromium and the `reuse` tool. Install both or expect those 9.
+- Harvested JAWN code names its jawnarch source file and commit in the commit message.

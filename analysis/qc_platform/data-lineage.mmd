@@ -1,0 +1,73 @@
+%% SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+%% SPDX-License-Identifier: LicenseRef-Proprietary
+%% Data lineage for the tables the persona flows use: every module that
+%% writes them, and the flow modules that read them. Thick arrow = write,
+%% dotted = read. 39 edges; the full set is in topology.json.
+graph LR
+  server_audit_chain["server/audit/chain"]
+  server_domain_callcenter["server/domain/callcenter"]
+  server_domain_cases["server/domain/cases"]
+  server_domain_language_access["server/domain/language_access"]
+  server_domain_letters["server/domain/letters"]
+  server_domain_regional["server/domain/regional"]
+  server_domain_sample_service["server/domain/sample_service"]
+  server_domain_second_look_service["server/domain/second_look_service"]
+  t_audit_log[("audit_log")]
+  t_case_events[("case_events")]
+  t_case_results[("case_results")]
+  t_cases[("cases")]
+  t_clearances[("clearances")]
+  t_contacts[("contacts")]
+  t_hitl_tasks[("hitl_tasks")]
+  t_letter_batches[("letter_batches")]
+  t_letter_checks[("letter_checks")]
+  t_letter_pdfs[("letter_pdfs")]
+  t_letter_templates[("letter_templates")]
+  t_letters[("letters")]
+  t_sample_frames[("sample_frames")]
+  t_sample_list[("sample_list")]
+  t_second_look_assignments[("second_look_assignments")]
+  t_second_look_dispositions[("second_look_dispositions")]
+  t_second_look_predictions[("second_look_predictions")]
+  t_second_look_runs[("second_look_runs")]
+  t_second_look_worklist[("second_look_worklist")]
+  t_transmittals[("transmittals")]
+  server_audit_chain ==>|write| t_audit_log
+  server_domain_cases ==>|write| t_case_events
+  server_domain_regional ==>|write| t_case_events
+  server_domain_cases ==>|write| t_case_results
+  server_domain_cases ==>|write| t_cases
+  server_domain_regional ==>|write| t_cases
+  server_domain_cases ==>|write| t_clearances
+  server_domain_callcenter ==>|write| t_contacts
+  server_domain_cases ==>|write| t_contacts
+  server_domain_language_access ==>|write| t_contacts
+  server_domain_letters ==>|write| t_contacts
+  server_domain_cases ==>|write| t_hitl_tasks
+  server_domain_second_look_service ==>|write| t_hitl_tasks
+  server_domain_letters ==>|write| t_letter_batches
+  server_domain_letters ==>|write| t_letter_checks
+  server_domain_letters ==>|write| t_letter_pdfs
+  server_domain_letters ==>|write| t_letter_templates
+  server_domain_letters ==>|write| t_letters
+  server_domain_sample_service ==>|write| t_sample_frames
+  server_domain_cases ==>|write| t_sample_list
+  server_domain_sample_service ==>|write| t_sample_list
+  server_domain_second_look_service ==>|write| t_second_look_assignments
+  server_domain_second_look_service ==>|write| t_second_look_dispositions
+  server_domain_second_look_service ==>|write| t_second_look_predictions
+  server_domain_second_look_service ==>|write| t_second_look_runs
+  server_domain_second_look_service ==>|write| t_second_look_worklist
+  server_domain_cases ==>|write| t_transmittals
+  server_audit_chain -.->|read| t_audit_log
+  server_domain_cases -.->|read| t_case_events
+  server_domain_cases -.->|read| t_case_results
+  server_domain_cases -.->|read| t_cases
+  server_domain_letters -.->|read| t_cases
+  server_domain_second_look_service -.->|read| t_cases
+  server_domain_cases -.->|read| t_clearances
+  server_domain_cases -.->|read| t_contacts
+  server_domain_cases -.->|read| t_hitl_tasks
+  server_domain_second_look_service -.->|read| t_hitl_tasks
+  server_domain_letters -.->|read| t_letter_pdfs
+  server_domain_letters -.->|read| t_letter_templates

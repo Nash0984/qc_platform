@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module.
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input.
  * @module domain/corrective_actions
- * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4
+ * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
- * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding.
+ * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads only yearly rates and sample counts.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
@@ -19,6 +19,13 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {diffDays} from './deadlines.js';
 import {todayYmd} from './deadlines.js';
+import {
+  asPercent,
+  PERCENT_MAX,
+  PERCENT_MIN,
+  type Percent,
+  type QcRules,
+} from './qc_rules.js';
 
 export const PLAN_STATUSES = [
   'draft',
@@ -39,10 +46,163 @@ export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
   closed: [],
   withdrawn: [],
 };
+/** The moves a plan in `status` may make. Reads own properties only, so a stored status outside PLAN_STATUSES gives no moves, never an Object.prototype value. */
+const movesFrom = (status: string): PlanStatus[] =>
+  Object.hasOwn(PLAN_MOVES, status)
+    ? ((Object.getOwnPropertyDescriptor(PLAN_MOVES, status)?.value as
+        PlanStatus[] | undefined) ?? [])
+    : [];
 const NOTE_REQUIRED: PlanStatus[] = ['draft', 'withdrawn'];
 export const DUE_SOON_DAYS = 7;
 /** X-2.7: what a view shows for a plan that names no owner. A plan cannot be submitted without one, but older drafts and plans made by alert rules may have none. */
 export const NO_OWNER = 'No owner named';
+
+/** One sample's size and how many of its cases were coded "not complete": 7 CFR 275.12(g)(1) for active cases, 275.13(e)(1) for negative cases. */
+export interface SampleCount {
+  sampled: number;
+  notComplete: number;
+}
+/** The year's QC figures that 7 CFR 275.16(b) tests. Rates are percents from 0 to 100. A missing figure is null or left out. */
+export interface TriggerInput {
+  paymentErrorRatePct?: number | null;
+  negativeErrorRatePct?: number | null;
+  active?: SampleCount | null;
+  negative?: SampleCount | null;
+}
+/**
+ * Which fact of the qc.cap.state_level_action_required record each input feeds. These are the record's input names, not rule values.
+ * A record fact with no input here and no threshold goes to a person.
+ */
+export const TRIGGER_FACTS = {
+  paymentErrorRatePct: 'v.payment_error_rate_pct',
+  negativeErrorRatePct: 'v.negative_error_rate_pct',
+  active: 'v.active_not_complete_pct',
+  negative: 'v.negative_not_complete_pct',
+} as const satisfies Record<keyof TriggerInput, string>;
+
+/** Where a tested item's figures come from. */
+interface FromRecord {
+  /** The fact id in the test record. */
+  item: string;
+  /** The threshold record's title. */
+  label: string;
+  threshold: Percent;
+  ruleId: string;
+  jurisdiction: string;
+  citation: string;
+}
+export type TriggerResult =
+  | (FromRecord & {status: 'met' | 'not_met'; value: Percent})
+  | (FromRecord & {
+      status: 'unavailable';
+      /** What is missing or wrong in the input, in plain words. */
+      reason: string;
+    })
+  | {
+      status: 'needs_person';
+      item: string;
+      /** The threshold record's title, or null when the record has no title for this item. */
+      label: string | null;
+      /** The threshold record, or the test record when the item is a fact with no threshold. */
+      ruleId: string;
+      citation: string;
+      jurisdiction: string;
+    };
+
+type Checked = {ok: true; value: Percent} | {ok: false; reason: string};
+const rateOf = (v: number | null | undefined): Checked => {
+  if (v === null || v === undefined)
+    return {ok: false, reason: 'No rate was given. Enter the rate.'};
+  const p = asPercent(v);
+  return p === null
+    ? {
+        ok: false,
+        reason: `The rate ${String(v)} is not a percent from ${PERCENT_MIN} to ${PERCENT_MAX}. Check the figure.`,
+      }
+    : {ok: true, value: p};
+};
+const shareOf = (s: SampleCount | null | undefined): Checked => {
+  if (!s)
+    return {ok: false, reason: 'No sample counts were given. Enter them.'};
+  const whole = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (!whole(s.sampled) || !whole(s.notComplete) || s.sampled === 0)
+    return {
+      ok: false,
+      reason:
+        'Sample counts must be whole numbers, and the sample must have at least one case.',
+    };
+  if (s.notComplete > s.sampled)
+    return {
+      ok: false,
+      reason:
+        'More cases are coded "not complete" than are in the sample. Check the counts.',
+    };
+  const p = asPercent((s.notComplete * PERCENT_MAX) / s.sampled);
+  return p === null
+    ? {ok: false, reason: 'The counts do not give a percent. Check them.'}
+    : {ok: true, value: p};
+};
+/** The input check for each record fact, keyed by fact id. A Map, so an unknown fact id finds nothing and never reaches a prototype value. */
+const CHECKS = new Map<string, (i: TriggerInput) => Checked>([
+  [TRIGGER_FACTS.paymentErrorRatePct, i => rateOf(i.paymentErrorRatePct)],
+  [TRIGGER_FACTS.negativeErrorRatePct, i => rateOf(i.negativeErrorRatePct)],
+  [TRIGGER_FACTS.active, i => shareOf(i.active)],
+  [TRIGGER_FACTS.negative, i => shareOf(i.negative)],
+]);
+const NO_INPUT: Checked = {
+  ok: false,
+  reason: 'This item has no input field yet. Ask for one to be added.',
+};
+const checkFor = (factId: string, input: TriggerInput): Checked =>
+  CHECKS.get(factId)?.(input) ?? NO_INPUT;
+
+/**
+ * Tests the year's QC figures against the 7 CFR 275.16(b) corrective action triggers.
+ * The items, thresholds, labels and citations come from the qc.cap.state_level_action_required record and its threshold records, for the agency's jurisdiction and the sample month.
+ * Each item runs the whole record through the rule engine, so a change to the record changes the result. This code only checks the input and reports figures it cannot test.
+ * A missing or out-of-range figure gives "unavailable", never "not met". A fact with no threshold always needs a person.
+ */
+export function correctiveActionTriggers(
+  rules: Pick<QcRules, 'correctiveActionTest'>,
+  sampleMonth: string,
+  input: TriggerInput,
+): TriggerResult[] {
+  const t = rules.correctiveActionTest(sampleMonth);
+  return t.items.map((it): TriggerResult => {
+    if (it.kind === 'person')
+      return {
+        status: 'needs_person',
+        item: it.factId,
+        label: null,
+        ruleId: t.ruleId,
+        citation: t.citation,
+        jurisdiction: t.jurisdiction,
+      };
+    const th = it.threshold;
+    const from = {
+      item: it.factId,
+      label: th.title,
+      threshold: th.value,
+      ruleId: th.ruleId,
+      jurisdiction: th.jurisdiction,
+      citation: th.citation,
+    };
+    const c = checkFor(it.factId, input);
+    if (!c.ok) return {...from, status: 'unavailable', reason: c.reason};
+    if (t.meets(it.factId, c.value))
+      return {...from, status: 'met', value: c.value};
+    return t.belowNeedsPerson(th.ruleId)
+      ? {
+          status: 'needs_person',
+          item: it.factId,
+          label: th.title,
+          ruleId: th.ruleId,
+          citation: th.citation,
+          jurisdiction: th.jurisdiction,
+        }
+      : {...from, status: 'not_met', value: c.value};
+  });
+}
 
 const Create = z
   .object({
@@ -184,7 +344,7 @@ export class CorrectiveActionService {
       closedAt: r.closed_at,
       createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
-      moves: this.policy.has(p, 'ca:write') ? PLAN_MOVES[r.status] : [],
+      moves: this.policy.has(p, 'ca:write') ? movesFrom(r.status) : [],
     }));
   }
 
@@ -303,7 +463,7 @@ export class CorrectiveActionService {
     if (!a)
       throw new DomainError('not_found', 'Corrective action not found', 404);
     const from = a.status;
-    if (!PLAN_MOVES[from].includes(to))
+    if (!movesFrom(from).includes(to))
       throw new DomainError(
         'wrong_state',
         `A plan that is ${from.replace('_', ' ')} cannot move to ${to.replace('_', ' ')}.`,

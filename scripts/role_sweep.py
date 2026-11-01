@@ -39,6 +39,7 @@ ROLES = sys.argv[2:] or [
 
 
 def totp(secret):
+    """Return the current 6-digit TOTP code for a base32 secret."""
     s = secret.replace(" ", "").upper()
     s += "=" * (-len(s) % 8)
     h = hmac.new(

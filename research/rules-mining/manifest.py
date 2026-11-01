@@ -25,6 +25,7 @@ rows = []
 
 
 def add(origin, path, size, h, kind):
+    """Append one manifest row for a file or archive member."""
     ext = os.path.splitext(path)[1].lower().lstrip(".")
     rows.append(
         dict(origin=origin, path=path, size=size, sha256=h, ext=ext, kind=kind)

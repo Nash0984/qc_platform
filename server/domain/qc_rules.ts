@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month, and turns a missing rule into a clear domain error. Also lists rules used below the minimum evidence tier as provisional.
+ * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month. Reads the 7 CFR 275.16(b) corrective action test record, its items and its percent thresholds, and runs it one item at a time through the rule engine. Turns a missing, ambiguous or out-of-range rule, or an unknown jurisdiction, into a domain error that says what to fix. Also lists rules used below the minimum evidence tier as provisional.
  * @module domain/qc_rules
- * @see 7 USC 2013(a)(2)(B); rule ids qc.* and snap.param.*
+ * @see 7 USC 2013(a)(2)(B); 7 CFR 275.16(b); rule ids qc.* and snap.param.*
  * @remarks
  * Data handled: none - rule parameters only; no personal data.
  * Access: none - read-only lookups; callers enforce access.
@@ -13,11 +13,75 @@ import type {Db} from '../db/client.js';
 import {evaluate} from '../rules/evaluate.js';
 import {loadRuleSet} from '../rules/store.js';
 import type {RuleSet} from '../rules/ruleset.js';
-import {RuleError, type TraceEntry} from '../rules/types.js';
+import {
+  RuleError,
+  type Expr,
+  type Facts,
+  type RuleRecord,
+  type TraceEntry,
+} from '../rules/types.js';
 import {rulesInForceOnForSampleMonth, type RuleContext} from './calc.js';
 import type {HolidayRules} from './deadlines.js';
 import {DomainError} from './errors.js';
 import type {Band} from './sampling.js';
+
+/** Reads the value an evaluation computed for `id`. Reads own properties only, so an id such as "constructor" gives undefined, never an Object.prototype value. */
+const ownValue = (values: Record<string, unknown>, id: string): unknown =>
+  Object.hasOwn(values, id)
+    ? Object.getOwnPropertyDescriptor(values, id)?.value
+    : undefined;
+
+/** A percent from 0 to 100. Only asPercent makes one, so a value of this type has been checked. */
+export type Percent = number & {readonly __percent: unique symbol};
+/** Bounds of a percent: math, not a rule. */
+export const PERCENT_MIN = 0;
+export const PERCENT_MAX = 100;
+/** The number as a Percent, or null when it is not a finite number from 0 to 100. */
+export const asPercent = (v: unknown): Percent | null =>
+  typeof v === 'number' &&
+  Number.isFinite(v) &&
+  v >= PERCENT_MIN &&
+  v <= PERCENT_MAX
+    ? (v as Percent)
+    : null;
+
+/** A threshold read from a rule record, with where it comes from. */
+export interface RuleThreshold {
+  value: Percent;
+  ruleId: string;
+  /** The record's title, shown as the item's label. */
+  title: string;
+  citation: string;
+  /** The jurisdiction whose record gave the value. */
+  jurisdiction: string;
+}
+/** One item of the corrective action test, as the test record's expression lists it. */
+export type CorrectiveActionItem =
+  | {kind: 'tested'; factId: string; threshold: RuleThreshold}
+  | {kind: 'person'; factId: string};
+/** The corrective action test in force for a sample month: its record, its items in record order, and a check that runs the record for one item. */
+export interface CorrectiveActionTest {
+  ruleId: string;
+  citation: string;
+  jurisdiction: string;
+  items: CorrectiveActionItem[];
+  /** Runs the whole test record through the rule engine with only this fact able to make it true. */
+  meets(factId: string, value: Percent): boolean;
+  /** True when a figure below this threshold record still leaves the item for a person to check. */
+  belowNeedsPerson(thresholdRuleId: string): boolean;
+}
+
+/** HTTP statuses for a rule set that cannot answer (conflict) and for a request the rules refuse. */
+const CONFLICT = 409;
+const UNPROCESSABLE = 422;
+export const CORRECTIVE_ACTION_TEST_RULE = 'qc.cap.state_level_action_required';
+/**
+ * 7 CFR 275.16(b)(2) covers "the causes of other errors/deficiencies detected through quality control, including error rates of 1 percent or more in negative cases".
+ * A negative case error rate under the threshold does not clear the item, so a person checks it. No rule record field says this yet (.handoff/backlog.md).
+ */
+const BELOW_NEEDS_PERSON = new Set(['qc.cap.negative_error_trigger_pct']);
+/** A figure below every percent, so no other numeric item of the test record can be met while one item is checked. */
+const BELOW_ANY_PERCENT = PERCENT_MIN - 1;
 
 /** Evidence tier above which a rule counts as provisional. Tier 2 rules still compute, and the case reports them. */
 const MIN_TIER = 1;
@@ -62,16 +126,39 @@ export class QcRules {
     return this.valueAt<T>(id, rulesInForceOnForSampleMonth(sampleMonth));
   }
   private valueAt<T>(id: string, rulesInForceOn: string): T {
+    return this.engine(
+      () =>
+        ownValue(
+          evaluate(
+            this.rules,
+            {},
+            {rulesInForceOn, jurisdiction: this.jurisdiction},
+            [id],
+          ).values,
+          id,
+        ) as T,
+    );
+  }
+  /** Runs a rule engine call. Rule errors a person can fix become domain errors with a plain message, so none reaches the user as a server error. */
+  private engine<T>(run: () => T): T {
     try {
-      return evaluate(
-        this.rules,
-        {},
-        {rulesInForceOn, jurisdiction: this.jurisdiction},
-        [id],
-      ).values[id] as T;
+      return run();
     } catch (e) {
-      if (e instanceof RuleError && e.code === 'no_rule')
-        throw new DomainError('no_parameters', e.message, 409);
+      if (!(e instanceof RuleError)) throw e;
+      if (e.code === 'no_rule')
+        throw new DomainError('no_parameters', e.message, CONFLICT);
+      if (e.code === 'unknown_jurisdiction')
+        throw new DomainError(
+          'invalid',
+          `This agency's jurisdiction, ${this.jurisdiction ?? 'none'}, is not in the jurisdiction list. Add it to the list, or fix the agency's jurisdiction setting.`,
+          CONFLICT,
+        );
+      if (e.code === 'ambiguous')
+        throw new DomainError(
+          'no_parameters',
+          `${e.message}. Retire one of the two records, or give one an end date.`,
+          CONFLICT,
+        );
       throw e;
     }
   }
@@ -99,7 +186,7 @@ export class QcRules {
         throw new DomainError(
           'tolerance_not_published',
           `The QC error tolerance threshold for sample month ${sampleMonth} has not been published by FNA and has not been entered, so this review cannot be completed.`,
-          409,
+          CONFLICT,
         );
       throw e;
     }
@@ -136,7 +223,7 @@ export class QcRules {
         throw new DomainError(
           'cost_share_not_in_effect',
           `No State cost-share tiers are in force on ${rulesInForceOn}. The statute (7 USC 2013(a)(2)(B)) applies beginning fiscal year 2028; choose fiscal year 2028 or later.`,
-          422,
+          UNPROCESSABLE,
         );
       throw e;
     }
@@ -153,7 +240,7 @@ export class QcRules {
         throw new DomainError(
           'admin_share_not_recorded',
           'The share of administrative costs is recorded only from fiscal year 2027 (7 USC 2025(a)). Choose fiscal year 2027 or later.',
-          422,
+          UNPROCESSABLE,
         );
       throw e;
     }
@@ -169,10 +256,100 @@ export class QcRules {
     return {
       bands,
       ruleId,
-      tier: this.rules.resolve(ruleId, {
-        rulesInForceOn,
-        jurisdiction: this.jurisdiction,
-      }).rule.source.tier,
+      tier: this.record(ruleId, rulesInForceOn).source.tier,
+    };
+  }
+  /** A rule record in force for this jurisdiction on a date. */
+  private record(id: string, rulesInForceOn: string): RuleRecord {
+    return this.engine(() =>
+      this.rules.resolve(id, {rulesInForceOn, jurisdiction: this.jurisdiction}),
+    ).rule;
+  }
+  /** A corrective action threshold. The record must be a percent above 0 and at most 100, or the test cannot run. */
+  private threshold(id: string, rulesInForceOn: string): RuleThreshold {
+    const rule = this.record(id, rulesInForceOn);
+    const value = asPercent(this.valueAt<unknown>(id, rulesInForceOn));
+    if (rule.unit !== 'percent' || value === null || value <= PERCENT_MIN)
+      throw new DomainError(
+        'bad_value',
+        `Rule "${id}" from ${rule.jurisdiction} must be a percent above 0 and at most 100. Fix the record, then test the corrective action triggers again.`,
+        CONFLICT,
+      );
+    return {
+      value,
+      ruleId: id,
+      title: rule.title,
+      citation: rule.source.citation,
+      jurisdiction: rule.jurisdiction,
+    };
+  }
+  /** One part of the test record's "or": a bare fact goes to a person; a fact at or above a threshold record is tested. */
+  private item(arg: Expr, rulesInForceOn: string): CorrectiveActionItem {
+    if (typeof arg === 'object' && 'fact' in arg)
+      return {kind: 'person', factId: arg.fact};
+    if (typeof arg === 'object' && 'op' in arg && arg.op === 'ge') {
+      const [f, r] = arg.args;
+      if (
+        typeof f === 'object' &&
+        'fact' in f &&
+        typeof r === 'object' &&
+        'ref' in r
+      )
+        return {
+          kind: 'tested',
+          factId: f.fact,
+          threshold: this.threshold(r.ref, rulesInForceOn),
+        };
+    }
+    throw new DomainError(
+      'bad_value',
+      `Rule "${CORRECTIVE_ACTION_TEST_RULE}" has a part the corrective action test cannot read: ${JSON.stringify(arg)}. Make each part a fact, or a fact at or above a threshold record.`,
+      CONFLICT,
+    );
+  }
+  /**
+   * The 7 CFR 275.16(b) corrective action test for a sample month, read from the qc.cap.state_level_action_required record and its threshold records for this jurisdiction.
+   * The items, their order, thresholds, titles and citations all come from the records. meets() runs the whole test record through the rule engine.
+   */
+  correctiveActionTest(sampleMonth: string): CorrectiveActionTest {
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const rule = this.record(CORRECTIVE_ACTION_TEST_RULE, at);
+    const expr = rule.expr;
+    if (
+      rule.unit !== 'bool' ||
+      typeof expr !== 'object' ||
+      !('op' in expr) ||
+      expr.op !== 'or'
+    )
+      throw new DomainError(
+        'bad_value',
+        `Rule "${CORRECTIVE_ACTION_TEST_RULE}" from ${rule.jurisdiction} must be a true-or-false "or" of its items. Fix the record, then test the corrective action triggers again.`,
+        CONFLICT,
+      );
+    const items = expr.args.map(x => this.item(x, at));
+    const off: Facts = Object.fromEntries(
+      items.map(i => [
+        i.factId,
+        i.kind === 'person' ? false : BELOW_ANY_PERCENT,
+      ]),
+    );
+    const scope = {rulesInForceOn: at, jurisdiction: this.jurisdiction};
+    return {
+      ruleId: CORRECTIVE_ACTION_TEST_RULE,
+      citation: rule.source.citation,
+      jurisdiction: rule.jurisdiction,
+      items,
+      meets: (factId, value) =>
+        this.engine(
+          () =>
+            ownValue(
+              evaluate(this.rules, {...off, [factId]: value}, scope, [
+                CORRECTIVE_ACTION_TEST_RULE,
+              ]).values,
+              CORRECTIVE_ACTION_TEST_RULE,
+            ) === true,
+        ),
+      belowNeedsPerson: id => BELOW_NEEDS_PERSON.has(id),
     };
   }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
@@ -192,34 +369,23 @@ export class QcRules {
       verified: boolean;
     }
   > {
-    const out: Record<
-      string,
-      {
-        value: unknown;
-        unit: string;
-        source: string;
-        tier: number;
-        verified: boolean;
-      }
-    > = {};
-    for (const id of this.rules.activeIds({
-      rulesInForceOn,
-      jurisdiction: this.jurisdiction,
-    })) {
-      const {rule} = this.rules.resolve(id, {
-        rulesInForceOn,
-        jurisdiction: this.jurisdiction,
-      });
-      if (rule.kind === 'parameter')
-        out[id] = {
-          value: rule.value,
-          unit: rule.unit,
-          source: rule.source.citation,
-          tier: rule.source.tier,
-          verified: rule.source.tier <= 1,
-        };
-    }
-    return out;
+    const scope = {rulesInForceOn, jurisdiction: this.jurisdiction};
+    return Object.fromEntries(
+      this.rules
+        .activeIds(scope)
+        .map(id => this.rules.resolve(id, scope).rule)
+        .filter(rule => rule.kind === 'parameter')
+        .map(rule => [
+          rule.id,
+          {
+            value: rule.value,
+            unit: rule.unit,
+            source: rule.source.citation,
+            tier: rule.source.tier,
+            verified: rule.source.tier <= 1,
+          },
+        ]),
+    );
   }
   /** Values that put the line labels on the computation sheet. */
   labelParams(sampleMonth: string) {
