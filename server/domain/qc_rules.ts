@@ -20,7 +20,12 @@ import {
   type RuleRecord,
   type TraceEntry,
 } from '../rules/types.js';
-import {rulesInForceOnForSampleMonth, type RuleContext} from './calc.js';
+import {
+  EngineMismatch,
+  rulesInForceOnForSampleMonth,
+  type RuleContext,
+} from './calc.js';
+import {solve} from '../rules/solve.js';
 import type {HolidayRules} from './deadlines.js';
 import {DomainError} from './errors.js';
 import type {Band} from './sampling.js';
@@ -67,6 +72,14 @@ export interface CorrectiveActionTest {
   items: CorrectiveActionItem[];
   /** Runs the whole test record through the rule engine with only this fact able to make it true. */
   meets(factId: string, value: Percent): boolean;
+  /**
+   * Asks Z3 the same question as meets() for the same facts. A different answer throws EngineMismatch; missing facts throw FactsNeeded.
+   * Returns the answer with the hashes that let it be checked again.
+   */
+  prove(
+    factId: string,
+    value: Percent,
+  ): Promise<{met: boolean; ruleSetHash: string; scriptSha256: string}>;
   /** True when a figure below this threshold record still leaves the item for a person to check. */
   belowNeedsPerson(thresholdRuleId: string): boolean;
 }
@@ -334,21 +347,40 @@ export class QcRules {
       ]),
     );
     const scope = {rulesInForceOn: at, jurisdiction: this.jurisdiction};
+    const meets = (factId: string, value: Percent): boolean =>
+      this.engine(
+        () =>
+          ownValue(
+            evaluate(this.rules, {...off, [factId]: value}, scope, [
+              CORRECTIVE_ACTION_TEST_RULE,
+            ]).values,
+            CORRECTIVE_ACTION_TEST_RULE,
+          ) === true,
+      );
     return {
       ruleId: CORRECTIVE_ACTION_TEST_RULE,
       citation: rule.source.citation,
       jurisdiction: rule.jurisdiction,
       items,
-      meets: (factId, value) =>
-        this.engine(
-          () =>
-            ownValue(
-              evaluate(this.rules, {...off, [factId]: value}, scope, [
-                CORRECTIVE_ACTION_TEST_RULE,
-              ]).values,
-              CORRECTIVE_ACTION_TEST_RULE,
-            ) === true,
-        ),
+      meets,
+      prove: async (factId, value) => {
+        if (this.solverTimeoutMs === undefined)
+          throw new Error(
+            'The corrective action test needs the solverTimeoutMs setting to ask Z3',
+          );
+        const steps = meets(factId, value);
+        const z = await solve(
+          this.rules,
+          {...off, [factId]: value},
+          scope,
+          [CORRECTIVE_ACTION_TEST_RULE],
+          {timeoutMs: this.solverTimeoutMs},
+        );
+        const met = z.values[CORRECTIVE_ACTION_TEST_RULE];
+        if (met !== steps)
+          throw new EngineMismatch(CORRECTIVE_ACTION_TEST_RULE, met, steps);
+        return {met, ruleSetHash: z.ruleSetHash, scriptSha256: z.scriptSha256};
+      },
       belowNeedsPerson: id => BELOW_NEEDS_PERSON.has(id),
     };
   }
