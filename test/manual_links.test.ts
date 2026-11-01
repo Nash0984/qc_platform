@@ -37,7 +37,7 @@ test('links go only to a section with exactly one page; the rest are reported', 
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','adm','human','active')",
     [agency],

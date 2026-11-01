@@ -84,7 +84,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   const id = (m: string) =>
     e.db
       .query<{id: string}>('SELECT id FROM users WHERE email=$1', [m])
-      .then(r => r.rows[0].id as string);
+      .then(r => r.rows[0].id);
   const P = async (m: string) => e.auth.principalOf(await id(m), 2, new Date());
   const rev = await P('reviewer1@demo.example'),
     sup = await P('supervisor@demo.example'),
@@ -228,7 +228,12 @@ test('DE-2.3: a stage change reaches every signed-in board that may see the case
     r1 = await w.P('reviewer1@demo.example'),
     r2 = await w.P('reviewer2@demo.example');
   const mine = (await w.svc.list(r1))[0];
-  type Ev = {caseId: string; stage: number; stageName: string; at: string};
+  interface Ev {
+    caseId: string;
+    stage: number;
+    stageName: string;
+    at: string;
+  }
   const seen = {sup: [] as Ev[], r1: [] as Ev[], r2: [] as Ev[]};
   const offSup = w.svc.subscribe(sup, e => seen.sup.push(e));
   w.svc.subscribe(r1, e => seen.r1.push(e));

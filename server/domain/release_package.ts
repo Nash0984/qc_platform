@@ -17,7 +17,7 @@ const sha256 = (text: string): string =>
   createHash('sha256').update(text, 'utf8').digest('hex');
 
 /** One rule edition the release carries: one rule record for one effective period. */
-export type ReleaseEdition = {
+export interface ReleaseEdition {
   id: string;
   jurisdiction: string;
   file: string;
@@ -27,9 +27,9 @@ export type ReleaseEdition = {
   sourceHash: string | null;
   /** SHA-256 of the whole rule record as written in the file, so any change to the edition changes this value. */
   recordHash: string;
-};
+}
 
-export type ReleasePackage = {
+export interface ReleasePackage {
   format: 'qcp-release/1';
   version: string;
   commit: string;
@@ -38,9 +38,9 @@ export type ReleasePackage = {
   changeNotes: {file: string; sha256: string; latest: string | null};
   ruleFiles: {file: string; sha256: string; editions: number}[];
   editions: ReleaseEdition[];
-};
+}
 
-export type ReleaseInput = {
+export interface ReleaseInput {
   version: string;
   commit: string;
   uncommitted?: boolean;
@@ -48,7 +48,7 @@ export type ReleaseInput = {
   ruleFiles: {file: string; text: string}[];
   /** The change notes file (docs/CHANGELOG.md) by name, with its text. */
   changeNotes: {file: string; text: string};
-};
+}
 
 /**
  * X-21.3: the manifest of a release package. It names the app version and commit, the change notes, and every rule edition with its effective dates and source hash.

@@ -120,7 +120,7 @@ export function registerCaseRoutes(h: Hub): void {
       (req.params as {id: string}).id,
       {review: true},
     );
-    const sq = c.data.sq as Inputs;
+    const sq = c.data.sq;
     const state = d.cfg.brand.jurisdictionId;
     if (!state)
       return {status: 'no_state', reason: 'The State is not configured'};

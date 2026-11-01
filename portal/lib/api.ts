@@ -10,7 +10,7 @@
  * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
  */
 /** What /api/auth/me sends about the signed-in person. */
-export type Me = {
+export interface Me {
   authenticated: boolean;
   stage?: string;
   csrf?: string;
@@ -28,9 +28,9 @@ export type Me = {
   permissions?: string[];
   pages?: PageView[];
   stepUpValid?: boolean;
-};
+}
 /** What /api/config/public sends before sign-in. */
-type PublicConfig = {
+interface PublicConfig {
   brand: {
     product: string;
     agency: string;
@@ -55,9 +55,9 @@ type PublicConfig = {
   localSignIn: 'off' | 'break_glass_only' | 'demo';
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
   agencyTimeZone: string;
-};
+}
 /** What /api/reference sends: the code lists and counts every screen shares. */
-export type Reference = {
+export interface Reference {
   ELEMS: [string, [number, string][]][];
   ELNAME: Record<string, string>;
   ELNAT: Record<string, number[]>;
@@ -72,7 +72,7 @@ export type Reference = {
   processingDays: number;
   figures: {inForce: number; unchecked: number};
   cites: Record<string, string>;
-};
+}
 export const S: {
   csrf: string | null;
   me: Me | null;
@@ -209,14 +209,14 @@ export async function saveFile(
 }
 
 /** The hourly check with the State's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from a State sign-in. */
-export type Recheck = {
+export interface Recheck {
   provider: string;
   label: string;
   start: string;
   dueAt: string;
   earlyAt: string;
   due: boolean;
-};
+}
 export const recheck = (): Recheck | null => S.me?.recheck ?? null;
 /** True from 10 minutes before the check is due: the next page change takes the trip, so few people are stopped in the middle of a form. */
 export const recheckSoon = () => {
@@ -248,7 +248,11 @@ export const has = (p: string) => !!S.me?.permissions?.includes(p);
 /** A citation from the server's one citation list, by id. */
 export const cite = (id: string): string => S.ref!.cites[id];
 /** One entry of the server's page registry. */
-export type PageView = {key: string; label: string; group?: string};
+export interface PageView {
+  key: string;
+  label: string;
+  group?: string;
+}
 /** True when the server's page registry lists this page for the signed-in user. */
 export const canOpen = (key: string) =>
   !!S.me?.pages?.some((p: PageView) => p.key === key);
@@ -298,7 +302,7 @@ export const daysLeft = (iso: string) =>
 /** Days-left window that counts as "due soon" across dashboards. */
 /** Days before the due date that screens call a case due soon, set by the State's configuration. */
 export const dueSoonDays = (): number => S.ref!.dueSoonDays;
-export type Case = {
+export interface Case {
   id: string;
   reviewNo: string;
   head: string;
@@ -308,9 +312,9 @@ export type Case = {
   due: string;
   reviewerId?: string;
   sampleMonth?: string;
-};
+}
 /** The language list from /api/language-access/languages. */
-export type Languages = {
+export interface Languages {
   languages: {
     code: string;
     label: string;
@@ -323,22 +327,22 @@ export type Languages = {
     ready: boolean;
   }[];
   maxGrade?: number;
-};
+}
 /** One choice in an interpreter list (/api/language-access/interpreter-options). */
-export type InterpreterOption = {
+export interface InterpreterOption {
   code: string;
   label: string;
   enabled: boolean;
   sortOrder: number;
   locked: boolean;
-};
-export type InterpreterOptions = {
+}
+export interface InterpreterOptions {
   serviceTypes: InterpreterOption[];
   contexts: InterpreterOption[];
   statuses: InterpreterOption[];
-};
+}
 /** What /api/analytics sends. */
-export type Analytics = {
+export interface Analytics {
   cases: number;
   errors: number;
   errorDollars: number;
@@ -355,9 +359,9 @@ export type Analytics = {
     {n: number; err: number; issued: number; dollars: number}
   >;
   byCause: Record<string, {party: string; n: number; dollars: number}>;
-};
+}
 /** A document on a case (/api/cases/:id/documents). */
-export type CaseDocument = {
+export interface CaseDocument {
   id: string;
   docType: string;
   title: string;
@@ -370,9 +374,9 @@ export type CaseDocument = {
   holdReason: string | null;
   scheduledForDisposal: boolean;
   versions: {version: number; fileName: string; disposed: boolean}[];
-};
+}
 /** One line of a case's document checklist (/api/cases/:id/document-checklist). */
-export type ChecklistItem = {
+export interface ChecklistItem {
   code: string;
   title: string;
   plainLanguage: string;
@@ -384,13 +388,13 @@ export type ChecklistItem = {
     verifiedVersion?: number;
     latestVersion?: number;
   };
-};
-export type Checklist = {
+}
+export interface Checklist {
   items: ChecklistItem[];
   notInForce: {title: string}[];
-};
+}
 /** One open decision waiting in a queue (/api/hitl). */
-export type HitlTask = {
+export interface HitlTask {
   id: string;
   gate: string;
   kind: string;
@@ -400,7 +404,7 @@ export type HitlTask = {
   office: string;
   payload: {item8: number; amount: number};
   createdAt: string;
-};
+}
 /** Stage positions come from the server's named milestones, never from fixed numbers. */
 export const marks = (): {
   supervisory_review: number;

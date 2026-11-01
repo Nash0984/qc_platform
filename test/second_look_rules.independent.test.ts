@@ -104,7 +104,7 @@ function readCsv(text: string): string[][] {
   let cur = '';
   let q = false;
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
+    const ch = text[i];
     if (q) {
       if (ch === '"') {
         if (text[i + 1] === '"') {
@@ -145,13 +145,13 @@ interface RawRow {
 function rawRows(file: string): RawRow[] {
   const [head, ...body] = readCsv(readFileSync(join(LISTS, file), 'utf8'));
   assert.deepEqual(head, UPSTREAM_HEADER);
-  const ix = (n: string) => head!.indexOf(n);
+  const ix = (n: string) => head.indexOf(n);
   return body.map(r => ({
     rank: Number(r[ix('rank')]),
-    role: r[ix('role')]!,
-    rule: r[ix('rule')]!,
-    hh: r[ix('hh')]!,
-    pool: r[ix('pool')]!,
+    role: r[ix('role')],
+    rule: r[ix('rule')],
+    hh: r[ix('hh')],
+    pool: r[ix('pool')],
     precision: Number(r[ix('precision_train')]),
     lcb: Number(r[ix('precision_train_lcb')]),
     dollars: Number(r[ix('dollars_per_flag_train')]),
@@ -159,11 +159,15 @@ function rawRows(file: string): RawRow[] {
   }));
 }
 
-type RawTerm = {feature: string; op: string; value: number};
+interface RawTerm {
+  feature: string;
+  op: string;
+  value: number;
+}
 const rawTerms = (rule: string): RawTerm[] =>
   rule.split(' & ').map(t => {
     const [feature, op, v] = t.split(' ');
-    return {feature: feature!, op: op!, value: Number(v)};
+    return {feature: feature, op: op, value: Number(v)};
   });
 
 // ---- builders -------------------------------------------------------------------------------
@@ -201,7 +205,7 @@ function csvRow(
     cause_agency: '0.4',
     ...over,
   };
-  return UPSTREAM_HEADER.map(c => q(base[c]!)).join(',');
+  return UPSTREAM_HEADER.map(c => q(base[c])).join(',');
 }
 const csvOf = (...rows: string[]) =>
   [UPSTREAM_HEADER.map(q).join(','), ...rows].join('\n') + '\n';
@@ -222,7 +226,7 @@ function feats(
   return out;
 }
 const ruleOf = (text: string, hh = '1', role = 'core') =>
-  mini(csvRow(1, role, text, hh)).rules[0]!;
+  mini(csvRow(1, role, text, hh)).rules[0];
 const sha256 = (b: Buffer | string) =>
   createHash('sha256').update(b).digest('hex');
 
@@ -231,17 +235,17 @@ describe('upstream lists: every row of the four CSVs loads', () => {
   for (const f of FILE_NAMES) {
     const expected = FILES[f];
     it(`${f}: loads with manifest digest and has ${expected} rules`, () => {
-      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]!);
+      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
       assert.equal(list.rules.length, expected);
       assert.equal(list.fileSha256, MANIFEST.sha256[f]);
     });
 
     it(`${f}: each rule's text and conditions round-trip against the raw CSV row`, () => {
-      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]!);
+      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
       const raw = rawRows(f);
       assert.equal(raw.length, expected);
       raw.forEach((r, i) => {
-        const got = list.rules[i]!;
+        const got = list.rules[i];
         const want = rawTerms(r.rule);
         assert.equal(got.text, r.rule, `rank ${r.rank} text`);
         assert.equal(
@@ -250,9 +254,9 @@ describe('upstream lists: every row of the four CSVs loads', () => {
           `rank ${r.rank} condition count`,
         );
         got.conditions.forEach((c, j) => {
-          assert.equal(c.feature, want[j]!.feature);
-          assert.equal(c.op, want[j]!.op);
-          assert.equal(c.value, want[j]!.value);
+          assert.equal(c.feature, want[j].feature);
+          assert.equal(c.op, want[j].op);
+          assert.equal(c.value, want[j].value);
         });
         assert.equal(
           got.conditions
@@ -273,7 +277,7 @@ describe('upstream lists: every row of the four CSVs loads', () => {
     });
 
     it(`${f}: ranks are unique and run 1..N in file order, cores before buffers`, () => {
-      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]!);
+      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
       assert.equal(new Set(list.rules.map(r => r.rank)).size, expected);
       list.rules.forEach((r, i) => assert.equal(r.rank, i + 1));
       const lastCore = Math.max(
@@ -289,7 +293,7 @@ describe('upstream lists: every row of the four CSVs loads', () => {
     });
 
     it(`${f}: roles, strata and pools are only the upstream vocabulary; every feature is one of the 19`, () => {
-      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]!);
+      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
       for (const r of list.rules) {
         assert.ok(['core', 'buffer'].includes(r.role));
         assert.ok(['1', '2-3', '4+'].includes(r.stratum));
@@ -306,7 +310,7 @@ describe('upstream lists: every row of the four CSVs loads', () => {
 
   it('national-only lists contain only pool=national rules (README)', () => {
     for (const f of FILE_NAMES.filter(n => n.startsWith('national_'))) {
-      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]!);
+      const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
       assert.ok(
         list.rules.every(r => r.pool === 'national'),
         f,
@@ -317,8 +321,8 @@ describe('upstream lists: every row of the four CSVs loads', () => {
   it('blended05 rank 1 is the 2-3 core rule with the literal upstream values', () => {
     const r = loadRuleList(
       join(LISTS, 'blended_delivery_Delaware_2022_2024_budget05.csv'),
-      MANIFEST.sha256['blended_delivery_Delaware_2022_2024_budget05.csv']!,
-    ).rules[0]!;
+      MANIFEST.sha256['blended_delivery_Delaware_2022_2024_budget05.csv'],
+    ).rules[0];
     assert.deepEqual(r.conditions, [
       {feature: 'bbce_state_i', op: '>=', value: 1},
       {feature: 'gross_by_hh_size', op: '>', value: 580},
@@ -336,8 +340,8 @@ describe('upstream lists: every row of the four CSVs loads', () => {
   it('blended05 rank 2 is the household-size-1 rule on utilities_sua < 1', () => {
     const r = loadRuleList(
       join(LISTS, 'blended_delivery_Delaware_2022_2024_budget05.csv'),
-      MANIFEST.sha256['blended_delivery_Delaware_2022_2024_budget05.csv']!,
-    ).rules[1]!;
+      MANIFEST.sha256['blended_delivery_Delaware_2022_2024_budget05.csv'],
+    ).rules[1];
     assert.equal(r.stratum, '1');
     assert.deepEqual(r.conditions[3], {
       feature: 'utilities_sua',
@@ -364,8 +368,8 @@ describe('upstream lists: every row of the four CSVs loads', () => {
   it('literal boundary check on blended05 rank 1: 580 / 0.999 / 1 / bbce edges', () => {
     const r = loadRuleList(
       join(LISTS, 'blended_delivery_Delaware_2022_2024_budget05.csv'),
-      MANIFEST.sha256['blended_delivery_Delaware_2022_2024_budget05.csv']!,
-    ).rules[0]!;
+      MANIFEST.sha256['blended_delivery_Delaware_2022_2024_budget05.csv'],
+    ).rules[0];
     const base = {
       bbce_state_i: 1,
       gross_by_hh_size: 580.01,
@@ -405,10 +409,10 @@ describe('parseRule: grammar and boundary values', () => {
     ]);
   });
   it('parses all four operators, and <= / >= are not read as < / >', () => {
-    assert.equal(parseRule('married <= 0')[0]!.op, '<=');
-    assert.equal(parseRule('married < 0')[0]!.op, '<');
-    assert.equal(parseRule('married >= 0')[0]!.op, '>=');
-    assert.equal(parseRule('married > 0')[0]!.op, '>');
+    assert.equal(parseRule('married <= 0')[0].op, '<=');
+    assert.equal(parseRule('married < 0')[0].op, '<');
+    assert.equal(parseRule('married >= 0')[0].op, '>=');
+    assert.equal(parseRule('married > 0')[0].op, '>');
   });
 
   const probes: [number, number, number][] = [
@@ -557,7 +561,7 @@ describe('parseRule: rejects anything that is not "feature op number"', () => {
       (process as {exit: unknown}).exit = realExit;
     }
     assert.equal(exited, false);
-    assert.equal(({} as Record<string, unknown>)['polluted'], undefined);
+    assert.equal(({} as Record<string, unknown>).polluted, undefined);
     assert.equal(Object.keys(Object.prototype).length, 0);
   });
 
@@ -684,8 +688,8 @@ describe('parseRuleList: corrupted and short rows', () => {
       csvRow(2, 'buffer', 'married <= 0', '4+', {pool: 'state'}),
     );
     assert.equal(l.rules.length, 2);
-    assert.equal(l.rules[1]!.pool, 'state');
-    assert.equal(l.rules[1]!.stratum, '4+');
+    assert.equal(l.rules[1].pool, 'state');
+    assert.equal(l.rules[1].stratum, '4+');
   });
   it('embedded commas and quotes in a narrative column do not shift columns', () => {
     const l = mini(
@@ -695,8 +699,8 @@ describe('parseRuleList: corrupted and short rows', () => {
         n_flagged_state: '9',
       }),
     );
-    assert.equal(l.rules[0]!.precisionTrain, 0.7777);
-    assert.equal(l.rules[0]!.nFlaggedState, 9);
+    assert.equal(l.rules[0].precisionTrain, 0.7777);
+    assert.equal(l.rules[0].nFlaggedState, 9);
   });
   it('trailing newline or none gives the same list', () => {
     const a = csvOf(csvRow(1, 'core', 'children_i >= 1', '1'));
@@ -1102,7 +1106,7 @@ describe('secondLookCase: differential check of the real lists against an indepe
   for (const f of FILE_NAMES) {
     for (const roles of [['core'], ['core', 'buffer']] as const) {
       it(`${f} roles=${roles.join('+')}: 400 boundary-heavy cases agree on status, fired ranks and needs`, () => {
-        const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]!);
+        const list = loadRuleList(join(LISTS, f), MANIFEST.sha256[f]);
         const raw = rawRows(f);
         const thresholds = new Map<string, number[]>();
         for (const r of raw)
@@ -1114,7 +1118,7 @@ describe('secondLookCase: differential check of the real lists against an indepe
         const rnd = prng(2026);
         const stats = {flagged: 0, not_flagged: 0, unavailable: 0};
         for (let n = 0; n < 400; n++) {
-          const hh = [1, 2, 3, 4, 5, 30][Math.floor(rnd() * 6)]!;
+          const hh = [1, 2, 3, 4, 5, 30][Math.floor(rnd() * 6)];
           const values: Record<string, Feature> = {};
           for (const name of FEATURE_NAMES) {
             if (rnd() < 0.12) {
@@ -1126,16 +1130,16 @@ describe('secondLookCase: differential check of the real lists against an indepe
               values[name] = ok(Math.round(rnd() * 3 * 1000) / 1000);
               continue;
             }
-            const t = ts[Math.floor(rnd() * ts.length)]!;
+            const t = ts[Math.floor(rnd() * ts.length)];
             values[name] = ok(
-              t + [-0.001, 0, 0.001, 0, -1, 1][Math.floor(rnd() * 6)]!,
+              t + [-0.001, 0, 0.001, 0, -1, 1][Math.floor(rnd() * 6)],
             );
           }
-          values['HH_size_n'] = rnd() < 0.04 ? no('need:hh') : ok(hh);
+          values.HH_size_n = rnd() < 0.04 ? no('need:hh') : ok(hh);
           const fs = values as FeatureSet;
           const got = secondLookCase(list, fs, {roles: [...roles]});
 
-          if (!values['HH_size_n']!.ok) {
+          if (!values.HH_size_n.ok) {
             assert.equal(got.status, 'unavailable');
             if (got.status === 'unavailable')
               assert.equal(got.reason, 'household_size_unavailable');
@@ -1153,7 +1157,7 @@ describe('secondLookCase: differential check of the real lists against an indepe
             let falseSeen = false;
             const unk: string[] = [];
             for (const t of rawTerms(r.rule)) {
-              const x = values[t.feature]!;
+              const x = values[t.feature];
               if (!x.ok) unk.push(...x.needs);
               else if (!test(t.op, x.value, t.value)) falseSeen = true;
             }
@@ -1200,7 +1204,7 @@ describe('secondLookCase: differential check of the real lists against an indepe
 // ---------------------------------------------------------------------------------------------
 describe('loadRuleList: digest check against MANIFEST.json', () => {
   const f = 'blended_delivery_Delaware_2022_2024_budget05.csv';
-  const good = MANIFEST.sha256[f]!;
+  const good = MANIFEST.sha256[f];
   const dir = mkdtempSync(join(tmpdir(), 'secondlookrules-'));
   after(() => rmSync(dir, {recursive: true, force: true}));
   const copy = (name: string, mutate?: (s: string) => string) => {
@@ -1218,7 +1222,7 @@ describe('loadRuleList: digest check against MANIFEST.json', () => {
     assert.equal(loadRuleList(copy('same.csv'), good).rules.length, 65);
   });
   it('refuses when the expected digest is wrong by one hex digit', () => {
-    const bad = (good[0] === '0' ? '1' : '0') + good.slice(1);
+    const bad = (good.startsWith('0') ? '1' : '0') + good.slice(1);
     assert.throws(
       () => loadRuleList(join(LISTS, f), bad),
       e => e instanceof RuleListError,
@@ -1235,7 +1239,7 @@ describe('loadRuleList: digest check against MANIFEST.json', () => {
       () =>
         loadRuleList(
           join(LISTS, f),
-          MANIFEST.sha256['national_delivery_Delaware_2022_2024_budget05.csv']!,
+          MANIFEST.sha256['national_delivery_Delaware_2022_2024_budget05.csv'],
         ),
       e => e instanceof RuleListError,
     );
@@ -1309,7 +1313,7 @@ describe('loadRuleList: digest check against MANIFEST.json', () => {
       s.replace('gross_by_hh_size > 580', 'gross_by_hh_size > 581'),
     );
     const l = loadRuleList(p, sha256(readFileSync(p)));
-    assert.equal(l.rules[0]!.conditions[1]!.value, 581);
+    assert.equal(l.rules[0].conditions[1].value, 581);
   });
   it('a missing file throws', () => {
     assert.throws(() => loadRuleList(join(dir, 'nope.csv'), good));

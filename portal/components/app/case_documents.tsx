@@ -56,8 +56,13 @@ const METHODS = [
   ['client_statement', 'Household statement'],
 ].map(([value, label]) => ({value, label}));
 
-type Standard = {code: string; title: string; kind: string; status: string};
-type IncomeLine = {
+interface Standard {
+  code: string;
+  title: string;
+  kind: string;
+  status: string;
+}
+interface IncomeLine {
   id: string;
   label: string;
   origin: string;
@@ -68,8 +73,8 @@ type IncomeLine = {
     standard?: string;
   } | null;
   flags: {code: string; reason: string}[];
-};
-type DocFlags = {
+}
+interface DocFlags {
   measurement?: {runAt: string; agreement: number; sampleSize: number} | null;
   flags: {
     id: string;
@@ -81,7 +86,7 @@ type DocFlags = {
     decidedAt: string;
     note?: string | null;
   }[];
-};
+}
 
 function VerifyForm({
   caseId,

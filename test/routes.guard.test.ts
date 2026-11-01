@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here.
+ * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here. Also checks the gate's security headers (each one, and HSTS only over https) and the Fetch Metadata rule: a change sent by another site is refused, except the SAML return.
  * @module routes.guard.test
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -12,7 +12,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
-import {bootWorld} from './support.js';
+import {randomBytes} from 'node:crypto';
+import {apiEnv, BASE_URL, bootWorld, openTestDb, WEB_ROOT} from './support.js';
+import {loadStateConfig} from '../server/config.js';
+import {buildApp} from '../server/app.js';
 
 /** Public on purpose: sign-in itself, the health check, the sign-in provider list, and the three callers that carry their own credential (provider signature, SCIM token, identity-provider redirect). */
 const PUBLIC = [
@@ -89,4 +92,105 @@ test('a made-up API key does not open any route', async () => {
     [],
     'these routes answered a caller with an invalid API key',
   );
+});
+
+test('every reply carries the security headers; HSTS is sent only over https', async () => {
+  const w = await bootWorld();
+  try {
+    for (const url of ['/api/health', '/api/nope', '/']) {
+      const r = await w.app.inject({method: 'GET', url});
+      const h = r.headers;
+      assert.equal(
+        h['content-security-policy'],
+        "default-src 'self';img-src 'self' data:;style-src 'self' 'unsafe-inline';script-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",
+        url,
+      );
+      assert.equal(h['x-frame-options'], 'DENY', url);
+      assert.equal(h['referrer-policy'], 'no-referrer', url);
+      assert.equal(h['x-content-type-options'], 'nosniff', url);
+      assert.equal(h['cross-origin-opener-policy'], 'same-origin', url);
+      assert.equal(h['cross-origin-resource-policy'], 'same-origin', url);
+      assert.equal(h['origin-agent-cluster'], '?1', url);
+      assert.equal(h['strict-transport-security'], undefined, url);
+    }
+    const api = await w.app.inject({method: 'GET', url: '/api/health'});
+    assert.equal(api.headers['cache-control'], 'no-store');
+  } finally {
+    await w.app.close();
+  }
+  const cfg = loadStateConfig();
+  const {app} = await buildApp({
+    db: await openTestDb(),
+    cfg,
+    key: randomBytes(32),
+    baseUrl: BASE_URL,
+    webRoot: WEB_ROOT,
+    secureCookies: true,
+  });
+  try {
+    const r = await app.inject({method: 'GET', url: '/api/health'});
+    assert.equal(
+      r.headers['strict-transport-security'],
+      'max-age=31536000; includeSubDomains',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('Fetch Metadata: a change sent by another site is refused; same-origin, same-site, none and no header pass; the SAML return is exempt', async () => {
+  const e = await apiEnv();
+  const login = (site?: string) =>
+    e.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: {email: 'nobody@demo.example', password: 'wrong password'},
+      headers: site ? {'sec-fetch-site': site} : {},
+    });
+  try {
+    const refused = await login('cross-site');
+    assert.equal(refused.statusCode, 403);
+    assert.deepEqual(refused.json(), {
+      error: 'cross_site',
+      message:
+        'Another website sent this request, so it was refused. Open the platform in its own tab and try again.',
+    });
+    for (const site of [undefined, 'same-origin', 'same-site', 'none']) {
+      const r = await login(site);
+      assert.notEqual(r.json().error, 'cross_site', String(site));
+      assert.equal(r.statusCode, 401, String(site));
+    }
+    // Reading is never refused for where it came from.
+    const read = await e.app.inject({
+      method: 'GET',
+      url: '/api/health',
+      headers: {'sec-fetch-site': 'cross-site'},
+    });
+    assert.equal(read.statusCode, 200);
+    // A signed-in change with a good CSRF token is still refused when another site sent it.
+    const jar = await e.signin('director@demo.example');
+    const out = await e.app.inject({
+      method: 'POST',
+      url: '/api/auth/logout',
+      headers: {
+        cookie: jar.cookie ?? '',
+        'x-csrf-token': jar.csrf ?? '',
+        'sec-fetch-site': 'cross-site',
+      },
+    });
+    assert.equal(out.json().error, 'cross_site');
+    // The SAML return is a cross-site form POST by design: it reaches its route.
+    const saml = await e.app.inject({
+      method: 'POST',
+      url: '/api/auth/saml/none/acs',
+      payload: 'SAMLResponse=x',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'sec-fetch-site': 'cross-site',
+      },
+    });
+    assert.notEqual(saml.statusCode, 403);
+  } finally {
+    await e.app.close();
+  }
 });

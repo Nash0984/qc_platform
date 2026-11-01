@@ -51,7 +51,7 @@ async function world() {
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id as string;
+  ).rows[0].agency_id;
   const t = (
     await e.db.query<{
       id: string;
@@ -149,13 +149,13 @@ test('production health counts reviewed flagged cases only, and nothing reviewed
       "SELECT prediction_id FROM second_look_worklist WHERE run_id=$1 AND arm='flagged' ORDER BY position",
       [run.id],
     )
-  ).rows.map(r => r.prediction_id as string);
-  await svc.recordDisposition(sup, run.id, items[0]!, 'reviewed_corrected');
-  await svc.recordDisposition(sup, run.id, items[1]!, 'reviewed_no_issue');
+  ).rows.map(r => r.prediction_id);
+  await svc.recordDisposition(sup, run.id, items[0], 'reviewed_corrected');
+  await svc.recordDisposition(sup, run.id, items[1], 'reviewed_no_issue');
   await svc.recordDisposition(
     sup,
     run.id,
-    items[2]!,
+    items[2],
     'not_reviewed',
     'No time before the deadline',
   );
@@ -183,7 +183,7 @@ test('case history is for screen readers who can read the case; the work-list re
   const dir = await e.signin('director@demo.example'),
     rev = await e.signin('reviewer1@demo.example');
   const id = (await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1'))
-    .rows[0].id as string;
+    .rows[0].id;
   assert.equal(
     (await e.call(rev, 'GET', `/api/second-look/cases/${id}`)).status,
     403,
@@ -269,7 +269,7 @@ test('while a list is live its health is computed on the server and a supplied f
     'nothing reviewed yet under this list, whatever the caller said',
   );
   const list = await settings.list(admin);
-  assert.equal(list.changes[0]!.proposedByName, 'Sam Admin');
+  assert.equal(list.changes[0].proposedByName, 'Sam Admin');
   assert.equal(
     (await settings.evidence.list(admin)).find(x => x.id === r.id)!
       .preparedByName,

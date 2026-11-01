@@ -43,14 +43,14 @@ const SRC = [
 ];
 
 /** The wage data panel. */
-type WageRecord = {
+interface WageRecord {
   periodMonth: string;
   employer: string;
   amountCents: number;
   dataSource: string;
   route: string;
-};
-type WageComparison = {
+}
+interface WageComparison {
   flagged: boolean;
   periodMonth: string;
   wageCents: number;
@@ -58,7 +58,7 @@ type WageComparison = {
   differenceCents: number;
   thresholdCents: number;
   thresholdSet: boolean;
-};
+}
 
 export function WageData({caseId}: {caseId: string}) {
   const w = useApi<{

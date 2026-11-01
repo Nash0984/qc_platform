@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Time-based one-time password helpers: create a secret, check a code with replay information, and make recovery codes and a QR image.
+ * @file Time-based one-time password helpers: create a secret, check a code with replay information, and make a QR image. Used only by the roles in auth.mfa.appCodeRoles.
  * @module auth/totp
  * @see RFC 6238 (named in docs/AUTH_DESIGN.md)
  * @remarks
@@ -11,7 +11,6 @@
  */
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
-import {randomBytes} from 'node:crypto';
 
 export function newTotp(issuer: string, label: string) {
   const secret = new OTPAuth.Secret({size: 20});
@@ -56,11 +55,4 @@ export function currentCode(secretBase32: string, nowMs = Date.now()): string {
 }
 export async function qrDataUrl(uri: string) {
   return QRCode.toDataURL(uri, {margin: 1, width: 220});
-}
-
-export function newRecoveryCodes(n: number): string[] {
-  return Array.from({length: n}, () => {
-    const b = randomBytes(5).toString('hex');
-    return `${b.slice(0, 5)}-${b.slice(5)}`;
-  });
 }

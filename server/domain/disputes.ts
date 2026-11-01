@@ -62,7 +62,7 @@ const date = (v: unknown, what: string) => {
 };
 
 /** One row of the disputes table. */
-type DisputeRow = {
+interface DisputeRow {
   id: string;
   agency_id: string;
   case_id: string;
@@ -91,7 +91,7 @@ type DisputeRow = {
   closed_reason: string | null;
   created_by: string;
   created_at: Date;
-};
+}
 
 export class DisputeService {
   readonly policy: Policy;
