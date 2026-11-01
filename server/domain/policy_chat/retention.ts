@@ -126,20 +126,28 @@ export class ChatRecordKeepingService {
             ],
           )
         ).length;
-      // Past due on the State's date and on the database's own date, so a server clock set ahead cannot remove a record early.
+      // Past due on the State's date and on the database's own clock (read in the State's zone), so a server clock set ahead cannot remove a record early.
       const due =
-        'agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND keep_until < current_date';
+        'agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND keep_until < (now() AT TIME ZONE $3)::date';
       const k = await one<{held: number; open: number}>(
         tx,
         `SELECT count(*) FILTER (WHERE hold)::int AS held, count(*) FILTER (WHERE NOT hold AND chat_record_case_still_open(case_id))::int AS open FROM policy_chat_exchanges WHERE ${due}`,
-        [this.cfg.agencyId, rulesInForceOn],
+        [
+          this.cfg.agencyId,
+          rulesInForceOn,
+          this.cfg.accountManagement.workHours.timeZone,
+        ],
       );
       kept = {held: k?.held ?? 0, open: k?.open ?? 0};
       const ids = (
         await q<{id: string}>(
           tx,
           `SELECT id FROM policy_chat_exchanges WHERE ${due} AND NOT hold AND NOT chat_record_case_still_open(case_id) ORDER BY keep_until, id`,
-          [this.cfg.agencyId, rulesInForceOn],
+          [
+            this.cfg.agencyId,
+            rulesInForceOn,
+            this.cfg.accountManagement.workHours.timeZone,
+          ],
         )
       ).map(r => r.id);
       if (ids.length) {

@@ -37,13 +37,13 @@ import {
 import {listLabel} from '@/pages/second_look_case_panel';
 import {MonthField} from '@/components/app/month_field';
 
-type Interval = {
+interface Interval {
   estimate: number | null;
   low: number | null;
   high: number | null;
   n: number;
-};
-type Back = {
+}
+interface Back {
   nCases: number;
   nScored: number;
   nUnavailable: number;
@@ -55,8 +55,8 @@ type Back = {
   lift: number | null;
   liftLow: number | null;
   dollarRecall: number | null;
-};
-type Fair = {
+}
+interface Fair {
   groupName: string;
   comparable: boolean;
   findings: string[];
@@ -70,8 +70,8 @@ type Fair = {
     recall: Interval;
     burdenShare: number | null;
   }[];
-};
-type Evidence = {
+}
+interface Evidence {
   id: string;
   listFile: string;
   roles: string;
@@ -83,9 +83,13 @@ type Evidence = {
   preparedBy: string;
   preparedByName: string | null;
   preparedAt: string;
-};
-type Gate = {id: string; pass: boolean; detail: string};
-type Change = {
+}
+interface Gate {
+  id: string;
+  pass: boolean;
+  detail: string;
+}
+interface Change {
   id: string;
   version: number | null;
   baseVersion: number;
@@ -100,8 +104,8 @@ type Change = {
   proposedByName: string | null;
   proposedAt: string;
   decisionNote: string | null;
-};
-type SettingsView = {
+}
+interface SettingsView {
   current: {
     version: number;
     enabled: boolean;
@@ -109,8 +113,8 @@ type SettingsView = {
     rolesText: string;
   } | null;
   changes: Change[];
-};
-type Run = {
+}
+interface Run {
   id: string;
   sampleMonth: string;
   listFile: string;
@@ -122,8 +126,8 @@ type Run = {
   nComparison: number;
   runBy: string;
   createdAt: string;
-};
-type Item = {
+}
+interface Item {
   position: number;
   predictionId: string;
   caseId: string;
@@ -134,15 +138,15 @@ type Item = {
   assignedToName?: string | null;
   arm?: string;
   firedRanks?: number[];
-};
-type Arm = {
+}
+interface Arm {
   onList: number;
   decided: number;
   notReviewed: number;
   reviewed: number;
   corrected: number;
-};
-type Report = {
+}
+interface Report {
   sampleMonth: string;
   nCases: number;
   nFlagged: number;
@@ -151,7 +155,7 @@ type Report = {
   nComparison: number;
   flagged: Arm;
   comparison: Arm;
-};
+}
 
 const pct = (x: number | null | undefined, d = 1) =>
   x === null || x === undefined ? 'No data' : `${(x * 100).toFixed(d)}%`;
@@ -293,8 +297,8 @@ function Backtest({b, label}: {b: Back; label: string}) {
 
 function EvidenceCard({e}: {e: Evidence}) {
   return (
-    <li className="min-w-0 py-3 text-sm [overflow-wrap:anywhere]">
-      <div className="font-semibold [overflow-wrap:anywhere]">
+    <li className="min-w-0 py-3 text-sm wrap-anywhere">
+      <div className="font-semibold wrap-anywhere">
         {listLabel(e.listFile)}{' '}
         <span className="font-normal text-muted-foreground">
           · {roleWords(e.roles)}
@@ -330,7 +334,7 @@ function EvidenceCard({e}: {e: Evidence}) {
               tabIndex={0}
               role="region"
               aria-label={`Groups by ${e.fairness.groupName}: error-free cases flagged, errors found, flags and share of flags`}
-              className="mt-1 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              className="mt-1 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
             >
               <table className="w-full whitespace-nowrap text-left text-xs">
                 <thead>
@@ -731,7 +735,7 @@ function SettingsTab() {
       'Write at least 10 characters on why the list is being switched off',
     ],
   ]);
-  const mine = S.me?.user?.id as string | undefined;
+  const mine = S.me?.user?.id;
   const fits = useMemo(
     () =>
       (ev.data ?? []).filter(e => e.listFile === listFile && e.roles === roles),
@@ -768,7 +772,7 @@ function SettingsTab() {
               : [],
           ),
         ),
-      ].sort() as string[];
+      ].sort();
       setCases(data);
       setGroups(names);
       setGroupName(
@@ -816,9 +820,7 @@ function SettingsTab() {
       err(e);
     }
   };
-  const isDirector = !!(S.me?.user?.roles as string[] | undefined)?.includes(
-    'qc_director',
-  );
+  const isDirector = !!S.me?.user?.roles?.includes('qc_director');
   const emergencyOff = ochk.submit(async () => {
     try {
       await stepUp(() =>
@@ -881,10 +883,7 @@ function SettingsTab() {
         {cur?.enabled ? (
           <>
             The extra check list is <b>on</b> (version {cur.version}) using{' '}
-            <span className="[overflow-wrap:anywhere]">
-              {listLabel(cur.listFile)}
-            </span>
-            .
+            <span className="wrap-anywhere">{listLabel(cur.listFile)}</span>.
           </>
         ) : (
           <>
@@ -1127,7 +1126,7 @@ function SettingsTab() {
                 {c.version !== null && c.version !== undefined && (
                   <span className="ml-2 text-xs">Version {c.version}</span>
                 )}
-                <div className="mt-1 [overflow-wrap:anywhere]">
+                <div className="mt-1 wrap-anywhere">
                   <b>
                     {c.emergency
                       ? 'Emergency switch-off'

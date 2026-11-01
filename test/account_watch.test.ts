@@ -32,7 +32,7 @@ async function world() {
       await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
         email,
       ])
-    ).rows[0].id as string;
+    ).rows[0].id;
   const ids = {
     admin: await id('admin@demo.example'),
     secmgr: await id('securitymgr@demo.example'),
@@ -625,7 +625,7 @@ test('notices: the security manager reads and closes them; the auditor reads onl
     !list.some(
       n =>
         n.subject === 'Dana Whitfield' &&
-        /turned off\. Reason: Test/.test(n.message),
+        n.message.includes('turned off. Reason: Test'),
     ),
     'not their own',
   );

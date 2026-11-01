@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# Exceptions for osv-scanner, which the dependency-check job in .circleci/config.yml runs on package-lock.json and portal/pnpm-lock.yaml.
+# The license allow-list lives in that job. Each exception here names the package, the reason and, for a vulnerability, an end date.
+# Keys follow https://google.github.io/osv-scanner/configuration/ (read 2026-10-31).
+
+# Regex names must match the whole package name.
+# sharp (image checks on uploads) loads libvips, which is LGPL-3.0-or-later, as an unchanged shared library.
+# Owner's call, 2026-10-31: allow these packages only. Any other LGPL package still fails the check.
+[[PackageOverrides]]
+name = "@img/sharp-.*"
+nameIsRegex = true
+ecosystem = "npm"
+license.ignore = true
+reason = "sharp's prebuilt libvips binaries, LGPL-3.0-or-later, used unchanged as a shared library"
+
+# lightningcss (MPL-2.0) is the CSS compiler inside Tailwind 4. It runs only when the web app is built and is not shipped.
+# Owner's call, 2026-10-31: allow these packages only. Any other MPL package still fails the check.
+[[PackageOverrides]]
+name = "lightningcss(-.*)?"
+nameIsRegex = true
+ecosystem = "npm"
+license.ignore = true
+reason = "MPL-2.0 build tool used unchanged; its files are not changed or shipped"
+
+# png-js 2.0.0 ships an MIT LICENSE file but its package.json names no license.
+[[PackageOverrides]]
+name = "png-js"
+version = "2.0.0"
+ecosystem = "npm"
+license.override = ["MIT"]
+reason = "LICENSE file in the npm package is MIT"
+
+# USWDS LICENSE.md: GSA's work is CC0-1.0; it bundles Apache-2.0 icons and OFL-1.1 fonts.
+[[PackageOverrides]]
+name = "@uswds/uswds"
+version = "3.14.0"
+ecosystem = "npm"
+license.override = ["CC0-1.0", "Apache-2.0", "OFL-1.1"]
+reason = "LICENSE.md in the npm package lists CC0-1.0, Apache-2.0 and OFL-1.1"
+
+# Both advisories were published 2026-10-30. The fixes are in new majors (glob 14, minimatch 11) that no parent package
+# allows yet: @fastify/static 10.1.8, test-exclude 8.0.0, eslint 10.14.0 and unified-engine 11.2.2 are each the newest release.
+# This app passes neither library a pattern or a signal from a user. Remove each entry when the parents allow the fix.
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2026-11-30
+reason = "minimatch denial of service needs an attacker-chosen pattern; every pattern here comes from config files"
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+ignoreUntil = 2026-11-30
+reason = "glob AbortSignal bypass; no caller here passes an AbortSignal to glob"

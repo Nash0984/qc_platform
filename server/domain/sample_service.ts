@@ -29,7 +29,7 @@ import {
 
 const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const TYPE = z.enum(['Active', 'Negative']);
-type FactSource = {
+interface FactSource {
   paymentErrorFacts(p: Principal): Promise<
     {
       sampleMonth: string;
@@ -39,7 +39,7 @@ type FactSource = {
       rated: boolean;
     }[]
   >;
-};
+}
 const pct = (x: number | null) =>
   x === null ? null : Math.round(x * 100_0000) / 1_0000; // percent with four decimals, for display of a computed fraction
 
@@ -433,7 +433,7 @@ export class SampleService {
       },
       published: {
         state: published,
-        national: national as Published | null,
+        national: national,
         stateRankLowToHigh:
           published && state ? this.rank(fiscalYear, state) : null,
       },

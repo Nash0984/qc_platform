@@ -235,7 +235,7 @@ const ymd = (v: unknown): string =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
 
 /** A case row plus the supervisor and grade of its reviewer (null when unassigned), which decide who is in a supervisor's unit and who reads by grade (DQ-1). */
-type CaseTableRow = {
+interface CaseTableRow {
   id: string;
   agency_id: string;
   review_no: string;
@@ -260,7 +260,7 @@ type CaseTableRow = {
   created_at: Date;
   stage_entered_at: Date;
   kind: 'qc' | 'qa';
-};
+}
 type CaseRow = CaseTableRow & {
   reviewer_supervisor_id: string | null;
   reviewer_grade: string | null;
@@ -272,7 +272,7 @@ type CaseShape = Omit<CaseTableRow, 'data' | 'due_date' | 'assigned_date'> & {
   assigned_date: string | null;
 };
 /** The result frozen when a case was cleared. */
-type FrozenResult = {
+interface FrozenResult {
   case_id: string;
   round: number;
   agency_id: string;
@@ -286,7 +286,7 @@ type FrozenResult = {
   rule_set_hash: string;
   frozen_by: string;
   frozen_at: Date;
-};
+}
 const CASE_WITH_SUPERVISOR =
   'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id';
 
@@ -1975,7 +1975,7 @@ export class CaseService {
             )
           : '',
         disposition: '1',
-        item8: Number(F.item8) as ExportCase['item8'],
+        item8: Number(F.item8),
         allotment: wholeDollars(Number(F.allotment_cents)),
         errorAmount: wholeDollars(Number(F.error_amount_cents)),
       };
@@ -2298,9 +2298,9 @@ export class CaseService {
       .filter(r => !post || r.stage === this.marks.released)
       .map(r => this.shape(r))
       .map(s => ({
-        id: s.id as string,
-        sampleMonth: s.sample_month as string,
-        office: s.office as string,
+        id: s.id,
+        sampleMonth: s.sample_month,
+        office: s.office,
         ...this.reviewFacts(s),
       }));
   }
@@ -2356,12 +2356,12 @@ export class CaseService {
     const cases = rows.map(r => {
       const d = JSON.parse(r.data) as CaseData;
       return {
-        id: r.id as string,
-        reviewNo: r.review_no as string,
-        caseNumber: r.case_number as string,
-        sampleMonth: r.sample_month as string,
-        office: r.office as string,
-        ...(scope === 'team' ? {workerRef: r.ew_ref as string} : {}),
+        id: r.id,
+        reviewNo: r.review_no,
+        caseNumber: r.case_number,
+        sampleMonth: r.sample_month,
+        office: r.office,
+        ...(scope === 'team' ? {workerRef: r.ew_ref} : {}),
         findings: (d.findings ?? []).map(f => ({
           elem: f.elem,
           nature: f.nature,

@@ -13,7 +13,12 @@ import {useState} from 'react';
 import {api, S, fmtD} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 
-type Notice = {id: string; kind: string; message: string; createdAt: string};
+interface Notice {
+  id: string;
+  kind: string;
+  message: string;
+  createdAt: string;
+}
 
 export function AccountNotices() {
   const [list, setList] = useState<Notice[]>(S.me?.notices ?? []);

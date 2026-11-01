@@ -18,7 +18,7 @@ const ACTIONS: Record<string, string> = {
   'auth.password.rehash': 'Password storage updated',
   'auth.mfa': 'Confirmed second sign-in step',
   'auth.mfa.enroll': 'Set up an authenticator app',
-  'auth.mfa.recovery': 'Used a recovery code',
+  'auth.mfa.reset': "Reset another person's sign-in",
   'auth.mfa.stepup': 'Confirmed identity again',
   'auth.mfa.login': 'Confirmed second sign-in step',
   'auth.recheck': 'Hourly sign-in check',

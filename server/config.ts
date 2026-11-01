@@ -200,10 +200,15 @@ export const AgencyConfigSchema = z.object({
     mfa: z.object({
       requiredForAll: z.boolean(),
       methods: z.array(z.string()),
-      recoveryCodes: z.number(),
       stepUpMinutes: z.number(),
-      /** Roles whose second factor must be phishing resistant: a passkey or security key (WebAuthn), never an app code or a recovery code. The break-glass administrator always is. NIST SP 800-63B-4 sec. 3.2.5; OMB M-22-09. */
-      phishingResistantRoles: z.array(z.string()).default([]),
+      /**
+       * Roles that may use an authenticator app (TOTP) code as their second factor. Empty by default, so every staff role uses a passkey or security key (WebAuthn; a synced passkey is fine at AAL2),
+       * or an agency sign-in whose ID token carries acr "phr" or "phrh". NIST SP 800-63B-4 sec. 2.2.2 says federal staff SHALL use phishing-resistant authentication; OMB M-22-09.
+       * A person needs a key unless every role they hold is listed. The break-glass administrator never may use an app code.
+       */
+      appCodeRoles: z.array(z.string()).default([]),
+      /** Why the agency lets the roles in appCodeRoles use app codes. Required when appCodeRoles lists a role; kept in the audit entry of each app-code sign-in. */
+      appCodeReason: z.string().trim().default(''),
     }),
     oidc: z.object({providers: z.array(z.custom<OidcProvider>())}),
     saml: z.object({providers: z.array(z.custom<SamlProvider>())}),
@@ -346,8 +351,41 @@ export const AgencyConfigSchema = z.object({
         .min(1024)
         .max(25_000_000)
         .default(10_000_000),
+      /** The most pixels (width times height) a picture may have before it is opened. It is passed to sharp's `limitInputPixels`, which reads only the header,
+       *  so a small file that claims a huge size (a decompression bomb) is refused before it fills memory. An upload over it is refused with words that ask for a
+       *  lower-resolution scan. No FNS rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
+       *  the same page at 300 dots per inch is 2,550 by 3,300, or 8,415,000.
+       *  The floor is 600 by 600 pixels, the smallest picture the checks call readable; the ceiling is sharp's own default (16,383 by 16,383). */
+      maxImagePixels: z
+        .number()
+        .int()
+        .min(360_000)
+        .max(268_402_689)
+        .default(100_000_000),
+      /** The jurisdiction's ClamAV server. Every upload is sent there before it is saved; a file with a virus is refused, and so is every upload while the
+       *  scanner cannot answer, so nothing unscanned is stored (OWASP File Upload Cheat Sheet, read 2026-11-01). `url` is tls://host:port (a TLS proxy in front of clamd) or
+       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNS rule sets it.
+       *  `timeoutMs` is how long one scan may take; 30 seconds covers the largest upload `maxUploadBytes` allows. */
+      virusScan: z
+        .object({
+          url: z
+            .string()
+            .url()
+            .refine(
+              // Matches "tls://clamav.agency.gov:3310" and "tcp://10.0.0.5:3310"; rejects "tls://clamav.agency.gov" (no port), "tls://h:0" and "tls://user@h:3310".
+              u => {
+                const port = /^(?:tls|tcp):\/\/[^/:@]+:([1-9]\d{0,4})\/?$/.exec(
+                  u,
+                )?.[1];
+                return port !== undefined && Number(port) <= 65_535;
+              },
+              'documents.virusScan.url must be tls://host:port or tcp://host:port, with a port from 1 to 65535',
+            ),
+          timeoutMs: z.number().int().min(1000).max(120_000).default(30_000),
+        })
+        .optional(),
     })
-    .optional(),
+    .prefault({}),
   /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
   sampling: z
     .object({requireSampleList: z.boolean().default(false)})
@@ -512,6 +550,13 @@ export function validateInvariants(c: AgencyConfig): string[] {
         'accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays',
       );
   }
+  for (const r of c.auth.mfa.appCodeRoles)
+    if (!Object.hasOwn(c.roles, r))
+      errs.push(`auth.mfa.appCodeRoles names a role that does not exist: ${r}`);
+  if (c.auth.mfa.appCodeRoles.length && !c.auth.mfa.appCodeReason)
+    errs.push(
+      'auth.mfa.appCodeRoles lets roles use authenticator app codes; give the reason in auth.mfa.appCodeReason',
+    );
   if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
@@ -552,6 +597,19 @@ export function validateInvariants(c: AgencyConfig): string[] {
         `policyChat.provider "${c.policyChat.provider}" calls ${new URL(u).host}: add it to outboundHosts, or pick a provider on the list`,
       );
   }
+  const scan = c.documents.virusScan;
+  if (scan && !hostAllowed(scan.url, c.outboundHosts))
+    errs.push(
+      `documents.virusScan: add the host of ${scan.url} to outboundHosts, or uploads cannot be scanned`,
+    );
+  if (c.environment === 'production' && !scan)
+    errs.push(
+      'documents.virusScan: a production deployment must name its ClamAV server, so every upload is scanned before it is saved',
+    );
+  if (c.environment === 'production' && scan && !scan.url.startsWith('tls://'))
+    errs.push(
+      'documents.virusScan: a production deployment must reach its ClamAV server over TLS (tls://host:port)',
+    );
   if (c.environment === 'production')
     for (const p of c.auth.oidc.providers as {
       id?: string;
@@ -673,7 +731,7 @@ const isObj = (v: unknown): v is Json =>
 export function mergeConfig(base: Json, over: Json): Json {
   const out: Json = {...base};
   for (const [k, v] of Object.entries(over))
-    out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k] as Json, v) : v;
+    out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k], v) : v;
   return out;
 }
 const withoutNotes = (o: Json): Json =>
@@ -716,6 +774,7 @@ export function loadStateConfig(
   } catch (e) {
     throw new Error(
       `Cannot load the configuration for "${state}" from ${dir}: ${e instanceof Error ? e.message : String(e)}`,
+      {cause: e},
     );
   }
   const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));

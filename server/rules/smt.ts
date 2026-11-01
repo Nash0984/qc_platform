@@ -99,12 +99,12 @@ export function proveResult(
   const c = compile(rules, facts, scope, targets);
   if (c.missing.length)
     throw new SmtUnsupported(
-      targets[0]!,
+      targets[0],
       `input "${c.missing[0]}" has no value`,
     );
   const goals = targets.map(t => {
-    const d = c.targets[t]!;
-    const v = claimed[t]!;
+    const d = c.targets[t];
+    const v = claimed[t];
     return `(= ${d.name} ${typeof v === 'boolean' ? String(v) : lit(v).t})`;
   });
   const smt = [
@@ -182,9 +182,9 @@ export function compile(
   };
   const chain = (t: Record<string, number>, key: string): string => {
     const ks = Object.keys(t).sort((a, b) => Number(a) - Number(b));
-    let out = lit(t[ks[ks.length - 1]!]!).t;
+    let out = lit(t[ks[ks.length - 1]]).t;
     for (let i = ks.length - 2; i >= 0; i--)
-      out = `(ite (= ${key} ${lit(Number(ks[i])).t}) ${lit(t[ks[i]!]!).t} ${out})`;
+      out = `(ite (= ${key} ${lit(Number(ks[i])).t}) ${lit(t[ks[i]]).t} ${out})`;
     return out;
   };
   const need = (x: Term, s: Sort, owner: string, what: string): string => {
@@ -211,7 +211,7 @@ export function compile(
         const t = tableOf(e.field.ref, o);
         if (!(e.key in t))
           throw new SmtUnsupported(o, `table has no entry "${e.key}"`);
-        return lit(t[e.key]!);
+        return lit(t[e.key]);
       }
       throw new SmtUnsupported(o, 'a field of something other than a table');
     }
@@ -223,13 +223,13 @@ export function compile(
           s: 'Int',
           t:
             a.length === 1
-              ? a[0]!
+              ? a[0]
               : `(${e.op === 'add' ? '+' : '*'} ${a.join(' ')})`,
         };
       }
       case 'sub': {
         const a = e.args.map(x => int(comp(x, o), o, 'sub'));
-        return {s: 'Int', t: a.length === 1 ? a[0]! : `(- ${a.join(' ')})`};
+        return {s: 'Int', t: a.length === 1 ? a[0] : `(- ${a.join(' ')})`};
       }
       case 'min':
       case 'max': {
@@ -247,7 +247,7 @@ export function compile(
         const a = e.args.map(x => need(comp(x, o), 'Bool', o, e.op));
         return {
           s: 'Bool',
-          t: a.length === 1 ? a[0]! : `(${e.op} ${a.join(' ')})`,
+          t: a.length === 1 ? a[0] : `(${e.op} ${a.join(' ')})`,
         };
       }
       case 'not':

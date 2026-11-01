@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves S-1 for SAML 2.0: a signed assertion from a test identity provider signs a new person in, creates the account on first sign-in and maps the provider group to a role, while forged, replayed, unrequested and unmapped-group responses are refused.
+ * @file Proves S-1 for SAML 2.0: a signed assertion from a test identity provider signs a new person in, creates the account on first sign-in and maps the provider group to a role, while forged, replayed, unrequested and unmapped-group responses are refused. A SAML sign-in never stands in for the local passkey, even with trustIdpMfa.
  * @module saml.verify.test
  * @see S-1
  * @remarks
@@ -97,7 +97,7 @@ function response(o: {
   return Buffer.from(xml).toString('base64');
 }
 
-async function world() {
+async function world(trustIdpMfa = false) {
   const w = await bootWorld(c => {
     c.auth.saml.providers.push({
       id: 'okta',
@@ -109,6 +109,7 @@ async function world() {
       idpEntityId: IDP,
       groupAttribute: 'groups',
       jitProvision: true,
+      trustIdpMfa,
     });
     c.auth.idpRoleMapping.map = {'qc-sups': ['qc_supervisor']};
   });
@@ -175,6 +176,23 @@ test('S-1.1: a signed SAML answer creates the account on first sign-in and gives
     "SELECT email FROM users WHERE email='sam.sup@state.example'",
   );
   assert.equal(made.length, 1, 'the account was made on first sign-in');
+});
+
+test('a SAML sign-in never stands in for the second factor, even with trustIdpMfa: the person still registers a local passkey', async () => {
+  const w = await world(true);
+  const reqId = await w.start();
+  const done = await w.acs(
+    response({
+      inResponseTo: reqId,
+      email: 'trusted.sup@state.example',
+      groups: ['qc-sups'],
+      assertionId: '_t1',
+    }),
+  );
+  assert.equal(done.statusCode, 302, done.body);
+  const me = await w.who();
+  assert.equal(me.stage, 'enroll');
+  assert.equal(me.keyOnly, true);
 });
 
 test('S-1.2: a SAML answer signed by another key, not asked for by this platform, or replayed is refused and signs nobody in', async () => {

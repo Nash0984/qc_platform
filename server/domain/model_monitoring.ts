@@ -49,8 +49,8 @@ export function classifyMonth(
       precision,
       note: `Only ${reviewed} flagged cases reviewed. Too few to judge.`,
     };
-  const est = precision.estimate as number,
-    high = precision.high as number;
+  const est = precision.estimate!,
+    high = precision.high!;
   if (stated > high)
     return {
       level: 'alert',

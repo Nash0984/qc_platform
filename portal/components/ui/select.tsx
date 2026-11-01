@@ -56,7 +56,7 @@ function Select({
   );
   const placeholder = flat(trigger?.props.children).find(
     e => e.type === SelectValue,
-  )?.props.placeholder as string | undefined;
+  )?.props.placeholder;
   const {
     className,
     children: _c,

@@ -49,13 +49,13 @@ const fy0 = () => {
 const pct = (v: number | null | undefined) =>
   v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(2)}%`;
 
-type Row = {
+interface Row {
   name: string;
   fiscalYear: string;
   per: string;
   benefits: string;
   admin: string;
-};
+}
 const blank = (name: string, fy: string): Row => ({
   name,
   fiscalYear: fy,
@@ -75,7 +75,7 @@ const Cell = ({
   suf?: string;
 } & React.ComponentProps<'input'>) =>
   pre || suf ? (
-    <div className="usa-input-group margin-top-0 min-w-[8rem]">
+    <div className="usa-input-group margin-top-0 min-w-32">
       {pre && (
         <div className="usa-input-prefix" aria-hidden="true">
           {pre}
@@ -90,7 +90,7 @@ const Cell = ({
     </div>
   ) : (
     <input
-      className="usa-input margin-top-0 min-w-[6rem]"
+      className="usa-input margin-top-0 min-w-24"
       aria-label={label}
       {...p}
     />
@@ -98,7 +98,7 @@ const Cell = ({
 
 /** Lets budget staff try a different error rate or caseload and see the State's benefit and administrative share, then download the result as a spreadsheet file. */
 type TierResult = {inForce: boolean; sharePct?: number; tier?: string} | null;
-type Scenarios = {
+interface Scenarios {
   csv: string;
   rows: {
     name: string;
@@ -111,8 +111,8 @@ type Scenarios = {
     stateTotal: number;
     changeFromFirst: number;
   }[];
-};
-type PaymentRateData = {
+}
+interface PaymentRateData {
   fiscalYear: number;
   computed: {
     rate: number | null;
@@ -126,7 +126,7 @@ type PaymentRateData = {
     national?: {pct: number} | null;
   };
   costShare: {computed: TierResult; published: TierResult};
-};
+}
 
 function WhatIf({fy}: {fy: string}) {
   const [rows, setRows] = useState<Row[]>([

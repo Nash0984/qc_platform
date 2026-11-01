@@ -850,7 +850,7 @@ export class TrainingService {
     const out = Object.entries(cnt)
       .map(([elem, c]) => ({
         element: Number(elem),
-        name: (ELNAME as Record<string, string>)[elem] ?? `Element ${elem}`,
+        name: ELNAME[elem] ?? `Element ${elem}`,
         current: c.cur,
         previous: c.prev,
         trend: c.cur > c.prev ? 'up' : c.cur < c.prev ? 'down' : 'steady',
