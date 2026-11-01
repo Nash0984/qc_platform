@@ -177,9 +177,8 @@ function lnGamma(x: number): number {
   if (x < 0.5)
     return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
   const y = x - 1;
-  let a = c[0];
+  const a = c.slice(1).reduce((sum, ci, j) => sum + ci / (y + j + 1), c[0]);
   const t = y + 7.5;
-  for (let i = 1; i < 9; i++) a += c[i] / (y + i);
   return (
     0.5 * Math.log(2 * Math.PI) + (y + 0.5) * Math.log(t) - t + Math.log(a)
   );
@@ -217,23 +216,63 @@ export function benjaminiHochberg(
   order.forEach((o, r) => {
     if (o.v <= ((r + 1) / m) * q) cut = r;
   });
-  const admitted = p.map(() => false);
-  for (let r = 0; r <= cut; r++) admitted[order[r].i] = true;
-  return {admitted, cutoffP: cut >= 0 ? order[cut].v : null};
+  const passed = order.slice(0, cut + 1);
+  const passedIdx = new Set(passed.map(o => o.i));
+  return {
+    admitted: p.map((_, i) => passedIdx.has(i)),
+    cutoffP: passed.at(-1)?.v ?? null,
+  };
+}
+
+/** One rule tried by `learnRules`, with its earlier-case (`hit`, `tp`) and later-case (`vh`, `vp`) results and its binomial p value. */
+interface Candidate {
+  stratum: Stratum;
+  conds: Condition[];
+  hit: LabelledCase[];
+  tp: ReturnType<typeof wilson>;
+  vh: LabelledCase[];
+  vp: ReturnType<typeof wilson>;
+  valBase: number | null;
+  p: number;
+}
+
+/** Why a tried rule was kept or dropped, in words for the model card. */
+function reasonFor(
+  t: Candidate,
+  admitted: boolean,
+  confirmed: boolean,
+): string {
+  if (!admitted)
+    return t.hit.length < TRAIN_LIMITS.minSupport
+      ? `only ${t.hit.length} earlier cases matched (need ${TRAIN_LIMITS.minSupport})`
+      : `not admitted: its p value ${t.p.toExponential(1)} is above the false-discovery limit`;
+  if (t.vh.length < TRAIN_LIMITS.minValidation)
+    return `only ${t.vh.length} later cases matched (need ${TRAIN_LIMITS.minValidation})`;
+  return confirmed
+    ? 'passed the false-discovery check and held on later cases'
+    : 'did not hold on later cases';
+}
+
+/** Admitted: passed the false-discovery pass with enough earlier cases. Kept: admitted and its later-case lower bound reaches the later base rate. */
+function judge(
+  t: Candidate,
+  passedFdr: boolean,
+): {admitted: boolean; kept: boolean; reason: string} {
+  const admitted = passedFdr && t.hit.length >= TRAIN_LIMITS.minSupport;
+  const confirmed =
+    t.vh.length >= TRAIN_LIMITS.minValidation &&
+    t.vp.estimate !== null &&
+    t.valBase !== null &&
+    (t.vp.low ?? 0) >= t.valBase;
+  return {
+    admitted,
+    kept: admitted && confirmed,
+    reason: reasonFor(t, admitted, confirmed),
+  };
 }
 
 export function learnRules(o: TrainOptions): TrainResult {
   const warnings: string[] = [];
-  interface Candidate {
-    stratum: Stratum;
-    conds: Condition[];
-    hit: LabelledCase[];
-    tp: ReturnType<typeof wilson>;
-    vh: LabelledCase[];
-    vp: ReturnType<typeof wilson>;
-    valBase: number | null;
-    p: number;
-  }
   const tried: Candidate[] = [];
   for (const stratum of STRATA) {
     let left = o.train.filter(c => stratumOf(c) === stratum);
@@ -274,28 +313,14 @@ export function learnRules(o: TrainOptions): TrainResult {
     tried.map(t => t.p),
     TRAIN_LIMITS.fdrQ,
   );
-  const status = tried.map((t, i) => {
-    const admitted = fdr.admitted[i] && t.hit.length >= TRAIN_LIMITS.minSupport;
-    const confirmed =
-      t.vh.length >= TRAIN_LIMITS.minValidation &&
-      t.vp.estimate !== null &&
-      t.valBase !== null &&
-      (t.vp.low ?? 0) >= t.valBase;
-    const reason = !admitted
-      ? t.hit.length < TRAIN_LIMITS.minSupport
-        ? `only ${t.hit.length} earlier cases matched (need ${TRAIN_LIMITS.minSupport})`
-        : `not admitted: its p value ${t.p.toExponential(1)} is above the false-discovery limit`
-      : t.vh.length < TRAIN_LIMITS.minValidation
-        ? `only ${t.vh.length} later cases matched (need ${TRAIN_LIMITS.minValidation})`
-        : confirmed
-          ? 'passed the false-discovery check and held on later cases'
-          : 'did not hold on later cases';
-    return {admitted, kept: admitted && confirmed, reason};
-  });
+  const judged = tried.map((t, i) => ({
+    t,
+    i,
+    ...judge(t, fdr.admitted.at(i) ?? false),
+  }));
   // Rank the kept rules by the lower bound of their earlier-case precision, best first.
-  const keptOrder = tried
-    .map((t, i) => ({t, i}))
-    .filter(x => status[x.i].kept)
+  const keptOrder = judged
+    .filter(x => x.kept)
     .sort((a, b) => (b.t.tp.low ?? 0) - (a.t.tp.low ?? 0) || a.i - b.i);
   const rankOf = new Map(keptOrder.map((x, r) => [x.i, r + 1]));
   const rules: SecondLookRule[] = keptOrder.map(({t}, r) => ({
@@ -311,16 +336,16 @@ export function learnRules(o: TrainOptions): TrainResult {
       t.hit.reduce((s, c) => s + c.errorDollars, 0) / t.hit.length,
     nFlaggedState: t.hit.length,
   }));
-  const evidence: LearnedRuleEvidence[] = tried.map((t, i) => ({
+  const evidence: LearnedRuleEvidence[] = judged.map(({t, i, ...j}) => ({
     rank: rankOf.get(i) ?? 0,
     stratum: t.stratum,
     text: text(t.conds),
     train: {n: t.hit.length, precision: t.tp.estimate ?? 0, low: t.tp.low ?? 0},
     validation: {n: t.vh.length, precision: t.vp.estimate, low: t.vp.low},
     pValue: t.p,
-    admitted: status[i].admitted,
-    kept: status[i].kept,
-    reason: status[i].reason,
+    admitted: j.admitted,
+    kept: j.kept,
+    reason: j.reason,
   }));
   const months1 = months(o.train);
   const months2 = months(o.validation);
