@@ -220,7 +220,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 - **People:** Graham O'Neill (owner); Eric Giannella (Georgetown Better Government Lab, partner source).
 - **Terms:** IEE = integrated eligibility system; "Extra check list" = error prediction worklist; FNA = Food and Nutrition Administration; PER = payment error rate; gts = Google's TypeScript style tool.
-- **Names in use:** eslint.config.js; eslint-suppressions.json; osv-scanner.toml; .circleci/config.yml (removed in #84); skip-tests-for-notes-only; analysis/qc_platform/{ASSESSMENT.md, ARCHITECTURE.mmd, MODERNIZATION_BRIEF.md, SECURITY_FINDINGS.md, security_remediation.patch, SECRETS.local.md (gitignored)}; CLAUDE-SECURITY-<timestamp>/ (Claude Security reports, gitignored); SEC-101 to SEC-125 (harden ids); F1 to F23 (Claude Security ids); .handoff/backlog.md; portal/lib/hooks.tsx useApi.
+- **Names in use:** eslint.config.js; eslint-suppressions.json; osv-scanner.toml; .circleci/config.yml (removed in #84); skip-tests-for-notes-only; analysis/qc_platform/{ASSESSMENT.md, ARCHITECTURE.mmd, MODERNIZATION_BRIEF.md, SECURITY_FINDINGS.md, security_remediation.patch, SECRETS.local.md (gitignored)}; `CLAUDE-SECURITY-<timestamp>/` (Claude Security reports, gitignored); SEC-101 to SEC-125 (harden ids); F1 to F23 (Claude Security ids); .handoff/backlog.md; portal/lib/hooks.tsx useApi.
 
 ## 10. Work state
 
