@@ -7,7 +7,7 @@
  * @see X-11.1, X-13.1, X-13.2, X-13.5
  * @remarks
  * Data handled: household spoken and written language and interpreter needs, stored by case id as plain text; protection is case checks, the audit log and the database, not encryption here. Legal wording is State-entered text; nothing is shipped. An interpreter request sends only the language, type of help, place and date to the State's booking service (none by default), and the booking reference and result are kept with the request and on the case's contact log.
- * Access: `language:manage` to change languages, wording, the reading limit, the word list and the interpreter lists; `letter:send`, `call:handle` or `language:manage` to record language choices and request interpreters; `letter:send`, `letter:edit`, `letter:approve`, `call:handle` or `language:manage` to view.
+ * Access: `language:manage` to change languages, wording, the reading limit, the word list and the interpreter lists; `letter:send`, `call:handle` or `language:manage` to record language choices and request interpreters; `letter:send`, `letter:edit`, `letter:approve`, `call:handle` or `language:manage` to view. A household's choices and interpreter requests also need the case itself (Policy.canReadCase): read only to view, and without a grade read to record or change; requests on cases the person cannot see are left out of the list, and each refusal is logged against the case.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -15,7 +15,7 @@ import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
+import {type CaseRef, Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {gradeLevel} from './reading_level.js';
 import {LANGUAGE_LIBRARY} from './language_library.js';
@@ -124,6 +124,18 @@ const RequestInput = z
   })
   .strict();
 
+/** The case columns Policy.canReadCase needs. */
+const CASE_REF =
+  'SELECT c.id, c.reviewer_id, c.office, c.stage, c.cleared_by, c.transmitted_at, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id';
+const NO_CASE =
+  'We could not find that case. Check the case link and try again.';
+const NO_REQUEST =
+  'We could not find that interpreter request. Refresh the list and try again.';
+const CASE_DENIED =
+  'You cannot see this case. Ask your supervisor to assign it to you if you need to work on it.';
+/** Passed by callers that only read, so a grade read (DQ-1) counts for them. */
+const REVIEW = {review: true} as const;
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export class LanguageAccessService {
@@ -180,6 +192,61 @@ export class LanguageAccessService {
         this.policy.has(p, 'letter:approve') ||
         this.policy.has(p, 'call:handle'))
     );
+  }
+
+  /** Loads the case and checks the person may see it (Policy.canReadCase): read only with `REVIEW`, or to act on it without. A refusal is logged against the case. */
+  private async mustSeeCase(
+    p: Principal,
+    caseId: string,
+    action: string,
+    opts: {review?: boolean} = {},
+  ): Promise<void> {
+    const c = await one<CaseRef>(
+      this.db,
+      `${CASE_REF} WHERE c.id=$1 AND c.agency_id=$2`,
+      [caseId, this.cfg.agencyId],
+    );
+    if (!c) throw new DomainError('not_found', NO_CASE, 404);
+    const d = this.policy.canReadCase(p, c, opts);
+    if (d.allow) return;
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action,
+      resourceType: 'case',
+      resourceId: caseId,
+      outcome: 'deny',
+      detail: {reason: d.reason, rule: d.rule},
+    });
+    throw new DomainError('forbidden', CASE_DENIED, 403);
+  }
+  /** An interpreter request tied to a case may be changed only by someone who may act on that case. */
+  private async mustSeeRequestCase(p: Principal, id: string, action: string) {
+    const r = await one<{case_id: string | null}>(
+      this.db,
+      'SELECT case_id FROM interpreter_requests WHERE id=$1 AND agency_id=$2',
+      [id, this.cfg.agencyId],
+    );
+    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
+    if (r.case_id) await this.mustSeeCase(p, r.case_id, action);
+  }
+  /** Keeps the requests the person may see: those with no case, and those on a case they may read. */
+  private async visibleRequests<T extends {caseId: string | null}>(
+    p: Principal,
+    rows: T[],
+  ): Promise<T[]> {
+    const ids = [...new Set(rows.map(r => r.caseId).filter(x => x !== null))];
+    const refs = await q<CaseRef>(
+      this.db,
+      `${CASE_REF} WHERE c.agency_id=$1 AND c.id = ANY($2)`,
+      [this.cfg.agencyId, ids],
+    );
+    const seen = new Set(
+      refs
+        .filter(c => this.policy.canReadCase(p, c, REVIEW).allow)
+        .map(c => c.id),
+    );
+    return rows.filter(r => r.caseId === null || seen.has(r.caseId));
   }
 
   /** The names a State can pick languages from. Names only; the State enters its own legal wording. */
@@ -481,6 +548,7 @@ export class LanguageAccessService {
         'language.pref.get',
         'no permission to view language choices',
       );
+    await this.mustSeeCase(p, caseId, 'language.pref.get', REVIEW);
     const r = await one<{
       spokenLanguage: string | null;
       writtenLanguage: string | null;
@@ -511,14 +579,7 @@ export class LanguageAccessService {
         'no permission to record language choices',
       );
     const b = PrefInput.parse(input);
-    if (
-      !(await one<{x: number}>(
-        this.db,
-        'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2',
-        [caseId, this.cfg.agencyId],
-      ))
-    )
-      throw new DomainError('not_found', 'Case not found', 404);
+    await this.mustSeeCase(p, caseId, 'language.pref.set');
     await this.db.query(
       `INSERT INTO language_preferences (agency_id,case_id,spoken_language,written_language,needs_interpreter,source,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT (agency_id,case_id) DO UPDATE SET spoken_language=$3, written_language=$4, needs_interpreter=$5, source=$6, updated_by=$7, updated_at=now()`,
@@ -679,15 +740,8 @@ export class LanguageAccessService {
         'no permission to request an interpreter',
       );
     const b = RequestInput.parse(input);
-    if (
-      b.caseId &&
-      !(await one<{x: number}>(
-        this.db,
-        'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2',
-        [b.caseId, this.cfg.agencyId],
-      ))
-    )
-      throw new DomainError('not_found', 'Case not found', 404);
+    if (b.caseId)
+      await this.mustSeeCase(p, b.caseId, 'language.interpreter.create');
     await this.mustBeOn('service_type', b.serviceType, 'types of help');
     await this.mustBeOn('context', b.context, 'places an interpreter is used');
     const id = randomUUID();
@@ -731,7 +785,7 @@ export class LanguageAccessService {
       "SELECT id, case_id, language, service_type, context, to_char(needed_on,'YYYY-MM-DD') AS needed_on, status FROM interpreter_requests WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', 'Request not found', 404);
+    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
     const iv = this.cfg.interpreters;
     const o = await bookInterpreter(
       {
@@ -800,6 +854,7 @@ export class LanguageAccessService {
         'language.interpreter.book',
         'no permission to book an interpreter',
       );
+    await this.mustSeeRequestCase(p, id, 'language.interpreter.book');
     const r = await one<{
       status: string;
       booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
@@ -808,7 +863,7 @@ export class LanguageAccessService {
       'SELECT status, booking FROM interpreter_requests WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError('not_found', 'Request not found', 404);
+    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
     if (r.booking === 'booked')
       throw new DomainError(
         'wrong_state',
@@ -838,7 +893,7 @@ export class LanguageAccessService {
         'no permission to view interpreter requests',
       );
     const s = status ? z.string().max(31).parse(status) : null;
-    return q<{
+    const rows = await q<{
       id: string;
       caseId: string | null;
       language: string;
@@ -858,6 +913,7 @@ export class LanguageAccessService {
       'SELECT id, case_id AS "caseId", language, service_type AS "serviceType", context, needed_on AS "neededOn", status, note, booking, booking_reference AS "bookingReference", booked_for AS "bookedFor", booking_note AS "bookingNote", requested_by AS "requestedBy", created_at AS "createdAt" FROM interpreter_requests WHERE agency_id=$1 AND ($2::text IS NULL OR status=$2) ORDER BY needed_on NULLS LAST, created_at DESC LIMIT 200',
       [this.cfg.agencyId, s],
     );
+    return this.visibleRequests(p, rows);
   }
   async setRequestStatus(
     p: Principal,
@@ -875,13 +931,14 @@ export class LanguageAccessService {
         'no permission to update interpreter requests',
       );
     const s = z.string().min(2).max(31).parse(status);
+    await this.mustSeeRequestCase(p, id, 'language.interpreter.status');
     await this.mustBeOn('status', s, 'request steps');
     const r = await one<{id: string}>(
       this.db,
       'UPDATE interpreter_requests SET status=$3, updated_at=now() WHERE id=$1 AND agency_id=$2 RETURNING id',
       [id, this.cfg.agencyId, s],
     );
-    if (!r) throw new DomainError('not_found', 'Request not found', 404);
+    if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
     await this.log(p, 'language.interpreter.status', id, {status: s});
   }
 
