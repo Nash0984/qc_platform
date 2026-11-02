@@ -2,11 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file The single check gate for the project: typechecks the server, typechecks and builds the web app into public/, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once; a third argument, a file path, also writes an lcov coverage report of the server and script code there. When TEST_RESULTS_FILE is set, the tests also write a JUnit report there for CI.
+# @file The single check gate for the project: checks locked packages for known vulnerabilities and licenses (osv-scanner), typechecks the server, typechecks and builds the web app into public/, runs every test with coverage and fails when the lines a branch adds or changes are under 90 percent covered (diff-cover against origin/main), stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code. With no argument it runs everything; "checks" runs every step but the tests; "tests 2/3" runs one part of the test files (Node's --test-shard), so CI can run the parts on separate machines at once; a third argument, a file path, also writes an lcov coverage report of the server and script code there. When TEST_RESULTS_FILE is set, the tests also write a JUnit report there for CI.
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
-# Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
+# Access: run by a developer or a Claude Code session in the foreground before a merge (there is no CI service); needs local node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 part="${1:-all}"
@@ -50,6 +50,27 @@ step() { # name, seconds, command...
     exit 1
   fi
 }
+# osv-scanner: the version and the SHA-256 Google publishes with it (osv-scanner_SHA256SUMS, read 2026-10-31). To update, change both together from that release's osv-scanner_SHA256SUMS.
+OSV_SCANNER_VERSION=2.7.0
+OSV_SCANNER_SHA256=160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b
+# Permissive licenses, as SPDX ids. Copyleft licenses stay off the list; osv-scanner.toml names each package allowed as an exception.
+ALLOWED_LICENSES=MIT,MIT-0,ISC,0BSD,BSD-2-Clause,BSD-3-Clause,Apache-2.0,BlueOak-1.0.0,Zlib,CC0-1.0,CC-BY-3.0,OFL-1.1,PSF-2.0
+osv_check() {
+  local dir="${XDG_CACHE_HOME:-$HOME/.cache}/qc-platform"
+  local bin="$dir/osv-scanner-$OSV_SCANNER_VERSION"
+  if [ ! -x "$bin" ]; then
+    mkdir -p "$dir" || return 1
+    curl --fail --silent --show-error --location --output "$bin.download" \
+      "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" || return 1
+    echo "${OSV_SCANNER_SHA256}  $bin.download" | sha256sum --check --strict || return 1
+    chmod +x "$bin.download" && mv "$bin.download" "$bin"
+  fi
+  "$bin" scan source --config=osv-scanner.toml --licenses="$ALLOWED_LICENSES" \
+    --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml
+}
+# step runs its command through timeout, which cannot call a shell function, so the function and its settings are exported for bash -c.
+export OSV_SCANNER_VERSION OSV_SCANNER_SHA256 ALLOWED_LICENSES
+export -f osv_check
 if [ "$part" != tests ]; then
   step "headers" 60 npx tsx scripts/check_headers.ts
   step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
@@ -69,6 +90,7 @@ if [ "$part" != tests ]; then
   }
   step "reuse-lint" 300 reuse lint
   step "scan-secrets" 60 npm run --silent scan:secrets
+  step "dependency-check" 300 bash -c osv_check
   step "typecheck-server" 120 npm run --silent typecheck
   # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
   step "build-web" 300 npm run --silent build
@@ -79,8 +101,11 @@ if [ "$part" = checks ]; then
 fi
 # Limit for the test step, about 25 percent above the measured time: a full run takes 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s) and 992 s on the embedded database (1240 s).
 # One part of 3 on a Postgres server took at most 369 s on GitHub Actions (part 2, 2 CPUs, 2026-10-25) and 367 s on CircleCI (2026-10-27), so a part gets 460 s. With the coverage report it took 445 s on CircleCI (part 2, 2026-10-27), so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
+# A full run now writes coverage (about 25 percent slower: 445 s against 367 s for one part with and without it), so its limits are 1550 s on the embedded database and 900 s on a Postgres server.
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
+[ "$part" = all ] && tests_secs=1550
+[ "$part" = all ] && [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=900
 [ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && tests_secs=460
 [ -n "${TEST_DATABASE_URL:-}" ] && [ -n "$shard" ] && [ -n "$coverage_file" ] && tests_secs=560
 # The counts below are read from TAP output. Node 23 and later print the spec format by default, also when stdout is not a terminal, so ask for TAP on stdout.
@@ -89,6 +114,8 @@ node_options=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--test-reporter(-dest
 [ -n "$shard" ] && node_options="$node_options --test-shard=$shard"
 reporters="--test-reporter=tap --test-reporter-destination=stdout"
 # Coverage comes from c8 (the test:coverage script), which reads V8's coverage and the source maps tsx writes, so lines are TypeScript lines. Node's own --experimental-test-coverage marks lines of a function that never ran as covered without --enable-source-maps, and with it writes "undefined" line numbers that diff-cover cannot read (Node 24.22.2 and 26.13.0, measured 2026-10-30). c8 writes coverage/lcov.info with repository-relative paths; the file is moved to the path given.
+# A full run (no part given) always writes coverage/lcov.info, so the changed-line coverage check below can read it.
+[ "$part" = all ] && [ -z "$coverage_file" ] && coverage_file=coverage/lcov.info
 test_script="test"
 [ -n "$coverage_file" ] && test_script=test:coverage && mkdir -p "$(dirname "$coverage_file")"
 # A JUnit report lets CI list each test with its result and time (Node docs, "Test runner", junit reporter). TEST_RESULTS_FILE names the file; unset, none is written.
@@ -105,4 +132,13 @@ grep -q "^# fail 0" "$OUT/tests.log" || {
   exit 1
 }
 if [ -n "$coverage_file" ] && [ "$coverage_file" != coverage/lcov.info ]; then mv coverage/lcov.info "$coverage_file"; fi
+# Changed-line coverage: the lines this branch adds or changes, compared with origin/main, must be at least 90 percent covered (Google Testing Blog, "Code coverage best practices", August 2020). On main the diff is empty and the check passes.
+if [ "$part" = all ]; then
+  command -v diff-cover >/dev/null 2>&1 || {
+    echo "FAIL  coverage-check: diff-cover is not installed (pipx install diff-cover)"
+    exit 1
+  }
+  git fetch --quiet origin main 2>/dev/null || true
+  step "coverage-check" 120 diff-cover coverage/lcov.info --compare-branch=origin/main --fail-under=90
+fi
 echo "verify: all steps passed"
