@@ -6,7 +6,7 @@
  * @module routes/admin
  * @remarks
  * Data handled: Account details (names, emails, roles, reviewer grades) and the audit log, shown with the name of the person behind each entry. No case data.
- * Access: user:admin for accounts and roles, except the break-glass account, whose status and roles change only through the break-glass routes; user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Access: user:admin for accounts and roles. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {Hub} from './hub.js';
 import {z} from 'zod';
@@ -167,7 +167,11 @@ export function registerAdminRoutes(h: Hub): void {
       ))
     )
       throw new DomainError('not_found', 'User not found', 404);
-    await refuseBreakGlass(h, p.id, id, 'user.disable');
+    // Emergency stop: the break-glass account is turned off through its own service, which also ends the open request (NIST 800-53 AC-2(3), AC-14).
+    if (await h.bg.isAccount(id)) {
+      await h.bg.stop(p, b.reason);
+      return {ok: true};
+    }
     await keepWatchers(p.id, id);
     await auth.disableAccount(id, {actorId: p.id, reason: b.reason});
     return {ok: true};
@@ -261,11 +265,11 @@ export function registerAdminRoutes(h: Hub): void {
             'Say why you are resetting this sign-in.',
           400,
         );
-      const done = await auth.resetSignIn(
-        p,
-        ResetParams.parse(req.params).id,
-        r.data.reason,
-      );
+      const id = ResetParams.parse(req.params).id;
+      // The break-glass account's sign-in changes only through BreakGlassService. Someone without the right is refused by resetSignIn as before.
+      if (auth.policy.has(p, 'user:reset_sign_in'))
+        await refuseBreakGlass(h, p.id, id, 'auth.mfa.reset');
+      const done = await auth.resetSignIn(p, id, r.data.reason);
       return {ok: true as const, ...done};
     },
   );

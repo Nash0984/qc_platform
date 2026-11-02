@@ -269,9 +269,10 @@ test('break-glass: not configured means refused; needs two other people to enabl
     assert.ok(acts.includes(a), a);
 });
 
-test('the admin routes cannot switch the break-glass account on or off or change its roles; each refusal is logged (F2, CWE-863)', async () => {
+test('the admin routes cannot turn the break-glass account on, change its roles or reset its sign-in; turning it off ends its use at once; each step is logged (F2, CWE-863; NIST 800-53 AC-2(3), AC-14)', async () => {
   const e = await apiEnv(withBG);
   const admin = await e.signin('admin@demo.example');
+  const sm = await e.signin('securitymgr@demo.example');
   const made = await e.call(admin, 'POST', '/api/break-glass/provision', {
     password: 'Correct-Horse-Battery-Staple-42!',
   });
@@ -284,18 +285,13 @@ test('the admin routes cannot switch the break-glass account on or off or change
         [id],
       )
     ).rows[0].status;
-  const tries: [string, object][] = [
-    ['enable', {reason: 'maintenance'}],
-    ['roles', {roles: ['qc_director']}],
-    ['disable', {reason: 'maintenance'}],
+  const tries = [
+    {who: admin, path: 'enable', body: {reason: 'maintenance'}},
+    {who: admin, path: 'roles', body: {roles: ['qc_director']}},
+    {who: sm, path: 'reset-sign-in', body: {reason: 'lost the emergency key'}},
   ];
-  for (const [path, body] of tries) {
-    const r = await e.call(
-      admin,
-      'POST',
-      `/api/admin/users/${id}/${path}`,
-      body,
-    );
+  for (const {who, path, body} of tries) {
+    const r = await e.call(who, 'POST', `/api/admin/users/${id}/${path}`, body);
     assert.equal(r.status, 403, path);
     assert.equal(
       (r.json as {error?: string}).error,
@@ -303,7 +299,7 @@ test('the admin routes cannot switch the break-glass account on or off or change
       path,
     );
   }
-  assert.equal(await statusOf(), 'disabled', 'still switched off');
+  assert.equal(await statusOf(), 'disabled', 'still turned off');
   const roles = (
     await e.db.query<{role_id: string}>(
       'SELECT role_id FROM user_roles WHERE user_id=$1',
@@ -317,8 +313,41 @@ test('the admin routes cannot switch the break-glass account on or off or change
       [id],
     )
   ).rows.map(r => r.action);
-  assert.deepEqual(denies, ['user.enable', 'user.roles', 'user.disable']);
-  // Another account is still switched on and off by an administrator.
+  assert.deepEqual(denies, ['user.enable', 'user.roles', 'auth.mfa.reset']);
+  // Turned on the only way there is: a request and two other approvers.
+  const rq = await e.call(admin, 'POST', '/api/break-glass/requests', {
+    reason: 'identity provider outage, no one can sign in',
+  });
+  const rqId = (rq.json as {id: string}).id;
+  for (const who of ['director@demo.example', 'securitymgr@demo.example'])
+    await e.call(
+      await e.signin(who),
+      'POST',
+      `/api/break-glass/requests/${rqId}/approve`,
+    );
+  assert.equal(await statusOf(), 'active');
+  // Emergency stop: one administrator turns it off from the account list, with no approvers.
+  const off = await e.call(admin, 'POST', `/api/admin/users/${id}/disable`, {
+    reason: 'outage over',
+  });
+  assert.equal(off.status, 200, JSON.stringify(off.json));
+  assert.equal(await statusOf(), 'disabled', 'turned off at once');
+  const req = await e.db.query<{status: string}>(
+    'SELECT status FROM break_glass_requests WHERE id=$1',
+    [rqId],
+  );
+  assert.equal(req.rows[0].status, 'closed', 'its use has ended');
+  const closed = await e.db.query<{detail: string; outcome: string}>(
+    "SELECT detail, outcome FROM audit_log WHERE action='breakglass.close' AND resource_id=$1",
+    [rqId],
+  );
+  assert.equal(closed.rows.length, 1);
+  assert.equal(closed.rows[0].outcome, 'success');
+  assert.equal(
+    (JSON.parse(closed.rows[0].detail) as {reason?: string}).reason,
+    'outage over',
+  );
+  // Another account is still turned off and on by an administrator.
   const users = (await e.call(admin, 'GET', '/api/admin/users'))
     .json as AdminUser[];
   const rev = users.find(u => u.email === 'reviewer2@demo.example')!;
