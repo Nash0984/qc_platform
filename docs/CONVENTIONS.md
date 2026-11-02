@@ -46,7 +46,7 @@ Follow these rules:
 | `npm run verify` | `scripts/verify.sh` runs the header check, the script list, the markdown link check, Prettier and ESLint, Ruff, ShellCheck and shfmt, knip, Redocly, `reuse lint`, the secrets scan, the type check, the web build and the tests. |
 | `git commit`     | `.githooks/pre-commit` runs the header check, the script list, the markdown link check, `check:api`, Prettier, ESLint, Ruff, ShellCheck, shfmt, `reuse lint` and the secrets scan. Turn it on once with `npm run hooks`.          |
 
-`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`. CI installs the same tools in `.circleci/config.yml`, which is the one place their versions are pinned.
+`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`. A full `npm run verify` also needs `diff-cover` (`pipx install diff-cover`). There is no CI service, so no file pins these tool versions; install the newest stable release of each.
 
 To add top matter to a new file:
 
@@ -130,12 +130,12 @@ A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X
 
 ## Dependencies
 
-The `dependency-check` job in `.circleci/config.yml` runs osv-scanner on `package-lock.json` and `portal/pnpm-lock.yaml`. It fails a pull request that locks a package with a known vulnerability or a license outside the allow-list.
+The `dependency-check` step in `scripts/verify.sh` runs osv-scanner on `package-lock.json` and `portal/pnpm-lock.yaml`. It downloads the pinned osv-scanner once into `~/.cache/qc-platform` and checks its SHA-256. It fails when a locked package has a known vulnerability or a license outside the allow-list.
 
-1. Keep the license allow-list in `ALLOWED_LICENSES` in that job. It holds permissive licenses only, as SPDX ids.
+1. Keep the license allow-list in `ALLOWED_LICENSES` in that script. It holds permissive licenses only, as SPDX ids.
 2. Put each exception in `osv-scanner.toml` with its reason. Give an ignored vulnerability an `ignoreUntil` date. Allow a copyleft license only for named packages, never for all packages.
 3. Use the npm version in `devEngines` in `package.json`. npm 12 runs no package install script unless `allowScripts` in `package.json` approves that package and version. Approve with `npm approve-scripts <package>` only when the package fails without its script. The web app's pnpm already skips install scripts.
-4. Pin each CI image: a machine image to its dated release, a Docker image to its digest. Pin a downloaded tool to its version and SHA-256.
+4. Pin a downloaded tool to its version and SHA-256, and a container image to its digest.
 
 ## Security headers
 
@@ -160,7 +160,7 @@ Know these facts about the templates and timing:
 - The template (`qcp_tpl_` plus the schema fingerprint) stays on the server between runs. The next template build drops templates for older schemas and copies that crashed runs left behind.
 - To remove the template, run `DROP DATABASE` on the `qcp_tpl_` database on the test server. The next run rebuilds it.
 - A full run takes about 567 seconds with `TEST_DATABASE_URL` set and about 992 seconds without it (2 CPUs). `npm run verify` allows 720 seconds with the variable and 1240 without (`scripts/verify.sh`).
-- CI splits the tests into 3 parts on separate machines with Node's `--test-shard`: `npm run verify -- tests 1/3` runs part 1. The slowest part took 369 seconds, so a part gets 460 seconds; with the coverage report it took 445 seconds (CircleCI, 2026-10-27), so a part with coverage gets 560 seconds. `npm run verify -- checks` runs every step but the tests.
-- `npm run test:coverage` runs the same tests with Node's built-in coverage (`--experimental-test-coverage`, test files left out). It needs `--enable-source-maps`: without it Node maps coverage onto the code tsx emits and marks lines of a function that never ran as covered (measured 2026-10-30 on a planted function in `server/api/openapi.ts`: 5 of 5 lines covered without the flag, 1 of 5 with it). `npm run verify -- tests 2/3 coverage/part-2.lcov` runs one part and writes an lcov report there (Node's lcov reporter; `verify.sh` creates the folder). In CI the 3 parts on the pinned Node hand their reports to the `coverage-check` job. It runs diff-cover (version pinned in `install-lint-tools`), which counts a line as covered when any part covers it, and fails when the lines a branch adds or changes, compared with `origin/main`, are under 90 percent covered. The gate is on changed lines because a project-wide number hides untested new code; 90 percent is the lower limit per change in the Google Testing Blog post "Code coverage best practices" (August 2020). The check lives in the repository and needs no outside service or secret. To run it locally, write the 3 parts, then run `diff-cover coverage/part-*.lcov --compare-branch=origin/main --fail-under=90`.
+- There is no CI service (CircleCI was dropped on 2026-11-01 when its usage ran out; GitHub Actions stopped for billing on 2026-10-25). A pull request merges on a full `npm run verify`, run in a Claude Code session or locally, with the result posted on the pull request. `npm run verify -- tests 1/3` still runs one part of the tests with Node's `--test-shard`, and `npm run verify -- checks` runs every step but the tests.
+- `npm run test:coverage` runs the tests under c8 (test files left out), which reads V8's coverage through the source maps tsx writes, so lines are TypeScript lines. A full `npm run verify` always runs it and writes `coverage/lcov.info`, then its `coverage-check` step runs diff-cover and fails when the lines a branch adds or changes, compared with `origin/main`, are under 90 percent covered. The gate is on changed lines because a project-wide number hides untested new code; 90 percent is the lower limit per change in the Google Testing Blog post "Code coverage best practices" (August 2020). It needs `diff-cover` (`pipx install diff-cover`) and no outside service or secret. `npm run verify -- tests 2/3 coverage/part-2.lcov` runs one part and writes its report there.
 - `test/pg.contract.test.ts` also runs against this server, in the database named in the URL.
 - `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.

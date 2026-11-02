@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Exceptions for osv-scanner, which the dependency-check job in .circleci/config.yml runs on package-lock.json and portal/pnpm-lock.yaml.
-# The license allow-list lives in that job. Each exception here names the package, the reason and, for a vulnerability, an end date.
+# Exceptions for osv-scanner, which the dependency-check step in scripts/verify.sh runs on package-lock.json and portal/pnpm-lock.yaml.
+# The license allow-list lives in ALLOWED_LICENSES in that script. Each exception here names the package, the reason and, for a vulnerability, an end date.
 # Keys follow https://google.github.io/osv-scanner/configuration/ (read 2026-10-31).
 
 # Regex names must match the whole package name.
