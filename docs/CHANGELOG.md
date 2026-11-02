@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-01 CircleCI is removed; npm run verify is the merge gate
+
+- `.circleci/config.yml` is deleted. CircleCI's usage ran out on 2026-11-01 at 18:31 UTC, and the owner decided not to rely on it. A pull request merges on a full `npm run verify`, run in a Claude Code session or locally, with the result posted on the pull request.
+- `scripts/verify.sh` now runs the 2 checks that lived only in CircleCI. `dependency-check` runs osv-scanner 2.7.0 on both lockfiles, downloaded once into `~/.cache/qc-platform` and checked against its SHA-256, with the license allow-list in `ALLOWED_LICENSES`. `coverage-check` runs after a full run, which now always writes `coverage/lcov.info` with c8, and fails when changed lines are under 90 percent covered (diff-cover against `origin/main`).
+- `README.md`, `docs/CONVENTIONS.md`, `docs/agent_engineering.md`, `osv-scanner.toml` and 2 backlog items are updated. The coverage paragraph in `docs/CONVENTIONS.md` now names c8; it still described Node's built-in coverage.
+
 ## 2026-11-01 CircleCI spends fewer credits
 
 - `dependency-check` runs on CircleCI's small base image, `cimg/base:2026.11-24.04` pinned by digest, in place of a medium machine VM. It needs only curl and sha256sum.
