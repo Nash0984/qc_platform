@@ -69,6 +69,50 @@ export function esc(v: string) {
 const mdy = (iso: string) =>
   iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : '';
 
+/** FNS-380-1 item 7: items 8 and 10 are entered for a complete review only. */
+function dispositionProblems(c: ExportCase): string[] {
+  if (!DISP_CODES.includes(c.disposition))
+    return [`Review ${c.reviewNo}: disposition must be one of ${DISP_WORDS}`];
+  if (c.disposition === DISP_COMPLETE)
+    return c.item8 === null || ![1, 2, 3, 4].includes(c.item8)
+      ? [`Review ${c.reviewNo}: finding must be 1-4`]
+      : [];
+  return c.item8 !== null || c.errorAmount !== null
+    ? [
+        `Review ${c.reviewNo}: a review that is not complete has no finding or error amount`,
+      ]
+    : [];
+}
+
+/** A missing value is left out of the file, so only a value that is there can be too long. */
+function textProblems(c: ExportCase): string[] {
+  return TEXT_FIELDS.flatMap(([key, id, name]) => {
+    const v = c[key];
+    return typeof v === 'string' && v.length > FIELD_MAX[id]
+      ? [
+          `Review ${c.reviewNo}: ${name} is longer than ${FIELD_MAX[id]} characters`,
+        ]
+      : [];
+  });
+}
+
+function caseProblems(c: ExportCase, seen: Set<string>): string[] {
+  const errs: string[] = [];
+  if (!/^\d{6}$/.test(c.reviewNo))
+    errs.push(`Review ${c.reviewNo}: review number must be 6 digits`);
+  if (seen.has(c.reviewNo))
+    errs.push(`Review ${c.reviewNo}: duplicate review number`);
+  seen.add(c.reviewNo);
+  if (!c.clearedDate) errs.push(`Review ${c.reviewNo}: not cleared`);
+  if (!/^\d{6}$/.test(c.sampleMonth))
+    errs.push(`Review ${c.reviewNo}: sample month must be MMYYYY`);
+  errs.push(...dispositionProblems(c));
+  if (c.allotment > 9999 || (c.errorAmount ?? 0) > 9999)
+    errs.push(`Review ${c.reviewNo}: dollar amounts exceed the 4-digit field`);
+  errs.push(...textProblems(c));
+  return errs;
+}
+
 export function validateExport(
   cases: ExportCase[],
   fy: number,
@@ -79,43 +123,7 @@ export function validateExport(
     errs.push('Jurisdiction FIPS code must be two digits');
   if (!(fy >= 2000 && fy <= 2100)) errs.push('Fiscal year is invalid');
   const seen = new Set<string>();
-  for (const c of cases) {
-    if (!/^\d{6}$/.test(c.reviewNo))
-      errs.push(`Review ${c.reviewNo}: review number must be 6 digits`);
-    if (seen.has(c.reviewNo))
-      errs.push(`Review ${c.reviewNo}: duplicate review number`);
-    seen.add(c.reviewNo);
-    if (!c.clearedDate) errs.push(`Review ${c.reviewNo}: not cleared`);
-    if (!/^\d{6}$/.test(c.sampleMonth))
-      errs.push(`Review ${c.reviewNo}: sample month must be MMYYYY`);
-    if (!DISP_CODES.includes(c.disposition))
-      errs.push(
-        `Review ${c.reviewNo}: disposition must be one of ${DISP_WORDS}`,
-      );
-    // FNS-380-1 item 7: items 8 and 10 are entered for a complete review only.
-    if (c.disposition === DISP_COMPLETE) {
-      if (c.item8 === null || ![1, 2, 3, 4].includes(c.item8))
-        errs.push(`Review ${c.reviewNo}: finding must be 1-4`);
-    } else if (
-      DISP_CODES.includes(c.disposition) &&
-      (c.item8 !== null || c.errorAmount !== null)
-    )
-      errs.push(
-        `Review ${c.reviewNo}: a review that is not complete has no finding or error amount`,
-      );
-    if (c.allotment > 9999 || (c.errorAmount ?? 0) > 9999)
-      errs.push(
-        `Review ${c.reviewNo}: dollar amounts exceed the 4-digit field`,
-      );
-    // A missing value is left out of the file, so only a value that is there can be too long.
-    for (const [key, id, name] of TEXT_FIELDS) {
-      const v = c[key];
-      if (typeof v === 'string' && v.length > FIELD_MAX[id])
-        errs.push(
-          `Review ${c.reviewNo}: ${name} is longer than ${FIELD_MAX[id]} characters`,
-        );
-    }
-  }
+  for (const c of cases) errs.push(...caseProblems(c, seen));
   return errs;
 }
 
