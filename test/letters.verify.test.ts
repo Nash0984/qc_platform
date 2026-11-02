@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment.
+ * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment. Language choices, interpreter requests and call-center callbacks follow the case's own access, and their lists leave out other cases before the row limit.
  * @module letters.verify.test
  * @see X-13.1; X-13.2; X-13.3; X-13.5
  * @remarks
@@ -25,6 +25,7 @@ import {AgencyConfigSchema} from '../server/config.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
+import {CallCenterService} from '../server/domain/callcenter.js';
 import type {Principal} from '../server/policy/permissions.js';
 import type {AgencyConfig} from '../server/config.js';
 
@@ -101,6 +102,7 @@ async function world(mut?: (c: AgencyConfig) => void) {
     approve,
     setAddress,
     cfg,
+    audit,
   };
 }
 const ADDR_OK = '100 Test Street, Testville, DE 19999';
@@ -378,6 +380,53 @@ test("the interpreter request list leaves out other people's cases before its ro
     (await w.lang.requests(r2)).map(r => r.id),
     [mine.id],
   );
+});
+
+test("callbacks follow the case's own access: other call staff cannot queue, claim or close one, the list leaves out their cases, and each refusal is logged (F3 review, CWE-639)", async t => {
+  const key = process.env.CALL_HASH_KEY;
+  process.env.CALL_HASH_KEY = 'test-only-call-hash-key';
+  t.after(() => {
+    if (key === undefined) delete process.env.CALL_HASH_KEY;
+    else process.env.CALL_HASH_KEY = key;
+  });
+  const w = await world();
+  const calls = new CallCenterService(w.db, w.cfg, w.audit);
+  const own = w.cases[0];
+  const r2 = await w.P('reviewer2@demo.example');
+  await w.db.query(
+    "INSERT INTO contact_preferences (agency_id, case_ref, channel, address, consent, consented_at, source, language, timezone) VALUES ($1,$2,'voice','+13025550100','granted',now(),'test',$3,$4)",
+    [
+      w.cfg.agencyId,
+      own.reviewNo,
+      w.cfg.callCenter!.languages[0].code,
+      w.cfg.accountManagement.workHours.timeZone,
+    ],
+  );
+  const forbidden = (e: {code?: string; status?: number}) =>
+    e.code === 'forbidden' && e.status === 403;
+  await assert.rejects(
+    () => calls.requestCallback(r2, {caseId: own.id}),
+    forbidden,
+  );
+  const cb = await calls.requestCallback(w.r1, {caseId: own.id});
+  const listed = async (p: Principal) =>
+    ((await calls.callbacks(p)) as {id: string}[]).map(r => r.id);
+  assert.deepEqual(await listed(r2), []);
+  assert.deepEqual(await listed(w.r1), [cb.id]);
+  await assert.rejects(() => calls.claimCallback(r2, cb.id), forbidden);
+  await calls.claimCallback(w.r1, cb.id);
+  await assert.rejects(
+    () => calls.finishCallback(r2, cb.id, 'reached the household'),
+    forbidden,
+  );
+  const denies = (
+    await w.db.query<{action: string}>(
+      "SELECT action FROM audit_log WHERE resource_type='case' AND resource_id=$1 AND outcome='deny' ORDER BY seq",
+      [own.id],
+    )
+  ).rows.map(r => r.action);
+  assert.deepEqual(denies, ['call.callback', 'call.claim', 'call.finish']);
+  await calls.finishCallback(w.r1, cb.id, 'reached the household');
 });
 
 test('a letter that names an outside picture, style sheet and font still prints, and the browser asks for none of them', async () => {
