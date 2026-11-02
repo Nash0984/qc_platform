@@ -258,6 +258,32 @@ test('service adapter can deliver cases but can never decide; system admin has n
   );
 });
 
+test('nobody changes their own roles by hand: 403 self_role_change with a deny audit row, and a role conflict is reported first (SEC-101)', async () => {
+  const w = await world();
+  const admin = w.seeded.ids['admin@demo.example'];
+  await assert.rejects(
+    () => w.auth.setRoles(admin, ['system_admin'], admin),
+    (e: {code?: string; status?: number}) =>
+      e.code === 'self_role_change' && e.status === 403,
+  );
+  const deny = await w.db.query<{detail: string}>(
+    "SELECT detail FROM audit_log WHERE action='user.roles' AND outcome='deny' AND actor_id=$1 AND resource_id=$1",
+    [admin],
+  );
+  assert.equal(deny.rows.length, 1);
+  assert.equal(
+    (JSON.parse(deny.rows[0].detail) as {reason?: string}).reason,
+    'self_grant',
+  );
+  await assert.rejects(
+    () => w.auth.setRoles(admin, ['system_admin', 'qc_supervisor'], admin),
+    (e: {code?: string}) => e.code === 'role_conflict',
+  );
+  const other = w.seeded.ids['reviewer1@demo.example'];
+  await w.auth.setRoles(other, ['qc_reviewer'], admin);
+  assert.equal((await w.audit.verify()).ok, true);
+});
+
 test('calc matches the workbench and thresholds are respected', async () => {
   await world();
   const P = testParams();
