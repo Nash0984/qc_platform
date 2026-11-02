@@ -19,7 +19,7 @@ Every open work item for qc_platform: defects found outside the file being chang
 - [P4] SEC-010 `server/auth/service.ts` near line 922: API keys have no expiry.
 - [P4] SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy.
 - [P4] SBOMs lack supplier and hashes (CISA 2026 Minimum Elements).
-- [P4] `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reports `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5). `package.json` line 74 allows zod 4.6.6; the lock still holds the older one. Found 2026-10-30.
+- [Closed 2026-11-02: lock holds zod 4.6.7 and ip-address 10.7.5] `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reported `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5).
 
 ## Docs and copy
 
@@ -139,3 +139,15 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 - [P2] 2026-11-01: the trigger check reads the rules in force on the first day of September (`lastMonthOf`, `server/domain/corrective_actions.ts`), so a record that starts September 2 to 30 is missed. Fiscal years before 2017 fail, because the records start 2016-12-22.
 - [P2] 2026-11-01: the trigger check does not compare the entered payment error rate with the published rate `OfficialRates.forState` already holds, and does not check that the FNA notice date falls after the fiscal year ends.
 - [P4] 2026-11-01: `test/account_watch.test.ts:681` ("two servers at once: only one run holds the lease") races. It starts 2 runs with `Promise.all`; on Postgres the first can finish and give the lease back (`server/domain/account_watch.ts:173`) before the second asks, so both report `ran: true`. It failed in CircleCI on PR #80 (98ccba2) and passed on 5ae44c4. Test the lease without timing: set the `account_watch_lease` row to a future time, check that `run()` is refused, then set it to the past and check that `run()` runs.
+
+## Security passes of 2026-11-01
+
+- [P4] SEC-101 to SEC-125: the modernize-harden findings, each with file and line, are in `analysis/qc_platform/SECURITY_FINDINGS.md`. SEC-101 part (a) has a reviewed patch in `analysis/qc_platform/security_remediation.patch`, not yet applied and with no test; parts (b) and (c) need a gate id from the owner.
+- [P4] Claude Security scan of `server/` at f2a9264 (23 findings, verified, 3 of 3 or 2 of 3 panel votes). The report folder is gitignored, so the findings not already in SECURITY_FINDINGS.md are listed here:
+  - [P4] `server/auth/service.ts:282` `setRoles`: does not check each role's kind against the account's kind, as `createUser` does at :113-119. An admin can give a service account human roles, then read every case and the audit log with its API key without MFA (CWE-266, Medium).
+  - [P4] `server/routes/admin.ts:170`: the enable route switches on the break-glass account and skips the two-approver flow in `server/auth/break_glass.ts:178-215` (CWE-863, Medium).
+  - [P4] `server/domain/language_access.ts:492` `preference()` and :858 `requests()`: no `canReadCase` check, so letter or call staff read any case's language and interpreter notes (CWE-639, Medium). :523 lets them overwrite the choice and write to the contact log (Medium).
+  - [P4] `server/domain/cases.ts:1668`: supervisory-review amendments are not limited to the supervisor's unit, and the stored 'from' value comes from the caller (CWE-863, Medium).
+  - [P4] `server/routes/second_look.ts:124`: a 64 MiB body is read and parsed before sign-in is checked (CWE-770, Medium).
+  - [P4] Low: `server/domain/training.ts:747` push log skips the unit check; `server/domain/letters.ts:1212,1278` skip the case check; `server/outbound.ts:82` and `server/iee/connector.ts:169` follow redirects past the host list; `server/audit/chain.ts:56` chain has no key or outside anchor; `server/domain/documents/service.ts:622` extension not tied to media type; `server/domain/cases.ts:2450` office "**proto**"; `server/domain/cases.ts:1611` SOD-1 checks only the current assignee; `server/domain/training.ts:396` publish race; `server/domain/second_look_service.ts:171,666` and `second_look_evidence.ts:586` blinding and promotion gaps.
+- [P4] `scripts/check_headers.ts:356`: `npm run headers:fix -- <file.md>` crashes with "Cannot use 'in' operator" because `syntaxOf` returns undefined for Markdown. It should print that the file type is covered by REUSE.toml and exit.
