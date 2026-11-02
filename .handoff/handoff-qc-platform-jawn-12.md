@@ -243,14 +243,14 @@ Same as handoff #11 section 10, with these exact paths from this chat:
 4. `npm ci`, `pnpm --dir portal install --frozen-lockfile`, `npm run hooks`.
 5. `PLAYWRIGHT_BROWSERS_PATH=<scratchpad>/pw npx playwright-core install chromium` (build 1248) and export it for `npm run verify`.
 6. Set `LANG=C.UTF-8`. Run `npm run verify` in a `git worktree`; it takes about 15 minutes.
+7. Codacy, without asking: `npm install -g @codacy/codacy-cloud-cli @codacy/analysis-cli`, then check whether `CODACY_API_TOKEN` is set (test with `[ -n "$CODACY_API_TOKEN" ]`; never print it). If set, run `codacy login --token "$CODACY_API_TOKEN"` and confirm with `codacy repo`. If not set, tell Graham once: add `CODACY_API_TOKEN` in the environment's settings (cloud environment menu in the session title bar, Edit, Network secrets or environment variables); a new session picks it up. Never ask him to paste a token into the chat. The token given on 2026-11-01 was stored only in an old container (`/root/.codacy/credentials`), which is gone.
 
 ## 11. Next steps
 
-1. **Next action:** read the PR #86 verify result (scratchpad/verify86.log), post it on #86, and ask the owner to approve the merge.
-2. Ask the owner for the step-up gate name for SEC-101 part (b); then build (b) and check (c).
+1. **Next action:** build Phase 2 unit 1, per-case disposition, with `/agent-engineering:deliver-change`. Owner approved the column name `disposition` on `cases` (2026-11-02). Codes come from the stored FNS-380-1 instructions, item 7 (`settings/sources/fns-380-1-with-instructions.txt:282-287`): 1 Complete, 2 Not subject to review, 3 Incomplete, 4 Case deselected. Replace the fixed `'1'` at `server/domain/cases.ts:1977` with the stored code, and count the 275.16(b)(4) not-complete shares from it (7 CFR 275.12(g), 275.13(e)). Negative cases code on FNS-245; read its stored source first.
+2. PR #86 is merged (425ef4e). Ask the owner for the step-up gate name for SEC-101 part (b); then build (b) and check (c).
 3. Offer `/claude-security` "Suggest patches" for the 9 Medium Claude Security findings, starting with F1, F2, F3.
 4. Sweep the Replit jawnarch app, the 3 Hugging Face repos and the 8 code artifacts; republish the portfolio page.
-5. Start Phase 2 with `/agent-engineering:deliver-change` and `/code-modernization:modernize-transform` (per-case disposition, 7 CFR 275.12(g)(1), 275.13(e)(1)).
 
 ## 12. Open questions ⚠️
 
