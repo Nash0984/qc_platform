@@ -94,4 +94,4 @@ Reviewed by the security-auditor agent against `server/auth/service.ts` at f2a92
 | 1     | SEC-101     | PARTIAL  | The check ran before `rolesAreCompatible`, so `test/workflow.test.ts:252` would get `self_role_change` in place of `role_conflict`. The message opened with "You cannot" (`docs/COPY_STANDARD.md:36`). Step-up and a second approver were missing. |
 | 2     | SEC-101 (a) | RESOLVES | Every hand-made self-change is refused. `server/auth/provisioning.ts:142` (`viaIdp`) and 9 other callers are unchanged. No credential values in the patch.                                                                                         |
 
-No test covers the new refusal yet. Add one that calls `setRoles(admin, ['system_admin'], admin)` and expects 403 `self_role_change`.
+Applied to `server/auth/service.ts` on 2026-11-02, after the Codacy review of PR #85 flagged the patch as unapplied. The test in `test/workflow.test.ts` ("nobody changes their own roles by hand") fails without the change and passes with it. It checks the 403 `self_role_change`, the deny audit row with reason `self_grant`, and that `role_conflict` is still reported first.

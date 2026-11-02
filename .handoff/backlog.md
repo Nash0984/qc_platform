@@ -142,7 +142,7 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 
 ## Security passes of 2026-11-01
 
-- [P4] SEC-101 to SEC-125: the modernize-harden findings, each with file and line, are in `analysis/qc_platform/SECURITY_FINDINGS.md`. SEC-101 part (a) has a reviewed patch in `analysis/qc_platform/security_remediation.patch`, not yet applied and with no test; parts (b) and (c) need a gate id from the owner.
+- [P4] SEC-101 to SEC-125: the modernize-harden findings, each with file and line, are in `analysis/qc_platform/SECURITY_FINDINGS.md`. SEC-101 part (a) is applied in `server/auth/service.ts` with a test in `test/workflow.test.ts` (2026-11-02); parts (b) and (c) need a gate id from the owner.
 - [P4] Claude Security scan of `server/` at f2a9264 (23 findings, verified, 3 of 3 or 2 of 3 panel votes). The report folder is gitignored, so the findings not already in SECURITY_FINDINGS.md are listed here:
   - [P4] `server/auth/service.ts:282` `setRoles`: does not check each role's kind against the account's kind, as `createUser` does at :113-119. An admin can give a service account human roles, then read every case and the audit log with its API key without MFA (CWE-266, Medium).
   - [P4] `server/routes/admin.ts:170`: the enable route switches on the break-glass account and skips the two-approver flow in `server/auth/break_glass.ts:178-215` (CWE-863, Medium).
