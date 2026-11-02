@@ -7,7 +7,7 @@
  * @see DE-7.7 (docs/TEST_MAP.md)
  * @remarks
  * Data handled: The break-glass account's email, requester and approver ids, and the reason text; the password is hashed by `AuthService` and never returned. Audit entries are hash-chained.
- * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing needs approve or request; listing and the set-up state also allow audit:read. Humans only. The account is switched on only by the second approval here; the admin routes refuse to enable, disable or change the roles of it.
+ * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing a request needs approve or request; user:admin may also turn the account off at once from the account list (stop), which ends every open request; listing and the set-up state also allow audit:read. Humans only. The account is turned on only by the second approval here; the admin routes refuse to turn it on, change its roles or reset its sign-in.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -246,12 +246,37 @@ export class BreakGlassService {
     if (!r) throw new DomainError('not_found', 'Request not found', 404);
     if (!['pending', 'enabled'].includes(r.status))
       throw new DomainError('wrong_state', 'Already closed', 409);
-    await this.db.query(
-      'UPDATE break_glass_requests SET status=$2 WHERE id=$1',
-      [id, r.status === 'pending' ? 'cancelled' : 'closed'],
-    );
+    await this.end(id, r.status);
     await this.disableAccount();
     await this.log(p, 'breakglass.close', id);
+  }
+  /**
+   * Emergency stop from the account list: an administrator (user:admin) turns the account off now, every open request ends, and one audit row names who and why.
+   * Turning access off stays one step for any administrator, with no approvers, so it is never slower than switching it on (NIST 800-53 AC-2(3) and AC-14). Switching it on stays with approve().
+   */
+  async stop(p: Principal, reason: string): Promise<void> {
+    this.settings();
+    if (p.kind !== 'human' || !this.policy.has(p, 'user:admin'))
+      return this.deny(p, 'breakglass.close', 'no permission');
+    const open = await q<{id: string; status: string}>(
+      this.db,
+      "SELECT id, status FROM break_glass_requests WHERE agency_id=$1 AND status IN ('pending','enabled')",
+      [this.cfg.agencyId],
+    );
+    for (const r of open) await this.end(r.id, r.status);
+    await this.disableAccount();
+    await this.log(p, 'breakglass.close', open[0]?.id, {
+      reason,
+      from: 'account list',
+      requests: open.map(r => r.id),
+    });
+  }
+  /** Ends an open request: one still waiting for approval is cancelled, one in use is closed. */
+  private end(id: string, status: string) {
+    return this.db.query(
+      'UPDATE break_glass_requests SET status=$2 WHERE id=$1',
+      [id, status === 'pending' ? 'cancelled' : 'closed'],
+    );
   }
   private async disableAccount() {
     const a = await this.account();
