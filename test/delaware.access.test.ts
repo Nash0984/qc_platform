@@ -365,6 +365,36 @@ test('the admin routes cannot turn the break-glass account on, change its roles 
   );
 });
 
+test('account messages say what to do next, in positive words (docs/COPY_STANDARD.md, Errors)', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example');
+  const rev = await e.signin('reviewer1@demo.example');
+  const adminId = (
+    await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+      'admin@demo.example',
+    ])
+  ).rows[0].id;
+  const said = async (
+    who: typeof admin,
+    path: string,
+    body?: object,
+  ): Promise<string> =>
+    ((await e.call(who, 'POST', path, body)).json as {message: string}).message;
+  const messages = [
+    await said(admin, `/api/admin/users/${adminId}/disable`),
+    await said(admin, `/api/admin/users/${adminId}/enable`, {reason: 'back'}),
+    await said(admin, '/api/admin/users/no-such-id/disable'),
+    await said(admin, '/api/admin/users/no-such-id/api-key'),
+    await said(rev, `/api/admin/users/${adminId}/disable`),
+  ];
+  assert.match(messages[0], /^Ask another administrator to turn off/);
+  assert.match(messages[1], /^Ask another administrator to turn your account/);
+  assert.match(messages[2], /Refresh the account list and try again\.$/);
+  assert.match(messages[3], /^Choose a service account\./);
+  assert.match(messages[4], /Ask one to make this change\.$/);
+  for (const m of messages) assert.doesNotMatch(m, /cannot|not found/i, m);
+});
+
 test('security events go to the collector without case content; a collector outage loses nothing', async () => {
   const e = await apiEnv();
   const seen: string[] = [];
