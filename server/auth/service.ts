@@ -709,31 +709,20 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    const notify = await this.db.transaction(async tx => {
-      const hit = await one<{id: string}>(
-        tx,
-        "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
-        [userId, this.cfg.agencyId],
-      );
-      if (!hit) return null;
+    const done = await this.changeStatus(
+      userId,
+      by,
+      'user.disable',
+      "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
       // A service account's keys stop working with it.
-      await tx.query(
-        'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
-        [userId],
-      );
-      return this.audit.appendIn(tx, {
-        actorId: by.actorId,
-        action: 'user.disable',
-        resourceType: 'user',
-        resourceId: userId,
-        outcome: 'success',
-        detail: {reason: by.reason},
-      });
-    });
-    if (!notify) return false;
-    notify();
-    await this.revokeSessions(userId);
-    return true;
+      tx =>
+        tx.query(
+          'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+          [userId],
+        ),
+    );
+    if (done) await this.revokeSessions(userId);
+    return done;
   }
 
   /** Switches an account back on. Its inactivity clock starts again, so it is not switched off again at once. */
@@ -741,16 +730,29 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
+    return this.changeStatus(
+      userId,
+      by,
+      'user.enable',
+      "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
+    );
+  }
+
+  /** Runs one account status change and its audit entry in one transaction (NIST 800-53 AC-2(h)). Returns false when the account was already in that state. */
+  private async changeStatus(
+    userId: string,
+    by: {actorId: string; reason: string},
+    action: 'user.disable' | 'user.enable',
+    sql: string,
+    alsoIn?: (tx: Queryable) => Promise<unknown>,
+  ): Promise<boolean> {
     const notify = await this.db.transaction(async tx => {
-      const hit = await one<{id: string}>(
-        tx,
-        "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
-        [userId, this.cfg.agencyId],
-      );
+      const hit = await one<{id: string}>(tx, sql, [userId, this.cfg.agencyId]);
       if (!hit) return null;
+      await alsoIn?.(tx);
       return this.audit.appendIn(tx, {
         actorId: by.actorId,
-        action: 'user.enable',
+        action,
         resourceType: 'user',
         resourceId: userId,
         outcome: 'success',

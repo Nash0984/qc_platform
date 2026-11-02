@@ -151,12 +151,15 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export class LanguageAccessService {
   readonly policy: Policy;
+  /** What mustReadCase and readableCaseIds need to check a case. */
+  private readonly cases: CaseCheck;
   constructor(
     private db: Db,
     private cfg: AgencyConfig,
     private audit: Audit,
   ) {
     this.policy = new Policy(cfg);
+    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
   }
 
   private async deny(
@@ -199,15 +202,7 @@ export class LanguageAccessService {
   }
   /** A person (never a service key) who holds at least one of these permissions. */
   private hasAny(p: Principal, perms: readonly string[]) {
-    return p.kind === 'human' && perms.some(x => this.policy.has(p, x));
-  }
-  private get cases(): CaseCheck {
-    return {
-      db: this.db,
-      agencyId: this.cfg.agencyId,
-      policy: this.policy,
-      audit: this.audit,
-    };
+    return p.kind === 'human' && this.policy.hasAny(p, perms);
   }
   /** An interpreter request tied to a case may be changed only by someone who may act on that case. */
   private async mustSeeRequestCase(p: Principal, id: string, action: string) {

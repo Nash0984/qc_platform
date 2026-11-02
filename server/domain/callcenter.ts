@@ -47,6 +47,8 @@ export const maskName = (n: string | null | undefined): string | null => {
 
 export class CallCenterService {
   readonly policy: Policy;
+  /** What mustReadCase and readableCaseIds need to check a case. */
+  private readonly cases: CaseCheck;
   private sinks = new Map<string, Set<Sink>>();
   constructor(
     private db: Db,
@@ -54,6 +56,7 @@ export class CallCenterService {
     private audit: Audit,
   ) {
     this.policy = new Policy(cfg);
+    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
   }
 
   private on() {
@@ -89,14 +92,6 @@ export class CallCenterService {
   }
   private can(p: Principal, perm: string) {
     return this.policy.has(p, perm);
-  }
-  private get cases(): CaseCheck {
-    return {
-      db: this.db,
-      agencyId: this.cfg.agencyId,
-      policy: this.policy,
-      audit: this.audit,
-    };
   }
   /** A callback is worked only by someone who may act on its case (Policy.canReadCase); a refusal is logged against the case. */
   private async mustSeeCallbackCase(p: Principal, id: string, action: string) {

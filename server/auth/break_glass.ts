@@ -19,6 +19,11 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from '../domain/errors.js';
 import type {AuthService} from './service.js';
 
+/** Who may close a request: anyone who may approve or request one. */
+const CLOSERS = ['breakglass:approve', 'breakglass:request'];
+/** Who may see the request list and the set-up state: closers and the auditor. */
+const READERS = [...CLOSERS, 'audit:read'];
+
 /** Local break-glass administrator: exists but is disabled; two other people approve a time-limited enablement; every sign-in is logged. */
 export class BreakGlassService {
   readonly policy: Policy;
@@ -71,6 +76,10 @@ export class BreakGlassService {
       outcome: 'success',
       detail,
     });
+  }
+  /** A person (never a service key) who holds at least one of these permissions. */
+  private may(p: Principal, perms: readonly string[]) {
+    return p.kind === 'human' && this.policy.hasAny(p, perms);
   }
   private async account() {
     return one<{id: string; status: 'active' | 'disabled' | 'pending'}>(
@@ -228,13 +237,7 @@ export class BreakGlassService {
   /** Turn the account off again, now. Anyone who may approve can do it. */
   async close(p: Principal, id: string): Promise<void> {
     this.settings();
-    if (
-      p.kind !== 'human' ||
-      !(
-        this.policy.has(p, 'breakglass:approve') ||
-        this.policy.has(p, 'breakglass:request')
-      )
-    )
+    if (!this.may(p, CLOSERS))
       return this.deny(p, 'breakglass.close', 'no permission');
     const r = await one<{
       status: 'pending' | 'enabled' | 'expired' | 'closed' | 'cancelled';
@@ -313,14 +316,7 @@ export class BreakGlassService {
   }
   /** Whether the State has set up emergency access and created the account, and how long it may stay on. Same readers as the request list. */
   async state(p: Principal) {
-    if (
-      p.kind !== 'human' ||
-      !(
-        this.policy.has(p, 'breakglass:approve') ||
-        this.policy.has(p, 'breakglass:request') ||
-        this.policy.has(p, 'audit:read')
-      )
-    )
+    if (!this.may(p, READERS))
       return this.deny(p, 'breakglass.list', 'no permission');
     if (!this.cfg.breakGlass)
       return {configured: false, accountExists: false, maxHours: null};
@@ -331,14 +327,7 @@ export class BreakGlassService {
     };
   }
   async list(p: Principal) {
-    if (
-      p.kind !== 'human' ||
-      !(
-        this.policy.has(p, 'breakglass:approve') ||
-        this.policy.has(p, 'breakglass:request') ||
-        this.policy.has(p, 'audit:read')
-      )
-    )
+    if (!this.may(p, READERS))
       return this.deny(p, 'breakglass.list', 'no permission');
     return q(
       this.db,
