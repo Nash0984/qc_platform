@@ -6,13 +6,40 @@
  * @module routes/admin
  * @remarks
  * Data handled: Account details (names, emails, roles, reviewer grades) and the audit log, shown with the name of the person behind each entry. No case data.
- * Access: user:admin for accounts and roles, user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Access: user:admin for accounts and roles, except the break-glass account, whose status and roles change only through the break-glass routes; user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {Hub} from './hub.js';
 import {z} from 'zod';
 import {one, q} from '../db/client.js';
 import {AuthError} from '../auth/service.js';
 import {DomainError} from '../domain/cases.js';
+
+/** What a person without user:admin is told when they try to change an account. */
+const NOT_ADMIN =
+  'Your role cannot manage accounts. Ask a system administrator to make the change.';
+
+/** The break-glass account changes only through BreakGlassService, where two other people approve each use (CWE-863). Refuses and logs any other change. */
+async function refuseBreakGlass(
+  h: Hub,
+  actorId: string,
+  userId: string,
+  action: string,
+): Promise<void> {
+  if (!(await h.bg.isAccount(userId))) return;
+  await h.audit.append({
+    actorId,
+    action,
+    resourceType: 'user',
+    resourceId: userId,
+    outcome: 'deny',
+    detail: {reason: 'break_glass_account'},
+  });
+  throw new DomainError(
+    'break_glass_account',
+    'This is the emergency account. Change it on the Emergency access page, where two other people approve each use.',
+    403,
+  );
+}
 
 export function registerAdminRoutes(h: Hub): void {
   const {app, d, audit, auth, principalOf} = h;
@@ -50,7 +77,7 @@ export function registerAdminRoutes(h: Hub): void {
   app.get('/api/admin/users', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError('forbidden', NOT_ADMIN, 403);
     const rows = await q<{
       id: string;
       email: string;
@@ -85,7 +112,7 @@ export function registerAdminRoutes(h: Hub): void {
         action: 'user.create',
         outcome: 'deny',
       });
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError('forbidden', NOT_ADMIN, 403);
     }
     const b = z
       .object({
@@ -103,8 +130,14 @@ export function registerAdminRoutes(h: Hub): void {
   app.post('/api/admin/users/:id/roles', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError('forbidden', NOT_ADMIN, 403);
     const b = z.object({roles: z.array(z.string()).min(1)}).parse(req.body);
+    await refuseBreakGlass(
+      h,
+      p.id,
+      (req.params as {id: string}).id,
+      'user.roles',
+    );
     await keepWatchers(p.id, (req.params as {id: string}).id, b.roles);
     await auth.setRoles((req.params as {id: string}).id, b.roles, p.id);
     return {ok: true};
@@ -112,7 +145,7 @@ export function registerAdminRoutes(h: Hub): void {
   app.post('/api/admin/users/:id/disable', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError('forbidden', NOT_ADMIN, 403);
     const id = (req.params as {id: string}).id;
     if (id === p.id)
       throw new DomainError('self', 'You cannot disable your own account', 400);
@@ -134,6 +167,7 @@ export function registerAdminRoutes(h: Hub): void {
       ))
     )
       throw new DomainError('not_found', 'User not found', 404);
+    await refuseBreakGlass(h, p.id, id, 'user.disable');
     await keepWatchers(p.id, id);
     await auth.disableAccount(id, {actorId: p.id, reason: b.reason});
     return {ok: true};
@@ -147,7 +181,7 @@ export function registerAdminRoutes(h: Hub): void {
         action: 'user.enable',
         outcome: 'deny',
       });
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError('forbidden', NOT_ADMIN, 403);
     }
     const id = (req.params as {id: string}).id;
     if (id === p.id)
@@ -167,6 +201,7 @@ export function registerAdminRoutes(h: Hub): void {
       ))
     )
       throw new DomainError('not_found', 'User not found', 404);
+    await refuseBreakGlass(h, p.id, id, 'user.enable');
     await auth.enableAccount(id, {actorId: p.id, reason: b.reason});
     return {ok: true};
   });
@@ -237,7 +272,7 @@ export function registerAdminRoutes(h: Hub): void {
   app.post('/api/admin/users/:id/api-key', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError('forbidden', NOT_ADMIN, 403);
     const u = await one<{kind: 'human' | 'service'}>(
       d.db,
       'SELECT kind FROM users WHERE id=$1 AND agency_id=$2',
@@ -260,7 +295,11 @@ export function registerAdminRoutes(h: Hub): void {
   app.get('/api/admin/config', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'config:read'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError(
+        'forbidden',
+        'Your role cannot view the settings. Ask a system administrator for access.',
+        403,
+      );
     const {auth: a, ...rest} = d.cfg;
     return {
       ...rest,
@@ -284,7 +323,11 @@ export function registerAdminRoutes(h: Hub): void {
   app.get('/api/audit', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'audit:read'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError(
+        'forbidden',
+        'Your role cannot view the audit log. Ask your security manager for access.',
+        403,
+      );
     // The log stores only the actor's id; the reader also needs the name. Names are read at view time and never written into the log.
     const rows = await audit.recent(300);
     const ids = [...new Set(rows.map(r => r.actor_id).filter(Boolean))];
@@ -306,7 +349,11 @@ export function registerAdminRoutes(h: Hub): void {
   app.get('/api/audit/verify', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'audit:verify'))
-      throw new AuthError('forbidden', 'Not permitted', 403);
+      throw new AuthError(
+        'forbidden',
+        'Your role cannot check the audit log. Ask your security manager for access.',
+        403,
+      );
     const r = await audit.verify();
     await audit.append({
       actorId: p.id,

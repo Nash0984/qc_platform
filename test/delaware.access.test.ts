@@ -269,6 +269,73 @@ test('break-glass: not configured means refused; needs two other people to enabl
     assert.ok(acts.includes(a), a);
 });
 
+test('the admin routes cannot switch the break-glass account on or off or change its roles; each refusal is logged (F2, CWE-863)', async () => {
+  const e = await apiEnv(withBG);
+  const admin = await e.signin('admin@demo.example');
+  const made = await e.call(admin, 'POST', '/api/break-glass/provision', {
+    password: 'Correct-Horse-Battery-Staple-42!',
+  });
+  assert.equal(made.status, 200);
+  const id = (made.json as {id: string}).id;
+  const statusOf = async () =>
+    (
+      await e.db.query<{status: string}>(
+        'SELECT status FROM users WHERE id=$1',
+        [id],
+      )
+    ).rows[0].status;
+  const tries: [string, object][] = [
+    ['enable', {reason: 'maintenance'}],
+    ['roles', {roles: ['qc_director']}],
+    ['disable', {reason: 'maintenance'}],
+  ];
+  for (const [path, body] of tries) {
+    const r = await e.call(
+      admin,
+      'POST',
+      `/api/admin/users/${id}/${path}`,
+      body,
+    );
+    assert.equal(r.status, 403, path);
+    assert.equal(
+      (r.json as {error?: string}).error,
+      'break_glass_account',
+      path,
+    );
+  }
+  assert.equal(await statusOf(), 'disabled', 'still switched off');
+  const roles = (
+    await e.db.query<{role_id: string}>(
+      'SELECT role_id FROM user_roles WHERE user_id=$1',
+      [id],
+    )
+  ).rows.map(r => r.role_id);
+  assert.deepEqual(roles, ['system_admin'], 'roles unchanged');
+  const denies = (
+    await e.db.query<{action: string}>(
+      "SELECT action FROM audit_log WHERE resource_id=$1 AND outcome='deny' ORDER BY seq",
+      [id],
+    )
+  ).rows.map(r => r.action);
+  assert.deepEqual(denies, ['user.enable', 'user.roles', 'user.disable']);
+  // Another account is still switched on and off by an administrator.
+  const users = (await e.call(admin, 'GET', '/api/admin/users'))
+    .json as AdminUser[];
+  const rev = users.find(u => u.email === 'reviewer2@demo.example')!;
+  assert.equal(
+    (await e.call(admin, 'POST', `/api/admin/users/${rev.id}/disable`)).status,
+    200,
+  );
+  assert.equal(
+    (
+      await e.call(admin, 'POST', `/api/admin/users/${rev.id}/enable`, {
+        reason: 'back from leave',
+      })
+    ).status,
+    200,
+  );
+});
+
 test('security events go to the collector without case content; a collector outage loses nothing', async () => {
   const e = await apiEnv();
   const seen: string[] = [];

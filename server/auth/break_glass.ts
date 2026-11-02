@@ -7,7 +7,7 @@
  * @see DE-7.7 (docs/TEST_MAP.md)
  * @remarks
  * Data handled: The break-glass account's email, requester and approver ids, and the reason text; the password is hashed by `AuthService` and never returned. Audit entries are hash-chained.
- * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing needs approve or request; listing and the set-up state also allow audit:read. Humans only.
+ * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing needs approve or request; listing and the set-up state also allow audit:read. Humans only. The account is switched on only by the second approval here; the admin routes refuse to enable, disable or change the roles of it.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -78,6 +78,12 @@ export class BreakGlassService {
       'SELECT id, status FROM users WHERE agency_id=$1 AND email=$2',
       [this.cfg.agencyId, this.settings().email.toLowerCase()],
     );
+  }
+
+  /** Whether this user is the State's break-glass account (configured as breakGlass.email). Its status and roles change only through this service. */
+  async isAccount(userId: string): Promise<boolean> {
+    if (!this.cfg.breakGlass) return false;
+    return (await this.account())?.id === userId;
   }
 
   /** Create the account, disabled. Needs a strong password that is then kept sealed by the state (it is never shown again). */
