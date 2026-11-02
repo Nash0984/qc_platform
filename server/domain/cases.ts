@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work and findings, computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and FNS-380-1 item 7 disposition, computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
  * @module domain/cases
- * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
+ * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); 7 CFR 275.12(g); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
  * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
@@ -35,7 +35,14 @@ import {lineLabels, usd} from './lines.js';
 import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
-import {AGENCY_C, CLIENT_C} from './codes.js';
+import {
+  AGENCY_C,
+  CLIENT_C,
+  DISP,
+  DISP_CODES,
+  DISP_COMPLETE,
+  DISP_WORDS,
+} from './codes.js';
 import {workerFlags} from './case_flags.js';
 import {
   buildUpload,
@@ -210,6 +217,8 @@ const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
   cmp2: 'Comparison II figures',
   authorized: 'authorized allotment',
 };
+/** The case history word for the disposition, which is a column, not part of the work record. */
+const DISPOSITION_LABEL = 'disposition';
 
 /** The authorized allotment QC measures against: the authorized amount less its restored or retroactive part (7 CFR 275.12(e)). Undefined when not recorded. */
 export const authorizedNet = (
@@ -260,6 +269,8 @@ interface CaseTableRow {
   created_at: Date;
   stage_entered_at: Date;
   kind: 'qc' | 'qa';
+  /** FNS-380-1 item 7 code, null until the reviewer records it (7 CFR 275.12(g)). */
+  disposition: string | null;
 }
 type CaseRow = CaseTableRow & {
   reviewer_supervisor_id: string | null;
@@ -895,6 +906,7 @@ export class CaseService {
       item8: s.item8,
       errorAmount: s.error_amount === null ? null : Number(s.error_amount),
       clearedBy: s.cleared_by,
+      disposition: s.disposition,
       version: s.version,
     };
   }
@@ -1042,6 +1054,19 @@ export class CaseService {
         ok: d.compReviewed,
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
+      // 7 CFR 275.12(g): each active case is coded complete, not complete or not subject to review on Form FNS-380-1 (item 7).
+      if (s.case_type === 'Active')
+        items.push(
+          s.disposition
+            ? {
+                ok: true,
+                text: `Disposition recorded (Form FNS-380-1 item 7): ${s.disposition} ${DISP[s.disposition]}`,
+              }
+            : {
+                ok: false,
+                text: `Record the disposition of the review (Form FNS-380-1 item 7): ${DISP_WORDS}`,
+              },
+        );
       if (V && V.over === null)
         items.push({
           ok: false,
@@ -1204,7 +1229,9 @@ export class CaseService {
   async update(
     p: Principal,
     id: string,
-    patch: Partial<Pick<CaseData, (typeof WORK_FIELDS)[number]>>,
+    patch: Partial<Pick<CaseData, (typeof WORK_FIELDS)[number]>> & {
+      disposition?: string;
+    },
     version: number,
   ) {
     const r = await this.row(id);
@@ -1213,9 +1240,14 @@ export class CaseService {
     const s = this.shape(r);
     const keys = Object.keys(patch);
     for (const k of keys)
-      if (!(WORK_FIELDS as readonly string[]).includes(k))
+      if (
+        !(WORK_FIELDS as readonly string[]).includes(k) &&
+        k !== 'disposition'
+      )
         throw new DomainError('bad_field', `Field ${k} cannot be edited`, 400);
-    const ok = PATCH_SCHEMA.safeParse(patch);
+    const {disposition, ...work} = patch;
+    if (disposition !== undefined) this.checkDisposition(r, disposition);
+    const ok = PATCH_SCHEMA.safeParse(work);
     if (!ok.success)
       throw new DomainError(
         'bad_value',
@@ -1244,9 +1276,14 @@ export class CaseService {
     this.hist(
       s.data,
       p,
-      `Updated ${keys.map(k => FIELD_LABEL[k as keyof typeof FIELD_LABEL]).join(', ')}`,
+      `Updated ${keys.map(k => (k === 'disposition' ? DISPOSITION_LABEL : FIELD_LABEL[k as keyof typeof FIELD_LABEL])).join(', ')}`,
     );
-    await this.save(id, s.data, {}, version);
+    await this.save(
+      id,
+      s.data,
+      disposition === undefined ? {} : {disposition},
+      version,
+    );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -1254,8 +1291,26 @@ export class CaseService {
       resourceType: 'case',
       resourceId: id,
       outcome: 'success',
-      detail: {fields: keys},
+      detail:
+        disposition === undefined
+          ? {fields: keys}
+          : {fields: keys, disposition: {from: r.disposition, to: disposition}},
     });
+  }
+  /** A disposition is one of the FNS-380-1 item 7 codes, on an active case. Negative cases code theirs on Form FNS-245 (7 CFR 275.13(e)), whose codes are not stored. */
+  private checkDisposition(r: CaseTableRow, code: unknown) {
+    if (typeof code !== 'string' || !DISP_CODES.includes(code))
+      throw new DomainError(
+        'bad_disposition',
+        `Choose a disposition from Form FNS-380-1 item 7: ${DISP_WORDS}.`,
+        400,
+      );
+    if (r.case_type !== 'Active')
+      throw new DomainError(
+        'disposition_active_only',
+        'A disposition can be recorded on an active case only. The codes for negative cases, from Form FNS-245, are not in the platform yet.',
+        400,
+      );
   }
 
   async advance(p: Principal, id: string, version: number) {
@@ -1950,6 +2005,14 @@ export class CaseService {
         `These cases have no result frozen at supervisory review: ${missing.join(', ')}`,
         409,
       );
+    // 7 CFR 275.12(g) and 275.21(a): every sampled active case is accounted for with its stored disposition, never an assumed one.
+    const undisposed = rows.filter(r => !r.disposition).map(r => r.review_no);
+    if (undisposed.length)
+      throw new DomainError(
+        'no_disposition',
+        `These cases have no disposition recorded: ${undisposed.join(', ')}. Record the disposition (Form FNS-380-1 item 7) on each case, then make the upload file again.`,
+        409,
+      );
     return rows.map(r => {
       const s = this.shape(r);
       const F = frozen.get(r.id)!;
@@ -1974,10 +2037,15 @@ export class CaseService {
               new Date(s.cleared_at),
             )
           : '',
-        disposition: '1',
-        item8: Number(F.item8),
+        disposition: r.disposition!,
+        // FNS-380-1 item 7: a case coded 2, 3 or 4 carries no finding (item 8) or error amount (item 10); item 9 is still entered.
+        ...(r.disposition === DISP_COMPLETE
+          ? {
+              item8: Number(F.item8),
+              errorAmount: wholeDollars(Number(F.error_amount_cents)),
+            }
+          : {item8: null, errorAmount: null}),
         allotment: wholeDollars(Number(F.allotment_cents)),
-        errorAmount: wholeDollars(Number(F.error_amount_cents)),
       };
     });
   }

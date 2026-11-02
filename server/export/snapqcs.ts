@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds and validates the SNAP-QCS "380 variable length format" upload file for one case type, fiscal year and state. Validation lists every problem, including text fields longer than their field, so the caller can refuse with the list before a file is built.
+ * @file Builds and validates the SNAP-QCS "380 variable length format" upload file for one case type, fiscal year and state. Each case carries its stored FNS-380-1 item 7 disposition; a case coded other than complete carries no finding or error amount. Validation lists every problem, including an unknown disposition and text fields longer than their field, so the caller can refuse with the list before a file is built.
  * @module export/snapqcs
- * @see snapqcs.fns.usda.gov/Get380Schema.aspx (named in this file)
+ * @see snapqcs.fns.usda.gov/Get380Schema.aspx (named in this file); FNS-380-1 items 7 to 10 (settings/sources/fns-380-1-with-instructions.txt)
  * @remarks
- * Data handled: Review number, case number, reviewer and supervisor names, dates, finding and dollar amounts; no client names, SSN, DOB or address. Protection: none; the file is plain text, and the layout is marked unverified until tested against a SNAP-QCS test upload.
+ * Data handled: Review number, case number, reviewer and supervisor names, dates, disposition, finding and dollar amounts; no client names, SSN, DOB or address. Protection: none; the file is plain text, and the layout is marked unverified until tested against a SNAP-QCS test upload.
  * Access: enforced by caller (transmittal approval); this file does no permission check.
  */
 
@@ -18,6 +18,8 @@
  * One file = one case type, one fiscal year, one state. Escapes: \n newline, \{ brace, \\ backslash.
  * UNVERIFIED: exact line layout, date format and code lists. Validate against a SNAP-QCS test upload before any real submission.
  */
+import {DISP_CODES, DISP_COMPLETE, DISP_WORDS} from '../domain/codes.js';
+
 export interface ExportCase {
   reviewNo: string;
   caseNumber: string;
@@ -28,10 +30,14 @@ export interface ExportCase {
   assignedDate: string;
   completedDate: string;
   clearedDate: string;
+  /** FNS-380-1 item 7 code. */
   disposition: string;
-  item8: number;
+  /** Item 8, for a complete review (disposition 1) only. */
+  item8: number | null;
+  /** Item 9. */
   allotment: number;
-  errorAmount: number;
+  /** Item 10, for a complete review (disposition 1) only. */
+  errorAmount: number | null;
 }
 
 const FIELD_MAX: Record<string, number> = {
@@ -82,9 +88,22 @@ export function validateExport(
     if (!c.clearedDate) errs.push(`Review ${c.reviewNo}: not cleared`);
     if (!/^\d{6}$/.test(c.sampleMonth))
       errs.push(`Review ${c.reviewNo}: sample month must be MMYYYY`);
-    if (![1, 2, 3, 4].includes(c.item8))
-      errs.push(`Review ${c.reviewNo}: finding must be 1-4`);
-    if (c.allotment > 9999 || c.errorAmount > 9999)
+    if (!DISP_CODES.includes(c.disposition))
+      errs.push(
+        `Review ${c.reviewNo}: disposition must be one of ${DISP_WORDS}`,
+      );
+    // FNS-380-1 item 7: items 8 and 10 are entered for a complete review only.
+    if (c.disposition === DISP_COMPLETE) {
+      if (c.item8 === null || ![1, 2, 3, 4].includes(c.item8))
+        errs.push(`Review ${c.reviewNo}: finding must be 1-4`);
+    } else if (
+      DISP_CODES.includes(c.disposition) &&
+      (c.item8 !== null || c.errorAmount !== null)
+    )
+      errs.push(
+        `Review ${c.reviewNo}: a review that is not complete has no finding or error amount`,
+      );
+    if (c.allotment > 9999 || (c.errorAmount ?? 0) > 9999)
       errs.push(
         `Review ${c.reviewNo}: dollar amounts exceed the 4-digit field`,
       );
@@ -124,9 +143,12 @@ export function buildUpload(
       ['380.A.Supervisor', c.supervisor],
       ['380.A.ClearedDate', mdy(c.clearedDate)],
       ['380.D.Disposition', c.disposition],
-      ['380.D.Finding', String(c.item8)],
+      ['380.D.Finding', c.item8 === null ? '' : String(c.item8)],
       ['380.D.Allotment', String(Math.round(c.allotment))],
-      ['380.D.ErrorAmount', String(Math.round(c.errorAmount))],
+      [
+        '380.D.ErrorAmount',
+        c.errorAmount === null ? '' : String(Math.round(c.errorAmount)),
+      ],
     ];
     for (const [id, v] of f) {
       if (v === null || v === undefined || v === '') continue;

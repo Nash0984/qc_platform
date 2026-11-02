@@ -66,6 +66,8 @@ export interface Reference {
   DISC: Record<string, string>;
   OCC: Record<string, string>;
   FIND: Record<string, string>;
+  /** FNS-380-1 item 7 disposition codes. */
+  DISP: Record<string, string>;
   stages: string[];
   dispositionDays: number;
   dueSoonDays: number;

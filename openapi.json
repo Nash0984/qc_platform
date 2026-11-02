@@ -521,7 +521,38 @@
         }
       },
       "patch": {
+        "operationId": "cases.update",
+        "summary": "Save the reviewer's work on a case, including its disposition",
         "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "description": "The case version the change was made on. Required.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "patch": {
+                    "description": "The fields to save. Required. Unknown fields and wrong values are refused with a message that names them.",
+                    "type": "object",
+                    "properties": {
+                      "disposition": {
+                        "description": "FNS-380-1 item 7 disposition of an active case (7 CFR 275.12(g)): 1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected.",
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {"type": "string"},
@@ -531,7 +562,19 @@
           }
         ],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"ok": {"type": "boolean", "enum": [true]}},
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},

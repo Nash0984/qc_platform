@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart and utility-standard check, error findings, narratives, supervisory review (clear or return), and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7), error findings, narratives, supervisory review (clear or return), and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -182,6 +182,8 @@ interface CaseRecord {
     item8: number | null;
     errorAmount: number | null;
     clearedBy: string | null;
+    /** FNS-380-1 item 7 code; null until recorded. */
+    disposition: string | null;
     version: number;
   };
   flags: {code: string; text: string}[];
@@ -1436,6 +1438,39 @@ export default function CasePage({
                     the reviewer.
                   </p>
                 )}
+                {s.type === 'Active' ? (
+                  <div className="mt-3 max-w-sm space-y-2">
+                    <Label htmlFor="disposition">
+                      Disposition (Form FNS-380-1 item 7)
+                    </Label>
+                    {editable ? (
+                      <Select
+                        value={s.disposition ?? ''}
+                        onValueChange={x => void patch({disposition: x})}
+                      >
+                        <SelectTrigger
+                          id="disposition"
+                          aria-label="Disposition (Form FNS-380-1 item 7)"
+                        >
+                          <SelectValue placeholder="Choose one" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(R.DISP).map(([k, t]) => (
+                            <SelectItem key={k} value={k}>
+                              {k} {t}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <p id="disposition" className="text-sm">
+                        {s.disposition
+                          ? `${s.disposition} ${R.DISP[s.disposition]}`
+                          : 'Not recorded yet'}
+                      </p>
+                    )}
+                  </div>
+                ) : null}
               </Panel>
               <ComparisonTwoPanel
                 data={C.data}
