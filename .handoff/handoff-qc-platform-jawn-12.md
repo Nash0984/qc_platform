@@ -243,6 +243,7 @@ Same as handoff #11 section 10, with these exact paths from this chat:
 4. `npm ci`, `pnpm --dir portal install --frozen-lockfile`, `npm run hooks`.
 5. `PLAYWRIGHT_BROWSERS_PATH=<scratchpad>/pw npx playwright-core install chromium` (build 1248) and export it for `npm run verify`.
 6. Set `LANG=C.UTF-8`. Run `npm run verify` in a `git worktree`; it takes about 15 minutes.
+7. Codacy, without asking: `npm install -g @codacy/codacy-cloud-cli @codacy/analysis-cli`, then check whether `CODACY_API_TOKEN` is set (test with `[ -n "$CODACY_API_TOKEN" ]`; never print it). If set, run `codacy login --token "$CODACY_API_TOKEN"` and confirm with `codacy repo`. If not set, tell Graham once: add `CODACY_API_TOKEN` in the environment's settings (cloud environment menu in the session title bar, Edit, Network secrets or environment variables); a new session picks it up. Never ask him to paste a token into the chat. The token given on 2026-11-01 was stored only in an old container (`/root/.codacy/credentials`), which is gone.
 
 ## 11. Next steps
 
