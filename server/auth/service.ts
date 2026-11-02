@@ -12,7 +12,7 @@
 import {randomUUID} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
-import {type AgencyConfig, rolesFor, roleSql} from '../config.js';
+import {type AgencyConfig, roleName, rolesFor, roleSql} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {
@@ -218,7 +218,7 @@ export class AuthService {
     if (ieeRoles.length)
       throw new AuthError(
         'iee_role_from_idp',
-        `${ieeRoles.join(', ')} comes from the eligibility system sign-in. Ask the eligibility system team to put the person in the matching group.`,
+        `These roles come from the eligibility system sign-in: ${ieeRoles.map(r => roleName(this.cfg, r)).join(', ')}. Ask the eligibility system team to put the person in the matching group.`,
         400,
       );
   }
@@ -311,11 +311,12 @@ export class AuthService {
       outcome: 'deny',
       detail: {reason: 'role_kind', role: wrong, kind},
     });
+    const name = roleName(this.cfg, wrong);
     throw new AuthError(
       'role_kind',
       kind === 'service'
-        ? `${wrong} is a role for people, and this is a service account. Give it a service role.`
-        : `${wrong} is a role for service accounts, and this account is for a person. Give it a role for people.`,
+        ? `${name} is a role for people, and this is a service account. Choose a service role, then save again.`
+        : `${name} is a role for service accounts, and this account is for a person. Choose a role for people, then save again.`,
       400,
     );
   }

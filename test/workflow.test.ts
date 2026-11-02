@@ -25,6 +25,7 @@ import {
 } from '../server/domain/codes.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
+import {roleName} from '../server/config.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -310,8 +311,12 @@ test("a person's role on a service account is refused with a deny audit row, and
   )!;
   await assert.rejects(
     () => w.auth.setRoles(svcId, [human], admin),
-    (e: {code?: string; status?: number}) =>
-      e.code === 'role_kind' && e.status === 400,
+    (e: {code?: string; status?: number; message: string}) =>
+      e.code === 'role_kind' &&
+      e.status === 400 &&
+      // The role's display name from the agency's vocabulary, never its id (docs/COPY_STANDARD.md).
+      e.message.startsWith(`${roleName(w.cfg, human)} is a role for people`) &&
+      !e.message.includes(human),
   );
   const deny = await w.db.query<{detail: string}>(
     "SELECT detail FROM audit_log WHERE action='user.roles' AND outcome='deny' AND resource_id=$1",
