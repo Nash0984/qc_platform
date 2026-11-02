@@ -19,7 +19,7 @@
     "start": "tsx server/server.ts",
     "build": "pnpm --dir portal run build",
     "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
-    "test:coverage": "c8 --reporter=lcovonly --exclude='test/**' npm run --silent test",
+    "test:coverage": "c8 --merge-async --reporter=lcovonly --exclude='test/**' npm run --silent test",
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "verify": "bash scripts/verify.sh",
     "scan:secrets": "tsx scripts/scan_secrets.ts .",
