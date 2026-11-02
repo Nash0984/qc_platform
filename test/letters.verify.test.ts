@@ -312,6 +312,57 @@ test('X-13.5: a booked interpreter appears on the contact log with language, ser
   assert.equal(req.language, 'es');
 });
 
+test("language choices and interpreter requests follow the case's own access: other staff are refused and logged, and the list leaves out their cases (F3, CWE-639)", async () => {
+  const w = await world();
+  const own = w.cases[0].id;
+  const r2 = await w.P('reviewer2@demo.example');
+  const forbidden = (e: {code?: string; status?: number}) =>
+    e.code === 'forbidden' && e.status === 403;
+  const pref = {
+    writtenLanguage: 'es',
+    needsInterpreter: true,
+    source: 'worker_entered',
+  };
+  await w.lang.setPreference(w.r1, own, pref);
+  assert.equal((await w.lang.preference(w.r1, own))?.writtenLanguage, 'es');
+  await assert.rejects(() => w.lang.preference(r2, own), forbidden);
+  await assert.rejects(() => w.lang.preference(w.policy, own), forbidden);
+  await assert.rejects(
+    () => w.lang.setPreference(r2, own, {...pref, writtenLanguage: 'en'}),
+    forbidden,
+  );
+  const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
+  await assert.rejects(
+    () => w.lang.createRequest(r2, {...ask, caseId: own}),
+    forbidden,
+  );
+  const onCase = await w.lang.createRequest(w.r1, {...ask, caseId: own});
+  const noCase = await w.lang.createRequest(r2, ask);
+  await assert.rejects(
+    () => w.lang.setRequestStatus(r2, onCase.id, 'cancelled'),
+    forbidden,
+  );
+  const seen = async (p: Principal) =>
+    (await w.lang.requests(p)).map(r => r.id).sort();
+  assert.deepEqual(await seen(r2), [noCase.id]);
+  assert.deepEqual(await seen(w.r1), [onCase.id, noCase.id].sort());
+  // Nothing r2 tried changed the household's choice or wrote to the case.
+  assert.equal((await w.lang.preference(w.r1, own))?.writtenLanguage, 'es');
+  const denies = (
+    await w.db.query<{action: string}>(
+      "SELECT action FROM audit_log WHERE resource_type='case' AND resource_id=$1 AND outcome='deny' ORDER BY seq",
+      [own],
+    )
+  ).rows.map(r => r.action);
+  assert.deepEqual(denies, [
+    'language.pref.get',
+    'language.pref.get',
+    'language.pref.set',
+    'language.interpreter.create',
+    'language.interpreter.status',
+  ]);
+});
+
 test('a letter that names an outside picture, style sheet and font still prints, and the browser asks for none of them', async () => {
   const asked: string[] = [];
   const server = createServer((req, res) => {
