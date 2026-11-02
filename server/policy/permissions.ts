@@ -7,11 +7,15 @@
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in settings/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
 import type {AgencyConfig} from '../config.js';
 import {GRADE_READ, readsByGrade} from './read_lower_grade_cases.js';
+import type {Queryable} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {Audit} from '../audit/chain.js';
+import {DomainError} from '../domain/errors.js';
 
 export interface Principal {
   id: string;
@@ -260,4 +264,71 @@ export class Policy {
     for (const r of roles) if (!this.cfg.roles[r]) return `unknown role ${r}`;
     return null;
   }
+}
+
+/** The case columns Policy.canReadCase needs, with the reviewer's supervisor and grade. Callers add the WHERE clause. */
+export const CASE_REF_SQL =
+  'SELECT c.id, c.reviewer_id, c.office, c.stage, c.cleared_by, c.transmitted_at, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id';
+
+/** What a service needs to check a case: its database, agency, rules and audit log. */
+export interface CaseCheck {
+  db: Queryable;
+  agencyId: string;
+  policy: Policy;
+  audit: Pick<Audit, 'append'>;
+}
+
+/**
+ * Loads the case and checks the person may see it (Policy.canReadCase): `{review: true}` for a caller that only reads, nothing for one that acts on the case.
+ * A missing case is 404. A refusal is a deny audit row on the case with the policy's reason, then 403 with a next step.
+ */
+export async function mustReadCase(
+  ctx: CaseCheck,
+  p: Principal,
+  caseId: string,
+  action: string,
+  opts: {review?: boolean} = {},
+): Promise<void> {
+  const c = await one<CaseRef>(
+    ctx.db,
+    `${CASE_REF_SQL} WHERE c.id=$1 AND c.agency_id=$2`,
+    [caseId, ctx.agencyId],
+  );
+  if (!c)
+    throw new DomainError(
+      'not_found',
+      'No case in this agency has that id. Check the case link and try again.',
+      404,
+    );
+  const d = ctx.policy.canReadCase(p, c, opts);
+  if (d.allow) return;
+  await ctx.audit.append({
+    actorId: p.id,
+    actorRoles: p.roles,
+    action,
+    resourceType: 'case',
+    resourceId: caseId,
+    outcome: 'deny',
+    detail: {reason: d.reason, rule: d.rule},
+  });
+  throw new DomainError(
+    'forbidden',
+    'Ask your supervisor to assign this case to you, then try again.',
+    403,
+  );
+}
+
+/** The ids of this agency's cases the person may read, for a list query to filter on before its row limit. Same rule as the case list: canReadCase with `review` for each case. */
+export async function readableCaseIds(
+  ctx: Omit<CaseCheck, 'audit'>,
+  p: Principal,
+): Promise<string[]> {
+  const refs = await q<CaseRef>(
+    ctx.db,
+    `${CASE_REF_SQL} WHERE c.agency_id=$1`,
+    [ctx.agencyId],
+  );
+  return refs
+    .filter(c => ctx.policy.canReadCase(p, c, {review: true}).allow)
+    .map(c => c.id);
 }

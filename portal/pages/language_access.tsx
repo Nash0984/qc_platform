@@ -7,7 +7,7 @@
  * @see X-13.5
  * @remarks
  * Data handled: State-entered wording and word lists; interpreter requests show a case id, a language and a date. Everything goes to the server; nothing is kept in the browser.
- * Access: language:manage to change anything; letter:send, letter:edit, letter:approve or call:handle to open the page and view. Enforced by App and the server.
+ * Access: language:manage to change anything; letter:send, letter:edit, letter:approve or call:handle to open the page and view. Interpreter requests tied to a case show only when the person may read that case, so letter:edit alone sees only requests with no case. Enforced by App and the server.
  */
 import {InterpreterLists} from '@/components/app/interpreter_lists';
 import {useState} from 'react';

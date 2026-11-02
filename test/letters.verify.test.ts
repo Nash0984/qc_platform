@@ -363,6 +363,23 @@ test("language choices and interpreter requests follow the case's own access: ot
   ]);
 });
 
+test("the interpreter request list leaves out other people's cases before its row limit, so a page of them never hides a request the person may see (F3 review, CWE-639)", async () => {
+  const w = await world();
+  const own = w.cases[0].id;
+  const r2 = await w.P('reviewer2@demo.example');
+  const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
+  const mine = await w.lang.createRequest(r2, ask);
+  // More newer requests on reviewer1's case than the list returns in one page.
+  await w.db.query(
+    "INSERT INTO interpreter_requests (id, agency_id, case_id, language, service_type, context, requested_by, created_at) SELECT gen_random_uuid(), $1, $2, 'es', 'phone', 'interview', $3, now() + interval '1 minute' FROM generate_series(1, 250)",
+    [w.cfg.agencyId, own, w.r1.id],
+  );
+  assert.deepEqual(
+    (await w.lang.requests(r2)).map(r => r.id),
+    [mine.id],
+  );
+});
+
 test('a letter that names an outside picture, style sheet and font still prints, and the browser asks for none of them', async () => {
   const asked: string[] = [];
   const server = createServer((req, res) => {
