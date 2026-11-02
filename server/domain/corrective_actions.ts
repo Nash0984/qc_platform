@@ -41,6 +41,25 @@ export const PLAN_STATUSES = [
 ] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
+/** One corrective_actions row as the plan list and the status move read it, with the due date as text. */
+interface PlanRow {
+  id: string;
+  agency_id: string;
+  office: string | null;
+  element: string | null;
+  title: string;
+  owner: string | null;
+  due: Date | null;
+  status: PlanStatus;
+  description: string | null;
+  owner_user_id: string | null;
+  training_module_id: string | null;
+  created_by: string | null;
+  created_at: Date;
+  closed_at: Date | null;
+  due_text: string | null;
+}
+
 /** The only moves a plan may make. Returning a submitted plan to draft needs a note. */
 export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
   draft: ['submitted', 'withdrawn'],
@@ -537,30 +556,7 @@ export class CorrectiveActionService {
           [this.cfg.agencyId],
         )
       )?.d ?? DUE_SOON_DAYS;
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      office: string | null;
-      element: string | null;
-      title: string;
-      owner: string | null;
-      due: Date | null;
-      status:
-        | 'draft'
-        | 'submitted'
-        | 'approved'
-        | 'in_progress'
-        | 'closed'
-        | 'withdrawn';
-      description: string | null;
-      owner_user_id: string | null;
-      training_module_id: string | null;
-      created_by: string | null;
-      created_at: Date;
-      closed_at: Date | null;
-      due_text: string | null;
-      owner_name: string | null;
-    }>(
+    const rows = await q<PlanRow & {owner_name: string | null}>(
       this.db,
       `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
       WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`,
@@ -669,29 +665,7 @@ export class CorrectiveActionService {
         id,
         'no permission to write corrective actions',
       );
-    const a = await one<{
-      id: string;
-      agency_id: string;
-      office: string | null;
-      element: string | null;
-      title: string;
-      owner: string | null;
-      due: Date | null;
-      status:
-        | 'draft'
-        | 'submitted'
-        | 'approved'
-        | 'in_progress'
-        | 'closed'
-        | 'withdrawn';
-      description: string | null;
-      owner_user_id: string | null;
-      training_module_id: string | null;
-      created_by: string | null;
-      created_at: Date;
-      closed_at: Date | null;
-      due_text: string | null;
-    }>(
+    const a = await one<PlanRow>(
       this.db,
       'SELECT *, due::text AS due_text FROM corrective_actions WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
