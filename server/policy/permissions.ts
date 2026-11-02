@@ -63,6 +63,11 @@ export class Policy {
   has(p: Principal, perm: string) {
     return this.permissionsOf(p).has(perm);
   }
+  /** Whether the principal holds at least one of these permissions. */
+  hasAny(p: Principal, perms: readonly string[]) {
+    const own = this.permissionsOf(p);
+    return perms.some(x => own.has(x));
+  }
 
   /**
    * Can the principal see this case at all? Statewide, post-transmission-only roles never see case files.
