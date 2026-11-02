@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates and sample counts from a person, and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates and the negative sample counts from a person, counts the active "not complete" share from the disposition stored on each active case, and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
  * @module domain/corrective_actions
- * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
+ * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g)
  * @remarks
- * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads only yearly rates and sample counts.
+ * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates and sample counts, and counts the active cases of the year by their disposition code without reading any case record.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
@@ -21,6 +21,7 @@ import {EngineMismatch} from './calc.js';
 import {FactsNeeded, SolverFailed} from '../rules/solve.js';
 import {diffDays} from './deadlines.js';
 import {monthsOfFiscalYear} from './sampling.js';
+import {DISP_COMPLETE, DISP_INCOMPLETE} from './codes.js';
 import {todayYmd} from './deadlines.js';
 import {
   asPercent,
@@ -39,6 +40,25 @@ export const PLAN_STATUSES = [
   'withdrawn',
 ] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
+
+/** One corrective_actions row as the plan list and the status move read it, with the due date as text. */
+interface PlanRow {
+  id: string;
+  agency_id: string;
+  office: string | null;
+  element: string | null;
+  title: string;
+  owner: string | null;
+  due: Date | null;
+  status: PlanStatus;
+  description: string | null;
+  owner_user_id: string | null;
+  training_module_id: string | null;
+  created_by: string | null;
+  created_at: Date;
+  closed_at: Date | null;
+  due_text: string | null;
+}
 
 /** The only moves a plan may make. Returning a submitted plan to draft needs a note. */
 export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
@@ -65,11 +85,15 @@ export interface SampleCount {
   sampled: number;
   notComplete: number;
 }
+/** A sample whose share cannot be counted, with the reason in plain words. */
+export interface ShareUnavailable {
+  unavailable: string;
+}
 /** The year's QC figures that 7 CFR 275.16(b) tests. Rates are percents from 0 to 100. A missing figure is null or left out. */
 export interface TriggerInput {
   paymentErrorRatePct?: number | null;
   negativeErrorRatePct?: number | null;
-  active?: SampleCount | null;
+  active?: SampleCount | ShareUnavailable | null;
   negative?: SampleCount | null;
 }
 /**
@@ -124,9 +148,12 @@ const rateOf = (v: number | null | undefined): Checked => {
       }
     : {ok: true, value: p};
 };
-const shareOf = (s: SampleCount | null | undefined): Checked => {
+const shareOf = (
+  s: SampleCount | ShareUnavailable | null | undefined,
+): Checked => {
   if (!s)
     return {ok: false, reason: 'No sample counts were given. Enter them.'};
+  if ('unavailable' in s) return {ok: false, reason: s.unavailable};
   const whole = (n: number) => Number.isSafeInteger(n) && n >= 0;
   if (!whole(s.sampled) || !whole(s.notComplete) || s.sampled === 0)
     return {
@@ -249,11 +276,14 @@ const TriggerCheck = z
       }, 'Enter the FNA notice date as a real date, year-month-day, such as 2026-06-30.'),
     paymentErrorRatePct: z.number().nullable().optional(),
     negativeErrorRatePct: z.number().nullable().optional(),
+    // The active sample is counted from the dispositions stored on the cases, so it is never typed in.
     active: z
-      .object({sampled: z.number(), notComplete: z.number()})
-      .strict()
-      .nullable()
+      .undefined({
+        error:
+          'Leave out the active sample counts. The check counts them from the disposition recorded on each case.',
+      })
       .optional(),
+    // Typed in: negative cases code their disposition on Form FNS-245 (7 CFR 275.13(e)), and those codes are not stored in the platform yet.
     negative: z
       .object({sampled: z.number(), notComplete: z.number()})
       .strict()
@@ -329,7 +359,7 @@ export class CorrectiveActionService {
   }
 
   /**
-   * 7 CFR 275.16(b): a person enters the fiscal year's FNA-published rates and the sample counts, and the check tests them on the rule engine and Z3.
+   * 7 CFR 275.16(b): a person enters the fiscal year's FNA-published rates and the negative sample counts; the active "not complete" share is counted from the disposition stored on each active case. The check tests them on the rule engine and Z3.
    * When an item is met and the year has no open plan, a draft plan is made for a person to complete and approve. Adapted from JAWN
    * jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts checkThresholdAndAutoFlag (b75fbe6cf); its rolling 6-month count, fixed 6% and
    * automatic fiscal year from the clock are not carried over.
@@ -345,7 +375,9 @@ export class CorrectiveActionService {
     if (!this.qc)
       throw new Error('The trigger check needs the QC rule records');
     const b = TriggerCheck.parse(input);
-    const {fiscalYear, fnaNoticeDate, ...figures} = b;
+    const {fiscalYear, fnaNoticeDate, ...typed} = b;
+    const activeSample = await this.activeSample(fiscalYear);
+    const figures: TriggerInput = {...typed, active: activeSample.share};
     const {results, proofs} = await provedOrDomainError(
       this.qc,
       lastMonthOf(fiscalYear),
@@ -354,7 +386,7 @@ export class CorrectiveActionService {
     const met = results.flatMap(r =>
       r.status === 'met'
         ? [
-            `${r.label}: the limit is ${r.threshold}%, the figure entered is ${r.value}%`,
+            `${r.label}: the limit is ${r.threshold}%, the figure ${r.item === TRIGGER_FACTS.active ? 'counted from the cases' : 'entered'} is ${r.value}%`,
           ]
         : [],
     );
@@ -396,11 +428,61 @@ export class CorrectiveActionService {
       fiscalYear,
       fnaNoticeDate,
       figures,
+      activeSample: activeSample.counts,
       results: results.map(r => ({item: r.item, status: r.status})),
       proofs,
       planCreated: plan?.created ?? false,
     });
-    return {fiscalYear, results, proofs, plan};
+    return {
+      fiscalYear,
+      activeSample: activeSample.counts,
+      results,
+      proofs,
+      plan,
+    };
+  }
+
+  /**
+   * 7 CFR 275.16(b)(4) for the active sample: the share of the fiscal year's active QC cases coded not complete (FNS-380-1 item 7 code 3, 7 CFR 275.12(g)(1)).
+   * The share is out of the cases coded complete or not complete. Cases coded not subject to review (7 CFR 275.12(g)(2)) or deselected are eliminated from the sample, so they are not counted.
+   * The share is unavailable while any case has no disposition, so a partial count is never reported as "not met".
+   */
+  private async activeSample(fy: number) {
+    const c = (await one<{
+      cases: number;
+      complete: number;
+      notComplete: number;
+      notYetCoded: number;
+    }>(
+      this.db,
+      `SELECT count(*)::int AS cases, count(*) FILTER (WHERE disposition = $3)::int AS complete,
+         count(*) FILTER (WHERE disposition = $4)::int AS "notComplete", count(*) FILTER (WHERE disposition IS NULL)::int AS "notYetCoded"
+       FROM cases WHERE agency_id = $1 AND kind = 'qc' AND case_type = 'Active' AND sample_month = ANY($2::text[])`,
+      [
+        this.cfg.agencyId,
+        monthsOfFiscalYear(fy),
+        DISP_COMPLETE,
+        DISP_INCOMPLETE,
+      ],
+    ))!;
+    const sampled = c.complete + c.notComplete;
+    const counts = {...c, sampled};
+    const plural = (n: number, one: string, many: string) =>
+      `${n} active ${n === 1 ? one : many}`;
+    const share: SampleCount | ShareUnavailable = !c.cases
+      ? {
+          unavailable: `No active cases from fiscal year ${fy} are in the platform, so the "not complete" share cannot be counted. Load the year's active sample first.`,
+        }
+      : c.notYetCoded
+        ? {
+            unavailable: `${plural(c.notYetCoded, 'case', 'cases')} from fiscal year ${fy} ${c.notYetCoded === 1 ? 'has' : 'have'} no disposition yet. Record the disposition on each case, then run the check again.`,
+          }
+        : !sampled
+          ? {
+              unavailable: `No active case from fiscal year ${fy} is coded complete or incomplete, so the "not complete" share cannot be counted.`,
+            }
+          : {sampled, notComplete: c.notComplete};
+    return {counts, share};
   }
 
   private async deny(
@@ -474,30 +556,7 @@ export class CorrectiveActionService {
           [this.cfg.agencyId],
         )
       )?.d ?? DUE_SOON_DAYS;
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      office: string | null;
-      element: string | null;
-      title: string;
-      owner: string | null;
-      due: Date | null;
-      status:
-        | 'draft'
-        | 'submitted'
-        | 'approved'
-        | 'in_progress'
-        | 'closed'
-        | 'withdrawn';
-      description: string | null;
-      owner_user_id: string | null;
-      training_module_id: string | null;
-      created_by: string | null;
-      created_at: Date;
-      closed_at: Date | null;
-      due_text: string | null;
-      owner_name: string | null;
-    }>(
+    const rows = await q<PlanRow & {owner_name: string | null}>(
       this.db,
       `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
       WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`,
@@ -606,29 +665,7 @@ export class CorrectiveActionService {
         id,
         'no permission to write corrective actions',
       );
-    const a = await one<{
-      id: string;
-      agency_id: string;
-      office: string | null;
-      element: string | null;
-      title: string;
-      owner: string | null;
-      due: Date | null;
-      status:
-        | 'draft'
-        | 'submitted'
-        | 'approved'
-        | 'in_progress'
-        | 'closed'
-        | 'withdrawn';
-      description: string | null;
-      owner_user_id: string | null;
-      training_module_id: string | null;
-      created_by: string | null;
-      created_at: Date;
-      closed_at: Date | null;
-      due_text: string | null;
-    }>(
+    const a = await one<PlanRow>(
       this.db,
       'SELECT *, due::text AS due_text FROM corrective_actions WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],

@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-02 Each active QC case stores its disposition
+
+- `cases.disposition` holds the FNS-380-1 item 7 code of an active case: 1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected (`settings/sources/fns-380-1-with-instructions.txt`, item 7; 7 CFR 275.12(g)). The codes come from `settings/data/fns-380-1-codes.json`, and the database refuses any other code. It is null until the reviewer records it. A cleared or released case cannot change it.
+- A reviewer records it through `PATCH /api/cases/:id` (`cases.update`) with the same per-case check as the other work fields, and on the case screen under the computation. An active case cannot leave Determination without one. An unknown code is refused with a message that lists the codes.
+- The Federal upload file sends each case's stored code in `380.D.Disposition`, in place of a fixed `1`. A case coded 2, 3 or 4 carries no finding (item 8) or error amount (item 10). A cleared case with no disposition stops the file and is named in the message.
+- The trigger check counts the 7 CFR 275.16(b)(4) active "not complete" share from the stored codes: code 3 out of the cases coded 1 or 3. It reports the share as unavailable while any case of the year has no code. Typed active counts are refused. Negative counts are still typed in, because the Form FNS-245 codes are not stored.
+
 ## 2026-11-01 CircleCI is removed; npm run verify is the merge gate
 
 - `.circleci/config.yml` is deleted. CircleCI's usage ran out on 2026-11-01 at 18:31 UTC, and the owner decided not to rely on it. A pull request merges on a full `npm run verify`, run in a Claude Code session or locally, with the result posted on the pull request.
