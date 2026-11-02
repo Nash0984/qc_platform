@@ -86,6 +86,20 @@ export function rolesFor(
   return cfg.roleFunctions[fn];
 }
 
+/** A role's display name: the agency's own word for it in `vocabulary` when it has one, otherwise the role id made readable ("system_admin" becomes "System admin"). The portal's roleName in portal/lib/api.ts gives the same result. */
+export function roleName(
+  cfg: Pick<AgencyConfig, 'vocabulary'>,
+  role: string,
+): string {
+  const own = cfg.vocabulary[role];
+  if (own) return own;
+  const t = role
+    .split('_')
+    .map(w => (['qc', 'qa', 'fns', 'iee'].includes(w) ? w.toUpperCase() : w))
+    .join(' ');
+  return t ? t[0].toUpperCase() + t.slice(1) : role;
+}
+
 /** The same list as quoted SQL values. Ids are checked against a strict pattern when the configuration loads. */
 export function roleSql(
   cfg: Pick<AgencyConfig, 'roleFunctions'>,

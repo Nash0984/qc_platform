@@ -12,7 +12,7 @@
 import {createHmac, hkdfSync, randomUUID} from 'node:crypto';
 import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
+import {type AgencyConfig, roleName} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import type {AuthService} from '../auth/service.js';
 import type {Principal} from '../policy/permissions.js';
@@ -222,22 +222,7 @@ export class AccountWatch {
   }
   /** Roles as the State names them ("QC Director"), the same names the screens use. */
   private roleNames(roles: string[]): string {
-    return roles
-      .map(
-        r =>
-          this.cfg.vocabulary[r] ??
-          r
-            .split('_')
-            .map((w, i) =>
-              ['qc', 'qa', 'fns', 'iee'].includes(w)
-                ? w.toUpperCase()
-                : i
-                  ? w
-                  : w[0].toUpperCase() + w.slice(1),
-            )
-            .join(' '),
-      )
-      .join(', ');
+    return roles.map(r => roleName(this.cfg, r)).join(', ');
   }
   private async nameOf(id: string | null): Promise<string> {
     if (!id) return 'Someone';
