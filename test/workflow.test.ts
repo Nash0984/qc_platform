@@ -294,6 +294,47 @@ test('nobody changes their own roles by hand: 403 self_role_change with a deny a
   assert.equal((await w.audit.verify()).ok, true);
 });
 
+test("a person's role on a service account is refused with a deny audit row, and a service key never carries one (F1, CWE-266)", async () => {
+  const w = await world();
+  const admin = w.seeded.ids['admin@demo.example'];
+  const svcId = (
+    await w.db.query<{id: string}>(
+      "SELECT id FROM users WHERE kind='service' AND agency_id=$1 LIMIT 1",
+      [w.cfg.agencyId],
+    )
+  ).rows[0].id;
+  const human = Object.keys(w.cfg.roles).find(
+    r =>
+      w.cfg.roles[r].kind === 'human' &&
+      w.cfg.roles[r].permissions.includes('case:read:all'),
+  )!;
+  await assert.rejects(
+    () => w.auth.setRoles(svcId, [human], admin),
+    (e: {code?: string; status?: number}) =>
+      e.code === 'role_kind' && e.status === 400,
+  );
+  const deny = await w.db.query<{detail: string}>(
+    "SELECT detail FROM audit_log WHERE action='user.roles' AND outcome='deny' AND resource_id=$1",
+    [svcId],
+  );
+  assert.equal(deny.rows.length, 1);
+  assert.equal(
+    (JSON.parse(deny.rows[0].detail) as {reason?: string}).reason,
+    'role_kind',
+  );
+  // A role stored before this check existed is dropped when the key is used.
+  await w.db.query(
+    'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
+    [svcId, human, admin],
+  );
+  const key = await w.auth.createApiKey(svcId, 'test', admin);
+  const p = (await w.auth.principalFromApiKey(key))!;
+  assert.ok(p.roles.length > 0);
+  assert.ok(!p.roles.includes(human));
+  assert.ok(p.roles.every(r => w.cfg.roles[r].kind === 'service'));
+  assert.equal((await w.audit.verify()).ok, true);
+});
+
 test('calc matches the workbench and thresholds are respected', async () => {
   await world();
   const P = testParams();
