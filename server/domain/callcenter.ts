@@ -6,7 +6,7 @@
  * @module domain/callcenter
  * @remarks
  * Data handled: raw phone numbers are never stored (keyed hash only); staff screens show a masked name (first initial and surname); callback needs recorded client consent; every action is audited.
- * Access: `intake:call` (service account) to report calls; `call:handle` (human staff) to subscribe, answer, complete and work callbacks.
+ * Access: `intake:call` (service account) to report calls; `call:handle` (human staff) to subscribe, answer, complete and work callbacks. A callback also needs case read on its case (mustReadCase, Policy.canReadCase, without a grade read) to queue, claim or close it; the callback list leaves out cases the person cannot read before its row limit, and each refusal is logged against the case.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -14,7 +14,13 @@ import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
-import {Policy, type Principal} from '../policy/permissions.js';
+import {
+  type CaseCheck,
+  mustReadCase,
+  Policy,
+  type Principal,
+  readableCaseIds,
+} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {callerHash} from './call_hash.js';
 
@@ -83,6 +89,43 @@ export class CallCenterService {
   }
   private can(p: Principal, perm: string) {
     return this.policy.has(p, perm);
+  }
+  private get cases(): CaseCheck {
+    return {
+      db: this.db,
+      agencyId: this.cfg.agencyId,
+      policy: this.policy,
+      audit: this.audit,
+    };
+  }
+  /** A callback is worked only by someone who may act on its case (Policy.canReadCase); a refusal is logged against the case. */
+  private async mustSeeCallbackCase(p: Principal, id: string, action: string) {
+    const r = await one<{case_id: string}>(
+      this.db,
+      'SELECT case_id FROM callback_requests WHERE id=$1 AND agency_id=$2',
+      [id, this.cfg.agencyId],
+    );
+    if (!r)
+      throw new DomainError(
+        'not_found',
+        'No callback has that id. Refresh the list and try again.',
+        404,
+      );
+    await mustReadCase(this.cases, p, r.case_id, action);
+  }
+  /** Refuses a callback unless the client agreed to be called back by voice or text on this case. */
+  private async callbackConsent(caseId: string): Promise<void> {
+    const ok = await one<{'1': number}>(
+      this.db,
+      "SELECT 1 FROM contact_preferences cp JOIN cases c ON c.review_no=cp.case_ref AND c.agency_id=cp.agency_id WHERE c.id=$2 AND cp.agency_id=$1 AND cp.channel IN ('voice','sms') AND cp.consent='granted'",
+      [this.cfg.agencyId, caseId],
+    );
+    if (!ok)
+      throw new DomainError(
+        'NO_CONSENT',
+        'The client has not agreed to be called back. Ask the client for consent and record it first.',
+        409,
+      );
   }
 
   /** What a caller hears first: language choice, and the TTY / relay-service notice. */
@@ -243,23 +286,8 @@ export class CallCenterService {
       .object({caseId: z.string(), language: z.string().max(10).optional()})
       .strict()
       .parse(input);
-    const cs = await one<{review_no: string}>(
-      this.db,
-      'SELECT review_no FROM cases WHERE id=$1 AND agency_id=$2',
-      [b.caseId, this.cfg.agencyId],
-    );
-    if (!cs) throw new DomainError('not_found', 'Case not found', 404);
-    const ok = await one<{'1': number}>(
-      this.db,
-      "SELECT 1 FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel IN ('voice','sms') AND consent='granted'",
-      [this.cfg.agencyId, cs.review_no],
-    );
-    if (!ok)
-      throw new DomainError(
-        'NO_CONSENT',
-        'The client has not agreed to be called back.',
-        409,
-      );
+    await mustReadCase(this.cases, p, b.caseId, 'call.callback');
+    await this.callbackConsent(b.caseId);
     const id = randomUUID(),
       due = new Date(Date.now() + c.callbackWithinHours * 3_600_000);
     await this.db.query(
@@ -290,14 +318,16 @@ export class CallCenterService {
       return this.deny(p, 'call.callbacks', 'no permission to take calls');
     return q(
       this.db,
-      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') ORDER BY r.due_at LIMIT 200',
-      [this.cfg.agencyId],
+      // Callbacks on cases the person cannot read are left out before the row limit.
+      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') AND r.case_id = ANY($2) ORDER BY r.due_at LIMIT 200',
+      [this.cfg.agencyId, await readableCaseIds(this.cases, p)],
     );
   }
   async claimCallback(p: Principal, id: string) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
       return this.deny(p, 'call.claim', 'no permission to take calls');
+    await this.mustSeeCallbackCase(p, id, 'call.claim');
     const r = await this.db.query(
       "UPDATE callback_requests SET status='claimed', claimed_by=$3 WHERE id=$1 AND agency_id=$2 AND status='pending' RETURNING id",
       [id, this.cfg.agencyId, p.id],
@@ -319,6 +349,7 @@ export class CallCenterService {
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
       return this.deny(p, 'call.finish', 'no permission to take calls');
     const o = z.string().trim().min(3).max(300).parse(outcome);
+    await this.mustSeeCallbackCase(p, id, 'call.finish');
     const r = await this.db.query<{case_id: string}>(
       "UPDATE callback_requests SET status='done', outcome=$4 WHERE id=$1 AND agency_id=$2 AND status='claimed' AND claimed_by=$3 RETURNING case_id",
       [id, this.cfg.agencyId, p.id, o],
