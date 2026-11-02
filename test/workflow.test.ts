@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; and fixed review tasks.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; fixed review tasks; and the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file.
  * @module workflow.test
- * @see HG-2; Handbook 310 section 1240
+ * @see HG-2; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
@@ -12,7 +12,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
-import {workCase as workCaseFor} from './case_work_fixture.js';
+import {
+  workCase as workCaseFor,
+  workCaseToDetermination,
+} from './case_work_fixture.js';
+import {
+  DISP,
+  DISP_CODES,
+  DISP_COMPLETE,
+  DISP_INCOMPLETE,
+  DISP_WORDS,
+} from '../server/domain/codes.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
 
@@ -530,5 +540,188 @@ test('findings of a case released to FNS cannot be changed (Handbook 310 section
   await assert.rejects(
     () => db.query('UPDATE cases SET stage=4 WHERE id=$1', [a.summary.id]),
     /cannot be changed/,
+  );
+});
+
+test('FNS-380-1 item 7: a reviewer records each disposition code on an active case, and an unknown code is refused in plain words', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
+  for (const code of DISP_CODES) {
+    const g = await svc.get(rev1, c.id);
+    await svc.update(rev1, c.id, {disposition: code}, g.summary.version);
+    const after = await svc.get(rev1, c.id);
+    assert.equal(after.summary.disposition, code);
+    assert.equal(after.data.history.at(-1)!.text, 'Updated disposition');
+  }
+  const g = await svc.get(rev1, c.id);
+  for (const bad of ['5', '', null, 1])
+    await assert.rejects(
+      () =>
+        svc.update(rev1, c.id, {disposition: bad} as never, g.summary.version),
+      (e: {code?: string; status?: number; message?: string}) =>
+        e.code === 'bad_disposition' &&
+        e.status === 400 &&
+        e.message ===
+          `Choose a disposition from Form FNS-380-1 item 7: ${DISP_WORDS}.`,
+      `refuses ${String(bad)}`,
+    );
+  assert.equal(
+    (await svc.get(rev1, c.id)).summary.disposition,
+    DISP_CODES.at(-1),
+    'a refused code changes nothing',
+  );
+  const logged = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='case.update' AND resource_id=$1 ORDER BY seq",
+      [c.id],
+    )
+  ).rows.map(r => JSON.parse(r.detail) as {disposition?: {to: string}});
+  assert.deepEqual(
+    logged.map(d => d.disposition?.to),
+    DISP_CODES,
+    'each change is audited with its code',
+  );
+  // The database refuses a code outside item 7 even when the service is bypassed.
+  await assert.rejects(
+    () => w.db.query("UPDATE cases SET disposition='9' WHERE id=$1", [c.id]),
+    /check/,
+  );
+});
+
+test('FNS-380-1 item 7: a negative case takes no disposition until the Form FNS-245 codes are stored', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [c.id]);
+  const g = await svc.get(rev1, c.id);
+  await assert.rejects(
+    () =>
+      svc.update(rev1, c.id, {disposition: DISP_COMPLETE}, g.summary.version),
+    (e: {code?: string; message?: string}) =>
+      e.code === 'disposition_active_only' &&
+      (e.message ?? '').includes('Form FNS-245'),
+  );
+  await assert.rejects(
+    () =>
+      w.db.query('UPDATE cases SET disposition=$2 WHERE id=$1', [
+        c.id,
+        DISP_COMPLETE,
+      ]),
+    /check/,
+  );
+});
+
+test('FNS-380-1 item 7: an active case cannot leave Determination without a disposition, and a cleared one cannot change it', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  await workCaseToDetermination(svc, rev1, mine[0].id, null);
+  let g = await svc.get(rev1, mine[0].id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        !i.ok &&
+        i.text ===
+          `Record the disposition of the review (Form FNS-380-1 item 7): ${DISP_WORDS}`,
+    ),
+  );
+  await assert.rejects(
+    () => svc.advance(rev1, mine[0].id, g.summary.version),
+    (e: {code?: string}) => e.code === 'gate_open',
+  );
+  await svc.update(
+    rev1,
+    mine[0].id,
+    {disposition: DISP_COMPLETE},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, mine[0].id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        i.ok &&
+        i.text ===
+          `Disposition recorded (Form FNS-380-1 item 7): ${DISP_COMPLETE} ${DISP[DISP_COMPLETE]}`,
+    ),
+  );
+  const done = await workCase(w, rev1, mine[1].id);
+  await svc.clearance(sup, done.summary.id, {decision: 'cleared'});
+  await assert.rejects(
+    () =>
+      w.db.query('UPDATE cases SET disposition=$2 WHERE id=$1', [
+        done.summary.id,
+        DISP_INCOMPLETE,
+      ]),
+    /can only be released/,
+  );
+});
+
+test("FNS-380-1 item 7: the upload file carries each case's stored disposition, and a case with none stops the file", async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const complete = await workCaseFor(w.svc, rev1, mine[0].id);
+  const incomplete = await workCaseFor(
+    w.svc,
+    rev1,
+    mine[1].id,
+    true,
+    DISP_INCOMPLETE,
+  );
+  const missing = await workCase(w, rev1, mine[2].id);
+  for (const c of [complete, incomplete, missing])
+    assert.equal(c.summary.stageName, 'Supervisory review');
+  // Not possible through the service: the disposition is lost before clearance, as an old record might be.
+  await w.db.query('UPDATE cases SET disposition=NULL WHERE id=$1', [
+    missing.summary.id,
+  ]);
+  for (const c of [complete, incomplete, missing])
+    await svc.clearance(sup, c.summary.id, {decision: 'cleared'});
+  await assert.rejects(
+    () => svc.draftTransmittal(dir, 2026),
+    (e: {code?: string; status?: number; message?: string}) =>
+      e.code === 'no_disposition' &&
+      e.status === 409 &&
+      e.message ===
+        `These cases have no disposition recorded: ${missing.summary.reviewNo}. Record the disposition (Form FNS-380-1 item 7) on each case, then make the upload file again.`,
+  );
+  // Take the case with no disposition out of the run, as a director would by fixing it first.
+  await w.db.query("UPDATE cases SET sample_month='2030-01' WHERE id=$1", [
+    missing.summary.id,
+  ]);
+  const t = await svc.draftTransmittal(dir, 2026);
+  assert.equal(t.count, 2);
+  const file = (await svc.getTransmittal(dir, t.id)).file_text;
+  const block = (reviewNo: string) => {
+    const lines = file.split('\n');
+    const at = lines.indexOf(reviewNo);
+    const end = lines.findIndex(
+      (l, i) => i > at && (/^\d{6}$/.test(l) || l.startsWith('$TRAIL')),
+    );
+    return lines.slice(at + 1, end);
+  };
+  const a = block(complete.summary.reviewNo);
+  assert.ok(a.includes(`{380.D.Disposition}${DISP_COMPLETE}`));
+  assert.ok(a.some(l => l.startsWith('{380.D.Finding}')));
+  const b = block(incomplete.summary.reviewNo);
+  assert.ok(b.includes(`{380.D.Disposition}${DISP_INCOMPLETE}`));
+  assert.ok(
+    !b.some(
+      l =>
+        l.startsWith('{380.D.Finding}') || l.startsWith('{380.D.ErrorAmount}'),
+    ),
+    'a review that is not complete carries no finding or error amount (item 7)',
+  );
+  assert.ok(
+    b.some(l => l.startsWith('{380.D.Allotment}')),
+    'item 9 stays',
   );
 });

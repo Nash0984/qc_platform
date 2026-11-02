@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads the FNS-380-1 code tables (elements, natures, causes, discovery, occurrence, findings) from codes.json and builds an element-name lookup.
+ * @file Loads the FNS-380-1 code tables (elements, natures, causes, discovery, occurrence, findings) from codes.json and builds an element-name lookup. Reads the item 7 disposition codes from the FNS-380-1 code file in settings/data and names the codes for a completed and a not complete review.
  * @module domain/codes
- * @see server/domain/codes.json (FNS-380-1 code tables)
+ * @see server/domain/codes.json (FNS-380-1 code tables); settings/data/fns-380-1-codes.json (item 7 disposition); settings/sources/fns-380-1-with-instructions.txt item 7; 7 CFR 275.12(g)
  * @remarks
  * Data handled: none - reference code tables only.
  * Access: none - pure lookup.
  */
+import {readFileSync} from 'node:fs';
 import raw from './codes.json' with {type: 'json'};
 
 export const ELEMS = raw.ELEMS as [string, [number, string][]][];
@@ -20,5 +21,27 @@ export const AGENCY_C = raw.AGENCY_C;
 export const DISC = raw.DISC as Record<string, string>;
 export const OCC = raw.OCC as Record<string, string>;
 export const FIND = raw.FIND as Record<string, string>;
+/** FNS-380-1 item 7 disposition codes for an active case, read from the FNS-380-1 code file (settings/sources/fns-380-1-with-instructions.txt, item 7). */
+export const DISP = (
+  JSON.parse(
+    readFileSync(
+      new URL('../../settings/data/fns-380-1-codes.json', import.meta.url),
+      'utf8',
+    ),
+  ) as {disposition: Record<string, string>}
+).disposition;
+/** The item 7 codes, in form order. */
+export const DISP_CODES = Object.keys(DISP);
+/** Item 7 code 1: the review is complete (7 CFR 275.12(g)). */
+export const DISP_COMPLETE = '1';
+/** Item 7 code 3: the review is not complete (7 CFR 275.12(g)(1)). 7 CFR 275.16(b)(4) counts this code. */
+export const DISP_INCOMPLETE = '3';
+/** The item 7 codes in words, such as "1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected", for messages staff read. */
+export const DISP_WORDS = (() => {
+  const v = Object.entries(DISP).map(([k, t]) => `${k} ${t}`);
+  return v.length > 1
+    ? `${v.slice(0, -1).join(', ')} or ${v.at(-1)}`
+    : v.join('');
+})();
 export const ELNAME: Record<string, string> = {};
 for (const g of ELEMS) for (const e of g[1]) ELNAME[String(e[0])] = e[1];

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json.
+ * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions and checked against the code file and the database CHECK list.
  * @module findings.test
- * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8)
+ * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt)
  * @remarks
  * Data handled: synthetic test data only (invented findings).
  * Access: none - pure computation.
@@ -28,6 +28,11 @@ import {
   DISC,
   OCC,
   FIND,
+  DISP,
+  DISP_CODES,
+  DISP_COMPLETE,
+  DISP_INCOMPLETE,
+  DISP_WORDS,
 } from '../server/domain/codes.js';
 import type {Variance} from '../server/domain/calc.js';
 import {ANY_NAT} from './support.js';
@@ -294,8 +299,49 @@ describe('code tables', () => {
       .sort((a, b) => a - b);
     assert.deepEqual(missing, [214, 362, 540, 542]);
   });
+  // FNS-380-1 item 7, read from the stored form instructions, not from the code file.
+  const item7 = () => {
+    const text = readFileSync(
+      new URL(
+        '../settings/sources/fns-380-1-with-instructions.txt',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const at = text.indexOf(
+      '7.    Disposition - Enter one of the following codes:',
+    );
+    assert.ok(at >= 0, 'item 7 is in the stored instructions');
+    const block = text.slice(at, text.indexOf('8.    Review Findings', at));
+    return Object.fromEntries(
+      [...block.matchAll(/^\s+(\d) - (.+?)\s*$/gm)].map(m => [m[1], m[2]]),
+    );
+  };
+  test('the item 7 disposition codes are the codes in the stored FNS-380-1 instructions', () => {
+    assert.deepEqual(DISP, item7());
+    assert.equal(DISP[DISP_COMPLETE], 'Complete');
+    assert.equal(DISP[DISP_INCOMPLETE], 'Incomplete');
+    assert.equal(
+      DISP_WORDS,
+      '1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected',
+    );
+  });
+  test('the database accepts exactly the item 7 codes in cases.disposition', () => {
+    const sql = readFileSync(
+      new URL('../server/db/schema.sql', import.meta.url),
+      'utf8',
+    );
+    const m = /^\s*disposition TEXT CHECK \(disposition IN \(([^)]*)\)\)/m.exec(
+      sql,
+    );
+    assert.ok(m, 'cases.disposition has a CHECK list');
+    assert.deepEqual(
+      m[1].split(',').map(x => x.trim().replace(/'/g, '')),
+      DISP_CODES,
+    );
+  });
   test('every label is non-empty in every table', () => {
-    for (const t of [NAT, CAUSE, DISC, OCC, FIND])
+    for (const t of [NAT, CAUSE, DISC, OCC, FIND, DISP])
       for (const [k, v] of Object.entries(t)) assert.ok(v.trim().length > 0, k);
   });
 

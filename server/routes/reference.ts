@@ -14,6 +14,7 @@ import {CITES} from '../domain/citations.js';
 import {
   CAUSE,
   DISC,
+  DISP,
   ELEMS,
   ELNAME,
   ELNAT,
@@ -34,6 +35,7 @@ export function registerReferenceRoutes(h: Hub): void {
     DISC,
     OCC,
     FIND,
+    DISP,
     stages: d.cfg.workflow.stages,
     dispositionDays: qc.dispositionDays(
       todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),

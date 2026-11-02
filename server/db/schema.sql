@@ -178,7 +178,11 @@ CREATE TABLE IF NOT EXISTS cases (
   UNIQUE (agency_id, review_no),
   stage_entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- 'qa' marks a pre-sample QA review (X-2.1). It never counts in QC totals, exports or transmittals.
-  kind TEXT NOT NULL DEFAULT 'qc' CHECK (kind IN ('qc','qa'))
+  kind TEXT NOT NULL DEFAULT 'qc' CHECK (kind IN ('qc','qa')),
+  -- FNS-380-1 item 7 disposition of an active case (7 CFR 275.12(g)): the "disposition" codes in settings/data/fns-380-1-codes.json, which test/findings.test.ts keeps equal to this list.
+  -- Null until the reviewer records it. Negative cases code theirs on Form FNS-245 (7 CFR 275.13(e)), whose codes are not stored yet, so they hold none.
+  disposition TEXT CHECK (disposition IN ('1','2','3','4')),
+  CHECK (disposition IS NULL OR case_type = 'Active')
 );
 
 CREATE TABLE IF NOT EXISTS clearances (
@@ -431,17 +435,17 @@ CREATE TRIGGER case_results_no_change BEFORE UPDATE OR DELETE ON case_results FO
 DROP TRIGGER IF EXISTS case_results_no_truncate ON case_results;
 CREATE TRIGGER case_results_no_truncate BEFORE TRUNCATE ON case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
--- ===== Adds a trigger on cases that fixes the findings of a cleared case and of a case released to FNS, so only the release step can touch them
+-- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNS, so only the release step can touch them
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE released integer := stage_mark('released'); cleared integer := stage_mark('cleared');
 BEGIN
   IF current_setting('qcp.regional_return', true) = OLD.id THEN RETURN NEW; END IF;
-  IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8
+  IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition
       OR NEW.error_amount IS DISTINCT FROM OLD.error_amount OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id
       OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at) THEN
     RAISE EXCEPTION 'findings of a case released to FNS cannot be changed' USING ERRCODE = 'check_violation';
   END IF;
-  IF OLD.stage = cleared AND (NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.error_amount IS DISTINCT FROM OLD.error_amount
+  IF OLD.stage = cleared AND (NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition OR NEW.error_amount IS DISTINCT FROM OLD.error_amount
       OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at
       OR (NEW.stage IS DISTINCT FROM OLD.stage AND NEW.stage <> released)) THEN
     RAISE EXCEPTION 'a cleared case can only be released to FNS, not changed' USING ERRCODE = 'check_violation';
