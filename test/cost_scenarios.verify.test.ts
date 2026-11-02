@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export (negative dollars stay numbers, formula text is guarded), and the SNAP-QCS export validation that names the review and field.
+ * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export (negative dollars stay numbers, formula text is guarded), and the SNAP-QCS export validation that names the review and field, including the FNS-380-1 item 7 disposition.
  * @module cost_scenarios.verify.test
  * @remarks
  * Data handled: synthetic dollar figures and invented review numbers; no real data.
@@ -21,6 +21,7 @@ import {
   validateExport,
   type ExportCase,
 } from '../server/export/snapqcs.js';
+import {DISP_CODES, DISP_COMPLETE, DISP_WORDS} from '../server/domain/codes.js';
 
 const BASE = {
   fiscalYear: 2028,
@@ -234,4 +235,31 @@ test('X-8.2: no file is produced for an invalid record', () => {
       }),
     /^Error: Export blocked:\nReview 100001: finding must be 1-4$/,
   );
+});
+
+test('X-8.2: the export takes only an FNS-380-1 item 7 code, and a review that is not complete carries no finding or error amount', () => {
+  assert.deepEqual(one({disposition: '9'}), [
+    `Review 100001: disposition must be one of ${DISP_WORDS}`,
+  ]);
+  const notComplete = DISP_CODES.filter(c => c !== DISP_COMPLETE);
+  for (const d of notComplete) {
+    assert.deepEqual(one({disposition: d}), [
+      'Review 100001: a review that is not complete has no finding or error amount',
+    ]);
+    assert.deepEqual(one({disposition: d, item8: null, errorAmount: null}), []);
+    const file = buildUpload(
+      [{...GOOD, disposition: d, item8: null, errorAmount: null}],
+      {
+        caseType: 'Active',
+        fy: 2027,
+        jurisdictionFips: '24',
+        jurisdictionName: 'Maryland',
+      },
+    );
+    assert.ok(file.includes(`{380.D.Disposition}${d}\n`));
+    assert.ok(!file.includes('{380.D.Finding}'));
+    assert.ok(!file.includes('{380.D.ErrorAmount}'));
+    assert.ok(file.includes('{380.D.Allotment}500\n'));
+  }
+  assert.deepEqual(one({item8: null}), ['Review 100001: finding must be 1-4']);
 });

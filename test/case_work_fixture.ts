@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Takes a case through the review stages in tests: to Determination with every gate met, and on to supervisory review.
+ * @file Takes a case through the review stages in tests: to Determination with every gate met (an active case is coded complete unless the test names another FNS-380-1 item 7 disposition), and on to supervisory review.
  * @module case_work_fixture
  * @remarks
  * Data handled: synthetic test data only.
@@ -10,12 +10,14 @@
  */
 import type {CaseService} from '../server/domain/cases.js';
 import type {Principal} from '../server/policy/permissions.js';
+import {DISP_COMPLETE} from '../server/domain/codes.js';
 
-/** Takes a case from Open to the Determination stage with every gate on it met (tasks done, open suggestions decided, comparison reviewed, findings entered when over tolerance), ready to leave Determination. */
+/** Takes a case from Open to the Determination stage with every gate on it met (tasks done, open suggestions decided, comparison reviewed, findings entered when over tolerance, an active case's disposition recorded), ready to leave Determination. `disposition` null records none. */
 export async function workCaseToDetermination(
   svc: CaseService,
   rev: Principal,
   caseId: string,
+  disposition: string | null = DISP_COMPLETE,
 ) {
   let g = await svc.get(rev, caseId);
   // stage 0 -> 1
@@ -46,6 +48,8 @@ export async function workCaseToDetermination(
     V = g.variance!;
   }
   const patch: Record<string, unknown> = {compReviewed: true};
+  if (disposition !== null && g.summary.type === 'Active')
+    patch.disposition = disposition;
   if (V.over)
     patch.findings = [
       {
@@ -68,8 +72,9 @@ export async function workCase(
   rev: Principal,
   caseId: string,
   submit = true,
+  disposition: string | null = DISP_COMPLETE,
 ) {
-  await workCaseToDetermination(svc, rev, caseId);
+  await workCaseToDetermination(svc, rev, caseId, disposition);
   let g = await svc.get(rev, caseId);
   await svc.advance(rev, caseId, g.summary.version);
   g = await svc.get(rev, caseId);

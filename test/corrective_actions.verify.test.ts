@@ -19,9 +19,16 @@ import {
   proveCorrectiveActionTriggers,
   triggerPlanTitle,
   TRIGGER_FACTS,
+  type SampleCount,
   type TriggerInput,
   type TriggerResult,
 } from '../server/domain/corrective_actions.js';
+import {
+  DISP_CODES,
+  DISP_COMPLETE,
+  DISP_INCOMPLETE,
+} from '../server/domain/codes.js';
+import {monthsOfFiscalYear} from '../server/domain/sampling.js';
 import {
   CORRECTIVE_ACTION_TEST_RULE,
   PERCENT_MAX,
@@ -84,6 +91,41 @@ async function world() {
   };
 }
 const ymd = (n: number) => agencyDay(n);
+/** Adds one fiscal year's active QC cases with the given FNS-380-1 item 7 codes (null: not coded yet). */
+async function seedCases(
+  w: Awaited<ReturnType<typeof world>>,
+  fy: number,
+  codes: (string | null)[],
+  o: {kind?: 'qc' | 'qa'; type?: 'Active' | 'Negative'} = {},
+) {
+  const month = monthsOfFiscalYear(fy)[0];
+  const base = (
+    await w.db.query<{n: number}>('SELECT count(*)::int AS n FROM cases')
+  ).rows[0].n;
+  for (const [i, code] of codes.entries()) {
+    const no = String(900000 + base + i);
+    await w.db.query(
+      'INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, due_date, data, kind, disposition) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      [
+        `t-${no}`,
+        w.cfg.agencyId,
+        no,
+        `C${no}`,
+        o.type ?? 'Active',
+        month,
+        'Test Office',
+        `${month}-28`,
+        '{}',
+        o.kind ?? 'qc',
+        code,
+      ],
+    );
+  }
+}
+/** Item 7 codes that take a case out of the sample: every code but complete and incomplete. */
+const OUT_OF_SAMPLE = DISP_CODES.filter(
+  c => c !== DISP_COMPLETE && c !== DISP_INCOMPLETE,
+);
 
 test('X-18.1: a draft plan cannot jump to closed, approved or in progress', async () => {
   const w = await world();
@@ -448,7 +490,8 @@ test('275.16(b): the code agrees with the test record for the same figures', () 
     [F.paymentErrorRatePct]: input.paymentErrorRatePct!,
     [F.negativeErrorRatePct]: input.negativeErrorRatePct!,
     [F.active]:
-      (input.active!.notComplete * PERCENT_MAX) / input.active!.sampled,
+      ((input.active as SampleCount).notComplete * PERCENT_MAX) /
+      (input.active as SampleCount).sampled,
     [F.negative]:
       (input.negative!.notComplete * PERCENT_MAX) / input.negative!.sampled,
   });
@@ -649,12 +692,17 @@ test('275.16(b) on Z3: the proof needs the Z3 time limit setting', async () => {
 test('trigger check: staff enter the FNA figures, a met item makes one draft plan for the year, and each check is logged', async () => {
   const w = await world();
   const fy = 2026;
+  // One case coded incomplete in a sample just too large to reach the active limit.
+  const atLimit = PERCENT_MAX / thOf(F.active);
+  await seedCases(w, fy, [
+    DISP_INCOMPLETE,
+    ...Array<string>(atLimit).fill(DISP_COMPLETE),
+  ]);
   const over = {
     fiscalYear: fy,
     fnaNoticeDate: '2026-06-24',
     paymentErrorRatePct: thOf(F.paymentErrorRatePct) + 1,
     negativeErrorRatePct: thOf(F.negativeErrorRatePct) - ONE_CASE,
-    active: sample(thOf(F.active), -1),
     negative: sample(thOf(F.negative), -1),
   };
   const first = await w.ca.checkTriggers(w.author, over);
@@ -742,5 +790,90 @@ test('trigger check: a person without ca:write is refused, and a bad request is 
       extra: 1,
     }),
     /Unrecognized|unrecognized/,
+  );
+});
+
+test('7 CFR 275.16(b)(4): the active "not complete" share is counted from the disposition stored on each case', async () => {
+  const w = await world();
+  const fy = 2026;
+  const th = thOf(F.active);
+  const atLimit = PERCENT_MAX / th;
+  assert.ok(Number.isInteger(atLimit), 'one case reaches the limit exactly');
+  // At the limit: 1 incomplete case in a sample of `atLimit`. Cases out of the sample, QA reviews and negative cases are not counted.
+  await seedCases(w, fy, [
+    DISP_INCOMPLETE,
+    ...Array<string>(atLimit - 1).fill(DISP_COMPLETE),
+    ...OUT_OF_SAMPLE,
+  ]);
+  await seedCases(w, fy, [DISP_INCOMPLETE], {kind: 'qa'});
+  await seedCases(w, fy, [null], {type: 'Negative'});
+  await seedCases(w, fy + 1, [DISP_INCOMPLETE]);
+  const r = await w.ca.checkTriggers(w.author, {
+    fiscalYear: fy,
+    fnaNoticeDate: '2026-06-24',
+  });
+  assert.deepEqual(r.activeSample, {
+    cases: atLimit + OUT_OF_SAMPLE.length,
+    complete: atLimit - 1,
+    notComplete: 1,
+    notYetCoded: 0,
+    sampled: atLimit,
+  });
+  const x = byItem(r.results)[F.active];
+  assert.equal(x.status, 'met');
+  assert.equal(x.status === 'met' && x.value, th);
+  assert.ok(
+    r.proofs.some(z => z.item === F.active && z.met),
+    'Z3 agrees on the counted share',
+  );
+  const words = (
+    await w.db.query<{description: string}>(
+      'SELECT description FROM corrective_actions WHERE id=$1',
+      [r.plan!.id],
+    )
+  ).rows[0].description;
+  assert.ok(words.includes(`the figure counted from the cases is ${th}%`));
+});
+
+test('7 CFR 275.16(b)(4): the active share is unavailable while a case has no disposition or the year has no cases', async () => {
+  const w = await world();
+  const fy = 2026;
+  await seedCases(w, fy, [DISP_INCOMPLETE, DISP_INCOMPLETE, null]);
+  const pending = byItem(
+    (
+      await w.ca.checkTriggers(w.author, {
+        fiscalYear: fy,
+        fnaNoticeDate: '2026-06-24',
+      })
+    ).results,
+  )[F.active];
+  assert.deepEqual(
+    pending.status === 'unavailable' && pending.reason,
+    `1 active case from fiscal year ${fy} has no disposition yet. Record the disposition on each case, then run the check again.`,
+  );
+  const none = byItem(
+    (
+      await w.ca.checkTriggers(w.author, {
+        fiscalYear: fy + 1,
+        fnaNoticeDate: '2026-06-24',
+      })
+    ).results,
+  )[F.active];
+  assert.equal(none.status, 'unavailable');
+  assert.match(
+    none.status === 'unavailable' ? none.reason : '',
+    /No active cases from fiscal year 2027/,
+  );
+});
+
+test('7 CFR 275.16(b)(4): typed active sample counts are refused with a message that says why', async () => {
+  const w = await world();
+  await assert.rejects(
+    w.ca.checkTriggers(w.author, {
+      fiscalYear: 2026,
+      fnaNoticeDate: '2026-06-24',
+      active: {sampled: 100, notComplete: 1},
+    }),
+    /Leave out the active sample counts\. The check counts them from the disposition recorded on each case\./,
   );
 });

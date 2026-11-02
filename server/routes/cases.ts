@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case routes: load cases (one or a batch), read, assign, edit, move through stages, clear, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
+ * @file Case routes: load cases (one or a batch), read, assign, edit (including the FNS-380-1 item 7 disposition), move through stages, clear, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
  * @module routes/cases
  * @remarks
  * Data handled: Case data including household income amounts, client contact details including the mailing address, and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.
@@ -14,6 +14,7 @@ import {RuleSet, RuleError, loadRuleRecords} from '../rules/index.js';
 import {eligibilitySchema} from '../domain/eligibility.js';
 import {utilityStandard} from '../domain/utility.js';
 import {rulesInForceOnForSampleMonth, type Inputs} from '../domain/calc.js';
+import {DISP_WORDS} from '../domain/codes.js';
 
 export function registerCaseRoutes(h: Hub): void {
   const {app, d, svc, principalOf} = h;
@@ -166,21 +167,58 @@ export function registerCaseRoutes(h: Hub): void {
     );
     return {ok: true};
   });
-  app.patch('/api/cases/:id', async req => {
-    const b = z
-      .object({
-        version: z.number().int().nonnegative(),
-        patch: z.record(z.string(), z.any()),
-      })
-      .parse(req.body);
-    await svc.update(
-      await principalOf(req),
-      (req.params as {id: string}).id,
-      b.patch,
-      b.version,
-    );
-    return {ok: true};
-  });
+  app.patch(
+    '/api/cases/:id',
+    {
+      schema: {
+        operationId: 'cases.update',
+        summary:
+          "Save the reviewer's work on a case, including its disposition",
+        params: z.object({id: z.string()}),
+        // Every field is optional here so a caller who is not signed in gets "sign in required"; the case service checks each field after sign-in.
+        body: z
+          .object({
+            version: z
+              .number()
+              .int()
+              .nonnegative()
+              .optional()
+              .describe('The case version the change was made on. Required.'),
+            patch: z
+              .object({
+                disposition: z
+                  .string()
+                  .optional()
+                  .describe(
+                    `FNS-380-1 item 7 disposition of an active case (7 CFR 275.12(g)): ${DISP_WORDS}.`,
+                  ),
+              })
+              .catchall(z.unknown())
+              .optional()
+              .describe(
+                'The fields to save. Required. Unknown fields and wrong values are refused with a message that names them.',
+              ),
+          })
+          .optional(),
+        response: {200: z.object({ok: z.literal(true)})},
+      },
+    },
+    async req => {
+      const b = z
+        .object({
+          version: z.number().int().nonnegative(),
+          patch: z.record(z.string(), z.any()),
+        })
+        .parse(req.body);
+      await svc.update(
+        await principalOf(req),
+        (req.params as {id: string}).id,
+        b.patch,
+        b.version,
+      );
+      return {ok: true as const};
+    },
+  );
   app.get('/api/board', async req => svc.board(await principalOf(req)));
   app.get('/api/board/stream', async (req, reply) => {
     const p = await principalOf(req);
