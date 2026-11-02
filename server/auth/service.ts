@@ -259,6 +259,22 @@ export class AuthService {
       });
       throw new AuthError('role_conflict', conflict, 400);
     }
+    // Nobody changes their own roles by hand, the same rule as setGrade (server/domain/staff.ts).
+    if (!viaIdp && userId === actorId) {
+      await this.audit.append({
+        actorId,
+        action: 'user.roles',
+        resourceType: 'user',
+        resourceId: userId,
+        outcome: 'deny',
+        detail: {reason: 'self_grant'},
+      });
+      throw new AuthError(
+        'self_role_change',
+        'Another administrator must change your roles. Ask one to make the change.',
+        403,
+      );
+    }
     if (
       !(await one(
         this.db,
