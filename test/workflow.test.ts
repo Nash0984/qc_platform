@@ -661,6 +661,32 @@ test('FNS-380-1 item 7: an active case cannot leave Determination without a disp
   );
 });
 
+/** The field lines of one case in a SNAP-QCS upload file: from its review number to the next case or the trailer. */
+function caseBlock(file: string, reviewNo: string): string[] {
+  const lines = file.split('\n');
+  const at = lines.indexOf(reviewNo);
+  const end = lines.findIndex(
+    (l, i) => i > at && (/^\d{6}$/.test(l) || l.startsWith('$TRAIL')),
+  );
+  return lines.slice(at + 1, end);
+}
+
+/** FNS-380-1 item 7: a case coded incomplete carries item 9 but no finding (item 8) or error amount (item 10). */
+function assertNotComplete(b: string[]) {
+  assert.ok(b.includes(`{380.D.Disposition}${DISP_INCOMPLETE}`));
+  assert.ok(
+    !b.some(
+      l =>
+        l.startsWith('{380.D.Finding}') || l.startsWith('{380.D.ErrorAmount}'),
+    ),
+    'a review that is not complete carries no finding or error amount (item 7)',
+  );
+  assert.ok(
+    b.some(l => l.startsWith('{380.D.Allotment}')),
+    'item 9 stays',
+  );
+}
+
 test("FNS-380-1 item 7: the upload file carries each case's stored disposition, and a case with none stops the file", async () => {
   const w = await world();
   const {svc} = w;
@@ -700,28 +726,8 @@ test("FNS-380-1 item 7: the upload file carries each case's stored disposition, 
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 2);
   const file = (await svc.getTransmittal(dir, t.id)).file_text;
-  const block = (reviewNo: string) => {
-    const lines = file.split('\n');
-    const at = lines.indexOf(reviewNo);
-    const end = lines.findIndex(
-      (l, i) => i > at && (/^\d{6}$/.test(l) || l.startsWith('$TRAIL')),
-    );
-    return lines.slice(at + 1, end);
-  };
-  const a = block(complete.summary.reviewNo);
+  const a = caseBlock(file, complete.summary.reviewNo);
   assert.ok(a.includes(`{380.D.Disposition}${DISP_COMPLETE}`));
   assert.ok(a.some(l => l.startsWith('{380.D.Finding}')));
-  const b = block(incomplete.summary.reviewNo);
-  assert.ok(b.includes(`{380.D.Disposition}${DISP_INCOMPLETE}`));
-  assert.ok(
-    !b.some(
-      l =>
-        l.startsWith('{380.D.Finding}') || l.startsWith('{380.D.ErrorAmount}'),
-    ),
-    'a review that is not complete carries no finding or error amount (item 7)',
-  );
-  assert.ok(
-    b.some(l => l.startsWith('{380.D.Allotment}')),
-    'item 9 stays',
-  );
+  assertNotComplete(caseBlock(file, incomplete.summary.reviewNo));
 });
