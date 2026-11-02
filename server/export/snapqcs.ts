@@ -127,6 +127,36 @@ export function validateExport(
   return errs;
 }
 
+/** A missing number is left out of the file: items 8 and 10 for a review that is not complete. */
+const optional = (n: number | null) =>
+  n === null ? '' : String(Math.round(n));
+
+/** The field lines for one case. An empty value is left out; a value longer than its field stops the file. */
+function caseLines(c: ExportCase): string[] {
+  const f: [string, string][] = [
+    ['380.A.CaseNumber', c.caseNumber],
+    ['380.A.LAC', c.lac],
+    ['380.A.SampleMonth', c.sampleMonth],
+    ['380.A.Reviewer', c.reviewer],
+    ['380.A.AssignedDate', mdy(c.assignedDate)],
+    ['380.A.CompletedDate', mdy(c.completedDate)],
+    ['380.A.Supervisor', c.supervisor],
+    ['380.A.ClearedDate', mdy(c.clearedDate)],
+    ['380.D.Disposition', c.disposition],
+    ['380.D.Finding', optional(c.item8)],
+    ['380.D.Allotment', String(Math.round(c.allotment))],
+    ['380.D.ErrorAmount', optional(c.errorAmount)],
+  ];
+  return f.flatMap(([id, v]) => {
+    if (v === null || v === undefined || v === '') return [];
+    if (v.length > (FIELD_MAX[id] ?? 7000))
+      throw new Error(
+        `Review ${c.reviewNo}: ${id} exceeds ${FIELD_MAX[id]} characters`,
+      );
+    return [`{${id}}${esc(v)}`];
+  });
+}
+
 export function buildUpload(
   cases: ExportCase[],
   o: {
@@ -139,34 +169,7 @@ export function buildUpload(
   const errs = validateExport(cases, o.fy, o.jurisdictionFips);
   if (errs.length) throw new Error('Export blocked:\n' + errs.join('\n'));
   const lines: string[] = [`$${o.caseType}`];
-  for (const c of cases) {
-    lines.push(c.reviewNo);
-    const f: [string, string][] = [
-      ['380.A.CaseNumber', c.caseNumber],
-      ['380.A.LAC', c.lac],
-      ['380.A.SampleMonth', c.sampleMonth],
-      ['380.A.Reviewer', c.reviewer],
-      ['380.A.AssignedDate', mdy(c.assignedDate)],
-      ['380.A.CompletedDate', mdy(c.completedDate)],
-      ['380.A.Supervisor', c.supervisor],
-      ['380.A.ClearedDate', mdy(c.clearedDate)],
-      ['380.D.Disposition', c.disposition],
-      ['380.D.Finding', c.item8 === null ? '' : String(c.item8)],
-      ['380.D.Allotment', String(Math.round(c.allotment))],
-      [
-        '380.D.ErrorAmount',
-        c.errorAmount === null ? '' : String(Math.round(c.errorAmount)),
-      ],
-    ];
-    for (const [id, v] of f) {
-      if (v === null || v === undefined || v === '') continue;
-      if (v.length > (FIELD_MAX[id] ?? 7000))
-        throw new Error(
-          `Review ${c.reviewNo}: ${id} exceeds ${FIELD_MAX[id]} characters`,
-        );
-      lines.push(`{${id}}${esc(v)}`);
-    }
-  }
+  for (const c of cases) lines.push(c.reviewNo, ...caseLines(c));
   lines.push(
     `$TRAIL$${o.fy}$${o.jurisdictionFips}$${o.jurisdictionName}$${cases.length}`,
   );
