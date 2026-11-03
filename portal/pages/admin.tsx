@@ -6,7 +6,7 @@
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
+ * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
  * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade). Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import {useMemo, useState} from 'react';
@@ -224,14 +224,19 @@ export function Users() {
       toast.error((e as Error).message);
     }
   };
+  /** Puts the turn-off dialog away and forgets its reason and errors, so the next account starts with an empty field. */
+  const closeOff = () => {
+    setOffFor(null);
+    setOffWhy('');
+    offChk.reset();
+  };
   const turnOff = async () => {
     try {
       await api('POST', `/api/admin/users/${offFor!.id}/disable`, {
         reason: offWhy.trim(),
       });
       toast.success(`${offFor!.display_name}'s account is turned off`);
-      setOffFor(null);
-      setOffWhy('');
+      closeOff();
       void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
@@ -452,7 +457,7 @@ export function Users() {
           </Form>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!offFor} onOpenChange={o => !o && setOffFor(null)}>
+      <Dialog open={!!offFor} onOpenChange={o => !o && closeOff()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -476,11 +481,7 @@ export function Users() {
               <Button type="submit" variant="destructive">
                 Turn off account
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setOffFor(null)}
-              >
+              <Button type="button" variant="ghost" onClick={closeOff}>
                 Keep account on
               </Button>
             </Actions>
