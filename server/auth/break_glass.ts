@@ -151,7 +151,7 @@ export class BreakGlassService {
     if (await this.account())
       throw new DomainError(
         'exists',
-        'The break-glass account already exists',
+        'The break-glass account is already set up. Use the request list to ask for emergency access.',
         409,
       );
     const id = await this.auth.createUser({
@@ -225,7 +225,7 @@ export class BreakGlassService {
     const done = await this.commit(p, 'breakglass.approve', async tx => {
       const apps = await this.approvalsWith(tx, p, id);
       if (apps.length >= 2) return this.enable(tx, id, apps, expiresAt);
-      await this.move(tx, id, 'pending', 'pending', ', approvals=$4', [
+      await this.move(tx, id, 'pending', 'pending', ', approvals=$5', [
         JSON.stringify(apps),
       ]);
       return {id, detail: {approvals: apps.length}};
@@ -268,7 +268,7 @@ export class BreakGlassService {
   }
   /**
    * Moves the request from one status to the next. The WHERE names the status the caller read, so a change that committed first makes this refuse with 409 and roll back.
-   * `set` adds columns to the SET, with their values as $4 onward.
+   * `set` adds columns to the SET, with their values as $5 onward.
    */
   private async move(
     tx: Queryable,
@@ -279,8 +279,8 @@ export class BreakGlassService {
     values: unknown[] = [],
   ) {
     const r = await tx.query(
-      `UPDATE break_glass_requests SET status=$3${set} WHERE id=$1 AND status=$2`,
-      [id, from, to, ...values],
+      `UPDATE break_glass_requests SET status=$4${set} WHERE id=$1 AND agency_id=$2 AND status=$3`,
+      [id, this.cfg.agencyId, from, to, ...values],
     );
     if (r.affectedRows !== 1)
       throw new DomainError('wrong_state', CHANGED, 409);
@@ -299,7 +299,7 @@ export class BreakGlassService {
       id,
       'pending',
       'enabled',
-      ', approvals=$4, enabled_at=now(), expires_at=$5',
+      ', approvals=$5, enabled_at=now(), expires_at=$6',
       [JSON.stringify(apps), expiresAt],
     );
     await tx.query(
@@ -337,7 +337,7 @@ export class BreakGlassService {
     await this.commit(p, 'breakglass.close', async tx => {
       const open = await q<{id: string; status: Status}>(
         tx,
-        "SELECT id, status FROM break_glass_requests WHERE agency_id=$1 AND status IN ('pending','enabled') FOR UPDATE",
+        "SELECT id, status FROM break_glass_requests WHERE agency_id=$1 AND status IN ('pending','enabled') ORDER BY id FOR UPDATE",
         [this.cfg.agencyId],
       );
       for (const r of open) await this.end(tx, r.id, r.status);
