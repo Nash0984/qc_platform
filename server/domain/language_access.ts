@@ -145,6 +145,30 @@ const BOOK = ['call:handle', 'language:manage'];
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** The interpreter request columns a booking needs. */
+interface BookingRow {
+  id: string;
+  case_id: string | null;
+  language: string;
+  service_type: string;
+  context: string;
+  needed_on: string;
+  status: string;
+}
+/** The contact log line for a booking attempt: booked with its date and reference, declined with the reason, or not booked yet. */
+function contactOutcome(
+  r: BookingRow,
+  result: 'booked' | 'declined' | 'unavailable',
+  o: {when: string | null; ref: string | null; note: string | null},
+): string {
+  const what = `${r.language}, ${r.service_type.replace(/_/g, ' ')}, ${r.context}`;
+  if (result === 'booked')
+    return `Interpreter booked: ${what}${o.when ? `, on ${o.when}` : ''}. Reference ${o.ref}.`;
+  if (result === 'declined')
+    return `Interpreter not booked: ${what}. ${o.note}. The request is still open.`;
+  return `Interpreter not booked yet: ${what}. ${o.note}. The request is still open; try again or book by hand.`;
+}
+
 export class LanguageAccessService extends CaseAccessService {
   private async deny(
     p: Principal,
@@ -717,35 +741,13 @@ export class LanguageAccessService extends CaseAccessService {
     p: Principal,
     id: string,
   ): Promise<{booking: string; reference: string | null}> {
-    const r = await one<{
-      id: string;
-      case_id: string | null;
-      language: string;
-      service_type: string;
-      context: string;
-      needed_on: string;
-      status: string;
-    }>(
+    const r = await one<BookingRow>(
       this.db,
       "SELECT id, case_id, language, service_type, context, to_char(needed_on,'YYYY-MM-DD') AS needed_on, status FROM interpreter_requests WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
     if (!r) throw new DomainError('not_found', NO_REQUEST, 404);
-    const iv = this.cfg.interpreters;
-    const o = await bookInterpreter(
-      {
-        language: r.language,
-        serviceType: r.service_type,
-        context: r.context,
-        neededOn: r.needed_on ?? null,
-      },
-      {
-        provider: iv?.provider,
-        timeoutMs: (iv?.timeoutSeconds ?? 10) * 1000,
-        production: this.cfg.environment === 'production',
-        outboundHosts: this.cfg.outboundHosts,
-      },
-    );
+    const o = await this.askProvider(r);
     if (o.result === 'not_booked')
       return {booking: 'not_booked', reference: null};
     const ref = o.result === 'booked' ? o.reference : null,
@@ -760,14 +762,7 @@ export class LanguageAccessService extends CaseAccessService {
       "UPDATE interpreter_requests SET booking=$3, booking_provider=$4, booking_reference=$5, booked_for=$6, booking_note=$7, booking_at=now(), status=CASE WHEN $3='booked' THEN 'confirmed' ELSE status END, updated_at=now() WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId, o.result, o.provider, ref, when, note],
     );
-    if (r.case_id) {
-      const what = `${r.language}, ${r.service_type.replace(/_/g, ' ')}, ${r.context}`;
-      const outcome =
-        o.result === 'booked'
-          ? `Interpreter booked: ${what}${when ? `, on ${when}` : ''}. Reference ${ref}.`
-          : o.result === 'declined'
-            ? `Interpreter not booked: ${what}. ${note}. The request is still open.`
-            : `Interpreter not booked yet: ${what}. ${note}. The request is still open; try again or book by hand.`;
+    if (r.case_id)
       await this.db.query(
         'INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
         [
@@ -775,17 +770,34 @@ export class LanguageAccessService extends CaseAccessService {
           this.cfg.agencyId,
           r.case_id,
           'Interpreter request',
-          outcome,
+          contactOutcome(r, o.result, {when, ref, note}),
           p.id,
         ],
       );
-    }
     await this.log(p, 'language.interpreter.book', id, {
       result: o.result,
       provider: o.provider,
       language: r.language,
     });
     return {booking: o.result, reference: ref};
+  }
+  /** Asks the agency's interpreter booking service (settings: interpreters) to book this request. */
+  private askProvider(r: BookingRow) {
+    const iv = this.cfg.interpreters;
+    return bookInterpreter(
+      {
+        language: r.language,
+        serviceType: r.service_type,
+        context: r.context,
+        neededOn: r.needed_on ?? null,
+      },
+      {
+        provider: iv?.provider,
+        timeoutMs: (iv?.timeoutSeconds ?? 10) * 1000,
+        production: this.cfg.environment === 'production',
+        outboundHosts: this.cfg.outboundHosts,
+      },
+    );
   }
   /** Tries the booking again for an open request (after an outage or a refusal). */
   async retryBooking(p: Principal, id: string) {
