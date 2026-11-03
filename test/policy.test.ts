@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the policy engine: permissions, deny by default, which roles read every case, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
+ * @file Tests the policy engine: permissions, deny by default, which roles read every case, the next step a case refusal gives, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
  * @module policy.test
  * @see HG-1 to HG-6; settings/policy/base.json; settings/agencies/demo
  * @remarks
@@ -18,6 +18,7 @@ import {
 } from '../server/policy/permissions.js';
 import {
   loadStateConfig,
+  roleName,
   validateInvariants,
   type AgencyConfig,
 } from '../server/config.js';
@@ -154,6 +155,23 @@ describe('canReadCase', () => {
     }
     assert.equal(pol.readsEveryCase(dir), true);
     assert.equal(pol.readsEveryCase(h('r', ['qc_reviewer'])), false);
+  });
+  test('a case refusal names a next step that is true for every role: who assigns cases for those who work them, the administrator for everyone else (PR #89 second review, item 4)', () => {
+    const assigner = Object.keys(cfg.roles).find(r =>
+      cfg.roles[r].permissions.includes('case:assign'),
+    )!;
+    for (const r of Object.keys(cfg.roles)) {
+      const m = pol.caseRefusal(h('p', [r]));
+      if (cfg.roles[r].permissions.includes('case:work:assigned'))
+        assert.equal(
+          m,
+          `Ask your ${roleName(cfg, assigner)} to assign this case to you, then try again.`,
+          r,
+        );
+      else assert.match(m, /^Ask your agency's administrator for a role/, r);
+    }
+    for (const r of ['qc_supervisor', 'qc_director'])
+      assert.doesNotMatch(pol.caseRefusal(h('p', [r])), /supervisor/i, r);
   });
   test('roles without case permissions never read cases: policy_staff, county_staff, system_admin, security_auditor', () => {
     for (const r of [
