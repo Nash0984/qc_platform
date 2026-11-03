@@ -942,8 +942,9 @@ export class AuthService {
     );
   }
 
-  async revokeSessions(userId: string) {
-    await this.db.query(
+  /** Ends every open session of the account; pass the caller's transaction to end them in the same commit as the change that needs it. */
+  async revokeSessions(userId: string, via: Queryable = this.db) {
+    await via.query(
       'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
       [userId],
     );

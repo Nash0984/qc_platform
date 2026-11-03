@@ -6,7 +6,7 @@
  * @module routes/admin
  * @remarks
  * Data handled: Account details (names, emails, roles, reviewer grades) and the audit log, shown with the name of the person behind each entry. No case data.
- * Access: user:admin for accounts and roles. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Access: user:admin for accounts and roles. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {FastifyRequest} from 'fastify';
 import type {Hub} from './hub.js';
@@ -166,6 +166,14 @@ async function setRoles(h: Hub, req: FastifyRequest) {
   return {ok: true};
 }
 
+/** Why an account is turned off or back on: required, 3 to 500 characters, because the audit row keeps it as the reason (NIST 800-53 AC-2). The errors say what to enter. */
+function statusReason(doing: 'turning off' | 'turning on') {
+  const ask = `Enter why you are ${doing} this account, in 3 to 500 characters.`;
+  return z.object({
+    reason: z.string({error: ask}).trim().min(3, ask).max(500, ask),
+  });
+}
+
 async function disableUser(h: Hub, req: FastifyRequest) {
   const p = await mustBeAdmin(h, req);
   const id = idOf(req);
@@ -175,16 +183,7 @@ async function disableUser(h: Hub, req: FastifyRequest) {
       'Ask another administrator to turn off your account.',
       400,
     );
-  const b = z
-    .object({
-      reason: z
-        .string()
-        .trim()
-        .min(3)
-        .max(500)
-        .default('Turned off by an administrator'),
-    })
-    .parse(req.body ?? {});
+  const b = statusReason('turning off').parse(req.body ?? {});
   await mustBeAgencyUser(h, id);
   // Emergency stop: the break-glass account is turned off through its own service, which also ends the open request (NIST 800-53 AC-2(3), AC-14).
   if (await h.bg.isAccount(id)) {
@@ -206,9 +205,7 @@ async function enableUser(h: Hub, req: FastifyRequest) {
       'Ask another administrator to turn your account back on.',
       400,
     );
-  const b = z
-    .object({reason: z.string().trim().min(3).max(500)})
-    .parse(req.body ?? {});
+  const b = statusReason('turning on').parse(req.body ?? {});
   await mustBeAgencyUser(h, id);
   await refuseBreakGlass(h, p.id, id, 'user.enable');
   await h.auth.enableAccount(id, {actorId: p.id, reason: b.reason});
