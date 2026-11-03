@@ -10,14 +10,10 @@
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
 import {
-  type CaseCheck,
+  CaseAccessService,
   mustReadCase,
-  Policy,
   type Principal,
   readableCaseIds,
 } from '../policy/permissions.js';
@@ -45,19 +41,8 @@ export const maskName = (n: string | null | undefined): string | null => {
       : `${p[0][0].toUpperCase()}. ${p[p.length - 1]}`;
 };
 
-export class CallCenterService {
-  readonly policy: Policy;
-  /** What mustReadCase and readableCaseIds need to check a case. */
-  private readonly cases: CaseCheck;
+export class CallCenterService extends CaseAccessService {
   private sinks = new Map<string, Set<Sink>>();
-  constructor(
-    private db: Db,
-    private cfg: AgencyConfig,
-    private audit: Audit,
-  ) {
-    this.policy = new Policy(cfg);
-    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
-  }
 
   private on() {
     if (!this.cfg.callCenter?.enabled)
