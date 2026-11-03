@@ -11,14 +11,10 @@
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
-import type {AgencyConfig} from '../config.js';
-import type {Audit} from '../audit/chain.js';
 import {
-  type CaseCheck,
+  CaseAccessService,
   mustReadCase,
-  Policy,
   type Principal,
   readableCaseIds,
 } from '../policy/permissions.js';
@@ -149,19 +145,7 @@ const BOOK = ['call:handle', 'language:manage'];
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export class LanguageAccessService {
-  readonly policy: Policy;
-  /** What mustReadCase and readableCaseIds need to check a case. */
-  private readonly cases: CaseCheck;
-  constructor(
-    private db: Db,
-    private cfg: AgencyConfig,
-    private audit: Audit,
-  ) {
-    this.policy = new Policy(cfg);
-    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
-  }
-
+export class LanguageAccessService extends CaseAccessService {
   private async deny(
     p: Principal,
     action: string,

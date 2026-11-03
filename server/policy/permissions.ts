@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access rules: what each role may do, who can see or work a case and what a refused person is told to do, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
+ * @file Access rules: what each role may do, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in settings/policy/base.json
  * @remarks
@@ -12,7 +12,7 @@
 import {stageMarks, type StageMarks} from '../domain/stages.js';
 import {type AgencyConfig, roleName} from '../config.js';
 import {GRADE_READ, readsByGrade} from './read_lower_grade_cases.js';
-import type {Queryable} from '../db/client.js';
+import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {Audit} from '../audit/chain.js';
 import {DomainError} from '../domain/errors.js';
@@ -307,6 +307,20 @@ export interface CaseCheck {
   agencyId: string;
   policy: Policy;
   audit: Pick<Audit, 'append'>;
+}
+
+/** A service that acts on cases: it holds the agency's rules (`policy`) and the CaseCheck that mustReadCase and readableCaseIds take (`cases`). */
+export abstract class CaseAccessService {
+  readonly policy: Policy;
+  protected readonly cases: CaseCheck;
+  constructor(
+    protected db: Db,
+    protected cfg: AgencyConfig,
+    protected audit: Audit,
+  ) {
+    this.policy = new Policy(cfg);
+    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
+  }
 }
 
 /**
