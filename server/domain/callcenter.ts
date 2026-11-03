@@ -299,7 +299,8 @@ export class CallCenterService extends CaseAccessService {
     return q(
       this.db,
       // Callbacks on cases the person cannot act on are left out before the row limit: the same rule as claim and finish, so no grade read.
-      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') AND ($2::text[] IS NULL OR r.case_id = ANY($2)) ORDER BY r.due_at LIMIT 200',
+      // The join also names the agency, so with no case filter (an agency-wide reader) a row can never show another agency's case.
+      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id AND c.agency_id=r.agency_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') AND ($2::text[] IS NULL OR r.case_id = ANY($2)) ORDER BY r.due_at LIMIT 200',
       [this.cfg.agencyId, await readableCaseIds(this.cases, p)],
     );
   }
