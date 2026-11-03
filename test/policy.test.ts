@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the policy engine: permissions, deny by default, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
+ * @file Tests the policy engine: permissions, deny by default, which roles read every case, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
  * @module policy.test
  * @see HG-1 to HG-6; settings/policy/base.json; settings/agencies/demo
  * @remarks
@@ -141,6 +141,20 @@ describe('canReadCase', () => {
       pol.canReadCase(h('f', ['fns_reviewer']), CASE({reviewer_id: 'x'})).rule,
       'case:read:all',
     ));
+  test('readsEveryCase is true exactly for the roles canReadCase lets read a case outside any unit or assignment', () => {
+    const far = CASE({reviewer_id: 'x', reviewer_supervisor_id: 'sup2'});
+    for (const r of Object.keys(cfg.roles)) {
+      const p = h('p', [r]);
+      assert.equal(
+        pol.readsEveryCase(p),
+        pol.canReadCase(p, far).allow &&
+          pol.canReadCase(p, CASE({reviewer_id: null})).allow,
+        r,
+      );
+    }
+    assert.equal(pol.readsEveryCase(dir), true);
+    assert.equal(pol.readsEveryCase(h('r', ['qc_reviewer'])), false);
+  });
   test('roles without case permissions never read cases: policy_staff, county_staff, system_admin, security_auditor', () => {
     for (const r of [
       'policy_staff',

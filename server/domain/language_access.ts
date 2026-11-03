@@ -868,8 +868,8 @@ export class LanguageAccessService {
     }>(
       this.db,
       // Requests on cases the person cannot read are left out before the row limit, so they never use up the page.
-      'SELECT id, case_id AS "caseId", language, service_type AS "serviceType", context, needed_on AS "neededOn", status, note, booking, booking_reference AS "bookingReference", booked_for AS "bookedFor", booking_note AS "bookingNote", requested_by AS "requestedBy", created_at AS "createdAt" FROM interpreter_requests WHERE agency_id=$1 AND ($2::text IS NULL OR status=$2) AND (case_id IS NULL OR case_id = ANY($3)) ORDER BY needed_on NULLS LAST, created_at DESC LIMIT 200',
-      [this.cfg.agencyId, s, await readableCaseIds(this.cases, p)],
+      'SELECT id, case_id AS "caseId", language, service_type AS "serviceType", context, needed_on AS "neededOn", status, note, booking, booking_reference AS "bookingReference", booked_for AS "bookedFor", booking_note AS "bookingNote", requested_by AS "requestedBy", created_at AS "createdAt" FROM interpreter_requests WHERE agency_id=$1 AND ($2::text IS NULL OR status=$2) AND (case_id IS NULL OR $3::text[] IS NULL OR case_id = ANY($3)) ORDER BY needed_on NULLS LAST, created_at DESC LIMIT 200',
+      [this.cfg.agencyId, s, await readableCaseIds(this.cases, p, REVIEW)],
     );
   }
   async setRequestStatus(

@@ -6,7 +6,7 @@
  * @module domain/callcenter
  * @remarks
  * Data handled: raw phone numbers are never stored (keyed hash only); staff screens show a masked name (first initial and surname); callback needs recorded client consent; every action is audited.
- * Access: `intake:call` (service account) to report calls; `call:handle` (human staff) to subscribe, answer, complete and work callbacks. A callback also needs case read on its case (mustReadCase, Policy.canReadCase, without a grade read) to queue, claim or close it; the callback list leaves out cases the person cannot read before its row limit, and each refusal is logged against the case.
+ * Access: `intake:call` (service account) to report calls; `call:handle` (human staff) to subscribe, answer, complete and work callbacks. A callback also needs case read on its case (mustReadCase, Policy.canReadCase, without a grade read) to queue, claim or close it; the callback list uses the same rule (no grade read, so it shows only callbacks the person may claim) and leaves out other cases before its row limit, or filters nothing for `case:read:all` and `case:read:state`, and each refusal is logged against the case.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -313,8 +313,8 @@ export class CallCenterService {
       return this.deny(p, 'call.callbacks', 'no permission to take calls');
     return q(
       this.db,
-      // Callbacks on cases the person cannot read are left out before the row limit.
-      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') AND r.case_id = ANY($2) ORDER BY r.due_at LIMIT 200',
+      // Callbacks on cases the person cannot act on are left out before the row limit: the same rule as claim and finish, so no grade read.
+      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') AND ($2::text[] IS NULL OR r.case_id = ANY($2)) ORDER BY r.due_at LIMIT 200',
       [this.cfg.agencyId, await readableCaseIds(this.cases, p)],
     );
   }

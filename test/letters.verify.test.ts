@@ -26,7 +26,11 @@ import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {CallCenterService} from '../server/domain/callcenter.js';
-import type {Principal} from '../server/policy/permissions.js';
+import {
+  Policy,
+  readableCaseIds,
+  type Principal,
+} from '../server/policy/permissions.js';
 import type {AgencyConfig} from '../server/config.js';
 
 // The batch makes PDFs in a shared Chromium; close it so the test process can exit.
@@ -106,6 +110,9 @@ async function world(mut?: (c: AgencyConfig) => void) {
   };
 }
 const ADDR_OK = '100 Test Street, Testville, DE 19999';
+/** A refusal of case access: 403 with the forbidden code. */
+const forbidden = (e: {code?: string; status?: number}) =>
+  e.code === 'forbidden' && e.status === 403;
 
 test("X-13.1: a letter opens with its plain-language summary and a plain letter scores at or below the State's grade", async () => {
   const w = await world();
@@ -318,8 +325,6 @@ test("language choices and interpreter requests follow the case's own access: ot
   const w = await world();
   const own = w.cases[0].id;
   const r2 = await w.P('reviewer2@demo.example');
-  const forbidden = (e: {code?: string; status?: number}) =>
-    e.code === 'forbidden' && e.status === 403;
   const pref = {
     writtenLanguage: 'es',
     needsInterpreter: true,
@@ -382,7 +387,8 @@ test("the interpreter request list leaves out other people's cases before its ro
   );
 });
 
-test("callbacks follow the case's own access: other call staff cannot queue, claim or close one, the list leaves out their cases, and each refusal is logged (F3 review, CWE-639)", async t => {
+/** A world with the call center on, and the client on reviewer1's first case agreeing to voice callbacks. */
+async function callbackWorld(t: {after: (fn: () => void) => void}) {
   const key = process.env.CALL_HASH_KEY;
   process.env.CALL_HASH_KEY = 'test-only-call-hash-key';
   t.after(() => {
@@ -392,7 +398,6 @@ test("callbacks follow the case's own access: other call staff cannot queue, cla
   const w = await world();
   const calls = new CallCenterService(w.db, w.cfg, w.audit);
   const own = w.cases[0];
-  const r2 = await w.P('reviewer2@demo.example');
   await w.db.query(
     "INSERT INTO contact_preferences (agency_id, case_ref, channel, address, consent, consented_at, source, language, timezone) VALUES ($1,$2,'voice','+13025550100','granted',now(),'test',$3,$4)",
     [
@@ -402,15 +407,20 @@ test("callbacks follow the case's own access: other call staff cannot queue, cla
       w.cfg.accountManagement.workHours.timeZone,
     ],
   );
-  const forbidden = (e: {code?: string; status?: number}) =>
-    e.code === 'forbidden' && e.status === 403;
+  const listed = async (p: Principal) =>
+    ((await calls.callbacks(p)) as {id: string}[]).map(r => r.id);
+  return {...w, calls, own, listed};
+}
+
+test("callbacks follow the case's own access: other call staff cannot queue, claim or close one, the list leaves out their cases, and each refusal is logged (F3 review, CWE-639)", async t => {
+  const w = await callbackWorld(t);
+  const {calls, own, listed} = w;
+  const r2 = await w.P('reviewer2@demo.example');
   await assert.rejects(
     () => calls.requestCallback(r2, {caseId: own.id}),
     forbidden,
   );
   const cb = await calls.requestCallback(w.r1, {caseId: own.id});
-  const listed = async (p: Principal) =>
-    ((await calls.callbacks(p)) as {id: string}[]).map(r => r.id);
   assert.deepEqual(await listed(r2), []);
   assert.deepEqual(await listed(w.r1), [cb.id]);
   await assert.rejects(() => calls.claimCallback(r2, cb.id), forbidden);
@@ -427,6 +437,68 @@ test("callbacks follow the case's own access: other call staff cannot queue, cla
   ).rows.map(r => r.action);
   assert.deepEqual(denies, ['call.callback', 'call.claim', 'call.finish']);
   await calls.finishCallback(w.r1, cb.id, 'reached the household');
+});
+
+test('the callback list uses the same rule as claim and finish, so a grade read lists no callback the reviewer would be refused (PR #89 second review, item 3; DQ-1)', async t => {
+  const w = await callbackWorld(t);
+  // Grades from the agency's own settings: the higher grade reads the lower one.
+  const [upper, reads] = Object.entries(w.cfg.gradeReads)[0];
+  await w.db.query('UPDATE users SET grade=$2 WHERE email=$1', [
+    'reviewer1@demo.example',
+    reads[0],
+  ]);
+  await w.db.query('UPDATE users SET grade=$2 WHERE email=$1', [
+    'reviewer2@demo.example',
+    upper,
+  ]);
+  const r2 = await w.P('reviewer2@demo.example');
+  const cb = await w.calls.requestCallback(w.r1, {caseId: w.own.id});
+  // The grade read is on: reviewer2 may view the household's language choice on the case.
+  await w.lang.preference(r2, w.own.id);
+  await assert.rejects(() => w.calls.claimCallback(r2, cb.id), forbidden);
+  assert.deepEqual(await w.listed(r2), [], 'nothing listed that claim refuses');
+  assert.deepEqual(await w.listed(w.r1), [cb.id]);
+});
+
+test("a statewide reader's request list needs no case filter and shows every request; a unit reader sees only its unit's (PR #89 second review, item 2)", async () => {
+  const w = await world();
+  const dir = await w.P('director@demo.example');
+  const all = (
+    await w.db.query<{id: string; email: string}>(
+      'SELECT c.id, u.email FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1',
+      [w.cfg.agencyId],
+    )
+  ).rows;
+  const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
+  const made: {id: string; email: string | null}[] = [
+    {id: (await w.lang.createRequest(dir, ask)).id, email: null},
+  ];
+  for (const c of all)
+    made.push({
+      id: (await w.lang.createRequest(dir, {...ask, caseId: c.id})).id,
+      email: c.email,
+    });
+  // reviewer2 leaves the supervisor's unit, so their cases are outside it.
+  await w.db.query('UPDATE users SET supervisor_id=NULL WHERE email=$1', [
+    'reviewer2@demo.example',
+  ]);
+  const ctx = {db: w.db, agencyId: w.cfg.agencyId, policy: new Policy(w.cfg)};
+  assert.equal(await readableCaseIds(ctx, dir), null, 'no case list is read');
+  const seen = async (p: Principal) =>
+    (await w.lang.requests(p)).map(r => r.id).sort();
+  const ids = (keep: (e: string | null) => boolean) =>
+    made
+      .filter(m => keep(m.email))
+      .map(m => m.id)
+      .sort();
+  assert.deepEqual(
+    await seen(dir),
+    ids(() => true),
+  );
+  assert.deepEqual(
+    await seen(w.sup),
+    ids(e => e !== 'reviewer2@demo.example'),
+  );
 });
 
 test('a letter that names an outside picture, style sheet and font still prints, and the browser asks for none of them', async () => {
