@@ -147,7 +147,7 @@ test('access report lists exactly the users and roles in the system; a role chan
   );
 });
 
-test('break-glass: not configured means refused; needs two other people to enable; time-limited; closing turns it off; all logged', async () => {
+test('break-glass: not configured means refused', async () => {
   const off = await apiEnv();
   assert.equal(
     (
@@ -160,118 +160,96 @@ test('break-glass: not configured means refused; needs two other people to enabl
     ).status,
     503,
   );
+});
 
+test('break-glass: needs two other people to enable; time-limited; closing turns it off; all logged', async () => {
   const e = await apiEnv(withBG);
   const admin = await e.signin('admin@demo.example');
-  const dir = await e.signin('director@demo.example');
-  const aud = await e.signin('auditor@demo.example');
-  const sm = await e.signin('securitymgr@demo.example');
   assert.equal(
     (await e.call(admin, 'GET', '/api/break-glass/state')).json.accountExists,
     false,
     'no account before set-up',
   );
-  assert.equal(
-    (
-      await e.call(admin, 'POST', '/api/break-glass/provision', {
-        password: BG_PASSWORD,
-      })
-    ).status,
-    200,
-  );
+  const {statusOf} = await provisionBreakGlass(e, admin);
   assert.deepEqual(
     (await e.call(admin, 'GET', '/api/break-glass/state')).json,
     {configured: true, accountExists: true, maxHours: 4},
     'set-up state shows the account and its time limit',
   );
-  const status = async () =>
-    (
-      await e.db.query<{status: string}>(
-        'SELECT status FROM users WHERE email=$1',
-        [BG],
-      )
-    ).rows[0].status;
-  assert.equal(await status(), 'disabled', 'created disabled');
+  assert.equal(await statusOf(), 'disabled', 'created disabled');
   const rq = await e.call(admin, 'POST', '/api/break-glass/requests', {
-    reason: 'identity provider outage, no one can sign in',
+    reason: REQUEST_REASON,
   });
   assert.equal(rq.status, 200);
-  assert.equal(
-    (
-      await e.call(
-        admin,
-        'POST',
-        `/api/break-glass/requests/${rq.json.id}/approve`,
-      )
-    ).status,
-    403,
-    'requester cannot approve',
-  );
-  const a1 = await e.call(
-    dir,
-    'POST',
-    `/api/break-glass/requests/${rq.json.id}/approve`,
-  );
-  assert.equal(a1.json.enabled, false);
-  assert.equal(await status(), 'disabled', 'one approval is not enough');
-  assert.equal(
-    (
-      await e.call(
-        dir,
-        'POST',
-        `/api/break-glass/requests/${rq.json.id}/approve`,
-      )
-    ).status,
-    409,
-    'the same person cannot approve twice',
-  );
-  assert.equal(
-    (
-      await e.call(
-        aud,
-        'POST',
-        `/api/break-glass/requests/${rq.json.id}/approve`,
-      )
-    ).status,
-    403,
-    'the independent auditor never approves what it audits',
-  );
-  const a2 = await e.call(
-    sm,
-    'POST',
-    `/api/break-glass/requests/${rq.json.id}/approve`,
-  );
-  assert.equal(a2.json.enabled, true);
-  assert.equal(await status(), 'active');
-  const hrs = (Date.parse(a2.json.expiresAt) - Date.now()) / 3_600_000;
-  assert.ok(hrs > 3.9 && hrs <= 4.01, 'limited to the configured hours');
+  const id = (rq.json as {id: string}).id;
+  await assertTwoOtherApprovers(e, id, statusOf);
   await e.db.query(
     "UPDATE break_glass_requests SET expires_at = now() - interval '1 minute' WHERE id=$1",
-    [rq.json.id],
+    [id],
   );
   await e.bg.sweep();
+  assert.equal(await statusOf(), 'disabled', 'turned off when the time is up');
   const rq2 = await e.call(admin, 'POST', '/api/break-glass/requests', {
     reason: 'second outage, again nobody can sign in',
   });
-  if (rq2.status === 200)
-    await e.call(
-      admin,
-      'POST',
-      `/api/break-glass/requests/${rq2.json.id}/close`,
-    );
+  assert.equal(rq2.status, 200, 'a new request after the expiry');
+  await e.call(admin, 'POST', `/api/break-glass/requests/${rq2.json.id}/close`);
   const acts = (
     await e.db.query<{action: string}>(
       "SELECT action FROM audit_log WHERE resource_type='break_glass' OR action LIKE 'breakglass.%'",
     )
   ).rows.map(r => r.action);
-  for (const a of [
-    'breakglass.provision',
-    'breakglass.request',
-    'breakglass.approve',
-    'breakglass.enable',
-  ])
-    assert.ok(acts.includes(a), a);
+  for (const a of BG_ACTIONS) assert.ok(acts.includes(a), a);
 });
+
+/** The audit actions one break-glass cycle writes. */
+const BG_ACTIONS = [
+  'breakglass.provision',
+  'breakglass.request',
+  'breakglass.approve',
+  'breakglass.enable',
+  'breakglass.expire',
+  'breakglass.close',
+];
+
+/** The requester, an approver twice and the auditor are refused; a second, different approver turns the account on for the configured hours. */
+async function assertTwoOtherApprovers(
+  e: Env,
+  id: string,
+  statusOf: () => Promise<string>,
+) {
+  const approve = async (email: string) =>
+    e.call(
+      await e.signin(email),
+      'POST',
+      `/api/break-glass/requests/${id}/approve`,
+    );
+  assert.equal(
+    (await approve('admin@demo.example')).status,
+    403,
+    'requester cannot approve',
+  );
+  assert.equal((await approve('director@demo.example')).json.enabled, false);
+  assert.equal(await statusOf(), 'disabled', 'one approval is not enough');
+  for (const [who, code, why] of [
+    ['director@demo.example', 409, 'the same person cannot approve twice'],
+    [
+      'auditor@demo.example',
+      403,
+      'the independent auditor never approves what it audits',
+    ],
+  ] as const)
+    assert.equal((await approve(who)).status, code, why);
+  const a2 = await approve('securitymgr@demo.example');
+  assert.equal(a2.json.enabled, true);
+  assert.equal(await statusOf(), 'active');
+  const hrs = (Date.parse(a2.json.expiresAt) - Date.now()) / 3_600_000;
+  const max = e.cfg.breakGlass!.maxHours;
+  assert.ok(
+    hrs > max - 0.1 && hrs <= max + 0.01,
+    'limited to the configured hours',
+  );
+}
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 type Jar = Awaited<ReturnType<Env['signin']>>;
