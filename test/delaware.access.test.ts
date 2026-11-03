@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Application tests for Delaware's account and security rules: disabling an account needs a reason and ends its sessions, the access report matches the user table, role changes are logged, break-glass needs two other people, security events leave without case content, and a masked test copy has no real names.
+ * @file Application tests for Delaware's account and security rules: disabling an account needs a reason and ends its sessions, the access report matches the user table, role changes are logged, break-glass needs two other people and approvals or a close at the same moment take turns, security events leave without case content, and a masked test copy has no real names.
  * @module delaware.access.test
  * @see DE-6.6; DE-6.9; DE-7.4; DE-7.7; DE-8.3
  * @remarks
@@ -27,6 +27,7 @@ interface AccessRow {
   status: string;
 }
 const BG = 'breakglass@demo.example';
+const BG_PASSWORD = 'Correct-Horse-Battery-Staple-42!';
 const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
 };
@@ -173,7 +174,7 @@ test('break-glass: not configured means refused; needs two other people to enabl
   assert.equal(
     (
       await e.call(admin, 'POST', '/api/break-glass/provision', {
-        password: 'Correct-Horse-Battery-Staple-42!',
+        password: BG_PASSWORD,
       })
     ).status,
     200,
@@ -279,7 +280,7 @@ const REQUEST_REASON = 'identity provider outage, no one can sign in';
 /** Creates the break-glass account (turned off) and returns its id and a reader for its status. */
 async function provisionBreakGlass(e: Env, admin: Jar) {
   const made = await e.call(admin, 'POST', '/api/break-glass/provision', {
-    password: 'Correct-Horse-Battery-Staple-42!',
+    password: BG_PASSWORD,
   });
   assert.equal(made.status, 200);
   const id = (made.json as {id: string}).id;
@@ -428,12 +429,32 @@ test('turning an account off needs a reason, and the message says what to enter;
   });
 });
 
-test('a break-glass stop changes the account, its request and the log together, or none of them (PR #89 second review, item 1)', async () => {
+test('a break-glass stop changes the account, its request, its sessions and the log together, or none of them (PR #89 second review, item 1; third review, item 4)', async t => {
   const e = await apiEnv(withBG);
   const admin = await e.signin('admin@demo.example');
   const {statusOf, id} = await provisionBreakGlass(e, admin);
   const rqId = await turnOnBreakGlass(e, admin);
-  // Make the audit write fail inside the stop, after the account and request rows have changed.
+  const signedIn = await e.call({}, 'POST', '/api/auth/login', {
+    email: BG,
+    password: BG_PASSWORD,
+  });
+  assert.equal(signedIn.status, 200, JSON.stringify(signedIn.json));
+  const openSessions = async () =>
+    (
+      await e.db.query<{n: number}>(
+        'SELECT count(*)::int AS n FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
+        [id],
+      )
+    ).rows[0].n;
+  const before = await openSessions();
+  assert.ok(before > 0, 'the account has a session to keep');
+  // Make the audit write fail inside the stop, after the account, request and session rows have changed.
+  // The file's database is reused by the next test, so the trigger is dropped afterwards.
+  t.after(() =>
+    e.db.exec(
+      'DROP TRIGGER IF EXISTS test_refuse_close ON audit_log; DROP FUNCTION IF EXISTS test_refuse_close();',
+    ),
+  );
   await e.db.exec(`
     CREATE FUNCTION test_refuse_close() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN IF NEW.action = 'breakglass.close' THEN RAISE EXCEPTION 'test: audit write failed'; END IF; RETURN NEW; END $$;
@@ -443,11 +464,101 @@ test('a break-glass stop changes the account, its request and the log together, 
   });
   assert.equal(off.status, 500);
   assert.equal(await statusOf(), 'active', 'the account is unchanged');
+  assert.equal(await openSessions(), before, 'its sessions are unchanged');
   const req = await e.db.query<{status: string}>(
     'SELECT status FROM break_glass_requests WHERE id=$1',
     [rqId],
   );
   assert.equal(req.rows[0].status, 'enabled', 'the request is unchanged');
+});
+
+/** The requester and the two approvers, as the break-glass service sees them, and a reader for a request's status and approvers. */
+async function bgPeople(e: Env) {
+  const as = async (email: string) => {
+    const {id} = (
+      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+        email,
+      ])
+    ).rows[0];
+    return e.auth.principalOf(id, 2, new Date());
+  };
+  const request = async (id: string) => {
+    const r = (
+      await e.db.query<{status: string; approvals: string}>(
+        'SELECT status, approvals FROM break_glass_requests WHERE id=$1',
+        [id],
+      )
+    ).rows[0];
+    const by = (JSON.parse(r.approvals) as {by: string}[]).map(a => a.by);
+    return {status: r.status, approvers: by.sort()};
+  };
+  return {
+    asker: await as('admin@demo.example'),
+    approvers: [
+      await as('director@demo.example'),
+      await as('securitymgr@demo.example'),
+    ],
+    request,
+  };
+}
+
+/** A refusal from a request that changed first: 409, and the message says to refresh the list. */
+const refusedCleanly = (r: PromiseSettledResult<unknown>) => {
+  assert.equal(r.status, 'rejected');
+  const err = r.reason as {
+    status: number;
+    message: string;
+  };
+  assert.equal(err.status, 409, err.message);
+  assert.match(err.message, /Refresh the request list/);
+};
+
+test('a close at the same moment as the second approval always leaves the account off and the request ended (PR #89 third review, item 1)', async () => {
+  const e = await apiEnv(withBG);
+  const {statusOf} = await provisionBreakGlass(
+    e,
+    await e.signin('admin@demo.example'),
+  );
+  const {asker, approvers, request} = await bgPeople(e);
+  const [first, second] = approvers;
+  for (const closeFirst of [false, true]) {
+    const {id} = await e.bg.request(asker, REQUEST_REASON);
+    await e.bg.approve(first, id);
+    const steps = [() => e.bg.approve(second, id), () => e.bg.close(first, id)];
+    if (closeFirst) steps.reverse();
+    const [a, b] = await Promise.allSettled(steps.map(f => f()));
+    const [approved, closed] = closeFirst ? [b, a] : [a, b];
+    assert.equal(closed.status, 'fulfilled', String(closeFirst));
+    assert.equal(await statusOf(), 'disabled', 'the account ends off');
+    const {status} = await request(id);
+    if (approved.status === 'fulfilled') assert.equal(status, 'closed');
+    else {
+      refusedCleanly(approved);
+      assert.equal(status, 'cancelled');
+    }
+  }
+});
+
+test('two first approvals at the same moment both count, so the account turns on (PR #89 third review, item 1)', async () => {
+  const e = await apiEnv(withBG);
+  const {statusOf} = await provisionBreakGlass(
+    e,
+    await e.signin('admin@demo.example'),
+  );
+  const {asker, approvers, request} = await bgPeople(e);
+  const {id} = await e.bg.request(asker, REQUEST_REASON);
+  const both = await Promise.allSettled(
+    approvers.map(p => e.bg.approve(p, id)),
+  );
+  assert.deepEqual(
+    both.map(r => r.status),
+    ['fulfilled', 'fulfilled'],
+  );
+  assert.deepEqual(await request(id), {
+    status: 'enabled',
+    approvers: approvers.map(p => p.id).sort(),
+  });
+  assert.equal(await statusOf(), 'active');
 });
 
 test('account messages say what to do next, in positive words (docs/COPY_STANDARD.md, Errors)', async () => {
