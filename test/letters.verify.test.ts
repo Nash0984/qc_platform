@@ -32,9 +32,59 @@ import {
   type Principal,
 } from '../server/policy/permissions.js';
 import type {AgencyConfig} from '../server/config.js';
+import type {Queryable} from '../server/db/client.js';
 
 // The batch makes PDFs in a shared Chromium; close it so the test process can exit.
 after(closePdfBrowser);
+
+/** Turns on English with its tagline and fair hearing section, as the supervisor. */
+async function addEnglish(lang: LanguageAccessService, sup: Principal) {
+  await lang.setLanguage(sup, 'en', {
+    label: 'English',
+    tagline: 'EN tagline: free help in other languages.',
+    enabled: true,
+  });
+  await lang.setSection(sup, 'en', 'fair_hearing', {
+    title: 'Your right to a fair hearing',
+    content: 'EN hearing text: you may ask for a hearing.',
+    source: 'Test stand-in',
+    sortOrder: 1,
+    enabled: true,
+  });
+}
+/** Writes a mailing address into the case's stored data. */
+async function setCaseAddress(db: Queryable, caseId: string, address: string) {
+  const row = (await db.query('SELECT data FROM cases WHERE id=$1', [caseId]))
+    .rows[0] as {data: unknown};
+  const d = (
+    typeof row.data === 'string' ? JSON.parse(row.data) : row.data
+  ) as {face: {address: string}};
+  d.face.address = address;
+  await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+    caseId,
+    JSON.stringify(d),
+  ]);
+}
+
+/** Writes a verification request template (with any fields replaced) as policy staff, and the supervisor approves it; a template not in English is reviewed first. */
+async function approveLetter(
+  letters: LetterService,
+  by: {policy: Principal; sup: Principal},
+  over: Record<string, unknown>,
+) {
+  const t = await letters.createTemplate(by.policy, {
+    kind: 'verification_request',
+    language: 'en',
+    title: 'Verification request',
+    summary: 'We need papers from you for review {{review_no}}.',
+    body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}. Call {{contact_number}} if you need help.',
+    ...over,
+  });
+  if (String(over.language ?? 'en') !== 'en')
+    await letters.reviewTranslation(by.sup, t.id);
+  await letters.approveTemplate(by.sup, t.id);
+  return t;
+}
 
 async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
@@ -54,45 +104,14 @@ async function world(mut?: (c: AgencyConfig) => void) {
     new AlertService(db, cfg, audit),
   );
   const sup = await P('supervisor@demo.example');
-  await lang.setLanguage(sup, 'en', {
-    label: 'English',
-    tagline: 'EN tagline: free help in other languages.',
-    enabled: true,
-  });
-  await lang.setSection(sup, 'en', 'fair_hearing', {
-    title: 'Your right to a fair hearing',
-    content: 'EN hearing text: you may ask for a hearing.',
-    source: 'Test stand-in',
-    sortOrder: 1,
-    enabled: true,
-  });
+  await addEnglish(lang, sup);
   const policy = await P('policy@demo.example');
   const r1 = await P('reviewer1@demo.example');
   const cases = await svc.list(r1);
-  const approve = async (over: Record<string, unknown> = {}) => {
-    const t = await letters.createTemplate(policy, {
-      kind: 'verification_request',
-      language: 'en',
-      title: 'Verification request',
-      summary: 'We need papers from you for review {{review_no}}.',
-      body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}. Call {{contact_number}} if you need help.',
-      ...over,
-    });
-    if (String(over.language ?? 'en') !== 'en')
-      await letters.reviewTranslation(sup, t.id);
-    await letters.approveTemplate(sup, t.id);
-    return t;
-  };
-  const setAddress = async (caseId: string, address: string) => {
-    const row = (await db.query('SELECT data FROM cases WHERE id=$1', [caseId]))
-      .rows[0];
-    const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
-    d.face.address = address;
-    await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
-      caseId,
-      JSON.stringify(d),
-    ]);
-  };
+  const approve = (over: Record<string, unknown> = {}) =>
+    approveLetter(letters, {policy, sup}, over);
+  const setAddress = (caseId: string, address: string) =>
+    setCaseAddress(db, caseId, address);
   return {
     letters,
     lang,
