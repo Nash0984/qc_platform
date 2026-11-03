@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment. Language choices, interpreter requests and call-center callbacks follow the case's own access, and their lists leave out other cases before the row limit.
+ * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment. Language choices, interpreter requests and call-center callbacks follow the case's own access, and their lists leave out other cases before the row limit and never show a case from another agency.
  * @module letters.verify.test
  * @see X-13.1; X-13.2; X-13.3; X-13.5
  * @remarks
@@ -498,6 +498,38 @@ test("a statewide reader's request list needs no case filter and shows every req
   assert.deepEqual(
     await seen(w.sup),
     ids(e => e !== 'reviewer2@demo.example'),
+  );
+});
+
+test("an agency-wide reader's interpreter request and callback lists never show a case from another agency (PR #89 third review, item 2)", async t => {
+  const w = await callbackWorld(t);
+  // An agency-wide reader who takes calls: the roles come from the agency's settings.
+  const holds = (perm: string) =>
+    Object.keys(w.cfg.roles).find(r =>
+      w.cfg.roles[r].permissions.includes(perm),
+    )!;
+  const dir = await w.P('director@demo.example');
+  const p = {...dir, roles: [...dir.roles, holds('call:handle')]};
+  assert.equal(w.calls.policy.readsEveryCase(p), true);
+  // A copy of one of this agency's cases, filed under another agency, with a request and a callback in this agency that name it.
+  const far = 'far-' + w.own.id;
+  await w.db.query(
+    "INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, due_date, data) SELECT $2, 'other-agency', review_no, case_number, case_type, sample_month, office, due_date, data FROM cases WHERE id=$1",
+    [w.own.id, far],
+  );
+  await w.db.query(
+    "INSERT INTO interpreter_requests (id, agency_id, case_id, language, service_type, context, requested_by) VALUES (gen_random_uuid(), $1, $2, 'es', 'phone', 'interview', $3)",
+    [w.cfg.agencyId, far, dir.id],
+  );
+  await w.db.query(
+    'INSERT INTO callback_requests (id, agency_id, case_id, language, due_at, created_by) VALUES (gen_random_uuid(), $1, $2, $3, now(), $4)',
+    [w.cfg.agencyId, far, w.cfg.callCenter!.languages[0].code, dir.id],
+  );
+  const mine = await w.calls.requestCallback(w.r1, {caseId: w.own.id});
+  assert.deepEqual(await w.listed(p), [mine.id]);
+  assert.deepEqual(
+    (await w.lang.requests(p)).map(r => r.caseId),
+    [],
   );
 });
 

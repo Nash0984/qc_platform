@@ -852,7 +852,8 @@ export class LanguageAccessService extends CaseAccessService {
     }>(
       this.db,
       // Requests on cases the person cannot read are left out before the row limit, so they never use up the page.
-      'SELECT id, case_id AS "caseId", language, service_type AS "serviceType", context, needed_on AS "neededOn", status, note, booking, booking_reference AS "bookingReference", booked_for AS "bookedFor", booking_note AS "bookingNote", requested_by AS "requestedBy", created_at AS "createdAt" FROM interpreter_requests WHERE agency_id=$1 AND ($2::text IS NULL OR status=$2) AND (case_id IS NULL OR $3::text[] IS NULL OR case_id = ANY($3)) ORDER BY needed_on NULLS LAST, created_at DESC LIMIT 200',
+      // A request on a case is listed only when the case is in this agency, so with no case filter (an agency-wide reader) no other agency's case shows.
+      'SELECT r.id, r.case_id AS "caseId", r.language, r.service_type AS "serviceType", r.context, r.needed_on AS "neededOn", r.status, r.note, r.booking, r.booking_reference AS "bookingReference", r.booked_for AS "bookedFor", r.booking_note AS "bookingNote", r.requested_by AS "requestedBy", r.created_at AS "createdAt" FROM interpreter_requests r LEFT JOIN cases c ON c.id=r.case_id AND c.agency_id=r.agency_id WHERE r.agency_id=$1 AND ($2::text IS NULL OR r.status=$2) AND (r.case_id IS NULL OR (c.id IS NOT NULL AND ($3::text[] IS NULL OR c.id = ANY($3)))) ORDER BY r.needed_on NULLS LAST, r.created_at DESC LIMIT 200',
       [this.cfg.agencyId, s, await readableCaseIds(this.cases, p, REVIEW)],
     );
   }
