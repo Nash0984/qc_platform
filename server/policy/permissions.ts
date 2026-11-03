@@ -7,7 +7,7 @@
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in settings/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
 import type {AgencyConfig} from '../config.js';
@@ -80,18 +80,8 @@ export class Policy {
     opts: {review?: boolean} = {},
   ): Decision {
     const perms = this.permissionsOf(p);
-    if (perms.has('case:read:all'))
-      return {
-        allow: true,
-        reason: 'federal or full read access',
-        rule: 'case:read:all',
-      };
-    if (perms.has('case:read:state'))
-      return {
-        allow: true,
-        reason: 'statewide QC access',
-        rule: 'case:read:state',
-      };
+    const wide = this.agencyWideRead(perms);
+    if (wide) return wide;
     // A supervisor's unit is the reviewers who report to them, plus the unassigned pool (supervisors assign it).
     if (
       perms.has('case:read:unit') &&
@@ -130,6 +120,27 @@ export class Policy {
       }
     }
     return {allow: false, reason: 'no case read permission for this case'};
+  }
+
+  /** The rule that lets a person read every case in the agency (`case:read:all`, `case:read:state`), or undefined. canReadCase starts with it. */
+  private agencyWideRead(perms: Set<string>): Decision | undefined {
+    if (perms.has('case:read:all'))
+      return {
+        allow: true,
+        reason: 'federal or full read access',
+        rule: 'case:read:all',
+      };
+    if (perms.has('case:read:state'))
+      return {
+        allow: true,
+        reason: 'statewide QC access',
+        rule: 'case:read:state',
+      };
+    return undefined;
+  }
+  /** Whether canReadCase allows every case in the agency for this person, so a list needs no case filter. */
+  readsEveryCase(p: Principal): boolean {
+    return this.agencyWideRead(this.permissionsOf(p)) !== undefined;
   }
 
   canWorkCase(p: Principal, c: CaseRef): Decision {
@@ -323,17 +334,22 @@ export async function mustReadCase(
   );
 }
 
-/** The ids of this agency's cases the person may read, for a list query to filter on before its row limit. Same rule as the case list: canReadCase with `review` for each case. */
+/**
+ * The ids of this agency's cases the person may read, for a list query to filter on before its row limit: canReadCase for each case, with `{review: true}` for a list that only reads and nothing for one whose rows the person acts on.
+ * Null when the person reads every case in the agency (Policy.readsEveryCase), so the list skips the filter: write `($n::text[] IS NULL OR case_id = ANY($n))`.
+ */
 export async function readableCaseIds(
   ctx: Omit<CaseCheck, 'audit'>,
   p: Principal,
-): Promise<string[]> {
+  opts: {review?: boolean} = {},
+): Promise<string[] | null> {
+  if (ctx.policy.readsEveryCase(p)) return null;
   const refs = await q<CaseRef>(
     ctx.db,
     `${CASE_REF_SQL} WHERE c.agency_id=$1`,
     [ctx.agencyId],
   );
   return refs
-    .filter(c => ctx.policy.canReadCase(p, c, {review: true}).allow)
+    .filter(c => ctx.policy.canReadCase(p, c, opts).allow)
     .map(c => c.id);
 }
