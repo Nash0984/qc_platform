@@ -80,9 +80,22 @@ export class Policy {
     opts: {review?: boolean} = {},
   ): Decision {
     const perms = this.permissionsOf(p);
-    const wide = this.agencyWideRead(perms);
-    if (wide) return wide;
-    // A supervisor's unit is the reviewers who report to them, plus the unassigned pool (supervisors assign it).
+    return (
+      this.agencyWideRead(perms) ??
+      this.unitOrOwnRead(perms, p, c) ??
+      (opts.review ? this.gradeRead(perms, p, c) : undefined) ??
+      this.transmittedRead(p, c) ?? {
+        allow: false,
+        reason: 'no case read permission for this case',
+      }
+    );
+  }
+  /** A supervisor's unit (the reviewers who report to them, plus the unassigned pool, which supervisors assign), or the reviewer's own assigned case. */
+  private unitOrOwnRead(
+    perms: Set<string>,
+    p: Principal,
+    c: CaseRef,
+  ): Decision | undefined {
     if (
       perms.has('case:read:unit') &&
       (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
@@ -94,34 +107,42 @@ export class Policy {
         reason: 'assigned reviewer',
         rule: 'case:read:assigned',
       };
-    if (opts.review && perms.has(GRADE_READ) && readsByGrade(this.cfg, p, c))
+    return undefined;
+  }
+  /** A grade read (DQ-1): this person's grade reviews the case reviewer's grade in the same unit. Read only. */
+  private gradeRead(
+    perms: Set<string>,
+    p: Principal,
+    c: CaseRef,
+  ): Decision | undefined {
+    if (perms.has(GRADE_READ) && readsByGrade(this.cfg, p, c))
       return {
         allow: true,
         reason: "reviews this grade's work in the same unit, read only",
         rule: GRADE_READ,
       };
-    // Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office.
-    if (c.transmitted_at) {
-      for (const r of p.roles) {
-        const role = this.cfg.roles[r];
-        if (
-          role?.postTransmissionOnly &&
-          role.permissions.includes('case:read:transmitted') &&
-          (!role.officeScoped ||
-            (p.office !== null &&
-              p.office !== undefined &&
-              c.office === p.office))
-        )
-          return {
-            allow: true,
-            reason: 'transmitted case, read only',
-            rule: 'case:read:transmitted',
-          };
-      }
-    }
-    return {allow: false, reason: 'no case read permission for this case'};
+    return undefined;
   }
-
+  /** Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office. */
+  private transmittedRead(p: Principal, c: CaseRef): Decision | undefined {
+    if (!c.transmitted_at) return undefined;
+    const inOffice =
+      p.office !== null && p.office !== undefined && c.office === p.office;
+    const reads = p.roles.some(r => {
+      const role = this.cfg.roles[r];
+      return (
+        role?.postTransmissionOnly &&
+        role.permissions.includes('case:read:transmitted') &&
+        (!role.officeScoped || inOffice)
+      );
+    });
+    if (!reads) return undefined;
+    return {
+      allow: true,
+      reason: 'transmitted case, read only',
+      rule: 'case:read:transmitted',
+    };
+  }
   /** The rule that lets a person read every case in the agency (`case:read:all`, `case:read:state`), or undefined. canReadCase starts with it. */
   private agencyWideRead(perms: Set<string>): Decision | undefined {
     if (perms.has('case:read:all'))
