@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access rules: what each role may do, who can see or work a case, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
+ * @file Access rules: what each role may do, who can see or work a case and what a refused person is told to do, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in settings/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. A refusal tells a person whose role holds `case:work:assigned` to ask the role that holds `case:assign`, and anyone else to ask the agency's administrator. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
-import type {AgencyConfig} from '../config.js';
+import {type AgencyConfig, roleName} from '../config.js';
 import {GRADE_READ, readsByGrade} from './read_lower_grade_cases.js';
 import type {Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
@@ -141,6 +141,21 @@ export class Policy {
   /** Whether canReadCase allows every case in the agency for this person, so a list needs no case filter. */
   readsEveryCase(p: Principal): boolean {
     return this.agencyWideRead(this.permissionsOf(p)) !== undefined;
+  }
+
+  /**
+   * What a person refused a case is told to do (docs/COPY_STANDARD.md, Errors). A person who works assigned cases asks the role that assigns them
+   * (`case:assign`, named as the agency names it); anyone else, and anyone in an agency where no role assigns cases, asks the agency's administrator for a role that includes the case.
+   */
+  caseRefusal(p: Principal): string {
+    const holds = (role: string, perm: string) =>
+      !!this.cfg.roles[role]?.permissions.includes(perm);
+    const assigner = Object.keys(this.cfg.roles).find(r =>
+      holds(r, 'case:assign'),
+    );
+    if (assigner && p.roles.some(r => holds(r, 'case:work:assigned')))
+      return `Ask your ${roleName(this.cfg, assigner)} to assign this case to you, then try again.`;
+    return "Ask your agency's administrator for a role that includes this case, then try again.";
   }
 
   canWorkCase(p: Principal, c: CaseRef): Decision {
@@ -327,11 +342,7 @@ export async function mustReadCase(
     outcome: 'deny',
     detail: {reason: d.reason, rule: d.rule},
   });
-  throw new DomainError(
-    'forbidden',
-    'Ask your supervisor to assign this case to you, then try again.',
-    403,
-  );
+  throw new DomainError('forbidden', ctx.policy.caseRefusal(p), 403);
 }
 
 /**

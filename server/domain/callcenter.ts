@@ -63,7 +63,7 @@ export class CallCenterService {
     if (!this.cfg.callCenter?.enabled)
       throw new DomainError(
         'CALLCENTER_DISABLED',
-        'The call-center module is not enabled for this state.',
+        "Turn on the call center in this agency's settings first. A system administrator can do it.",
         404,
       );
     if (!process.env.CALL_HASH_KEY)
