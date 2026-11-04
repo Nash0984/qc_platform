@@ -13,7 +13,7 @@ for tool in ruff shellcheck shfmt reuse; do
 done
 if [ -n "$missing" ]; then
   echo "commit refused: missing check tools:$missing"
-  echo "install them with: pipx install ruff shellcheck-py shfmt-py reuse"
+  echo "install them with: python3 -m pip install -r requirements-dev.txt"
   exit 1
 fi
 npx tsx scripts/check_headers.ts || exit 1

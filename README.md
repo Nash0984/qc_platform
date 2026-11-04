@@ -6,13 +6,15 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 
 ## Run it
 
+Claude Code cloud sessions run these steps on their own through `.claude/hooks/session-start.sh`.
+
 ```
 nvm use                          # Node 26.13.0, the version in .nvmrc (on Windows, nvm-windows: nvm install 26.13.0, then nvm use 26.13.0)
 npm install -g npm@12.2.1        # the npm version in devEngines in package.json; npm 12 runs no package install script unless allowScripts in package.json approves it
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
-pipx install ruff shellcheck-py shfmt-py reuse   # the lint tools the pre-commit checks and npm run verify need
+python3 -m pip install -r requirements-dev.txt   # in a virtual environment: the pinned lint and coverage tools the pre-commit checks and npm run verify need
 npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
