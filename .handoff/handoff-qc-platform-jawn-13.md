@@ -235,13 +235,15 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 
 ## 10. Work state
 
-| Item                                 | Status                     | Location                                            | Notes                                                           |
-| ------------------------------------ | -------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
-| Phase 2 unit 1, per-case disposition | merged                     | PR #88, main                                        | negative cases wait on FNS-245 codes; share base needs SME call |
-| Claude Security F1 to F3             | merged                     | PR #89, main                                        | 4 review rounds; backlog items listed in the PR                 |
-| Market gap plan (6 slices)           | draft, pending 5 decisions | this file, section 12                               | to be added to `MODERNIZATION_BRIEF.md` in a PR after answers   |
-| Claude Security F4 to F9 (Medium)    | not started                | `.handoff/backlog.md`                               | same delivery and review loop as #89                            |
-| Portfolio page                       | published, 4 repos         | <https://claude.ai/artifact/DCDyVD2hFwXJ6o5Teq46Nt> | Replit, Hugging Face and artifact sweep still to do             |
+| Item                                 | Status                                                                | Location                                                                              | Notes                                                           |
+| ------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Phase 2 unit 1, per-case disposition | merged                                                                | PR #88, main                                                                          | negative cases wait on FNS-245 codes; share base needs SME call |
+| Claude Security F1 to F3             | merged                                                                | PR #89, main                                                                          | 4 review rounds; backlog items listed in the PR                 |
+| Market gap plan (6 slices)           | draft, pending 5 decisions                                            | this file, section 12                                                                 | to be added to `MODERNIZATION_BRIEF.md` in a PR after answers   |
+| Claude Security F4 to F9 (Medium)    | not started                                                           | `.handoff/backlog.md`                                                                 | same delivery and review loop as #89                            |
+| Session start hook                   | in PR #90; verify passed at 62a9cf4 (1,367 tests, 1,363 pass, 0 fail) | `.claude/hooks/session-start.sh`, `.claude/settings.json` (names approved 2026-11-04) | 3 fixes offered, answer pending                                 |
+| `/handoff:save` note                 | written, gitignored                                                   | `.claude/handoff/active.md` (folder approved 2026-11-04; retention 10)                | lives only in this container; this file is the durable handoff  |
+| Portfolio page                       | published, 4 repos                                                    | <https://claude.ai/artifact/DCDyVD2hFwXJ6o5Teq46Nt>                                   | Replit, Hugging Face and artifact sweep still to do             |
 
 Gap plan slices (from the plan-change draft, 2026-11-04):
 
