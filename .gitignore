@@ -18,3 +18,5 @@ qcp-secrets.env
 
 # The built web app (npm run build writes it from portal/); never committed.
 /public/
+
+.claude/handoff/

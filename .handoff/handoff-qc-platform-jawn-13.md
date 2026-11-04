@@ -258,9 +258,10 @@ Same as handoff #12 section 10, steps 1 to 7. Container restarts happened 3 time
 
 ## 11. Next steps
 
-1. **Next action:** ask Graham the 5 gap-plan decisions in section 12 with the pop-up, then add the 6 slices to `MODERNIZATION_BRIEF.md` in a PR.
-2. Fix Claude Security F4 to F9 with the same loop as PR #89: fix agent, verify, independent review until clean, Codacy green, owner approval.
-3. Phase 2 next unit: sampling plan rules SAM-12 to 16, after SME confirmation of each Low rule.
+1. **Next action:** ask Graham whether PR #90 (this handoff plus the session start hook) merges as it is or after 3 hook fixes: pnpm through Corepack with `packageManager` in `portal/package.json`, pinned Python tools in `requirements-dev.txt` (name needs his approval), and README "Run it" pointing to the hook. A change needs a new full verify on the PR before merge.
+2. Ask the 5 gap-plan decisions in section 12 with the pop-up, then add the 6 slices to `MODERNIZATION_BRIEF.md` in a PR.
+3. Fix Claude Security F4 to F9 with the same loop as PR #89.
+4. Phase 2 next unit: sampling plan rules SAM-12 to 16, after SME confirmation of each Low rule.
 
 ## 12. Open questions ⚠️
 
