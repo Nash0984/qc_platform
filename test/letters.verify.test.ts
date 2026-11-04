@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment.
+ * @file Proves X-13.1, X-13.2, X-13.3 and X-13.5: letter summary first and reading grade, language tagline and fair hearing text, address check outcomes, and interpreter booking on the contact log. Also proves the PDF browser is shut in: a letter that names an outside picture still prints and makes no outside request, and the browser process holds no secret from the server's environment. Language choices, interpreter requests and call-center callbacks follow the case's own access, and their lists leave out other cases before the row limit and never show a case from another agency.
  * @module letters.verify.test
  * @see X-13.1; X-13.2; X-13.3; X-13.5
  * @remarks
@@ -25,11 +25,66 @@ import {AgencyConfigSchema} from '../server/config.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
-import type {Principal} from '../server/policy/permissions.js';
+import {CallCenterService} from '../server/domain/callcenter.js';
+import {
+  Policy,
+  readableCaseIds,
+  type Principal,
+} from '../server/policy/permissions.js';
 import type {AgencyConfig} from '../server/config.js';
+import type {Queryable} from '../server/db/client.js';
 
 // The batch makes PDFs in a shared Chromium; close it so the test process can exit.
 after(closePdfBrowser);
+
+/** Turns on English with its tagline and fair hearing section, as the supervisor. */
+async function addEnglish(lang: LanguageAccessService, sup: Principal) {
+  await lang.setLanguage(sup, 'en', {
+    label: 'English',
+    tagline: 'EN tagline: free help in other languages.',
+    enabled: true,
+  });
+  await lang.setSection(sup, 'en', 'fair_hearing', {
+    title: 'Your right to a fair hearing',
+    content: 'EN hearing text: you may ask for a hearing.',
+    source: 'Test stand-in',
+    sortOrder: 1,
+    enabled: true,
+  });
+}
+/** Writes a mailing address into the case's stored data. */
+async function setCaseAddress(db: Queryable, caseId: string, address: string) {
+  const row = (await db.query('SELECT data FROM cases WHERE id=$1', [caseId]))
+    .rows[0] as {data: unknown};
+  const d = (
+    typeof row.data === 'string' ? JSON.parse(row.data) : row.data
+  ) as {face: {address: string}};
+  d.face.address = address;
+  await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+    caseId,
+    JSON.stringify(d),
+  ]);
+}
+
+/** Writes a verification request template (with any fields replaced) as policy staff, and the supervisor approves it; a template not in English is reviewed first. */
+async function approveLetter(
+  letters: LetterService,
+  by: {policy: Principal; sup: Principal},
+  over: Record<string, unknown>,
+) {
+  const t = await letters.createTemplate(by.policy, {
+    kind: 'verification_request',
+    language: 'en',
+    title: 'Verification request',
+    summary: 'We need papers from you for review {{review_no}}.',
+    body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}. Call {{contact_number}} if you need help.',
+    ...over,
+  });
+  if (String(over.language ?? 'en') !== 'en')
+    await letters.reviewTranslation(by.sup, t.id);
+  await letters.approveTemplate(by.sup, t.id);
+  return t;
+}
 
 async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
@@ -49,45 +104,14 @@ async function world(mut?: (c: AgencyConfig) => void) {
     new AlertService(db, cfg, audit),
   );
   const sup = await P('supervisor@demo.example');
-  await lang.setLanguage(sup, 'en', {
-    label: 'English',
-    tagline: 'EN tagline: free help in other languages.',
-    enabled: true,
-  });
-  await lang.setSection(sup, 'en', 'fair_hearing', {
-    title: 'Your right to a fair hearing',
-    content: 'EN hearing text: you may ask for a hearing.',
-    source: 'Test stand-in',
-    sortOrder: 1,
-    enabled: true,
-  });
+  await addEnglish(lang, sup);
   const policy = await P('policy@demo.example');
   const r1 = await P('reviewer1@demo.example');
   const cases = await svc.list(r1);
-  const approve = async (over: Record<string, unknown> = {}) => {
-    const t = await letters.createTemplate(policy, {
-      kind: 'verification_request',
-      language: 'en',
-      title: 'Verification request',
-      summary: 'We need papers from you for review {{review_no}}.',
-      body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}. Call {{contact_number}} if you need help.',
-      ...over,
-    });
-    if (String(over.language ?? 'en') !== 'en')
-      await letters.reviewTranslation(sup, t.id);
-    await letters.approveTemplate(sup, t.id);
-    return t;
-  };
-  const setAddress = async (caseId: string, address: string) => {
-    const row = (await db.query('SELECT data FROM cases WHERE id=$1', [caseId]))
-      .rows[0];
-    const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
-    d.face.address = address;
-    await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
-      caseId,
-      JSON.stringify(d),
-    ]);
-  };
+  const approve = (over: Record<string, unknown> = {}) =>
+    approveLetter(letters, {policy, sup}, over);
+  const setAddress = (caseId: string, address: string) =>
+    setCaseAddress(db, caseId, address);
   return {
     letters,
     lang,
@@ -101,9 +125,13 @@ async function world(mut?: (c: AgencyConfig) => void) {
     approve,
     setAddress,
     cfg,
+    audit,
   };
 }
 const ADDR_OK = '100 Test Street, Testville, DE 19999';
+/** A refusal of case access: 403 with the forbidden code. */
+const forbidden = (e: {code?: string; status?: number}) =>
+  e.code === 'forbidden' && e.status === 403;
 
 test("X-13.1: a letter opens with its plain-language summary and a plain letter scores at or below the State's grade", async () => {
   const w = await world();
@@ -310,6 +338,218 @@ test('X-13.5: a booked interpreter appears on the contact log with language, ser
   const req = (await w.lang.requests(w.r1)).find(r => r.id === out.id)!;
   assert.equal(req.status, 'confirmed');
   assert.equal(req.language, 'es');
+});
+
+test("language choices and interpreter requests follow the case's own access: other staff are refused and logged, and the list leaves out their cases (F3, CWE-639)", async () => {
+  const w = await world();
+  const own = w.cases[0].id;
+  const r2 = await w.P('reviewer2@demo.example');
+  const pref = {
+    writtenLanguage: 'es',
+    needsInterpreter: true,
+    source: 'worker_entered',
+  };
+  await w.lang.setPreference(w.r1, own, pref);
+  assert.equal((await w.lang.preference(w.r1, own))?.writtenLanguage, 'es');
+  await assert.rejects(() => w.lang.preference(r2, own), forbidden);
+  await assert.rejects(() => w.lang.preference(w.policy, own), forbidden);
+  await assert.rejects(
+    () => w.lang.setPreference(r2, own, {...pref, writtenLanguage: 'en'}),
+    forbidden,
+  );
+  const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
+  await assert.rejects(
+    () => w.lang.createRequest(r2, {...ask, caseId: own}),
+    forbidden,
+  );
+  const onCase = await w.lang.createRequest(w.r1, {...ask, caseId: own});
+  const noCase = await w.lang.createRequest(r2, ask);
+  await assert.rejects(
+    () => w.lang.setRequestStatus(r2, onCase.id, 'cancelled'),
+    forbidden,
+  );
+  const seen = async (p: Principal) =>
+    (await w.lang.requests(p)).map(r => r.id).sort();
+  assert.deepEqual(await seen(r2), [noCase.id]);
+  assert.deepEqual(await seen(w.r1), [onCase.id, noCase.id].sort());
+  // Nothing r2 tried changed the household's choice or wrote to the case.
+  assert.equal((await w.lang.preference(w.r1, own))?.writtenLanguage, 'es');
+  const denies = (
+    await w.db.query<{action: string}>(
+      "SELECT action FROM audit_log WHERE resource_type='case' AND resource_id=$1 AND outcome='deny' ORDER BY seq",
+      [own],
+    )
+  ).rows.map(r => r.action);
+  assert.deepEqual(denies, [
+    'language.pref.get',
+    'language.pref.get',
+    'language.pref.set',
+    'language.interpreter.create',
+    'language.interpreter.status',
+  ]);
+});
+
+test("the interpreter request list leaves out other people's cases before its row limit, so a page of them never hides a request the person may see (F3 review, CWE-639)", async () => {
+  const w = await world();
+  const own = w.cases[0].id;
+  const r2 = await w.P('reviewer2@demo.example');
+  const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
+  const mine = await w.lang.createRequest(r2, ask);
+  // More newer requests on reviewer1's case than the list returns in one page.
+  await w.db.query(
+    "INSERT INTO interpreter_requests (id, agency_id, case_id, language, service_type, context, requested_by, created_at) SELECT gen_random_uuid(), $1, $2, 'es', 'phone', 'interview', $3, now() + interval '1 minute' FROM generate_series(1, 250)",
+    [w.cfg.agencyId, own, w.r1.id],
+  );
+  assert.deepEqual(
+    (await w.lang.requests(r2)).map(r => r.id),
+    [mine.id],
+  );
+});
+
+/** A world with the call center on, and the client on reviewer1's first case agreeing to voice callbacks. */
+async function callbackWorld(t: {after: (fn: () => void) => void}) {
+  const key = process.env.CALL_HASH_KEY;
+  process.env.CALL_HASH_KEY = 'test-only-call-hash-key';
+  t.after(() => {
+    if (key === undefined) delete process.env.CALL_HASH_KEY;
+    else process.env.CALL_HASH_KEY = key;
+  });
+  const w = await world();
+  const calls = new CallCenterService(w.db, w.cfg, w.audit);
+  const own = w.cases[0];
+  await w.db.query(
+    "INSERT INTO contact_preferences (agency_id, case_ref, channel, address, consent, consented_at, source, language, timezone) VALUES ($1,$2,'voice','+13025550100','granted',now(),'test',$3,$4)",
+    [
+      w.cfg.agencyId,
+      own.reviewNo,
+      w.cfg.callCenter!.languages[0].code,
+      w.cfg.accountManagement.workHours.timeZone,
+    ],
+  );
+  const listed = async (p: Principal) =>
+    ((await calls.callbacks(p)) as {id: string}[]).map(r => r.id);
+  return {...w, calls, own, listed};
+}
+
+test("callbacks follow the case's own access: other call staff cannot queue, claim or close one, the list leaves out their cases, and each refusal is logged (F3 review, CWE-639)", async t => {
+  const w = await callbackWorld(t);
+  const {calls, own, listed} = w;
+  const r2 = await w.P('reviewer2@demo.example');
+  await assert.rejects(
+    () => calls.requestCallback(r2, {caseId: own.id}),
+    forbidden,
+  );
+  const cb = await calls.requestCallback(w.r1, {caseId: own.id});
+  assert.deepEqual(await listed(r2), []);
+  assert.deepEqual(await listed(w.r1), [cb.id]);
+  await assert.rejects(() => calls.claimCallback(r2, cb.id), forbidden);
+  await calls.claimCallback(w.r1, cb.id);
+  await assert.rejects(
+    () => calls.finishCallback(r2, cb.id, 'reached the household'),
+    forbidden,
+  );
+  const denies = (
+    await w.db.query<{action: string}>(
+      "SELECT action FROM audit_log WHERE resource_type='case' AND resource_id=$1 AND outcome='deny' ORDER BY seq",
+      [own.id],
+    )
+  ).rows.map(r => r.action);
+  assert.deepEqual(denies, ['call.callback', 'call.claim', 'call.finish']);
+  await calls.finishCallback(w.r1, cb.id, 'reached the household');
+});
+
+test('the callback list uses the same rule as claim and finish, so a grade read lists no callback the reviewer would be refused (PR #89 second review, item 3; DQ-1)', async t => {
+  const w = await callbackWorld(t);
+  // Grades from the agency's own settings: the higher grade reads the lower one.
+  const [upper, reads] = Object.entries(w.cfg.gradeReads)[0];
+  await w.db.query('UPDATE users SET grade=$2 WHERE email=$1', [
+    'reviewer1@demo.example',
+    reads[0],
+  ]);
+  await w.db.query('UPDATE users SET grade=$2 WHERE email=$1', [
+    'reviewer2@demo.example',
+    upper,
+  ]);
+  const r2 = await w.P('reviewer2@demo.example');
+  const cb = await w.calls.requestCallback(w.r1, {caseId: w.own.id});
+  // The grade read is on: reviewer2 may view the household's language choice on the case.
+  await w.lang.preference(r2, w.own.id);
+  await assert.rejects(() => w.calls.claimCallback(r2, cb.id), forbidden);
+  assert.deepEqual(await w.listed(r2), [], 'nothing listed that claim refuses');
+  assert.deepEqual(await w.listed(w.r1), [cb.id]);
+});
+
+test("a statewide reader's request list needs no case filter and shows every request; a unit reader sees only its unit's (PR #89 second review, item 2)", async () => {
+  const w = await world();
+  const dir = await w.P('director@demo.example');
+  const all = (
+    await w.db.query<{id: string; email: string}>(
+      'SELECT c.id, u.email FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1',
+      [w.cfg.agencyId],
+    )
+  ).rows;
+  const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
+  const made: {id: string; email: string | null}[] = [
+    {id: (await w.lang.createRequest(dir, ask)).id, email: null},
+  ];
+  for (const c of all)
+    made.push({
+      id: (await w.lang.createRequest(dir, {...ask, caseId: c.id})).id,
+      email: c.email,
+    });
+  // reviewer2 leaves the supervisor's unit, so their cases are outside it.
+  await w.db.query('UPDATE users SET supervisor_id=NULL WHERE email=$1', [
+    'reviewer2@demo.example',
+  ]);
+  const ctx = {db: w.db, agencyId: w.cfg.agencyId, policy: new Policy(w.cfg)};
+  assert.equal(await readableCaseIds(ctx, dir), null, 'no case list is read');
+  const seen = async (p: Principal) =>
+    (await w.lang.requests(p)).map(r => r.id).sort();
+  const ids = (keep: (e: string | null) => boolean) =>
+    made
+      .filter(m => keep(m.email))
+      .map(m => m.id)
+      .sort();
+  assert.deepEqual(
+    await seen(dir),
+    ids(() => true),
+  );
+  assert.deepEqual(
+    await seen(w.sup),
+    ids(e => e !== 'reviewer2@demo.example'),
+  );
+});
+
+test("an agency-wide reader's interpreter request and callback lists never show a case from another agency (PR #89 third review, item 2)", async t => {
+  const w = await callbackWorld(t);
+  // An agency-wide reader who takes calls: the roles come from the agency's settings.
+  const holds = (perm: string) =>
+    Object.keys(w.cfg.roles).find(r =>
+      w.cfg.roles[r].permissions.includes(perm),
+    )!;
+  const dir = await w.P('director@demo.example');
+  const p = {...dir, roles: [...dir.roles, holds('call:handle')]};
+  assert.equal(w.calls.policy.readsEveryCase(p), true);
+  // A copy of one of this agency's cases, filed under another agency, with a request and a callback in this agency that name it.
+  const far = 'far-' + w.own.id;
+  await w.db.query(
+    "INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, due_date, data) SELECT $2, 'other-agency', review_no, case_number, case_type, sample_month, office, due_date, data FROM cases WHERE id=$1",
+    [w.own.id, far],
+  );
+  await w.db.query(
+    "INSERT INTO interpreter_requests (id, agency_id, case_id, language, service_type, context, requested_by) VALUES (gen_random_uuid(), $1, $2, 'es', 'phone', 'interview', $3)",
+    [w.cfg.agencyId, far, dir.id],
+  );
+  await w.db.query(
+    'INSERT INTO callback_requests (id, agency_id, case_id, language, due_at, created_by) VALUES (gen_random_uuid(), $1, $2, $3, now(), $4)',
+    [w.cfg.agencyId, far, w.cfg.callCenter!.languages[0].code, dir.id],
+  );
+  const mine = await w.calls.requestCallback(w.r1, {caseId: w.own.id});
+  assert.deepEqual(await w.listed(p), [mine.id]);
+  assert.deepEqual(
+    (await w.lang.requests(p)).map(r => r.caseId),
+    [],
+  );
 });
 
 test('a letter that names an outside picture, style sheet and font still prints, and the browser asks for none of them', async () => {

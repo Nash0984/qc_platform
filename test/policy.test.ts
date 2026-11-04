@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the policy engine: permissions, deny by default, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
+ * @file Tests the policy engine: permissions, deny by default, which roles read every case, the next step a case refusal gives, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
  * @module policy.test
  * @see HG-1 to HG-6; settings/policy/base.json; settings/agencies/demo
  * @remarks
@@ -18,6 +18,7 @@ import {
 } from '../server/policy/permissions.js';
 import {
   loadStateConfig,
+  roleName,
   validateInvariants,
   type AgencyConfig,
 } from '../server/config.js';
@@ -127,6 +128,9 @@ describe('canReadCase', () => {
       'supervisor unknown fails closed',
     );
   });
+});
+
+describe('canReadCase: who reads every case, and who reads none', () => {
   test('the director reads every case (case:read:state)', () => {
     assert.equal(
       pol.canReadCase(
@@ -162,6 +166,73 @@ describe('canReadCase', () => {
       ).allow,
       false,
     );
+  });
+});
+
+describe('readsEveryCase', () => {
+  test('readsEveryCase is true exactly for the people canReadCase lets read every case: outside any unit or assignment, before and after transmission, with one role or two (PR #89 third review, item 4)', () => {
+    // An untransmitted case in another unit, an unassigned one, and a transmitted one in another office.
+    const cases = [
+      CASE({reviewer_id: 'x', reviewer_supervisor_id: 'sup2'}),
+      CASE({reviewer_id: null}),
+      CASE({
+        reviewer_id: 'x',
+        reviewer_supervisor_id: 'sup2',
+        office: 'O9',
+        transmitted_at: NOW,
+      }),
+    ];
+    // No demo role reads transmitted cases, so a copy of the settings gives one to a role that is not tied to an office.
+    const late = structuredClone(cfg);
+    const reader = Object.keys(late.roles).find(
+      r => late.roles[r].postTransmissionOnly && !late.roles[r].officeScoped,
+    )!;
+    late.roles[reader].permissions.push('case:read:transmitted');
+    const lp = new Policy(late);
+    const roles = Object.keys(cfg.roles);
+    const sets = roles.flatMap((a, i) => [
+      [a],
+      ...roles.slice(i + 1).map(b => [a, b]),
+    ]);
+    for (const policy of [pol, lp])
+      for (const set of sets) {
+        const p = h('p', set);
+        assert.equal(
+          policy.readsEveryCase(p),
+          cases.every(c => policy.canReadCase(p, c).allow),
+          set.join('+'),
+        );
+      }
+    // The transmitted case counts: that role reads it, alone or with a unit role, and still does not read every case.
+    const unit = roles.find(r =>
+      cfg.roles[r].permissions.includes('case:read:unit'),
+    )!;
+    for (const set of [[reader], [reader, unit]]) {
+      assert.equal(lp.canReadCase(h('p', set), cases[2]).allow, true);
+      assert.equal(lp.readsEveryCase(h('p', set)), false, set.join('+'));
+    }
+    assert.equal(pol.readsEveryCase(dir), true);
+    assert.equal(pol.readsEveryCase(h('r', ['qc_reviewer'])), false);
+  });
+});
+
+describe('caseRefusal', () => {
+  test('a case refusal names a next step that is true for every role: who assigns cases for those who work them, the administrator for everyone else (PR #89 second review, item 4)', () => {
+    const assigner = Object.keys(cfg.roles).find(r =>
+      cfg.roles[r].permissions.includes('case:assign'),
+    )!;
+    for (const r of Object.keys(cfg.roles)) {
+      const m = pol.caseRefusal(h('p', [r]));
+      if (cfg.roles[r].permissions.includes('case:work:assigned'))
+        assert.equal(
+          m,
+          `Ask your ${roleName(cfg, assigner)} to assign this case to you, then try again.`,
+          r,
+        );
+      else assert.match(m, /^Ask your agency's administrator for a role/, r);
+    }
+    for (const r of ['qc_supervisor', 'qc_director'])
+      assert.doesNotMatch(pol.caseRefusal(h('p', [r])), /supervisor/i, r);
   });
 });
 

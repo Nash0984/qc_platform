@@ -246,6 +246,7 @@ export const PickField = ({
  * Checks a form when it is submitted instead of greying out the button. List the rules as [key, isValid, message].
  * Nothing is shown until the first try; then every problem shows beside its field and in the summary, and clears as it is fixed.
  * Give each field id={chk.id(key)} error={chk.err(key)}; pass the result to <Form check={chk}>.
+ * Call reset() when the form is put away unsent (a dialog cancelled or closed), so it opens again with no errors showing.
  */
 export function useCheck(rules: [string, unknown, string][]) {
   const p = useId();
@@ -265,6 +266,7 @@ export function useCheck(rules: [string, unknown, string][]) {
       setTried(false);
       fn();
     },
+    reset: () => setTried(false),
   };
 }
 /** Stacks fields with the standard gap. */

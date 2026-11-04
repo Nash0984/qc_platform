@@ -7,12 +7,12 @@
  * @see DE-6.4, DE-7.4 and DE-8.1 (docs/TEST_MAP.md); HG-13; docs/AUTH_DESIGN.md; NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
  * @remarks
  * Data handled: Email, display name, password, TOTP seed, session and API tokens, and the reason given for a sign-in reset. Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
- * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
  */
 import {randomUUID} from 'node:crypto';
-import type {Db} from '../db/client.js';
+import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
-import {type AgencyConfig, rolesFor, roleSql} from '../config.js';
+import {type AgencyConfig, roleName, rolesFor, roleSql} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {
@@ -218,7 +218,7 @@ export class AuthService {
     if (ieeRoles.length)
       throw new AuthError(
         'iee_role_from_idp',
-        `${ieeRoles.join(', ')} comes from the eligibility system sign-in. Ask the eligibility system team to put the person in the matching group.`,
+        `These roles come from the eligibility system sign-in: ${ieeRoles.map(r => roleName(this.cfg, r)).join(', ')}. Ask the eligibility system team to put the person in the matching group.`,
         400,
       );
   }
@@ -228,92 +228,132 @@ export class AuthService {
     actorId: string,
     viaIdp = false,
   ) {
-    if (!viaIdp) {
-      this.refuseIeeRoles(roles);
-      const src = await one<{
-        provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
-      }>(
-        this.db,
-        'SELECT provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
-        [userId, this.cfg.agencyId],
+    const target = await one<{
+      kind: 'human' | 'service';
+      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+    }>(
+      this.db,
+      'SELECT kind, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
+      [userId, this.cfg.agencyId],
+    );
+    if (!viaIdp) this.refuseHandRoles(roles, target?.provisioned_by);
+    await this.refuseRoleChange(userId, roles, actorId, viaIdp);
+    if (!target) throw new AuthError('not_found', 'User not found', 404);
+    await this.refuseRoleKind(userId, roles, actorId, target.kind);
+    // The change and its audit entry commit together, so the account watch never misses a role change (NIST 800-53 AC-2(h)).
+    const notify = await this.db.transaction(tx =>
+      this.writeRoles(tx, userId, roles, actorId),
+    );
+    notify();
+    await this.revokeSessions(userId); // role change forces re-authentication
+  }
+
+  /** Roles an administrator may not set by hand: IEE staff roles, and any role on an account whose roles come from the State's sign-in. */
+  private refuseHandRoles(
+    roles: string[],
+    provisionedBy: 'admin' | 'sign_in' | 'scim' | 'seed' | undefined,
+  ) {
+    this.refuseIeeRoles(roles);
+    if (provisionedBy === 'scim' || provisionedBy === 'sign_in')
+      throw new AuthError(
+        'role_from_idp',
+        "This person's roles come from their groups in the State's sign-in system. Ask the identity team to change the groups.",
+        400,
       );
-      if (
-        src &&
-        (src.provisioned_by === 'scim' || src.provisioned_by === 'sign_in')
-      )
-        throw new AuthError(
-          'role_from_idp',
-          "This person's roles come from their groups in the State's sign-in system. Ask the identity team to change the groups.",
-          400,
-        );
-    }
-    const conflict = this.policy.rolesAreCompatible(roles);
-    if (conflict) {
-      await this.audit.append({
+  }
+
+  /** Refuses, with a deny audit row, roles whose duties conflict and a hand-made change to one's own roles. */
+  private async refuseRoleChange(
+    userId: string,
+    roles: string[],
+    actorId: string,
+    viaIdp: boolean,
+  ) {
+    const deny = (reason: string) =>
+      this.audit.append({
         actorId,
         action: 'user.roles',
         resourceType: 'user',
         resourceId: userId,
         outcome: 'deny',
-        detail: {reason: conflict},
+        detail: {reason},
       });
+    const conflict = this.policy.rolesAreCompatible(roles);
+    if (conflict) {
+      await deny(conflict);
       throw new AuthError('role_conflict', conflict, 400);
     }
     // Nobody changes their own roles by hand, the same rule as setGrade (server/domain/staff.ts).
     if (!viaIdp && userId === actorId) {
-      await this.audit.append({
-        actorId,
-        action: 'user.roles',
-        resourceType: 'user',
-        resourceId: userId,
-        outcome: 'deny',
-        detail: {reason: 'self_grant'},
-      });
+      await deny('self_grant');
       throw new AuthError(
         'self_role_change',
         'Another administrator must change your roles. Ask one to make the change.',
         403,
       );
     }
-    if (
-      !(await one(
-        this.db,
-        'SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2',
-        [userId, this.cfg.agencyId],
-      ))
-    )
-      throw new AuthError('not_found', 'User not found', 404);
-    // The change and its audit entry commit together, so the account watch never misses a role change (NIST 800-53 AC-2(h)).
-    const notify = await this.db.transaction(async tx => {
-      const before = (
-        await q<{role_id: string}>(
-          tx,
-          'SELECT role_id FROM user_roles WHERE user_id=$1',
-          [userId],
-        )
-      ).map(r => r.role_id);
-      await tx.query('DELETE FROM user_roles WHERE user_id=$1', [userId]);
-      for (const r of roles)
-        await tx.query(
-          'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
-          [userId, r, actorId],
-        );
-      return this.audit.appendIn(tx, {
-        actorId,
-        action: 'user.roles',
-        resourceType: 'user',
-        resourceId: userId,
-        outcome: 'success',
-        // Added and removed roles let the security role see a change in need-to-know (NIST 800-53 AC-2(h)(3)).
-        detail: {
-          roles,
-          added: roles.filter(r => !before.includes(r)),
-          removed: before.filter(r => !roles.includes(r)),
-        },
-      });
+  }
+
+  /** Each role must be for the account's kind, as createUser checks, so a service key never carries a person's case access (CWE-266). */
+  private async refuseRoleKind(
+    userId: string,
+    roles: string[],
+    actorId: string,
+    kind: 'human' | 'service',
+  ) {
+    const wrong = roles.find(r => this.cfg.roles[r].kind !== kind);
+    if (!wrong) return;
+    await this.audit.append({
+      actorId,
+      action: 'user.roles',
+      resourceType: 'user',
+      resourceId: userId,
+      outcome: 'deny',
+      detail: {reason: 'role_kind', role: wrong, kind},
     });
-    notify();
-    await this.revokeSessions(userId); // role change forces re-authentication
+    const name = roleName(this.cfg, wrong);
+    throw new AuthError(
+      'role_kind',
+      kind === 'service'
+        ? `${name} is a role for people, and this is a service account. Choose a service role, then save again.`
+        : `${name} is a role for service accounts, and this account is for a person. Choose a role for people, then save again.`,
+      400,
+    );
+  }
+
+  /** Replaces the account's roles and writes the audit entry in the same transaction. Returns the audit notifier. */
+  private async writeRoles(
+    tx: Queryable,
+    userId: string,
+    roles: string[],
+    actorId: string,
+  ) {
+    const before = (
+      await q<{role_id: string}>(
+        tx,
+        'SELECT role_id FROM user_roles WHERE user_id=$1',
+        [userId],
+      )
+    ).map(r => r.role_id);
+    await tx.query('DELETE FROM user_roles WHERE user_id=$1', [userId]);
+    for (const r of roles)
+      await tx.query(
+        'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
+        [userId, r, actorId],
+      );
+    return this.audit.appendIn(tx, {
+      actorId,
+      action: 'user.roles',
+      resourceType: 'user',
+      resourceId: userId,
+      outcome: 'success',
+      // Added and removed roles let the security role see a change in need-to-know (NIST 800-53 AC-2(h)(3)).
+      detail: {
+        roles,
+        added: roles.filter(r => !before.includes(r)),
+        removed: before.filter(r => !roles.includes(r)),
+      },
+    });
   }
 
   /** Unread notices about the person's own account, newest first (NIST SP 800-63C-4 sec. 3.8). */
@@ -669,31 +709,20 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    const notify = await this.db.transaction(async tx => {
-      const hit = await one<{id: string}>(
-        tx,
-        "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
-        [userId, this.cfg.agencyId],
-      );
-      if (!hit) return null;
+    const done = await this.changeStatus(
+      userId,
+      by,
+      'user.disable',
+      "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
       // A service account's keys stop working with it.
-      await tx.query(
-        'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
-        [userId],
-      );
-      return this.audit.appendIn(tx, {
-        actorId: by.actorId,
-        action: 'user.disable',
-        resourceType: 'user',
-        resourceId: userId,
-        outcome: 'success',
-        detail: {reason: by.reason},
-      });
-    });
-    if (!notify) return false;
-    notify();
-    await this.revokeSessions(userId);
-    return true;
+      tx =>
+        tx.query(
+          'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+          [userId],
+        ),
+    );
+    if (done) await this.revokeSessions(userId);
+    return done;
   }
 
   /** Switches an account back on. Its inactivity clock starts again, so it is not switched off again at once. */
@@ -701,16 +730,29 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
+    return this.changeStatus(
+      userId,
+      by,
+      'user.enable',
+      "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
+    );
+  }
+
+  /** Runs one account status change and its audit entry in one transaction (NIST 800-53 AC-2(h)). Returns false when the account was already in that state. */
+  private async changeStatus(
+    userId: string,
+    by: {actorId: string; reason: string},
+    action: 'user.disable' | 'user.enable',
+    sql: string,
+    alsoIn?: (tx: Queryable) => Promise<unknown>,
+  ): Promise<boolean> {
     const notify = await this.db.transaction(async tx => {
-      const hit = await one<{id: string}>(
-        tx,
-        "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
-        [userId, this.cfg.agencyId],
-      );
+      const hit = await one<{id: string}>(tx, sql, [userId, this.cfg.agencyId]);
       if (!hit) return null;
+      await alsoIn?.(tx);
       return this.audit.appendIn(tx, {
         actorId: by.actorId,
-        action: 'user.enable',
+        action,
         resourceType: 'user',
         resourceId: userId,
         outcome: 'success',
@@ -900,8 +942,9 @@ export class AuthService {
     );
   }
 
-  async revokeSessions(userId: string) {
-    await this.db.query(
+  /** Ends every open session of the account; pass the caller's transaction to end them in the same commit as the change that needs it. */
+  async revokeSessions(userId: string, via: Queryable = this.db) {
+    await via.query(
       'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
       [userId],
     );
@@ -1168,6 +1211,11 @@ export class AuthService {
       "UPDATE api_keys SET last_used_at=now() WHERE key_hash=$1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')",
       [sha256(raw)],
     );
-    return this.principalOf(k.user_id, 1, null);
+    // A service key carries service roles only, even if a person's role was ever stored on the account (CWE-266).
+    const pr = await this.principalOf(k.user_id, 1, null);
+    return {
+      ...pr,
+      roles: pr.roles.filter(r => this.cfg.roles[r]?.kind === 'service'),
+    };
   }
 }
