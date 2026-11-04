@@ -22,7 +22,7 @@ The setting `auth.localSignIn` decides who can use a password held by the platfo
 
 Staff accounts that come from an identity provider have no password here. The platform refuses to create one.
 
-The break-glass administrator has a password and must also use a passkey or security key. The account is turned off until two different people approve a request. Neither can be the requester. The account turns off again after the time limit in the `breakGlass` setting. Code: `server/auth/break_glass.ts`.
+The break-glass administrator has a password and must also use a passkey or security key. The account is turned off until two different people approve a request. Neither can be the requester. The account turns off again after the time limit in the `breakGlass` setting. Any administrator can also turn it off at once from the account list, with no approvers; that ends the open request and is logged as `breakglass.close` (NIST 800-53 AC-2(3), AC-14). The account list cannot turn it on, change its roles or reset its sign-in. Code: `server/auth/break_glass.ts`.
 
 ## Passwords and lockout
 

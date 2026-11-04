@@ -2,16 +2,20 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access rules: what each role may do, who can see or work a case, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
+ * @file Access rules: what each role may do, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in settings/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. A refusal tells a person whose role holds `case:work:assigned` to ask the role that holds `case:assign`, and anyone else to ask the agency's administrator. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
-import type {AgencyConfig} from '../config.js';
+import {type AgencyConfig, roleName} from '../config.js';
 import {GRADE_READ, readsByGrade} from './read_lower_grade_cases.js';
+import type {Db, Queryable} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {Audit} from '../audit/chain.js';
+import {DomainError} from '../domain/errors.js';
 
 export interface Principal {
   id: string;
@@ -59,6 +63,11 @@ export class Policy {
   has(p: Principal, perm: string) {
     return this.permissionsOf(p).has(perm);
   }
+  /** Whether the principal holds at least one of these permissions. */
+  hasAny(p: Principal, perms: readonly string[]) {
+    const own = this.permissionsOf(p);
+    return perms.some(x => own.has(x));
+  }
 
   /**
    * Can the principal see this case at all? Statewide, post-transmission-only roles never see case files.
@@ -71,6 +80,71 @@ export class Policy {
     opts: {review?: boolean} = {},
   ): Decision {
     const perms = this.permissionsOf(p);
+    return (
+      this.agencyWideRead(perms) ??
+      this.unitOrOwnRead(perms, p, c) ??
+      (opts.review ? this.gradeRead(perms, p, c) : undefined) ??
+      this.transmittedRead(p, c) ?? {
+        allow: false,
+        reason: 'no case read permission for this case',
+      }
+    );
+  }
+  /** A supervisor's unit (the reviewers who report to them, plus the unassigned pool, which supervisors assign), or the reviewer's own assigned case. */
+  private unitOrOwnRead(
+    perms: Set<string>,
+    p: Principal,
+    c: CaseRef,
+  ): Decision | undefined {
+    if (
+      perms.has('case:read:unit') &&
+      (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
+    )
+      return {allow: true, reason: 'QC unit access', rule: 'case:read:unit'};
+    if (perms.has('case:read:assigned') && c.reviewer_id === p.id)
+      return {
+        allow: true,
+        reason: 'assigned reviewer',
+        rule: 'case:read:assigned',
+      };
+    return undefined;
+  }
+  /** A grade read (DQ-1): this person's grade reviews the case reviewer's grade in the same unit. Read only. */
+  private gradeRead(
+    perms: Set<string>,
+    p: Principal,
+    c: CaseRef,
+  ): Decision | undefined {
+    if (perms.has(GRADE_READ) && readsByGrade(this.cfg, p, c))
+      return {
+        allow: true,
+        reason: "reviews this grade's work in the same unit, read only",
+        rule: GRADE_READ,
+      };
+    return undefined;
+  }
+  /** Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office. */
+  private transmittedRead(p: Principal, c: CaseRef): Decision | undefined {
+    if (!c.transmitted_at) return undefined;
+    const inOffice =
+      p.office !== null && p.office !== undefined && c.office === p.office;
+    const reads = p.roles.some(r => {
+      const role = this.cfg.roles[r];
+      return (
+        role?.postTransmissionOnly &&
+        role.permissions.includes('case:read:transmitted') &&
+        (!role.officeScoped || inOffice)
+      );
+    });
+    if (!reads) return undefined;
+    return {
+      allow: true,
+      reason: 'transmitted case, read only',
+      rule: 'case:read:transmitted',
+    };
+  }
+  /** The rule that lets a person read every case in the agency (`case:read:all`, `case:read:state`), or undefined. canReadCase starts with it. */
+  private agencyWideRead(perms: Set<string>): Decision | undefined {
     if (perms.has('case:read:all'))
       return {
         allow: true,
@@ -83,44 +157,26 @@ export class Policy {
         reason: 'statewide QC access',
         rule: 'case:read:state',
       };
-    // A supervisor's unit is the reviewers who report to them, plus the unassigned pool (supervisors assign it).
-    if (
-      perms.has('case:read:unit') &&
-      (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
-    )
-      return {allow: true, reason: 'QC unit access', rule: 'case:read:unit'};
-    if (perms.has('case:read:assigned') && c.reviewer_id === p.id)
-      return {
-        allow: true,
-        reason: 'assigned reviewer',
-        rule: 'case:read:assigned',
-      };
-    if (opts.review && perms.has(GRADE_READ) && readsByGrade(this.cfg, p, c))
-      return {
-        allow: true,
-        reason: "reviews this grade's work in the same unit, read only",
-        rule: GRADE_READ,
-      };
-    // Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office.
-    if (c.transmitted_at) {
-      for (const r of p.roles) {
-        const role = this.cfg.roles[r];
-        if (
-          role?.postTransmissionOnly &&
-          role.permissions.includes('case:read:transmitted') &&
-          (!role.officeScoped ||
-            (p.office !== null &&
-              p.office !== undefined &&
-              c.office === p.office))
-        )
-          return {
-            allow: true,
-            reason: 'transmitted case, read only',
-            rule: 'case:read:transmitted',
-          };
-      }
-    }
-    return {allow: false, reason: 'no case read permission for this case'};
+    return undefined;
+  }
+  /** Whether canReadCase allows every case in the agency for this person, so a list needs no case filter. */
+  readsEveryCase(p: Principal): boolean {
+    return this.agencyWideRead(this.permissionsOf(p)) !== undefined;
+  }
+
+  /**
+   * What a person refused a case is told to do (docs/COPY_STANDARD.md, Errors). A person who works assigned cases asks the role that assigns them
+   * (`case:assign`, named as the agency names it); anyone else, and anyone in an agency where no role assigns cases, asks the agency's administrator for a role that includes the case.
+   */
+  caseRefusal(p: Principal): string {
+    const holds = (role: string, perm: string) =>
+      !!this.cfg.roles[role]?.permissions.includes(perm);
+    const assigner = Object.keys(this.cfg.roles).find(r =>
+      holds(r, 'case:assign'),
+    );
+    if (assigner && p.roles.some(r => holds(r, 'case:work:assigned')))
+      return `Ask your ${roleName(this.cfg, assigner)} to assign this case to you, then try again.`;
+    return "Ask your agency's administrator for a role that includes this case, then try again.";
   }
 
   canWorkCase(p: Principal, c: CaseRef): Decision {
@@ -260,4 +316,86 @@ export class Policy {
     for (const r of roles) if (!this.cfg.roles[r]) return `unknown role ${r}`;
     return null;
   }
+}
+
+/** The case columns Policy.canReadCase needs, with the reviewer's supervisor and grade. Callers add the WHERE clause. */
+export const CASE_REF_SQL =
+  'SELECT c.id, c.reviewer_id, c.office, c.stage, c.cleared_by, c.transmitted_at, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id';
+
+/** What a service needs to check a case: its database, agency, rules and audit log. */
+export interface CaseCheck {
+  db: Queryable;
+  agencyId: string;
+  policy: Policy;
+  audit: Pick<Audit, 'append'>;
+}
+
+/** A service that acts on cases: it holds the agency's rules (`policy`) and the CaseCheck that mustReadCase and readableCaseIds take (`cases`). */
+export abstract class CaseAccessService {
+  readonly policy: Policy;
+  protected readonly cases: CaseCheck;
+  constructor(
+    protected db: Db,
+    protected cfg: AgencyConfig,
+    protected audit: Audit,
+  ) {
+    this.policy = new Policy(cfg);
+    this.cases = {db, agencyId: cfg.agencyId, policy: this.policy, audit};
+  }
+}
+
+/**
+ * Loads the case and checks the person may see it (Policy.canReadCase): `{review: true}` for a caller that only reads, nothing for one that acts on the case.
+ * A missing case is 404. A refusal is a deny audit row on the case with the policy's reason, then 403 with a next step.
+ */
+export async function mustReadCase(
+  ctx: CaseCheck,
+  p: Principal,
+  caseId: string,
+  action: string,
+  opts: {review?: boolean} = {},
+): Promise<void> {
+  const c = await one<CaseRef>(
+    ctx.db,
+    `${CASE_REF_SQL} WHERE c.id=$1 AND c.agency_id=$2`,
+    [caseId, ctx.agencyId],
+  );
+  if (!c)
+    throw new DomainError(
+      'not_found',
+      'No case in this agency has that id. Check the case link and try again.',
+      404,
+    );
+  const d = ctx.policy.canReadCase(p, c, opts);
+  if (d.allow) return;
+  await ctx.audit.append({
+    actorId: p.id,
+    actorRoles: p.roles,
+    action,
+    resourceType: 'case',
+    resourceId: caseId,
+    outcome: 'deny',
+    detail: {reason: d.reason, rule: d.rule},
+  });
+  throw new DomainError('forbidden', ctx.policy.caseRefusal(p), 403);
+}
+
+/**
+ * The ids of this agency's cases the person may read, for a list query to filter on before its row limit: canReadCase for each case, with `{review: true}` for a list that only reads and nothing for one whose rows the person acts on.
+ * Null when the person reads every case in the agency (Policy.readsEveryCase), so the list skips the filter: write `($n::text[] IS NULL OR case_id = ANY($n))`.
+ */
+export async function readableCaseIds(
+  ctx: Omit<CaseCheck, 'audit'>,
+  p: Principal,
+  opts: {review?: boolean} = {},
+): Promise<string[] | null> {
+  if (ctx.policy.readsEveryCase(p)) return null;
+  const refs = await q<CaseRef>(
+    ctx.db,
+    `${CASE_REF_SQL} WHERE c.agency_id=$1`,
+    [ctx.agencyId],
+  );
+  return refs
+    .filter(c => ctx.policy.canReadCase(p, c, opts).allow)
+    .map(c => c.id);
 }

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles and reviewer grades, turn off with a confirmation, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, turn off with a confirmation and a reason, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
+ * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
  * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade). Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import {useMemo, useState} from 'react';
@@ -135,6 +135,7 @@ export function Users() {
   const [newGrade, setNewGrade] = useState('');
   const [key, setKey] = useState('');
   const [offFor, setOffFor] = useState<AdminUser | null>(null);
+  const [offWhy, setOffWhy] = useState('');
   const [q, setQ] = useState('');
   const [onlyNo, setOnlyNo] = useState(false);
   const chk = useCheck([
@@ -146,6 +147,14 @@ export function Users() {
     ['name', nu.name.trim().length > 0, "Enter the person's name"],
     ['role', !!nu.role, 'Choose a role'],
     ['pw', nu.password.length > 0, 'Enter a temporary password'],
+  ]);
+  // The server keeps the reason on the audit row and asks for 3 to 500 characters.
+  const offChk = useCheck([
+    [
+      'why',
+      offWhy.trim().length >= 3 && offWhy.trim().length <= 500,
+      'Enter why you are turning off this account, in 3 to 500 characters.',
+    ],
   ]);
   if (u.loading || h.loading) return <Loading />;
   if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
@@ -215,11 +224,19 @@ export function Users() {
       toast.error((e as Error).message);
     }
   };
+  /** Puts the turn-off dialog away and forgets its reason and errors, so the next account starts with an empty field. */
+  const closeOff = () => {
+    setOffFor(null);
+    setOffWhy('');
+    offChk.reset();
+  };
   const turnOff = async () => {
     try {
-      await api('POST', `/api/admin/users/${offFor!.id}/disable`, {});
+      await api('POST', `/api/admin/users/${offFor!.id}/disable`, {
+        reason: offWhy.trim(),
+      });
       toast.success(`${offFor!.display_name}'s account is turned off`);
-      setOffFor(null);
+      closeOff();
       void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
@@ -440,7 +457,7 @@ export function Users() {
           </Form>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!offFor} onOpenChange={o => !o && setOffFor(null)}>
+      <Dialog open={!!offFor} onOpenChange={o => !o && closeOff()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -451,14 +468,24 @@ export function Users() {
               an administrator turns the account back on.
             </DialogDescription>
           </DialogHeader>
-          <Actions>
-            <Button variant="destructive" onClick={turnOff}>
-              Turn off account
-            </Button>
-            <Button variant="ghost" onClick={() => setOffFor(null)}>
-              Keep account on
-            </Button>
-          </Actions>
+          <Form check={offChk} onSubmit={offChk.submit(turnOff)}>
+            <TextField
+              id={offChk.id('why')}
+              error={offChk.err('why')}
+              label="Why are you turning off this account?"
+              hint="The audit log keeps this reason."
+              value={offWhy}
+              onChange={e => setOffWhy(e.target.value)}
+            />
+            <Actions>
+              <Button type="submit" variant="destructive">
+                Turn off account
+              </Button>
+              <Button type="button" variant="ghost" onClick={closeOff}>
+                Keep account on
+              </Button>
+            </Actions>
+          </Form>
         </DialogContent>
       </Dialog>
       <Dialog open={!!roleFor} onOpenChange={o => !o && setRoleFor(null)}>
