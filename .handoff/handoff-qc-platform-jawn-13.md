@@ -254,6 +254,28 @@ Gap plan slices (from the plan-change draft, 2026-11-04):
 5. Phase 4: DE-6.9 masking, DE-7.2, DE-7.5, DE-8.1.
 6. Phase 7: pilot results with one agency (dollars corrected, error rate change, flag precision).
 
+### Session start skills
+
+Run these at the start of every session, in this order, before new work. None was run in the chat that wrote this handoff unless marked.
+
+| Order | Skill                                                       | Why                                                                                                |
+| ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1     | `agent-recovery:agent-resume-check`                         | Checks this handoff against the repo, PRs and branches (rule 2: code is the only source of truth)  |
+| 2     | `code-modernization:modernize-status`                       | Phase and artifact state read from the repo; run in the chat that wrote this handoff on 2026-11-01 |
+| 3     | `agent-engineering:setup-project` (refresh mode)            | Confirms `docs/agent_engineering.md` still matches the repo before any delivery skill relies on it |
+| 4     | `skill-doctor:skill-doctor` and `skill-discovery:inventory` | Finds broken, new or unused skills and connectors (rule 26)                                        |
+| 5     | `setup-audit:setup-audit`                                   | Checks hooks, settings and permissions, including the new session start hook                       |
+
+Use these for each PR, where the last chat did the same steps by hand or with ad hoc agents:
+
+| Step       | Skill                                            | Replaces                                                              |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------- |
+| Verify     | `agent-engineering:verify-change`                | Hand-run `npm run verify` in a worktree and a hand-written PR comment |
+| Review     | `agent-engineering:review-pr` or `review-change` | Ad hoc security-auditor review rounds                                 |
+| Findings   | `agent-engineering:remediate-findings`           | Hand fixes of Codacy and review findings                              |
+| Publish    | `agent-engineering:publish-change`               | Hand-made draft PRs and PR bodies                                     |
+| Full build | `agent-engineering:deliver-change`               | General-purpose build agents; `plan-change` was run on 2026-11-04     |
+
 ### New Claude Code container setup
 
 Same as handoff #12 section 10, steps 1 to 7. Container restarts happened 3 times in this chat; after one, rerun any verify that was running.
