@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# Python lint and coverage tools for the pre-commit hook and npm run verify.
+# Each pin is the newest stable release on PyPI, read 2026-11-04; raise a pin when a newer release ships.
+diff-cover==11.0.1
+reuse==6.3.0
+ruff==0.17.3
+shellcheck-py==0.11.0.1
+shfmt-py==4.2.0

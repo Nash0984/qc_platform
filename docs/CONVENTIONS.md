@@ -46,7 +46,7 @@ Follow these rules:
 | `npm run verify` | `scripts/verify.sh` runs the header check, the script list, the markdown link check, Prettier and ESLint, Ruff, ShellCheck and shfmt, knip, Redocly, `reuse lint`, the secrets scan, the type check, the web build and the tests. |
 | `git commit`     | `.githooks/pre-commit` runs the header check, the script list, the markdown link check, `check:api`, Prettier, ESLint, Ruff, ShellCheck, shfmt, `reuse lint` and the secrets scan. Turn it on once with `npm run hooks`.          |
 
-`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`. A full `npm run verify` also needs `diff-cover` (`pipx install diff-cover`). There is no CI service, so no file pins these tool versions; install the newest stable release of each.
+`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them, and `diff-cover` for a full `npm run verify`, with `python3 -m pip install -r requirements-dev.txt`. That file pins each tool to its newest stable release; raise a pin when a newer release ships. The cloud session hook `.claude/hooks/session-start.sh` installs from it.
 
 To add top matter to a new file:
 
