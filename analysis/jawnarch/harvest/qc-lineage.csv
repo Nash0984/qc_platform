@@ -1,0 +1,24 @@
+capability,first_version,first_path,first_date,first_commit,best_version,best_path,best_reason,lost_in,in_jawnarch_main,in_qc_platform_main
+sampling,V01,jawnmono1 fns310Elements (fns_310_sampling table),2026-01-27,891748b32,V16,server/domain/sampling.ts;sample_service.ts;sample_wall.ts;qa_sampling.ts,275.11(b) bands and 275.11(a)(2) frame with tests,jawnarch 1a87c469c (CaseAccuracySampling.test),page only (no 275.11 calc),yes
+case_review,V01/V02,client/src/pages/QCCaseReview.tsx;server/services/qcCaseReview.service.ts,2026-01-28,e5a921a14,V16,server/domain/cases.ts;portal/pages/review.tsx,stages audit tests (probably),jawnarch 1a87c469c (review schema tests),yes,yes
+fns380_worksheet,V02,client/src/components/qc/QCFNS380FaceSheet.tsx,2026-02-09,a629ace3f,V16,server/domain/case_file_pdf.ts;portal/pages/finding_form.ts,tested PDF,none,yes,yes
+fns380_1_upload,V03,server/domain/documentIntelligence/fns380XmlService.ts,2026-05-06,e5b55b88c,V16,server/export/snapqcs.ts,SNAP-QCS 380 variable length format (no own test),jawnarch 1a87c469c (5 fns380 tests),yes untested,yes
+fns245,V16,server/domain/disputes.ts,2026-10-21,42c5897,V16,server/domain/cases.ts,only version,n/a,no,partial
+error_elements,V01,fns310Elements.service.ts,2026-01-27,891748b32,V13/V16,fns310Elements.service.ts;server/domain/codes.json+findings.ts,unverified flags / Handbook 310 App C with tests,none,yes,yes
+findings_variance,V02,client/src/components/qc,2026-01-27,5c21c684b,V16,server/domain/findings.ts,tests variance+findings,none,yes,yes
+payment_error_rate,V01,_legacy_backup/server/services/per/paymentErrorReduction.service.ts,2026-01-21,53fc468e6,V16,server/domain/sample_service.ts;official_rates.ts,275.23(b)(2) weighting,none,yes,yes
+caper,V01,server/services/caperAptReporting.service.ts,2026-01-26,da8306c75,V06,documents/extraction/caperAptReporting.service.ts,code plus 646-line test,jawnarch 1a87c469c (tests),yes untested,input only
+corrective_action,V03,server/domain/complianceAndAudit/correctiveActionPlan.service.ts,2026-05-09,5d4411de6,V16,server/domain/corrective_actions.ts,275.16(b) with verify test; JAWN cites $10000/case not in 275,none,yes,yes
+arbitration,V01,api/routes/fns310Elements.routes.ts (/arbitration list),2026-01-27,891748b32,V16,server/domain/disputes.ts,275.3(d)(4) 20-day workflow with test,n/a,reference list only,yes
+federal_rereview,V16,server/domain/federal_agreement.ts,2026-10-21,42c5897,V16,server/domain/federal_agreement.ts,275.3(d) only version (no test),n/a,no,yes
+timeliness_115,V07,artifacts/jawn-iee/source/api/routes/qcSupervisor.routes.ts,2026-07-16,73ebbae59,V16,server/domain/deadlines.ts,275.21(b)(2) with test; JAWN cites 275.11,none,yes,yes
+staff_assignment,V02,client/src,2026-01-27,5c21c684b,V16,server/domain/staff.ts;reviewer_tasks.ts,tests,none,yes,yes
+second_party_review,V06,portal/pages/quality-control/QualityControlDashboard.tsx:464 (copy only),2026-05-28,7fb7bb22f,V16,server/domain/qa_sampling.ts;qa_reviews.ts;qa_audits.ts,separate from QC totals with tests,none,copy only,yes
+prediction,V01,_legacy_backup/server/services/qcAnalytics.service.ts,2026-01-21,53fc468e6,V16,server/domain/second_look_*.ts,learned rules backtest sample wall about 20 tests,none,yes (13 models),yes
+drift_fairness,V03,server/domain/machineLearningAndRisk (driftDetection;fairnessAnalysis),2026-05-09,20bcf9930,V16,server/domain/second_look_fairness.ts;model_monitoring.ts,measures QC flags; JAWN measures churn,jawnarch 5ef37526f (scheduled jobs),yes,yes
+reports,V03,quality-control/review/qcStatisticalReport.service.ts,2026-05-08,9c6a0d2e6,V13+V16,qcStatisticalReport.service.ts;state_review_report.ts,FNS-810/811 vs State review report,none,yes,yes
+cost_share,V03,server/domain/documentIntelligence/obbbLiability.ts,2026-05-09,b29759e4d,V16,server/domain/costshare.ts;cost_scenarios.ts,fiscal-year tiers with 2 tests; JAWN 8% tier not in 275.23(d),jawnarch 1a87c469c (hr1CostShare.test); V04 CostShareMonitor,yes untested,yes
+letters,V16,server/domain/letters.ts,2026-10-21,42c5897,V16,server/domain/letters.ts,versioned translated tested,n/a,general notices only,yes
+dashboards,V02,client/src/pages QualityControlDashboard,2026-01-27,5c21c684b,V14,artifacts/jawn-benefits-portal/source/pages/quality-control/*,breadth,MEQC/TANF/VITA dashboards (12f61811b); QCTrends (b64440375),yes,yes
+meqc_tanf_vita_crossprogram_qc,V04,jawn-qc-sidecar/src/engine/{medicaid,tanf,vita}QcRules.service.ts;crossProgramQc.service.ts,2026-05-08,6ab81eb04,V04,same,only version,jawnmono1 12f61811b,no,no
+high_performance_bonus_275_24,none,,,,none,,not found in any version,n/a,no,no
