@@ -1,0 +1,36 @@
+cd /home/user/jawnmono1
+blobs() { git -C "$1" log --all --raw --no-renames --abbrev=40 --format= | awk '{print $3; print $4}' | sort -u; }
+git -c core.quotepath=off log --all --raw --no-renames --abbrev=40 --format='C|%h|%ad' --date=short \
+ | awk -F'\t' '/^C\|/{c=$0;next} /^:/{split($1,a," ");p=$2;if(!(p in s)){b=(a[5]=="D")?a[3]:a[4];s[p]=b"\t"c"|"a[5]}} END{for(p in s)print s[p]"\t"p}' \
+ | grep -iE '\.(md|pdf|docx|doc|xlsx|xlsm|pptx|mht|txt|vtt|srt)$' | grep -v 'node_modules/' \
+ | awk -F'\t' -v OFS=',' '
+ FILENAME==ARGV[1]{ja[$1]=1;next} FILENAME==ARGV[2]{qc[$1]=1;next} FILENAME==ARGV[3]{hd[$0]=1;next}
+ function q(x){gsub(/"/,"\"\"",x);return "\""x"\""}
+ {b=$1;split($2,c,"|");p=$3;n=split(p,pp,"/");f=pp[n];t=f;sub(/\.[A-Za-z0-9]+$/,"",t);gsub(/_[0-9]{13}/,"",t);gsub(/[_-]+/," ",t);
+  k="project doc";
+  if(p~/\.(vtt|srt)$/)k="caption/transcript";
+  else if(p~/^\.agents\/memory\//)k="agent memory note";
+  else if(p~/^\.agents\/skills\//)k="third-party agent skill";
+  else if(p~/Pasted-/)k="owner prompt (pasted)";
+  else if(p~/(^|\/)(adr|ADR)[-\/]/||f~/^ADR-/)k="decision record (ADR)";
+  else if(p~/(federal-policy\/|[Hh]andbook ?_?310|FNS310Handbook|handbook310|PLAW-|p1075|CMS_|Benefits_Eligibility|Implementing_Benefits|ETSA|PTIG_-_Questions|PTIG_Questions|CALARIFICATION|Clarification_Questions|Recertification_Requirement|State_Local_Gov|First_Steps|Top10|Top-10|SNAP-QC-English|SNAP_QC_English|Model-Notice)/)k="law / federal guidance";
+  else if(p~/(references\/data\/|FFY|CAPER_|Error_Report)/)k="state QC data (Maryland DHS)";
+  else if(p~/(templates\/|_Template_|Eligibility_flowchart|annotated_work|QC_primer|QC_1-pager)/)k="TA template / primer";
+  else if(p~/(grants\/|PTIG|PBIF|Manoli|Arnold|USDR|Proposal|Grant_|Strategic_AI_Portfolio|State_of_Maryland_Mail|MS22)/)k="grant / proposal / correspondence";
+  else if(p~/(design-standards|Plain-Language|Plain_Language|USWDS|FieldGuide|Field_Guide|Playbook|Brand_Guidelines|Practical_Experience)/)k="design / plain-language guidance";
+  else if(p~/(JAWN_Shadow|JAWN_Tech_Stack|JAWN_Strategic|JAWN_Product_Context|onductor_|Comprehensive_Project_Handoff|Life_Event|AI-Powered_Predictive|Navigator.s_Digital|PER_Reduction_Task_Force)/)k="owner spec / design doc";
+  else if(p~/(references\/research|10\.1177|w34698|Fannin|PolicyLab|Racial|ideas42|Paperwork|SNAP-Experiences|Experience-of|CDO_Survey|THESIS|Reducing_Payment|Effective-Practices|2507\.16126|JAWN_PAPER|Corpus|Compendium|Correlation|Longitudinal|Performance_Metrics|Payment_Error_Rate_\(PER\)|Verification_Policy|Verification_Modernizing|Municipal_and|Blueprinting|Due Diligence|Master Technical|Data_Dictionary|Data_Field|E&E|Household API|Pro-Online|GetYourRefund|mn-mes|CCH State|Eval_-_25|Churn_&)/)k="outside research / reference";
+  else if(p~/^docs\/specifications\//)k="spec (SRS/SDD/ConOps)";
+  else if(p~/^docs\/vision\//)k="owner vision";
+  else if(p~/^docs\/(archive\/)?(strategy|go-to-market)\//)k="strategy / sales";
+  else if(p~/^docs\/(archive\/)?compliance/)k="compliance doc";
+  else if(p~/^docs\/(archive\/)?(research|local-files\/research)\//)k="internal agent research";
+  else if(p~/^docs\/(archive\/)?(audit|audits)\//||f~/AUDIT/)k="audit report";
+  else if(p~/^docs\/(archive\/)?reference\//||p~/^docs\/qc\//)k="maintained reference";
+  else if(p~/^output\//)k="owner output";
+  else if(f~/^(README|INDEX|CHANGELOG)/)k="code README";
+  g="";
+  if(p~/(QC_primer|QC_Primer|QC_1-pager|QC_One_Pager|SNAP-QC-English|SNAP_QC_English|[Hh]andbook ?_?310|FNS310Handbook|handbook310|FNS-HANDBOOK-310|FFY|CAPER_|Error_Report|Effective-Practices|Effective_Practices|Reducing_Payment_Error|Reducing_SNAP_PER|Payment_Error_Rate_\(PER\)_History|PER_Reduction|Verification_Policy_Categorization|Manoli_PER|AI-Powered_Predictive_Error|Life_Event_Error|Arnold_Ventures_PER|PTIG_Application|Improvement_Grant_\(PTIG\)|PTIG_-_Questions|PTIG_Questions|CALARIFICATION|Clarification_Questions|PER_Innovation|PTIG_&_PBIF|PTIG_PBIF|Policy-PER_Correlation|PER_Longitudinal|Performance_Metrics_in)/)g="AGENCY-QC-OPS";
+  else if(tolower(p)~/(qc|quality|payment.?error|(^|[^a-z])per[-_ ]|caper|fns.?3[18]|accuracy|perm|meqc|corrective|claim.?establish|arbitrat|sampl|error.?rate)/)g="QC-TOPIC";
+  print "jawnmono1",q(p),"1",substr(c[2],1,9),c[3],c[4],((p in hd)?"yes":"no"),((b in ja)?"yes":"no"),((b in qc)?"yes":"no"),q(k),q(t),g,""}' \
+  <(blobs /home/user/jawnarch) <(blobs /home/user/qc_platform) <(git -c core.quotepath=off ls-files) /dev/stdin | sort -t, -k2,2

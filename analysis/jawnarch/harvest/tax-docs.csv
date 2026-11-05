@@ -1,0 +1,108 @@
+repo,path,first_commit,first_date,last_commit,last_date,status_main,issuer,doc_type,tax_year_or_revision,size_bytes,blob,notes
+jawnmono1+jawnarch,_legacy_backup/attached_assets/PLAW-119publ21_1768665007838.pdf,53fc468e6,2026-01-21,cac8db6aa (arch),2026-07-22,deleted,U.S. Congress (GPO),public law,"P.L. 119-21, 2025-07-04 (OBBBA)",968588,cee4be69f4,"s70102 std deduction $15,750; s70104 CTC $2,200"
+jawnmono1+jawnarch,_legacy_backup/attached_assets/reference_docs/Pro-Online-Support-Guide_1760472213542.pdf,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,TaxSlayer LLC,vendor user guide,"VITA/TCE User Guide, (c) 2024",25956385,bcc9b18eac,third-party copyright
+jawnmono1+jawnarch,"_legacy_backup/attached_assets/reference_docs/Copy of 2021-6-8 GetYourRefund Navigator Introduction Training_1760468898784.pdf",53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,Code for America (GetCTC.org),training deck,2021-06-08 (CTC),2631331,ce418adaa6,content is GetCTC navigator training
+jawnmono1+jawnarch,_legacy_backup/attached_assets/CCH State Tax Smart Chart_1760471353520.xlsx,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,Wolters Kluwer CCH,State tax chart,unknown (retirement income modifications),53057,d3f9dd218c,third-party content
+jawnmono1+jawnarch,_legacy_backup/attached_assets/Municipal_and_State_Tax_Program_Research_*.pdf (6 copies),53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,owner research (AI-assisted),research,PA MD VA municipal tax 2026-01,268077,71bb06ac6f,6 identical copies
+jawnmono1+jawnarch,_legacy_backup/attached_assets/Municipal_and_State_Tax_Source_Identification_*.pdf (6 copies),53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,owner research,research,"PA, MD, VA corpus map",249571,63a218f30c,6 identical copies
+jawnmono1+jawnarch,_legacy_backup/attached_assets/archived/Pasted--Maryland-Universal-Benefits-Tax-Navigator-...txt,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,owner,product brief,2025-10,,,origin product brief
+jawnmono1+jawnarch,_legacy_backup/docs/TAXSLAYER_FSA_GUIDANCE.md,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,JAWN,internal guidance,2025,9952,,FSA with TaxSlayer
+jawnmono1+jawnarch,_legacy_backup/docs/official/IRS_PUB_1075_COMPLIANCE_AUDIT.md,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,JAWN,self-assessment,2025,24559,,
+jawnmono1+jawnarch,_legacy_backup/docs/archive/2026-01/EFILE_INFRASTRUCTURE_STATUS.md,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,JAWN,status report,2025-10-20,16181,,"claims 75% complete"
+jawnmono1+jawnarch,_legacy_backup/tests/README_IRS_CONSENT_TESTS.md,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,JAWN,test doc,2025,7842,,
+jawnmono1+jawnarch,_legacy_backup/client/public/fsa-resources/fsa-*-v1.0.txt (4 files),53fc468e6,2026-01-21,live in portal,2026-10-25,live (portal),JAWN,FSA training,v1.0,95505,,"best-practices, navigator-training, remote-support-playbook, site-setup-checklist"
+jawnmono1+jawnarch,_legacy_backup/demo-data/tax-returns.json,53fc468e6,2026-01-21,cac8db6aa,2026-07-22,deleted,JAWN,demo data,,26868,,synthetic
+jawnmono1,p1075.pdf,6b8fb7a71,2026-05-18,ff977af1b,2026-05-20,deleted,IRS,publication,Pub 1075 Rev. 11-2021,1887333,644b7d2f97,
+jawnmono1,docs/compliance/references/p1075.pdf,03ac4a2bb,2026-05-25,live,2026-10-20,live in mono,IRS,publication,Pub 1075 Rev. 11-2021,1887333,644b7d2f97,
+jawnarch,p1075.pdf,762b442b6,2026-07-16,0cab27b96,2026-08-13,deleted,IRS,publication,Pub 1075 Rev. 11-2021,1887333,644b7d2f97,
+jawnarch,docs/compliance/references/p1075.pdf,ba11f449f,2026-07-23,7922c181e,2026-08-12,deleted,IRS,publication,Pub 1075 Rev. 11-2021,1887333,644b7d2f97,
+jawnarch,research/sources/irs-publication-1345-modernized-e-file.pdf,8a620f9e1,2026-09-20,live,,live,IRS,publication,Pub 1345 Rev. 12-2025,1143934,94c285dc61,
+jawnarch,research/sources/irs-publication-4299-vita-tce-security-privacy.pdf,8a620f9e1,2026-09-20,live,,live,IRS,publication,Pub 4299 Rev. 2-2025,1326007,5b5faf7816,
+jawnarch,research/sources/current-ml-governance/irs-publication-4299.md,8a620f9e1,2026-09-20,live,,live,IRS,text extraction,Pub 4299 Rev. 2-2025,93121,,cites Rev. Proc. 2013-14
+jawnarch,research/sources/p5414.pdf,a9a8b60fc,2026-08-21,live,,live,IRS,publication,Pub 5414 Rev. 10-2026,217960,c1cd23fc78,minimum returns for SPEC software
+jawnarch,research/sources/irs-publication-5414.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5414,2168,,
+jawnarch,research/sources/13_irs_pub5166_vita_quality_site_requirements.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5166 Rev. 10-2025,2825,,web copy now Rev. 10-2026
+jawnarch,research/sources/S1-publication-5101-rev-10-2025-.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5101 Rev. 10-2025,1578,,
+jawnarch,research/sources/S15-publication-5838-rev-10-2025-.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5838 Rev. 10-2025,813,,
+jawnarch,research/sources/S18-publication-1345-rev-12-2025-.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 1345 Rev. 12-2025,2436,,
+jawnarch,research/sources/S2-publication-5361-rev-8-2025-.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5361 Rev. 8-2025,366,,TaxSlayer fact sheet
+jawnarch,research/sources/irs-publication-5361.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5361 (August 2025),10685,,
+jawnarch,research/sources/S3-publication-4164-rev-12-2025-.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 4164 Rev. 12-2025,2368,,MeF developer guide; summary only
+jawnarch,research/sources/S7-publication-3112-rev-11-2025-.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 3112 Rev. 11-2025,1467,,cites Pub 4557
+jawnarch,research/sources/S4-frequently-asked-questions-for-irs-efile-signature-authoriza.md,a9a8b60fc,2026-08-21,live,,live,IRS,web page copy,8879 FAQ,688,,
+jawnarch,research/sources/S6b-e-file-do-your-taxes-for-free-internal-revenue-service.md,a9a8b60fc,2026-08-21,live,,live,IRS,web page copy,Free File,791,,
+jawnarch,research/sources/S8-age-name-or-ssn-rejects-errors-correction-procedures-interna.md,a9a8b60fc,2026-08-21,live,,live,IRS,web page copy,reject procedures,1381,,
+jawnarch,research/sources/S12-become-an-authorized-e-file-provider-internal-revenue-servic.md,a9a8b60fc,2026-08-21,live,,live,IRS,web page copy,EFIN application,1214,,
+jawnarch,research/sources/S5-what-does-my-rejected-return-code-mean-and-how-do-i-fix-it-.md,a9a8b60fc,2026-08-21,live,,live,Intuit,vendor help,rejects,1033,,
+jawnarch,research/sources/S9-how-to-resolve-a-document-count-reject-support.md,a9a8b60fc,2026-08-21,live,,live,TaxSlayer,vendor help,rejects,1730,,
+jawnarch,research/sources/S10-nactp.md,a9a8b60fc,2026-08-21,live,,live,NACTP,standard,MeF standards,1187,,
+jawnarch,research/sources/S11-state-e-file-methods-standalone-vs-piggyback.md,a9a8b60fc,2026-08-21,live,,live,Intuit,vendor help,State e-file,1231,,
+jawnarch,research/sources/S13-turbotax-identity-protection-security-fraud-protection.md,a9a8b60fc,2026-08-21,live,,live,Intuit,vendor page,,493,,
+jawnarch,research/sources/S14-how-turbotax-safeguards-our-customers-data-turbotax-tax-tips.md,a9a8b60fc,2026-08-21,live,,live,Intuit,vendor page,,877,,
+jawnarch,research/sources/S16-using-the-customer-portal.md,a9a8b60fc,2026-08-21,live,,live,TaxSlayer,vendor guide,2021,584,,
+jawnarch,research/sources/S17-global-privacy-statement-intuit.md,a9a8b60fc,2026-08-21,live,,live,Intuit,privacy statement,,1500,,
+jawnarch,research/sources/01-github-direct-file-repo.md,a9a8b60fc,2026-08-21,live,,live,IRS (GitHub),repo evidence,Direct File,1483,,
+jawnarch,research/sources/02-irs-pia-dfsys.md,a9a8b60fc,2026-08-21,live,,live,IRS,privacy impact assessment,Direct File,1591,,
+jawnarch,research/sources/irs-direct-file-privacy-impact-assessment.md,a9a8b60fc,2026-08-21,live,,live,IRS,privacy impact assessment,Direct File,1792,,
+jawnarch,research/sources/03-tigta-interim-direct-file.md,a9a8b60fc,2026-08-21,live,,live,TIGTA,audit report,Direct File pilot,887,,
+jawnarch,research/sources/04-gao-direct-file-pilot.md,a9a8b60fc,2026-08-21,live,,live,GAO,report GAO-25-106933,Direct File pilot,1174,,
+jawnarch,research/sources/05-irs-irm-25-032-001-support.md,a9a8b60fc,2026-08-21,live,,live,IRS,IRM 25.32.1,Direct File support,1364,,
+jawnarch,research/sources/06-treasury-direct-file-2025-states.md,a9a8b60fc,2026-08-21,live,,live,U.S. Treasury,press release,Direct File 2025,724,,
+jawnarch,research/sources/07-ap-news-direct-file-shutdown-2026.md,a9a8b60fc,2026-08-21,live,,live,AP News,news,Direct File 2026,577,,
+jawnarch,research/sources/10-github-adr-tax-logic-testing.md,a9a8b60fc,2026-08-21,deleted,,deleted,IRS (GitHub),ADR,Direct File,,,
+jawnarch,research/sources/15-irs-pub-5917-eligibility.md,a9a8b60fc,2026-08-21,live,,live,IRS,summary,Pub 5917 (Direct File),963,,
+jawnarch,research/sources/16-id-me-identity-verification.md,a9a8b60fc,2026-08-21,live,,live,Nextgov/FCW,news,2023-12,806,,
+jawnarch,research/sources/irs-direct-file-github.md,a9a8b60fc,2026-08-21,live,,live,IRS (GitHub),repo evidence,,3952,,
+jawnarch,research/sources/irs-public-direct-file-repository.md,a9a8b60fc,2026-08-21,live,,live,IRS (GitHub),repo page copy,,10211,,
+jawnarch,research/sources/irs-fact-graph-spinoff.md,a9a8b60fc,2026-08-21,live,,live,IRS (GitHub),repo evidence,,2225,,
+jawnarch,research/sources/direct-file-state-api-data-architecture.md,a9a8b60fc,2026-08-21,live,,live,IRS (GitHub),ADR evidence,,3061,,
+jawnarch,research/sources/nj-direct-file-integration.md,a9a8b60fc,2026-08-21,live,,live,New Jersey Office of Innovation,project page,,5220,,
+jawnarch,research/sources/irs-rfp-gao-b-411101.md,a9a8b60fc,2026-08-21,live,,live,GAO,bid protest decision B-411101,VITA software,29779,,
+jawnarch,research/sources/codeforamerica-vita-min.md,a9a8b60fc,2026-08-21,live,,live,Code for America (GitHub),repo evidence,,3425,,
+jawnarch,research/sources/cfa-file-your-state-taxes.md,a9a8b60fc,2026-08-21,live,,live,Code for America,news,FileYourStateTaxes,6871,,
+jawnarch,research/sources/cfa-get-your-refund-2026.md,a9a8b60fc,2026-08-21,live,,live,Code for America,news,GetYourRefund 2026,6457,,
+jawnarch,research/sources/economic-security-project-future-of-tax-filing.md,a9a8b60fc,2026-08-21,live,,live,Economic Security Project,report,,2397,,
+jawnarch,research/sources/policyengine-us.md,a9a8b60fc,2026-08-21,live,,live,PolicyEngine (GitHub),repo evidence,,2661,,
+jawnarch,research/sources/formal-law/policyengine-us-primary-webfetch.md,f1f3e32c8,2026-09-01,live,,live,PolicyEngine (GitHub),page copy,,27028,,
+jawnarch,research/open-source-tax-filing-research.md,a9a8b60fc,2026-08-21,live,,live,owner research,research,,,,"copy at attached_assets/open-source-tax-filing-research_1790246943328.md"
+jawnarch,research/agent-reports/tax-vita-product-map-20260831.md,c3452019e,2026-08-31,5bbc0b4f0,2026-09-03,live,JAWN agent,product map,2026-08-31,,,
+jawnarch,attached_assets/JAWN_VITA_EFile_Live_Defect_2026-09-13-1_1789428140771.md,1a897bb4e,2026-09-14,18666b263,2026-09-20,check,JAWN audit,defect report,2026-09-13,,,"VEF-001 MFJ taxed as single; fixed in DIY tax-rules-engine.ts:621-656"
+jawnarch,attached_assets/Pasted--SYSTEM-INSTRUCTION-BUILD-PDF-OUTPUT-ENGINE-VITA-HYBRID_1769044448091.txt,bbe71c38d,2026-01-22,0ba699c2b,2026-08-02,check,owner prompt,build prompt,2026-01,2373,,instruction-shaped text; not followed; says concept taken from vita-min
+jawnarch,attached_assets/Code_for_America_Launches_SimpleFile_to_Expand_Access_to_Tax_B_1787346142273.mht,a9a8b60fc,2026-08-21,39b3abcba,2026-09-03,deleted,Code for America,news (web archive),SimpleFile,301734,377a1a1490,
+jawnarch,review-ledger/extracted/pdf/p5414.pdf.txt (and pdfinfo copies),e45ea9b27,2026-09-03,f877bb729,2026-09-04,deleted,IRS (extraction),text extraction,Pub 5414,2304,b0f596329e,
+jawnmono1+jawnarch,integrations/state/schema/xsd/efile-return-2024.xsd (and copies),"mono a9401fc08 (server/domain, 12,771 B); arch 73ebbae59",2026-05-07,live in IEE,,live (IEE),JAWN (not IRS),XSD,MeF envelope 2024v1.0 approximation,27232,ba5fbacee4,"header says IRS XSD not public; 7 copies across layouts"
+jawnmono1+jawnarch,integrations/state/schema/xsd/md-ifile-502.xsd (and copies),mono 19513d147,2026-05-25,live in IEE,,live (IEE),JAWN (not Comptroller),XSD,MD 502 2024v1.0,12373,125d0842af,cited MD URL 404
+jawnmono1+jawnarch,integrations/state/schema/xsd/pa-efile-pa40.xsd (and copies; root pa-efile-pa40.xsd 22b377035),mono 7b1db5029,2026-06-02,live in IEE,,live (IEE),JAWN (not PA DOR),XSD,PA-40 envelope,7476,a7301a84c0,
+jawnarch,artifacts/jawn-iee/source/integrations/state/schema/xsd/NOTICE.md,,,live,,live,JAWN,notice,,,,explains XSD sources
+jawnarch,artifacts/jawn-vita-efile-diy/compliance/FTI_DATA_FLOW_AND_RETENTION_REVIEW.md,,2026-09-17,live,,live,JAWN,compliance review,2026-09-17,7165,,"Not approved for production; env name mismatch"
+jawnarch,artifacts/jawn-vita-efile-diy/compliance/POST_FILING_OPERATIONS_AND_READINESS.md,d9c12448d,2026-09-18,live,,live,JAWN,ops readiness,,5564,,cites Pub 4557
+jawnarch,artifacts/jawn-vita-efile-diy/server/tax/authority/parameters/README.md,,,live,,live,JAWN,parameter governance,,615,,branch ty2025 adds review table (017f3072b)
+jawnarch,artifacts/jawn-vita-efile-diy/tests/fixtures/private-tax-document.pdf,,,live,,live,JAWN,test fixture,,76,,synthetic
+jawnarch,docs/architecture-plans/vita-diy-standalone.md,161233cbd,2026-08-17,31885f762,2026-08-19,deleted,JAWN,plan,2026-08,,,DIY shape left open (step 6)
+jawnmono1+jawnarch,docs/operations/MEF_CREDENTIAL_ROTATION.md,mono c412f1488 / arch ba11f449f,2026-05-22,mono live / arch 7922c181e 2026-08-12,,mono live,JAWN,runbook,,,,"no credential values found"
+jawnmono1,docs/compliance/MEF_CREDENTIAL_ROTATION.md,fc723a85b,2026-05-08,,2026-05-18,deleted,JAWN,runbook,,,,
+jawnmono1+jawnarch,docs/testing/IRS_CONSENT_TESTS.md,mono 3c86c40bc,2026-05-24,,2026-06-08,mono live,JAWN,test doc,,,,
+jawnmono1,docs/api/PUBLIC_TAX_API.md,80c152a6f,2026-01-28,,2026-03-12,deleted,JAWN,API doc,,,,
+jawnmono1,docs/api/TAX_CROSS_ENROLLMENT_API.md,80c152a6f,2026-01-28,,2026-03-12,deleted,JAWN,API doc,,,,
+jawnmono1,docs/audit/TAXSIM_INTEGRATION.md (and docs/archive/historical-2026 copy),7b2f8c489,2026-02-28,,2026-05-07,deleted,JAWN,architecture,2026-02-28,,,policyengine-taxsim / NBER TAXSIM-35
+jawnmono1,docs/CFA_IRS_ECOSYSTEM_ANALYSIS.md (and research copies),6c3abff21,2026-02-20,,2026-02-21,deleted,JAWN,research,,,,
+jawnmono1,docs/references/architecture/VitaMin_README_Reference.md,82e9d5cf9,2026-02-09,,2026-02-12,deleted,Code for America (copy),README copy,,,,
+jawnmono1+jawnarch,docs/research/deliverables/MASTER-04-tax-filing-market.md,mono aa89e353a,2026-06-02,,2026-06-05,archived copy in arch docs/archive,JAWN,market research,,,,
+jawnmono1+jawnarch,docs/local-files/research/administrative-burden-public-benefits-tax.md,mono 87c5a4222,2026-06-06,,2026-06-13,mono live,JAWN,research,,,,
+jawnmono1,output/task-spec-tax-benefits-research.md,3d8b5e507,2026-06-10,,2026-06-13,live,JAWN,task spec,,,,
+jawnmono1+jawnarch,docs/reference/api/V3-eligibility-casework-tax.md,mono 829255b89,2026-06-05,,2026-06-13,mono live,JAWN,API reference,,,,
+jawnmono1,.agents/memory/eitc-atlas-schema-wiring-audit.md,60d4ac459,2026-06-05,,2026-06-05,live,JAWN agent,memory,,,,
+jawnmono1+jawnarch,docs/adr/ADR-026-jurisdictional-administrative-layer-taxonomy.md,mono 712b4394d,2026-05-30,,2026-06-08,mono live,JAWN,ADR,,,,
+jawnarch,.agents/memory/tax-first-release-product-family.md,,,live,,live,JAWN agent,memory,,,,scope of tax family
+jawnarch,.agents/memory/tax-github-pattern-research.md,,,live,,live,JAWN agent,memory,,,,TaxSlayer / vita-min / Direct File comparisons
+jawnarch,.agents/memory/vita-certification-authority.md,,,live,,live,JAWN agent,memory,,,,
+jawnarch,.agents/memory/vita-etsa-procurement-evidence.md,,,live,,live,JAWN agent,memory,,,,ETSA contract TIRNO16D00001
+jawnarch,.agents/memory/vita-efile-independence.md (and .migration-backup copy),,,deleted,,deleted,JAWN agent,memory,,,,
+jawnarch,reports/tax-and-assistive-workflow-implementation-contract.md,a9a8b60fc,2026-08-21,05f32a82d,2026-08-30,deleted,JAWN,contract,,,,
+jawnarch,reports/evidence/current-vita-build.txt,166bbf0ea,2026-08-30,93b0fbe2a,2026-08-31,deleted,JAWN,build evidence,,,,
+jawnarch,governance/jawn-iee-tax-vita-ownership-manifest.json,,,live,,live,JAWN,ownership inventory,,,,95 records; 63 residual
+jawnarch,governance/jawn-vita-tax-runtime-transfer-retirement-plan.json,,,live,,live,JAWN,transfer plan,,,,6 tables pending
+jawnarch,governance/staged-launch/manifests/jawn_vita_efile_diy.json,,,live,,live,JAWN,launch manifest,,,,
+og2,README.md,584310c,2026-04-29,,,archive,JAWN,README,,,,"claims IRS Pub 1075 compliance (README.md:9) with no code in repo"
+
+Empty cells in tax-docs.csv are values not collected: DIY doc first commits, agent-memory commits and some sizes. The documents themselves are listed.
