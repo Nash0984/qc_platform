@@ -9,8 +9,8 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 Claude Code cloud sessions run these steps on their own through `.claude/hooks/session-start.sh`.
 
 ```
-nvm use                          # Node 26.13.0, the version in .nvmrc (on Windows, nvm-windows: nvm install 26.13.0, then nvm use 26.13.0)
-npm install -g npm@12.2.1        # the npm version in devEngines in package.json; npm 12 runs no package install script unless allowScripts in package.json approves it
+nvm use                          # the Node version in .nvmrc (on Windows, nvm-windows: nvm install, then nvm use, with that version)
+npm install -g npm@<version>     # the version in devEngines.packageManager in package.json; npm 12 runs no package install script unless allowScripts in package.json approves it
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/

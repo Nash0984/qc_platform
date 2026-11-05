@@ -24,8 +24,12 @@ mkdir -p "$cache"
 # Node: the version in .nvmrc, checked against nodejs.org's SHASUMS256.txt.
 node_version="$(tr -d '[:space:]' <.nvmrc)"
 case "$(uname -m)" in
+x86_64 | amd64) node_arch=x64 ;;
 aarch64 | arm64) node_arch=arm64 ;;
-*) node_arch=x64 ;;
+*)
+  echo "session-start: no Node build for CPU type $(uname -m); install Node from .nvmrc by hand" >&2
+  exit 1
+  ;;
 esac
 node_dir="$cache/node-v${node_version}-linux-${node_arch}"
 if [ ! -x "$node_dir/bin/node" ]; then
