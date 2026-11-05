@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fails the test run if any source file lacks its top matter, declares the wrong @module, leaves a TODO, has an Access line that no longer names the permissions its code checks, names an @see spec or gate id that does not exist, or touches personal data its "Data handled" line does not name; and tests those checks on small sample files.
+ * @file Fails the test run if any source file lacks its top matter, declares the wrong @module, leaves a TODO, has an Access line that no longer names the permissions its code checks, names an @see spec or gate id that does not exist, or touches personal data its "Data handled" line does not name; and tests those checks on small sample files, including a loud failure when the reuse tool is missing.
  * @module headers.test
  * @see docs/CONVENTIONS.md
  * @remarks
  * Data handled: none (reads source files only).
  * Access: none - pure computation.
  */
+import {spawnSync} from 'node:child_process';
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -161,4 +162,23 @@ test('a CSS or HTML file carries its top matter in one block comment', () => {
     problems('b.css', 'a { color: red; }\n').some(m => m.startsWith('@file')),
     'a CSS file with no block fails',
   );
+});
+
+test('licensing() fails loudly when the reuse tool is missing', () => {
+  // An empty folder as PATH holds no reuse command, so the spawn fails; process.execPath is absolute.
+  const run = spawnSync(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--eval',
+      "import('./scripts/check_headers.ts').then(m => m.licensing())",
+    ],
+    {
+      encoding: 'utf8',
+      env: {...process.env, PATH: mkdtempSync(join(tmpdir(), 'no-reuse-'))},
+    },
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /reuse lint did not run/);
 });

@@ -1,4 +1,5 @@
 # Generated, vendored or data files that keep their own layout.
+.venv/
 package-lock.json
 portal/pnpm-lock.yaml
 public/

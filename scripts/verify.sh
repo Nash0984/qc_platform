@@ -9,6 +9,8 @@
 # Access: run by a developer or a Claude Code session in the foreground before a merge (there is no CI service); needs local node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+# The pinned Python tools live in .venv (npm run tools:python).
+if [ -d .venv/bin ]; then PATH="$PWD/.venv/bin:$PATH"; fi
 part="${1:-all}"
 shard="${2:-}"
 coverage_file="${3:-}"
@@ -50,33 +52,44 @@ step() { # name, seconds, command...
     exit 1
   fi
 }
-# osv-scanner: the version and the SHA-256 Google publishes with it (osv-scanner_SHA256SUMS, read 2026-10-31). To update, change both together from that release's osv-scanner_SHA256SUMS.
+# osv-scanner: the version and the SHA-256 Google publishes for each Linux build (osv-scanner_SHA256SUMS,
+# amd64 read 2026-10-31, arm64 read 2026-11-05). To update, change all three together from that release's file.
 OSV_SCANNER_VERSION=2.7.0
-OSV_SCANNER_SHA256=160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b
+OSV_SCANNER_SHA256_AMD64=160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b
+OSV_SCANNER_SHA256_ARM64=4061ef4c021ed3c47f203b818f337e351336cc5cd67c0274fc36bd1dfc728dd7
 # Permissive licenses, as SPDX ids. Copyleft licenses stay off the list; osv-scanner.toml names each package allowed as an exception.
 ALLOWED_LICENSES=MIT,MIT-0,ISC,0BSD,BSD-2-Clause,BSD-3-Clause,Apache-2.0,BlueOak-1.0.0,Zlib,CC0-1.0,CC-BY-3.0,OFL-1.1,PSF-2.0
 osv_check() {
   local dir="${XDG_CACHE_HOME:-$HOME/.cache}/qc-platform"
-  local bin="$dir/osv-scanner-$OSV_SCANNER_VERSION"
+  local arch sha
+  case "$(uname -m)" in
+  x86_64 | amd64) arch=amd64 sha=$OSV_SCANNER_SHA256_AMD64 ;;
+  aarch64 | arm64) arch=arm64 sha=$OSV_SCANNER_SHA256_ARM64 ;;
+  *)
+    echo "osv-scanner: no published Linux build for CPU type $(uname -m)" >&2
+    return 1
+    ;;
+  esac
+  local bin="$dir/osv-scanner-$OSV_SCANNER_VERSION-$arch"
   if [ ! -x "$bin" ]; then
     mkdir -p "$dir" || return 1
     curl --fail --silent --show-error --location --output "$bin.download" \
-      "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" || return 1
-    echo "${OSV_SCANNER_SHA256}  $bin.download" | sha256sum --check --strict || return 1
+      "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_${arch}" || return 1
+    echo "${sha}  $bin.download" | sha256sum --check --strict || return 1
     chmod +x "$bin.download" && mv "$bin.download" "$bin"
   fi
   "$bin" scan source --config=osv-scanner.toml --licenses="$ALLOWED_LICENSES" \
     --lockfile=package-lock.json --lockfile=portal/pnpm-lock.yaml
 }
 # step runs its command through timeout, which cannot call a shell function, so the function and its settings are exported for bash -c.
-export OSV_SCANNER_VERSION OSV_SCANNER_SHA256 ALLOWED_LICENSES
+export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES
 export -f osv_check
 if [ "$part" != tests ]; then
   step "headers" 60 npx tsx scripts/check_headers.ts
   step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
-    echo "FAIL  lint: $tool is not installed (pipx install ruff shellcheck-py shfmt-py)"
+    echo "FAIL  lint: $tool is not installed (npm run tools:python)"
     exit 1
   }; done
   step "format" 120 npm run --silent format:check
@@ -85,7 +98,7 @@ if [ "$part" != tests ]; then
   step "dead-code" 300 npm run --silent lint:dead
   step "api-lint" 120 npm run --silent lint:api
   command -v reuse >/dev/null 2>&1 || {
-    echo "FAIL  reuse-lint: the reuse tool is not installed (pipx install reuse)"
+    echo "FAIL  reuse-lint: the reuse tool is not installed (npm run tools:python)"
     exit 1
   }
   step "reuse-lint" 300 reuse lint
@@ -135,7 +148,7 @@ if [ -n "$coverage_file" ] && [ "$coverage_file" != coverage/lcov.info ]; then m
 # Changed-line coverage: the lines this branch adds or changes, compared with origin/main, must be at least 90 percent covered (Google Testing Blog, "Code coverage best practices", August 2020). On main the diff is empty and the check passes.
 if [ "$part" = all ]; then
   command -v diff-cover >/dev/null 2>&1 || {
-    echo "FAIL  coverage-check: diff-cover is not installed (pipx install diff-cover)"
+    echo "FAIL  coverage-check: diff-cover is not installed (npm run tools:python)"
     exit 1
   }
   git fetch --quiet origin main 2>/dev/null || true
