@@ -98,6 +98,7 @@ export default defineConfig([
     ignores: [
       'build/',
       '**/node_modules/',
+      '.venv/',
       'template/',
       'test/fixtures/',
       'public/',

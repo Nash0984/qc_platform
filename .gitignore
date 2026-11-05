@@ -18,3 +18,8 @@ qcp-secrets.env
 
 # The built web app (npm run build writes it from portal/); never committed.
 /public/
+
+# Session notes written by /handoff:save; they stay on the machine that wrote them.
+.claude/handoff/
+# The Python lint tools from requirements-dev.txt (npm run tools:python).
+.venv/

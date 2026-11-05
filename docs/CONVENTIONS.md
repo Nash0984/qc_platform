@@ -24,7 +24,7 @@ Every source file that git tracks starts with the same block. This covers TypeSc
  */
 ```
 
-SQL files use `-- ` lines. Python and shell files use `# ` lines. Both keep the same order. CSS uses one `/* ... */` block. HTML uses one `<!-- ... -->` block. Both hold the license lines and the tags, with `*` before each line. A shebang stays on line 1.
+SQL files use lines that start with `--` and a space. Python and shell files use lines that start with `#` and a space. Both keep the same order. CSS uses one `/* ... */` block. HTML uses one `<!-- ... -->` block. Both hold the license lines and the tags, with `*` before each line. A shebang stays on line 1.
 
 Follow these rules:
 
@@ -46,7 +46,7 @@ Follow these rules:
 | `npm run verify` | `scripts/verify.sh` runs the header check, the script list, the markdown link check, Prettier and ESLint, Ruff, ShellCheck and shfmt, knip, Redocly, `reuse lint`, the secrets scan, the type check, the web build and the tests. |
 | `git commit`     | `.githooks/pre-commit` runs the header check, the script list, the markdown link check, `check:api`, Prettier, ESLint, Ruff, ShellCheck, shfmt, `reuse lint` and the secrets scan. Turn it on once with `npm run hooks`.          |
 
-`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them with `pipx install ruff shellcheck-py shfmt-py reuse`. A full `npm run verify` also needs `diff-cover` (`pipx install diff-cover`). There is no CI service, so no file pins these tool versions; install the newest stable release of each.
+`reuse lint` is the only license-line check. `npm run verify` fails when the `reuse` tool is missing. The commit hook refuses a commit when `reuse`, Ruff, ShellCheck or shfmt is missing. Install them, and `diff-cover` for a full `npm run verify`, with `npm run tools:python`. It makes a `.venv` and installs `requirements-dev.txt` with `pip --require-hashes`; that file pins each tool and every dependency by hash. Raise a pin with the `uv pip compile` command in its header. The cloud session hook `.claude/hooks/session-start.sh` installs from it.
 
 To add top matter to a new file:
 
