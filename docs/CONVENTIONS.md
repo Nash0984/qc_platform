@@ -24,7 +24,7 @@ Every source file that git tracks starts with the same block. This covers TypeSc
  */
 ```
 
-SQL files use `-- ` lines. Python and shell files use `# ` lines. Both keep the same order. CSS uses one `/* ... */` block. HTML uses one `<!-- ... -->` block. Both hold the license lines and the tags, with `*` before each line. A shebang stays on line 1.
+SQL files use lines that start with `--` and a space. Python and shell files use lines that start with `#` and a space. Both keep the same order. CSS uses one `/* ... */` block. HTML uses one `<!-- ... -->` block. Both hold the license lines and the tags, with `*` before each line. A shebang stays on line 1.
 
 Follow these rules:
 
