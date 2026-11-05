@@ -9,6 +9,8 @@
 # Access: run by a developer or a Claude Code session in the foreground before a merge (there is no CI service); needs local node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+# The pinned Python tools live in .venv (npm run tools:python).
+if [ -d .venv/bin ]; then PATH="$PWD/.venv/bin:$PATH"; fi
 part="${1:-all}"
 shard="${2:-}"
 coverage_file="${3:-}"
@@ -76,7 +78,7 @@ if [ "$part" != tests ]; then
   step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
-    echo "FAIL  lint: $tool is not installed (python3 -m pip install -r requirements-dev.txt)"
+    echo "FAIL  lint: $tool is not installed (npm run tools:python)"
     exit 1
   }; done
   step "format" 120 npm run --silent format:check
@@ -85,7 +87,7 @@ if [ "$part" != tests ]; then
   step "dead-code" 300 npm run --silent lint:dead
   step "api-lint" 120 npm run --silent lint:api
   command -v reuse >/dev/null 2>&1 || {
-    echo "FAIL  reuse-lint: the reuse tool is not installed (python3 -m pip install -r requirements-dev.txt)"
+    echo "FAIL  reuse-lint: the reuse tool is not installed (npm run tools:python)"
     exit 1
   }
   step "reuse-lint" 300 reuse lint
@@ -135,7 +137,7 @@ if [ -n "$coverage_file" ] && [ "$coverage_file" != coverage/lcov.info ]; then m
 # Changed-line coverage: the lines this branch adds or changes, compared with origin/main, must be at least 90 percent covered (Google Testing Blog, "Code coverage best practices", August 2020). On main the diff is empty and the check passes.
 if [ "$part" = all ]; then
   command -v diff-cover >/dev/null 2>&1 || {
-    echo "FAIL  coverage-check: diff-cover is not installed (python3 -m pip install -r requirements-dev.txt)"
+    echo "FAIL  coverage-check: diff-cover is not installed (npm run tools:python)"
     exit 1
   }
   git fetch --quiet origin main 2>/dev/null || true

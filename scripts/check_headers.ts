@@ -67,7 +67,7 @@ export function licensing(): Map<string, Licensing[]> {
   });
   if (run.error || !run.stdout)
     throw new Error(
-      `reuse lint did not run (${run.error?.message ?? run.stderr}). Install it: python3 -m pip install -r requirements-dev.txt`,
+      `reuse lint did not run (${run.error?.message ?? run.stderr}). Install it: npm run tools:python`,
     );
   reuseCache ??= new Map(
     (JSON.parse(run.stdout) as {files: ReuseFile[]}).files.map(f => [

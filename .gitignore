@@ -20,3 +20,4 @@ qcp-secrets.env
 /public/
 
 .claude/handoff/
+.venv/

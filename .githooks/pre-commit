@@ -7,13 +7,16 @@
 # @remarks
 # Data handled: none; it runs code checks on the working tree.
 # Access: run by git on each commit once a developer turns it on with npm run hooks; no credentials.
+# The pinned Python tools live in .venv (npm run tools:python).
+root="$(git rev-parse --show-toplevel)"
+if [ -d "$root/.venv/bin" ]; then PATH="$root/.venv/bin:$PATH"; fi
 missing=""
 for tool in ruff shellcheck shfmt reuse; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
 done
 if [ -n "$missing" ]; then
   echo "commit refused: missing check tools:$missing"
-  echo "install them with: python3 -m pip install -r requirements-dev.txt"
+  echo "install them with: npm run tools:python"
   exit 1
 fi
 npx tsx scripts/check_headers.ts || exit 1
