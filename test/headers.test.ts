@@ -14,7 +14,7 @@ import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {join} from 'node:path';
 import {
   checkHeaders,
   checkFile,
@@ -165,7 +165,7 @@ test('a CSS or HTML file carries its top matter in one block comment', () => {
 });
 
 test('licensing() fails loudly when the reuse tool is missing', () => {
-  // A PATH holding only Node's own folder has no reuse command, so the spawn fails.
+  // An empty folder as PATH holds no reuse command, so the spawn fails; process.execPath is absolute.
   const run = spawnSync(
     process.execPath,
     [
@@ -174,7 +174,10 @@ test('licensing() fails loudly when the reuse tool is missing', () => {
       '--eval',
       "import('./scripts/check_headers.ts').then(m => m.licensing())",
     ],
-    {encoding: 'utf8', env: {...process.env, PATH: dirname(process.execPath)}},
+    {
+      encoding: 'utf8',
+      env: {...process.env, PATH: mkdtempSync(join(tmpdir(), 'no-reuse-'))},
+    },
   );
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /reuse lint did not run/);
