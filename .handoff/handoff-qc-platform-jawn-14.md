@@ -337,6 +337,8 @@ Per PR: `agent-engineering:verify-change`, `review-pr` or `review-change`, `reme
 
 ## 11. Next steps
 
+State at 2026-11-05 20:15 UTC: PR #93 (this handoff update) is open. Codacy is green. Its verify stopped at `dependency-check` because the session's network blocked `api.osv.dev` and `api.deps.dev`; the owner declined a new environment. Rerun verify on an environment that reaches both hosts (the owner's unrestricted "Default"), then merge with the owner's go. That environment's variable is named `CODACY_API_KEY ` (trailing space) and must be renamed `CODACY_API_TOKEN`, holding the replaced key. The private inventories page, with this handoff on it, is https://claude.ai/artifact/JzpR6tb1riALzDKH8Gcsta; the earlier page (Wg2a3YRtMTZW6beiBjMqZy) no longer opens.
+
 1. **Next action:** triage the 92 Security findings the Codacy tuning removed from view, and plant one known lint error to prove Codacy's ESLint 9 loads `eslint.config.js`; re-enable anything real. (PR #90's review fixes are done and merged as c5c2b0e.)
 2. Plan the sell-ready work with `agent-engineering:plan-change`: GitHub Actions verify with main protected (read the current Actions minute limits first), SBOMs, and the OSCAL package from `settings/compliance/nist-800-53-moderate.json`; then build in small PRs.
 3. Once Graham creates and attaches a private analysis repo, move `analysis/jawnarch/harvest/` there and remove it from qc_platform in a small PR (scrub machine paths).
