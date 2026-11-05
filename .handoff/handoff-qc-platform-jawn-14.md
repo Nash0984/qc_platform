@@ -215,6 +215,11 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Map target: jawnarch main, all 8 products, in `analysis/jawnarch/`                                                                                                              | Owner, 2026-11-05 ("do what was done already")                     |
 | Next big skill: `modernize-portfolio-assess`; handoff skill: `active-memory:amhandoff`                                                                                          | Owner, 2026-11-05 pop-up                                           |
 | Personal data in JAWNmono1 history left for the owner to delete                                                                                                                 | Owner: "We can ignore it so I can delete it later"                 |
+| Coverage stays in-repo (diff-cover); no Codacy coverage upload (reconfirmed)                                                                                                    | Owner, 2026-11-05 pop-up                                           |
+| Codacy Cloud tuning applied with the owner's key                                                                                                                                | Owner, 2026-11-05 pop-up ("Apply now")                             |
+| Independent review fixes to PR #90 are the next chat's first task                                                                                                               | Owner, 2026-11-05 pop-up                                           |
+| Harvest maps move out of qc_platform to a private analysis repo the owner creates                                                                                               | Owner, 2026-11-05 pop-up (review: maps ship to agencies)           |
+| Triage the 92 Security findings lost by the Codacy tuning, and prove ESLint 9 runs on Codacy                                                                                    | Owner, 2026-11-05 pop-up                                           |
 
 ## 7. Changed / rejected
 
@@ -246,6 +251,9 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | qc_platform main                              | f2b7260 (PR #89 merged); before: feb0320 (#88), c854408 (#87), 425ef4e (#86), c8b8383 (#85), 6bbff0f (#84), f2a9264 (#75), 8312f63 (#83)                                                                                                                                                                                                         |
 | Open PRs                                      | #90 (branch `ccr-5758d75f-pkf7wv`, head acedfb0); #91 (branch `ccr-be6fd26f-vheigk`, head a2d42c6, draft); both watched by the session that wrote this file                                                                                                                                                                                      |
+| PR #90 latest (2026-11-05)                    | head f9d76ba; verify all steps passed (1,368 tests, 1,364 pass, 0 fail, 3 skipped, 1 todo); Codacy success; 0 threads. The Codacy issue was Lizard_file-nloc-medium on portal/pnpm-lock.yaml (fixed by .codacy.yaml lockfile exclusion, eea1fd7); MD038 at docs/CONVENTIONS.md:27 fixed (f9d76ba). PR #91 merged as 43d6fac                      |
+| Codacy Cloud tuning (2026-11-05)              | Tools 22 to 18 (ESLint 8, PMD 6, TSQLLint, Prospector off); patterns 2,121 to 1,321 (466 wrong-stack Opengrep off); issues 577 to 289: Security 200 to 108, ErrorProne 114 to 0, BestPractice 47 to 4, UnusedCode 19 to 0, Complexity 97, CodeStyle 82 to 67. Baseline config kept at .codacy/remote.config.baseline.json (container only)       |
+| Codacy key                                    | The owner pasted it into chat on 2026-11-05; used only inside commands, never written to a file. It must be replaced in Codacy (My Account, Access Management) and the new one put in the environment as CODACY_API_TOKEN                                                                                                                        |
 | PR #90 verify at acedfb0                      | 13 checks ok; 1,368 tests, 1,364 pass, 0 fail, 3 skipped, 1 todo; coverage-check ok                                                                                                                                                                                                                                                              |
 | PR #90 verify at e800e0f                      | 1,367 tests, 1,363 pass, 0 fail; coverage-check FAIL (scripts/check_headers.ts:70 at 0%), fixed by acedfb0                                                                                                                                                                                                                                       |
 | PR #90 Codacy                                 | "1 new issue (0 max.) of at least minor severity" on e800e0f and acedfb0; details only on app.codacy.com                                                                                                                                                                                                                                         |
@@ -318,19 +326,27 @@ Per PR: `agent-engineering:verify-change`, `review-pr` or `review-change`, `reme
 - Readers write early and update as they go; a worker restart killed one reader in this chat.
 - Measure first with git (blob hashes, `git log --all --name-only`), then read only what the measurement flags.
 
+### Independent senior review (code-modernization:architecture-critic, 2026-11-05)
+
+- PR #90, agree with changes. High: `.claude/hooks/session-start.sh:82-83` installs the Codacy CLIs unpinned and gives them `CODACY_API_TOKEN`; pin them in devDependencies (lockfile integrity) and run with `npx --no-install`. High: `requirements-dev.txt` has no hashes; generate with `--generate-hashes` and install with `--require-hashes`. Medium: the pip hint fails under PEP 668 on Debian/Ubuntu system Python and is copied in 5 places; keep one hint (uv tool or a venv) in one place. Medium: pnpm installed by `npm install -g` skips the lockfile's pnpm hashes; let pnpm 12 manage itself from `packageManager`. Nits: `linux-x64` hard-coded (use `uname -m`); the new `test/headers.test.ts` test pins only a string.
+- PR #91, disagree: 16,095 lines (4.7 MB) of other-repo snapshots ship to every agency that clones qc_platform; machine paths (e.g. `iee-qc-suite.md:8`, `jawn-docs-summary.md:8`) and internal file names; they go stale. Move them out.
+- Codacy tuning, agree with changes: 92 Security findings left view untriaged; ErrorProne at exactly 0 suggests Codacy's ESLint 9 cannot load `eslint.config.js` (repo runs ESLint ^10.14.0 with jsx-a11y-x and n plugins); re-enable Terraform and Kubernetes packs in Phase 4.
+
 ## 11. Next steps
 
-1. **Next action:** with `CODACY_API_TOKEN` in the environment (or the file and rule from app.codacy.com/gh/Nash0984/qc_platform/pull-requests/90), fix PR #90's 1 minor Codacy issue at its cause, rerun verify, and merge #90.
-2. Run a full verify on PR #91, mark it ready, merge once Codacy is green and threads are closed.
-3. Run `code-modernization:modernize-portfolio-assess` over all 6 copies, fed by `analysis/jawnarch/harvest/` (owner's choice).
-4. Download the 5 Drive archives once Graham shares them by link (checklist in this file's section 8), and add them to the lineage.
-5. Run `code-modernization:modernize-map` on jawnarch main into `analysis/jawnarch/`.
-6. Open the Verity PR after #90 (name approvals; owner's `verity login`).
-7. Then handoff #13's items: the 5 gap-plan decisions, Claude Security F4 to F9, Phase 2 sampling rules SAM-12 to 16.
+1. **Next action:** apply the independent review's PR #90 fixes (Codacy CLIs pinned by lockfile and run with npx; hash-pinned requirements-dev.txt; one PEP 668-safe install hint in one place; pnpm managed from packageManager; arch from uname -m; drop the string-only test), rerun verify, rerun the independent review, merge #90 when Codacy is green and threads are closed.
+2. Triage the 92 Security findings the Codacy tuning removed from view (re-import `.codacy/remote.config.baseline.json` into a temporary config or use the issue history), and plant one known lint error to prove Codacy's ESLint 9 loads `eslint.config.js`; re-enable anything real.
+3. Once Graham creates and attaches a private analysis repo, move `analysis/jawnarch/harvest/` there and remove it from qc_platform in a small PR (scrub machine paths).
+4. Run `code-modernization:modernize-portfolio-assess` over all 6 copies (owner's choice).
+5. Read the Replit workspace directly with the Replit connector (`list_apps`, `list_app_files`, `read_app_file`, available since 2026-11-05) before asking for the large Drive archives.
+6. Run `code-modernization:modernize-map` on jawnarch main into `analysis/jawnarch/` (or the new analysis repo, per step 3).
+7. Open the Verity PR after #90 (name approvals; owner's `verity login`).
+8. Then handoff #13's items: the 5 gap-plan decisions, Claude Security F4 to F9, Phase 2 sampling rules SAM-12 to 16.
 
 ## 12. Open questions ⚠️
 
-- Codacy token: how Graham gets `CODACY_API_TOKEN` into the environment (cloud environment menu, Edit, Network secrets).
+- Codacy key: replace the key pasted in chat, then add the new one as `CODACY_API_TOKEN` (cloud environment menu, Edit, Network secrets).
+- Name of the private analysis repo for the harvest maps (Graham creates it; suggested: jawn-analysis).
 - The Figma file link behind the 98 frames on the Miro "QC Platform Screen Map".
 - When the 5 large Drive archives will be shared.
 - Verity names: VERITY.md, .verity/, .claude/skills/verity-* (one at a time).
