@@ -184,7 +184,7 @@ export default function AccessSettings() {
         basisText: basis.trim(),
         ...(when ? {effectiveAt: new Date(when).toISOString()} : {}),
       });
-      toast.success('Proposed. The State QC director approves next.');
+      toast.success(`Proposed. Next, the ${roleName('qc_director')} approves.`);
       setOpen(false);
       setRole('');
       setWant({});

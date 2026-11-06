@@ -2,16 +2,26 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Eligibility system: each jurisdiction's approved extract mapping, proposals waiting for the State QC director, loading an extract under the approved mapping, and what was loaded and rejected.
+ * @file Eligibility system: each jurisdiction's approved extract mapping, proposals waiting for the QC director (the qc_director role), loading an extract under the approved mapping, and what was loaded and rejected.
  * @module pages/eligibility_system
  * @see docs/IEE_ADAPTERS_DESIGN.md; X-4.4; gate HG-11
  * @remarks
  * Data handled: Layout descriptions (a sample layout is offered for download), reasons, user ids, extract counts and reject reasons. An uploaded extract is sent to the server and only canonical facts keyed by a keyed digest are kept; the page never shows case numbers or names.
- * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the State QC director with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
+ * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the QC director (qc_director) with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {ApiError, api, has, fmtD, fmtM, money, S, cite} from '@/lib/api';
+import {
+  ApiError,
+  api,
+  has,
+  fmtD,
+  fmtM,
+  money,
+  S,
+  cite,
+  roleName,
+} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -245,7 +255,7 @@ export default function EligibilitySystem() {
         mapping,
         reason: reason.trim(),
       });
-      toast.success('Proposed. The State QC director approves next.');
+      toast.success(`Proposed. Next, the ${roleName('qc_director')} approves.`);
       setLayout('');
       setReason('');
       void reload();
@@ -335,8 +345,8 @@ export default function EligibilitySystem() {
         <p className="mb-4 text-base">
           <b>Approved mappings:</b> none yet.
           {has('iee:configure')
-            ? ' Propose one below. The State QC director approves it.'
-            : ' A system admin proposes one and the State QC director approves it.'}
+            ? ` Propose one below. The ${roleName('qc_director')} approves it.`
+            : ` A system admin proposes one and the ${roleName('qc_director')} approves it.`}
         </p>
       ) : (
         <Panel
@@ -361,7 +371,7 @@ export default function EligibilitySystem() {
       {has('iee:configure') && (
         <Panel
           title="Propose a mapping"
-          hint="Nothing changes until the State QC director approves."
+          hint={`Nothing changes until the ${roleName('qc_director')} approves.`}
           className="mb-4"
         >
           <Form onSubmit={propose} check={pchk}>

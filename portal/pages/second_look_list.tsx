@@ -7,11 +7,11 @@
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
  * Data handled: Case numbers and decisions on the work list; counts, rates, list names, user ids and free-text reasons elsewhere. A past-cases file chosen on the Settings tab is read in the browser (to list its groups), sent once for scoring and not kept; the server stores only counts and rates.
- * Access: Open the page with second_look:work, second_look:read, second_look:run or second_look:configure. Deciding a case needs second_look:work; starting a run needs second_look:run; proposing a change or preparing evidence needs second_look:configure; approving a change needs the State QC director with step-up. The server checks the same permissions.
+ * Access: Open the page with second_look:work, second_look:read, second_look:run or second_look:configure. Deciding a case needs second_look:work; starting a run needs second_look:run; proposing a change or preparing evidence needs second_look:configure; approving a change needs the QC director (qc_director) with step-up. The server checks the same permissions.
  */
 import {useMemo, useState} from 'react';
 import {toast} from 'sonner';
-import {ApiError, api, has, fmtD, fmtM, S} from '@/lib/api';
+import {ApiError, api, has, fmtD, fmtM, S, roleName} from '@/lib/api';
 import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
@@ -793,7 +793,7 @@ function SettingsTab() {
         reason: reason.trim(),
         ...(enabled === 'on' ? {evidenceId} : {}),
       });
-      toast.success('Proposed. The State QC director approves next.');
+      toast.success(`Proposed. Next, the ${roleName('qc_director')} approves.`);
       setReason('');
       void view.reload();
     } catch (e) {
@@ -922,7 +922,7 @@ function SettingsTab() {
       {has('second_look:configure') && (
         <Panel
           title="Change the rule list"
-          hint="Two steps. Nothing changes until the State QC director approves."
+          hint={`Two steps. Nothing changes until the ${roleName('qc_director')} approves.`}
           className="mb-4"
         >
           <ol className="usa-process-list">
