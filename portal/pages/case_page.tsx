@@ -227,7 +227,7 @@ const utilityFacts = (): [string, string, string][] => [
   [
     'otherUtility',
     'Pays another utility (electric, gas, water, sewer, trash)',
-    'Gives the limited standard where the State has one.',
+    'Gives the limited standard where the jurisdiction has one.',
   ],
   ['phone', 'Pays for a telephone', 'Gives the telephone standard.'],
 ];
@@ -242,9 +242,9 @@ const AMEND: Record<string, string> = {
   narrF: 'Worksheet narrative',
 };
 const BASIS: Record<string, string> = {
-  heating_cooling: 'State heating and cooling standard',
-  non_heating: 'State limited utility standard',
-  phone_only: 'State telephone standard',
+  heating_cooling: 'Jurisdiction heating and cooling standard',
+  non_heating: 'Jurisdiction limited utility standard',
+  phone_only: 'Jurisdiction telephone standard',
 };
 interface UtilityResult {
   status: string;
@@ -259,21 +259,21 @@ interface UtilityResult {
 function utilityMessage(r: UtilityResult | null): string {
   if (!r) return 'Checking';
   if (r.status === 'facts_missing')
-    return 'Record the utility facts to see the State standard.';
+    return 'Record the utility facts to see the jurisdiction standard.';
   if (r.status === 'no_state')
-    return 'This agency runs on Federal rules only, so there is no State utility standard to compare.';
+    return 'This agency runs on Federal rules only, so there is no jurisdiction utility standard to compare.';
   if (r.status === 'resolved') {
     if (r.basis === 'none')
       return 'No qualifying utility cost, so no standard applies.';
-    return `${BASIS[r.basis!] ?? 'State utility standard'}: ${money(r.amount!)}.`;
+    return `${BASIS[r.basis!] ?? 'Jurisdiction utility standard'}: ${money(r.amount!)}.`;
   }
   if (r.status === 'needs_rule')
     return 'The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources.';
   if (r.status === 'no_rule')
-    return `No ${(BASIS[r.basis!] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`;
+    return `No ${(BASIS[r.basis!] ?? 'Jurisdiction utility standard').replace(/^Jurisdiction /, '')} is in force for this date. See Rules and sources.`;
   return 'The check could not be run. Reload the page to try again.';
 }
-/** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
+/** The jurisdiction's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
 function UtilityCheck({
   id,
   sq,
@@ -1153,7 +1153,7 @@ export default function CasePage({
                           'Collateral contact',
                           'Data match',
                           'Household document',
-                          'State system record',
+                          'Agency system record',
                         ].map(o => (
                           <SelectItem key={o} value={o}>
                             {o}
@@ -1174,7 +1174,7 @@ export default function CasePage({
                   <TextField
                     className="min-w-48"
                     label="Source"
-                    hint="For example: State eligibility system, pay stub, the client"
+                    hint="For example: the agency's eligibility system, pay stub, the client"
                     optional
                     value={ct.source}
                     onChange={e => setCt({...ct, source: e.target.value})}
@@ -1246,7 +1246,7 @@ export default function CasePage({
                 <DialogTitle>Draft letter</DialogTitle>
                 <DialogDescription>
                   This is sample wording. Notice language, response deadlines
-                  and rights text must come from your State's approved QC
+                  and rights text must come from your agency's approved QC
                   letters. Nothing has been sent.
                 </DialogDescription>
               </DialogHeader>
@@ -1885,7 +1885,7 @@ function FindingDialog({
   );
 }
 
-/** The allotment the State authorized for the sample month: what both comparisons are measured against (7 CFR 275.10(a); Handbook 310 s.231). */
+/** The allotment the agency authorized for the sample month: what both comparisons are measured against (7 CFR 275.10(a); Handbook 310 s.231). */
 function AuthorizedPanel({
   data,
   V,
@@ -1909,9 +1909,9 @@ function AuthorizedPanel({
     patch({authorized: {cents, restoredCents, source: 'reviewer'}});
   };
   return (
-    <Panel title={`${TERMS.stateFigure}: the allotment the State authorized`}>
+    <Panel title={`${TERMS.stateFigure}: the allotment the agency authorized`}>
       <p className="text-sm text-muted-foreground">
-        Enter the full amount the State authorized for the sample month, from
+        Enter the full amount the agency authorized for the sample month, from
         the issuance record. Use the amount before any recoupment or claim
         payment. If part of it is restored or back benefits, enter that part
         too. QC leaves it out.
@@ -1963,7 +1963,7 @@ function AuthorizedPanel({
       V.authorizedCents !== undefined &&
       V.a.allot !== V.authorizedCents ? (
         <p className="mt-1 text-sm">
-          The worker's own figures give {money(V.a.allot)}, but the State
+          The worker's own figures give {money(V.a.allot)}, but the agency
           authorized {money(V.authorizedCents)}. Check for a computation error.
         </p>
       ) : null}

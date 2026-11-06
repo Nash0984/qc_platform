@@ -241,12 +241,12 @@ function Training() {
   return (
     <Banner tone="info">
       <b>How to read this.</b> This list is a starting point, not a finding. It
-      was built from public data in other States and has not yet been checked
-      against this State's own results, so a case being on the list says nothing
-      about the household. It never changes which cases are sampled or what a
-      household receives. Some cases are on the list by chance, so the QC team
-      can see whether the list picks out more problems than chance; you will not
-      be told which until you record your decision.
+      was built from public data in other jurisdictions and has not yet been
+      checked against this jurisdiction's own results, so a case being on the
+      list says nothing about the household. It never changes which cases are
+      sampled or what a household receives. Some cases are on the list by
+      chance, so the QC team can see whether the list picks out more problems
+      than chance; you will not be told which until you record your decision.
     </Banner>
   );
 }
