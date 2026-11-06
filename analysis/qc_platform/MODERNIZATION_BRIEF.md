@@ -253,4 +253,11 @@ Approved by: Graham O'Neill  Date: 2026-11-01
 Approval covers: Phase 1 only (with Phase 0)
 ```
 
-Phases 2 to 7 approved by Graham O'Neill on 2026-11-01. The 2026-11-06 added scope (Phase 2 and Phase 4 additions, the every-PR validation row, 2 open questions) approved by Graham O'Neill on 2026-11-06 (pop-up).
+The block above is the first signature and stays as signed. Later approvals amend it:
+
+| Amendment | Approved by    | Date                | Covers                                                                                                   |
+| --------- | -------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1         | Graham O'Neill | 2026-11-01          | Phases 2 to 7, as written in this brief                                                                  |
+| 2         | Graham O'Neill | 2026-11-06 (pop-up) | The 2026-11-06 added scope: Phase 2 and Phase 4 additions, the every-PR validation row, 2 open questions |
+
+Current approval: Phases 0 to 7, with amendment 2's added scope.
