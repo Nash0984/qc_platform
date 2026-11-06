@@ -33,10 +33,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+          # The cache step runs the runner's npm 11 in the repo, which devEngines
+          # (npm 12.2.1, onFail error) refuses.
+          package-manager-cache: false
+      # Run from outside the repo for the same reason: devEngines refuses npm 11 there.
       - name: npm and pnpm at the pinned versions
+        working-directory: ${{ runner.temp }}
         run: |
-          npm install -g "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')"
-          npm install -g "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
+          npm install -g "npm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/package.json").devEngines.packageManager.version')"
+          npm install -g "pnpm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/portal/package.json").packageManager.split("@")[1]')"
       - name: Packages
         run: |
           npm ci
