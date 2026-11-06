@@ -7,7 +7,7 @@
  * @see docs/SECOND_LOOK_DESIGN.md (blinding); HG-10
  * @remarks
  * Data handled: Result, fired rule ranks, the rule list (shown by its plain name) and run date for one case. Feature values and the comparison seed are never sent by the server.
- * Access: Rendered only with second_look:read (State QC director and auditors). The person working the list's list does not hold second_look:read, so they never see why a case was listed before they decide it. The server checks the same permission and the right to read the case.
+ * Access: Rendered only with second_look:read (the QC director and auditors). The person working the list's list does not hold second_look:read, so they never see why a case was listed before they decide it. The server checks the same permission and the right to read the case.
  */
 import {fmtD, fmtM, has} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
