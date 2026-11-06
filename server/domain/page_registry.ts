@@ -228,7 +228,7 @@ export const PAGES: readonly Page[] = [
 
   {
     key: 'configuration',
-    label: 'State configuration',
+    label: 'Jurisdiction configuration',
     group: 'Administration',
     rule: OPEN,
   },

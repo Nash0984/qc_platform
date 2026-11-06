@@ -35,7 +35,7 @@ export function listLabel(file: string): string {
   if (m)
     return `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)}, ${m[2]} ${m[3]} to ${m[4]}, flags about ${Number(m[5])}% of cases`;
   if (file.startsWith('learned_'))
-    return "Learned from this State's past QC results";
+    return "Learned from this jurisdiction's past QC results";
   return file.replace(/\.csv$/, '').replace(/_/g, ' ');
 }
 const RESULT: Record<
@@ -90,7 +90,7 @@ export function SecondLookCasePanel({id}: {id: string}) {
                 <div className="mt-1 text-xs text-muted-foreground">
                   {listLabel(l.listFile)}
                   {l.provenance === 'unvalidated_prior'
-                    ? " · built from other States' data, not yet checked on this State's results"
+                    ? " · built from other jurisdictions' data, not yet checked on this jurisdiction's results"
                     : ''}
                 </div>
               </li>

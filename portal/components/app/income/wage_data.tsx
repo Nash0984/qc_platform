@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case panel for the wage data the State supplies: the rows on file, one amount a reviewer can type in, and the comparison with the case's earned income against the State's dollar threshold.
+ * @file Case panel for the wage data the agency supplies: the rows on file, one amount a reviewer can type in, and the comparison with the case's earned income against the agency's dollar threshold.
  * @see X-6.4; X-6.5
  * @module components/app/income/wage_data
  * @remarks
  * Data handled: employer names, months and wage amounts; nothing is kept in the browser.
- * Access: anyone who can open the case sees it; typing an amount needs doc:verify. The server enforces both, and refuses IRS or SSA rows while the State has not turned that on.
+ * Access: anyone who can open the case sees it; typing an amount needs doc:verify. The server enforces both, and refuses IRS or SSA rows while the agency has not turned that on.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -37,7 +37,7 @@ const ROUTE: Record<string, string> = {
   reviewer: 'Typed in',
 };
 const SRC = [
-  {value: 'case', label: 'State wage data'},
+  {value: 'case', label: 'Jurisdiction wage data'},
   {value: 'irs', label: 'IRS'},
   {value: 'ssa', label: 'SSA'},
 ];
@@ -110,7 +110,7 @@ export function WageData({caseId}: {caseId: string}) {
           <Banner tone="warn">
             For {cmp.periodMonth}, wage data shows {money(cmp.wageCents)} and
             the case has {money(cmp.earnedCents)} of earned income. The
-            difference, {money(cmp.differenceCents)}, is above your State's
+            difference, {money(cmp.differenceCents)}, is above your agency's
             limit of {money(cmp.thresholdCents)}. Look at this case. This is
             advice only.
           </Banner>
@@ -119,8 +119,8 @@ export function WageData({caseId}: {caseId: string}) {
             For {cmp.periodMonth}, wage data shows {money(cmp.wageCents)} and
             the case has {money(cmp.earnedCents)} of earned income.{' '}
             {cmp.thresholdSet
-              ? "The difference is within your State's limit."
-              : 'Your State has not set a limit yet, so nothing is flagged.'}
+              ? "The difference is within your agency's limit."
+              : 'Your agency has not set a limit yet, so nothing is flagged.'}
           </p>
         ))}
       {w.data!.hiddenRestrictedRows > 0 && (
@@ -128,7 +128,7 @@ export function WageData({caseId}: {caseId: string}) {
           {w.data!.hiddenRestrictedRows === 1
             ? '1 wage row from the IRS or SSA is'
             : `${w.data!.hiddenRestrictedRows} wage rows from the IRS or SSA are`}{' '}
-          hidden and left out of the comparison while your State has that data
+          hidden and left out of the comparison while your agency has that data
           turned off.
         </p>
       )}

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file How often the State's findings match the Regional Office's results, by sample month and element, with arbitration decisions and a spreadsheet download. Cases with no Regional Office result are counted apart and never treated as agreeing.
+ * @file How often the agency's findings match the Regional Office's results, by sample month and element, with arbitration decisions and a spreadsheet download. Cases with no Regional Office result are counted apart and never treated as agreeing.
  * @module components/app/federal_agreement
  * @see X-15.2; 7 CFR 275.3(d)
  * @remarks
  * Data handled: counts and rates by sample month and element; no household or worker detail; nothing is kept in the browser.
- * Access: State-level analytics readers. The server enforces it.
+ * Access: Agency-level analytics readers. The server enforces it.
  */
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
@@ -71,7 +71,7 @@ export function FederalAgreement() {
   };
   return (
     <Panel
-      title="State findings compared with Regional Office results"
+      title="Agency findings compared with Regional Office results"
       hint="Finished Active reviews that have a Regional Office result on file."
       actions={
         data?.rows ? (
@@ -85,9 +85,9 @@ export function FederalAgreement() {
       <Banner tone="info">
         A case agrees when the Regional Office approved it. It differs when the
         Regional Office returned it or disagreed. For an element, a case counts
-        when the State found that element or the Regional Office named it. Cases
-        with no Regional Office result are not counted as agreeing. They are
-        listed below the table.
+        when the agency found that element or the Regional Office named it.
+        Cases with no Regional Office result are not counted as agreeing. They
+        are listed below the table.
       </Banner>
       <p role="status" className="sr-only">
         {!bad && !loading && !error && data?.rows
@@ -139,7 +139,7 @@ export function FederalAgreement() {
               No Regional Office results are on file for this period yet.
             </Empty>
           ) : (
-            <Table aria-label="Agreement between State findings and Regional Office results">
+            <Table aria-label="Agreement between agency findings and Regional Office results">
               <TableHeader>
                 <TableRow>
                   <TableHead>Sample month</TableHead>
@@ -148,7 +148,7 @@ export function FederalAgreement() {
                   <TableHead className="text-right">Agreed</TableHead>
                   <TableHead className="text-right">Differed</TableHead>
                   <TableHead className="text-right">Agreement</TableHead>
-                  <TableHead className="text-right">State upheld</TableHead>
+                  <TableHead className="text-right">Agency upheld</TableHead>
                   <TableHead className="text-right">Regional upheld</TableHead>
                   <TableHead className="text-right">
                     Alternate finding

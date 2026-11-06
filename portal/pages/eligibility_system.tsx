@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Eligibility system: each State's approved extract mapping, proposals waiting for the State QC director, loading an extract under the approved mapping, and what was loaded and rejected.
+ * @file Eligibility system: each jurisdiction's approved extract mapping, proposals waiting for the State QC director, loading an extract under the approved mapping, and what was loaded and rejected.
  * @module pages/eligibility_system
  * @see docs/IEE_ADAPTERS_DESIGN.md; X-4.4; gate HG-11
  * @remarks
@@ -116,7 +116,7 @@ const RESULT: Record<string, string> = {
   unavailable: 'Could not check',
   error: 'Failed',
 };
-/** A sample mapping (the test layout shipped with the platform), offered as a download so a State can see the format. */
+/** A sample mapping (the test layout shipped with the platform), offered as a download so an agency can see the format. */
 const SAMPLE_MAPPING =
   '{"id":"composite-test","version":1,"state":"COMPOSITE","testOnly":true,"caseKeyCol":"CASE_NO","memberCaseKeyCol":"case_no","memberSeqCol":"seq","case":{"householdSize":{"col":"HH_SIZE","as":"int","prov":"S"},"earnedCents":{"col":"EARNED","as":"cents","unit":"dollars","prov":"R"},"unearnedCents":{"col":"UNEARNED","as":"cents","unit":"dollars","prov":"R"},"medicalCents":{"col":"MEDICAL","as":"cents","unit":"dollars","prov":"J"},"dependentCareCents":{"col":"DEPCARE","as":"cents","unit":"dollars","prov":"J"},"childSupportCents":{"col":"CHILDSUP","as":"cents","unit":"dollars","prov":"R"},"rentCents":{"col":"RENT","as":"cents","unit":"dollars","prov":"J"},"utilityCents":{"col":"UTIL","as":"cents","unit":"dollars","prov":"J"},"homeless":{"col":"HOMELESS","as":"bool","trueValues":["Y"],"falseValues":["N"],"prov":"R"},"categorical":{"col":"CAT_ELIG","as":"bool","trueValues":["Y"],"falseValues":["N"],"prov":"J"},"agencyAllotmentCents":{"col":"ALLOT","as":"cents","unit":"dollars","prov":"R"}},"member":{"ageYears":{"col":"age","as":"int","prov":"R"},"disabled":{"col":"disabled","as":"bool","trueValues":["1"],"falseValues":["0"],"prov":"J"},"abawd":{"col":"abawd","as":"bool","trueValues":["1"],"falseValues":["0"],"prov":"S"}},"files":{"cases":{"format":"delimited","delimiter":"|","columns":["CASE_NO","HH_SIZE","EARNED","UNEARNED","MEDICAL","DEPCARE","CHILDSUP","RENT","UTIL","HOMELESS","CAT_ELIG","ALLOT"]},"members":{"format":"jsonl","columns":["case_no","seq","age","disabled","abawd"]}}}';
 const sampleHref = `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(JSON.parse(SAMPLE_MAPPING), null, 2))}`;
@@ -128,7 +128,7 @@ const readText = (f: File) =>
     r.readAsText(f);
   });
 
-/** The layout of each State's extract, who approved it, and the extracts loaded under it. */
+/** The layout of each jurisdiction's extract, who approved it, and the extracts loaded under it. */
 export default function EligibilitySystem() {
   const {data, error, loading, reload} = useApi<View>('/api/iee');
   const stepUp = useStepUp();
@@ -201,7 +201,7 @@ export default function EligibilitySystem() {
     null,
   );
   const pchk = useCheck([
-    ['state', !!state, 'Choose the State'],
+    ['state', !!state, 'Choose the jurisdiction'],
     [
       'layout',
       layout.trim().length > 2,
@@ -214,7 +214,7 @@ export default function EligibilitySystem() {
     ],
   ]);
   const lchk = useCheck([
-    ['ls', !!ls, 'Choose a State'],
+    ['ls', !!ls, 'Choose a jurisdiction'],
     ['label', label.trim().length > 0, 'Name where this extract came from'],
     ['cases', !!cases, 'Choose the cases file'],
     ['members', !!members, 'Choose the members file'],
@@ -323,12 +323,12 @@ export default function EligibilitySystem() {
     <>
       <PageHead
         title="Eligibility system"
-        sub="How each State's eligibility data is read into QC, and what has been loaded."
+        sub="How each jurisdiction's eligibility data is read into QC, and what has been loaded."
       />
       <Banner tone="info">
         The platform only reads. It never writes back to the eligibility system,
         and it recomputes every figure itself rather than trusting the system's
-        own. A State with no approved mapping has nothing to load.
+        own. A jurisdiction with no approved mapping has nothing to load.
       </Banner>
 
       {!states.length ? (
@@ -341,7 +341,7 @@ export default function EligibilitySystem() {
       ) : (
         <Panel
           title="Approved mappings"
-          hint="One approved mapping per State. A State is never read with another State's layout."
+          hint="One approved mapping per jurisdiction. A jurisdiction is never read with another jurisdiction's layout."
           className="mb-4"
         >
           <ul className="divide-y text-sm">
@@ -368,7 +368,7 @@ export default function EligibilitySystem() {
             <PickField
               id={pchk.id('state')}
               error={pchk.err('state')}
-              label="State"
+              label="Jurisdiction"
               className="max-w-xs"
               value={state}
               onChange={setState}
@@ -508,7 +508,7 @@ export default function EligibilitySystem() {
       {has('iee:load') && (
         <Panel
           title="Load an extract"
-          hint="Read under the mapping approved for the State. If either file is damaged, nothing is loaded."
+          hint="Read under the mapping approved for the jurisdiction. If either file is damaged, nothing is loaded."
           className="mb-4"
         >
           {!states.length ? (
@@ -521,7 +521,7 @@ export default function EligibilitySystem() {
               <PickField
                 id={lchk.id('ls')}
                 error={lchk.err('ls')}
-                label="State"
+                label="Jurisdiction"
                 value={ls}
                 onChange={setLs}
                 options={stateOpts(states)}
@@ -617,11 +617,13 @@ export default function EligibilitySystem() {
                       )}
                       <PickField
                         id={`rc-state-${x.id}`}
-                        label="State"
-                        hint="The State whose rules apply."
+                        label="Jurisdiction"
+                        hint="The jurisdiction whose rules apply."
                         value={rc.state}
                         error={
-                          tried && !rc.state ? 'Choose a State' : undefined
+                          tried && !rc.state
+                            ? 'Choose a jurisdiction'
+                            : undefined
                         }
                         onChange={v => setRc({...rc, state: v})}
                         options={stateOpts(Object.keys(data.active).sort())}

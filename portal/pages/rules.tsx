@@ -58,7 +58,7 @@ export default function Rules() {
     <>
       <PageHead
         title="Rules and sources"
-        sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, State and office versions are kept side by side with their effective dates."
+        sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, jurisdiction and office versions are kept side by side with their effective dates."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start">

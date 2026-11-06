@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The "Help and contacts" panel: who this user contacts for help, what they can ask about, a link to Policy chat, and the State's accessibility, privacy and language-access lines. Opens from the menu and from the footer.
+ * @file The "Help and contacts" panel: who this user contacts for help, what they can ask about, a link to Policy chat, and the agency's accessibility, privacy and language-access lines. Opens from the menu and from the footer.
  * @module components/app/help_drawer
  * @remarks
- * Data handled: work contact names, phone numbers and email addresses the State approved; no household data.
+ * Data handled: work contact names, phone numbers and email addresses the agency approved; no household data.
  * Access: any signed-in user; the server returns only the help for that user's own roles.
  */
 import {useEffect, useState} from 'react';
@@ -175,7 +175,7 @@ export function HelpDrawer() {
             )}
             {data.source === 'default' && (
               <p className="text-xs text-muted-foreground">
-                These are the standard contacts. Your State has not added its
+                These are the standard contacts. Your agency has not added its
                 own yet.
               </p>
             )}

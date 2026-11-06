@@ -6,7 +6,7 @@
  * @module components/app/iee_schedules
  * @see X-4.4
  * @remarks
- * Data handled: schedule names, State, where the two files are (a file name in the deployment's folder or an https address), run time, and the last result; no extract content and no passwords.
+ * Data handled: schedule names, jurisdiction, where the two files are (a file name in the deployment's folder or an https address), run time, and the last result; no extract content and no passwords.
  * Access: anyone with iee:read sees the list; setting one up needs iee:configure; turning one on and running one now need iee:load, and the person who set it up cannot turn it on. The server enforces all of it.
  */
 import {toast} from 'sonner';
@@ -55,7 +55,7 @@ export function IeeSchedules({states}: {states: string[]}) {
     runAt: '06:00',
   });
   const chk = useCheck([
-    ['state', !!f.stateCode, 'Choose a State'],
+    ['state', !!f.stateCode, 'Choose a jurisdiction'],
     [
       'label',
       f.label.trim().length >= 3,
@@ -187,7 +187,7 @@ export function IeeSchedules({states}: {states: string[]}) {
             <PickField
               id={chk.id('state')}
               error={chk.err('state')}
-              label="State"
+              label="Jurisdiction"
               value={f.stateCode}
               onChange={v => setF({...f, stateCode: v})}
               options={states.map(s => ({
