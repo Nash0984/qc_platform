@@ -190,7 +190,7 @@
             "name": "cases",
             "kind": "datastore",
             "language": "sql",
-            "loc": 28,
+            "loc": 32,
             "file": "server/db/schema.sql"
           },
           {
@@ -874,14 +874,6 @@
             "file": "server/db/schema.sql"
           },
           {
-            "id": "recovery_codes",
-            "name": "recovery_codes",
-            "kind": "datastore",
-            "language": "sql",
-            "loc": 6,
-            "file": "server/db/schema.sql"
-          },
-          {
             "id": "regional_outcomes",
             "name": "regional_outcomes",
             "kind": "datastore",
@@ -1220,7 +1212,7 @@
             "name": "app",
             "kind": "module",
             "language": "typescript",
-            "loc": 255,
+            "loc": 263,
             "file": "portal/app.tsx"
           },
           {
@@ -1228,7 +1220,7 @@
             "name": "api",
             "kind": "module",
             "language": "typescript",
-            "loc": 496,
+            "loc": 502,
             "file": "portal/lib/api.ts"
           },
           {
@@ -1244,7 +1236,7 @@
             "name": "hooks",
             "kind": "module",
             "language": "typescript",
-            "loc": 198,
+            "loc": 215,
             "file": "portal/lib/hooks.tsx"
           },
           {
@@ -1260,7 +1252,7 @@
             "name": "terms",
             "kind": "module",
             "language": "typescript",
-            "loc": 73,
+            "loc": 72,
             "file": "portal/lib/terms.ts"
           },
           {
@@ -1276,7 +1268,7 @@
             "name": "main",
             "kind": "module",
             "language": "typescript",
-            "loc": 20,
+            "loc": 19,
             "file": "portal/main.tsx"
           },
           {
@@ -1284,7 +1276,7 @@
             "name": "vite.config",
             "kind": "module",
             "language": "typescript",
-            "loc": 18,
+            "loc": 25,
             "file": "portal/vite.config.ts"
           }
         ]
@@ -1299,7 +1291,7 @@
             "name": "account_notices",
             "kind": "module",
             "language": "typescript",
-            "loc": 44,
+            "loc": 49,
             "file": "portal/components/app/account_notices.tsx"
           },
           {
@@ -1307,7 +1299,7 @@
             "name": "auth",
             "kind": "module",
             "language": "typescript",
-            "loc": 528,
+            "loc": 461,
             "file": "portal/components/app/auth.tsx"
           },
           {
@@ -1331,7 +1323,7 @@
             "name": "case_documents",
             "kind": "module",
             "language": "typescript",
-            "loc": 603,
+            "loc": 608,
             "file": "portal/components/app/case_documents.tsx"
           },
           {
@@ -1387,7 +1379,7 @@
             "name": "form",
             "kind": "module",
             "language": "typescript",
-            "loc": 339,
+            "loc": 344,
             "file": "portal/components/app/form.tsx"
           },
           {
@@ -1443,7 +1435,7 @@
             "name": "manual_setup",
             "kind": "module",
             "language": "typescript",
-            "loc": 339,
+            "loc": 343,
             "file": "portal/components/app/manual_setup.tsx"
           },
           {
@@ -1459,7 +1451,7 @@
             "name": "pager",
             "kind": "module",
             "language": "typescript",
-            "loc": 114,
+            "loc": 119,
             "file": "portal/components/app/pager.tsx"
           },
           {
@@ -1491,7 +1483,7 @@
             "name": "shell",
             "kind": "module",
             "language": "typescript",
-            "loc": 487,
+            "loc": 489,
             "file": "portal/components/app/shell.tsx"
           },
           {
@@ -1595,7 +1587,7 @@
             "name": "table",
             "kind": "module",
             "language": "typescript",
-            "loc": 140,
+            "loc": 142,
             "file": "portal/components/ui/table.tsx"
           },
           {
@@ -1658,7 +1650,7 @@
             "name": "admin",
             "kind": "module",
             "language": "typescript",
-            "loc": 921,
+            "loc": 949,
             "file": "portal/pages/admin.tsx"
           },
           {
@@ -1714,7 +1706,7 @@
             "name": "case_page",
             "kind": "module",
             "language": "typescript",
-            "loc": 2038,
+            "loc": 2073,
             "file": "portal/pages/case_page.tsx"
           },
           {
@@ -1762,7 +1754,7 @@
             "name": "eligibility_system",
             "kind": "module",
             "language": "typescript",
-            "loc": 723,
+            "loc": 728,
             "file": "portal/pages/eligibility_system.tsx"
           },
           {
@@ -1794,7 +1786,7 @@
             "name": "language_access",
             "kind": "module",
             "language": "typescript",
-            "loc": 950,
+            "loc": 954,
             "file": "portal/pages/language_access.tsx"
           },
           {
@@ -1802,7 +1794,7 @@
             "name": "letters",
             "kind": "module",
             "language": "typescript",
-            "loc": 1235,
+            "loc": 1242,
             "file": "portal/pages/letters.tsx"
           },
           {
@@ -1810,7 +1802,7 @@
             "name": "manage",
             "kind": "module",
             "language": "typescript",
-            "loc": 613,
+            "loc": 614,
             "file": "portal/pages/manage.tsx"
           },
           {
@@ -1818,7 +1810,7 @@
             "name": "manual",
             "kind": "module",
             "language": "typescript",
-            "loc": 557,
+            "loc": 562,
             "file": "portal/pages/manual.tsx"
           },
           {
@@ -1874,7 +1866,7 @@
             "name": "policy_chat",
             "kind": "module",
             "language": "typescript",
-            "loc": 626,
+            "loc": 630,
             "file": "portal/pages/policy_chat.tsx"
           },
           {
@@ -1882,7 +1874,7 @@
             "name": "pre_approval_checks",
             "kind": "module",
             "language": "typescript",
-            "loc": 421,
+            "loc": 425,
             "file": "portal/pages/pre_approval_checks.tsx"
           },
           {
@@ -1898,7 +1890,7 @@
             "name": "qa_audits",
             "kind": "module",
             "language": "typescript",
-            "loc": 483,
+            "loc": 486,
             "file": "portal/pages/qa_audits.tsx"
           },
           {
@@ -1914,7 +1906,7 @@
             "name": "qa_follow_up",
             "kind": "module",
             "language": "typescript",
-            "loc": 468,
+            "loc": 472,
             "file": "portal/pages/qa_follow_up.tsx"
           },
           {
@@ -1938,7 +1930,7 @@
             "name": "reports",
             "kind": "module",
             "language": "typescript",
-            "loc": 395,
+            "loc": 397,
             "file": "portal/pages/reports.tsx"
           },
           {
@@ -1962,7 +1954,7 @@
             "name": "change_form",
             "kind": "module",
             "language": "typescript",
-            "loc": 453,
+            "loc": 456,
             "file": "portal/pages/rules/change_form.tsx"
           },
           {
@@ -1970,7 +1962,7 @@
             "name": "change_review",
             "kind": "module",
             "language": "typescript",
-            "loc": 270,
+            "loc": 271,
             "file": "portal/pages/rules/change_review.tsx"
           },
           {
@@ -2002,7 +1994,7 @@
             "name": "rule_detail",
             "kind": "module",
             "language": "typescript",
-            "loc": 228,
+            "loc": 229,
             "file": "portal/pages/rules/rule_detail.tsx"
           },
           {
@@ -2050,7 +2042,7 @@
             "name": "second_look_list",
             "kind": "module",
             "language": "typescript",
-            "loc": 1230,
+            "loc": 1229,
             "file": "portal/pages/second_look_list.tsx"
           },
           {
@@ -2082,7 +2074,7 @@
             "name": "training_hub",
             "kind": "module",
             "language": "typescript",
-            "loc": 775,
+            "loc": 779,
             "file": "portal/pages/training_hub.tsx"
           }
         ]
@@ -2511,7 +2503,7 @@
             "name": "browser_check",
             "kind": "module",
             "language": "python",
-            "loc": 161,
+            "loc": 152,
             "file": "scripts/browser_check.py"
           },
           {
@@ -2519,7 +2511,7 @@
             "name": "check_headers",
             "kind": "module",
             "language": "typescript",
-            "loc": 367,
+            "loc": 376,
             "file": "scripts/check_headers.ts"
           },
           {
@@ -2527,7 +2519,7 @@
             "name": "check_scripts",
             "kind": "module",
             "language": "typescript",
-            "loc": 120,
+            "loc": 123,
             "file": "scripts/check_scripts.ts"
           },
           {
@@ -2583,7 +2575,7 @@
             "name": "load_test",
             "kind": "module",
             "language": "typescript",
-            "loc": 223,
+            "loc": 227,
             "file": "scripts/load_test.ts"
           },
           {
@@ -2623,7 +2615,7 @@
             "name": "verify",
             "kind": "module",
             "language": "shell",
-            "loc": 102,
+            "loc": 156,
             "file": "scripts/verify.sh"
           },
           {
@@ -2662,7 +2654,7 @@
             "name": "app",
             "kind": "module",
             "language": "typescript",
-            "loc": 493,
+            "loc": 494,
             "file": "server/app.ts"
           },
           {
@@ -2678,7 +2670,7 @@
             "name": "config",
             "kind": "module",
             "language": "typescript",
-            "loc": 713,
+            "loc": 787,
             "file": "server/config.ts"
           },
           {
@@ -2694,7 +2686,7 @@
             "name": "server",
             "kind": "module",
             "language": "typescript",
-            "loc": 95,
+            "loc": 99,
             "file": "server/server.ts"
           }
         ]
@@ -2747,7 +2739,7 @@
             "name": "break_glass",
             "kind": "module",
             "language": "typescript",
-            "loc": 314,
+            "loc": 413,
             "file": "server/auth/break_glass.ts"
           },
           {
@@ -2755,7 +2747,7 @@
             "name": "crypto",
             "kind": "module",
             "language": "typescript",
-            "loc": 166,
+            "loc": 171,
             "file": "server/auth/crypto.ts"
           },
           {
@@ -2763,7 +2755,7 @@
             "name": "federation",
             "kind": "module",
             "language": "typescript",
-            "loc": 705,
+            "loc": 723,
             "file": "server/auth/federation.ts"
           },
           {
@@ -2787,7 +2779,7 @@
             "name": "service",
             "kind": "module",
             "language": "typescript",
-            "loc": 1071,
+            "loc": 1183,
             "file": "server/auth/service.ts"
           },
           {
@@ -2795,7 +2787,7 @@
             "name": "totp",
             "kind": "module",
             "language": "typescript",
-            "loc": 63,
+            "loc": 56,
             "file": "server/auth/totp.ts"
           },
           {
@@ -2849,7 +2841,7 @@
             "name": "account_watch",
             "kind": "module",
             "language": "typescript",
-            "loc": 1251,
+            "loc": 1239,
             "file": "server/domain/account_watch.ts"
           },
           {
@@ -2881,7 +2873,7 @@
             "name": "calc",
             "kind": "module",
             "language": "typescript",
-            "loc": 324,
+            "loc": 395,
             "file": "server/domain/calc.ts"
           },
           {
@@ -2897,7 +2889,7 @@
             "name": "callcenter",
             "kind": "module",
             "language": "typescript",
-            "loc": 343,
+            "loc": 355,
             "file": "server/domain/callcenter.ts"
           },
           {
@@ -2937,7 +2929,7 @@
             "name": "cases",
             "kind": "module",
             "language": "typescript",
-            "loc": 2438,
+            "loc": 2590,
             "file": "server/domain/cases.ts"
           },
           {
@@ -2953,7 +2945,7 @@
             "name": "codes",
             "kind": "module",
             "language": "typescript",
-            "loc": 22,
+            "loc": 45,
             "file": "server/domain/codes.ts"
           },
           {
@@ -2961,7 +2953,7 @@
             "name": "corrective_actions",
             "kind": "module",
             "language": "typescript",
-            "loc": 531,
+            "loc": 736,
             "file": "server/domain/corrective_actions.ts"
           },
           {
@@ -3041,7 +3033,7 @@
             "name": "screen_file",
             "kind": "module",
             "language": "typescript",
-            "loc": 272,
+            "loc": 242,
             "file": "server/domain/documents/screen_file.ts"
           },
           {
@@ -3049,7 +3041,7 @@
             "name": "screening",
             "kind": "module",
             "language": "typescript",
-            "loc": 470,
+            "loc": 478,
             "file": "server/domain/documents/screening.ts"
           },
           {
@@ -3057,15 +3049,23 @@
             "name": "service",
             "kind": "module",
             "language": "typescript",
-            "loc": 1329,
+            "loc": 1374,
             "file": "server/domain/documents/service.ts"
+          },
+          {
+            "id": "server/domain/documents/virus_scan",
+            "name": "virus_scan",
+            "kind": "module",
+            "language": "typescript",
+            "loc": 124,
+            "file": "server/domain/documents/virus_scan.ts"
           },
           {
             "id": "server/domain/eligibility",
             "name": "eligibility",
             "kind": "module",
             "language": "typescript",
-            "loc": 153,
+            "loc": 149,
             "file": "server/domain/eligibility.ts"
           },
           {
@@ -3081,7 +3081,7 @@
             "name": "error_rate_forecast",
             "kind": "module",
             "language": "typescript",
-            "loc": 164,
+            "loc": 162,
             "file": "server/domain/error_rate_forecast.ts"
           },
           {
@@ -3137,7 +3137,7 @@
             "name": "income",
             "kind": "module",
             "language": "typescript",
-            "loc": 525,
+            "loc": 524,
             "file": "server/domain/income.ts"
           },
           {
@@ -3145,7 +3145,7 @@
             "name": "interpreter_vendor",
             "kind": "module",
             "language": "typescript",
-            "loc": 89,
+            "loc": 91,
             "file": "server/domain/interpreter_vendor.ts"
           },
           {
@@ -3153,7 +3153,7 @@
             "name": "labelled_cases",
             "kind": "module",
             "language": "typescript",
-            "loc": 181,
+            "loc": 180,
             "file": "server/domain/labelled_cases.ts"
           },
           {
@@ -3161,7 +3161,7 @@
             "name": "language_access",
             "kind": "module",
             "language": "typescript",
-            "loc": 899,
+            "loc": 905,
             "file": "server/domain/language_access.ts"
           },
           {
@@ -3185,7 +3185,7 @@
             "name": "letters_pdf",
             "kind": "module",
             "language": "typescript",
-            "loc": 152,
+            "loc": 209,
             "file": "server/domain/letters_pdf.ts"
           },
           {
@@ -3289,7 +3289,7 @@
             "name": "page_registry",
             "kind": "module",
             "language": "typescript",
-            "loc": 308,
+            "loc": 312,
             "file": "server/domain/page_registry.ts"
           },
           {
@@ -3329,7 +3329,7 @@
             "name": "retention",
             "kind": "module",
             "language": "typescript",
-            "loc": 201,
+            "loc": 209,
             "file": "server/domain/policy_chat/retention.ts"
           },
           {
@@ -3361,7 +3361,7 @@
             "name": "pre_approval",
             "kind": "module",
             "language": "typescript",
-            "loc": 603,
+            "loc": 607,
             "file": "server/domain/pre_approval.ts"
           },
           {
@@ -3369,7 +3369,7 @@
             "name": "qa_audits",
             "kind": "module",
             "language": "typescript",
-            "loc": 521,
+            "loc": 531,
             "file": "server/domain/qa_audits.ts"
           },
           {
@@ -3417,7 +3417,7 @@
             "name": "qc_rules",
             "kind": "module",
             "language": "typescript",
-            "loc": 411,
+            "loc": 447,
             "file": "server/domain/qc_rules.ts"
           },
           {
@@ -3521,7 +3521,7 @@
             "name": "second_look_fairness",
             "kind": "module",
             "language": "typescript",
-            "loc": 467,
+            "loc": 470,
             "file": "server/domain/second_look_fairness.ts"
           },
           {
@@ -3577,7 +3577,7 @@
             "name": "second_look_train",
             "kind": "module",
             "language": "typescript",
-            "loc": 256,
+            "loc": 372,
             "file": "server/domain/second_look_train.ts"
           },
           {
@@ -3656,7 +3656,7 @@
             "name": "snapqcs",
             "kind": "module",
             "language": "typescript",
-            "loc": 137,
+            "loc": 164,
             "file": "server/export/snapqcs.ts"
           }
         ]
@@ -3735,7 +3735,7 @@
             "name": "recompute",
             "kind": "module",
             "language": "typescript",
-            "loc": 352,
+            "loc": 359,
             "file": "server/iee/recompute.ts"
           },
           {
@@ -3797,7 +3797,7 @@
             "name": "permissions",
             "kind": "module",
             "language": "typescript",
-            "loc": 252,
+            "loc": 384,
             "file": "server/policy/permissions.ts"
           },
           {
@@ -3836,7 +3836,7 @@
             "name": "admin",
             "kind": "module",
             "language": "typescript",
-            "loc": 253,
+            "loc": 347,
             "file": "server/routes/admin.ts"
           },
           {
@@ -3876,7 +3876,7 @@
             "name": "auth_routes",
             "kind": "module",
             "language": "typescript",
-            "loc": 358,
+            "loc": 354,
             "file": "server/routes/auth_routes.ts"
           },
           {
@@ -3916,7 +3916,7 @@
             "name": "cases",
             "kind": "module",
             "language": "typescript",
-            "loc": 292,
+            "loc": 330,
             "file": "server/routes/cases.ts"
           },
           {
@@ -3924,7 +3924,7 @@
             "name": "corrective_actions",
             "kind": "module",
             "language": "typescript",
-            "loc": 53,
+            "loc": 56,
             "file": "server/routes/corrective_actions.ts"
           },
           {
@@ -3964,7 +3964,7 @@
             "name": "gate",
             "kind": "module",
             "language": "typescript",
-            "loc": 275,
+            "loc": 308,
             "file": "server/routes/gate.ts"
           },
           {
@@ -4116,7 +4116,7 @@
             "name": "reference",
             "kind": "module",
             "language": "typescript",
-            "loc": 84,
+            "loc": 86,
             "file": "server/routes/reference.ts"
           },
           {
@@ -4235,7 +4235,7 @@
             "name": "evaluate",
             "kind": "module",
             "language": "typescript",
-            "loc": 201,
+            "loc": 214,
             "file": "server/rules/evaluate.ts"
           },
           {
@@ -4315,8 +4315,16 @@
             "name": "smt",
             "kind": "module",
             "language": "typescript",
-            "loc": 334,
+            "loc": 427,
             "file": "server/rules/smt.ts"
+          },
+          {
+            "id": "server/rules/solve",
+            "name": "solve",
+            "kind": "module",
+            "language": "typescript",
+            "loc": 306,
+            "file": "server/rules/solve.ts"
           },
           {
             "id": "server/rules/sources",
@@ -8911,16 +8919,6 @@
     },
     {
       "source": "server/auth/service",
-      "target": "recovery_codes",
-      "kind": "read"
-    },
-    {
-      "source": "server/auth/service",
-      "target": "recovery_codes",
-      "kind": "write"
-    },
-    {
-      "source": "server/auth/service",
       "target": "server/auth/crypto",
       "kind": "call"
     },
@@ -8988,6 +8986,11 @@
       "source": "server/auth/service",
       "target": "webauthn_credentials",
       "kind": "read"
+    },
+    {
+      "source": "server/auth/service",
+      "target": "webauthn_credentials",
+      "kind": "write"
     },
     {
       "source": "server/auth/webauthn",
@@ -9221,6 +9224,11 @@
     },
     {
       "source": "server/domain/account_watch",
+      "target": "server/config",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/account_watch",
       "target": "server/db/client",
       "kind": "call"
     },
@@ -9437,6 +9445,11 @@
     {
       "source": "server/domain/calc",
       "target": "server/rules/evaluate",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/calc",
+      "target": "server/rules/solve",
       "kind": "call"
     },
     {
@@ -9706,6 +9719,11 @@
     },
     {
       "source": "server/domain/cases",
+      "target": "server/rules/solve",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/cases",
       "target": "transmittals",
       "kind": "read"
     },
@@ -9725,8 +9743,18 @@
       "kind": "read"
     },
     {
+      "source": "server/domain/codes",
+      "target": "settings/data",
+      "kind": "read"
+    },
+    {
       "source": "server/domain/corrective_actions",
       "target": "alert_rules",
+      "kind": "read"
+    },
+    {
+      "source": "server/domain/corrective_actions",
+      "target": "cases",
       "kind": "read"
     },
     {
@@ -9756,6 +9784,16 @@
     },
     {
       "source": "server/domain/corrective_actions",
+      "target": "server/domain/calc",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/corrective_actions",
+      "target": "server/domain/codes",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/corrective_actions",
       "target": "server/domain/deadlines",
       "kind": "call"
     },
@@ -9771,7 +9809,17 @@
     },
     {
       "source": "server/domain/corrective_actions",
+      "target": "server/domain/sampling",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/corrective_actions",
       "target": "server/policy/permissions",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/corrective_actions",
+      "target": "server/rules/solve",
       "kind": "call"
     },
     {
@@ -10056,6 +10104,16 @@
     },
     {
       "source": "server/domain/documents/service",
+      "target": "server/domain/documents/screen_file",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/documents/service",
+      "target": "server/domain/documents/virus_scan",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/documents/service",
       "target": "server/domain/errors",
       "kind": "call"
     },
@@ -10083,6 +10141,11 @@
       "source": "server/domain/documents/service",
       "target": "verification_sources",
       "kind": "write"
+    },
+    {
+      "source": "server/domain/documents/virus_scan",
+      "target": "server/outbound",
+      "kind": "call"
     },
     {
       "source": "server/domain/eligibility",
@@ -11756,6 +11819,11 @@
     },
     {
       "source": "server/domain/qc_rules",
+      "target": "server/rules/solve",
+      "kind": "call"
+    },
+    {
+      "source": "server/domain/qc_rules",
       "target": "server/rules/store",
       "kind": "call"
     },
@@ -12585,6 +12653,11 @@
       "kind": "write"
     },
     {
+      "source": "server/export/snapqcs",
+      "target": "server/domain/codes",
+      "kind": "call"
+    },
+    {
       "source": "server/iee/field_mapping_approvals",
       "target": "iee_mappings",
       "kind": "read"
@@ -12841,6 +12914,26 @@
     },
     {
       "source": "server/policy/permissions",
+      "target": "cases",
+      "kind": "read"
+    },
+    {
+      "source": "server/policy/permissions",
+      "target": "server/config",
+      "kind": "call"
+    },
+    {
+      "source": "server/policy/permissions",
+      "target": "server/db/client",
+      "kind": "call"
+    },
+    {
+      "source": "server/policy/permissions",
+      "target": "server/domain/errors",
+      "kind": "call"
+    },
+    {
+      "source": "server/policy/permissions",
       "target": "server/domain/stages",
       "kind": "call"
     },
@@ -12848,6 +12941,11 @@
       "source": "server/policy/permissions",
       "target": "server/policy/read_lower_grade_cases",
       "kind": "call"
+    },
+    {
+      "source": "server/policy/permissions",
+      "target": "users",
+      "kind": "read"
     },
     {
       "source": "server/routes/access",
@@ -13306,6 +13404,11 @@
     },
     {
       "source": "server/routes/cases",
+      "target": "server/domain/codes",
+      "kind": "call"
+    },
+    {
+      "source": "server/routes/cases",
       "target": "server/domain/disputes",
       "kind": "dispatch"
     },
@@ -13347,6 +13450,11 @@
     {
       "source": "server/routes/corrective_actions",
       "target": "server/domain/corrective_actions",
+      "kind": "dispatch"
+    },
+    {
+      "source": "server/routes/corrective_actions",
+      "target": "server/domain/qc_rules",
       "kind": "dispatch"
     },
     {
@@ -14290,6 +14398,11 @@
       "kind": "call"
     },
     {
+      "source": "server/rules/solve",
+      "target": "server/rules/smt",
+      "kind": "call"
+    },
+    {
       "source": "server/rules/store",
       "target": "jurisdictions",
       "kind": "read"
@@ -14642,8 +14755,8 @@
   ],
   "observations": [
     "8 route modules (admin, analytics, auth_routes, break_glass, cases, disputes, reference, transmittals) receive the whole shared hub from server/app.ts, so each gets a dispatch edge to all 9 hub services. Those edges are an upper bound. Passing each module only the services it calls would make the wiring exact.",
-    "server/domain/cases (2,438 lines) writes 8 tables, including cases, clearances and transmittals, and has 7 direct importers. Case work, supervisory review and the transmittal sit in one class. The transmittal part (with server/export/snapqcs) is the cleanest service to split out first.",
-    "Most shared tables: users is read by 35 modules and written by 6; cases is read by 27 modules and written by 2. A change to either table's columns reaches every reader.",
+    "server/domain/cases (2,590 lines) writes 8 tables, including cases, clearances and transmittals, and has 7 direct importers. Case work, supervisory review and the transmittal sit in one class. The transmittal part (with server/export/snapqcs) is the cleanest service to split out first.",
+    "Most shared tables: users is read by 36 modules and written by 6; cases is read by 29 modules and written by 2. A change to either table's columns reaches every reader.",
     "Unresolved by the extractor: server/domain/ops builds table names at run time (FROM ${...}), so its table reads are missing; 6 portal /api strings match no declared route. Dead-end claims were suppressed for types only (import type) (1); build tool config, loaded by its tool (1); plugin runtime guard, loaded by the plugin (1).",
     "server/rules/load has no importer outside test/; only the test suite uses it (8 test imports). It can move under test/ or be marked test-only.",
     "ml_pipeline has 0 edges to the rest of the system. The Extra check list runs on the rule list in server/domain/second_look_rules, not on a model built by ml_pipeline.",
