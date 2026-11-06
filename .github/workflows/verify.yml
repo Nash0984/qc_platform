@@ -87,6 +87,8 @@ jobs:
       - *node
       - *package-managers
       - *packages
+      # test/headers.test.ts runs reuse lint (scripts/check_headers.ts:69).
+      - *python-tools
       - name: Chromium for the letter PDF tests
         run: npx --no-install playwright-core install --with-deps chromium
       - name: npm run verify -- tests ${{ matrix.part }}/3
