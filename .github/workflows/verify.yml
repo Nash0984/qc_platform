@@ -1,0 +1,72 @@
+name: verify
+
+# Runs npm run verify on every push, then sends coverage/lcov.info to Codacy.
+# Push only: a pull request's head is a push too, and Codacy needs coverage for
+# each branch head and for the main commit it branched from.
+on:
+  push:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run (Actions minutes are billed).
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Codacy coverage reporter release and the SHA-512 Codacy publishes for its Linux build
+  # (codacy-coverage-reporter-linux.SHA512SUM, release 14.1.3, read 2026-11-06).
+  CODACY_REPORTER_VERSION: 14.1.3
+  CODACY_REPORTER_SHA512: 73a6c93fc5db509fd0423d6e545759c3f61d8360ee12054e32a9277daab6add0da6c6639248f6ed6c0042366440293ebc0b6144325aef52c5d3d4b230d65eb17
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    # A full run's longest step limit is 1550 s (scripts/verify.sh); setup adds a few minutes.
+    timeout-minutes: 45
+    steps:
+      # diff-cover compares with origin/main, so the full history is fetched.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # The cache step runs the runner's npm 11 in the repo, which devEngines
+          # (npm 12.2.1, onFail error) refuses.
+          package-manager-cache: false
+      # Run from outside the repo for the same reason: devEngines refuses npm 11 there.
+      - name: npm and pnpm at the pinned versions
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install -g "npm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/package.json").devEngines.packageManager.version')"
+          npm install -g "pnpm@$(node -p 'require(process.env.GITHUB_WORKSPACE + "/portal/package.json").packageManager.split("@")[1]')"
+      - name: Packages
+        run: |
+          npm ci
+          pnpm --dir portal install --frozen-lockfile
+      - name: Python tools (hash-pinned) and Chromium for the letter PDF tests
+        run: |
+          npm run --silent tools:python
+          npx --no-install playwright-core install --with-deps chromium
+      - name: npm run verify
+        run: npm run verify
+      # A step's own env cannot gate its if, and a job-level secret would reach the
+      # package install scripts, so one step reports whether the secret is set.
+      - name: Codacy token present
+        id: codacy
+        env:
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        run: echo "set=$([ -n "$CODACY_PROJECT_TOKEN" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Send coverage to Codacy
+        # Skipped when the repository has no CODACY_PROJECT_TOKEN secret.
+        if: ${{ steps.codacy.outputs.set == 'yes' }}
+        env:
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        run: |
+          bin="$RUNNER_TEMP/codacy-coverage-reporter"
+          curl -fsSL -o "$bin" "https://github.com/codacy/codacy-coverage-reporter/releases/download/${CODACY_REPORTER_VERSION}/codacy-coverage-reporter-linux"
+          echo "${CODACY_REPORTER_SHA512}  $bin" | sha512sum -c -
+          chmod +x "$bin"
+          "$bin" report -r coverage/lcov.info
