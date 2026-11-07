@@ -897,7 +897,7 @@ test("the provider turns off the agency's last active holder of gate HG-14's rol
   )!.requiredRole;
   const group = `qcp-${decider}`;
   const {e, call, roles} = await world(c => {
-    c.auth.idpRoleMapping.map[group] = [decider];
+    Object.assign(c.auth.idpRoleMapping.map, {[group]: [decider]});
   });
   const make = async (email: string, sub: string) =>
     (await call('POST', '/scim/v2/Users', oktaUser(email, sub))).json as {

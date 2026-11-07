@@ -191,7 +191,8 @@ export function Users() {
   const decider = roleWords(
     h.data!.gates.find(g => g.id === 'HG-14')?.requiredRole ?? '',
   );
-  const privileged = (r: string) => !!h.data!.roles[r]?.privileged;
+  const roleDefs = new Map(Object.entries(h.data!.roles));
+  const privileged = (r: string) => !!roleDefs.get(r)?.privileged;
   /** A turned-off account that keeps a privileged role turns back on only when the decider approves a request. */
   const askToTurnOn = (who: AdminUser | null, r: string) =>
     who?.status === 'disabled' && privileged(r);
@@ -199,7 +200,7 @@ export function Users() {
   /** Roles that work cases carry a grade; the grade decides whose cases a reviewer may also read (DQ-1). */
   const graded = (r: string) =>
     gradeList.length > 0 &&
-    !!h.data!.roles[r]?.permissions?.includes('case:work:assigned');
+    !!roleDefs.get(r)?.permissions?.includes('case:work:assigned');
   const saveRole = async () => {
     try {
       const same = roleFor!.roles.length === 1 && roleFor!.roles[0] === newRole;

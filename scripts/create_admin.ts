@@ -65,9 +65,9 @@ export async function createFirstAccount(
   auth: AuthService,
   a: {email: string; name: string; securityManager: boolean},
 ): Promise<{password: string; role: string} | {refused: string}> {
-  const adminRoles = Object.keys(cfg.roles).filter(r =>
-    cfg.roles[r].permissions.includes('user:admin'),
-  );
+  const adminRoles = Object.entries(cfg.roles)
+    .filter(([, def]) => def.permissions.includes('user:admin'))
+    .map(([id]) => id);
   const role = a.securityManager
     ? auth.policy.gate('HG-14').requiredRole
     : adminRoles[0];

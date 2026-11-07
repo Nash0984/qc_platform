@@ -156,9 +156,9 @@ test('a privileged role always needs a second person: the settings check refuses
 
 test('the settings check keeps account power privileged: user:admin holders and the HG-13 and HG-14 deciders must be privileged roles, and the HG-14 decider must not hold user:admin', () => {
   const ok = loadStateConfig();
-  const admins = Object.keys(ok.roles).filter(r =>
-    ok.roles[r].permissions.includes('user:admin'),
-  );
+  const admins = Object.entries(ok.roles)
+    .filter(([, def]) => def.permissions.includes('user:admin'))
+    .map(([id]) => id);
   const decider = ok.humanGates.find(g => g.id === 'HG-14')!.requiredRole;
   const dropAdmin = loadStateConfig();
   dropAdmin.accountManagement.privilegedRoles =
@@ -177,7 +177,9 @@ test('the settings check keeps account power privileged: user:admin holders and 
     ),
   );
   const both = loadStateConfig();
-  both.roles[decider].permissions.push('user:admin');
+  new Map(Object.entries(both.roles))
+    .get(decider)!
+    .permissions.push('user:admin');
   assert.ok(
     validateInvariants(both).some(x =>
       x.startsWith(`HG-14: required role ${decider} must not hold user:admin`),
