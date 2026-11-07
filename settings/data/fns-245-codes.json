@@ -1,0 +1,15 @@
+{
+ "source": {
+  "document": "FNS Handbook 310 Appendix D, Instructions for Completing Form FNS-245, Quality Control Negative Case Action Review Schedule",
+  "omb_control_number": "0584-0034",
+  "file": "settings/sources/fns-245-with-instructions.txt",
+  "retrieved": "2026-11-06",
+  "note": "Item N label of each code, as printed up to the first full stop. From the OMB package ICR 200607-0584-004; the form itself is revision 01/12."
+ },
+ "disposition": {
+  "1": "Review completed",
+  "2": "Not subject to Review/Listed in Error",
+  "3": "Incomplete/Review Not Processed",
+  "4": "Case deselected/correction for oversampling"
+ }
+}
