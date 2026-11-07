@@ -5,15 +5,12 @@
 # @module scripts/role_sweep
 # @remarks
 # Data handled: synthetic demo users and cases only; prints failed request addresses and statuses, no case data.
-# Access: needs a freshly seeded training database (each demo user enrols once), a running server, python playwright and Chromium.
+# Access: needs a freshly seeded training database (each demo user registers a passkey once, on Chromium's virtual authenticator), a running server, python playwright and Chromium.
 
-import base64
-import hashlib
-import hmac
 import re
-import struct
 import sys
 import time
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 base = sys.argv[1]
@@ -38,17 +35,15 @@ ROLES = sys.argv[2:] or [
 ]
 
 
-def totp(secret):
-    """Return the current 6-digit TOTP code for a base32 secret."""
-    s = secret.replace(" ", "").upper()
-    s += "=" * (-len(s) % 8)
-    h = hmac.new(
-        base64.b32decode(s),
-        struct.pack(">Q", int(time.time()) // 30),
-        hashlib.sha1,
-    ).digest()
-    o = h[-1] & 15
-    return f"{(struct.unpack('>I', h[o : o + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
+# Chromium's virtual authenticator (WebAuthn domain of the Chrome DevTools Protocol) stands in for a person's passkey: every staff role registers one at first sign-in unless the agency lists it in auth.mfa.appCodeRoles (server/config.ts), which is empty by default.
+VIRTUAL_PASSKEY = {
+    "protocol": "ctap2",
+    "transport": "internal",
+    "hasResidentKey": True,
+    "hasUserVerification": True,
+    "isUserVerified": True,
+    "automaticPresenceSimulation": True,
+}
 
 
 bad = []
@@ -57,6 +52,11 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     for role in ROLES:
         page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("WebAuthn.enable")
+        cdp.send(
+            "WebAuthn.addVirtualAuthenticator", {"options": VIRTUAL_PASSKEY}
+        )
         where = ["sign-in"]
         page.on(
             "response",
@@ -77,10 +77,9 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Sign in").click()
         page.wait_for_load_state("networkidle")
         time.sleep(1)
-        page.get_by_text("Can't scan the code? Type the key instead").click()
-        key = page.locator("code, .mono").first.inner_text().strip()
-        page.get_by_label("6-digit code").fill(totp(key))
-        page.get_by_role("button", name="Confirm code").click()
+        page.get_by_role(
+            "button", name="Register a passkey or security key"
+        ).click()
         page.wait_for_load_state("networkidle")
         time.sleep(1)
         for n in ("Continue", "I have saved", "Done"):
@@ -100,7 +99,8 @@ with sync_playwright() as p:
             pages += 1
             try:
                 page.wait_for_load_state("networkidle")
-            except Exception:
+            except PlaywrightTimeout:
+                # A page with a live update stream (the case board) never goes network-idle; it has loaded by the time this waits out, so the sweep moves on.
                 pass
             time.sleep(0.6)
         if "#/cases" in links:

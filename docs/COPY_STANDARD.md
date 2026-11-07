@@ -130,7 +130,7 @@ Use these plain meanings beside the terms. The regulation or handbook section is
 | Checked and fixed           | The worker looked at the element and corrected the case                                                                                  |
 | Not needed                  | The worker judged the check did not apply. A reason is needed                                                                            |
 | Not checked                 | Extra check list only: the case was on the list but no one has looked at it yet                                                          |
-| State figure                | The amount the State issued, as the eligibility worker authorized it                                                                     |
+| Agency figure               | The amount the agency issued, as the eligibility worker authorized it                                                                    |
 | QC figure                   | The amount the QC reviewer finds correct                                                                                                 |
 | Call center staff           | Staff who answer calls and may read the extra check note for a case. They cannot record an answer                                        |
 | No check yet                | The list has not found a pattern for this element, or has too few cases. The reason is shown beside it                                   |
@@ -145,7 +145,7 @@ Page-specific meanings that are not in the table must be added here before use.
 - One name per thing (decided 2026-10-17). Screens read these from `portal/lib/terms.ts`, so a word changes in one place:
   - The stage where a supervisor clears or returns a finished review is "Supervisory review", the regulation's name for it (7 CFR 275.10(c)(3)) and the default in `workflow.stageKinds.supervisory_review`. Menu, page title, buttons ("Send to supervisory review", "Clear the case"), banners and history use it. The decision words are "clear" and "cleared", from FNS-380 item 21 "Date Cleared". "Second-party review" names an optional extra pass a State may add (Handbook 310 section 154.6), so it never labels this stage.
   - The extra step after the password is the "second sign-in step" (authenticator code, passkey or security key). Never "second factor", "second step" or "MFA" alone.
-  - The State's amount is the "State figure" (what the eligibility worker authorized). The reviewer's amount is the "QC figure". Never "EW", "Certified" or "Authorized" as a label.
+  - The agency's amount is the "Agency figure" (what the eligibility worker authorized). The reviewer's amount is the "QC figure". Never "EW", "Certified" or "Authorized" as a label.
   - The Federal side is the "Federal office". On first use on a page, name the agency as above. Cases are "sent to the Federal office".
   - The file this app makes for SNAP-QCS is the "Federal upload file". The app makes and approves it. It does not send it, so no label says it does. The menu page is "Federal upload file".
   - An account that cannot sign in is "turned off", never "switched off".

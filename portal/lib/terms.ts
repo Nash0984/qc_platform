@@ -14,8 +14,8 @@ import jurisdictionFile from '../../reference_data/jurisdictions.json';
 
 /** One name per thing. Change a word here, not on each page. */
 export const TERMS = {
-  /** The amount the State issued, as the eligibility worker authorized it. Never "EW", "Certified" or "Authorized". */
-  stateFigure: 'State figure',
+  /** The amount the agency issued, as the eligibility worker authorized it. Never "EW", "Certified", "Authorized" or "State figure". */
+  stateFigure: 'Agency figure',
   /** The amount the QC reviewer finds correct. */
   qcFigure: 'QC figure',
   /** The extra step after the password: authenticator code, passkey or security key. Never "second factor", "second step" or "MFA" alone. */
