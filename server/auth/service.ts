@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Accounts, passwords, sessions, second factors and API keys: create users, check roles, hold a privileged role an administrator gives by hand until a second administrator approves or refuses it (role_grant_requests), sign in with lockout, decide who must use a passkey or security key (everyone but roles in auth.mfa.appCodeRoles), run authenticator app (TOTP) checks for those roles, reset a person's second factors after a lost key (gate HG-13), and issue and read sessions and service keys, including the hourly provider check on sessions from a State sign-in (due time, refusal once due, keeping the session when the provider confirms the person).
+ * @file Accounts, passwords, sessions, second factors and API keys: create users (turned off at creation when asked, for the break-glass account), check roles, hold a privileged role an administrator gives by hand until the role of gate HG-14 approves or refuses it (role_grant_requests), keep a turned-off account with a privileged role off until such an approval, sign in with lockout, decide who must use a passkey or security key (everyone but roles in auth.mfa.appCodeRoles), run authenticator app (TOTP) checks for those roles, reset a person's second factors after a lost key (gate HG-13), and issue and read sessions and service keys, including the hourly provider check on sessions from the agency's sign-in (due time, refusal once due, keeping the session when the provider confirms the person).
  * @module auth/service
- * @see DE-6.4, DE-7.4 and DE-8.1 (docs/TEST_MAP.md); HG-13; docs/AUTH_DESIGN.md; NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
+ * @see DE-6.4, DE-7.4, DE-8.1 and DE-8.2 (docs/TEST_MAP.md); HG-13; HG-14; docs/AUTH_DESIGN.md; NIST SP 800-53 Rev. 5 AC-5, AC-2(7); NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
  * @remarks
- * Data handled: Email, display name, password, TOTP seed, session and API tokens, and the reason given for a sign-in reset or a role request decision. Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
- * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests; deciding one needs user:admin, a fresh second factor (auth.mfa.stepUpMinutes), and someone other than the requester and the person (NIST 800-53 AC-5). While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off, closes the request, and an account that is off gets no approval. A role change never leaves fewer than two people to receive security notices. Accounts from the State's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
+ * Data handled: Email, display name, password, TOTP seed, session and API tokens, the reason given for a sign-in reset or a role request decision, and each role request's role set at sending (roles_at_request). Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; one with no privileged role turns on in one step. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
  */
 import {randomUUID} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
@@ -27,9 +27,9 @@ import {
 } from './crypto.js';
 import {checkTotp, newTotp, qrDataUrl} from './totp.js';
 
-/** What a person without user:admin is told when they try to decide a role request. */
-const NOT_GRANT_DECIDER =
-  'A system administrator decides role requests. Ask one to decide this request.';
+/** Turns a turned-off account back on. Its inactivity clock starts again, so it is not switched off again at once. */
+const TURN_ON_SQL =
+  "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id";
 /** What the person is told when the role request id is not in this agency. */
 const NO_GRANT =
   'No role request in this agency has that id. Refresh the list of role requests and try again.';
@@ -39,10 +39,20 @@ export const NO_USER =
 /** What an administrator is told when a change would leave fewer than two people to receive security notices (NIST 800-53 AC-2(12)(b)). */
 export const LAST_WATCHERS =
   'This would leave fewer than two people to receive security notices. Give another person the security manager or security auditor role first.';
-/** Why a waiting role request closed without a second administrator's decision. Kept on the request and its audit row. */
+/** Why a waiting role request closed without a decision at gate HG-14. Kept on the request and its audit row. */
 const CLOSED_BY_ROLE_CHANGE =
   'Closed because a later role change removed this role.';
 const CLOSED_BY_TURN_OFF = 'Closed because the account was turned off.';
+const CLOSED_BY_TURN_ON = 'Closed because the account was turned back on.';
+/** What the decider is told when the account's roles are not the ones the request was sent against (NIST 800-53 AC-2(7)). */
+const ROLES_CHANGED =
+  "This person's roles changed after the request was sent. Refuse this request, and ask an administrator to send a new one.";
+/** What the decider is told when the administrator who sent the request can no longer send one. */
+const SENDER_GONE =
+  'The administrator who sent this request is no longer an active administrator. Refuse this request, and ask a current administrator to send a new one.';
+/** A role request id is a UUID (randomUUID in requestGrant). */
+const GRANT_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** What the person is told when someone decided the request first. */
 const GRANT_DECIDED =
   'This role request was already decided. Refresh the list of role requests to see where it stands.';
@@ -64,7 +74,7 @@ export interface SessionInfo {
   aal: number;
   mfaAt: Date | null;
   csrf: string;
-  /** The State identity provider this session came from, when it came from one. */
+  /** The agency's identity provider this session came from, when it came from one. */
   idpProvider: string | null;
   /** When the provider must next confirm the person. Null for sessions not from a provider. */
   recheckDueAt: Date | null;
@@ -94,7 +104,7 @@ export class AuthService {
   }
 
   /** Creates an account. A privileged role an administrator gives by hand waits in a role request, which the result names (SEC-101(c)). */
-  async createAccount(a: {
+  async createAccount(input: {
     email: string;
     name: string;
     password?: string;
@@ -106,13 +116,17 @@ export class AuthService {
     actorId?: string;
     supervisorId?: string;
     viaIdp?: boolean;
-    /** Where the account came from. "scim" and "sign_in" accounts belong to the State's identity provider: no platform password, roles from provider groups. */
+    /** Where the account came from. "scim" and "sign_in" accounts belong to the agency's identity provider: no platform password, roles from provider groups. */
     provisionedBy?: 'admin' | 'sign_in' | 'scim' | 'seed';
     givenName?: string;
     familyName?: string;
     /** True only where another two-person control already covers the grant: the break-glass account is turned on only after two other people approve (server/auth/break_glass.ts). */
     twoPersonControl?: boolean;
+    /** Create the account turned off, in the same INSERT, so it is never active before its own approval flow turns it on (the break-glass account). */
+    disabled?: boolean;
   }) {
+    // The same role sent twice is one role.
+    const a = {...input, roles: [...new Set(input.roles)]};
     const kind = a.kind ?? 'human';
     const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
     if (a.supervisorId) await this.checkSupervisor(a.roles, a.supervisorId);
@@ -120,7 +134,7 @@ export class AuthService {
     this.checkNewRoles(a.roles, kind, !!a.viaIdp);
     const hash = await this.newPasswordHash(a.password, email, kind, fromIdp);
     const id = randomUUID();
-    // SEC-101(c): an administrator's hand-made account gets no privileged role until a second administrator approves it (NIST 800-53 AC-5).
+    // SEC-101(c): an administrator's hand-made account gets no privileged role until the role of gate HG-14 approves it (NIST 800-53 AC-5).
     const held = this.heldAtCreate(a);
     const applied = a.roles.filter(r => !held.includes(r));
     const actorId = a.actorId ?? null;
@@ -129,7 +143,7 @@ export class AuthService {
     // The account, its roles, the request for any held role and their audit rows commit together.
     const [notify, request] = await this.db.transaction(async tx => {
       await tx.query(
-        'INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+        'INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
         row,
       );
       for (const r of applied)
@@ -149,11 +163,12 @@ export class AuthService {
             kind,
             via,
             ...(held.length ? {waiting: held} : {}),
+            ...(a.disabled ? {status: 'disabled'} : {}),
           },
         }),
       ];
       const g = held.length
-        ? await this.requestGrant(tx, id, held, a.actorId!)
+        ? await this.requestGrant(tx, id, held, a.actorId!, applied)
         : undefined;
       if (g) told.push(g.notify);
       return [() => told.forEach(f => f()), g?.id] as const;
@@ -194,6 +209,7 @@ export class AuthService {
       a.provisionedBy ?? 'admin',
       a.givenName ?? null,
       a.familyName ?? null,
+      a.disabled ? 'disabled' : 'active',
     ];
   }
 
@@ -227,13 +243,20 @@ export class AuthService {
     const conflict = this.policy.rolesAreCompatible(roles);
     if (conflict) throw new AuthError('role_conflict', conflict, 400);
     if (!viaIdp) this.refuseIeeRoles(roles);
-    for (const r of roles)
-      if (this.cfg.roles[r].kind !== kind)
-        throw new AuthError(
-          'role_kind',
-          `role ${r} is not a ${kind} role`,
-          400,
-        );
+    const wrong = roles.find(r => this.cfg.roles[r].kind !== kind);
+    if (wrong) throw this.roleKindError(wrong, kind);
+  }
+
+  /** What an administrator is told when a role is for the other kind of account, in the role's display name. */
+  private roleKindError(role: string, kind: 'human' | 'service') {
+    const name = roleName(this.cfg, role);
+    return new AuthError(
+      'role_kind',
+      kind === 'service'
+        ? `${name} is a role for people, and this is a service account. Choose a service role, then save again.`
+        : `${name} is a role for service accounts, and this account is for a person. Choose a role for people, then save again.`,
+      400,
+    );
   }
 
   /** The stored password hash for a new account: none for service accounts and accounts from the agency's identity provider, otherwise a password that meets the policy. */
@@ -246,7 +269,7 @@ export class AuthService {
     if (fromIdp && password)
       throw new AuthError(
         'password_not_allowed',
-        "Accounts from the State's identity provider have no password here",
+        "Accounts from the agency's identity provider have no password here. Leave the password out.",
         400,
       );
     if (kind !== 'human' || fromIdp) return null;
@@ -282,17 +305,30 @@ export class AuthService {
     ).map(r => r.role_id);
   }
 
-  /** Records a request for privileged roles and its role_grant.request audit row in the caller's transaction. */
+  /** The account's roles as role_grant_requests.roles_at_request keeps them: a sorted JSON list, so two sets compare as text. */
+  private static roleSet(roles: string[]): string {
+    return JSON.stringify([...roles].sort());
+  }
+
+  /** Records a request for privileged roles, with the account's roles once this change is saved (roles_at_request), and its role_grant.request audit row in the caller's transaction. */
   private async requestGrant(
     tx: Queryable,
     userId: string,
     roles: string[],
     actorId: string,
+    rolesAtRequest: string[],
   ) {
     const id = randomUUID();
     await tx.query(
-      'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by) VALUES ($1,$2,$3,$4,$5)',
-      [id, this.cfg.agencyId, userId, JSON.stringify(roles), actorId],
+      'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by, roles_at_request) VALUES ($1,$2,$3,$4,$5,$6)',
+      [
+        id,
+        this.cfg.agencyId,
+        userId,
+        JSON.stringify(roles),
+        actorId,
+        AuthService.roleSet(rolesAtRequest),
+      ],
     );
     const notify = await this.audit.appendIn(tx, {
       actorId,
@@ -402,9 +438,93 @@ export class AuthService {
     }));
   }
 
+  /** The role that decides at a gate (HG-14 by default, role requests), from the settings, as words for the middle of a sentence with "a" or "an": "a security manager". */
+  deciderWords(gateId = 'HG-14'): string {
+    const n = roleName(this.cfg, this.policy.gate(gateId).requiredRole);
+    // Lower-cases a capital that starts an ordinary word ("Security manager"); a name such as "QC director" stays.
+    const mid = /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
+    return `${/^[aeiou]/i.test(mid) ? 'an' : 'a'} ${mid}`;
+  }
+
+  /** Whether this account is the agency's break-glass account (breakGlass.email), which changes only through server/auth/break_glass.ts. */
+  private async isBreakGlass(userId: string, via: Queryable = this.db) {
+    const bg = this.cfg.breakGlass?.email.toLowerCase();
+    return (
+      !!bg &&
+      !!(await one(
+        via,
+        'SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2 AND email=$3',
+        [userId, this.cfg.agencyId, bg],
+      ))
+    );
+  }
+
   /**
-   * A second administrator approves or refuses a privileged role request. The decider holds user:admin, is a person, is neither the requester nor the person, and confirmed a second factor within auth.mfa.stepUpMinutes.
-   * Approve adds the roles through the same checks and write as setRoles and ends the person's sessions. The decision, the role change and the role_grant.decide audit row commit together.
+   * A turned-off account that holds a privileged role is turned back on only through a role request that gate HG-14 approves, so one administrator cannot bring back privileged access alone (NIST 800-53 AC-5, AC-2(7)).
+   * Refuses with 403 and a user.enable deny audit row. An account with no privileged role is not affected.
+   */
+  async refuseHandEnable(userId: string, actorId: string): Promise<void> {
+    const u = await one<{status: string; provisioned_by: string}>(
+      this.db,
+      'SELECT status, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
+      [userId, this.cfg.agencyId],
+    );
+    const held = this.newlyPrivileged(await this.rolesOf(userId), []);
+    if (u?.status !== 'disabled' || !held.length) return;
+    await this.audit.append({
+      actorId,
+      action: 'user.enable',
+      resourceType: 'user',
+      resourceId: userId,
+      outcome: 'deny',
+      detail: {reason: 'privileged_role', roles: held},
+    });
+    const names = held.map(r => roleName(this.cfg, r)).join(', ');
+    throw new AuthError(
+      'role_grant_required',
+      u.provisioned_by === 'scim' || u.provisioned_by === 'sign_in'
+        ? `This account has a privileged role (${names}) from the agency's sign-in system. Ask the identity team to turn it back on there.`
+        : `This account has a privileged role (${names}), so ${this.deciderWords()} must approve turning it back on. Choose Change role or grade, keep the role, and send the request.`,
+      403,
+    );
+  }
+
+  /**
+   * Refuses, with a role_grant.decide deny row, a person who may not decide role requests: not HG-14's required role, a service, no second factor at sign-in, or a holder of user:admin, since whoever can send a request must not decide one (NIST 800-53 AC-5).
+   * A stale second factor passes here; the caller asks for a fresh one after the checks that need no second factor. Returns the gate decision.
+   */
+  async mustDecideGrants(p: Principal, request?: string, userId?: string) {
+    const deny = async (why: string, message: string): Promise<never> => {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'role_grant.decide',
+        resourceType: 'user',
+        resourceId: userId,
+        outcome: 'deny',
+        detail: {request, reason: why},
+      });
+      throw new AuthError('forbidden', message, 403);
+    };
+    const who = this.deciderWords();
+    const gate = this.policy.canDecide(p, 'HG-14');
+    if (!gate.allow && !gate.needsStepUp)
+      return deny(
+        gate.reason,
+        `Only ${who} decides role requests. Ask one to decide this request.`,
+      );
+    if (this.policy.has(p, 'user:admin'))
+      return deny(
+        'holds user:admin',
+        `You can send role requests, so you cannot decide them. Ask ${who} who is not an administrator to decide this request.`,
+      );
+    return gate;
+  }
+
+  /**
+   * The role of gate HG-14 (security manager) approves or refuses a privileged role request: a person with that role, a fresh second factor (auth.mfa.stepUpMinutes), no user:admin of their own, and neither the requester nor the person (NIST 800-53 AC-5).
+   * Approval checks the account as it is now: the setRoles checks, the break-glass rule, roles unchanged since the request (roles_at_request, read before and again under the account row lock), and a requester who is still an active administrator.
+   * Approve adds the roles through the same write as setRoles, turns a turned-off account back on, and ends the person's sessions. The decision, the role change, the turn-on and their audit rows commit together. Every refusal writes a role_grant.decide deny row.
    */
   async decideRoleGrant(
     p: Principal,
@@ -412,16 +532,19 @@ export class AuthService {
     decision: 'approve' | 'refuse',
     reason: string,
   ): Promise<{status: 'approved' | 'refused'; roles: string[]}> {
-    const r = await one<{
-      user_id: string;
-      roles: string;
-      requested_by: string;
-      status: string;
-    }>(
-      this.db,
-      'SELECT user_id, roles, requested_by, status FROM role_grant_requests WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const r = GRANT_ID.test(id)
+      ? await one<{
+          user_id: string;
+          roles: string;
+          roles_at_request: string | null;
+          requested_by: string;
+          status: string;
+        }>(
+          this.db,
+          'SELECT user_id, roles, roles_at_request, requested_by, status FROM role_grant_requests WHERE id=$1 AND agency_id=$2',
+          [id, this.cfg.agencyId],
+        )
+      : undefined;
     const deny = (why: string) =>
       this.audit.append({
         actorId: p.id,
@@ -436,10 +559,16 @@ export class AuthService {
       await deny(why);
       throw err;
     };
-    if (p.kind !== 'human' || !this.policy.has(p, 'user:admin'))
+    const who = this.deciderWords();
+    const gate = await this.mustDecideGrants(p, id, r?.user_id);
+    if (!GRANT_ID.test(id))
       return refuse(
-        'requires user:admin',
-        new AuthError('forbidden', NOT_GRANT_DECIDER, 403),
+        'bad id',
+        new AuthError(
+          'invalid',
+          'That is not a role request id. Refresh the list of role requests and try again.',
+          400,
+        ),
       );
     if (!r)
       return refuse('not_found', new AuthError('not_found', NO_GRANT, 404));
@@ -448,7 +577,7 @@ export class AuthService {
         'own request',
         new AuthError(
           'own_request',
-          'You asked for this role, so another administrator must decide. Ask one to approve or refuse it.',
+          `You asked for this role, so another person must decide. Ask another person who is ${who} to approve or refuse it.`,
           403,
         ),
       );
@@ -457,11 +586,11 @@ export class AuthService {
         'own account',
         new AuthError(
           'self',
-          'This role is for your own account, so another administrator must decide. Ask one to approve or refuse it.',
+          `This role is for your own account, so another person must decide. Ask another person who is ${who} to approve or refuse it.`,
           403,
         ),
       );
-    if (!this.policy.hasFreshStepUp(p))
+    if (gate.needsStepUp)
       return refuse(
         'step-up needed',
         new AuthError(
@@ -476,10 +605,25 @@ export class AuthService {
         new AuthError('wrong_state', GRANT_DECIDED, 409),
       );
     const roles = JSON.parse(r.roles) as string[];
+    const changed = new AuthError('wrong_state', ROLES_CHANGED, 409);
+    // A request saved before roles_at_request existed has no role set to compare, so it is treated as changed.
+    const sameRoles = async (via: Queryable) =>
+      r.roles_at_request !== null &&
+      AuthService.roleSet(await this.rolesOf(r.user_id, via)) ===
+        r.roles_at_request;
     let notify: () => void;
     try {
-      if (decision === 'approve') await this.checkGrant(r.user_id, roles, p.id);
+      if (decision === 'approve') {
+        await this.checkGrant(r.user_id, roles, p.id);
+        if (!(await sameRoles(this.db))) throw changed;
+        await this.mustStillSend(r.requested_by);
+      }
       notify = await this.db.transaction(async tx => {
+        // The account row is locked, so a role change or a turn-off and this approval take turns.
+        await tx.query(
+          'SELECT id FROM users WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          [r.user_id, this.cfg.agencyId],
+        );
         const moved = await tx.query(
           "UPDATE role_grant_requests SET status=$3, decided_by=$4, decided_at=now(), reason=$5 WHERE id=$1 AND agency_id=$2 AND status='pending'",
           [
@@ -494,13 +638,15 @@ export class AuthService {
           throw new AuthError('wrong_state', GRANT_DECIDED, 409);
         const told: (() => void)[] = [];
         if (decision === 'approve') {
-          await this.mustBeOn(r.user_id, tx);
+          if (!(await sameRoles(tx))) throw changed;
+          const off = await this.mustBeOn(r.user_id, tx, true);
           const current = await this.rolesOf(r.user_id, tx);
           const next = [...current, ...roles.filter(x => !current.includes(x))];
           // A role given in between may now conflict; the whole decision rolls back.
           const conflict = this.policy.rolesAreCompatible(next);
           if (conflict) throw new AuthError('role_conflict', conflict, 400);
           told.push(await this.writeRoles(tx, r.user_id, next, p.id));
+          if (off) told.push(await this.turnOnIn(tx, r.user_id, p, reason, id));
           await this.revokeSessions(r.user_id, tx); // role change forces re-authentication
         }
         told.push(
@@ -511,7 +657,7 @@ export class AuthService {
             resourceType: 'user',
             resourceId: r.user_id,
             outcome: 'success',
-            detail: {request: id, decision, reason, roles},
+            detail: {request: id, decision, reason, roles, gate: 'HG-14'},
           }),
         );
         return () => told.forEach(f => f());
@@ -523,6 +669,40 @@ export class AuthService {
     }
     notify();
     return {status: decision === 'approve' ? 'approved' : 'refused', roles};
+  }
+
+  /** The administrator who sent a request must still be an active administrator when it is approved. */
+  private async mustStillSend(requestedBy: string) {
+    const by = await one<{status: string}>(
+      this.db,
+      'SELECT status FROM users WHERE id=$1 AND agency_id=$2',
+      [requestedBy, this.cfg.agencyId],
+    );
+    if (
+      by?.status !== 'active' ||
+      !this.policy.has(await this.principalOf(requestedBy), 'user:admin')
+    )
+      throw new AuthError('wrong_state', SENDER_GONE, 409);
+  }
+
+  /** Turns an approved request's account back on inside the approval's transaction, with its user.enable audit row (gate HG-14). Returns the audit notifier. */
+  private async turnOnIn(
+    tx: Queryable,
+    userId: string,
+    p: Principal,
+    reason: string,
+    request: string,
+  ) {
+    await tx.query(TURN_ON_SQL, [userId, this.cfg.agencyId]);
+    return this.audit.appendIn(tx, {
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'user.enable',
+      resourceType: 'user',
+      resourceId: userId,
+      outcome: 'success',
+      detail: {reason, gate: 'HG-14', request},
+    });
   }
 
   /**
@@ -541,23 +721,32 @@ export class AuthService {
     await this.refuseRoleChange(userId, [...before, ...held], actorId, false);
   }
 
-  /** Refuses a decision for an account that is turned off: turn it back on first. Reads through `via`, inside the decision's transaction. */
-  private async mustBeOn(userId: string, via: Queryable = this.db) {
+  /**
+   * Refuses a decision for an account that is not active: turn it back on first. With `allowOff`, a turned-off account passes and the answer is true, because an approval turns it back on.
+   * Reads through `via`, inside the decision's transaction.
+   */
+  private async mustBeOn(
+    userId: string,
+    via: Queryable = this.db,
+    allowOff = false,
+  ): Promise<boolean> {
     const u = await one<{status: string}>(
       via,
       'SELECT status FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
     );
     if (!u) throw new AuthError('not_found', NO_USER, 404);
+    if (allowOff && u.status === 'disabled') return true;
     if (u.status !== 'active')
       throw new AuthError(
         'account_off',
-        'This account is turned off. Turn it back on, then decide again.',
+        'This account is not active. Turn it back on, then decide again.',
         409,
       );
+    return false;
   }
 
-  /** The checks setRoles makes, for the account's roles plus the requested ones, with a deny audit row where setRoles writes one. */
+  /** The checks setRoles makes, for the account's roles plus the requested ones, and the break-glass rule, with a deny audit row where setRoles writes one. */
   private async checkGrant(userId: string, roles: string[], actorId: string) {
     const target = await one<{
       kind: 'human' | 'service';
@@ -568,7 +757,14 @@ export class AuthService {
       [userId, this.cfg.agencyId],
     );
     if (!target) throw new AuthError('not_found', NO_USER, 404);
-    await this.mustBeOn(userId);
+    // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
+    if (await this.isBreakGlass(userId))
+      throw new AuthError(
+        'break_glass_account',
+        'This is the emergency account. Refuse this request; the emergency account changes only on the Emergency access page.',
+        403,
+      );
+    await this.mustBeOn(userId, this.db, true);
     const current = await this.rolesOf(userId);
     const next = [...current, ...roles.filter(x => !current.includes(x))];
     this.refuseHandRoles(next, target.provisioned_by);
@@ -623,12 +819,18 @@ export class AuthService {
         400,
       );
   }
+  /**
+   * Replaces an account's roles. A privileged role an administrator adds waits in role_grant_requests; the rest of the change applies now.
+   * On a turned-off account, sending a set that keeps a privileged role also makes a request, with no role added, whose approval turns the account back on (gate HG-14).
+   */
   async setRoles(
     userId: string,
-    roles: string[],
+    asked: string[],
     actorId: string,
     viaIdp = false,
   ) {
+    // The same role sent twice is one role.
+    const roles = [...new Set(asked)];
     const target = await one<{
       kind: 'human' | 'service';
       provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
@@ -642,15 +844,29 @@ export class AuthService {
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     await this.refuseRoleKind(userId, roles, actorId, target.kind);
     if (!viaIdp) await this.refuseWaitingConflict(userId, roles, actorId);
-    // SEC-101(c): a privileged role added by hand waits for a second administrator; the rest of the change applies now (NIST 800-53 AC-5).
+    // SEC-101(c): a privileged role added by hand waits for the role of gate HG-14; the rest of the change applies now (NIST 800-53 AC-5).
     // The change, closing older requests, any new request and their audit entries commit together, so the account watch never misses a role change (NIST 800-53 AC-2(h)).
     let done: readonly [() => void, boolean, string | undefined, string[]];
     try {
       done = await this.db.transaction(async tx => {
         // The account row is locked, so two role changes at once take turns and both read the roles the other wrote.
-        await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [userId]);
+        const locked = await one<{status: string}>(
+          tx,
+          'SELECT status FROM users WHERE id=$1 FOR UPDATE',
+          [userId],
+        );
         const before = await this.rolesOf(userId, tx);
         const held = viaIdp ? [] : this.newlyPrivileged(roles, before);
+        // A turned-off account keeps its privileged roles off until a second person approves turning it back on.
+        const turnOn =
+          !viaIdp &&
+          locked?.status === 'disabled' &&
+          this.newlyPrivileged(roles, []).length > 0;
+        const asks = held.length
+          ? held
+          : turnOn
+            ? this.newlyPrivileged(roles, [])
+            : [];
         const rest = roles.filter(r => !held.includes(r));
         // With only privileged roles asked for, the account keeps its roles while they wait.
         const applied = rest.length || !held.length ? rest : before;
@@ -658,8 +874,9 @@ export class AuthService {
         const conflict =
           held.length && this.policy.rolesAreCompatible([...applied, ...held]);
         if (conflict) throw new AuthError('role_conflict', conflict, 400);
+        // A request that only turns the account back on changes no role now.
         const changes =
-          !held.length ||
+          (!held.length && !turnOn) ||
           applied.length !== before.length ||
           applied.some(r => !before.includes(r));
         if (changes && (await this.leavesTooFewWatchers(userId, applied, tx)))
@@ -675,12 +892,18 @@ export class AuthService {
             );
         if (changes)
           told.push(await this.writeRoles(tx, userId, applied, actorId));
-        const g = held.length
-          ? await this.requestGrant(tx, userId, held, actorId)
+        const g = asks.length
+          ? await this.requestGrant(
+              tx,
+              userId,
+              asks,
+              actorId,
+              changes ? applied : before,
+            )
           : undefined;
         if (g) told.push(g.notify);
         if (changes) await this.revokeSessions(userId, tx); // role change forces re-authentication
-        return [() => told.forEach(f => f()), changes, g?.id, held] as const;
+        return [() => told.forEach(f => f()), changes, g?.id, asks] as const;
       });
     } catch (e) {
       if (e instanceof AuthError && e.code === 'last_watchers')
@@ -699,7 +922,7 @@ export class AuthService {
     return request ? {roleGrant: {id: request, roles: held}} : {};
   }
 
-  /** Roles an administrator may not set by hand: IEE staff roles, and any role on an account whose roles come from the State's sign-in. */
+  /** Roles an administrator may not set by hand: IEE staff roles, and any role on an account whose roles come from the agency's sign-in. */
   private refuseHandRoles(
     roles: string[],
     provisionedBy: 'admin' | 'sign_in' | 'scim' | 'seed' | undefined,
@@ -708,7 +931,7 @@ export class AuthService {
     if (provisionedBy === 'scim' || provisionedBy === 'sign_in')
       throw new AuthError(
         'role_from_idp',
-        "This person's roles come from their groups in the State's sign-in system. Ask the identity team to change the groups.",
+        "This person's roles come from their groups in the agency's sign-in system. Ask the identity team to change the groups.",
         400,
       );
   }
@@ -762,14 +985,7 @@ export class AuthService {
       outcome: 'deny',
       detail: {reason: 'role_kind', role: wrong, kind},
     });
-    const name = roleName(this.cfg, wrong);
-    throw new AuthError(
-      'role_kind',
-      kind === 'service'
-        ? `${name} is a role for people, and this is a service account. Choose a service role, then save again.`
-        : `${name} is a role for service accounts, and this account is for a person. Choose a role for people, then save again.`,
-      400,
-    );
+    throw this.roleKindError(wrong, kind);
   }
 
   /** Replaces the account's roles and writes the audit entry in the same transaction. Returns the audit notifier. */
@@ -841,8 +1057,8 @@ export class AuthService {
     const bg = this.cfg.breakGlass?.email.toLowerCase();
     if (mode === 'break_glass_only' && bg && email === bg) return null;
     return mode === 'off'
-      ? 'Sign in with your State account. Password sign-in is turned off.'
-      : 'Sign in with your State account. Password sign-in here is only for the break-glass administrator.';
+      ? 'Sign in with your agency account. Password sign-in is turned off.'
+      : 'Sign in with your agency account. Password sign-in here is only for the break-glass administrator.';
   }
 
   /** Counts one failed attempt in a single statement, so parallel guesses cannot read the same count. Returns the lock end when this attempt reached the limit. */
@@ -1183,12 +1399,26 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    return this.changeStatus(
-      userId,
-      by,
-      'user.enable',
-      "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
+    // A waiting request was sent while the account was off, so it closes (SEC-101(c)).
+    return this.changeStatus(userId, by, 'user.enable', TURN_ON_SQL, tx =>
+      this.closeGrants(tx, userId, by.actorId, CLOSED_BY_TURN_ON),
     );
+  }
+
+  /** Closes the account's waiting role requests when its agency's identity provider turns it off or on (server/auth/provisioning.ts), in the caller's transaction. */
+  async closeGrantsOnStatus(
+    tx: Queryable,
+    userId: string,
+    actorId: string,
+    active: boolean,
+  ): Promise<() => void> {
+    const told = await this.closeGrants(
+      tx,
+      userId,
+      actorId,
+      active ? CLOSED_BY_TURN_ON : CLOSED_BY_TURN_OFF,
+    );
+    return () => told.forEach(f => f());
   }
 
   /** Runs one account status change and its audit entry in one transaction (NIST 800-53 AC-2(h)). Returns false when the account was already in that state. */
@@ -1305,7 +1535,7 @@ export class AuthService {
       );
       return null;
     }
-    // A provider removed from the State's configuration can never confirm the person again, so its sessions end.
+    // A provider removed from the agency's configuration can never confirm the person again, so its sessions end.
     if (recheckDue && !this.providerConfigured(s.idp_provider)) {
       await this.endSession(s.id_hash);
       await this.audit.append({
@@ -1558,7 +1788,7 @@ export class AuthService {
         'requires user:reset_sign_in',
         new AuthError(
           'forbidden',
-          'Only a security manager can reset a sign-in.',
+          `Only ${this.deciderWords('HG-13')} can reset a sign-in. Ask one to do it.`,
           403,
         ),
       );
@@ -1572,14 +1802,18 @@ export class AuthService {
               await this.confirmAsk(p.id, 'reset the sign-in again'),
               401,
             )
-          : new AuthError('forbidden', gate.reason, 403),
+          : new AuthError(
+              'forbidden',
+              `Only ${this.deciderWords('HG-13')} who signed in with a second factor can reset a sign-in. Sign in again with your passkey or security key, or ask another person to do it.`,
+              403,
+            ),
       );
     if (userId === p.id)
       return refuse(
         'own account',
         new AuthError(
           'self',
-          'You cannot reset your own sign-in. Ask another security manager to do it.',
+          `You cannot reset your own sign-in. Ask another person who is ${this.deciderWords('HG-13')} to do it.`,
           403,
         ),
       );

@@ -1136,7 +1136,7 @@ CREATE TABLE IF NOT EXISTS break_glass_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until a second administrator, not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5).
+-- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until the role of gate HG-14 (security manager), not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5). A request sent while the account is turned off also turns it back on when approved.
 CREATE TABLE IF NOT EXISTS role_grant_requests (
   id TEXT PRIMARY KEY,
   agency_id TEXT NOT NULL,
@@ -1149,10 +1149,12 @@ CREATE TABLE IF NOT EXISTS role_grant_requests (
   decided_at TIMESTAMPTZ,
   reason TEXT,                                     -- why the decider approved or refused
   CHECK ((status = 'pending') = (decided_at IS NULL)),
-  -- An approval is always a second administrator's. A refusal may also be a later role change or a turn-off closing the request.
+  -- An approval is always a second person's. A refusal may also be a later role change or a turn-off or turn-on closing the request.
   CHECK (status <> 'approved' OR (decided_by IS NOT NULL AND decided_by <> requested_by AND decided_by <> user_id))
 );
 CREATE INDEX IF NOT EXISTS role_grant_requests_pending ON role_grant_requests (agency_id, status);
+-- The account's roles when the request was sent (JSON list, sorted). Approval is refused when the roles now differ (NIST 800-53 AC-2(7)). NULL only on a request saved before this column, which approval treats as changed.
+ALTER TABLE role_grant_requests ADD COLUMN IF NOT EXISTS roles_at_request TEXT;
 
 -- ===== Replaces rule_governing_valid() so a governing source marked readOnline needs no stored digest, though a digest that is given must still be 
 
