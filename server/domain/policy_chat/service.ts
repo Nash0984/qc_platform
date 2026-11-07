@@ -252,7 +252,7 @@ export class PolicyChatService {
         computed = [
           {
             id: `case:${caseId}:allotA`,
-            label: 'Allotment the State authorized for the sample month',
+            label: 'Allotment the agency authorized for the sample month',
             value:
               V.authorizedCents === null || V.authorizedCents === undefined
                 ? 'not recorded yet'

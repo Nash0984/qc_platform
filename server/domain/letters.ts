@@ -102,6 +102,26 @@ export function merge(body: string, v: Record<string, string>): string {
   return body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, f) => v[f] ?? '');
 }
 
+/** A YYYY-MM-DD date written out in the letter's language ("November 17, 2026"; "17 de noviembre de 2026"), as a household reads it. Anything else is returned as given. */
+export function letterDate(ymd: string, language: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  // A real calendar date round-trips to the same YYYY-MM-DD; anything else (another format, 2026-02-30) is returned as given.
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== ymd)
+    return ymd;
+  let locale = language;
+  try {
+    Intl.DateTimeFormat.supportedLocalesOf([language]);
+  } catch {
+    locale = 'en';
+  }
+  return d.toLocaleDateString(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export class LetterService {
   readonly policy: Policy;
   constructor(
@@ -498,20 +518,20 @@ export class LetterService {
     const s = this.settings();
     const due = await this.dueFor(tpl.kind, sentOn);
     const [y, m] = String(c.sample_month).split('-').map(Number);
-    const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
+    const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(
+      tpl.language,
+      {month: 'long', year: 'numeric', timeZone: 'UTC'},
+    );
+    const day = (ymd: string) => letterDate(ymd, tpl.language);
     const text = merge(`${tpl.summary}\n\n${tpl.body}`, {
       review_no: c.review_no,
       case_number: c.case_number,
       household_head: c.data.face.head,
       sample_month: month,
-      sent_on: sentOn,
-      response_due: due,
-      effective_date: effectiveDate ?? '',
-      appeal_deadline: tpl.kind === 'adverse_action' ? due : '',
+      sent_on: day(sentOn),
+      response_due: day(due),
+      effective_date: effectiveDate ? day(effectiveDate) : '',
+      appeal_deadline: tpl.kind === 'adverse_action' ? day(due) : '',
       contact_number: s.contactNumber,
       return_address: s.letters.returnAddress,
     });
@@ -544,12 +564,17 @@ export class LetterService {
       "SELECT * FROM letter_templates WHERE agency_id=$1 AND kind=$2 AND language=$3 AND status='approved'",
       [this.cfg.agencyId, kind, language],
     );
-    if (!t)
+    if (!t) {
+      const name = await this.lang
+        .row(language)
+        .then(r => r.label)
+        .catch(() => language);
       throw new DomainError(
         'NO_APPROVED_TEMPLATE',
-        `No approved ${kind.replace('_', ' ')} template in language "${language}". Letters are not sent without one.`,
+        `There is no approved ${kind.replace(/_/g, ' ')} letter in ${name} yet. Write it on the Letters page, Templates tab, and have a supervisor approve it.`,
         409,
       );
+    }
     return t;
   }
 
