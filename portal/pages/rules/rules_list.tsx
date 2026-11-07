@@ -255,7 +255,7 @@ export function RulesList({
             <TableHeader>
               <TableRow>
                 <TableHead>Rule</TableHead>
-                <TableHead>Applies to</TableHead>
+                <TableHead>Jurisdiction</TableHead>
                 <TableHead>Effective</TableHead>
                 <TableHead>Evidence</TableHead>
                 <TableHead>Status</TableHead>
