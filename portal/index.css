@@ -502,6 +502,5 @@
 [data-sonner-toast],
 [data-sonner-toast] * {
   font-family:
-    'Public Sans Web', 'Helvetica Neue', 'Helvetica', 'Roboto', 'Arial',
-    sans-serif;
+    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
 }
