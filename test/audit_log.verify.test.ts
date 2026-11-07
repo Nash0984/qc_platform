@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves S-6: the case service writes an audit entry for each list, read, change and refused read of case data, with who, when and what, and the chain check names a row that is altered afterwards.
+ * @file Proves S-6: the case service writes an audit entry for each list, read, change and refused read of case data, with who, when and what (a change also holds each field's value before and after), and the chain check names a row that is altered afterwards.
  * @module audit_log.verify.test
  * @see S-6
  * @remarks
- * Data handled: synthetic test data only (demo users and fabricated households); audit rows hold user ids, roles, action and case id.
+ * Data handled: synthetic test data only (demo users and fabricated households); audit rows hold user ids, roles, action, case id and the changed case field values.
  * Access: enforced by the services under test; the tests run as the assigned reviewer and a reviewer without the case.
  */
 import {test} from 'node:test';
@@ -71,7 +71,17 @@ test('S-6.1: reading, listing and changing a case each write one entry naming wh
   const changes = await w.rows('case.update', 'success', mine.id);
   assert.equal(changes.length, 1);
   assert.equal(changes[0].actor_id, rev.id);
-  assert.deepEqual(JSON.parse(changes[0].detail), {fields: ['narrE']});
+  // The entry carries the value before and after, so the change can be rebuilt from the audit chain alone.
+  assert.deepEqual(JSON.parse(changes[0].detail), {
+    fields: ['narrE'],
+    changes: [
+      {
+        field: 'narrE',
+        from: got.data.narrE ?? null,
+        to: 'Employer confirmed 38 hours a week',
+      },
+    ],
+  });
   assert.equal((await w.audit.verify()).ok, true);
 });
 

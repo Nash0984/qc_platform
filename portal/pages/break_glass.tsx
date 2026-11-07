@@ -162,9 +162,9 @@ export default function BreakGlass() {
       </Banner>
       {s && !s.configured && (
         <Banner tone="info">
-          Emergency access is not set up for this State yet. Your technical team
-          sets the emergency account email and time limit first. See State
-          configuration.
+          Emergency access is not set up for this agency yet. Your technical
+          team sets the emergency account email and time limit first. See
+          Jurisdiction configuration.
         </Banner>
       )}
       {!has('breakglass:request') && !has('breakglass:approve') && (

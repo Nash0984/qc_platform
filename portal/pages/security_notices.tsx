@@ -99,7 +99,7 @@ export default function SecurityNotices() {
       />
       <p className="usa-hint mb-3">
         Each notice goes to the security manager in the app, and by email once
-        the State sets up email.
+        the agency sets up email.
       </p>
       {!has('access:review') && (
         <Banner tone="info">

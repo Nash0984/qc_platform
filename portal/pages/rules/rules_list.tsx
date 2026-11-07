@@ -199,7 +199,7 @@ export function RulesList({
           onChange={v => setF({...f, layer: v})}
           opts={[
             ['federal', 'Federal'],
-            ['state', 'State'],
+            ['state', 'Jurisdiction'],
             ['office', 'Office'],
           ]}
         />

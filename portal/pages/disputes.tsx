@@ -163,7 +163,7 @@ function Detail({
       </div>
       <p className="text-sm">
         Findings letter received <b>{fmtD(d.letterReceived)}</b>. Day 1 is the
-        next day. Disposition (the State's final decision) was{' '}
+        next day. Disposition (the agency's final decision) was{' '}
         <b>{d.daysLateDisposition}</b> day
         {d.daysLateDisposition === 1 ? '' : 's'} late
         {d.daysLateDisposition
@@ -279,7 +279,7 @@ function Detail({
               </div>
               <AreaField
                 className="mt-3"
-                label="Why the State disagrees"
+                label="Why the agency disagrees"
                 value={f.reason}
                 onChange={set('reason')}
               />
@@ -428,7 +428,7 @@ export default function Disputes() {
   });
   const chk = useCheck([
     ['case', !!f.caseId, 'Choose the review the letter is about'],
-    ['letter', !!f.letterReceived, 'Enter the date the State got the letter'],
+    ['letter', !!f.letterReceived, 'Enter the date the agency got the letter'],
     [
       'finding',
       f.finding.trim().length >= 3,
@@ -442,15 +442,15 @@ export default function Disputes() {
     <>
       <PageHead
         title="Disputes and arbitration"
-        sub="Disagreements between the State and the Regional Office about a QC finding, and the request for an arbitrator to decide."
+        sub="Disagreements between the agency and the Regional Office about a QC finding, and the request for an arbitrator to decide."
       />
       <SummaryBox title="Deadline to ask for arbitration">
-        You have 20 calendar days to ask, counting from the day after the State
+        You have 20 calendar days to ask, counting from the day after the agency
         gets the findings letter. Talking to the Regional Office does not pause
         the count.
       </SummaryBox>
       <Panel
-        title="Add a findings letter the State disagrees with"
+        title="Add a findings letter the agency disagrees with"
         className="mb-4"
       >
         <Form
@@ -498,7 +498,7 @@ export default function Disputes() {
             id={chk.id('letter')}
             error={chk.err('letter')}
             className="max-w-48"
-            label="Date the State got the letter"
+            label="Date the agency got the letter"
             type="date"
             value={f.letterReceived}
             onChange={e => setF({...f, letterReceived: e.target.value})}
@@ -506,8 +506,8 @@ export default function Disputes() {
           <TextField
             optional
             className="max-w-48"
-            label="Date the State disposed of the review"
-            hint="Disposed means the State gave its final decision on the review. Fill this in only if the review has no date cleared."
+            label="Date the agency disposed of the review"
+            hint="Disposed means the agency gave its final decision on the review. Fill this in only if the review has no date cleared."
             type="date"
             value={f.disposedOn}
             onChange={e => setF({...f, disposedOn: e.target.value})}
@@ -582,7 +582,7 @@ export default function Disputes() {
           <DialogHeader>
             <DialogTitle>Dispute</DialogTitle>
             <DialogDescription>
-              Records the State's side. The Regional Office and the arbitrator
+              Records the agency's side. The Regional Office and the arbitrator
               are outside parties.
             </DialogDescription>
           </DialogHeader>

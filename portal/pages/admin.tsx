@@ -828,7 +828,7 @@ export function How() {
     <>
       <PageHead
         title="How it works"
-        sub="Who decides what, and the public rule behind each duty. Your State can rename roles, change duties and change who decides what without a software update. USDA's Food and Nutrition Administration (FNA, formerly FNS) is the Federal agency."
+        sub="Who decides what, and the public rule behind each duty. Your agency can rename roles, change duties and change who decides what without a software update. USDA's Food and Nutrition Administration (FNA, formerly FNS) is the Federal agency."
       />
       <Panel title="Decisions a person must make" className="mb-4">
         <Table aria-label="Decisions a person must make">

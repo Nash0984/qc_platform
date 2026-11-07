@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file System health records: status against targets (agreed, or provisional until agreed), setting targets, recording checks (scans, backups, restore tests, drills), the incident register with the clock for telling the State, release history, and a scan for real-looking identifiers.
+ * @file System health records: status against targets (agreed, or provisional until agreed), setting targets, recording checks (scans, backups, restore tests, drills), the incident register with the clock for telling the agency, release history, and a scan for real-looking identifiers.
  * @module pages/ops
  * @remarks
  * Data handled: No personal data in normal use; the check for real personal data shows counts of cases and accounts that may hold real data.
@@ -76,7 +76,7 @@ const TARGET: Record<string, string> = {
   scan_fix_days_moderate: 'Days to fix a moderate scan finding',
   scan_fix_days_low: 'Days to fix a low scan finding',
   pen_test_interval_days: 'Days between security tests',
-  incident_notify_hours: 'Hours to tell the State about an incident',
+  incident_notify_hours: 'Hours to tell the agency about an incident',
   incident_drill_interval_days: 'Days between practice incidents',
 };
 const EVID: Record<string, string> = {
@@ -124,7 +124,7 @@ export default function Ops() {
     <>
       <PageHead
         title="System health"
-        sub="Checks and records measured against your targets. Until your State agrees on a target, a starting value is used and marked Provisional."
+        sub="Checks and records measured against your targets. Until your agency agrees on a target, a starting value is used and marked Provisional."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 flex h-auto flex-wrap justify-start">
@@ -266,7 +266,7 @@ function Status({onRecord}: {onRecord?: () => void}) {
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>
-                <TableHead>State</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Result</TableHead>
               </TableRow>
             </TableHeader>
@@ -287,7 +287,7 @@ function Status({onRecord}: {onRecord?: () => void}) {
                             ? `Not running. Last ran ${fmtD((v as NonNullable<AccountWatch>).lastRun!)}`
                             : 'Has never run'
                         : k === 'incidents'
-                          ? `${(v as {overdue: number}).overdue} overdue: the State has not been told in time`
+                          ? `${(v as {overdue: number}).overdue} overdue: the agency has not been told in time`
                           : show(v)}
                       {s === 'missing' && onRecord && (
                         <div>
@@ -365,7 +365,7 @@ function Targets({manage}: {manage: boolean}) {
     <>
       <Panel
         title="Agreed targets"
-        hint="A provisional value stands in until your State agrees one. Each agreed target must point to the agreement it came from. Saving a new value keeps the old one on record."
+        hint="A provisional value stands in until your agency agrees on one. Each agreed target must point to the agreement it came from. Saving a new value keeps the old one on record."
         className="mb-4"
       >
         <Table aria-label="Agreed operations targets">
@@ -649,7 +649,7 @@ function Evidence() {
         {f.kind === 'incident_drill' && (
           <TextField
             className="max-w-40"
-            label="Minutes it took to tell the State"
+            label="Minutes it took to tell the agency"
             id={chk.id('notify')}
             error={chk.err('notify')}
             type="number"
@@ -925,7 +925,7 @@ function Incidents({manage}: {manage: boolean}) {
       await api('POST', `/api/ops/incidents/${id}/updates`, {
         kind,
         at: new Date().toISOString(),
-        note: kind === 'closed' ? 'Incident closed.' : 'The State was told.',
+        note: kind === 'closed' ? 'Incident closed.' : 'The agency was told.',
       });
       toast.success('Recorded');
       void inc.reload();
@@ -945,7 +945,7 @@ function Incidents({manage}: {manage: boolean}) {
     <>
       <Panel
         title="Incidents"
-        hint="The time to tell the State starts when the incident is found. Do not put client names or numbers in a summary."
+        hint="The time to tell the agency starts when the incident is found. Do not put client names or numbers in a summary."
         className="mb-4"
       >
         {!(inc.data ?? []).length ? (
@@ -958,7 +958,7 @@ function Incidents({manage}: {manage: boolean}) {
                 <Chip>{SEV[i.severity]}</Chip>{' '}
                 {i.closed && <Chip tone="ok">Closed</Chip>}{' '}
                 <span className="text-muted-foreground">
-                  Found {fmtD(i.detectedAt)}. Tell the State by{' '}
+                  Found {fmtD(i.detectedAt)}. Tell the agency by{' '}
                   {fmtD(i.noticeDueAt)}.
                 </span>
                 <div>{i.summary}</div>
@@ -970,7 +970,7 @@ function Incidents({manage}: {manage: boolean}) {
                         size="sm"
                         onClick={() => update(i.id, 'state_notified')}
                       >
-                        The State was told now
+                        The agency was told now
                         <span className="sr-only"> for this incident</span>
                       </Button>
                     )}
