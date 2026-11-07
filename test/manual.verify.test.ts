@@ -17,6 +17,7 @@ import {AlertService} from '../server/domain/alerts.js';
 import {
   citedPages,
   passagesOf,
+  profileProblems,
   splitDocument,
   type SplitProfile,
 } from '../server/manual/pages.js';
@@ -288,4 +289,28 @@ test('X-19.1: loading a book stores every page and every passage with one insert
       })),
     ),
   );
+});
+
+test('a heading pattern runs in linear time: a pattern that backtracks still splits a long line at once, and look-arounds are refused', () => {
+  const nested: SplitProfile = {
+    mode: 'heading',
+    pattern: '^(?<section>(\\d+)+)x$',
+  };
+  assert.deepEqual(profileProblems(nested), []);
+  const started = performance.now();
+  const pages = splitDocument('doc', `${'1'.repeat(5000)}y\n12x\nbody`, nested);
+  assert.ok(performance.now() - started < 1000, 'no backtracking');
+  assert.deepEqual(
+    pages.map(p => [p.section, p.title, p.text]),
+    [['12', '12', 'body']],
+  );
+  assert.deepEqual(
+    profileProblems({mode: 'heading', pattern: '^(?<!x)(?<section>\\d+)'}),
+    [
+      'Fix the heading pattern. Use a plain regular expression with no look-ahead, look-behind or back-reference',
+    ],
+  );
+  assert.deepEqual(profileProblems({mode: 'heading', pattern: '^(\\d+)'}), [
+    'The pattern needs a (?<section>...) part',
+  ]);
 });
