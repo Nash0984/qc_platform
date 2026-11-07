@@ -11,5 +11,14 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "mlflow@synced": false,
+    "guide@synced": false,
+    "reply-reminder@synced": false,
+    "typescript-patterns-enforcer@synced": false,
+    "handoff@synced": false,
+    "session-handoff@synced": false,
+    "seat-handoff@synced": false
   }
 }
