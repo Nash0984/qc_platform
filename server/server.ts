@@ -93,6 +93,7 @@ const {app} = await buildApp({
   key,
   baseUrl,
   webRoot: webRootFromEnv(),
+  logger: true,
   trustedProxies: (process.env.TRUSTED_PROXIES ?? '')
     .split(',')
     .map(x => x.trim())

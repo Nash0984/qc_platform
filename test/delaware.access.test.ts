@@ -407,7 +407,7 @@ test('turning an account off needs a reason, and the message says what to enter;
   });
 });
 
-test('a break-glass stop changes the account, its request, its sessions and the log together, or none of them (PR #89 second review, item 1; third review, item 4)', async t => {
+test('a break-glass stop changes the account, its request, its sessions and the log together, or none of them (PR #89 second review, item 1; third review, item 4)', async () => {
   const e = await apiEnv(withBG);
   const admin = await e.signin('admin@demo.example');
   const {statusOf, id} = await provisionBreakGlass(e, admin);
@@ -427,27 +427,29 @@ test('a break-glass stop changes the account, its request, its sessions and the 
   const before = await openSessions();
   assert.ok(before > 0, 'the account has a session to keep');
   // Make the audit write fail inside the stop, after the account, request and session rows have changed.
-  // The file's database is reused by the next test, so the trigger is dropped afterwards.
-  t.after(() =>
-    e.db.exec(
-      'DROP TRIGGER IF EXISTS test_refuse_close ON audit_log; DROP FUNCTION IF EXISTS test_refuse_close();',
-    ),
-  );
+  // The embedded file database is reused by the next test, so the trigger is dropped in finally, while the
+  // database is still open: the shared afterEach (test/support.ts) closes a Postgres copy before t.after runs.
   await e.db.exec(`
     CREATE FUNCTION test_refuse_close() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN IF NEW.action = 'breakglass.close' THEN RAISE EXCEPTION 'test: audit write failed'; END IF; RETURN NEW; END $$;
     CREATE TRIGGER test_refuse_close BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION test_refuse_close();`);
-  const off = await e.call(admin, 'POST', `/api/admin/users/${id}/disable`, {
-    reason: 'outage over',
-  });
-  assert.equal(off.status, 500);
-  assert.equal(await statusOf(), 'active', 'the account is unchanged');
-  assert.equal(await openSessions(), before, 'its sessions are unchanged');
-  const req = await e.db.query<{status: string}>(
-    'SELECT status FROM break_glass_requests WHERE id=$1',
-    [rqId],
-  );
-  assert.equal(req.rows[0].status, 'enabled', 'the request is unchanged');
+  try {
+    const off = await e.call(admin, 'POST', `/api/admin/users/${id}/disable`, {
+      reason: 'outage over',
+    });
+    assert.equal(off.status, 500);
+    assert.equal(await statusOf(), 'active', 'the account is unchanged');
+    assert.equal(await openSessions(), before, 'its sessions are unchanged');
+    const req = await e.db.query<{status: string}>(
+      'SELECT status FROM break_glass_requests WHERE id=$1',
+      [rqId],
+    );
+    assert.equal(req.rows[0].status, 'enabled', 'the request is unchanged');
+  } finally {
+    await e.db.exec(
+      'DROP TRIGGER IF EXISTS test_refuse_close ON audit_log; DROP FUNCTION IF EXISTS test_refuse_close();',
+    );
+  }
 });
 
 /** The requester and the two approvers, as the break-glass service sees them, and a reader for a request's status and approvers. */

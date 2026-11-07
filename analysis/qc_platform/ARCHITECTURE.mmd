@@ -1,61 +1,68 @@
-%% qc_platform domain dependencies at 680fcc9 (2026-11-01). Solid: import edges with counts (TypeScript compiler API). Dotted: shared tables (server/db/schema.sql). Imports of config.ts, db/client.ts and domain/errors.ts by every domain are left out.
+%% qc_platform domain dependencies at 515d9ac (2026-11-06). Edges from topology.json import and dispatch edges, with the 34 false d.svc edges into server/domain/cases removed. Dotted: shared tables. Imports of config.ts, db/client.ts and domain/errors.ts by every domain are left out.
 graph TD
-  subgraph Core["Server core"]
-    ROOT["app.ts / server.ts / background.ts"]
-    PLAT[Platform]
-    ACC[Identity, access, audit]
+  subgraph Staff
+    PORTAL[Staff web app]
   end
-  subgraph Policy["Policy"]
-    RULES[Rules engine and Z3]
-    KNOW[Manual, policy chat, training]
+  subgraph Platform
+    SHELL[Shell, settings, scripts]
+    IAM[Identity, access, audit]
+    DB[(Data store, 143 tables)]
   end
-  subgraph Life["Case lifecycle"]
-    SAMP[Sampling]
-    CASE[QC casework]
-    EVID[Evidence]
-    COMMS[Notices, hearings, contact]
+  subgraph Knowledge
+    RULES[Rules engine and policy knowledge]
   end
-  subgraph Data["Data and models"]
-    IEE[Eligibility system integration]
-    SL["Extra check list (gated)"]
-    QA[QA]
+  subgraph QC_work[QC work]
+    CASE[QC case review]
+    SAMPLE[Sampling and federal reporting]
+    QA[State QA and pre-approval]
+    EVID[Evidence and verification]
   end
-  subgraph UI["Portal"]
-    SHELL[Portal shell]
+  subgraph Inputs
+    IEE[Eligibility-system extract]
   end
-  ROOT --> PLAT
-  PLAT -->|22| ACC
-  PLAT -->|7| RULES
-  CASE -->|20| ACC
-  COMMS -->|20| ACC
-  KNOW -->|19| ACC
-  EVID -->|15| ACC
-  SL -->|15| ACC
-  QA -->|15| ACC
-  IEE -->|9| ACC
-  SAMP -->|7| ACC
-  RULES -->|6| ACC
-  CASE -->|20| RULES
-  KNOW -->|12| RULES
-  SL -->|7| RULES
-  IEE -->|6| RULES
-  SAMP -->|3| RULES
-  EVID -->|2| RULES
-  SL -->|6| IEE
-  QA -->|2| IEE
-  EVID -->|1| IEE
-  QA -->|6| CASE
-  KNOW -->|3| CASE
-  SAMP -->|3| CASE
-  CASE -->|2| EVID
-  CASE -->|2| SAMP
-  CASE -->|2| SL
-  KNOW -->|2| COMMS
-  SHELL -->|13| CASE
-  SHELL -->|9| ACC
-  SL -.->|hitl_tasks| CASE
-  COMMS -.->|contacts, corrective_actions| CASE
-  CASE -.->|sample_list| SAMP
-  COMMS -.->|reads qa_reviews, qa_errors| QA
-  CASE -.->|reads training_*| KNOW
-  EVID -.->|reads iee_cases| IEE
+  subgraph Outreach
+    COMM[Notices, hearings, alerts]
+  end
+  subgraph Optional
+    XCL[Extra check list]
+  end
+  PORTAL -->|HTTP /api via gate.ts| SHELL
+  SHELL --> IAM
+  SHELL --> RULES
+  SHELL --> CASE
+  SHELL --> COMM
+  SHELL --> QA
+  SHELL --> EVID
+  SHELL --> XCL
+  SHELL --> IEE
+  SHELL --> SAMPLE
+  CASE -->|solve, qc_rules| RULES
+  CASE --> IAM
+  CASE --> DB
+  RULES --> IAM
+  RULES --> DB
+  RULES -->|policy chat, calc| CASE
+  IAM --> DB
+  IAM -->|account_watch, stages| CASE
+  IAM --> RULES
+  SAMPLE --> IAM
+  SAMPLE --> RULES
+  SAMPLE -->|cases, clearances| CASE
+  SAMPLE --> DB
+  QA -->|calls and reads iee_* tables| IEE
+  QA --> IAM
+  QA --> CASE
+  QA -->|second_look features| XCL
+  QA --> DB
+  EVID --> DB
+  IEE --> IAM
+  IEE -->|recompute| RULES
+  IEE --> DB
+  XCL --> DB
+  XCL --> IAM
+  XCL -->|calc and reads cases| CASE
+  XCL --> IEE
+  COMM --> DB
+  COMM --> IAM
+  COMM -.->|writes corrective_actions, contacts| CASE
+  SAMPLE -.->|sample_wall digests| QA
