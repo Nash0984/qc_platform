@@ -58,7 +58,6 @@ const decode = (s: string) =>
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&nbsp;/g, ' ');
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const page = (
   docId: string,
   section: string,
@@ -79,12 +78,17 @@ const page = (
   };
 };
 
+/** An XML element or attribute name of up to 41 letters, digits, _, : or -, starting with a letter. */
+const xmlName = (v: unknown): boolean =>
+  typeof v === 'string' && /^[A-Za-z][\w:-]{0,40}$/.test(v);
+
 /** Problems with a profile, in plain words. Empty means it can be used. */
 export function profileProblems(p: unknown): string[] {
   const o = p as {
     mode?: unknown;
     pattern?: unknown;
     element?: unknown;
+    titleElement?: unknown;
     sectionAttr?: unknown;
     maxChars?: unknown;
   } | null;
@@ -105,12 +109,13 @@ export function profileProblems(p: unknown): string[] {
       : ['The pattern needs a (?<section>...) part'];
   }
   if (o.mode === 'xml')
-    return typeof o.element === 'string' &&
-      /^[A-Za-z][\w:-]{0,40}$/.test(o.element) &&
-      typeof o.sectionAttr === 'string' &&
-      /^[A-Za-z][\w:-]{0,40}$/.test(o.sectionAttr)
+    return xmlName(o.element) &&
+      xmlName(o.sectionAttr) &&
+      (o.titleElement === undefined || xmlName(o.titleElement))
       ? []
-      : ['Name the page element and the section attribute'];
+      : [
+          'Name the page element and the section attribute, and the title element if you use one',
+        ];
   if (o.mode === 'size')
     return typeof o.maxChars === 'number' &&
       Number.isInteger(o.maxChars) &&
@@ -157,20 +162,27 @@ export function splitDocument(
     return out;
   }
   if (profile.mode === 'xml') {
-    const el = profile.element,
+    const el = RE2JS.quote(profile.element),
       out: ManualPage[] = [];
-    const re = new RegExp(`<${el}\\b([^>]*)>([\\s\\S]*?)</${el}>`, 'g');
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(raw))) {
-      const sec = new RegExp(`\\b${esc(profile.sectionAttr)}="([^"]*)"`).exec(
-        m[1],
-      )?.[1];
+    const attr = RE2JS.compile(
+      `\\b${RE2JS.quote(profile.sectionAttr)}="([^"]*)"`,
+    );
+    const titleEl = profile.titleElement && RE2JS.quote(profile.titleElement);
+    const titleRe =
+      titleEl && RE2JS.compile(`<${titleEl}\\b[^>]*>([\\s\\S]*?)</${titleEl}>`);
+    const firstGroup = (re: RE2JS, text: string) => {
+      const found = re.matcher(text);
+      return found.find() ? (found.group(1) ?? undefined) : undefined;
+    };
+    const m = RE2JS.compile(`<${el}\\b([^>]*)>([\\s\\S]*?)</${el}>`).matcher(
+      raw,
+    );
+    while (m.find()) {
+      const attrs = m.group(1) ?? '',
+        body = m.group(2) ?? '';
+      const sec = firstGroup(attr, attrs);
       if (!sec) continue;
-      const th = profile.titleElement
-        ? new RegExp(
-            `<${esc(profile.titleElement)}\\b[^>]*>([\\s\\S]*?)</${esc(profile.titleElement)}>`,
-          ).exec(m[2])?.[1]
-        : undefined;
+      const th = titleRe ? firstGroup(titleRe, body) : undefined;
       const t = decode((th ?? sec).replace(/<[^>]+>/g, ' '))
         .replace(/\s+/g, ' ')
         .replace(/^§\s*[\d.]+\s*/, '');
@@ -180,7 +192,7 @@ export function splitDocument(
           decode(sec),
           t,
           decode(
-            m[2]
+            body
               .replace(/<\/(?:P|p|HEAD|head|li)>/g, '\n')
               .replace(/<[^>]+>/g, ' '),
           ),
@@ -273,9 +285,29 @@ export function citedPages(
   citation: string,
   pages: ManualPage[],
 ): ManualPage[] {
-  return pages.filter(p =>
-    new RegExp(`(?<!\\d\\.?)${esc(p.section)}(?![\\d]|\\.\\d)`).test(citation),
-  );
+  return pages.filter(p => namesSection(citation, p.section));
+}
+
+const isDigit = (c: string | undefined) =>
+  c !== undefined && c >= '0' && c <= '9';
+
+/** True when `section` appears in `citation` with no digit, or digit and dot, just before it and no digit, or dot and digit, just after it. A plain text search, so a section number is never read as an expression. */
+function namesSection(citation: string, section: string): boolean {
+  for (
+    let at = citation.indexOf(section);
+    at !== -1;
+    at = citation.indexOf(section, at + 1)
+  ) {
+    const end = at + section.length;
+    const before =
+      isDigit(citation[at - 1]) ||
+      (citation[at - 1] === '.' && isDigit(citation[at - 2]));
+    const after =
+      isDigit(citation[end]) ||
+      (citation[end] === '.' && isDigit(citation[end + 1]));
+    if (!before && !after) return true;
+  }
+  return false;
 }
 
 /** Rule ids linked to each page id, from the rule's own citation and those of its governing sources. A rule that names no page is returned in `unlinked`. */
