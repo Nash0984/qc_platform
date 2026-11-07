@@ -115,96 +115,31 @@ export class AuthService {
   }) {
     const kind = a.kind ?? 'human';
     const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
-    if (a.supervisorId) {
-      if (!a.roles.some(r => rolesFor(this.cfg, 'reviewer').includes(r)))
-        throw new AuthError(
-          'bad_supervisor',
-          'Only a QC reviewer reports to a supervisor',
-          400,
-        );
-      const sup = await one(
-        this.db,
-        `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'supervisor')}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
-        [a.supervisorId, this.cfg.agencyId],
-      );
-      if (!sup)
-        throw new AuthError(
-          'bad_supervisor',
-          'Supervisor must be an active QC supervisor in this agency',
-          400,
-        );
-    }
+    if (a.supervisorId) await this.checkSupervisor(a.roles, a.supervisorId);
     const email = a.email.trim().toLowerCase();
-    const conflict = this.policy.rolesAreCompatible(a.roles);
-    if (conflict) throw new AuthError('role_conflict', conflict, 400);
-    if (!a.viaIdp) this.refuseIeeRoles(a.roles);
-    for (const r of a.roles)
-      if (this.cfg.roles[r].kind !== kind)
-        throw new AuthError(
-          'role_kind',
-          `role ${r} is not a ${kind} role`,
-          400,
-        );
-    let hash: string | null = null;
-    if (fromIdp && a.password)
-      throw new AuthError(
-        'password_not_allowed',
-        "Accounts from the State's identity provider have no password here",
-        400,
-      );
-    if (kind === 'human' && !fromIdp) {
-      if (!a.password)
-        throw new AuthError('password_required', 'A password is required', 400);
-      const issues = checkPasswordPolicy(
-        a.password,
-        email,
-        this.cfg.auth.password.minLength,
-        this.cfg.auth.password.denyCommon,
-      );
-      if (issues.length)
-        throw new AuthError('weak_password', issues.join('; '), 400);
-      hash = await hashPassword(
-        a.password,
-        this.cfg.auth.password.pbkdf2Iterations,
-      );
-    }
+    this.checkNewRoles(a.roles, kind, !!a.viaIdp);
+    const hash = await this.newPasswordHash(a.password, email, kind, fromIdp);
     const id = randomUUID();
     // SEC-101(c): an administrator's hand-made account gets no privileged role until a second administrator approves it (NIST 800-53 AC-5).
-    const byHand =
-      !!a.actorId &&
-      (a.provisionedBy ?? 'admin') === 'admin' &&
-      !a.viaIdp &&
-      !a.twoPersonControl;
-    const held = byHand ? this.newlyPrivileged(a.roles, []) : [];
+    const held = this.heldAtCreate(a);
     const applied = a.roles.filter(r => !held.includes(r));
+    const actorId = a.actorId ?? null;
+    const via = a.provisionedBy ?? 'admin';
+    const row = this.accountRow(id, email, kind, hash, a);
     // The account, its roles, the request for any held role and their audit rows commit together.
     const [notify, request] = await this.db.transaction(async tx => {
       await tx.query(
         'INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
-        [
-          id,
-          this.cfg.agencyId,
-          email,
-          a.name,
-          kind,
-          hash,
-          !!a.mustChange,
-          a.office ?? null,
-          a.supervisorId ?? null,
-          a.staffRef ?? null,
-          a.provisionedBy ?? 'admin',
-          a.givenName ?? null,
-          a.familyName ?? null,
-        ],
+        row,
       );
       for (const r of applied)
         await tx.query(
           'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
-          [id, r, a.actorId ?? null],
+          [id, r, actorId],
         );
       const told = [
         await this.audit.appendIn(tx, {
-          actorId: a.actorId ?? null,
+          actorId,
           action: 'user.create',
           resourceType: 'user',
           resourceId: id,
@@ -212,7 +147,7 @@ export class AuthService {
           detail: {
             roles: applied,
             kind,
-            via: a.provisionedBy ?? 'admin',
+            via,
             ...(held.length ? {waiting: held} : {}),
           },
         }),
@@ -225,6 +160,107 @@ export class AuthService {
     });
     notify();
     return request ? {id, roleGrant: {id: request, roles: held}} : {id};
+  }
+
+  /** The privileged roles a new account waits for: only on an account an administrator makes by hand, outside the provider and any other two-person control. */
+  private heldAtCreate(a: Parameters<AuthService['createAccount']>[0]) {
+    const byHand =
+      !!a.actorId &&
+      (a.provisionedBy ?? 'admin') === 'admin' &&
+      !a.viaIdp &&
+      !a.twoPersonControl;
+    return byHand ? this.newlyPrivileged(a.roles, []) : [];
+  }
+
+  /** The users row for a new account, in the column order of createAccount's INSERT. */
+  private accountRow(
+    id: string,
+    email: string,
+    kind: 'human' | 'service',
+    hash: string | null,
+    a: Parameters<AuthService['createAccount']>[0],
+  ) {
+    return [
+      id,
+      this.cfg.agencyId,
+      email,
+      a.name,
+      kind,
+      hash,
+      !!a.mustChange,
+      a.office ?? null,
+      a.supervisorId ?? null,
+      a.staffRef ?? null,
+      a.provisionedBy ?? 'admin',
+      a.givenName ?? null,
+      a.familyName ?? null,
+    ];
+  }
+
+  /** A supervisor may be named only for a QC reviewer, and must be an active QC supervisor in this agency. */
+  private async checkSupervisor(roles: string[], supervisorId: string) {
+    if (!roles.some(r => rolesFor(this.cfg, 'reviewer').includes(r)))
+      throw new AuthError(
+        'bad_supervisor',
+        'Only a QC reviewer reports to a supervisor',
+        400,
+      );
+    const sup = await one(
+      this.db,
+      `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'supervisor')}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
+      [supervisorId, this.cfg.agencyId],
+    );
+    if (!sup)
+      throw new AuthError(
+        'bad_supervisor',
+        'Supervisor must be an active QC supervisor in this agency',
+        400,
+      );
+  }
+
+  /** A new account's roles must not conflict, must not be eligibility-system staff roles unless they come from the provider, and must match the account kind. */
+  private checkNewRoles(
+    roles: string[],
+    kind: 'human' | 'service',
+    viaIdp: boolean,
+  ) {
+    const conflict = this.policy.rolesAreCompatible(roles);
+    if (conflict) throw new AuthError('role_conflict', conflict, 400);
+    if (!viaIdp) this.refuseIeeRoles(roles);
+    for (const r of roles)
+      if (this.cfg.roles[r].kind !== kind)
+        throw new AuthError(
+          'role_kind',
+          `role ${r} is not a ${kind} role`,
+          400,
+        );
+  }
+
+  /** The stored password hash for a new account: none for service accounts and accounts from the agency's identity provider, otherwise a password that meets the policy. */
+  private async newPasswordHash(
+    password: string | undefined,
+    email: string,
+    kind: 'human' | 'service',
+    fromIdp: boolean,
+  ): Promise<string | null> {
+    if (fromIdp && password)
+      throw new AuthError(
+        'password_not_allowed',
+        "Accounts from the State's identity provider have no password here",
+        400,
+      );
+    if (kind !== 'human' || fromIdp) return null;
+    if (!password)
+      throw new AuthError('password_required', 'A password is required', 400);
+    const issues = checkPasswordPolicy(
+      password,
+      email,
+      this.cfg.auth.password.minLength,
+      this.cfg.auth.password.denyCommon,
+    );
+    if (issues.length)
+      throw new AuthError('weak_password', issues.join('; '), 400);
+    return hashPassword(password, this.cfg.auth.password.pbkdf2Iterations);
   }
 
   // ---------- privileged role requests (SEC-101(c), NIST 800-53 AC-2 and AC-5) ----------
