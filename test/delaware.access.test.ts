@@ -1691,7 +1691,7 @@ test('a hand role change that removes the role of gate HG-14 from its last activ
   assert.ok(told.length > 0);
   assert.match(
     told[0].message,
-    /admin:create -- --email .* --security-manager/,
+    /admin:create with .*--email.*--name.*--security-manager/,
   );
   // Recovery: with no active holder left, admin:create makes a new one.
   const made = await createFirstAccount(w.e.cfg, w.e.auth, {

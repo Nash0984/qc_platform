@@ -719,7 +719,7 @@ export class AccountWatch {
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the agency's sign-in system" : ''}.${(d as {lastDecider?: boolean}).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create -- --email <address> --name "<full name>" --security-manager (docs/AUTH_DESIGN.md, "The first security manager").` : ''}`,
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the agency's sign-in system" : ''}.${(d as {lastDecider?: boolean}).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create with the new person's email after --email, their full name after --name, and --security-manager (docs/AUTH_DESIGN.md, "The first security manager").` : ''}`,
           detail: {reason: d.reason ?? d.via ?? null},
         });
       if (
@@ -765,7 +765,7 @@ export class AccountWatch {
             subject: r.resource_id,
             at,
             key: `audit:${r.seq}`,
-            message: `${await this.nameOf(r.resource_id)}'s ${moved.join(', ')} changed in the State's sign-in system. Check that their access still fits the new job.`,
+            message: `${await this.nameOf(r.resource_id)}'s ${moved.join(', ')} changed in the agency's sign-in system. Check that their access still fits the new job.`,
             detail: {fields: moved},
           });
       }
