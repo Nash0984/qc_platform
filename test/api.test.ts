@@ -451,3 +451,47 @@ test('agency sign-in: a provider not trusted for MFA is not asked for acr and ac
     await idp.stop();
   }
 });
+
+test('Saving a case returns its new version, so two saves in a row both land; a save on an old version is refused', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  interface CaseRow {
+    id: string;
+    stage: number;
+  }
+  interface CaseRecord {
+    summary: {version: number};
+    data: {narrE: string; narrF: string};
+  }
+  interface Saved {
+    ok: true;
+    version: number;
+  }
+  const list = (await e.call(rev, 'GET', '/api/cases')).json as CaseRow[];
+  const mine = list.find(x => x.stage < 99);
+  assert.ok(mine, 'reviewer1 has an open case');
+  const url = `/api/cases/${mine.id}`;
+  const read = async () => (await e.call(rev, 'GET', url)).json as CaseRecord;
+  const before = (await read()).summary.version;
+  const first = await e.call(rev, 'PATCH', url, {
+    version: before,
+    patch: {narrE: 'Interviewed the household by phone.'},
+  });
+  assert.equal(first.status, 200, JSON.stringify(first.json));
+  const firstVersion = (first.json as Saved).version;
+  assert.equal(firstVersion, before + 1);
+  const second = await e.call(rev, 'PATCH', url, {
+    version: firstVersion,
+    patch: {narrF: 'Computation matches the agency figure.'},
+  });
+  assert.equal(second.status, 200, JSON.stringify(second.json));
+  const stale = await e.call(rev, 'PATCH', url, {
+    version: before,
+    patch: {narrF: 'Typed on an old copy.'},
+  });
+  assert.equal(stale.status, 409);
+  const after = await read();
+  assert.equal(after.summary.version, (second.json as Saved).version);
+  assert.equal(after.data.narrE, 'Interviewed the household by phone.');
+  assert.equal(after.data.narrF, 'Computation matches the agency figure.');
+});

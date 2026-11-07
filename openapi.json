@@ -568,8 +568,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {"ok": {"type": "boolean", "enum": [true]}},
-                  "required": ["ok"],
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The case version after this change. Send it with the next change."
+                    }
+                  },
+                  "required": ["ok", "version"],
                   "additionalProperties": false
                 }
               }
