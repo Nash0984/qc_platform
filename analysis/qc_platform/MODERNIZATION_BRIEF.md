@@ -28,7 +28,7 @@ Built from these inputs (last commit that changed each):
 
 ## 1. Objective
 
-qc_platform is a 131,009-line TypeScript system (Node 26.13.0, Fastify 5.12.7, PGlite in tests, Postgres per agency, React portal) that covers SNAP quality control under 7 CFR 275. The target is the same stack on its newest stable versions, holding every QC piece from every JAWN repo for the 12 release-1 programs, each piece checked against the law and against its source by an equivalence test. The timing comes from P.L. 119-21: from FY2028 a State with a payment error rate of 6% or more pays 5% to 15% of SNAP benefit costs (7 USC 2013(a)(2)(B)). FY2025's national rate was 10.62%, and 41 States plus DC are above 6%. The stack uplift is done, so the remaining work is the harvest, the production controls and the release-1 gaps.
+qc_platform is a 131,009-line TypeScript system (Node 26.13.0, Fastify 5.12.7, PGlite in tests, Postgres per agency, React portal) that covers SNAP quality control under 7 CFR 275. The target is the same stack on its newest stable versions, holding every QC piece from every JAWN repo for the 12 release-1 programs, each piece checked against the law and against its source by an equivalence test. The timing comes from P.L. 119-21: from FY2028 (FY2029 for 7 jurisdictions under (B)(iii)) a jurisdiction with a payment error rate of 6% or more pays 5% to 15% of SNAP benefit costs (7 USC 2013(a)(2)(B)). FY2025's national rate was 10.62%, and 43 of 53 jurisdictions (41 States, DC and Guam) were at or above 6% (FNA FY2025 rates, published 2026-06-24). The stack uplift is done, so the remaining work is the harvest, the production controls and the release-1 gaps.
 
 ## 2. Target architecture
 
@@ -150,11 +150,11 @@ flowchart LR
   | Benefit-recompute inputs removed (run e) | 10%           | 32.3%     | 39.3%  | 2.84 | 52.2%                |
   - All 6 promotion gates passed in every run. The leak check found no input near-perfect.
   - The strongest rules flag a benefit near the maximum beside high gross income: a benefit calculation mismatch.
-  - False flags at 10%: 2.8% of households without earned income against 15.5% with it (26.6% in run e); 2.8% of 1-person households against 11.3% of 4 or more. The largest State gap is 18.7 points (run e).
+  - False flags at 10%: 2.8% of households without earned income against 15.5% with it (26.6% in run e); 2.8% of 1-person households against 11.3% of 4 or more. The largest gap between jurisdictions is 18.7 points (run e).
   - Delaware's delivered national list scored 22.6% precision at 5% on FY2023, which was inside its own training years (2022 to 2024).
 
 - Entry: Phase 2 exit for the SNAP rules the list reads; the back-test results stored in the repo (file name approved by Graham); the back-test repeated on the harvested models with the same split; Graham's decision recorded on the earned-income false-flag gap (accept with monitoring, cap, or change the inputs).
-- Exit: GRD-01 to 06 still High; the monthly equity report runs; the per-flag log exists; the false-flag gap for each tracked group is below the limit Graham sets, or shown each month; the FNS advanced-automation approval packet (memo of 2025-02-24) is drafted per agency.
+- Exit: GRD-01 to 06 still High; the monthly equity report runs; the per-flag log exists; the false-flag gap for each tracked group is below the limit Graham sets, or shown each month; the FNA advanced-automation approval packet (FNS memo of 2025-02-24) is drafted per agency.
 - Scale: M. Risk: high. Risks: disparate-impact exposure under 7 CFR 15b.4(b)(4) and 45 CFR 90.12(b) (mitigation: age, disability, race and sex are never inputs; false-flag gap tests per group); learned rules that recompute the benefit instead of predicting error (mitigation: run e as the standing comparison, and a deterministic recompute check in the rule engine for the mismatch pattern).
 
 ### Phase 4: production controls (`/modernize-transform`, one control per unit)
@@ -186,14 +186,14 @@ flowchart LR
 ### Phase 7: path to a first agency (owner work with engineering support)
 
 - Scope: the 8 `[P7]` items in `.handoff/backlog.md`, plus:
-  - One pilot State and its sponsor, picked by Graham.
-  - The State's security approval: an Authority to Operate on the State's FedRAMP host, and GovRAMP where the State uses it. Phase 4 supplies the controls and `docs/NIST_800_53_MAP.md`; the State signs the approval.
-  - Federal funding: an Advance Planning Document when the State's project reaches $6 million or more (7 CFR 277.18).
-  - Graham's 3 field tests: 2 States' re-review points, the False Claims Act lawyer, and one State's vendor rules.
-  - The FNS advanced-automation approval packet for the Extra check list, drafted in Phase 3 and filed by the State.
+  - One pilot agency and its sponsor, picked by Graham. Each of the 43 jurisdictions at or above 6% in FY2025 faces the cost share from FY2028, or FY2029 for AK, DE, DC, GA, IL, NM and OR (7 USC 2013(a)(2)(B)(iii)).
+  - The agency's security approval: an Authority to Operate on the agency's FedRAMP host, and GovRAMP where the agency uses it. Phase 4 supplies the controls and `docs/NIST_800_53_MAP.md`; the agency signs the approval.
+  - Federal funding: an Advance Planning Document when the agency's project reaches $6 million or more (7 CFR 277.18).
+  - Graham's 3 field tests: 2 agencies' re-review points, the False Claims Act lawyer, and one agency's vendor rules.
+  - The FNA advanced-automation approval packet for the Extra check list (FNS memo of 2025-02-24), drafted in Phase 3 and filed by the agency.
 - Entry: Phase 2 exit and Phase 4 exit.
-- Exit: one State has signed to pilot; its security approval and funding path are written down with dates; the field test answers are in this brief.
-- Scale: L. Risk: high. Risks: a long State approval cycle (mitigation: start the State talks during Phases 2 and 4); procurement rules that need a vendor of record (mitigation: Applied Policy Systems LLC holds the contract; the APD shows the cost).
+- Exit: one agency has signed to pilot; its security approval and funding path are written down with dates; the field test answers are in this brief.
+- Scale: L. Risk: high. Risks: a long agency approval cycle (mitigation: start the agency talks during Phases 2 and 4); procurement rules that need a vendor of record (mitigation: Applied Policy Systems LLC holds the contract; the APD shows the cost).
 
 ## Project management: one source of truth
 
@@ -261,8 +261,8 @@ From the 4 flows in `topology.json`.
 - [ ] Phase 2: who signs off the tier 2 sampling and trigger records; the SNAP-QCS test upload procedure; the 2026 FNA form names for the 380 and 245.
 - [ ] Phase 2: rounding for `qc.liability.amount_cents` (7 CFR 275.23(d)(2)).
 - [ ] Phase 5: what "QC review" means for programs with no federal QC regime (LIHEAP, Philadelphia city programs, VITA), and the primary source for each.
-- [ ] Phase 7: the 2 States for re-review points, the FCA lawyer, one State's vendor rules.
-- [ ] Phase 6: browser versions each State's staff use (D13); who runs the signed-in walks.
+- [ ] Phase 7: the 2 agencies for re-review points, the FCA lawyer, one agency's vendor rules.
+- [ ] Phase 6: browser versions each agency's staff use (D13); who runs the signed-in walks.
 - [ ] Owner: add the `CODACY_PROJECT_TOKEN` repository secret; remove `CODACY_API_KEY` (name ends in a space) from the Default environment; check why the Codacy API answers 404 for the repo.
 - [ ] Owner: protect `main` so `verify.yml` must pass before a merge.
 
