@@ -143,7 +143,26 @@ const RECORD = ['letter:send', 'call:handle', 'language:manage'];
 /** Who may book an interpreter or move a request to another step. */
 const BOOK = ['call:handle', 'language:manage'];
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const isWordChar = (c: string | undefined) => c !== undefined && /\w/.test(c);
+/** A word boundary at `at`, as \b reads one: a word character on one side only. */
+const boundary = (text: string, at: number) =>
+  isWordChar(text[at - 1]) !== isWordChar(text[at]);
+const sameLetter = (a: string, b: string) =>
+  a === b || a.toLowerCase() === b.toLowerCase();
+/** True when `term` appears in `text`, ignoring case, with a word boundary at both ends. A plain text search, so a term from the list is never read as an expression. */
+function hasWord(text: string, term: string): boolean {
+  for (let at = 0; at + term.length <= text.length; at++) {
+    let k = 0;
+    while (k < term.length && sameLetter(text[at + k], term[k])) k++;
+    if (
+      k === term.length &&
+      boundary(text, at) &&
+      boundary(text, at + term.length)
+    )
+      return true;
+  }
+  return false;
+}
 
 /** The interpreter request columns a booking needs. */
 interface BookingRow {
@@ -486,7 +505,7 @@ export class LanguageAccessService extends CaseAccessService {
     );
     return rows
       .map(r => r.term)
-      .filter(t => new RegExp(`\\b${esc(t)}\\b`, 'i').test(text))
+      .filter(t => hasWord(text, t))
       .sort();
   }
   /** The reading grade is a warning, not a block. Only English is scored: the measure does not fit other languages, so other languages are checked by human review. */

@@ -16,7 +16,7 @@ args.add_argument("--font", required=True, help="DM Mono font file")
 args.add_argument("--out", required=True, help="PNG file to write")
 opt = args.parse_args()
 
-random.seed(412)
+rng = random.Random(412)
 W, H = 1120, 1600
 S = 2
 im = Image.new("RGB", (W * S, H * S), (21, 30, 34))
@@ -33,10 +33,10 @@ for r in range(rows):
         x = mx + c * gx
         y = my + r * gy
         drift = (c / cols) * 1.2
-        off = drift + random.uniform(-0.15, 0.15)
-        out = random.random() < 0.025
+        off = drift + rng.uniform(-0.15, 0.15)
+        out = rng.random() < 0.025
         if out:
-            off = random.choice([-1, 1]) * random.uniform(4.5, 7)
+            off = rng.choice([-1, 1]) * rng.uniform(4.5, 7)
         col = warn if out else (ink if (r + c) % 7 else dim)
         L = 11
         d.line(
