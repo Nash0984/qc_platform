@@ -12,6 +12,16 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-07 A security manager decides privileged role requests (gate HG-14)
+
+- Gate HG-14 "Privileged role grant" is new in `settings/policy/base.json`: the security manager, a fresh second factor and a reason. `POST /api/admin/role-grants/:id/decide` now checks it with `Policy.canDecide`, and refuses a decider who holds `user:admin` (NIST SP 800-53 AC-5). Before, any second administrator decided.
+- `qc_director` joins `accountManagement.privilegedRoles` (owner decision, 2026-11-06). `validateInvariants` refuses settings with no HG-14, with HG-14 and no step-up, with a `user:admin` role or an HG-13 or HG-14 decider outside `privilegedRoles`, or with an HG-14 role that holds `user:admin`.
+- `role_grant_requests.roles_at_request` keeps the account's roles when the request was sent. Approval compares them with the roles now, before and inside the transaction under the account row lock, and answers 409 when they differ. Approval also refuses the break-glass account and a requester who is no longer an active administrator.
+- `POST /api/admin/users/:id/enable` refuses a turned-off account that holds a privileged role (403 `role_grant_required`, deny row). The administrator sends its roles through the roles route while it is off, and approval turns it on in the same transaction. Turning an account on, by hand or through the identity provider, and turning it off through the identity provider, close its waiting requests.
+- `npm run admin:create -- ... --security-manager` creates the agency's first security manager while nobody holds the role.
+- The same role sent twice counts once. The break-glass account is created turned off in one INSERT. A request id is checked after sign-in. The step-up and sign-in reset messages name the decider's role from the settings and an app code where `auth.mfa.appCodeRoles` allows one.
+- The Security notices page lists waiting requests for the security manager, who approves or refuses with a reason. The Accounts page names the decider from the settings and sends the request for a turned-off privileged account. `/api/how-it-works` marks each role `privileged`.
+
 ## 2026-11-02 Each active QC case stores its disposition
 
 - `cases.disposition` holds the FNS-380-1 item 7 code of an active case: 1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected (`settings/sources/fns-380-1-with-instructions.txt`, item 7; 7 CFR 275.12(g)). The codes come from `settings/data/fns-380-1-codes.json`, and the database refuses any other code. It is null until the reviewer records it. A cleared or released case cannot change it.

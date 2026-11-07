@@ -43,7 +43,7 @@ How the 90 days are counted:
 
 ## Who is privileged
 
-A privileged account is any account with a role in `accountManagement.privilegedRoles`, the break-glass account, or a service account. The default roles are `system_admin`, `security_manager` and `security_auditor`.
+A privileged account is any account with a role in `accountManagement.privilegedRoles`, the break-glass account, or a service account. The default roles are `system_admin`, `security_manager`, `security_auditor` and `qc_director`. An administrator who gives one of these roles by hand sends a request that the security manager approves (gate HG-14, [Authentication](AUTH_DESIGN.md#privileged-roles-need-a-second-person-gate-hg-14)). A turned-off account with one of these roles turns back on only through such a request.
 
 ## Who gets notices
 
