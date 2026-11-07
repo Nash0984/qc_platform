@@ -300,14 +300,15 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
           </fieldset>
           {f.outcome === 'returned' && (
             <p className="text-sm text-muted-foreground">
-              This reopens the case at the stage your state has set for returns.
+              This reopens the case at the stage your jurisdiction has set for
+              returns.
             </p>
           )}
           {needEls && (
             <div id={chk.id('els')}>
               <PickField
-                label="Elements the Regional Office found differently from the State"
-                hint="Add one at a time. Include an element the State did not find if the Regional Office added it."
+                label="Elements the Regional Office found differently from the agency"
+                hint="Add one at a time. Include an element the agency did not find if the Regional Office added it."
                 error={chk.err('els')}
                 value=""
                 onChange={v => v && !els.includes(v) && setEls([...els, v])}

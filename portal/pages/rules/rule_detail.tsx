@@ -201,8 +201,8 @@ export function RuleDetail({
           </SheetTitle>
           <SheetDescription>
             Every version of this rule. When several apply on a date, the office
-            version is used first, then State, then Federal. Within one level
-            the latest start date wins.
+            version is used first, then jurisdiction, then Federal. Within one
+            level the latest start date wins.
           </SheetDescription>
           {id && (
             <p className="text-sm text-muted-foreground">

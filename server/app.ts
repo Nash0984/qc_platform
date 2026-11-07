@@ -6,10 +6,10 @@
  * @module app
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
- * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials.
+ * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures to standard output; it writes no line per request.
  * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
  */
-import Fastify, {type FastifyInstance} from 'fastify';
+import Fastify, {LogController, type FastifyInstance} from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
@@ -165,7 +165,10 @@ export async function buildApp(d: Deps): Promise<{
   watch: AccountWatch;
 }> {
   const app = Fastify({
-    logger: false,
+    logger: d.logger ?? false,
+    // One line per request would put addresses such as /api/persons/:no in the log. Errors and the scheduled jobs log; requests do not.
+    // Fastify 5.12 takes this through logController; the top-level disableRequestLogging option is deprecated (FSTDEP023).
+    logController: new LogController({disableRequestLogging: true}),
     trustProxy: d.trustedProxies?.length ? d.trustedProxies : false,
   });
   // Identity providers post HTML forms: the SAML response (SAML 2.0 HTTP-POST binding) and the OIDC back-channel logout token.
