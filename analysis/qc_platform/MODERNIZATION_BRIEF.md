@@ -13,8 +13,10 @@ Built from these inputs (git commit dates):
 | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------- |
 | `ASSESSMENT.md`, `topology.json`, `call-graph.mmd`, `critical-path.mmd`, `data-lineage.mmd`, `BUSINESS_RULES.md`, `PREFLIGHT.md` | PR #74, `91884f0` | 2026-10-30 |
 | `DELTA_CATALOG.md`, `BASELINE.md`, `PLAYBOOK.md`, `UPLIFT_NOTES.md`                                                              | PR #77, `6169269` | 2026-10-31 |
+| `topology.json` (refreshed)                                                                                                      | PR #94, `515d9ac` | 2026-11-06 |
+| `ASSESSMENT.md`, `ARCHITECTURE.mmd` (refreshed)                                                                                  | PR #96, `7870975` | 2026-11-06 |
 
-Known drift since those inputs: PR #77 added S4, S9 and S11 (2026-10-31 to 11-01) and has 1,307 tests; PR #78 makes Z3 decide every case. The counts quoted below are from the inputs and read slightly low.
+Updated 2026-11-06 by `/code-modernization:modernize-brief` from the refreshed assessment and map, keeping the 2026-11-01 approval (owner pop-up, 2026-11-06). The update adds findings to the Phase 2 and Phase 4 scopes and the validation table; it changes no phase order, entry or exit criterion, and the approver signs the added scope below. Known drift since the 2026-10-30 inputs: PR #77 added S4, S9 and S11 (2026-10-31 to 11-01) and has 1,307 tests; PR #78 makes Z3 decide every case. The counts quoted below are from the inputs and read slightly low.
 
 ## 1. Objective
 
@@ -129,6 +131,8 @@ flowchart LR
 ### Phase 2: SNAP QC complete (`/modernize-transform`)
 
 - Scope: the `[P2]` items in `.handoff/backlog.md`, and the 75 Low and 2 Medium P0 rules in `BUSINESS_RULES.md`: sampling plan rules (SAM-12 to 16), variance exclusions and negative cases with the FNS-245 schedule (REV-05 to 29), reporting (REP-07, 10, 11, 16, 17), liability and cost share under 7 CFR 275.23 (LIA-06 to 50), federal re-review (ARB-10 to 14). Also the verified SNAP-QCS layout and a test upload, the duplicate tier 0 and tier 2 records reduced to one, and `qc.liability.amount_cents` rounding.
+- Added 2026-11-06 (assessment): bare catches in `server/rules/ruleset.ts:126,146,159` turn an ambiguous rule into "not in force"; split `CaseService` (`server/domain/cases.ts:367-2634`, 54 methods) along the units that touch it; the 3 old case-access SQL copies onto `CASE_REF_SQL`.
+- Progress: unit 1, the per-case FNA-380-1 disposition, merged in PR #88 (`feb0320`).
 - Entry: Phase 1 exit met; harvest playbook approved; SME confirmation recorded for each Low rule before its unit starts.
 - Exit: every SNAP P0 rule at High confidence; a test FNA upload passes; `git grep -w FNS` returns only citations and history.
 - Scale: L. Risk: high. Risks: money rules wrong in front of FNA (mitigation: Z3 proofs plus characterization tests from published FNA examples); the SNAP-QCS layout has no public spec (mitigation: the test upload is the oracle; Graham obtains the procedure).
@@ -143,6 +147,7 @@ flowchart LR
 ### Phase 4: production controls (`/modernize-transform`, security units)
 
 - Scope: the `[P4]` items in `.handoff/backlog.md`, and S1 SAML assurance, S5 SIEM audit events, S6 agency SSO first with passkeys as fallback, S8 envelope encryption with agency KMS, S10 Semgrep or CodeQL plus a CycloneDX SBOM; encrypted database connections; a deployment description for the agency's FedRAMP host.
+- Added 2026-11-06 (assessment): SEC-101(c), High, an admin can create a second admin with chosen roles (`server/routes/admin.ts:143-155`); the server logger is off (`server/app.ts:168`), so scheduled-job failures are lost; the SIEM forwarder drops events silently (`server/audit/siem.ts:49,66,75-77,82-84`); outbound calls follow redirects past the host check (`server/outbound.ts:79`); new Low items N-2 to N-5 in `ASSESSMENT.md`.
 - Entry: Phase 0 exit; a name approved for each new setting and file (S5, S6, S8, S10); the Semgrep rules license answered.
 - Exit: each control has a test through its real interface; `docs/NIST_800_53_MAP.md` updated; the production start-up checks refuse a deployment missing any control.
 - Scale: M. Risk: medium. Risks: an agency SSO that lacks phishing-resistant claims (mitigation: the S1 SAML and OIDC acr rules); key handling mistakes (mitigation: follow the IRS Direct File envelope pattern and Pub 1075).
@@ -224,6 +229,7 @@ The repository holds the plan and every work item. Everything else reads from it
 | 4          | Integration tests through each real interface (SSO, SIEM, KMS, ClamAV stand-ins); start-up refusal tests                                                | Controls fail closed only if the real boundary is tested                                      |
 | 5          | Same as 1 and 2, per program; the Medicaid pilot first                                                                                                  | Each program has its own law                                                                  |
 | 6          | axe-core, signed-in walk, Copy standard review                                                                                                          | WCAG 2.1 AA and Section 508                                                                   |
+| Every PR   | GitHub Actions `.github/workflows/verify.yml` green on the PR head: checks, 3 test parts on Postgres 18.6, diff-cover at 90 percent of changed lines    | Replaces CircleCI (removed in PR #84) and session-only runs; added 2026-11-06                 |
 
 ## 7. Open questions
 
@@ -236,7 +242,9 @@ The repository holds the plan and every work item. Everything else reads from it
 - [ ] Phase 3: the 2 States for re-review points, the FCA lawyer, one State's vendor rules (field tests).
 - [ ] Phase 4: Semgrep rules license or CodeQL; names for S5, S6, S8, S10.
 - [ ] Phase 6: browser versions each State's staff use (D13); who runs the signed-in walks (D3, D11).
-- [ ] The Codacy CLI needs a `CODACY_API_TOKEN` network secret in the environment settings.
+- [x] The Codacy CLI needs a `CODACY_API_TOKEN` network secret in the environment settings (done 2026-11-06 as network secrets for app.codacy.com and api.codacy.com).
+- [ ] Coverage reaches Codacy only after the owner adds the `CODACY_PROJECT_TOKEN` repository secret on GitHub.
+- [ ] Protect `main` so the verify workflow must pass before a merge.
 
 ## 8. Approval
 
@@ -244,3 +252,12 @@ The repository holds the plan and every work item. Everything else reads from it
 Approved by: Graham O'Neill  Date: 2026-11-01
 Approval covers: Phase 1 only (with Phase 0)
 ```
+
+The block above is the first signature and stays as signed. Later approvals amend it:
+
+| Amendment | Approved by    | Date                | Covers                                                                                                   |
+| --------- | -------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1         | Graham O'Neill | 2026-11-01          | Phases 2 to 7, as written in this brief                                                                  |
+| 2         | Graham O'Neill | 2026-11-06 (pop-up) | The 2026-11-06 added scope: Phase 2 and Phase 4 additions, the every-PR validation row, 2 open questions |
+
+Current approval: Phases 0 to 7, with amendment 2's added scope.
