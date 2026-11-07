@@ -76,6 +76,9 @@ export const JURISDICTION_NAMES: Record<string, string> = Object.fromEntries(
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(j => [j.id, j.name]),
 );
-/** The name for a jurisdiction code, or the code itself when the list has no name for it. */
-export const jurisdictionName = (code: string) =>
-  JURISDICTION_NAMES[code] ?? code;
+/** The name for a jurisdiction code from the delivered list: "Federal" for a jurisdiction with no parent (US), the name for any other (a State, territory, tribal nation, county or city), or the code itself when the list has no row for it. */
+export const jurisdictionName = (code: string): string => {
+  const j = jurisdictionFile.jurisdictions.find(x => x.id === code);
+  if (!j) return code;
+  return j.parents.length ? j.name : 'Federal';
+};
