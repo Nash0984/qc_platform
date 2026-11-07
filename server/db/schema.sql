@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 -- SPDX-License-Identifier: LicenseRef-Proprietary
 
--- @file Creates the whole database schema in one file: users and sign-in, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, and operations records. Every statement is safe to run again.
+-- @file Creates the whole database schema in one file: users, sign-in and requests for privileged roles, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, and operations records. Every statement is safe to run again.
 -- @module db/schema
 -- @see DE-2.1; DE-2.4; DE-6.2; DE-6.5; DE-6.7; DE-6.8; DE-10.1; X-19.12; X-19.13; X-19.14; S-11
 -- @remarks
@@ -1135,6 +1135,23 @@ CREATE TABLE IF NOT EXISTS break_glass_requests (
   expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until a second administrator, not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5).
+CREATE TABLE IF NOT EXISTS role_grant_requests (
+  id TEXT PRIMARY KEY,
+  agency_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  roles TEXT NOT NULL,                             -- JSON list of the privileged roles asked for
+  requested_by TEXT NOT NULL REFERENCES users(id),
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','refused')),
+  decided_by TEXT REFERENCES users(id),
+  decided_at TIMESTAMPTZ,
+  reason TEXT,                                     -- why the decider approved or refused
+  CHECK ((status = 'pending') = (decided_by IS NULL)),
+  CHECK (decided_by IS NULL OR (decided_by <> requested_by AND decided_by <> user_id))
+);
+CREATE INDEX IF NOT EXISTS role_grant_requests_pending ON role_grant_requests (agency_id, status);
 
 -- ===== Replaces rule_governing_valid() so a governing source marked readOnline needs no stored digest, though a digest that is given must still be 
 

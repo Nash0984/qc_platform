@@ -89,6 +89,18 @@ Code: `AuthService.resetSignIn` in `server/auth/service.ts`. Test: `test/key_onl
 
 Decisions at a human gate marked `stepUp` need a second-step check within `auth.mfa.stepUpMinutes` (5 by default). The web app asks for the passkey or security key, or the app code for a role allowed one, and retries.
 
+## Privileged roles need a second administrator
+
+A role in `accountManagement.privilegedRoles` (system admin, security manager and security auditor by default) does not apply when an administrator gives it by hand, at account creation or as a role change. The account gets its other roles at once. A row in `role_grant_requests` waits for a decision, with the audit action `role_grant.request` (NIST SP 800-53 AC-2 and AC-5, SEC-101(c)).
+
+- `GET /api/admin/role-grants` lists the waiting requests to anyone with `user:admin`.
+- `POST /api/admin/role-grants/:id/decide` takes `{decision: 'approve' | 'refuse', reason}`. The reason is 3 to 500 characters.
+- The decider holds `user:admin`. They are not the person who asked and not the person the role is for. They confirmed a second factor within `auth.mfa.stepUpMinutes`.
+- Approve adds the roles through the same role checks as any role change and ends the person's sessions. The decision, the role change and the `role_grant.decide` audit row commit together.
+- Accounts from the State's identity provider keep their provider groups. The break-glass account keeps its own two-person rule.
+
+Code: `AuthService.decideRoleGrant` in `server/auth/service.ts`. Test: `test/delaware.access.test.ts`.
+
 ## Sessions
 
 - The session token is a random value. The database stores only its hash.

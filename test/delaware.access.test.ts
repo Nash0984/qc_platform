@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Application tests for Delaware's account and security rules: disabling an account needs a reason and ends its sessions, the access report matches the user table, role changes are logged, break-glass needs two other people and approvals or a close at the same moment take turns, security events leave without case content, and a masked test copy has no real names.
+ * @file Application tests for Delaware's account and security rules: disabling an account needs a reason and ends its sessions, the access report matches the user table, role changes are logged, a privileged role given by hand waits for a second administrator who is neither the requester nor the person and has a fresh second factor, break-glass needs two other people and approvals or a close at the same moment take turns, security events leave without case content, and a masked test copy has no real names.
  * @module delaware.access.test
  * @see DE-6.6; DE-6.9; DE-7.4; DE-7.7; DE-8.3
  * @remarks
@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import type {AgencyConfig} from '../server/config.js';
 
@@ -623,4 +624,308 @@ test('security events go to the collector without case content; a collector outa
     /case\.view/,
     'ordinary reads are not security events',
   );
+});
+
+// ---------- SEC-101(c): a privileged role given by hand waits for a second administrator (NIST 800-53 AC-2, AC-5) ----------
+
+/** The admin routes' replies these tests read. */
+interface Reply {
+  id: string;
+  roleGrant?: {id: string; roles: string[]};
+  ok?: boolean;
+  status?: string;
+  error?: string;
+  message: string;
+  authenticated?: boolean;
+}
+/** The detail of a role_grant or user.create audit row. */
+interface GrantDetail {
+  request?: string;
+  roles?: string[];
+  decision?: string;
+  reason?: string;
+}
+interface RoleGrantRow {
+  id: string;
+  userId: string;
+  roles: string[];
+  requestedBy: string;
+}
+/** The demo agency with a second administrator, signed in with a fresh passkey, and helpers to read accounts, requests and the audit log. */
+async function twoAdmins(mut?: (c: AgencyConfig) => void) {
+  const e = await apiEnv(mut);
+  // The administrator role comes from the settings: the privileged role that holds user:admin.
+  const adminRole = e.cfg.accountManagement.privilegedRoles.find(r =>
+    e.cfg.roles[r].permissions.includes('user:admin'),
+  )!;
+  const admin2Id = await e.auth.createUser({
+    email: 'admin2@demo.example',
+    name: 'Second Admin',
+    password: DEMO_PASSWORD,
+    roles: [adminRole],
+    provisionedBy: 'seed',
+  });
+  const admin = await e.signin('admin@demo.example');
+  const admin2 = await e.signin('admin2@demo.example');
+  const idOf = async (email: string) =>
+    (
+      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+        email,
+      ])
+    ).rows[0].id;
+  const rolesOf = async (id: string) =>
+    (
+      await e.db.query<{role_id: string}>(
+        'SELECT role_id FROM user_roles WHERE user_id=$1 ORDER BY role_id',
+        [id],
+      )
+    ).rows.map(r => r.role_id);
+  const grantRows = async (id: string) =>
+    (
+      await e.db.query<{
+        status: string;
+        decided_by: string | null;
+        reason: string | null;
+        roles: string;
+      }>(
+        'SELECT status, decided_by, reason, roles FROM role_grant_requests WHERE id=$1',
+        [id],
+      )
+    ).rows;
+  const audits = async (action: string, outcome?: string) =>
+    (
+      await e.db.query<{actor_id: string; resource_id: string; detail: string}>(
+        'SELECT actor_id, resource_id, detail FROM audit_log WHERE action=$1 AND ($2::text IS NULL OR outcome=$2) ORDER BY seq',
+        [action, outcome ?? null],
+      )
+    ).rows.map(r => ({...r, detail: JSON.parse(r.detail) as GrantDetail}));
+  const send = async (
+    who: typeof admin,
+    method: string,
+    url: string,
+    body?: object,
+  ) => {
+    const r = await e.call(who, method, url, body);
+    return {status: r.status, json: r.json as Reply};
+  };
+  const grants = async (who: typeof admin) => {
+    const r = await e.call(who, 'GET', '/api/admin/role-grants');
+    return {status: r.status, json: r.json as RoleGrantRow[]};
+  };
+  const decide = (who: typeof admin, id: string, body?: object) =>
+    send(who, 'POST', `/api/admin/role-grants/${id}/decide`, body);
+  return {
+    e,
+    adminRole,
+    admin,
+    admin2,
+    adminId: await idOf('admin@demo.example'),
+    admin2Id,
+    idOf,
+    rolesOf,
+    grantRows,
+    audits,
+    send,
+    grants,
+    decide,
+  };
+}
+
+test('an administrator who makes an account with a privileged role gets the account without it and one request for a second administrator (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const made = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: 'newadmin@demo.example',
+    name: 'New Admin',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: [w.adminRole],
+  });
+  assert.equal(made.status, 200);
+  assert.deepEqual(made.json.roleGrant!.roles, [w.adminRole]);
+  assert.deepEqual(await w.rolesOf(made.json.id), [], 'no role applies yet');
+  const list = await w.grants(w.admin2);
+  assert.equal(list.status, 200);
+  const pending = list.json;
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].id, made.json.roleGrant!.id);
+  assert.equal(pending[0].userId, made.json.id);
+  assert.equal(pending[0].requestedBy, w.adminId);
+  assert.deepEqual(pending[0].roles, [w.adminRole]);
+  assert.equal(
+    (await w.grants(await w.e.signin('reviewer1@demo.example'))).status,
+    403,
+    'only an administrator sees role requests',
+  );
+  const asked = await w.audits('role_grant.request');
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].actor_id, w.adminId);
+  assert.equal(asked[0].resource_id, made.json.id);
+  assert.deepEqual(asked[0].detail.roles, [w.adminRole]);
+  const created = await w.audits('user.create');
+  assert.deepEqual(created.at(-1)!.detail.roles, []);
+  assert.equal((await w.e.audit.verify()).ok, true);
+});
+
+test('the administrator who asked for a privileged role cannot decide it, and a stale second factor is refused; each refusal is logged (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const made = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: 'newadmin@demo.example',
+    name: 'New Admin',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: [w.adminRole],
+  });
+  const gid = made.json.roleGrant!.id;
+  const own = await w.decide(w.admin, gid, {
+    decision: 'approve',
+    reason: 'I need a second account',
+  });
+  assert.equal(own.status, 403);
+  assert.equal(own.json.error, 'own_request');
+  assert.match(own.json.message, /another administrator must decide/);
+  const stale = await w.e.auth.principalOf(
+    w.admin2Id,
+    2,
+    new Date(Date.now() - (w.e.cfg.auth.mfa.stepUpMinutes + 1) * 60_000),
+  );
+  await assert.rejects(
+    () => w.e.auth.decideRoleGrant(stale, gid, 'approve', 'Looks right'),
+    (e: {code?: string; status?: number}) =>
+      e.code === 'step_up_required' && e.status === 401,
+  );
+  const denied = await w.audits('role_grant.decide', 'deny');
+  assert.deepEqual(
+    denied.map(d => [d.actor_id, d.detail.reason]),
+    [
+      [w.adminId, 'own request'],
+      [w.admin2Id, 'step-up needed'],
+    ],
+  );
+  assert.equal((await w.grantRows(gid))[0].status, 'pending');
+  assert.deepEqual(await w.rolesOf(made.json.id), []);
+});
+
+test('the person a privileged role is for cannot decide it, even as an administrator; the setting lists which roles are privileged (SEC-101(c))', async () => {
+  // A jurisdiction may list more privileged roles; here policy staff is one.
+  const w = await twoAdmins(c => {
+    c.accountManagement.privilegedRoles.push('policy_staff');
+  });
+  const r = await w.send(
+    w.admin,
+    'POST',
+    `/api/admin/users/${w.admin2Id}/roles`,
+    {roles: [w.adminRole, 'policy_staff']},
+  );
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.roleGrant!.roles, ['policy_staff']);
+  assert.deepEqual(await w.rolesOf(w.admin2Id), [w.adminRole]);
+  const self = await w.decide(w.admin2, r.json.roleGrant!.id, {
+    decision: 'approve',
+    reason: 'It is for me',
+  });
+  assert.equal(self.status, 403);
+  assert.equal(self.json.error, 'self');
+  const denied = await w.audits('role_grant.decide', 'deny');
+  assert.equal(denied.length, 1);
+  assert.equal(denied[0].detail.reason, 'own account');
+  assert.deepEqual(await w.rolesOf(w.admin2Id), [w.adminRole]);
+});
+
+test("a second administrator with a fresh second factor approves: the roles apply, the person's sessions end, and the request and decision are logged (SEC-101(c))", async () => {
+  const w = await twoAdmins();
+  const pid = await w.idOf('policy@demo.example');
+  const before = await w.rolesOf(pid);
+  const sess = await w.e.signin('policy@demo.example');
+  const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: [...before, w.adminRole],
+  });
+  assert.equal(r.status, 200);
+  const gid = r.json.roleGrant!.id;
+  assert.deepEqual(await w.rolesOf(pid), before, 'current roles kept');
+  assert.equal(
+    (await w.send(sess, 'GET', '/api/auth/me')).json.authenticated,
+    true,
+    'nothing changed yet, so the session stays',
+  );
+  const missing = await w.decide(w.admin2, gid, {decision: 'approve'});
+  assert.equal(missing.status, 400);
+  assert.match(missing.json.message, /^Enter why you are approving/);
+  const ok = await w.decide(w.admin2, gid, {
+    decision: 'approve',
+    reason: 'Covers system administration while the team is short',
+  });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, {
+    ok: true,
+    status: 'approved',
+    roles: [w.adminRole],
+  });
+  assert.deepEqual(await w.rolesOf(pid), [...before, w.adminRole].sort());
+  assert.equal(
+    (await w.send(sess, 'GET', '/api/auth/me')).json.authenticated,
+    false,
+    'a role change forces sign-in again',
+  );
+  const [row] = await w.grantRows(gid);
+  assert.equal(row.status, 'approved');
+  assert.equal(row.decided_by, w.admin2Id);
+  const logged = [
+    ...(await w.audits('role_grant.request', 'success')),
+    ...(await w.audits('role_grant.decide', 'success')),
+  ].filter(a => a.detail.request === gid);
+  assert.equal(logged.length, 2);
+  assert.equal(logged[1].actor_id, w.admin2Id);
+  assert.equal(logged[1].detail.decision, 'approve');
+  assert.match(logged[1].detail.reason ?? '', /team is short/);
+  const again = await w.decide(w.admin2, gid, {
+    decision: 'refuse',
+    reason: 'Changed my mind',
+  });
+  assert.equal(again.status, 409, 'a decided request stays decided');
+  assert.equal((await w.grants(w.admin2)).json.length, 0);
+  assert.equal((await w.e.audit.verify()).ok, true);
+});
+
+test('a second administrator refuses: the roles do not apply, and the request keeps the refusal and its reason (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const made = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: 'newadmin@demo.example',
+    name: 'New Admin',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: [w.adminRole],
+  });
+  const gid = made.json.roleGrant!.id;
+  const no = await w.decide(w.admin2, gid, {
+    decision: 'refuse',
+    reason: 'The unit already has two administrators',
+  });
+  assert.equal(no.status, 200);
+  assert.equal(no.json.status, 'refused');
+  assert.deepEqual(await w.rolesOf(made.json.id), []);
+  const [row] = await w.grantRows(gid);
+  assert.equal(row.status, 'refused');
+  assert.equal(row.decided_by, w.admin2Id);
+  assert.equal(row.reason, 'The unit already has two administrators');
+  const decided = await w.audits('role_grant.decide', 'success');
+  assert.equal(decided.length, 1);
+  assert.equal(decided[0].detail.decision, 'refuse');
+  assert.equal(decided[0].detail.reason, row.reason);
+});
+
+test('a role that is not privileged applies at once when an administrator makes an account, as before (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const role = Object.keys(w.e.cfg.roles).find(
+    r =>
+      w.e.cfg.roles[r].kind === 'human' &&
+      !w.e.cfg.accountManagement.privilegedRoles.includes(r) &&
+      !w.e.cfg.roles[r].staffScoped,
+  )!;
+  const made = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: 'newstaff@demo.example',
+    name: 'New Staff',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: [role],
+  });
+  assert.equal(made.status, 200);
+  assert.equal(made.json.roleGrant, undefined);
+  assert.deepEqual(await w.rolesOf(made.json.id), [role]);
+  assert.equal((await w.audits('role_grant.request')).length, 0);
 });
