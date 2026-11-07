@@ -314,3 +314,11 @@ test('a heading pattern runs in linear time: a pattern that backtracks still spl
     'The pattern needs a (?<section>...) part',
   ]);
 });
+
+test('an XML profile names its title element the same way as its page element: a name with expression characters is refused', () => {
+  const xml = {mode: 'xml', element: 'DIV8', sectionAttr: 'N'} as const;
+  assert.deepEqual(profileProblems({...xml, titleElement: 'HEAD'}), []);
+  assert.deepEqual(profileProblems({...xml, titleElement: 'HEAD|P'}), [
+    'Name the page element and the section attribute, and the title element if you use one',
+  ]);
+});
