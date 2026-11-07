@@ -137,7 +137,6 @@ import {registerHelpRoutes} from './routes/help.js';
 import {HelpContentService} from './domain/help_content.js';
 import {registerIeeRoutes} from './routes/iee.js';
 import {IeeScheduleService, scheduleEnvFromProcess} from './iee/schedule.js';
-import type {FetchLike} from './iee/connector.js';
 import {guardFetch} from './outbound.js';
 import {registerSecondLookRoutes} from './routes/second_look.js';
 import {registerPreApprovalRoutes} from './routes/pre_approval.js';

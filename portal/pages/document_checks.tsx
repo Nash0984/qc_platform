@@ -58,7 +58,8 @@ const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => no(r.error);
+    r.onerror = () =>
+      no(r.error ?? new Error('The file could not be read. Choose it again.'));
     r.readAsDataURL(f);
   });
 /** The fields an agency's employer request can fill in, in plain words, with the placeholder each button adds to the text. */
