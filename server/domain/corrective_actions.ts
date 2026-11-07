@@ -4,9 +4,9 @@
 /**
  * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates from a person, counts the active and negative "not complete" shares from the disposition stored on each case (FNS-380-1 item 7 and FNS-245 item N), and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
  * @module domain/corrective_actions
- * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g)
+ * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N
  * @remarks
- * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates and sample counts, and counts the active cases of the year by their disposition code without reading any case record.
+ * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates, and counts the active and negative cases of the year by their disposition code without reading any case record.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
