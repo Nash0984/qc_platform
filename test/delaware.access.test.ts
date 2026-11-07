@@ -16,6 +16,7 @@ import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import type {AgencyConfig} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
+import {createFirstAccount} from '../scripts/create_admin.js';
 
 interface AdminUser {
   id: string;
@@ -1609,7 +1610,7 @@ test('an account made with only privileged roles waits turned off with no role, 
   assert.deepEqual(await w.rolesOf(made.json.id), [w.adminRole]);
 });
 
-test('nobody takes the role of gate HG-14 from its last active holder by hand: a role change and a turn-off are refused with 409 and a deny row (gate HG-14)', async () => {
+test('a hand role change that removes the role of gate HG-14 from its last active holder is refused with 409 and a deny row; turning that account off is allowed, its row says lastDecider, the security role is told, and admin:create makes a new one (gate HG-14; NIST 800-53 AC-2(3), AC-2(h))', async () => {
   const w = await twoAdmins();
   // A third person receives security notices, so only the HG-14 rule is in play.
   await w.e.auth.createUser({
@@ -1637,35 +1638,47 @@ test('nobody takes the role of gate HG-14 from its last active holder by hand: a
   );
   assert.equal(drop.status, 409, JSON.stringify(drop.json));
   assert.equal(drop.json.error, 'last_decider');
-  assert.match(drop.json.message, /give the role to another person/);
+  assert.match(drop.json.message, /Add a second one first/);
   assert.deepEqual(await w.rolesOf(w.smId), keep);
-  await assert.rejects(
-    () => w.e.auth.disableAccount(w.smId, {actorId: w.adminId, reason: 'Test'}),
-    (e: {code?: string}) => e.code === 'last_decider',
+  const denied = (await w.audits('user.change', 'deny')).filter(
+    d => (d.detail as {gate?: string}).gate === 'HG-14',
   );
-  const denied = [
-    ...(await w.audits('user.change', 'deny')),
-    ...(await w.audits('user.disable', 'deny')),
-  ].filter(d => (d.detail as {gate?: string}).gate === 'HG-14');
-  assert.equal(denied.length, 2);
-  // With a second active holder the change applies.
-  await w.e.auth.createUser({
-    email: 'sm2@demo.example',
-    name: 'Second Security Manager',
-    password: DEMO_PASSWORD,
-    roles: [w.deciderRole],
-    provisionedBy: 'seed',
+  assert.equal(denied.length, 1);
+  // Turning the account off is never refused.
+  const off = await w.send(
+    w.admin,
+    'POST',
+    `/api/admin/users/${w.smId}/disable`,
+    {
+      reason: 'Left the agency',
+    },
+  );
+  assert.equal(off.status, 200, JSON.stringify(off.json));
+  const row = (await w.audits('user.disable', 'success')).at(-1)!;
+  assert.equal(row.resource_id, w.smId);
+  assert.equal((row.detail as {lastDecider?: boolean}).lastDecider, true);
+  await w.e.watch.run(new Date());
+  const told = (
+    await w.e.db.query<{message: string}>(
+      "SELECT message FROM security_notices WHERE signal='disabled' AND subject_user_id=$1",
+      [w.smId],
+    )
+  ).rows;
+  assert.ok(told.length > 0);
+  assert.match(told[0].message, /admin:create -- --security-manager/);
+  // Recovery: with no active holder left, admin:create makes a new one.
+  const made = await createFirstAccount(w.e.cfg, w.e.auth, {
+    email: 'new-sm@demo.example',
+    name: 'New Security Manager',
+    securityManager: true,
   });
-  assert.equal(
-    await w.e.auth.disableAccount(w.smId, {actorId: w.adminId, reason: 'Left'}),
-    true,
-  );
+  assert.ok('password' in made, JSON.stringify(made));
+  assert.equal(made.role, w.deciderRole);
 });
 
-test('the inactivity sweep leaves the last active holder of gate HG-14 on and logs why once a day; others are turned off as before (NIST 800-53 AC-2(3))', async () => {
+test('the inactivity sweep turns off the last active holder of gate HG-14 like anyone else, and the row says lastDecider (NIST 800-53 AC-2(3))', async () => {
   const w = await twoAdmins();
   await w.e.watch.run(new Date());
-  // Every account last used long ago.
   await w.e.db.query(
     "UPDATE users SET last_active_at = now() - interval '400 days', created_at = now() - interval '400 days'",
   );
@@ -1673,26 +1686,21 @@ test('the inactivity sweep leaves the last active holder of gate HG-14 on and lo
     "UPDATE job_state SET value=$1 WHERE name='inactivity_start'",
     [new Date(Date.now() - 400 * 86_400_000).toISOString()],
   );
-  const status = async (id: string) =>
-    (
-      await w.e.db.query<{status: string}>(
-        'SELECT status FROM users WHERE id=$1',
-        [id],
-      )
-    ).rows[0].status;
-  for (let i = 0; i < 2; i++) {
-    await w.e.db.query(
-      "DELETE FROM job_state WHERE name='account_watch_lease'",
-    );
-    await w.e.watch.run(new Date());
-  }
-  assert.equal(await status(w.smId), 'active');
-  assert.equal(await status(w.adminId), 'disabled');
-  const kept = (await w.audits('user.disable', 'deny')).filter(
+  await w.e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
+  await w.e.watch.run(new Date());
+  const status = (
+    await w.e.db.query<{status: string}>(
+      'SELECT status FROM users WHERE id=$1',
+      [w.smId],
+    )
+  ).rows[0].status;
+  assert.equal(status, 'disabled');
+  const rows = (await w.audits('user.disable', 'success')).filter(
     d => d.resource_id === w.smId,
   );
-  assert.equal(kept.length, 1, 'logged once, not on every run');
-  assert.equal(kept[0].actor_id, 'system');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].actor_id, 'system');
+  assert.equal((rows[0].detail as {lastDecider?: boolean}).lastDecider, true);
 });
 
 test('the break-glass address cannot be used for an account made outside the break-glass service (CWE-863)', async () => {
@@ -1791,53 +1799,4 @@ test('a sender turned off between the first check and the approval transaction i
   assert.equal(r.status, 409);
   assert.match(r.json.message, /no longer an active administrator/);
   assert.deepEqual(await w.rolesOf(pid), before);
-});
-
-test('an access review cannot remove the last active holder of gate HG-14 (gate HG-14; NIST 800-53 AC-2(j))', async () => {
-  // A jurisdiction may let its security auditor review access too.
-  const w = await twoAdmins(c => {
-    c.roles[c.accountManagement.fallbackRoles[0]].permissions.push(
-      'access:review',
-    );
-  });
-  // A third person receives security notices, so only the HG-14 rule is in play.
-  await w.e.auth.createUser({
-    email: 'auditor2@demo.example',
-    name: 'Second Auditor',
-    password: DEMO_PASSWORD,
-    roles: [w.e.cfg.accountManagement.fallbackRoles[0]],
-    provisionedBy: 'seed',
-  });
-  await w.e.watch.run(new Date());
-  const review = (
-    await w.e.db.query<{id: string}>(
-      "SELECT id FROM access_reviews WHERE scope='privileged' LIMIT 1",
-    )
-  ).rows[0].id;
-  const auditor = (
-    await w.e.db.query<{id: string}>(
-      'SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE ur.role_id=$1 LIMIT 1',
-      [w.e.cfg.accountManagement.fallbackRoles[0]],
-    )
-  ).rows[0].id;
-  await assert.rejects(
-    async () =>
-      w.e.watch.decide(
-        await w.e.auth.principalOf(auditor, 2, new Date()),
-        review,
-        w.smId,
-        'remove',
-        'No longer needed',
-      ),
-    (e: {code?: string}) => e.code === 'last_decider',
-  );
-  assert.equal(
-    (
-      await w.e.db.query<{decision: string | null}>(
-        'SELECT decision FROM access_review_items WHERE review_id=$1 AND user_id=$2',
-        [review, w.smId],
-      )
-    ).rows[0].decision,
-    null,
-  );
 });

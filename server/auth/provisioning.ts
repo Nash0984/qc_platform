@@ -193,6 +193,8 @@ export class Provisioning {
           "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1",
           [userId],
         );
+      // The last active holder of gate HG-14's role is turned off like anyone else; the row says so, and the account watch tells the security role.
+      const last = !active && (await this.auth.isLastDecider(userId, tx));
       const logged = await this.audit.appendIn(tx, {
         actorId: via,
         actorRoles: ['service'],
@@ -200,7 +202,7 @@ export class Provisioning {
         resourceType: 'user',
         resourceId: userId,
         outcome: 'success',
-        detail: {via},
+        detail: {via, ...(last ? {lastDecider: true} : {})},
       });
       // A waiting role request was sent while the account was in its earlier state, so it closes.
       const closed = await this.auth.closeGrantsOnStatus(
