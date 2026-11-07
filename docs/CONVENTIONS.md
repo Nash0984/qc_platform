@@ -53,21 +53,6 @@ To add top matter to a new file:
 1. Run `npm run headers:fix -- path/to/file`. It adds the license lines, the correct `@module` and a stub.
 2. Replace each `TODO` line with what the file really does. The check fails until you do.
 
-## Codacy settings
-
-Codacy Cloud analyzes every push. Its tool list is set on app.codacy.com (Code patterns) or through the Codacy API, and `.codacy.yaml` holds the paths it skips. An issue is fixed in the code or reported with the reason it does not apply. It is never marked ignored or false positive.
-
-| Kind                         | Tools on, and how they are set                                                                                                                                                                                                   |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript and the web app   | ESLint 9 with this repo's `eslint.config.js` (configuration file mode). Oxlint stays off: the web app's `.oxlintrc.json` holds only the hooks rule, which `eslint.config.js` already runs, and `npm run verify` does not run it. |
-| Python                       | Ruff with `ruff.toml`, Pylint and Bandit on Codacy's patterns. Prospector is off: its 3 patterns repeat Bandit (B311) and the pyflakes checks Ruff runs.                                                                         |
-| Security                     | Opengrep, Trivy (reads the two lockfiles for known vulnerabilities), Checkov, Bandit, ShellCheck and Hadolint.                                                                                                                   |
-| SQL, JSON, OpenAPI, Markdown | SQLint (the Postgres parser), SQLFluff, Jackson Linter, Spectral, markdownlint, Agentlinter.                                                                                                                                     |
-| CSS                          | Stylelint on Codacy's patterns, without `import-notation` and `custom-property-pattern`: Tailwind 4 needs `@import 'file' layer(x)` and names its theme values `--text-xs--line-height`.                                         |
-| XML and size                 | PMD 7 XML patterns only (its JavaScript parser cannot read ES modules) and Lizard.                                                                                                                                               |
-
-`.codacy.yaml` skips `research/` (notes, not product code). The two lockfiles skip only Lizard, the metrics and the duplication count, because they are generated; Trivy still reads them.
-
 ## Scripts
 
 `package.json` is the one list of scripts. A shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/`, `ml_pipeline/` or `analysis/` must meet one of three tests. A `package.json` script runs it, a file that one runs imports it, or `HELPERS` in `scripts/check_scripts.ts` names it with the program that imports it.
