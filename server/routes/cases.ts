@@ -200,7 +200,17 @@ export function registerCaseRoutes(h: Hub): void {
               ),
           })
           .optional(),
-        response: {200: z.object({ok: z.literal(true)})},
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            version: z
+              .number()
+              .int()
+              .describe(
+                'The case version after this change. Send it with the next change.',
+              ),
+          }),
+        },
       },
     },
     async req => {
@@ -210,13 +220,13 @@ export function registerCaseRoutes(h: Hub): void {
           patch: z.record(z.string(), z.any()),
         })
         .parse(req.body);
-      await svc.update(
+      const version = await svc.update(
         await principalOf(req),
         (req.params as {id: string}).id,
         b.patch,
         b.version,
       );
-      return {ok: true as const};
+      return {ok: true as const, version};
     },
   );
   app.get('/api/board', async req => svc.board(await principalOf(req)));
