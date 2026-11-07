@@ -199,7 +199,7 @@ const FIXTURE_MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08'];
 const DUE_SPREAD = [0, 30, 60, 0, 30, -31];
 
 /** The earliest sample month whose disposition deadline (the month's last day plus the disposition days in force for that month, qc.disposition_days) is on or after `target`. */
-export function sampleMonthDueBy(
+function sampleMonthDueBy(
   target: string,
   dispositionDays: (sampleMonth: string) => number,
 ): string {
