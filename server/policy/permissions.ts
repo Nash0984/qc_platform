@@ -17,6 +17,10 @@ import {one, q} from '../db/client.js';
 import type {Audit} from '../audit/chain.js';
 import {DomainError} from '../domain/errors.js';
 
+/** NIST SP 800-63B-4 sec. 2.2: a step-up needs authentication assurance level 2 or higher. */
+const STEP_UP_AAL = 2;
+const MS_PER_MINUTE = 60_000;
+
 export interface Principal {
   id: string;
   kind: 'human' | 'service';
@@ -199,6 +203,15 @@ export class Policy {
     return this.cfg.humanGates.find(g => g.id === id)!;
   }
 
+  /** Whether the person confirmed a second factor within auth.mfa.stepUpMinutes, at AAL2 or higher. canDecide uses it for gates with stepUp. */
+  hasFreshStepUp(p: Principal, now: Date = new Date()): boolean {
+    if (p.aal < STEP_UP_AAL || !p.mfaAt) return false;
+    return (
+      now.getTime() - p.mfaAt.getTime() <=
+      this.cfg.auth.mfa.stepUpMinutes * MS_PER_MINUTE
+    );
+  }
+
   /** Evaluates a human-gate decision: right role, human principal, AAL2, fresh step-up, and separation of duties. */
   canDecide(
     p: Principal,
@@ -219,16 +232,14 @@ export class Policy {
         reason: `requires role ${g.requiredRole}`,
         rule: g.id,
       };
-    if (p.aal < 2)
+    if (p.aal < STEP_UP_AAL)
       return {
         allow: false,
         reason: 'multi-factor authentication required',
         rule: g.id,
       };
     if (g.stepUp) {
-      const win = this.cfg.auth.mfa.stepUpMinutes * 60_000;
-      const now = (ctx.now ?? new Date()).getTime();
-      if (!p.mfaAt || now - p.mfaAt.getTime() > win)
+      if (!this.hasFreshStepUp(p, ctx.now))
         return {
           allow: false,
           reason: 'recent multi-factor confirmation required',
