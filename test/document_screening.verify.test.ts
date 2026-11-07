@@ -227,7 +227,7 @@ async function picture(
   const img = sharpLib(raw, {raw: {width: n, height: n, channels: 1}});
   if (format === 'heif') return img.heif({compression: 'av1'}).toBuffer();
   if (format === 'jpeg') return img.jpeg({quality: 95}).toBuffer();
-  return img[format]().toBuffer();
+  return (format === 'webp' ? img.webp() : img.tiff()).toBuffer();
 }
 const codes = async (b: Buffer, type: string, ctx = CTX) =>
   (await screenFile(b, type, ctx)).map(f => f.code);

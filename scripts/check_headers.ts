@@ -264,9 +264,15 @@ export function checkFile(
   const head = leading(text, c);
   const bad = (message: string): Problem => ({file, message});
   const out: Problem[] = [];
+  // The first line of the top matter that carries each @tag, with its comment marks taken off.
+  const tags = new Map<string, string>();
+  for (const [, name, rest] of head.matchAll(
+    /^[ \t]*(?:\*|\/\/|--|#)?[ \t]*@(\w+)\b[ \t]*(.*)/gm,
+  ))
+    if (!tags.has(name)) tags.set(name, rest);
   const tag = (name: string) =>
-    new RegExp(`^[ \\t]*(?:\\*|//|--|#)?[ \\t]*@${name}\\b[ \\t]*(.*)`, 'm')
-      .exec(head)?.[1]
+    tags
+      .get(name)
       ?.replace(/(\*\/|-->)\s*$/, '')
       .trim();
   const f = tag('file');

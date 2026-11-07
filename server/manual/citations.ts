@@ -10,6 +10,13 @@
  * Access: none - pure text reading.
  */
 
+/** A section number: groups of digits joined by single dots, with one dot allowed at the end ("621", "621.3", "621.3."). */
+const isSectionNumber = (tok: string): boolean =>
+  tok
+    .replace(/\.$/, '')
+    .split('.')
+    .every(part => /^\d+$/.test(part));
+
 /** Section numbers named in one `@see` text: Handbook sections (`Handbook 310 s.1120, 1140`, `ss.621.3, 622`) and CFR sections (`7 CFR 273.9(d)(6)(i)` gives `273.9`). Order kept, repeats removed. */
 export function citedSections(see: string): string[] {
   const out: string[] = [];
@@ -18,8 +25,7 @@ export function citedSections(see: string): string[] {
     if (t && !out.includes(t)) out.push(t);
   };
   for (const m of see.matchAll(/Handbook\s+\d{3}\s+ss?\.\s*([\d.,\s]+)/g))
-    for (const tok of m[1].split(/[,\s]+/))
-      if (/^\d+(\.\d+)*\.?$/.test(tok)) add(tok);
+    for (const tok of m[1].split(/[,\s]+/)) if (isSectionNumber(tok)) add(tok);
   for (const m of see.matchAll(/\bCFR\s+(\d{3}\.\d+)/g)) add(m[1]);
   return out;
 }

@@ -48,14 +48,14 @@ const norm = (s: string) =>
   s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
-const SIGNATURES: Record<string, (b: Buffer) => boolean> = {
-  'application/pdf': b => b.subarray(0, 5).toString('latin1') === '%PDF-',
-  'text/plain': b => !b.includes(0),
-};
-const MEDIA_TYPES = [
-  ...Object.keys(SIGNATURES),
-  ...Object.keys(IMAGE_FORMATS),
-] as [string, ...string[]];
+const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
+  ['application/pdf', b => b.subarray(0, 5).toString('latin1') === '%PDF-'],
+  ['text/plain', b => !b.includes(0)],
+]);
+const MEDIA_TYPES = [...SIGNATURES.keys(), ...Object.keys(IMAGE_FORMATS)] as [
+  string,
+  ...string[],
+];
 const UploadSchema = z
   .object({
     docType: z.enum(DOC_TYPES as [string, ...string[]]).optional(),
@@ -375,7 +375,7 @@ export class DocumentService {
           tooManyPixels(head.width * head.height, max),
           413,
         );
-    } else if (!SIGNATURES[b.mediaType](bytes)) throw mismatch();
+    } else if (!SIGNATURES.get(b.mediaType)?.(bytes)) throw mismatch();
     if (
       b.requirementCode &&
       !(await one(
