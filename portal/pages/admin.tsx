@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles and reviewer grades, turn off with a confirmation and a reason, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for a second administrator, turn off with a confirmation and a reason, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -51,6 +51,24 @@ import {
 } from '@/components/ui/dialog';
 import {toast} from 'sonner';
 import {gradeWords} from '@/lib/grades';
+
+/** The server's reply when a privileged role waits for a second administrator (SEC-101(c)). */
+interface HeldReply {
+  roleGrant?: {id: string; roles: string[]};
+}
+/** Says which roles wait and who decides, in the roles' display names. Empty when nothing waits. */
+function waitingNote(r: HeldReply | undefined): string {
+  const roles = r?.roleGrant?.roles ?? [];
+  if (!roles.length) return '';
+  const names = roles.map(roleName);
+  const list =
+    names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return names.length === 1
+    ? `The ${list} role waits for a second administrator to approve it.`
+    : `The ${list} roles wait for a second administrator to approve them.`;
+}
 
 interface AdminUser {
   id: string;
@@ -166,10 +184,15 @@ export function Users() {
     !!h.data!.roles[r]?.permissions?.includes('case:work:assigned');
   const saveRole = async () => {
     try {
-      if (!(roleFor!.roles.length === 1 && roleFor!.roles[0] === newRole))
-        await api('POST', `/api/admin/users/${roleFor!.id}/roles`, {
-          roles: [newRole],
-        });
+      if (!(roleFor!.roles.length === 1 && roleFor!.roles[0] === newRole)) {
+        const r = await api<HeldReply>(
+          'POST',
+          `/api/admin/users/${roleFor!.id}/roles`,
+          {roles: [newRole]},
+        );
+        const note = waitingNote(r);
+        if (note) toast.success(`Role change saved. ${note}`);
+      }
       if (graded(newRole) && newGrade !== (roleFor!.grade ?? ''))
         await api('PUT', `/api/users/${roleFor!.id}/grade`, {
           grade: newGrade || null,
@@ -183,7 +206,7 @@ export function Users() {
   const create = async () => {
     try {
       setErr('');
-      await api('POST', '/api/admin/users', {
+      const made = await api<HeldReply>('POST', '/api/admin/users', {
         email: nu.email,
         name: nu.name,
         office: nu.office || undefined,
@@ -193,7 +216,7 @@ export function Users() {
       setNu({email: '', name: '', office: '', role: '', password: ''});
       setAdding(false);
       void u.reload();
-      toast.success('Account created');
+      toast.success(`Account created. ${waitingNote(made)}`.trim());
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -805,7 +828,7 @@ export function How() {
     <>
       <PageHead
         title="How it works"
-        sub="Who decides what, and the public rule behind each duty. Your State can rename roles, change duties and change who decides what without a software update. USDA's Food and Nutrition Administration (FNA, formerly FNS) is the Federal agency."
+        sub="Who decides what, and the public rule behind each duty. Your agency can rename roles, change duties and change who decides what without a software update. USDA's Food and Nutrition Administration (FNA, formerly FNS) is the Federal agency."
       />
       <Panel title="Decisions a person must make" className="mb-4">
         <Table aria-label="Decisions a person must make">

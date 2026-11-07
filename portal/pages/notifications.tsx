@@ -156,7 +156,7 @@ export default function Notifications({go}: {go: (t: string) => void}) {
       <>
         <PageHead
           title="Notifications"
-          sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your State sets up."
+          sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your agency sets up."
         />
         <Panel>
           <Empty>
@@ -179,7 +179,7 @@ export default function Notifications({go}: {go: (t: string) => void}) {
     <>
       <PageHead
         title="Notifications"
-        sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your State sets up."
+        sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your agency sets up."
       />
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <ul

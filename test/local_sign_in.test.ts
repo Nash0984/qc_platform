@@ -34,6 +34,7 @@ async function activeBreakGlass(e: Awaited<ReturnType<typeof apiEnv>>) {
     password: BG_PW,
     roles: ['system_admin'],
     actorId: 'test',
+    twoPersonControl: true, // made the way BreakGlassService.provision makes it
   });
 }
 

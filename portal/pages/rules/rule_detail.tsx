@@ -201,9 +201,9 @@ export function RuleDetail({
           </SheetTitle>
           <SheetDescription>
             Every version of this rule. When several apply on a date, the one
-            from the nearest jurisdiction is used: a city before its State, a
-            State before Federal. Within one jurisdiction the latest start date
-            wins.
+            from the nearest jurisdiction is used: a city before the
+            jurisdiction that holds it, and any jurisdiction before Federal.
+            Within one jurisdiction the latest start date wins.
           </SheetDescription>
           {id && (
             <p className="text-sm text-muted-foreground">

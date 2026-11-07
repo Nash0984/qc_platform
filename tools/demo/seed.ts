@@ -231,25 +231,27 @@ export function trainingSampleMonths(
   );
 }
 
-export function synthCase(
-  i: number,
-  seed = 7,
-  sampleMonth = FIXTURE_MONTHS[i % FIXTURE_MONTHS.length],
-) {
+/** True with probability `p` for a draw from `r`. Written as `p > r()` because lizard 1.24 reads `r() <` as a type argument and loses the function's end. */
+function chance(r: () => number, p: number) {
+  return p > r();
+}
+
+export function synthCase(i: number, seed = 7, sampleMonth?: string) {
+  const month = sampleMonth ?? FIXTURE_MONTHS[i % FIXTURE_MONTHS.length];
   const r = rng(seed * 1000 + i);
   const hh = 1 + Math.floor(r() * 5);
-  const earned = r() < 0.55 ? Math.round(700 + r() * 1500) : 0;
-  const unearned = r() < 0.4 ? Math.round(300 + r() * 700) : 0;
+  const earned = chance(r, 0.55) ? Math.round(700 + r() * 1500) : 0;
+  const unearned = chance(r, 0.4) ? Math.round(300 + r() * 700) : 0;
   const rent = Math.round(450 + r() * 900),
     util = Math.round(80 + r() * 250);
   const ew: Inputs = {
     hh,
-    ed: r() < 0.2,
-    cat: r() < 0.8,
+    ed: chance(r, 0.2),
+    cat: chance(r, 0.8),
     earned: earned * 100,
     unearned: unearned * 100,
-    medical: (r() < 0.15 ? Math.round(60 + r() * 200) : 0) * 100,
-    depcare: (r() < 0.1 ? Math.round(100 + r() * 300) : 0) * 100,
+    medical: (chance(r, 0.15) ? Math.round(60 + r() * 200) : 0) * 100,
+    depcare: (chance(r, 0.1) ? Math.round(100 + r() * 300) : 0) * 100,
     child: 0,
     rent: rent * 100,
     util: util * 100,
@@ -267,7 +269,7 @@ export function synthCase(
     type: 'Active' as const,
     reviewNo: String(260000 + i + 1).padStart(6, '0'),
     caseNumber: `SYN-${100000 + Math.floor(r() * 899999)}`,
-    sampleMonth,
+    sampleMonth: month,
     office: OFFICES[i % OFFICES.length],
     face: {
       head: `${NAMES[i % NAMES.length]} household`,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The State review results report: finished Active reviews by sample month and county office, with a State total, an optional month range, and a spreadsheet download. Its hint says these are sample results and not the official rate; the page above says so in full once.
+ * @file The agency review results report: finished Active reviews by sample month and county office, with an agency total, an optional month range, and a spreadsheet download. Its hint says these are sample results and not the official rate; the page above says so in full once.
  * @module components/app/review_results
  * @see X-15.1; 7 CFR 275.23
  * @remarks
@@ -67,7 +67,7 @@ export function ReviewResults() {
   };
   return (
     <Panel
-      title="State review results by month and county office"
+      title="Agency review results by month and county office"
       hint="Finished active-case reviews already sent to the Federal office (Food and Nutrition Administration, FNA, formerly FNS). These are sample results, not the official rate. Negative-case reviews have their own rate and are not in this report."
       actions={
         data?.rows ? (

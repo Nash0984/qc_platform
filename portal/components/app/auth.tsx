@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sign-in screens: the State sign-in buttons and the message when a return from the State's sign-in fails, email and password, passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
+ * @file Sign-in screens: the agency sign-in buttons and the message when a return from the agency's sign-in fails, email and password, passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
  * @module components/app/auth
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -15,14 +15,14 @@ import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
 import {KeyRound, ShieldCheck} from 'lucide-react';
 
-/** Plain messages for a failed return from the State's sign-in. The server sends only a short code (?signin=...), never its own text. */
+/** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
   idp_refused:
-    "Your State sign-in did not let you in. If you think that is wrong, ask your State's help desk.",
+    "Your agency sign-in did not let you in. If you think that is wrong, ask your agency's help desk.",
   bad_state:
     'Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.',
   saml_invalid:
-    "Your State sign-in sent an answer this system could not check. Try again. If it happens again, tell your State's help desk.",
+    "Your agency sign-in sent an answer this system could not check. Try again. If it happens again, tell your agency's help desk.",
   disabled: 'Your account is turned off. Contact your administrator.',
   no_role:
     'Your sign-in groups do not give you a role in this system. Contact your administrator.',
@@ -229,7 +229,7 @@ export function Auth({onDone}: {onDone: () => void}) {
       <div className="usa-alert usa-alert--warning usa-alert--slim">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
-            Your State's sign-in is not set up yet. Ask your system
+            Your agency's sign-in is not set up yet. Ask your system
             administrator.
           </p>
         </div>
@@ -250,7 +250,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         <p className="mt-1 mb-6 text-muted-foreground">
           {mode === 'demo'
             ? 'Sign in to continue.'
-            : 'Sign in with your State account.'}
+            : 'Sign in with your agency account.'}
         </p>
         {providerErr && (
           <div

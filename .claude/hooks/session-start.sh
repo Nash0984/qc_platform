@@ -2,18 +2,20 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Claude Code SessionStart hook for cloud sessions: installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), the git hooks and the Chromium build the locked playwright-core needs and puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment.
+# @file Claude Code SessionStart hook for cloud sessions: saves the session environment as soon as Node is in place, then installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), the git hooks and the Chromium build the locked playwright-core needs and puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment. Its stdout is one line for Claude: the tool versions it set up, or the line where it failed.
 # @module .claude/hooks/session-start
 # @see README.md "Run it"
 # @remarks
 # Data handled: none.
 # Access: none - runs as the session user in a Claude Code cloud container.
 set -euo pipefail
-# Install logs go to stderr: SessionStart adds a hook's stdout to Claude's context.
-exec 1>&2
+# Install logs go to stderr. Stdout (kept on fd 3) carries one summary line, which SessionStart adds to Claude's context.
+exec 3>&1 1>&2
+trap 'echo "session-start: failed at line $LINENO; the session may not have the tools in .nvmrc, package.json and requirements-dev.txt" >&3' ERR
 
 # Cloud sessions only; a developer machine follows README.md "Run it".
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+  echo "session-start: not a cloud session (CLAUDE_CODE_REMOTE is not true); set up the tools by hand per README.md" >&3
   exit 0
 fi
 
@@ -41,6 +43,13 @@ if [ ! -x "$node_dir/bin/node" ]; then
     tar -xJf "$tarball" && rm -f "$tarball")
 fi
 export PATH="$node_dir/bin:$PATH"
+# Save the environment now, before any later step can fail, so the session still gets this Node.
+env_file="${CLAUDE_ENV_FILE:-/dev/null}"
+{
+  echo "export PATH=\"$node_dir/bin:$PWD/.venv/bin:\$PATH\""
+  echo "export PLAYWRIGHT_BROWSERS_PATH=\"$cache/pw\""
+  echo 'export LANG=C.UTF-8'
+} >"$env_file"
 
 # npm: the version in devEngines in package.json. pnpm: the version in packageManager in portal/package.json.
 npm_version="$(node -p 'require("./package.json").devEngines.packageManager.version')"
@@ -76,16 +85,15 @@ if ! sha256sum --check --status "$portal_hashes" 2>/dev/null; then
   sha256sum .claude/hooks/session-start.sh portal/package.json portal/pnpm-lock.yaml >"$portal_hashes"
 fi
 
-# The pre-commit checks in .githooks/.
-npm run --silent hooks
+# The pre-commit checks in .githooks/ (git config needs a git checkout).
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  npm run --silent hooks
+fi
 
 # Chromium for the letter PDF tests, at the build the locked playwright-core expects.
 export PLAYWRIGHT_BROWSERS_PATH="$cache/pw"
 npx --no-install playwright-core install chromium >/dev/null
 
-# Every session needs these on its PATH and environment.
-{
-  echo "export PATH=\"$node_dir/bin:$PWD/.venv/bin:\$PATH\""
-  echo "export PLAYWRIGHT_BROWSERS_PATH=\"$cache/pw\""
-  echo 'export LANG=C.UTF-8'
-} >>"${CLAUDE_ENV_FILE:-/dev/null}"
+# The versions the session now has, checked against the pinned ones.
+[ "$(node -v)" = "v${node_version}" ] && [ "$(npm -v)" = "$npm_version" ] && [ "$(pnpm --dir portal -v)" = "$pnpm_version" ]
+echo "session-start: ready: node $(node -v), npm $(npm -v), pnpm $(pnpm --dir portal -v), $(.venv/bin/reuse --version | head -1), $(.venv/bin/ruff --version)" >&3
