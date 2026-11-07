@@ -826,7 +826,9 @@ export class AuthService {
     );
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     this.refuseHandRoles(next, target.provisioned_by);
-    const wrong = next.find(r => this.cfg.roles[r]?.kind !== target.kind);
+    // A Map lookup, so a role id from the request such as "constructor" never reads Object.prototype.
+    const roleDefs = new Map(Object.entries(this.cfg.roles));
+    const wrong = next.find(r => roleDefs.get(r)?.kind !== target.kind);
     if (wrong) throw this.roleKindError(wrong, target.kind);
   }
 
