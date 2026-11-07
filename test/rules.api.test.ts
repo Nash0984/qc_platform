@@ -11,7 +11,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {jurisdictionName} from '../portal/lib/terms.js';
+import {currentJurisdictions} from '../server/rules/index.js';
 
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
@@ -32,19 +32,15 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(tfp, 'the food plan cost is in force today');
   assert.equal(tfp.jurisdiction, 'US');
   assert.equal(typeof tfp.tier, 'number');
-  // The Applies to column (place() in portal/pages/rules/rule_display.ts) names the issuing jurisdiction from the row the API sends (Nov 6, 2026: rows such as "Variance amount" showed "US · undefined").
+  // The Applies to column (place() and jurisdictionName() in the web app) names each row from its jurisdiction id and the jurisdiction list: "Federal" for a root, the name otherwise. Nov 6, 2026: rows read a removed layer field and showed "US · undefined". The web app's own files cannot be imported here (the server type check refuses their browser imports), so this checks the data the names come from.
   const {rows} = list.json as {rows: {jurisdiction: string}[]};
-  const words = new Map(
-    rows.map(r => [r.jurisdiction, jurisdictionName(r.jurisdiction)]),
-  );
-  assert.equal(words.get('US'), 'Federal');
-  assert.equal(words.get('CA'), 'California');
-  assert.equal(words.get('NYC'), 'New York City');
-  for (const [code, w] of words)
-    assert.ok(
-      w !== code && !/undefined|null/.test(w),
-      `${code} shows as "${w}"`,
-    );
+  const tree = currentJurisdictions();
+  for (const r of rows) {
+    assert.ok(tree.has(r.jurisdiction), `${r.jurisdiction} is in the list`);
+    assert.ok(!('layer' in r) && !('office' in r), 'no layer or office field');
+  }
+  assert.deepEqual(tree.get('US').parents, [], 'US is a root: Federal');
+  assert.equal(tree.get('NYC').name, 'New York City');
   const tolerance = list.json.rows.find(
     (r: {id: string; inForce: boolean}) =>
       r.id === 'snap.param.tolerance' && r.inForce,
