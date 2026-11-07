@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Forwards security events to the state's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap. The collector must be on the deployment's outboundHosts list (X-21.1).
+ * @file Forwards security events, including privileged role requests and break-glass use, to the agency's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap. The collector must be on the deployment's outboundHosts list (X-21.1).
  * @module audit/siem
  * @see DE-6.6 (named in this file); X-21.1
  * @remarks
@@ -12,11 +12,12 @@
 import type {Audit} from './chain.js';
 import {checkOutbound} from '../outbound.js';
 
+/** Audit actions that are security events: sign-in, accounts, privileged role requests (role_grant.*), the break-glass account (breakglass.*), settings, the audit log, sessions, rules, consent and the call center. */
 const SECURITY =
-  /^(auth\.|user\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
+  /^(auth\.|user\.|role_grant\.|breakglass\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
 
 /**
- * DE-6.6: forward security events to the state's logging system as JSON lines over HTTPS.
+ * DE-6.6: forward security events to the agency's logging system as JSON lines over HTTPS.
  * Sends who, what, when and the outcome. Never the detail field, which can hold case content.
  * Failed batches are kept (up to a cap) and retried, so a collector outage does not lose events.
  */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first system administrator of one agency (the role holding user:admin, from the settings), on purpose and only once: it refuses if that agency already has a user. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only after the agency has an active administrator and only while no active account in the agency holds that role, so the first role request has someone to approve it. The count and the new account share one transaction under a per-agency advisory lock. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
+ * @file Creates the first system administrator of one agency (a role holding user:admin, from the settings), only while no active account in the agency holds such a role. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only while no active account in the agency holds that role, so a role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
  * @module scripts/create_admin
  * @see HG-14; docs/AUTH_DESIGN.md
  * @remarks
@@ -56,8 +56,8 @@ export async function activeHoldersInAgency(
 class Refused extends Error {}
 
 /**
- * Creates the agency's first system administrator (when the agency has no account) or, with `securityManager`, its first security manager (the role that decides gate HG-14, read from the settings).
- * The security manager is made only after the agency has an active administrator (a role holding user:admin, from the settings) and only while no active account holds HG-14's role.
+ * Creates the agency's first system administrator (a role holding user:admin, from the settings) while no active account holds such a role, or, with `securityManager`, its first security manager (the role that decides gate HG-14, from the settings) while no active account holds that role.
+ * Either can run first. The same runs recover an agency whose administrators or security managers were all turned off.
  * The lock, the count and the new account share one transaction (a per-agency advisory lock), so two runs at once cannot both pass. Returns the one-time password, or the reason it refused.
  */
 export async function createFirstAccount(
@@ -75,22 +75,17 @@ export async function createFirstAccount(
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `create_admin:${cfg.agencyId}`,
     ]);
-    if (!a.securityManager) {
-      const n = await usersInAgency(tx, cfg.agencyId);
-      if (n > 0)
-        throw new Refused(
-          `Refusing: agency ${cfg.agencyId} already has ${n} users. Its first administrator can only be created when it has none; use the administrator screens after that.`,
-        );
-      return;
-    }
-    if (!(await activeHoldersInAgency(tx, cfg.agencyId, adminRoles)))
-      throw new Refused(
-        `Refusing: agency ${cfg.agencyId} has no active ${roleName(cfg, adminRoles[0])} yet. Create the first administrator first, without --security-manager.`,
-      );
-    const n = await activeHoldersInAgency(tx, cfg.agencyId, [role]);
+    // Each role is made only while nobody active holds it, so the script also recovers an agency whose holders were all turned off.
+    const n = await activeHoldersInAgency(
+      tx,
+      cfg.agencyId,
+      a.securityManager ? [role] : adminRoles,
+    );
     if (n > 0)
       throw new Refused(
-        `Refusing: agency ${cfg.agencyId} already has ${n} active ${roleName(cfg, role)} accounts. Give the role to more people on the Accounts page, where a second person approves it.`,
+        a.securityManager
+          ? `Refusing: agency ${cfg.agencyId} already has ${n} active ${roleName(cfg, role)} accounts. Give the role to more people on the Accounts page, where a second person approves it.`
+          : `Refusing: agency ${cfg.agencyId} already has ${n} active ${roleName(cfg, role)} accounts. Make more administrators on the Accounts page, where a second person approves the role.`,
       );
   };
   const password = randomBytes(18).toString('base64url');

@@ -890,3 +890,56 @@ test("a provider group that maps to a privileged role gives it at once, with no 
     0,
   );
 });
+
+test("the provider turns off the agency's last active holder of gate HG-14's role like anyone else, and the audit row says lastDecider; with another holder active it does not (NIST 800-53 AC-2(3))", async () => {
+  const decider = loadStateConfig().humanGates.find(
+    g => g.id === 'HG-14',
+  )!.requiredRole;
+  const group = `qcp-${decider}`;
+  const {e, call, roles} = await world(c => {
+    c.auth.idpRoleMapping.map[group] = [decider];
+  });
+  const make = async (email: string, sub: string) =>
+    (await call('POST', '/scim/v2/Users', oktaUser(email, sub))).json as {
+      id: string;
+    };
+  const a = await make('sm-a@okta.local', '00usma');
+  const b = await make('sm-b@okta.local', '00usmb');
+  assert.equal(
+    (
+      await call('POST', '/scim/v2/Groups', {
+        schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+        displayName: group,
+        members: [
+          {value: a.id, display: 'sm-a@okta.local'},
+          {value: b.id, display: 'sm-b@okta.local'},
+        ],
+      })
+    ).status,
+    201,
+  );
+  assert.deepEqual(await roles(a.id), [decider]);
+  // The demo's own holders are off, so these two are the only active ones.
+  await e.db.query(
+    "UPDATE users SET status='disabled' WHERE provisioned_by<>'scim' AND id IN (SELECT user_id FROM user_roles WHERE role_id=$1)",
+    [decider],
+  );
+  const off = (id: string) =>
+    call('PATCH', `/scim/v2/Users/${id}`, {
+      schemas: [PATCH],
+      Operations: [{op: 'replace', value: {active: false}}],
+    });
+  const marker = async (id: string) =>
+    (
+      await e.db.query<{detail: string}>(
+        "SELECT detail FROM audit_log WHERE action='user.disable' AND outcome='success' AND resource_id=$1",
+        [id],
+      )
+    ).rows.map(
+      r => (JSON.parse(r.detail) as {lastDecider?: boolean}).lastDecider,
+    );
+  assert.equal((await off(a.id)).status, 200);
+  assert.deepEqual(await marker(a.id), [undefined], 'another holder is active');
+  assert.equal((await off(b.id)).status, 200);
+  assert.deepEqual(await marker(b.id), [true], 'the last holder');
+});

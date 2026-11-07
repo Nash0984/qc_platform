@@ -574,7 +574,7 @@ test('account messages say what to do next, in positive words (docs/COPY_STANDAR
   for (const m of messages) assert.doesNotMatch(m, /cannot|not found/i, m);
 });
 
-test('security events go to the collector without case content; a collector outage loses nothing', async () => {
+test('security events, including privileged role requests and break-glass use, go to the collector without case content; a collector outage loses nothing', async () => {
   const e = await apiEnv();
   const seen: string[] = [];
   let up = false;
@@ -612,6 +612,19 @@ test('security events go to the collector without case content; a collector outa
     outcome: 'success',
     detail: {x: 1},
   });
+  // Privileged role requests and the break-glass account, refusals too, are security events (NIST 800-53 AU-6, AC-2(12)).
+  for (const [action, outcome] of [
+    ['role_grant.request', 'success'],
+    ['role_grant.decide', 'deny'],
+    ['breakglass.enable', 'success'],
+  ] as const)
+    await e.audit.append({
+      actorId: null,
+      action,
+      resourceType: 'user',
+      outcome,
+      detail: {reason: 'Secret reason text'},
+    });
   await new Promise(r => setTimeout(r, 120));
   assert.equal(seen.length, 0, 'collector down: nothing delivered yet');
   up = true;
@@ -619,6 +632,13 @@ test('security events go to the collector without case content; a collector outa
   stop();
   const all = seen.join('\n');
   assert.match(all, /auth\.login/);
+  for (const action of [
+    'role_grant.request',
+    'role_grant.decide',
+    'breakglass.enable',
+  ])
+    assert.ok(all.includes(`"${action}"`), action);
+  assert.doesNotMatch(all, /Secret reason text/);
   // Look for the detail's name and field, not the bare number: a timestamp such as 13:46:05.999Z also holds 999.
   assert.doesNotMatch(all, /Maria Secret|"amount"/, 'detail never leaves');
   assert.doesNotMatch(
@@ -1665,7 +1685,10 @@ test('a hand role change that removes the role of gate HG-14 from its last activ
     )
   ).rows;
   assert.ok(told.length > 0);
-  assert.match(told[0].message, /admin:create -- --security-manager/);
+  assert.match(
+    told[0].message,
+    /admin:create -- --email .* --security-manager/,
+  );
   // Recovery: with no active holder left, admin:create makes a new one.
   const made = await createFirstAccount(w.e.cfg, w.e.auth, {
     email: 'new-sm@demo.example',
@@ -1799,4 +1822,43 @@ test('a sender turned off between the first check and the approval transaction i
   assert.equal(r.status, 409);
   assert.match(r.json.message, /no longer an active administrator/);
   assert.deepEqual(await w.rolesOf(pid), before);
+});
+
+test('with a second active holder of gate HG-14, removing the role from one applies, and turning one off writes no lastDecider marker (gate HG-14)', async () => {
+  const w = await twoAdmins();
+  // A third person receives security notices, so only the HG-14 rule is in play.
+  await w.e.auth.createUser({
+    email: 'auditor2@demo.example',
+    name: 'Second Auditor',
+    password: DEMO_PASSWORD,
+    roles: [w.e.cfg.accountManagement.fallbackRoles[0]],
+    provisionedBy: 'seed',
+  });
+  const sm2 = await w.e.auth.createUser({
+    email: 'sm2@demo.example',
+    name: 'Second Security Manager',
+    password: DEMO_PASSWORD,
+    roles: [w.deciderRole],
+    provisionedBy: 'seed',
+  });
+  const plain = Object.keys(w.e.cfg.roles).find(
+    r =>
+      w.e.cfg.roles[r].kind === 'human' &&
+      !w.e.cfg.roles[r].staffScoped &&
+      !w.e.cfg.accountManagement.privilegedRoles.includes(r),
+  )!;
+  const drop = await w.send(w.admin, 'POST', `/api/admin/users/${sm2}/roles`, {
+    roles: [plain],
+  });
+  assert.equal(drop.status, 200, JSON.stringify(drop.json));
+  assert.deepEqual(await w.rolesOf(sm2), [plain]);
+  // Give it back by the provider path, then turn one holder off.
+  await w.e.auth.setRoles(sm2, [w.deciderRole], 'identity-provider', true);
+  assert.equal(
+    await w.e.auth.disableAccount(w.smId, {actorId: w.adminId, reason: 'Left'}),
+    true,
+  );
+  const row = (await w.audits('user.disable', 'success')).at(-1)!;
+  assert.equal(row.resource_id, w.smId);
+  assert.equal((row.detail as {lastDecider?: boolean}).lastDecider, undefined);
 });
