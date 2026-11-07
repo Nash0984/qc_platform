@@ -692,6 +692,119 @@ test('FNS-245 item N: a negative case at Determination is asked for its disposit
   );
 });
 
+test('FNS-245: a negative case with its findings moves through supervisory review, and clearing freezes the findings with the valid or invalid result', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
+  await workCaseToDetermination(svc, rev1, c.id, null);
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [c.id]);
+  let g = await svc.get(rev1, c.id);
+  await svc.update(
+    rev1,
+    c.id,
+    {
+      findings: [],
+      disposition: DISP_COMPLETE,
+      negativeReview: {actionType: '1', notice: '1'},
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        !i.ok &&
+        i.text === 'Record the reason the agency gave (Form FNS-245 item K)',
+    ),
+    'a completed review asks for each FNS-245 item it lacks',
+  );
+  await assert.rejects(
+    () =>
+      svc.update(
+        rev1,
+        c.id,
+        {negativeReview: {actionType: '1', notice: '1', reason: '34'}},
+        g.summary.version,
+      ),
+    /negativeReview\.reason/,
+  );
+  await svc.update(
+    rev1,
+    c.id,
+    {
+      negativeReview: {
+        actionType: '1',
+        notice: '2',
+        reason: '11',
+        reasonValid: '1',
+      },
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        i.ok && i.text === 'FNS-245 findings recorded: the action is invalid',
+    ),
+    'a notice that broke the rules makes the action invalid (Handbook 310 s.1350.2)',
+  );
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  await svc.advance(rev1, c.id, g.summary.version);
+  g = await svc.get(rev1, c.id);
+  const words =
+    'The reviewer read the case record and the notice, checked the reason the agency gave against the record, and recorded the result on Form FNS-245.';
+  await svc.update(
+    rev1,
+    c.id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  await svc.advance(rev1, c.id, g.summary.version);
+  g = await svc.get(rev1, c.id);
+  assert.equal(g.summary.stageName, 'Supervisory review');
+  await svc.clearance(sup, c.id, {decision: 'cleared'});
+  const frozen = (
+    await w.db.query<{
+      disposition: string;
+      finding: string;
+      notice: string;
+      reason: string;
+      round: number;
+    }>(
+      'SELECT disposition, finding, notice, reason, round FROM negative_case_results WHERE case_id=$1',
+      [c.id],
+    )
+  ).rows;
+  assert.deepEqual(frozen, [
+    {
+      disposition: DISP_COMPLETE,
+      finding: 'invalid',
+      notice: '2',
+      reason: '11',
+      round: 1,
+    },
+  ]);
+  await assert.rejects(
+    () =>
+      w.db.query(
+        "UPDATE negative_case_results SET finding='valid' WHERE case_id=$1",
+        [c.id],
+      ),
+    /cannot be changed/,
+  );
+});
+
 test('FNS-380-1 item 7: an active case cannot leave Determination without a disposition, and a cleared one cannot change it', async () => {
   const w = await world();
   const {svc} = w;

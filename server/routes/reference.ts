@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Code lists, the plain "how it works" summary of roles, and the human-review gates.
+ * @file Code lists (FNS-380-1 and FNS-245), the plain "how it works" summary of roles, and the human-review gates.
  * @module routes/reference
  * @remarks
  * Data handled: Settings and code lists only; no case or personal data.
@@ -16,6 +16,7 @@ import {
   DISC,
   DISP,
   NEGATIVE_DISP,
+  FNS245,
   ELEMS,
   ELNAME,
   ELNAT,
@@ -38,6 +39,7 @@ export function registerReferenceRoutes(h: Hub): void {
     FIND,
     DISP,
     NEGATIVE_DISP,
+    FNS245,
     stages: d.cfg.workflow.stages,
     dispositionDays: qc.dispositionDays(
       todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),
