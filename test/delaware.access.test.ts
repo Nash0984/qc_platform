@@ -11,6 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {startSecurityExport} from '../server/audit/siem.js';
@@ -28,7 +29,7 @@ interface AccessRow {
   status: string;
 }
 const BG = 'breakglass@demo.example';
-const BG_PASSWORD = 'Correct-Horse-Battery-Staple-42!';
+const BG_PASSWORD = randomBytes(24).toString('base64url');
 const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
 };
