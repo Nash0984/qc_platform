@@ -5,10 +5,12 @@
  * @file Splits any policy document into manual pages by a split profile (a setting kept in the database, never a document type in code), cuts pages into retrieval passages, links rules to the pages their citations name, and compares two editions page by page.
  * @module manual/pages
  * @remarks
+ * A heading pattern comes from a person, so it runs on re2js (a JavaScript port of Google's RE2), whose match time grows only with the length of the line. A pattern written to backtrack cannot stall the server, and RE2 refuses look-arounds and back-references.
  * Data handled: public policy text and rule records only; no personal data.
  * Access: none - pure computation; the caller decides who may read or change profiles.
  */
 import {createHash} from 'node:crypto';
+import {RE2JS} from 're2js';
 import type {RuleRecord} from '../rules/types.js';
 
 /** How one kind of document is cut into pages. A State or a person with permission edits these; nothing here names a manual. */
@@ -90,15 +92,17 @@ export function profileProblems(p: unknown): string[] {
   if (o.mode === 'heading') {
     if (typeof o.pattern !== 'string' || o.pattern.length > 300)
       return ['Give a heading pattern of up to 300 characters'];
+    let named: Record<string, number>;
     try {
-      const re = new RegExp(o.pattern);
-      if (!o.pattern.includes('(?<section>'))
-        return ['The pattern needs a (?<section>...) part'];
-      void re;
+      named = RE2JS.compile(o.pattern).namedGroups();
     } catch {
-      return ['The heading pattern is not a valid expression'];
+      return [
+        'Fix the heading pattern. Use a plain regular expression with no look-ahead, look-behind or back-reference',
+      ];
     }
-    return [];
+    return Object.hasOwn(named, 'section')
+      ? []
+      : ['The pattern needs a (?<section>...) part'];
   }
   if (o.mode === 'xml')
     return typeof o.element === 'string' &&
@@ -186,7 +190,8 @@ export function splitDocument(
     return out;
   }
   const lines = raw.split('\n');
-  const re = new RegExp(profile.pattern);
+  const re = RE2JS.compile(profile.pattern);
+  const hasTitle = Object.hasOwn(re.namedGroups(), 'title');
   let start = 0;
   if (profile.skipContents) {
     let seen = false;
@@ -200,11 +205,13 @@ export function splitDocument(
   const heads: {section: string; title: string; from: number}[] = [];
   let last = -1;
   for (let i = start; i < lines.length; i++) {
-    const m = re.exec(lines[i]);
-    const g = m?.groups;
-    if (!g?.section) continue;
-    const lead = parseFloat(g.section);
-    const section = g.section.trim();
+    const m = re.matcher(lines[i]);
+    if (!m.find()) continue;
+    const found = m.group('section');
+    if (!found) continue;
+    const title = hasTitle ? m.group('title') : null;
+    const lead = parseFloat(found);
+    const section = found.trim();
     if (heads.some(h => h.section === section)) continue;
     if (profile.ordered && Number.isFinite(lead)) {
       if (
@@ -214,7 +221,7 @@ export function splitDocument(
         continue;
       last = lead;
     }
-    heads.push({section, title: g.title ?? section, from: i});
+    heads.push({section, title: title ?? section, from: i});
   }
   return heads.map((h, k) =>
     page(
