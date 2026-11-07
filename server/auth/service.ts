@@ -197,10 +197,12 @@ export class AuthService {
    */
   private async refuseBreakGlassEmail(
     email: string,
-    a: {twoPersonControl?: boolean; actorId?: string},
+    a: {twoPersonControl?: boolean; actorId?: string; provisionedBy?: string},
   ) {
     const bg = this.cfg.breakGlass?.email.toLowerCase();
     if (!bg || email !== bg || a.twoPersonControl) return;
+    // A person signing in, or the identity provider, gets no page name they cannot open.
+    const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
     await this.audit.append({
       actorId: a.actorId ?? null,
       action: 'user.create',
@@ -210,7 +212,9 @@ export class AuthService {
     });
     throw new AuthError(
       'break_glass_account',
-      'This is the emergency account address. Set up the emergency account on the Emergency access page, or use another email address.',
+      fromIdp
+        ? 'This email address is kept for the agency emergency account, so no account can be made for it here. Ask your administrator to use another email address.'
+        : 'This is the emergency account address. Set up the emergency account on the Emergency access page, or use another email address.',
       403,
     );
   }
@@ -553,6 +557,13 @@ export class AuthService {
       [this.cfg.agencyId, userId, role],
     );
     return (others?.n ?? 0) === 0;
+  }
+
+  /** Takes the per-agency transaction lock that every check of who still holds gate HG-14's role runs under (role removal and every turn-off), after the account row lock. */
+  async lockDeciders(tx: Queryable) {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `last_decider:${this.cfg.agencyId}`,
+    ]);
   }
 
   /** What an administrator is told when a role change would leave nobody to decide privileged role requests (gate HG-14). */
@@ -1019,9 +1030,7 @@ export class AuthService {
           !applied.includes(decider)
         ) {
           // Two removals at once take turns on a per-agency lock, so they cannot each see the other as the holder left.
-          await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-            `last_decider:${this.cfg.agencyId}`,
-          ]);
+          await this.lockDeciders(tx);
           if (await this.isLastDecider(userId, tx))
             throw this.lastDeciderError();
         }
@@ -1561,7 +1570,9 @@ export class AuthService {
         );
         return this.closeGrants(tx, userId, by.actorId, CLOSED_BY_TURN_OFF);
       },
+      // After the row lock, the per-agency lock: two turn-offs at once both see the holder count and both write the marker.
       async tx => {
+        await this.lockDeciders(tx);
         last = await this.isLastDecider(userId, tx);
       },
       () => (last ? {lastDecider: true} : {}),

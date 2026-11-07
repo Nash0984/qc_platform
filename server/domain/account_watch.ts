@@ -363,6 +363,15 @@ export class AccountWatch {
 
   // ---------- AC-2(3)(d): inactivity ----------
 
+  /** Whether the account holds a role in accountManagement.privilegedRoles, which comes back on only through an approved role request (gate HG-14). */
+  private async holdsPrivileged(userId: string): Promise<boolean> {
+    return !!(await one(
+      this.db,
+      'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)',
+      [userId, this.am.privilegedRoles],
+    ));
+  }
+
   /** The inactivity clock never starts before the first run, so switching this on never switches off old accounts without warning first. */
   private async clockStart(now: Date): Promise<Date> {
     let start = await this.getState('inactivity_start');
@@ -398,7 +407,9 @@ export class AccountWatch {
           disabled++;
           await this.emailPerson(
             u.email,
-            `Your QC account was turned off because it was not used for ${limit} days. To use it again, ask your supervisor to have it turned back on.`,
+            (await this.holdsPrivileged(u.id))
+              ? `Your QC account was turned off because it was not used for ${limit} days. It has a privileged role, so to use it again an administrator sends a role request and ${this.auth.deciderWords()} approves it.`
+              : `Your QC account was turned off because it was not used for ${limit} days. To use it again, ask your supervisor to have it turned back on.`,
           );
         }
         continue;
@@ -708,7 +719,7 @@ export class AccountWatch {
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the agency's sign-in system" : ''}.${(d as {lastDecider?: boolean}).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create -- --security-manager.` : ''}`,
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the agency's sign-in system" : ''}.${(d as {lastDecider?: boolean}).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create -- --email <address> --name "<full name>" --security-manager (docs/AUTH_DESIGN.md, "The first security manager").` : ''}`,
           detail: {reason: d.reason ?? d.via ?? null},
         });
       if (

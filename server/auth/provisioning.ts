@@ -182,6 +182,9 @@ export class Provisioning {
       active && p && p.accountResolution === 'subject' && u.scim_external_id;
     // The change and its audit entry commit together, so the account watch never misses it (NIST 800-53 AC-2(h)).
     const notify = await this.db.transaction(async tx => {
+      // The account row lock, then the per-agency lock that every check of the last HG-14 holder runs under, as AuthService.setRoles takes them.
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [userId]);
+      if (!active) await this.auth.lockDeciders(tx);
       if (!active)
         await tx.query(
           "UPDATE users SET status='disabled', idp_issuer=NULL, idp_subject=NULL, updated_at=now() WHERE id=$1",
