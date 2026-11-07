@@ -292,7 +292,7 @@ function ReviewAccounts({
             <DialogDescription>
               The account is turned off now and every session ends. An
               administrator can switch it back on later. If the account comes
-              from the State's sign-in system, also ask the identity team to
+              from the agency's sign-in system, also ask the identity team to
               remove the person's groups.
             </DialogDescription>
           </DialogHeader>

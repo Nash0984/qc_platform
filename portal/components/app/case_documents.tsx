@@ -463,8 +463,8 @@ function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
         These checks are advice. They never decide whether a document is
         accepted.{' '}
         {fl.data!.measurement
-          ? `Last measured ${fmtLong(fl.data!.measurement.runAt)}: they matched the State's labels on ${fl.data!.measurement.agreement}% of ${fl.data!.measurement.sampleSize} sample files.`
-          : 'The checks have not been measured against a State-labelled sample yet.'}
+          ? `Last measured ${fmtLong(fl.data!.measurement.runAt)}: they matched the agency's labels on ${fl.data!.measurement.agreement}% of ${fl.data!.measurement.sampleSize} sample files.`
+          : 'The checks have not been measured against an agency-labeled sample yet.'}
       </p>
       {can && !!docs.length && (
         <div className="mb-3 flex flex-wrap gap-2">
@@ -576,7 +576,7 @@ export function CaseDocuments({id}: {id: string}) {
           done={reloadAll}
         />
       </Panel>
-      <Panel title="Checklist: what the State asks for">
+      <Panel title="Checklist: what the agency asks for">
         {cl.loading ? (
           <Loading />
         ) : cl.error ? (
@@ -600,7 +600,7 @@ export function CaseDocuments({id}: {id: string}) {
       <Panel title="Employer and payroll verification">
         <EmployerVerification caseId={id} onChange={() => {}} />
       </Panel>
-      <Panel title="Wage data the State supplies">
+      <Panel title="Wage data the agency supplies">
         <WageData caseId={id} />
       </Panel>
       <Panel title="Document checks">

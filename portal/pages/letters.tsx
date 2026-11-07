@@ -101,17 +101,18 @@ const KIND: Record<string, string> = {
   reminder: 'Reminder',
   adverse_action: 'Notice of change to benefits',
 };
-const FIELDS = [
-  'review_no',
-  'case_number',
-  'household_head',
-  'sample_month',
-  'sent_on',
-  'response_due',
-  'effective_date',
-  'appeal_deadline',
-  'contact_number',
-  'return_address',
+/** The case details a letter can fill in: the name typed in double braces, and its plain meaning shown beside it. */
+const FIELDS: [string, string][] = [
+  ['review_no', 'review number'],
+  ['case_number', 'case number'],
+  ['household_head', 'head of household'],
+  ['sample_month', 'sample month'],
+  ['sent_on', 'date sent'],
+  ['response_due', 'date the answer is due'],
+  ['effective_date', 'date the change takes effect'],
+  ['appeal_deadline', 'last day to ask for a fair hearing'],
+  ['contact_number', 'phone number to call'],
+  ['return_address', 'return address'],
 ];
 const err = (e: unknown) => toast.error((e as Error).message);
 /** Today on the agency's calendar as YYYY-MM-DD, the value a date field takes. */
@@ -1126,8 +1127,9 @@ function Templates() {
               hint={
                 <>
                   To put in case details, write a name in double braces, for
-                  example {'{{household_head}}'}. You can use:{' '}
-                  {FIELDS.join(', ')}.
+                  example {'{{household_head}}'} for the head of household. You
+                  can use:{' '}
+                  {FIELDS.map(([k, v]) => `{{${k}}} (${v})`).join(', ')}.
                 </>
               }
               value={f.body}
