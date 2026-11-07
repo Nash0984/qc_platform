@@ -23,7 +23,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- A pull request merges only after `npm run verify` passes on its head commit.
+- The merge gate is `npm run verify` on the pull request's head commit.
 - GitHub Actions runs it on each push (`.github/workflows/verify.yml`).
 - CircleCI runs the same jobs on each push (`.circleci/config.yml`).
 - Both use the same 5 jobs: checks, 3 test parts on Postgres 18.6, and changed-line coverage.
