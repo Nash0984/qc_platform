@@ -13,7 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {bootWorld, agencyDay} from './support.js';
+import {bootWorld, agencyDay, failingDb} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {
   loadControls,
@@ -105,8 +105,29 @@ test('S-19: the package has every review area, shows missing evidence as gaps, a
     'a missing TLS scan is a gap',
   );
   assert.ok(r.areas.find(a => a.id === 'physical')!.outsideTheProduct);
+  // The demo agency has active reviewers and a security manager, so the access section counts them. It listed no roles while it read a column that no longer exists.
+  const people = (role: string) =>
+    r.access.roles.find(x => x.role === role)?.people ?? 0;
+  assert.ok(people('qc_reviewer') >= 1, 'active reviewers are counted');
+  assert.ok(people('security_manager') >= 1, 'the security manager is counted');
   assert.ok(r.status.provisionalTargets.length > 0);
   assert.equal(r.auditChain.intact, true);
+});
+
+test('S-19: a failed read of staff roles stops the package; it never shows the agency as having no roles', async () => {
+  const w = await world();
+  // Matches the role count query only: "SELECT ur.role_id AS role, count(*)::int AS people ..." fails; "SELECT kind ... FROM ops_evidence" runs.
+  // https://regex101.com/?flavor=javascript&regex=AS%20people%20FROM%20user_roles&flags=gm&testString=SELECT%20ur.role_id%20AS%20role%2C%20count%28*%29%3A%3Aint%20AS%20people%20FROM%20user_roles%20ur%0ASELECT%20kind%20FROM%20ops_evidence
+  const review = new SecurityReviewService(
+    failingDb(w.db, /AS people FROM user_roles/),
+    w.cfg,
+    w.audit,
+    w.ops,
+  );
+  await assert.rejects(
+    review.build(await w.P('securitymgr@demo.example')),
+    /database unavailable/,
+  );
 });
 
 test('S-19: evidence recorded through the ops service appears in the package and clears its gap', async () => {

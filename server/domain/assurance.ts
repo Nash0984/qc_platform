@@ -90,7 +90,7 @@ export class AssuranceService {
           this.db,
           'SELECT * FROM feature_switches WHERE agency_id=$1 ORDER BY 1',
           [t],
-        ).catch(() => []),
+        ),
       };
     } else if (section === 'rules') {
       const s = summarize(await loadRuleRecords(this.db), this.today());
