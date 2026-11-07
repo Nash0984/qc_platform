@@ -18,7 +18,7 @@ npm run tools:python             # the hash-pinned lint and coverage tools in .v
 npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
-npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager   # once, while nobody holds the role that approves privileged roles (gate HG-14)
+npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager   # once, after the first administrator, while no active account holds the role that approves privileged roles (gate HG-14)
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
 npm run verify                   # every check and every test; run it before you open a pull request (`.github/workflows/verify.yml` also runs it on each push and sends coverage to Codacy)

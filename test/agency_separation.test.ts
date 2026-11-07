@@ -287,23 +287,29 @@ test('db_check fingerprints the group grants, and a revoked grant shows as a dif
   }
 });
 
-test('create_admin makes the first administrator once, then the first security manager once, each with a one-time password and an audit row (gate HG-14 needs someone to decide)', async () => {
+test('create_admin makes the first administrator once, then the first security manager once and only after an active administrator, each with a one-time password and a create_admin audit row (gate HG-14 needs someone to decide)', async () => {
   const w = await bootWorld();
   assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
   const make = (securityManager: boolean, email: string) =>
-    createFirstAccount(w.db, w.cfg, w.auth, {
-      email,
-      name: email,
-      securityManager,
-    });
+    createFirstAccount(w.cfg, w.auth, {email, name: email, securityManager});
+  // Wrong order: no administrator yet, so no security manager.
+  const early = await make(true, 'early-sm@agency.example');
+  assert.ok('refused' in early);
+  assert.match(early.refused, /Create the first administrator first/);
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
   const admin = await make(false, 'first-admin@agency.example');
   assert.ok('password' in admin);
+  assert.ok(
+    w.cfg.roles[admin.role].permissions.includes('user:admin'),
+    'the first administrator role comes from the settings',
+  );
   assert.ok('refused' in (await make(false, 'second-admin@agency.example')));
   const sm = await make(true, 'first-sm@agency.example');
   assert.ok('password' in sm);
   assert.equal(sm.role, w.auth.policy.gate('HG-14').requiredRole);
   const refused = await make(true, 'second-sm@agency.example');
   assert.ok('refused' in refused);
+  assert.match(refused.refused, /already has 1 active/);
   const made = (
     await w.db.query<{email: string; must: boolean; roles: string}>(
       `SELECT u.email, u.must_change_password AS must, string_agg(ur.role_id, ',') AS roles
@@ -318,12 +324,41 @@ test('create_admin makes the first administrator once, then the first security m
       ['first-sm@agency.example', true, sm.role],
     ],
   );
-  assert.equal(
-    (
-      await w.db.query(
-        "SELECT 1 FROM audit_log WHERE action='user.create' AND outcome='success'",
-      )
-    ).rows.length,
-    2,
+  const created = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='user.create' AND outcome='success' ORDER BY seq",
+    )
+  ).rows.map(r => (JSON.parse(r.detail) as {via: string}).via);
+  assert.deepEqual(created, ['create_admin', 'create_admin']);
+});
+
+test('create_admin counts only active security managers: with the only one turned off it makes a new one; two runs at once make one (gate HG-14)', async () => {
+  const w = await bootWorld();
+  const make = (email: string) =>
+    createFirstAccount(w.cfg, w.auth, {
+      email,
+      name: email,
+      securityManager: true,
+    });
+  assert.ok(
+    'password' in
+      (await createFirstAccount(w.cfg, w.auth, {
+        email: 'first-admin@agency.example',
+        name: 'First Admin',
+        securityManager: false,
+      })),
+  );
+  assert.ok('password' in (await make('first-sm@agency.example')));
+  await w.db.query(
+    "UPDATE users SET status='disabled' WHERE email='first-sm@agency.example'",
+  );
+  // Two runs at the same moment: the advisory lock lets one count and create before the other counts.
+  const both = await Promise.all([
+    make('second-sm@agency.example'),
+    make('third-sm@agency.example'),
+  ]);
+  assert.deepEqual(
+    both.map(r => ('password' in r ? 'made' : 'refused')).sort(),
+    ['made', 'refused'],
   );
 });
