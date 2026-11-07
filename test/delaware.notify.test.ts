@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHmac} from 'node:crypto';
+import {createHmac, randomBytes} from 'node:crypto';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {NotificationService} from '../server/domain/notify/service.js';
@@ -22,7 +22,7 @@ import {
 } from '../server/domain/notify/providers.js';
 import type {Principal} from '../server/policy/permissions.js';
 
-const SECRET = 'inbound-secret';
+const SECRET = randomBytes(32).toString('hex');
 const console_ = new ConsoleProvider(SECRET);
 registerProvider(console_);
 class Flaky implements Provider {
