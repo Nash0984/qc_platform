@@ -664,8 +664,9 @@ test('FNS-245 item N: a negative case at Determination is asked for its disposit
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example');
   const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
-  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [c.id]);
+  // The shared fixture works an active case; the case becomes negative once it is at Determination.
   await workCaseToDetermination(svc, rev1, c.id, null);
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [c.id]);
   let g = await svc.get(rev1, c.id);
   const ask = `Record the disposition of the review (Form FNS-245 item N): ${NEGATIVE_DISP_WORDS}`;
   assert.ok(g.gate.items.some(i => !i.ok && i.text === ask));
@@ -685,6 +686,10 @@ test('FNS-245 item N: a negative case at Determination is asked for its disposit
     ),
   );
   assert.ok(!g.gate.items.some(i => i.text === ask));
+  assert.ok(
+    !g.gate.items.some(i => i.text.startsWith('Computation sheet')),
+    'a negative case has no computation sheet to accept',
+  );
 });
 
 test('FNS-380-1 item 7: an active case cannot leave Determination without a disposition, and a cleared one cannot change it', async () => {
