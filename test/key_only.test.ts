@@ -40,6 +40,7 @@ async function withBreakGlass(mut?: (c: AgencyConfig) => void) {
     password: BG_PW,
     roles: ['system_admin'],
     actorId: 'test',
+    twoPersonControl: true, // made the way BreakGlassService.provision makes it
   });
   const jar: Jar = {};
   const login = async (email = BG, password = BG_PW) => {

@@ -938,11 +938,6 @@
       "count": 1
     }
   },
-  "server/routes/admin.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/routes/auth_routes.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1

@@ -1262,9 +1262,42 @@
         }
       },
       "post": {
+        "operationId": "admin.createUser",
+        "summary": "Create an account; a privileged role in it waits for a second administrator",
         "tags": ["admin"],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string"},
+                    "roleGrant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The role request."
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {"type": "string"},
+                          "description": "The privileged roles that wait."
+                        }
+                      },
+                      "required": ["id", "roles"],
+                      "additionalProperties": false,
+                      "description": "Present when a privileged role waits for a second administrator."
+                    }
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -1273,6 +1306,8 @@
     },
     "/api/admin/users/{id}/roles": {
       "post": {
+        "operationId": "admin.setRoles",
+        "summary": "Replace an account's roles; a privileged role added here waits for a second administrator",
         "tags": ["admin"],
         "parameters": [
           {
@@ -1283,7 +1318,38 @@
           }
         ],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "roleGrant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The role request."
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {"type": "string"},
+                          "description": "The privileged roles that wait."
+                        }
+                      },
+                      "required": ["id", "roles"],
+                      "additionalProperties": false,
+                      "description": "Present when a privileged role waits for a second administrator."
+                    }
+                  },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
@@ -1345,8 +1411,7 @@
                 "properties": {
                   "reason": {
                     "description": "Why the sign-in is reset. Required, 3 to 500 characters.",
-                    "type": "string",
-                    "maxLength": 500
+                    "type": "string"
                   }
                 }
               }
@@ -1414,6 +1479,126 @@
         ],
         "responses": {
           "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/admin/role-grants": {
+      "get": {
+        "operationId": "admin.listRoleGrants",
+        "summary": "List the privileged role requests that wait for a second administrator",
+        "tags": ["admin"],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string"},
+                      "userId": {
+                        "type": "string",
+                        "description": "The account the roles are for."
+                      },
+                      "userName": {"type": "string"},
+                      "roles": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "The privileged roles asked for."
+                      },
+                      "requestedBy": {
+                        "type": "string",
+                        "description": "The administrator who asked."
+                      },
+                      "requestedByName": {"type": "string"},
+                      "requestedAt": {
+                        "type": "string",
+                        "description": "When the request was made (ISO 8601)."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "userId",
+                      "userName",
+                      "roles",
+                      "requestedBy",
+                      "requestedByName",
+                      "requestedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/admin/role-grants/{id}/decide": {
+      "post": {
+        "operationId": "admin.decideRoleGrant",
+        "summary": "Approve or refuse a privileged role request, as an administrator other than the requester and the person",
+        "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "description": "approve adds the roles; refuse leaves the account as it is.",
+                    "type": "string",
+                    "enum": ["approve", "refuse"]
+                  },
+                  "reason": {
+                    "description": "Why. Required, 3 to 500 characters.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string", "maxLength": 80},
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The role request to decide."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "status": {
+                      "type": "string",
+                      "enum": ["approved", "refused"]
+                    },
+                    "roles": {"type": "array", "items": {"type": "string"}}
+                  },
+                  "required": ["ok", "status", "roles"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},

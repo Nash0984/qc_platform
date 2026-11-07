@@ -2,26 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Administration routes: accounts, roles, service keys, the sign-in reset after a lost passkey or security key, the configuration view, and the audit log and its check.
+ * @file Administration routes: accounts, roles, the list and decision of privileged role requests, service keys, the sign-in reset after a lost passkey or security key, the configuration view, and the audit log and its check.
  * @module routes/admin
  * @remarks
- * Data handled: Account details (names, emails, roles, reviewer grades) and the audit log, shown with the name of the person behind each entry. No case data.
- * Access: user:admin for accounts and roles. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Data handled: Account details (names, emails, roles, reviewer grades), role requests with the decider's reason, and the audit log, shown with the name of the person behind each entry. No case data.
+ * Access: user:admin for accounts and roles. A privileged role an administrator gives here waits for a second administrator, who holds user:admin, is neither the requester nor the person, and confirmed a second factor recently (checked in AuthService.decideRoleGrant); the decision needs a reason of 3 to 500 characters. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {FastifyRequest} from 'fastify';
 import type {Hub} from './hub.js';
 import {z} from 'zod';
 import {one, q} from '../db/client.js';
-import {AuthError} from '../auth/service.js';
+import {AuthError, LAST_WATCHERS, NO_USER} from '../auth/service.js';
 import {DomainError} from '../domain/cases.js';
 import type {Principal} from '../policy/permissions.js';
 
 /** What a person without user:admin is told when they try to change an account. */
 const NOT_ADMIN =
   'A system administrator makes account changes. Ask one to make this change.';
-/** What the person is told when the account id is not in this agency. */
-const NO_USER =
-  'No account in this agency has that id. Refresh the account list and try again.';
 
 const idOf = (req: FastifyRequest) => (req.params as {id: string}).id;
 
@@ -84,18 +81,8 @@ async function keepWatchers(
   h: Hub,
   actorId: string,
   userId: string,
-  newRoles?: string[],
 ): Promise<void> {
-  const am = h.d.cfg.accountManagement;
-  const watchRoles = [...am.notifyRoles, ...am.fallbackRoles];
-  const isWatcher = !!(await one(
-    h.d.db,
-    'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)',
-    [userId, watchRoles],
-  ));
-  if (!isWatcher || (newRoles && newRoles.some(r => watchRoles.includes(r))))
-    return;
-  if ((await h.auth.watchersLeftWithout(userId)) >= 2) return;
+  if (!(await h.auth.leavesTooFewWatchers(userId))) return;
   await h.audit.append({
     actorId,
     action: 'user.change',
@@ -104,11 +91,7 @@ async function keepWatchers(
     outcome: 'deny',
     detail: {why: 'too few left to receive security notices'},
   });
-  throw new DomainError(
-    'last_watchers',
-    'This would leave fewer than two people to receive security notices. Give another person the security manager or security auditor role first.',
-    409,
-  );
+  throw new DomainError('last_watchers', LAST_WATCHERS, 409);
 }
 
 async function listUsers(h: Hub, req: FastifyRequest) {
@@ -140,6 +123,29 @@ async function listUsers(h: Hub, req: FastifyRequest) {
   }));
 }
 
+/** The privileged roles an administrator gave that wait for a second administrator, and their request (SEC-101(c)). */
+const HeldGrant = z
+  .object({
+    id: z.string().describe('The role request.'),
+    roles: z.array(z.string()).describe('The privileged roles that wait.'),
+  })
+  .describe('Present when a privileged role waits for a second administrator.');
+// Reply schemas only: the body is checked after sign-in, so a caller who is not signed in or not an administrator hears that first.
+const createUserSchema = {
+  operationId: 'admin.createUser',
+  summary:
+    'Create an account; a privileged role in it waits for a second administrator',
+  response: {200: z.object({id: z.string(), roleGrant: HeldGrant.optional()})},
+};
+const setRolesSchema = {
+  operationId: 'admin.setRoles',
+  summary:
+    "Replace an account's roles; a privileged role added here waits for a second administrator",
+  response: {
+    200: z.object({ok: z.literal(true), roleGrant: HeldGrant.optional()}),
+  },
+};
+
 async function createUser(h: Hub, req: FastifyRequest) {
   const p = await mustBeAdmin(h, req, 'user.create');
   const b = z
@@ -151,9 +157,8 @@ async function createUser(h: Hub, req: FastifyRequest) {
       office: z.string().optional(),
     })
     .parse(req.body);
-  return {
-    id: await h.auth.createUser({...b, mustChange: true, actorId: p.id}),
-  };
+  // A privileged role waits for a second administrator (SEC-101(c)); the reply names the request so the page can say so.
+  return h.auth.createAccount({...b, mustChange: true, actorId: p.id});
 }
 
 async function setRoles(h: Hub, req: FastifyRequest) {
@@ -161,9 +166,93 @@ async function setRoles(h: Hub, req: FastifyRequest) {
   const id = idOf(req);
   const b = z.object({roles: z.array(z.string()).min(1)}).parse(req.body);
   await refuseBreakGlass(h, p.id, id, 'user.roles');
-  await keepWatchers(h, p.id, id, b.roles);
-  await h.auth.setRoles(id, b.roles, p.id);
-  return {ok: true};
+  // setRoles keeps two people receiving security notices, counting only the roles that apply now.
+  return {ok: true as const, ...(await h.auth.setRoles(id, b.roles, p.id))};
+}
+
+// ---------- privileged role requests: a second administrator decides (SEC-101(c), NIST 800-53 AC-5) ----------
+const RoleGrant = z.object({
+  id: z.string(),
+  userId: z.string().describe('The account the roles are for.'),
+  userName: z.string(),
+  roles: z.array(z.string()).describe('The privileged roles asked for.'),
+  requestedBy: z.string().describe('The administrator who asked.'),
+  requestedByName: z.string(),
+  requestedAt: z.string().describe('When the request was made (ISO 8601).'),
+});
+const listGrantsSchema = {
+  operationId: 'admin.listRoleGrants',
+  summary:
+    'List the privileged role requests that wait for a second administrator',
+  response: {200: z.array(RoleGrant)},
+};
+const GrantParams = z.object({
+  id: z.string().max(80).describe('The role request to decide.'),
+});
+const ASK_GRANT_REASON =
+  'Enter why you are approving or refusing this role request, in 3 to 500 characters.';
+const GrantDecision = z.object({
+  decision: z.enum(['approve', 'refuse'], {
+    error: 'Choose approve or refuse, then send again.',
+  }),
+  reason: z
+    .string({error: ASK_GRANT_REASON})
+    .trim()
+    .min(3, ASK_GRANT_REASON)
+    .max(500, ASK_GRANT_REASON),
+});
+const decideGrantSchema = {
+  operationId: 'admin.decideRoleGrant',
+  summary:
+    'Approve or refuse a privileged role request, as an administrator other than the requester and the person',
+  params: GrantParams,
+  // Every field is optional here so a caller who is not signed in gets "sign in required"; both are required and checked after sign-in.
+  body: z
+    .object({
+      decision: z
+        .enum(['approve', 'refuse'])
+        .optional()
+        .describe(
+          'approve adds the roles; refuse leaves the account as it is.',
+        ),
+      // No length limit here: the handler checks 3 to 500 characters after sign-in and says what to enter.
+      reason: z
+        .string()
+        .optional()
+        .describe('Why. Required, 3 to 500 characters.'),
+    })
+    .optional(),
+  response: {
+    200: z.object({
+      ok: z.literal(true),
+      status: z.enum(['approved', 'refused']),
+      roles: z.array(z.string()),
+    }),
+  },
+};
+
+async function listRoleGrants(h: Hub, req: FastifyRequest) {
+  await mustBeAdmin(h, req);
+  return h.auth.pendingRoleGrants();
+}
+
+async function decideRoleGrant(h: Hub, req: FastifyRequest) {
+  const p = await mustBeAdmin(h, req, 'role_grant.decide');
+  const r = GrantDecision.safeParse(req.body ?? {});
+  if (!r.success)
+    throw new DomainError(
+      'invalid',
+      r.error.issues[0]?.message ?? ASK_GRANT_REASON,
+      400,
+    );
+  const id = GrantParams.parse(req.params).id;
+  const done = await h.auth.decideRoleGrant(
+    p,
+    id,
+    r.data.decision,
+    r.data.reason,
+  );
+  return {ok: true as const, ...done};
 }
 
 /** Why an account is turned off or back on: required, 3 to 500 characters, because the audit row keeps it as the reason (NIST 800-53 AC-2). The errors say what to enter. */
@@ -238,7 +327,10 @@ const ResetReason = z.object({
     .string({error: 'Say why you are resetting this sign-in.'})
     .trim()
     .min(3, 'Say why you are resetting this sign-in.')
-    .max(500),
+    .max(
+      500,
+      'Say why you are resetting this sign-in, in 500 characters or fewer.',
+    ),
 });
 const resetSchema = {
   operationId: 'admin.resetSignIn',
@@ -250,7 +342,6 @@ const resetSchema = {
     .object({
       reason: z
         .string()
-        .max(500)
         .optional()
         .describe('Why the sign-in is reset. Required, 3 to 500 characters.'),
     })
@@ -354,14 +445,26 @@ export function registerAdminRoutes(h: Hub): void {
   const {app} = h;
   // ---------- administration: accounts, roles, audit (no case access) ----------
   app.get('/api/admin/users', req => listUsers(h, req));
-  app.post('/api/admin/users', req => createUser(h, req));
-  app.post('/api/admin/users/:id/roles', req => setRoles(h, req));
+  app.post('/api/admin/users', {schema: createUserSchema}, req =>
+    createUser(h, req),
+  );
+  app.post('/api/admin/users/:id/roles', {schema: setRolesSchema}, req =>
+    setRoles(h, req),
+  );
   app.post('/api/admin/users/:id/disable', req => disableUser(h, req));
   app.post('/api/admin/users/:id/enable', req => enableUser(h, req));
   app.post('/api/admin/users/:id/reset-sign-in', {schema: resetSchema}, req =>
     resetSignIn(h, req),
   );
   app.post('/api/admin/users/:id/api-key', req => createApiKey(h, req));
+  app.get('/api/admin/role-grants', {schema: listGrantsSchema}, req =>
+    listRoleGrants(h, req),
+  );
+  app.post(
+    '/api/admin/role-grants/:id/decide',
+    {schema: decideGrantSchema},
+    req => decideRoleGrant(h, req),
+  );
   app.get('/api/admin/config', req => viewConfig(h, req));
   app.get('/api/audit', req => viewAudit(h, req));
   app.get('/api/audit/verify', req => verifyAudit(h, req));
