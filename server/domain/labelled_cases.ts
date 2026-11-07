@@ -11,7 +11,7 @@
  */
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
-import {calc, type Inputs} from './calc.js';
+import {calc} from './calc.js';
 import type {QcRules} from './qc_rules.js';
 import {authorizedNet, type CaseData} from './cases.js';
 import {DomainError} from './errors.js';

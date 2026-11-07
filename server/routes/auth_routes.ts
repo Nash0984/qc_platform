@@ -227,10 +227,11 @@ export function registerAuthRoutes(h: Hub): void {
   const tripSecure =
     d.secureCookies ?? new URL(d.baseUrl).protocol === 'https:';
   const tripCookie = `${tripSecure ? '__Host-' : ''}${cookieName}_trip`;
+  const tripSameSite: 'none' | 'lax' = tripSecure ? 'none' : 'lax';
   const tripCookieOpts = {
     httpOnly: true,
     secure: tripSecure,
-    sameSite: (tripSecure ? 'none' : 'lax') as 'none' | 'lax',
+    sameSite: tripSameSite,
     path: '/',
     maxAge: 600,
   };

@@ -148,7 +148,7 @@ interface Finding {
   occurrence: number;
   note?: string;
 }
-type CaseData = {
+interface CaseData {
   face: {
     head: string;
     hh: number;
@@ -174,7 +174,7 @@ type CaseData = {
   negDone: boolean;
   history: {at: string; by: string; byName?: string | null; text: string}[];
   returnComment?: string;
-};
+}
 /** One case in full, as /api/cases/:id sends it. */
 interface CaseRecord {
   summary: Case & {
@@ -701,11 +701,13 @@ export default function CasePage({
   const decide = async (decision: 'cleared' | 'returned') => {
     if (busy) return;
     setBusy(true);
+    // A spread object has an index signature, so a field named at run time can be read from it.
+    const fieldValues: Record<string, unknown> = {...C.data};
     const amendments = am.field
       ? [
           {
             field: am.field,
-            from: (C.data as Record<string, unknown>)[am.field],
+            from: fieldValues[am.field],
             to: am.text,
             reason: am.reason,
           },

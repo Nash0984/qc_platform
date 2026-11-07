@@ -533,7 +533,7 @@ describe('parseRule: rejects anything that is not "feature op number"', () => {
   }
 
   it('hostile text never runs code and never pollutes Object.prototype', () => {
-    const realExit = process.exit;
+    const realExit = process.exit.bind(process);
     let exited = false;
     (process as {exit: unknown}).exit = () => {
       exited = true;

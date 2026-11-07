@@ -13,7 +13,7 @@ import {z} from 'zod';
 import {RuleSet, RuleError, loadRuleRecords} from '../rules/index.js';
 import {eligibilitySchema} from '../domain/eligibility.js';
 import {utilityStandard} from '../domain/utility.js';
-import {rulesInForceOnForSampleMonth, type Inputs} from '../domain/calc.js';
+import {rulesInForceOnForSampleMonth} from '../domain/calc.js';
 import {DISP_WORDS, NEGATIVE_DISP_WORDS} from '../domain/codes.js';
 
 export function registerCaseRoutes(h: Hub): void {
