@@ -21,7 +21,7 @@ import {
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
 import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Textarea} from '@/components/ui/textarea';
 import {
   S,
@@ -363,9 +363,24 @@ const INPUTS: [string, string, 'n' | 'b'][] = [
   ['homelessActual', 'Homeless household chose actual shelter costs', 'b'],
 ];
 
+/** A round step, in cents, for 4 axis lines that reach at least `top` cents: 1, 2, 2.5 or 5 times a power of ten, so no two lines show the same amount. */
+function axisStep(top: number): number {
+  const raw = Math.max(top, 1) / 4;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 2.5, 5, 10].find(m => m * p >= raw) ?? 10) * p;
+}
+
 function Waterfall({V}: {V: Variance}) {
   const A = V.a.L,
     B = V.b.L;
+  // With no gross income on either side there is nothing to deduct, so a sentence says so in place of an empty chart.
+  if (Math.max(A[9], B[9]) <= 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Neither figure has any gross income for the sample month, so there is no
+        income to deduct from. Net income is $0.
+      </p>
+    );
   const steps = (
     [
       ['Gross income', A[9], B[9], 't'],
@@ -400,17 +415,18 @@ function Waterfall({V}: {V: Variance}) {
     mB = 52,
     gw = (W - mL - mR) / steps.length,
     bw = Math.min(30, gw * 0.34);
-  const mx = Math.max(A[9], B[9], 1) * 1.08;
+  const step = axisStep(Math.max(A[9], B[9]) * 1.04);
+  const mx = step * 4;
   const y = (v: number) => mT + (1 - v / mx) * (H - mT - mB);
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       width="100%"
       role="img"
-      aria-label="Income waterfall from gross income to net income, State figure and QC figure"
+      aria-label="Income waterfall from gross income to net income, agency figure and QC figure"
     >
       {[0, 1, 2, 3, 4].map(g => {
-        const v = (mx * g) / 4;
+        const v = step * g;
         return (
           <g key={g}>
             <line
@@ -428,7 +444,7 @@ function Waterfall({V}: {V: Variance}) {
               fontSize={12}
               fill="var(--muted-foreground)"
             >
-              {money(Math.round(v / 50) * 50)}
+              {money(v)}
             </text>
           </g>
         );
@@ -566,6 +582,9 @@ export default function CasePage({
     reload,
   } = useApi<CaseRecord>(`/api/cases/${id}`);
   const stepUp = useStepUp();
+  // Saves run one at a time, each on the version the previous save returned. Two saves close together (leaving one narrative box, then switching tabs) would otherwise both send the version on screen, and the server would refuse the second as someone else's change.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const savedVersion = useRef<{id: string; version: number} | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useUrlTab('overview', [
     'overview',
@@ -624,35 +643,59 @@ export default function CasePage({
   const clearedOn: string | undefined = [...(C.clearances ?? [])]
     .reverse()
     .find(c => c.decision === 'cleared')?.at;
-  /** Saves a change; true when it was saved. */
-  const patchOk = async (p: object): Promise<boolean> => {
-    try {
-      await api('PATCH', `/api/cases/${id}`, {version: s.version, patch: p});
-      await reload();
-      return true;
-    } catch (e) {
-      toast.error((e as ApiError).message);
-      if ((e as ApiError).status === 409) void reload();
-      return false;
-    }
+  /** The newest version this page knows: the last save's answer, or the one on screen. */
+  const latestVersion = () => {
+    const last = savedVersion.current;
+    return last?.id === id && last.version > s.version
+      ? last.version
+      : s.version;
   };
+  /** Runs a write after the writes already waiting, so each sends the newest version. */
+  const queued = <T,>(fn: () => Promise<T>): Promise<T> => {
+    const run = saving.current.then(fn);
+    saving.current = run.catch(() => undefined);
+    return run;
+  };
+  /** Saves a change; true when it was saved. */
+  const patchOk = (p: object): Promise<boolean> =>
+    queued(async () => {
+      const version = latestVersion();
+      try {
+        const r = await api<{version: number}>('PATCH', `/api/cases/${id}`, {
+          version,
+          patch: p,
+        });
+        savedVersion.current = {id, version: r.version};
+        await reload();
+        return true;
+      } catch (e) {
+        savedVersion.current = null;
+        toast.error((e as ApiError).message);
+        if ((e as ApiError).status === 409) void reload();
+        return false;
+      }
+    });
   const patch = async (p: object) => {
     await patchOk(p);
   };
-  const advance = async () => {
-    try {
-      await api('POST', `/api/cases/${id}/advance`, {version: s.version});
-      await reload();
-      toast.success(`Moved to ${stages[s.stage + 1] ?? 'the next stage'}`);
-    } catch (e) {
-      toast.error(
-        (e as ApiError).code === 'gate_open'
-          ? 'Finish the items marked To do, then move the case on.'
-          : (e as ApiError).message,
-      );
-      void reload();
-    }
-  };
+  const advance = () =>
+    queued(async () => {
+      try {
+        await api('POST', `/api/cases/${id}/advance`, {
+          version: latestVersion(),
+        });
+        savedVersion.current = null;
+        await reload();
+        toast.success(`Moved to ${stages[s.stage + 1] ?? 'the next stage'}`);
+      } catch (e) {
+        toast.error(
+          (e as ApiError).code === 'gate_open'
+            ? 'Finish the items marked To do, then move the case on.'
+            : (e as ApiError).message,
+        );
+        void reload();
+      }
+    });
   const decide = async (decision: 'cleared' | 'returned') => {
     if (busy) return;
     setBusy(true);
@@ -874,9 +917,9 @@ export default function CasePage({
             <div className="mt-3 space-y-3">
               <Banner tone="warn">
                 Review every case, whether or not it has an error. When you
-                decide, the app asks for your {TERMS.secondStep}: your
-                authenticator code or security key. You cannot clear a case you
-                reviewed yourself.
+                decide, the app asks for your {TERMS.secondStep} again, the same
+                one you use to sign in. You cannot clear a case you reviewed
+                yourself.
               </Banner>
               <AreaField
                 label="Comment (required if returning)"
@@ -1958,9 +2001,8 @@ function AuthorizedPanel({
           ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ''}. Recorded at ${a.source === 'intake' ? 'case intake' : 'review'}.`
           : 'Not recorded yet. The review cannot go past the determination step without it.'}
       </p>
-      {V &&
-      V.authorizedCents !== null &&
-      V.authorizedCents !== undefined &&
+      {V?.authorizedCents !== null &&
+      V?.authorizedCents !== undefined &&
       V.a.allot !== V.authorizedCents ? (
         <p className="mt-1 text-sm">
           The worker's own figures give {money(V.a.allot)}, but the agency
@@ -1998,7 +2040,7 @@ function ComparisonTwoPanel({
       className="overflow-x-auto"
     >
       <p className="text-sm text-muted-foreground">
-        The QC figure is more than the threshold away from the State figure.
+        The QC figure is more than the threshold away from the agency figure.
         Enter the verified budget month figures, leaving out the differences
         policy tells you to exclude. The smaller of the two errors is used.
       </p>
