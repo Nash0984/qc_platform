@@ -179,10 +179,9 @@ CREATE TABLE IF NOT EXISTS cases (
   stage_entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- 'qa' marks a pre-sample QA review (X-2.1). It never counts in QC totals, exports or transmittals.
   kind TEXT NOT NULL DEFAULT 'qc' CHECK (kind IN ('qc','qa')),
-  -- FNS-380-1 item 7 disposition of an active case (7 CFR 275.12(g)): the "disposition" codes in settings/data/fns-380-1-codes.json, which test/findings.test.ts keeps equal to this list.
-  -- Null until the reviewer records it. Negative cases code theirs on Form FNS-245 (7 CFR 275.13(e)), whose codes are not stored yet, so they hold none.
-  disposition TEXT CHECK (disposition IN ('1','2','3','4')),
-  CHECK (disposition IS NULL OR case_type = 'Active')
+  -- Disposition of the review: FNS-380-1 item 7 for an active case (7 CFR 275.12(g)), FNS-245 item N for a negative case (7 CFR 275.13(e)).
+  -- Both forms use the codes in settings/data/fns-380-1-codes.json and settings/data/fns-245-codes.json, which test/findings.test.ts keeps equal to this list. Null until the reviewer records it.
+  disposition TEXT CHECK (disposition IN ('1','2','3','4'))
 );
 
 CREATE TABLE IF NOT EXISTS clearances (
@@ -2686,3 +2685,6 @@ END $$;
 -- ===== Case history runs past release to the Regional Office outcome (DE-2.1, DE-2.4): case_events may hold kind 'regional_office'; the table stays append-only.
 ALTER TABLE case_events DROP CONSTRAINT IF EXISTS case_events_kind_check;
 ALTER TABLE case_events ADD CONSTRAINT case_events_kind_check CHECK (kind IN ('stage','assignment','regional_office'));
+
+-- ===== Negative cases record their disposition on Form FNS-245 item N (7 CFR 275.13(e)), so the rule that kept negative cases without one is dropped.
+ALTER TABLE cases DROP CONSTRAINT IF EXISTS cases_check;
