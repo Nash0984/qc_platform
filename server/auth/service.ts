@@ -819,14 +819,7 @@ export class AuthService {
     next: string[],
   ) {
     if (await this.isBreakGlass(userId, tx)) throw this.breakGlassGrantError();
-    const target = await one<{
-      kind: 'human' | 'service';
-      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
-    }>(
-      tx,
-      'SELECT kind, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
-      [userId, this.cfg.agencyId],
-    );
+    const target = await this.accountOf(userId, tx);
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     this.refuseHandRoles(next, target.provisioned_by);
     const wrong = next.find(r => this.roleDefs.get(r)?.kind !== target.kind);
@@ -894,16 +887,21 @@ export class AuthService {
     return false;
   }
 
-  /** The checks setRoles makes, for the account's roles plus the requested ones, and the break-glass rule, with a deny audit row where setRoles writes one. */
-  private async checkGrant(userId: string, roles: string[], actorId: string) {
-    const target = await one<{
+  /** The account's kind and where its roles come from, in this agency only; undefined when no such account. One query for every role check. */
+  private accountOf(userId: string, q: Queryable = this.db) {
+    return one<{
       kind: 'human' | 'service';
       provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
     }>(
-      this.db,
+      q,
       'SELECT kind, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
     );
+  }
+
+  /** The checks setRoles makes, for the account's roles plus the requested ones, and the break-glass rule, with a deny audit row where setRoles writes one. */
+  private async checkGrant(userId: string, roles: string[], actorId: string) {
+    const target = await this.accountOf(userId);
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
     if (await this.isBreakGlass(userId)) throw this.breakGlassGrantError();
@@ -974,14 +972,7 @@ export class AuthService {
   ) {
     // The same role sent twice is one role.
     const roles = [...new Set(asked)];
-    const target = await one<{
-      kind: 'human' | 'service';
-      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
-    }>(
-      this.db,
-      'SELECT kind, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
-      [userId, this.cfg.agencyId],
-    );
+    const target = await this.accountOf(userId);
     if (!viaIdp) this.refuseHandRoles(roles, target?.provisioned_by);
     await this.refuseRoleChange(userId, roles, actorId, viaIdp);
     if (!target) throw new AuthError('not_found', NO_USER, 404);
