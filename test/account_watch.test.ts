@@ -24,6 +24,10 @@ import {
 } from '../server/domain/account_watch.js';
 
 const DAY = 86_400_000;
+/** The admin routes' reply when a privileged role waits for a second administrator (SEC-101(c)). */
+interface Held {
+  roleGrant: {id: string; roles: string[]};
+}
 
 async function world() {
   const e = await apiEnv();
@@ -91,7 +95,18 @@ async function world() {
     await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
     return e.watch.run(now);
   };
-  return {e, ids, notices, told, status, idle, run};
+  /** A second administrator, freshly confirmed with a second factor, who decides role requests another administrator made (SEC-101(c)). */
+  const secondAdmin = async () => {
+    const uid = await e.auth.createUser({
+      email: 'admin2@demo.example',
+      name: 'Second Admin',
+      password: 'Long-Enough-Passphrase-2026!',
+      roles: ['system_admin'],
+      provisionedBy: 'seed',
+    });
+    return e.auth.principalOf(uid, 2, new Date());
+  };
+  return {e, ids, notices, told, status, idle, run, secondAdmin};
 }
 
 test("helpers: network to /24 or /48, browser family without version, local time in the State's zone", () => {
@@ -574,7 +589,18 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
   await w.e.auth
     .setRoles(dir, ['qc_director', 'system_admin'], w.ids.secmgr)
     .catch(() => undefined);
-  await w.e.auth.setRoles(w.ids.reviewer2, ['security_auditor'], w.ids.admin);
+  // A privileged role waits for a second administrator; the notice comes when it is given.
+  const asked = await w.e.auth.setRoles(
+    w.ids.reviewer2,
+    ['security_auditor'],
+    w.ids.admin,
+  );
+  await w.e.auth.decideRoleGrant(
+    await w.secondAdmin(),
+    asked.roleGrant!.id,
+    'approve',
+    'Covers the audit work while the auditor is away',
+  );
   // Bulk: the auditor usually reads 5 records a day, today 60.
   for (let d = 1; d <= 30; d++)
     for (let i = 0; i < 5; i++)
@@ -726,7 +752,7 @@ test('switching the watch on never switches off old accounts at once: the 90 day
   assert.ok(warned > 0);
 });
 
-test('a new account made with a privileged role, and the emergency account switched on, reach the security manager', async () => {
+test('a privileged role given to a new account once a second administrator approves it, and the emergency account switched on, reach the security manager', async () => {
   const w = await world();
   const adm = await w.e.signin('admin@demo.example');
   const made = await w.e.call(adm, 'POST', '/api/admin/users', {
@@ -736,6 +762,12 @@ test('a new account made with a privileged role, and the emergency account switc
     roles: ['system_admin'],
   });
   assert.equal(made.status, 200);
+  await w.e.auth.decideRoleGrant(
+    await w.secondAdmin(),
+    (made.json as Held).roleGrant.id,
+    'approve',
+    'New administrator for the State QC Unit',
+  );
   await w.e.audit.append({
     actorId: w.ids.admin,
     action: 'breakglass.enable',
@@ -750,7 +782,7 @@ test('a new account made with a privileged role, and the emergency account switc
   )!;
   assert.match(
     g.message,
-    /new account for New Admin was made with a privileged role: System admin/,
+    /New Admin was given a privileged role: System admin/,
   );
   assert.match(
     (await w.notices('break_glass_enabled'))[0].message,
@@ -781,13 +813,19 @@ test('at least two people keep receiving security notices: the last ones cannot 
   await w.e.db.query("UPDATE users SET provisioned_by='admin' WHERE id=$1", [
     w.ids.reviewer2,
   ]);
-  assert.equal(
-    (
-      await w.e.call(adm, 'POST', `/api/admin/users/${w.ids.reviewer2}/roles`, {
-        roles: ['security_auditor'],
-      })
-    ).status,
-    200,
+  const asked = await w.e.call(
+    adm,
+    'POST',
+    `/api/admin/users/${w.ids.reviewer2}/roles`,
+    {roles: ['security_auditor']},
+  );
+  assert.equal(asked.status, 200);
+  // The auditor role is privileged, so a second administrator gives it (SEC-101(c)).
+  await w.e.auth.decideRoleGrant(
+    await w.secondAdmin(),
+    (asked.json as Held).roleGrant.id,
+    'approve',
+    'Second auditor so notices keep reaching two people',
   );
   assert.equal(
     (
