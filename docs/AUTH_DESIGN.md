@@ -103,7 +103,8 @@ A role in `accountManagement.privilegedRoles` (system admin, security manager, s
 - A later role change that drops the waiting role closes the request. Turning the account off or back on, by hand or by the identity provider, closes it too.
 - An account made with only privileged roles has no role until approval, so it is created turned off, and approval turns it on.
 - One request waits per account (unique index `role_grant_requests_one_waiting`). A second one gets 409. A role change closes a waiting request it makes stale.
-- The agency always keeps one active holder of HG-14's role. A hand role change or turn-off of the last one, or an access review that removes it, gets 409 `last_decider` and a deny row. The inactivity sweep leaves that account on and logs why once a day.
+- A hand role change that removes HG-14's role from its last active holder gets 409 `last_decider` and a `user.change` deny row. The check runs under a per-agency advisory lock, so two removals at once cannot each leave the other as the last holder. Add a second holder first, through a role request that the current one approves.
+- Turning an account off is never refused (NIST SP 800-53 AC-2(3) and AC-2(h)). A person who leaves, or an account past the inactivity limit, is turned off even when it is the last active holder of HG-14's role. The `user.disable` row then carries `lastDecider: true`, and the account watch's "turned off" notice to the security role says so and names the recovery step.
 - Only the break-glass service makes an account with the `breakGlass.email` address; any other path gets 403 and a deny row.
 - Accounts from the agency's identity provider keep their provider groups. The break-glass account keeps its own two-person rule. It is created turned off in one INSERT.
 
@@ -114,6 +115,8 @@ A role in `accountManagement.privilegedRoles` (system admin, security manager, s
 ### The first security manager
 
 Gate HG-14 needs someone to decide the first request. `npm run admin:create -- --email <address> --name "<full name>" --security-manager` creates the agency's first holder of HG-14's required role, read from the settings. It runs only after the agency has an active administrator (a role that holds `user:admin`, from the settings), and only while no active account in the agency holds HG-14's role. A turned-off holder does not count. The lock, the count and the new account share one transaction, so two runs at once make one account. It prints a one-time password once. The person must change it at first sign-in, and the run writes a `user.create` audit row. Without the flag the script creates the first system administrator of an empty agency, as before.
+
+The same command is the recovery path after the last active security manager is turned off. So the deploy credential is the trust boundary: whoever can run `admin:create` on the server, with its `DATABASE_URL` and data key, can make a security manager. Limit that access to the people who run the server, and log it in the hosting platform. Each run also writes a `user.create` audit row with `via: create_admin`.
 
 ### Settings check
 

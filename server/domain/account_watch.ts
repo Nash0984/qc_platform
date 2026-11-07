@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values: switches off accounts unused for 90 days after warning the person, and revokes service keys unused as long; tells the security role about account changes (AC-2(h)) and unusual use of privileged accounts (AC-2(12)); opens and records access reviews (AC-2(j)). It never switches off, or removes in a review, the agency's last active holder of gate HG-14's role (the security manager who approves privileged roles); the sweep logs why once a day.
+ * @file Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values: switches off accounts unused for 90 days after warning the person, and revokes service keys unused as long; tells the security role about account changes (AC-2(h)) and unusual use of privileged accounts (AC-2(12)); opens and records access reviews (AC-2(j)). When the account turned off was the last active holder of gate HG-14's role, the notice says so and names the recovery step (npm run admin:create -- --security-manager).
  * @module domain/account_watch
  * @see NIST SP 800-53 Rev. 5 AC-2(3), AC-2(h), AC-2(j), AC-2(12); FedRAMP Rev. 5 Moderate baseline parameters; docs/ACCOUNT_MANAGEMENT.md
  * @remarks
@@ -363,17 +363,6 @@ export class AccountWatch {
 
   // ---------- AC-2(3)(d): inactivity ----------
 
-  /** Logs, at most once a day, that the inactivity sweep left an account on because it is the last active holder of gate HG-14's role. */
-  private async keepLastDecider(userId: string) {
-    const recent = await one(
-      this.db,
-      "SELECT 1 AS x FROM audit_log WHERE agency_id=$1 AND action='user.disable' AND outcome='deny' AND resource_id=$2 AND ts > now() - interval '1 day'",
-      [this.cfg.agencyId, userId],
-    );
-    if (!recent)
-      await this.auth.denyLastDecider(userId, 'system', 'user.disable');
-  }
-
   /** The inactivity clock never starts before the first run, so switching this on never switches off old accounts without warning first. */
   private async clockStart(now: Date): Promise<Date> {
     let start = await this.getState('inactivity_start');
@@ -400,11 +389,6 @@ export class AccountWatch {
       );
       const idle = Math.floor((now.getTime() - since.getTime()) / DAY);
       if (idle >= limit) {
-        // The last active holder of gate HG-14's role stays on, or nobody could approve a privileged role again; the reason is logged once a day.
-        if (await this.auth.isLastDecider(u.id)) {
-          await this.keepLastDecider(u.id);
-          continue;
-        }
         if (
           await this.auth.disableAccount(u.id, {
             actorId: 'system',
@@ -724,7 +708,7 @@ export class AccountWatch {
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the State's sign-in system" : ''}.`,
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the agency's sign-in system" : ''}.${(d as {lastDecider?: boolean}).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create -- --security-manager.` : ''}`,
           detail: {reason: d.reason ?? d.via ?? null},
         });
       if (
@@ -1238,11 +1222,6 @@ export class AccountWatch {
     if (!r) throw new DomainError('not_found', 'Review not found', 404);
     if (r.completed_at)
       throw new DomainError('closed', 'This review is finished', 409);
-    // Removing the last active holder of gate HG-14's role would leave nobody to approve a privileged role (the same rule as the account routes).
-    if (decision === 'remove' && (await this.auth.isLastDecider(userId))) {
-      await this.auth.denyLastDecider(userId, p.id, 'user.disable');
-      throw this.auth.lastDeciderError();
-    }
     const hit = await one<{user_id: string}>(
       this.db,
       'UPDATE access_review_items SET decision=$3, decided_by=$4, decided_at=now(), note=$5 WHERE review_id=$1 AND user_id=$2 AND decision IS NULL RETURNING user_id',
