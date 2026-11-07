@@ -14,6 +14,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {apiEnv, type Jar} from './support.js';
 import {generate} from './iee/composite.js';
+import Fastify from 'fastify';
+import {registerIeeRoutes} from '../server/routes/iee.js';
+import {DomainError} from '../server/domain/errors.js';
+import type {MappingRegistry} from '../server/iee/field_mapping_approvals.js';
+import type {IeeExtractStore} from '../server/iee/saved_extracts.js';
+import type {IeeRecompute} from '../server/iee/recompute.js';
+import type {IeeScheduleService} from '../server/iee/schedule.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 process.env.QCP_DATA_KEY = process.env.QCP_DATA_KEY ?? '11'.repeat(32);
 const base = JSON.parse(
@@ -127,4 +135,44 @@ test('a damaged file is refused whole and loads nothing; rejects show reasons, n
     ).status,
     403,
   );
+});
+
+/** The IEE routes on their own, with a mapping list that is empty and an extract list that fails the way `fail` says. */
+async function ieeAppWhereExtractsFail(fail: Error) {
+  const app = Fastify();
+  registerIeeRoutes(app, {
+    registry: {
+      list: () => Promise.resolve([]),
+      active: () => Promise.resolve(null),
+    } as unknown as MappingRegistry,
+    store: {
+      list: () => Promise.reject(fail),
+    } as unknown as IeeExtractStore,
+    recompute: {} as IeeRecompute,
+    schedules: {} as IeeScheduleService,
+    caseKey: () => 'key',
+    principalOf: () =>
+      Promise.resolve({
+        id: 'u1',
+        kind: 'human',
+        roles: ['system_admin'],
+      } as Principal),
+  });
+  await app.ready();
+  return app;
+}
+
+test('a failed read of the extracts is an error; a person who may not read extracts sees none', async () => {
+  // Only the parts of each service this route reads are stubbed; the casts say so.
+  const down = await ieeAppWhereExtractsFail(new Error('database unavailable'));
+  assert.equal(
+    (await down.inject({method: 'GET', url: '/api/iee'})).statusCode,
+    500,
+  );
+  const refused = await ieeAppWhereExtractsFail(
+    new DomainError('forbidden', 'no permission to read IEE extracts', 403),
+  );
+  const r = await refused.inject({method: 'GET', url: '/api/iee'});
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual((JSON.parse(r.body) as {extracts: unknown[]}).extracts, []);
 });
