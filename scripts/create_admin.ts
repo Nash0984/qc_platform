@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first system administrator of one agency, on purpose and only once: it refuses if that agency already has a user. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the administrator must change at first sign-in, and the sign-in then asks them to enrol a second factor.
+ * @file Creates the first system administrator of one agency, on purpose and only once: it refuses if that agency already has a user. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only while no account in the agency holds that role, so the first role grant request has someone to approve it. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
  * @module scripts/create_admin
- * @see docs/AUTH_DESIGN.md
+ * @see HG-14; docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: the administrator's name and email address; a generated one-time password, shown once on the screen and stored only as a hash.
- * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates a system_admin, so it is not exposed over the network.
+ * Data handled: the administrator's or security manager's name and email address; a generated one-time password, shown once on the screen and stored only as a hash.
+ * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates a system_admin or the agency's first security manager, so it is not exposed over the network.
  */
 import {randomBytes} from 'node:crypto';
-import {loadStateConfig} from '../server/config.js';
+import {
+  loadStateConfig,
+  roleName,
+  type AgencyConfig,
+} from '../server/config.js';
 import {openDbFromEnv, type Queryable} from '../server/db/client.js';
 import {bindAgency} from '../server/db/agency.js';
 import {loadDataKey} from '../server/auth/crypto.js';
@@ -33,6 +37,57 @@ export async function usersInAgency(
   return Number(r?.n ?? 0);
 }
 
+/** How many accounts in one agency hold a role. Filtered by agency, as usersInAgency is. */
+export async function holdersInAgency(
+  db: Queryable,
+  agencyId: string,
+  role: string,
+): Promise<number> {
+  const r = (
+    await db.query<{n: number}>(
+      'SELECT COUNT(DISTINCT u.id)::int AS n FROM users u JOIN user_roles ur ON ur.user_id = u.id WHERE u.agency_id = $1 AND ur.role_id = $2',
+      [agencyId, role],
+    )
+  ).rows[0];
+  return Number(r?.n ?? 0);
+}
+
+/**
+ * Creates the agency's first system administrator (when the agency has no account) or, with `securityManager`, its first security manager (when no account holds the role that decides gate HG-14). Returns the one-time password, or the reason it refused.
+ */
+export async function createFirstAccount(
+  db: Queryable,
+  cfg: AgencyConfig,
+  auth: AuthService,
+  a: {email: string; name: string; securityManager: boolean},
+): Promise<{password: string; role: string} | {refused: string}> {
+  const role = a.securityManager
+    ? auth.policy.gate('HG-14').requiredRole
+    : 'system_admin';
+  if (a.securityManager) {
+    const n = await holdersInAgency(db, cfg.agencyId, role);
+    if (n > 0)
+      return {
+        refused: `Refusing: agency ${cfg.agencyId} already has ${n} ${roleName(cfg, role)} accounts. Give the role to more people on the Accounts page, where a second person approves it.`,
+      };
+  } else {
+    const n = await usersInAgency(db, cfg.agencyId);
+    if (n > 0)
+      return {
+        refused: `Refusing: agency ${cfg.agencyId} already has ${n} users. Its first administrator can only be created when it has none; use the administrator screens after that.`,
+      };
+  }
+  const password = randomBytes(18).toString('base64url');
+  await auth.createUser({
+    email: a.email,
+    name: a.name,
+    password,
+    roles: [role],
+    mustChange: true,
+  });
+  return {password, role};
+}
+
 // Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const arg = (name: string) => {
@@ -43,7 +98,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     name = arg('name');
   if (!email || !name) {
     console.error(
-      'usage: npm run admin:create -- --email <address> --name "<full name>"',
+      'usage: npm run admin:create -- --email <address> --name "<full name>" [--security-manager]',
     );
     process.exit(2);
   }
@@ -52,31 +107,24 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   try {
     // The first administrator may be made with the migration login on a new database; the server itself must use the app login afterwards.
     await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
-    const n = await usersInAgency(db, cfg.agencyId);
-    if (n > 0) {
-      console.error(
-        `Refusing: agency ${cfg.agencyId} already has ${n} users. Its first administrator can only be created when it has none; use the administrator screens after that.`,
-      );
+    const auth = new AuthService(
+      db,
+      cfg,
+      new Audit(db, cfg.agencyId),
+      loadDataKey(),
+    );
+    const r = await createFirstAccount(db, cfg, auth, {
+      email,
+      name,
+      securityManager: process.argv.includes('--security-manager'),
+    });
+    if ('refused' in r) {
+      console.error(r.refused);
       process.exitCode = 1;
-    } else {
-      const password = randomBytes(18).toString('base64url');
-      const auth = new AuthService(
-        db,
-        cfg,
-        new Audit(db, cfg.agencyId),
-        loadDataKey(),
-      );
-      await auth.createUser({
-        email,
-        name,
-        password,
-        roles: ['system_admin'],
-        mustChange: true,
-      });
+    } else
       console.log(
-        `Created system administrator ${email}.\nOne-time password (shown once, change it at first sign-in): ${password}`,
+        `Created ${email} with the role ${roleName(cfg, r.role)}.\nOne-time password (shown once, change it at first sign-in): ${r.password}`,
       );
-    }
   } catch (e) {
     console.error((e as Error).message);
     process.exitCode = 1;

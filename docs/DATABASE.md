@@ -46,7 +46,7 @@ Each login joins one group role. The roles follow least privilege (NIST SP 800-5
 | `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                            |
 | Migration login  | Run migrations and change anything.                                                                   |
 
-`test/agency_separation.test.ts` holds 11 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`.
+`test/agency_separation.test.ts` holds 12 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes the agency's first system administrator only while the agency has no account. With `--security-manager` it makes the agency's first holder of the role that decides gate HG-14 (read from the settings) only while nobody in the agency holds it, so the first privileged role request has someone to approve it. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row.
 
 {% hint style="warning" %}
 The FedRAMP penetration test guidance (section 3.1.4) still asks for an agency-to-agency test on two live agencies before launch. No such test is in the repository.

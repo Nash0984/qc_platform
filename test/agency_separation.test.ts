@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
+ * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users and makes the first security manager only while the agency has none, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
  * @module agency_separation.test
  * @see S-22
  * @see docs/DATABASE.md
@@ -17,7 +17,8 @@ import {openLocalDb} from '../server/db/client.js';
 import {bindAgency, AgencyLoginError} from '../server/db/agency.js';
 import {createHash, createHmac} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
-import {usersInAgency} from '../scripts/create_admin.js';
+import {createFirstAccount, usersInAgency} from '../scripts/create_admin.js';
+import {bootWorld} from './support.js';
 import {fingerprint} from '../scripts/db_check.js';
 
 let db: PGlite;
@@ -284,4 +285,45 @@ test('db_check fingerprints the group grants, and a revoked grant shows as a dif
   } finally {
     await copy.close();
   }
+});
+
+test('create_admin makes the first administrator once, then the first security manager once, each with a one-time password and an audit row (gate HG-14 needs someone to decide)', async () => {
+  const w = await bootWorld();
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
+  const make = (securityManager: boolean, email: string) =>
+    createFirstAccount(w.db, w.cfg, w.auth, {
+      email,
+      name: email,
+      securityManager,
+    });
+  const admin = await make(false, 'first-admin@agency.example');
+  assert.ok('password' in admin);
+  assert.ok('refused' in (await make(false, 'second-admin@agency.example')));
+  const sm = await make(true, 'first-sm@agency.example');
+  assert.ok('password' in sm);
+  assert.equal(sm.role, w.auth.policy.gate('HG-14').requiredRole);
+  const refused = await make(true, 'second-sm@agency.example');
+  assert.ok('refused' in refused);
+  const made = (
+    await w.db.query<{email: string; must: boolean; roles: string}>(
+      `SELECT u.email, u.must_change_password AS must, string_agg(ur.role_id, ',') AS roles
+         FROM users u JOIN user_roles ur ON ur.user_id = u.id WHERE u.agency_id = $1 GROUP BY u.id ORDER BY u.email`,
+      [w.cfg.agencyId],
+    )
+  ).rows;
+  assert.deepEqual(
+    made.map(r => [r.email, r.must, r.roles]),
+    [
+      ['first-admin@agency.example', true, admin.role],
+      ['first-sm@agency.example', true, sm.role],
+    ],
+  );
+  assert.equal(
+    (
+      await w.db.query(
+        "SELECT 1 FROM audit_log WHERE action='user.create' AND outcome='success'",
+      )
+    ).rows.length,
+    2,
+  );
 });
