@@ -89,17 +89,33 @@ Code: `AuthService.resetSignIn` in `server/auth/service.ts`. Test: `test/key_onl
 
 Decisions at a human gate marked `stepUp` need a second-step check within `auth.mfa.stepUpMinutes` (5 by default). The web app asks for the passkey or security key, or the app code for a role allowed one, and retries.
 
-## Privileged roles need a second administrator
+## Privileged roles need a second person (gate HG-14)
 
-A role in `accountManagement.privilegedRoles` (system admin, security manager and security auditor by default) does not apply when an administrator gives it by hand, at account creation or as a role change. The account gets its other roles at once. A row in `role_grant_requests` waits for a decision, with the audit action `role_grant.request` (NIST SP 800-53 AC-2 and AC-5, SEC-101(c)).
+A role in `accountManagement.privilegedRoles` (system admin, security manager, security auditor and QC director by default) does not apply when an administrator gives it by hand, at account creation or as a role change. The account gets its other roles at once. A row in `role_grant_requests` waits for a decision, with the audit action `role_grant.request` (NIST SP 800-53 AC-2, AC-2(7) and AC-5, SEC-101(b) and (c)).
 
-- `GET /api/admin/role-grants` lists the waiting requests to anyone with `user:admin`.
+- `GET /api/admin/role-grants` lists the waiting requests to anyone with `user:admin` and to the role of gate HG-14.
 - `POST /api/admin/role-grants/:id/decide` takes `{decision: 'approve' | 'refuse', reason}`. The reason is 3 to 500 characters.
-- The decider holds `user:admin`. They are not the person who asked and not the person the role is for. They confirmed a second factor within `auth.mfa.stepUpMinutes`.
-- Approve adds the roles through the same role checks as any role change and ends the person's sessions. The decision, the role change and the `role_grant.decide` audit row commit together.
-- Accounts from the State's identity provider keep their provider groups. The break-glass account keeps its own two-person rule.
+- The decider meets gate HG-14 in `settings/policy/base.json`: the required role (`security_manager`), a person signed in at AAL2, a second factor confirmed within `auth.mfa.stepUpMinutes`, and a written reason (`Policy.canDecide`). The decider holds no `user:admin`, so the people who send requests never decide them. The decider is not the person who asked and not the person the role is for.
+- The step-up message asks for a passkey or security key, and also names an app code when the decider's role is in `auth.mfa.appCodeRoles`.
+- A request id is checked after sign-in. A bad id gets 400, a missing one 404, a decided one 409. Each refusal writes a `role_grant.decide` deny row.
+- Approval checks the account as it is now: the role checks of any role change, the break-glass rule, and that the account's roles match `roles_at_request`, the sorted list saved when the request was sent. The match is read before the transaction and again under the account row lock. A mismatch gets 409 and asks the decider to refuse the request and ask for a new one. The administrator who sent the request must still be an active administrator.
+- Approve adds the roles and ends the person's sessions. The decision, the role change and the `role_grant.decide` audit row commit together.
+- A later role change that drops the waiting role closes the request. Turning the account off or back on, by hand or by the identity provider, closes it too.
+- Accounts from the agency's identity provider keep their provider groups. The break-glass account keeps its own two-person rule. It is created turned off in one INSERT.
 
-Code: `AuthService.decideRoleGrant` in `server/auth/service.ts`. Test: `test/delaware.access.test.ts`.
+### Turning a privileged account back on
+
+`POST /api/admin/users/:id/enable` refuses a turned-off account that holds a privileged role, with 403 `role_grant_required` and a `user.enable` deny row. The administrator sends the account's roles through `POST /api/admin/users/:id/roles` while it is off. That makes a request even when no role is added. Approval turns the account on in the same transaction, with a `user.enable` row that names gate HG-14. An account with no privileged role turns on in one step.
+
+### The first security manager
+
+Gate HG-14 needs someone to decide the first request. `npm run admin:create -- --email <address> --name "<full name>" --security-manager` creates the agency's first holder of HG-14's required role, read from the settings, only while nobody in the agency holds it. It prints a one-time password once. The person must change it at first sign-in, and the run writes a `user.create` audit row. Without the flag the script creates the first system administrator of an empty agency, as before.
+
+### Settings check
+
+`validateInvariants` in `server/config.ts` refuses settings where gate HG-14 is missing or has no step-up, where a role that holds `user:admin` or decides HG-13 or HG-14 is not in `privilegedRoles`, or where HG-14's role holds `user:admin`.
+
+Code: `AuthService.decideRoleGrant` in `server/auth/service.ts`. Tests: `test/delaware.access.test.ts`, `test/config.test.ts`, `test/agency_separation.test.ts`.
 
 ## Sessions
 
