@@ -20,7 +20,7 @@ Updated 2026-11-06 by `/code-modernization:modernize-brief` from the refreshed a
 
 ## 1. Objective
 
-qc_platform is a 127,351-line TypeScript system (Fastify 5, PGlite or Postgres, React portal) that covers SNAP quality control under 7 CFR 275. The target is the same stack on its newest stable versions, holding every QC piece from every JAWN repo for the 12 release-1 programs, each piece checked against the law and against its source by an equivalence test. The timing comes from P.L. 119-21: from FY2028 a State with a payment error rate of 6% or more pays 5% to 15% of SNAP benefit costs (7 USC 2013(a)(2)(B)). FY2025's national rate was 10.62%, and 41 States plus DC are above 6%. The stack uplift is done (Node 26.13.0, every package current, 0 test results changed), so the remaining work is the harvest and the release-1 gaps.
+qc_platform is a 127,351-line TypeScript system (Fastify 5, PGlite or Postgres, React portal) that covers SNAP quality control under 7 CFR 275. The target is the same stack on its newest stable versions, holding every QC piece from every JAWN repo for the 12 release-1 programs, each piece checked against the law and against its source by an equivalence test. The timing comes from P.L. 119-21: from FY2028 (FY2029 for 7 jurisdictions under (B)(iii)) a jurisdiction with a payment error rate of 6% or more pays 5% to 15% of SNAP benefit costs (7 USC 2013(a)(2)(B)). FY2025's national rate was 10.62%, and 43 of 53 jurisdictions (41 States, DC and Guam) were at or above 6% (FNA FY2025 rates, published 2026-06-24). The stack uplift is done (Node 26.13.0, every package current, 0 test results changed), so the remaining work is the harvest and the release-1 gaps.
 
 ## 2. Target architecture
 
@@ -141,7 +141,7 @@ flowchart LR
 
 - Scope: the `[P3]` items in `.handoff/backlog.md`, and the 7 legal controls decided 2026-10-31; the `jawn-quality-control` models for prediction, drift and fairness (`computeSmtDemographicProxyParity`, CCN 90, needs equivalence tests); Second look, pre-approval and labelled cases moved onto Z3; `ml_pipeline` wired with a caller.
 - Entry: Phase 2 exit for the SNAP rules the list reads; the back-test (FY2022 train, FY2023 test) reproduced on the harvested code.
-- Exit: GRD-01 to 06 still High; the monthly equity report runs; the per-flag log exists; the FNS advanced-automation approval packet (memo of 2025-02-24) is drafted per agency.
+- Exit: GRD-01 to 06 still High; the monthly equity report runs; the per-flag log exists; the FNA advanced-automation approval packet (FNS memo of 2025-02-24) is drafted per agency.
 - Scale: M. Risk: high. Risks: disparate-impact exposure under 7 CFR 15b.4(b)(4) and 45 CFR 90.12(b) (mitigation: age, disability and protected traits never inputs; false-flag gap tests); a model that drifts after harvest (mitigation: drift watch and the 19.1% earned-income false-flag gap tracked monthly).
 
 ### Phase 4: production controls (`/modernize-transform`, security units)
@@ -169,13 +169,13 @@ flowchart LR
 ### Phase 7: path to a first agency (owner work with engineering support)
 
 - Scope: what a State needs before it can run qc_platform on real cases. The `[P7]` items in `.handoff/backlog.md`, plus:
-  - One pilot State and its sponsor, picked by Graham. Each of the 41 States plus DC above 6% in FY2025 faces the cost share from FY2028 (7 USC 2013(a)(2)(B)).
+  - One pilot agency and its sponsor, picked by Graham. Each of the 43 jurisdictions at or above 6% in FY2025 faces the cost share from FY2028, or FY2029 for AK, DE, DC, GA, IL, NM and OR (7 USC 2013(a)(2)(B)(iii)).
   - The State's security approval: an Authority to Operate on the State's FedRAMP host, and GovRAMP (formerly StateRAMP) where the State uses it. Phase 4 supplies the controls and `docs/NIST_800_53_MAP.md`; the State signs the approval.
   - Federal funding: an Advance Planning Document when the State's project reaches $6 million or more (7 CFR 277.18).
   - Graham's 3 field tests: 2 States' re-review points, the False Claims Act lawyer, and one State's vendor rules.
-  - The FNS advanced-automation approval packet for the Extra check list (memo of 2025-02-24), drafted in Phase 3 and filed by the State.
+  - The FNA advanced-automation approval packet for the Extra check list (FNS memo of 2025-02-24), drafted in Phase 3 and filed by the agency.
 - Entry: Phase 2 exit (SNAP P0 rules proved, a test FNA upload passes) and Phase 4 exit (production controls tested).
-- Exit: one State has signed to pilot; its security approval and funding path are written down with dates; the field test answers are in this brief.
+- Exit: one agency has signed to pilot; its security approval and funding path are written down with dates; the field test answers are in this brief.
 - Scale: L. Risk: high. Risks: a long State approval cycle (mitigation: start the State talks during Phases 2 and 4); procurement rules that need a vendor of record (mitigation: Applied Policy Systems LLC holds the contract; the APD shows the cost).
 
 ## Project management: one source of truth
