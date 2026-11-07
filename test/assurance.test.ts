@@ -101,9 +101,8 @@ test('other roles are refused, and every read and refusal is logged', async () =
 test('a failed read of the feature switches stops the configuration section; it never shows no switches', async () => {
   const e = await withContractor();
   const svc = new AssuranceService(
-    // Matches the switch read only: "SELECT * FROM feature_switches WHERE ..." fails; "SELECT * FROM ops_evidence" runs.
-    // https://regex101.com/?flavor=javascript&regex=FROM%20feature_switches&flags=gm&testString=SELECT%20*%20FROM%20feature_switches%20WHERE%20agency_id%3D%241%0ASELECT%20*%20FROM%20ops_evidence
-    failingDb(e.db, /FROM feature_switches/),
+    // Only the switch read fails; every other query runs.
+    failingDb(e.db, 'FROM feature_switches'),
     e.cfg,
     e.audit,
     () => agencyDay(),
