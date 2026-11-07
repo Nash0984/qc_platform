@@ -860,3 +860,29 @@ test('a body that is not JSON gets a SCIM 400 invalidSyntax answer, under either
     assert.equal(j.scimType, 'invalidSyntax');
   }
 });
+
+test("a provider group that maps to a privileged role gives it at once, with no role request: the State's provider decides who is in the group (SEC-101(c))", async () => {
+  const {e, call, roles} = await world(c => {
+    c.auth.idpRoleMapping.map['qcp-system_admin'] = ['system_admin'];
+  });
+  const u = (
+    await call('POST', '/scim/v2/Users', oktaUser('adm@okta.local', '00uadm'))
+  ).json as {id: string};
+  const g = (
+    await call('POST', '/scim/v2/Groups', {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+      displayName: 'qcp-system_admin',
+      members: [{value: u.id, display: 'adm@okta.local'}],
+    })
+  ).status;
+  assert.equal(g, 201);
+  assert.deepEqual(await roles(u.id), ['system_admin']);
+  assert.equal(
+    (
+      await e.db.query<{n: number}>(
+        'SELECT count(*)::int AS n FROM role_grant_requests',
+      )
+    ).rows[0].n,
+    0,
+  );
+});

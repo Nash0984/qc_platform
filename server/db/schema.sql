@@ -1148,8 +1148,9 @@ CREATE TABLE IF NOT EXISTS role_grant_requests (
   decided_by TEXT REFERENCES users(id),
   decided_at TIMESTAMPTZ,
   reason TEXT,                                     -- why the decider approved or refused
-  CHECK ((status = 'pending') = (decided_by IS NULL)),
-  CHECK (decided_by IS NULL OR (decided_by <> requested_by AND decided_by <> user_id))
+  CHECK ((status = 'pending') = (decided_at IS NULL)),
+  -- An approval is always a second administrator's. A refusal may also be a later role change or a turn-off closing the request.
+  CHECK (status <> 'approved' OR (decided_by IS NOT NULL AND decided_by <> requested_by AND decided_by <> user_id))
 );
 CREATE INDEX IF NOT EXISTS role_grant_requests_pending ON role_grant_requests (agency_id, status);
 

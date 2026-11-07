@@ -1411,8 +1411,7 @@
                 "properties": {
                   "reason": {
                     "description": "Why the sign-in is reset. Required, 3 to 500 characters.",
-                    "type": "string",
-                    "maxLength": 500
+                    "type": "string"
                   }
                 }
               }
@@ -1563,8 +1562,7 @@
                   },
                   "reason": {
                     "description": "Why. Required, 3 to 500 characters.",
-                    "type": "string",
-                    "maxLength": 500
+                    "type": "string"
                   }
                 }
               }

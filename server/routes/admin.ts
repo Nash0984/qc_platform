@@ -12,16 +12,13 @@ import type {FastifyRequest} from 'fastify';
 import type {Hub} from './hub.js';
 import {z} from 'zod';
 import {one, q} from '../db/client.js';
-import {AuthError} from '../auth/service.js';
+import {AuthError, LAST_WATCHERS, NO_USER} from '../auth/service.js';
 import {DomainError} from '../domain/cases.js';
 import type {Principal} from '../policy/permissions.js';
 
 /** What a person without user:admin is told when they try to change an account. */
 const NOT_ADMIN =
   'A system administrator makes account changes. Ask one to make this change.';
-/** What the person is told when the account id is not in this agency. */
-const NO_USER =
-  'No account in this agency has that id. Refresh the account list and try again.';
 
 const idOf = (req: FastifyRequest) => (req.params as {id: string}).id;
 
@@ -84,18 +81,8 @@ async function keepWatchers(
   h: Hub,
   actorId: string,
   userId: string,
-  newRoles?: string[],
 ): Promise<void> {
-  const am = h.d.cfg.accountManagement;
-  const watchRoles = [...am.notifyRoles, ...am.fallbackRoles];
-  const isWatcher = !!(await one(
-    h.d.db,
-    'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)',
-    [userId, watchRoles],
-  ));
-  if (!isWatcher || (newRoles && newRoles.some(r => watchRoles.includes(r))))
-    return;
-  if ((await h.auth.watchersLeftWithout(userId)) >= 2) return;
+  if (!(await h.auth.leavesTooFewWatchers(userId))) return;
   await h.audit.append({
     actorId,
     action: 'user.change',
@@ -104,11 +91,7 @@ async function keepWatchers(
     outcome: 'deny',
     detail: {why: 'too few left to receive security notices'},
   });
-  throw new DomainError(
-    'last_watchers',
-    'This would leave fewer than two people to receive security notices. Give another person the security manager or security auditor role first.',
-    409,
-  );
+  throw new DomainError('last_watchers', LAST_WATCHERS, 409);
 }
 
 async function listUsers(h: Hub, req: FastifyRequest) {
@@ -174,10 +157,8 @@ async function createUser(h: Hub, req: FastifyRequest) {
       office: z.string().optional(),
     })
     .parse(req.body);
-  const id = await h.auth.createUser({...b, mustChange: true, actorId: p.id});
   // A privileged role waits for a second administrator (SEC-101(c)); the reply names the request so the page can say so.
-  const [g] = await h.auth.pendingRoleGrants(id);
-  return g ? {id, roleGrant: {id: g.id, roles: g.roles}} : {id};
+  return h.auth.createAccount({...b, mustChange: true, actorId: p.id});
 }
 
 async function setRoles(h: Hub, req: FastifyRequest) {
@@ -185,7 +166,7 @@ async function setRoles(h: Hub, req: FastifyRequest) {
   const id = idOf(req);
   const b = z.object({roles: z.array(z.string()).min(1)}).parse(req.body);
   await refuseBreakGlass(h, p.id, id, 'user.roles');
-  await keepWatchers(h, p.id, id, b.roles);
+  // setRoles keeps two people receiving security notices, counting only the roles that apply now.
   return {ok: true as const, ...(await h.auth.setRoles(id, b.roles, p.id))};
 }
 
@@ -234,9 +215,9 @@ const decideGrantSchema = {
         .describe(
           'approve adds the roles; refuse leaves the account as it is.',
         ),
+      // No length limit here: the handler checks 3 to 500 characters after sign-in and says what to enter.
       reason: z
         .string()
-        .max(500)
         .optional()
         .describe('Why. Required, 3 to 500 characters.'),
     })
@@ -346,7 +327,10 @@ const ResetReason = z.object({
     .string({error: 'Say why you are resetting this sign-in.'})
     .trim()
     .min(3, 'Say why you are resetting this sign-in.')
-    .max(500),
+    .max(
+      500,
+      'Say why you are resetting this sign-in, in 500 characters or fewer.',
+    ),
 });
 const resetSchema = {
   operationId: 'admin.resetSignIn',
@@ -358,7 +342,6 @@ const resetSchema = {
     .object({
       reason: z
         .string()
-        .max(500)
         .optional()
         .describe('Why the sign-in is reset. Required, 3 to 500 characters.'),
     })
