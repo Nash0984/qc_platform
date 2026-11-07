@@ -10,11 +10,12 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - Keep one source of truth for each kind of thing, and read from it everywhere else:
   - Scripts: `package.json`, checked by `scripts/check_scripts.ts`.
   - API contract: the route schemas, which `npm run api:spec` turns into `openapi.json`. `npm run check:api` fails when the two differ.
-  - Per-State settings: `server/config.ts` (`docs/CONVENTIONS.md`, "State settings").
+  - Per-jurisdiction settings: `server/config.ts` (`docs/CONVENTIONS.md`, "State settings").
+  - Work items: `.handoff/backlog.md`. Phases and their gates: `analysis/qc_platform/MODERNIZATION_BRIEF.md`.
   - Code conventions: `docs/CONVENTIONS.md`.
 - No hard coding. Machine paths, hosts and ports come from settings, environment variables or command arguments in `package.json` scripts. A value that has a source of truth (copyright holder, license, product name, route list, permission id, version) is read from it, in tests too. Tests keep fixed expected results of behavior.
 - Look up current versions and standards online, give the date, and cite the primary source. Training memory is not a source.
-- Every per-State behavior is a setting in `server/config.ts` with a default that meets FNS rules.
+- Every per-jurisdiction behavior is a setting in `server/config.ts` with a default that meets FNS rules.
 - Find a defect in a file you are already changing? Fix it in the same change. Defects anywhere else go in `.handoff/backlog.md` with the file and line.
 - Measure with the tools' own output, such as `node --test` durations or `npm run verify`. Throwaway timing or test scripts stay out of the repo.
 - No ADR files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.
@@ -22,6 +23,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
+- A pull request merges only when `.github/workflows/verify.yml` passes on its head commit (checks, 3 test parts on Postgres 18.6, coverage).
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
 ## Skills for development tasks
@@ -53,6 +55,8 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - `npm run verify` runs before finishing.
 - `npm run typecheck` uses `@typescript/native`.
 - `npm run dev` starts the server with `QCP_ALLOW_DEV_KEY=1`.
+- Node 26 (`.nvmrc`). `.claude/hooks/session-start.sh` installs Node, npm and pnpm, the Python check tools and Chromium in a cloud session.
+- Environment: `DATABASE_URL` (Postgres; PGlite when unset), `TEST_DATABASE_URL` (runs the tests on Postgres), `QCP_STATE` (the deployment settings file), `QCP_DATA_KEY` (data encryption key), `CALL_HASH_KEY` (call center).
 - `server/`: Fastify 5 API on PGlite 0.5. `portal/`: staff web app with its own pnpm build.
 - `ml_pipeline/`: Python models, checked by ruff. `settings/`: inputs read by `server/config.ts`. `reference_data/`: read by `server/rules/`.
 - 9 tests fail without Chromium and the `reuse` tool. Install both or expect those 9.
