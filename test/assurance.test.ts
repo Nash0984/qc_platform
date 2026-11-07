@@ -11,7 +11,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {apiEnv} from './support.js';
+import {AssuranceService} from '../server/domain/assurance.js';
+import {agencyDay, apiEnv, failingDb} from './support.js';
 
 const QA = 'qa.contractor@demo.example';
 async function withContractor() {
@@ -94,5 +95,23 @@ test('other roles are refused, and every read and refusal is logged', async () =
   assert.deepEqual(
     rows.map(r => `${r.outcome}:${r.resource_id}`),
     ['deny:rules', 'success:tests'],
+  );
+});
+
+test('a failed read of the feature switches stops the configuration section; it never shows no switches', async () => {
+  const e = await withContractor();
+  const svc = new AssuranceService(
+    // Only the switch read fails; every other query runs.
+    failingDb(e.db, 'FROM feature_switches'),
+    e.cfg,
+    e.audit,
+    () => agencyDay(),
+  );
+  const {id} = (
+    await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [QA])
+  ).rows[0];
+  await assert.rejects(
+    svc.read(await e.auth.principalOf(id, 2, new Date()), 'configuration'),
+    /database unavailable/,
   );
 });

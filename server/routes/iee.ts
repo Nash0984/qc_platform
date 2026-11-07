@@ -65,7 +65,11 @@ export function registerIeeRoutes(
         }),
       ),
     );
-    const extracts = await d.store.list(p).catch(() => []);
+    // A person who may read mappings but not extracts sees none. Any other failure, such as the database being down, is an error, never an empty list.
+    const extracts = await d.store.list(p).catch((e: unknown) => {
+      if (e instanceof DomainError && e.status === 403) return [];
+      throw e;
+    });
     return {changes, active, extracts};
   });
   app.post('/api/iee/mappings', async req => {

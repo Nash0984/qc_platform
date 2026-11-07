@@ -6,7 +6,7 @@
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); 7 CFR 275.12(g); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
- * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
+ * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import {randomUUID, createHash} from 'node:crypto';
@@ -51,6 +51,7 @@ import {
 } from '../export/snapqcs.js';
 
 import {DomainError} from './errors.js';
+import type {FieldChange} from './rule_changes.js';
 import {kindAt, stageMarks, type StageMarks} from './stages.js';
 export {DomainError};
 
@@ -1320,6 +1321,14 @@ export class CaseService {
         400,
       );
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
+    // Each changed field's value before and after goes on the audit chain, so a finding, income line or allotment can be rebuilt from it alone.
+    const changes: FieldChange[] = Object.entries(ok.data).map(
+      ([field, to]) => ({
+        field,
+        from: s.data[field as keyof CaseData] ?? null,
+        to: to ?? null,
+      }),
+    );
     Object.assign(s.data, ok.data);
     this.hist(s.data, p, `Updated ${keys.map(fieldLabel).join(', ')}`);
     await this.save(
@@ -1337,8 +1346,12 @@ export class CaseService {
       outcome: 'success',
       detail:
         disposition === undefined
-          ? {fields: keys}
-          : {fields: keys, disposition: {from: r.disposition, to: disposition}},
+          ? {fields: keys, changes}
+          : {
+              fields: keys,
+              changes,
+              disposition: {from: r.disposition, to: disposition},
+            },
     });
   }
   /** A disposition is one of the FNS-380-1 item 7 codes, on an active case. Negative cases code theirs on Form FNS-245 (7 CFR 275.13(e)), whose codes are not stored. */
