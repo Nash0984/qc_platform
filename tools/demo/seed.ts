@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The one seed for test and training copies: demo users and synthetic cases (the fixtures the tests use, and the opt-in command that fills an empty training database), and the seeded-evidence builder that plants errors in county detail files to train and back-test a second-look rule list (`seed.ts evidence ...`). The product itself never creates demo data.
+ * @file The one seed for test and training copies: demo users and synthetic cases (the fixtures the tests use, on fixed sample months, and the opt-in command that fills an empty training database, on sample months whose deadlines fall around the seed date), and the seeded-evidence builder that plants errors in county detail files to train and back-test a second-look rule list (`seed.ts evidence ...`). The product itself never creates demo data.
  * @module tools/demo/seed
  * @remarks
  * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values, including income amounts and street addresses on a fictional Demo Street; county detail files (synthetic person rows) for the evidence builder, of which only household counts, income amounts and a county name are kept.
@@ -19,6 +19,11 @@ import {QcRules} from '../../server/domain/qc_rules.js';
 import {CaseService} from '../../server/domain/cases.js';
 import {loadDataKey} from '../../server/auth/crypto.js';
 import {calc, type Inputs} from '../../server/domain/calc.js';
+import {
+  addDays,
+  disposalDeadline,
+  todayYmd,
+} from '../../server/domain/deadlines.js';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {
@@ -187,7 +192,50 @@ const NAMES = [
   'Young',
 ];
 
-export function synthCase(i: number, seed = 7) {
+/** Sample months for the test fixtures: fixed, so a test gives the same result on any day. */
+const FIXTURE_MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08'];
+
+/** Days from the seed date to each training case's disposition deadline, in turn. Each deadline lands on or up to a month after its number, so 24 cases give 4 late by 1 to 31 days, 8 due within a month, 8 due in one to two months and 4 in two to three months. */
+const DUE_SPREAD = [0, 30, 60, 0, 30, -31];
+
+/** The earliest sample month whose disposition deadline (the month's last day plus the disposition days in force for that month, qc.disposition_days) is on or after `target`. */
+export function sampleMonthDueBy(
+  target: string,
+  dispositionDays: (sampleMonth: string) => number,
+): string {
+  const prev = (m: string) => {
+    const [y, mo] = m.split('-').map(Number);
+    return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`;
+  };
+  let month = target.slice(0, 7);
+  for (let k = 0; k < 24; k++) {
+    const before = prev(month);
+    if (disposalDeadline(before, dispositionDays(before)) < target)
+      return month;
+    month = before;
+  }
+  throw new RangeError(`No sample month has a deadline near ${target}`);
+}
+
+/** Sample months for a training copy seeded on `today`: the deadlines follow DUE_SPREAD, so the copy shows a few late cases, some due soon and most on time, whatever day it is seeded. */
+export function trainingSampleMonths(
+  count: number,
+  today: string,
+  dispositionDays: (sampleMonth: string) => number,
+): string[] {
+  return Array.from({length: count}, (_, i) =>
+    sampleMonthDueBy(
+      addDays(today, DUE_SPREAD[i % DUE_SPREAD.length]),
+      dispositionDays,
+    ),
+  );
+}
+
+export function synthCase(
+  i: number,
+  seed = 7,
+  sampleMonth = FIXTURE_MONTHS[i % FIXTURE_MONTHS.length],
+) {
   const r = rng(seed * 1000 + i);
   const hh = 1 + Math.floor(r() * 5);
   const earned = r() < 0.55 ? Math.round(700 + r() * 1500) : 0;
@@ -215,12 +263,11 @@ export function synthCase(i: number, seed = 7) {
     sq.rent = Math.max(0, rent - Math.round(150 + r() * 250)) * 100;
   else if (roll < 0.5 && unearned)
     sq.unearned = (unearned + Math.round(60 + r() * 120)) * 100;
-  const month = ['2026-05', '2026-06', '2026-07', '2026-08'][i % 4];
   return {
     type: 'Active' as const,
     reviewNo: String(260000 + i + 1).padStart(6, '0'),
     caseNumber: `SYN-${100000 + Math.floor(r() * 899999)}`,
-    sampleMonth: month,
+    sampleMonth,
     office: OFFICES[i % OFFICES.length],
     face: {
       head: `${NAMES[i % NAMES.length]} household`,
@@ -591,6 +638,8 @@ export async function seedDemo(
   auth: AuthService,
   svc: CaseService,
   count = 24,
+  /** The seed date (YYYY-MM-DD) for a training copy: sample months are set so deadlines spread around it. Left out, the cases use the fixed fixture months. */
+  today?: string,
 ) {
   if (cfg.environment === 'production')
     throw new Error('Demo seed is only for test and training deployments');
@@ -656,8 +705,11 @@ export async function seedDemo(
   const caseIds: string[] = [];
   // Synthetic data: the State is taken to have authorized what its own figures produce, so these demo cases have no State arithmetic error.
   const qc = await QcRules.fromDb(db, cfg.brand.jurisdictionId);
+  const months = today
+    ? trainingSampleMonths(count, today, m => qc.dispositionDays(m))
+    : [];
   for (let i = 0; i < count; i++) {
-    const c = synthCase(i);
+    const c = synthCase(i, 7, months[i]);
     caseIds.push(
       await svc.intake(adapter, {
         ...c,
@@ -715,7 +767,14 @@ if (
     audit,
     await QcRules.fromDb(db, cfg.brand.jurisdictionId),
   );
-  const r = await seedDemo(db, cfg, auth, svc);
+  const r = await seedDemo(
+    db,
+    cfg,
+    auth,
+    svc,
+    undefined,
+    todayYmd(cfg.accountManagement.workHours.timeZone),
+  );
   console.log(
     `Seeded ${DEMO_USERS.length + DEMO_IEE_STAFF.length} users and ${r.caseIds.length} synthetic cases into ${dir}. Demo password for every demo user: ${DEMO_PASSWORD}`,
   );
