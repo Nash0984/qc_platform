@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
+ * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
@@ -27,6 +27,7 @@ import {
   DISP_CODES,
   DISP_COMPLETE,
   DISP_INCOMPLETE,
+  NEGATIVE_DISP,
 } from '../server/domain/codes.js';
 import {monthsOfFiscalYear} from '../server/domain/sampling.js';
 import {
@@ -122,6 +123,10 @@ async function seedCases(
     );
   }
 }
+/** FNS-245 item N codes that take a negative case out of the sample: every code but complete and incomplete. */
+const NEGATIVE_OUT_OF_SAMPLE = Object.keys(NEGATIVE_DISP).filter(
+  c => c !== DISP_COMPLETE && c !== DISP_INCOMPLETE,
+);
 /** Item 7 codes that take a case out of the sample: every code but complete and incomplete. */
 const OUT_OF_SAMPLE = DISP_CODES.filter(
   c => c !== DISP_COMPLETE && c !== DISP_INCOMPLETE,
@@ -493,7 +498,8 @@ test('275.16(b): the code agrees with the test record for the same figures', () 
       ((input.active as SampleCount).notComplete * PERCENT_MAX) /
       (input.active as SampleCount).sampled,
     [F.negative]:
-      (input.negative!.notComplete * PERCENT_MAX) / input.negative!.sampled,
+      ((input.negative as SampleCount).notComplete * PERCENT_MAX) /
+      (input.negative as SampleCount).sampled,
   });
   for (const d of [-ONE_CASE, 0, ONE_CASE]) {
     for (const which of Object.values(F)) {
@@ -698,17 +704,26 @@ test('trigger check: staff enter the FNA figures, a met item makes one draft pla
     DISP_INCOMPLETE,
     ...Array<string>(atLimit).fill(DISP_COMPLETE),
   ]);
+  await seedCases(
+    w,
+    fy,
+    [
+      DISP_INCOMPLETE,
+      ...Array<string>(PERCENT_MAX / thOf(F.negative)).fill(DISP_COMPLETE),
+    ],
+    {type: 'Negative'},
+  );
   const over = {
     fiscalYear: fy,
     fnaNoticeDate: '2026-06-24',
     paymentErrorRatePct: thOf(F.paymentErrorRatePct) + 1,
     negativeErrorRatePct: thOf(F.negativeErrorRatePct) - ONE_CASE,
-    negative: sample(thOf(F.negative), -1),
   };
   const first = await w.ca.checkTriggers(w.author, over);
   const byIt = byItem(first.results);
   assert.equal(byIt[F.paymentErrorRatePct].status, 'met');
   assert.equal(byIt[F.active].status, 'not_met');
+  assert.equal(byIt[F.negative].status, 'not_met');
   assert.equal(first.plan?.created, true);
   const plan = (
     await w.db.query<{title: string; status: string; created_by: string}>(
@@ -875,5 +890,61 @@ test('7 CFR 275.16(b)(4): typed active sample counts are refused with a message 
       active: {sampled: 100, notComplete: 1},
     }),
     /Leave out the active sample counts\. The check counts them from the disposition recorded on each case\./,
+  );
+});
+
+test('7 CFR 275.16(b)(4): the negative "not complete" share is counted from the FNS-245 disposition stored on each case', async () => {
+  const w = await world();
+  const fy = 2026;
+  const th = thOf(F.negative);
+  const atLimit = PERCENT_MAX / th;
+  assert.ok(Number.isInteger(atLimit), 'one case reaches the limit exactly');
+  // At the limit: 1 incomplete negative case in a sample of `atLimit`. Codes 2 and 4, QA reviews and active cases are not counted.
+  await seedCases(
+    w,
+    fy,
+    [
+      DISP_INCOMPLETE,
+      ...Array<string>(atLimit - 1).fill(DISP_COMPLETE),
+      ...NEGATIVE_OUT_OF_SAMPLE,
+    ],
+    {type: 'Negative'},
+  );
+  await seedCases(w, fy, [DISP_INCOMPLETE], {kind: 'qa', type: 'Negative'});
+  await seedCases(w, fy, [null]);
+  const r = await w.ca.checkTriggers(w.author, {
+    fiscalYear: fy,
+    fnaNoticeDate: '2026-06-24',
+  });
+  assert.deepEqual(r.negativeSample, {
+    cases: atLimit + NEGATIVE_OUT_OF_SAMPLE.length,
+    complete: atLimit - 1,
+    notComplete: 1,
+    notYetCoded: 0,
+    sampled: atLimit,
+  });
+  const x = byItem(r.results)[F.negative];
+  assert.equal(x.status, 'met');
+  assert.equal(x.status === 'met' && x.value, th);
+  assert.ok(
+    r.proofs.some(z => z.item === F.negative && z.met),
+    'Z3 agrees on the counted share',
+  );
+  const pending = byItem(r.results)[F.active];
+  assert.equal(
+    pending.status === 'unavailable' && pending.reason,
+    `1 active case from fiscal year ${fy} has no disposition yet. Record the disposition on each case, then run the check again.`,
+  );
+});
+
+test('7 CFR 275.16(b)(4): typed negative sample counts are refused with a message that says why', async () => {
+  const w = await world();
+  await assert.rejects(
+    w.ca.checkTriggers(w.author, {
+      fiscalYear: 2026,
+      fnaNoticeDate: '2026-06-24',
+      negative: {sampled: 100, notComplete: 1},
+    }),
+    /Leave out the negative sample counts\. The check counts them from the disposition recorded on each case\./,
   );
 });
