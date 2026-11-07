@@ -5,7 +5,7 @@
  * @file Deadline and attention alerts: the user's own inbox (acknowledge, snooze, pass to supervisor), delivery preferences, and the alert rules editor.
  * @module pages/alerts
  * @remarks
- * Data handled: Alert messages with case references and dates; no household names. An email-delivery preference is saved, and email is offered only once the State has an email service.
+ * Data handled: Alert messages with case references and dates; no household names. An email-delivery preference is saved, and email is offered only once the agency has an email service.
  * Access: alert:own or alert:admin to open the page; the Alert rules tab needs alert:admin. Enforced by App and the server.
  */
 import {useState} from 'react';
@@ -85,7 +85,7 @@ const WHO: Record<string, string> = {
   qa_lead: 'QA leads (who manage the QA sample)',
   decider: 'Directors who decide rule changes',
 };
-/** Email can be chosen only once the State has connected an email service. */
+/** Email can be chosen only once the agency has connected an email service. */
 const useEmailReady = () => {
   const dep = useApi<{openDecisions: {key: string}[]}>(
     '/api/config/deployment',
@@ -121,7 +121,7 @@ export default function Alerts() {
     <>
       <PageHead
         title="Alerts"
-        sub="Reminders from the alert rules your State sets up. The Notifications page holds deadlines and decisions on your own cases."
+        sub="Reminders from the alert rules your agency sets up. The Notifications page holds deadlines and decisions on your own cases."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
@@ -406,14 +406,14 @@ function Rules() {
       <SummaryBox title="How alert rules work">
         <ul className="usa-list">
           <li>
-            Your State sets each number: days, or the percent an office error
+            Your agency sets each number: days, or the percent an office error
             rate must pass.
           </li>
           <li>Rules start turned off. Turn on each one you want.</li>
           <li>
             The 6%, 8% and 10% lines are the payment error rate levels where the
-            State's share of benefit costs goes up (cost-share bands). Change or
-            add lines to match your State.
+            jurisdiction's share of benefit costs goes up (cost-share bands).
+            Change or add lines to match your agency.
           </li>
         </ul>
       </SummaryBox>

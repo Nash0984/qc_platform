@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD} from '@/lib/api';
+import {api, has, fmtD, roleName} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -146,8 +146,9 @@ function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
       </Empty>
     ) : (
       <Empty>
-        No manual is loaded yet. Policy staff or the State QC director can load
-        one. Ask them, or use Help and contacts at the bottom of the menu.
+        No manual is loaded yet. Policy staff or the {roleName('qc_director')}{' '}
+        can load one. Ask them, or use Help and contacts at the bottom of the
+        menu.
       </Empty>
     );
   const cur =

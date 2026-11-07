@@ -411,8 +411,8 @@ export default function PreApprovalChecks() {
           <Panel>
             <Empty>
               {v.checkedAt
-                ? `No cases are listed. The last check ran ${when(v.checkedAt)}. Checks run on the schedule your State sets.`
-                : 'No check has run yet. Checks run on the schedule your State sets.'}{' '}
+                ? `No cases are listed. The last check ran ${when(v.checkedAt)}. Checks run on the schedule your agency sets.`
+                : 'No check has run yet. Checks run on the schedule your agency sets.'}{' '}
               To check one case now, use{' '}
               <a className="usa-link" href="#lookup-case">
                 Look up a case

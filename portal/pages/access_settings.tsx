@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access settings: what each role may do now and what the State has changed from its policy files, plus propose, approve, concur, reject, withdraw and roll back a change.
+ * @file Access settings: what each role may do now and what the agency has changed from its policy files, plus propose, approve, concur, reject, withdraw and roll back a change.
  * @module pages/access_settings
  * @see docs/ROLE_MODEL.md (Changing who sees what)
  * @remarks
@@ -120,7 +120,7 @@ const err = (e: unknown) => {
   );
 };
 
-/** Roles, as the State's files set them and as they stand now, with every change signed off by three different people. */
+/** Roles, as the jurisdiction's files set them and as they stand now, with every change signed off by three different people. */
 export default function AccessSettings() {
   const {data, error, loading, reload} = useApi<View>('/api/access');
   const stepUp = useStepUp();
@@ -184,7 +184,7 @@ export default function AccessSettings() {
         basisText: basis.trim(),
         ...(when ? {effectiveAt: new Date(when).toISOString()} : {}),
       });
-      toast.success('Proposed. The State QC director approves next.');
+      toast.success(`Proposed. Next, the ${roleName('qc_director')} approves.`);
       setOpen(false);
       setRole('');
       setWant({});
@@ -265,8 +265,8 @@ export default function AccessSettings() {
       title="Roles in force"
       hint={
         anyChanged
-          ? "Roles changed from the State's policy files are marked Changed."
-          : "No roles differ from the State's policy files."
+          ? "Roles changed from the jurisdiction's policy files are marked Changed."
+          : "No roles differ from the jurisdiction's policy files."
       }
       className="mb-4"
     >
@@ -494,8 +494,8 @@ export default function AccessSettings() {
     >
       {!data.changes.length ? (
         <Empty>
-          No access changes have been made. Roles are exactly as the State's
-          policy files set them.
+          No access changes have been made. Roles are exactly as the
+          jurisdiction's policy files set them.
         </Empty>
       ) : (
         <ul className="divide-y text-sm">
@@ -608,7 +608,7 @@ export default function AccessSettings() {
     <>
       <PageHead
         title="Access settings"
-        sub="What each role may do in this State, and who signed off every change."
+        sub="What each role may do in this agency, and who signed off every change."
       />
       <SummaryBox title="Limits this page cannot change">
         <ul className="usa-list">

@@ -207,7 +207,7 @@ export function DocumentUpload({
               These checks are advice only. A person still decides if the
               document is accepted.
               {!out.checks.measured &&
-                ' The checks have not been measured against a State-labelled sample yet.'}
+                ' The checks have not been measured against an agency-labeled sample yet.'}
             </p>
           </Banner>
         </div>

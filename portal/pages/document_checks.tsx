@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Document checks settings, one tab per job: measure the document checks against sample files the State has labelled and read past measurements; set the State's income verification settings (household statements, the age limit, data match difference, employer request wording, wage data threshold); turn IRS and SSA income on or off with a reason; and load wage data from a file.
+ * @file Document checks settings, one tab per job: measure the document checks against sample files the agency has labeled and read past measurements; set the agency's income verification settings (household statements, the age limit, data match difference, employer request wording, wage data threshold); turn IRS and SSA income on or off with a reason; and load wage data from a file.
  * @see X-5.4; X-6.2; X-6.3; X-6.4; X-6.5
  * @module pages/document_checks
  * @remarks
@@ -61,7 +61,7 @@ const b64 = (f: File) =>
     r.onerror = () => no(r.error);
     r.readAsDataURL(f);
   });
-/** The fields a State's employer request can fill in, in plain words, with the placeholder each button adds to the text. */
+/** The fields an agency's employer request can fill in, in plain words, with the placeholder each button adds to the text. */
 const FIELDS: [string, string][] = [
   ['Employer name', '{employer}'],
   ["Person's name", '{person}'],
@@ -340,12 +340,12 @@ function IncomeSettings() {
       />
       <DollarField
         label="Wage data difference that gets flagged"
-        hint="Used only for loaded wage data. A difference larger than this is flagged. Leave empty until your State sets a limit. While empty, nothing is flagged."
+        hint="Used only for loaded wage data. A difference larger than this is flagged. Leave empty until your agency sets a limit. While empty, nothing is flagged."
         value={v.wage}
         onChange={x => setF({...v, wage: x})}
       />
       <CheckRow
-        label="My State offers employer or payroll verification with the household's consent"
+        label="My agency offers employer or payroll verification with the household's consent"
         checked={v.consent}
         onChange={x => setF({...v, consent: x})}
       />
@@ -353,7 +353,7 @@ function IncomeSettings() {
         <AreaField
           label="Wording for the request to the employer"
           optional
-          hint="Your State's own text. No wording is built in. Use the buttons below to add a detail that is filled in for each request."
+          hint="Your agency's own text. No wording is built in. Use the buttons below to add a detail that is filled in for each request."
           rows={6}
           value={v.wording}
           onChange={e => setF({...v, wording: e.target.value})}
@@ -420,7 +420,7 @@ function Restricted() {
       </p>
       <p className="mb-2 text-base">
         While it is off, that income cannot be entered or loaded. Turn it on
-        only after your State confirms how it must protect this data under{' '}
+        only after your agency confirms how it must protect this data under{' '}
         <a
           className="usa-link"
           href="https://www.irs.gov/pub/irs-pdf/p1075.pdf"
@@ -534,7 +534,7 @@ function WageLoad() {
       <p className="mb-2 text-base">
         Choose a comma-separated (CSV) file with one row per case, employer and
         month: case number, employer, month (for example 2026-09), amount in
-        dollars. A State system can also send the same rows to the wage data
+        dollars. An agency system can also send the same rows to the wage data
         feed. Rows that cannot be loaded are listed below.
       </p>
       <FileField

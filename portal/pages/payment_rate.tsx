@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shows the State's own weighted payment error rate, marked as not the official rate, beside the published State and national rates; the State review results by month and county office; how often State findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan.
+ * @file Shows the jurisdiction's own weighted payment error rate, marked as not the official rate, beside the published jurisdiction and national rates; the agency review results by month and county office; how often agency findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan.
  * @module pages/payment_rate
  * @see 7 CFR 275.23
  * @see X-15.1; X-15.2
@@ -96,7 +96,7 @@ const Cell = ({
     />
   );
 
-/** Lets budget staff try a different error rate or caseload and see the State's benefit and administrative share, then download the result as a spreadsheet file. */
+/** Lets budget staff try a different error rate or caseload and see the jurisdiction's benefit and administrative share, then download the result as a spreadsheet file. */
 type TierResult = {inForce: boolean; sharePct?: number; tier?: string} | null;
 interface Scenarios {
   csv: string;
@@ -177,7 +177,7 @@ function WhatIf({fy}: {fy: string}) {
   return (
     <Panel
       title="What-if scenarios"
-      hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2028. The State pays 75% of administrative costs from fiscal year 2027. Type costs in dollars for the whole year."
+      hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2028. The jurisdiction pays 75% of administrative costs from fiscal year 2027. Type costs in dollars for the whole year."
       className="mb-4"
     >
       <Form onSubmit={run} check={chk}>
@@ -299,9 +299,9 @@ function WhatIf({fy}: {fy: string}) {
                 {[
                   'Scenario',
                   'Benefit share',
-                  'State benefit cost',
-                  'State administrative cost',
-                  'State total',
+                  'Jurisdiction benefit cost',
+                  'Jurisdiction administrative cost',
+                  'Jurisdiction total',
                   'Change from first',
                 ].map(h => (
                   <TableHead key={h}>{h}</TableHead>
@@ -353,20 +353,20 @@ const planLabel = (k: string) => {
     .toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-/** One line for a cost-share result: no rate yet, not in force, or the State's share and tier. */
+/** One line for a cost-share result: no rate yet, not in force, or the jurisdiction's share and tier. */
 const tierText = (t: TierResult) =>
   t === null
     ? 'No rate yet, so no tier applies.'
     : !t.inForce
       ? 'Cost sharing is not in force this year.'
-      : `The State pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`;
+      : `The jurisdiction pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`;
 /** Why no rate is shown: the months with no universe count, named, or no finished reviews at all. */
 const noRate = (missing: string[]) =>
   missing.length
     ? `No rate is shown. ${missing.map(fmtM).join(', ')} ${missing.length === 1 ? 'has' : 'have'} finished reviews but no universe count (the number of active cases that month). Ask your system admin to load the count for ${missing.length === 1 ? 'that month' : 'those months'} with the sample frame. A rate built on a guessed count would look right and be wrong.`
     : 'No rate is shown. No finished reviews with benefits issued are on file for this year yet.';
 
-/** The State's own weighted payment error rate beside the published State and national rates, the review results, the cost-share tier, what-if scenarios and the sample plan. */
+/** The jurisdiction's own weighted payment error rate beside the published jurisdiction and national rates, the review results, the cost-share tier, what-if scenarios and the sample plan. */
 export default function PaymentRate() {
   const [tab, setTab] = useUrlTab('results', ['results', 'agreement']);
   const [fy, setFy] = useState(String(fy0()));
@@ -383,7 +383,7 @@ export default function PaymentRate() {
     <>
       <PageHead
         title="Payment error rate"
-        sub={`The State's own error rate from its QC sample (${cite('payment_error_rate')}). The Food and Nutrition Administration (FNA, formerly FNS) sets the official rate.`}
+        sub={`The jurisdiction's own error rate from its QC sample (${cite('payment_error_rate')}). The Food and Nutrition Administration (FNA, formerly FNS) sets the official rate.`}
       />
       <TextField
         label="Federal fiscal year"
@@ -409,7 +409,7 @@ export default function PaymentRate() {
             <>
               <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat
-                  label="State's own rate (overissued plus underissued)"
+                  label="Jurisdiction's own rate (overissued plus underissued)"
                   value={c.rate === null ? 'No rate yet' : pct(c.rate)}
                   tone={c.rate === null ? 'warn' : undefined}
                   note={
@@ -425,7 +425,7 @@ export default function PaymentRate() {
                   </>
                 )}
                 <Stat
-                  label="Published State rate"
+                  label="Published jurisdiction rate"
                   value={
                     r.published.state
                       ? `${r.published.state.pct}%`
@@ -443,8 +443,8 @@ export default function PaymentRate() {
               )}
               <SummaryBox title="Not the official rate">
                 <p>
-                  This is the State's own rate from its sample. FNA sets the
-                  official payment error rate after its own re-review (
+                  This is the jurisdiction's own rate from its sample. FNA sets
+                  the official payment error rate after its own re-review (
                   {cite('payment_error_rate')}(b)(2)).
                 </p>
               </SummaryBox>
@@ -459,10 +459,10 @@ export default function PaymentRate() {
                   error dollars over the weighted dollars issued.
                 </p>
                 <p className="mt-2 text-base">
-                  FNA then adjusts the State's rate using its own re-review
-                  findings ({cite('payment_error_rate')}(b)(2)). This platform
-                  does not hold those findings, so it shows the State's rate
-                  before that adjustment.
+                  FNA then adjusts the jurisdiction's rate using its own
+                  re-review findings ({cite('payment_error_rate')}(b)(2)). This
+                  platform does not hold those findings, so it shows the
+                  jurisdiction's rate before that adjustment.
                 </p>
               </Disclosure>
             </>
@@ -471,9 +471,9 @@ export default function PaymentRate() {
       )}
       <Tabs value={tab} onValueChange={setTab} className="mb-4">
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
-          <TabsTrigger value="results">State review results</TabsTrigger>
+          <TabsTrigger value="results">Agency review results</TabsTrigger>
           <TabsTrigger value="agreement">
-            State and Regional Office agreement
+            Agency and Regional Office agreement
           </TabsTrigger>
         </TabsList>
         <TabsContent value="results">
@@ -489,7 +489,7 @@ export default function PaymentRate() {
       {rate.data && (
         <Panel
           title="Cost-share tier"
-          hint="State cost sharing of benefits starts in fiscal year 2028 (P.L. 119-21)."
+          hint="Jurisdiction cost sharing of benefits starts in fiscal year 2028 (P.L. 119-21)."
           className="mb-4"
         >
           {rate.data.costShare.computed?.inForce === false ? (
@@ -498,7 +498,9 @@ export default function PaymentRate() {
             </p>
           ) : (
             <dl className="grid grid-cols-1 gap-y-1 text-sm sm:grid-cols-[12rem_1fr]">
-              <dt className="text-muted-foreground">The State's own rate</dt>
+              <dt className="text-muted-foreground">
+                The jurisdiction's own rate
+              </dt>
               <dd>{tierText(rate.data.costShare.computed)}</dd>
               <dt className="text-muted-foreground">Published rate</dt>
               <dd>{tierText(rate.data.costShare.published)}</dd>

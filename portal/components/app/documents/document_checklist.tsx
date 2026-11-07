@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The checklist of items the State asks for on a case, showing which have a document and which do not, with a verify or "not acceptable" choice for a person who did not upload the file.
+ * @file The checklist of items the agency asks for on a case, showing which have a document and which do not, with a verify or "not acceptable" choice for a person who did not upload the file.
  * @see X-6.1
  * @module components/app/documents/document_checklist
  * @remarks
@@ -156,7 +156,7 @@ export function DocumentChecklist({
       </div>
       {!!list.notInForce.length && (
         <p className="mt-2 text-sm text-muted-foreground">
-          Not counted yet, because the State has not approved them:{' '}
+          Not counted yet, because the agency has not approved them:{' '}
           {list.notInForce.map(n => n.title).join('; ')}.
         </p>
       )}

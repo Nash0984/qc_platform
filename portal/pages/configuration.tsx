@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file State configuration: decisions still open before go-live with who decides and how each is set, case stages, and the State rules beside the Federal rules they replace.
+ * @file Jurisdiction configuration: decisions still open before go-live with who decides and how each is set, case stages, and the agency rules beside the Federal rules they replace.
  * @module pages/configuration
  * @see docs/rules-layout.md
  * @remarks
@@ -73,7 +73,7 @@ const show = (v: unknown, unit: string) =>
         ? JSON.stringify(v)
         : `${v}${unit === 'percent' ? '%' : unit === 'days' || unit === 'months' ? ' ' + unit : ''}`;
 
-/** What this deployment is, what its State still has to decide, and the State's rules beside the Federal rules they stand in for. */
+/** What this deployment is, what its jurisdiction still has to decide, and the jurisdiction's rules beside the Federal rules they stand in for. */
 export default function Configuration() {
   const dep = useApi<Dep>('/api/config/deployment');
   const code = dep.data?.brand.jurisdictionId;
@@ -88,8 +88,8 @@ export default function Configuration() {
   return (
     <>
       <PageHead
-        title="State configuration"
-        sub={`Decisions ${d.brand.jurisdictionName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.jurisdictionId ? `State: ${d.brand.jurisdictionName} (${d.brand.jurisdictionId}).` : d.brand.federalOnly ? 'Federal rules only (no State code set).' : 'No State code is set yet.'} ${d.roles.length} roles are set up.`}
+        title="Jurisdiction configuration"
+        sub={`Decisions ${d.brand.jurisdictionName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.jurisdictionId ? `Jurisdiction: ${d.brand.jurisdictionName} (${d.brand.jurisdictionId}).` : d.brand.federalOnly ? 'Federal rules only (no jurisdiction code set).' : 'No jurisdiction code is set yet.'} ${d.roles.length} roles are set up.`}
       />
       <Panel
         title="Decisions still open"
@@ -146,11 +146,11 @@ export default function Configuration() {
         </ol>
       </Panel>
       <Panel
-        title="State rules beside Federal rules"
+        title="Jurisdiction rules beside Federal rules"
         hint={
           code
             ? `${code} rules in force on ${cmp.data?.rulesInForceOn ?? 'today'}, each next to the Federal rule it stands in for.`
-            : 'This deployment has no State code, so no State rules apply.'
+            : 'This deployment has no jurisdiction code, so no jurisdiction rules apply.'
         }
         className="overflow-x-auto p-0"
       >
@@ -159,9 +159,9 @@ export default function Configuration() {
         ) : cmp.error ? (
           <ErrorBox e={cmp.error} />
         ) : !cmp.data?.rules.length ? (
-          <Empty>No State rule is paired with a Federal rule yet.</Empty>
+          <Empty>No jurisdiction rule is paired with a Federal rule yet.</Empty>
         ) : (
-          <Table aria-label="State rules beside Federal rules">
+          <Table aria-label="Jurisdiction rules beside Federal rules">
             <TableHeader>
               <TableRow>
                 <TableHead>Rule</TableHead>
@@ -211,8 +211,8 @@ export default function Configuration() {
         <div className="mt-3">
           <Banner tone="info">
             Every active {code} value stored today equals its Federal
-            counterpart. A difference appears here only when a sourced State
-            rule says otherwise.
+            counterpart. A difference appears here only when a sourced
+            jurisdiction rule says otherwise.
           </Banner>
         </div>
       )}
