@@ -98,7 +98,7 @@ export function TryIt({ids}: {ids: string[]}) {
           />
           <TextField
             optional
-            label="State"
+            label="Jurisdiction"
             hint="Two letters."
             maxLength={2}
             className="max-w-32"

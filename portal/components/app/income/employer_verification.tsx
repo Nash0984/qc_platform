@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case panel for consent-based employer or payroll verification: record consent, draft the request from the State's wording, log that it was sent, and log the answer.
+ * @file Case panel for consent-based employer or payroll verification: record consent, draft the request from the agency's wording, log that it was sent, and log the answer.
  * @see X-6.3
  * @module components/app/income/employer_verification
  * @remarks
@@ -220,8 +220,8 @@ export function EmployerVerification({
   if (!d.offered)
     return (
       <Empty>
-        Your State has not turned on consent-based employer verification. A
-        State administrator can turn it on under Document checks.
+        Your agency has not turned on consent-based employer verification. An
+        agency administrator can turn it on under Document checks.
       </Empty>
     );
   const live = d.consents.filter(x => x.status === 'active' && !x.expired);
@@ -421,8 +421,8 @@ export function EmployerVerification({
                 optional
                 hint={
                   d.wordingSet
-                    ? "Choose Draft the wording to fill this from your State's text, then edit it if you need to."
-                    : 'Your State has not entered request wording yet, so there is nothing to draft from.'
+                    ? "Choose Draft the wording to fill this from your agency's text, then edit it if you need to."
+                    : 'Your agency has not entered request wording yet, so there is nothing to draft from.'
                 }
                 value={rq.body}
                 onChange={e => setRq({...rq, body: e.target.value})}

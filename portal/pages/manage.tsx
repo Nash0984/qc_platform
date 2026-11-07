@@ -362,7 +362,7 @@ function CostShare() {
   };
   return (
     <Panel
-      title="State cost share of benefits (H.R.1, the 2025 budget law, section 10105)"
+      title="Jurisdiction cost share of benefits (H.R.1, the 2025 budget law, section 10105)"
       hint="Starts FY2028"
       className="mb-4"
     >
@@ -372,7 +372,7 @@ function CostShare() {
             label="Payment error rate (%)"
             id={chk.id('per')}
             error={chk.err('per')}
-            hint="Enter your State's official payment error rate. This page does not show the official rate."
+            hint="Enter your jurisdiction's official payment error rate. This page does not show the official rate."
             className="w-72"
             inputMode="decimal"
             value={per}
@@ -413,7 +413,7 @@ function CostShare() {
           <div className="usa-summary-box mt-3">
             <div className="usa-summary-box__body">
               <p className="usa-summary-box__text m-0">
-                At {r.per}% (the {r.tier} band) the State pays{' '}
+                At {r.per}% (the {r.tier} band) the jurisdiction pays{' '}
                 <b>{r.sharePct}%</b> of benefit costs:{' '}
                 <b>{money(r.stateCost)}</b> a year.
               </p>
@@ -426,8 +426,8 @@ function CostShare() {
           The dollar error rate on this page comes from the sample. It is not
           the official, weighted payment error rate, so it is not filled in
           here. The calculator does not decide which year's rate applies to
-          FY2028. It also leaves out the delay for States with a high error
-          rate.
+          FY2028. It also leaves out the delay for jurisdictions with a high
+          error rate.
         </p>
       </Disclosure>
     </Panel>

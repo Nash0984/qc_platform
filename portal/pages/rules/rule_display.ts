@@ -159,7 +159,7 @@ export const place = (r: {
   r.layer === 'federal'
     ? 'Federal'
     : r.layer === 'state'
-      ? `State ${r.jurisdiction}`
+      ? `Jurisdiction ${r.jurisdiction}`
       : `${r.jurisdiction} · ${r.office}`;
 /** "Jan 1, 2000 to no end date" in the house date style. */
 export const span = (r: {from: string; to?: string | null}) =>
