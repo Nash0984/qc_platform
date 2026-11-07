@@ -8,7 +8,12 @@
  * Data handled: none - types only.
  * Access: none - types only.
  */
-import type {FastifyInstance, FastifyReply, FastifyRequest} from 'fastify';
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  FastifyServerOptions,
+} from 'fastify';
 import type {Principal} from '../policy/permissions.js';
 import type {Db} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
@@ -38,6 +43,8 @@ export interface Deps {
   secureCookies?: boolean;
   rpId?: string;
   /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[];
+  /** Fastify's built-in Pino logger: `true` writes JSON lines at level info to standard output, an object sets Pino options. Unset = off, which tests use. The server turns it on so failures in the scheduled jobs and route errors leave a record. */
+  logger?: FastifyServerOptions['logger'];
 }
 
 /** What a route module needs. `d` keeps its old name so the moved route code reads the same as before. */

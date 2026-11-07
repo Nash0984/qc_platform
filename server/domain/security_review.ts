@@ -147,9 +147,9 @@ export class SecurityReviewService {
     const chain = await this.audit.verify();
     const roles = await q<{role: unknown; people: number}>(
       this.db,
-      "SELECT r AS role, count(*)::int AS people FROM users, unnest(roles) AS r WHERE agency_id=$1 AND status='active' GROUP BY r ORDER BY r",
+      "SELECT ur.role_id AS role, count(*)::int AS people FROM user_roles ur JOIN users u ON u.id = ur.user_id WHERE u.agency_id=$1 AND u.status='active' GROUP BY ur.role_id ORDER BY ur.role_id",
       [this.cfg.agencyId],
-    ).catch(() => []);
+    );
     const {controls, baseline} = loadControls();
     const latestOf = (kind: string) => evidence.find(e => e.kind === kind);
     const areas = AREAS.map(a => {

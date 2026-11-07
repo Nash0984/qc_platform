@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL), and plays a software passkey so test sign-ins use the default second factor.
+ * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL), and plays a software passkey so test sign-ins use the default second factor, and gives a copy of a database whose matching queries fail as an outage would.
  * @module support
  * @see settings/rules
  * @remarks
@@ -449,6 +449,22 @@ export async function openTestDb(): Promise<TestDb> {
     "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
   );
   return d;
+}
+/** The same database, except that any query whose text contains `fragment` fails as a database outage would. Tests use it to check that a failed read is reported, never shown as an empty result. A plain text match, so no pattern built from a caller's input runs. */
+export function failingDb(db: Db, fragment: string): Db {
+  return new Proxy(db, {
+    get(target, key) {
+      if (key === 'query')
+        return (sql: string, params?: unknown[]) =>
+          sql.includes(fragment)
+            ? Promise.reject(new Error('database unavailable'))
+            : target.query(sql, params);
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
 }
 /** A date `offsetDays` from today in the agency's time zone (accountManagement.workHours.timeZone), as YYYY-MM-DD. Server code counts days from this date, so tests that set due dates relative to "today" use it too. */
 export function agencyDay(offsetDays = 0, state?: string): string {
