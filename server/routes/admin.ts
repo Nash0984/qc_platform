@@ -311,8 +311,7 @@ async function enableUser(h: Hub, req: FastifyRequest) {
   const b = statusReason('turning on').parse(req.body ?? {});
   await mustBeAgencyUser(h, id);
   await refuseBreakGlass(h, p.id, id, 'user.enable');
-  // A privileged account comes back on only through a role request that gate HG-14 approves (NIST 800-53 AC-5, AC-2(7)).
-  await h.auth.refuseHandEnable(id, p.id);
+  // enableAccount refuses a turned-off account with a privileged role: it comes back on only through a role request that gate HG-14 approves (NIST 800-53 AC-5, AC-2(7)).
   await h.auth.enableAccount(id, {actorId: p.id, reason: b.reason});
   return {ok: true};
 }

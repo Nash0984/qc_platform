@@ -436,6 +436,8 @@ test("the break-glass administrator, service accounts and other agencies' people
     name: 'Break-glass',
     password: 'Correct-Horse-Battery-Staple-42!',
     roles: ['system_admin'],
+    // Only the break-glass service makes this account (AuthService.refuseBreakGlassEmail).
+    twoPersonControl: true,
   });
   const bg = await call(
     'GET',
@@ -810,6 +812,8 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
     name: 'Break-glass',
     password: 'Correct-Horse-Battery-Staple-42!',
     roles: ['system_admin'],
+    // Only the break-glass service makes this account (AuthService.refuseBreakGlassEmail).
+    twoPersonControl: true,
   });
   await assert.rejects(
     () =>

@@ -7,7 +7,7 @@
  * @see DE-6.4, DE-7.4, DE-8.1 and DE-8.2 (docs/TEST_MAP.md); HG-13; HG-14; docs/AUTH_DESIGN.md; NIST SP 800-53 Rev. 5 AC-5, AC-2(7); NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
  * @remarks
  * Data handled: Email, display name, password, TOTP seed, session and API tokens, the reason given for a sign-in reset or a role request decision, and each role request's role set at sending (roles_at_request). Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
- * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; one with no privileged role turns on in one step. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; enableAccount checks this under the account row lock, and one with no privileged role turns on in one step. An account made with only privileged roles is created turned off until approval. One request waits per account. The agency keeps one active holder of HG-14's role: a hand role change or turn-off of the last one is refused. Only the break-glass service makes the breakGlass.email account. Approval re-reads the break-glass, identity provider, role kind and sender checks under the account row lock. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
  */
 import {randomUUID} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
@@ -50,6 +50,12 @@ const ROLES_CHANGED =
 /** What the decider is told when the administrator who sent the request can no longer send one. */
 const SENDER_GONE =
   'The administrator who sent this request is no longer an active administrator. Refuse this request, and ask a current administrator to send a new one.';
+/** Why a waiting role request closed when the account's roles changed in a way that keeps its role. Kept on the request and its audit row. */
+const CLOSED_BY_ROLE_SET =
+  "Closed because the person's roles changed after the request was sent.";
+/** What an administrator is told when a request for the account already waits. */
+const GRANT_WAITING =
+  'A privileged role request for this person is already waiting. Wait for the decision, then send the change again.';
 /** A role request id is a UUID (randomUUID in requestGrant). */
 const GRANT_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -124,6 +130,10 @@ export class AuthService {
     twoPersonControl?: boolean;
     /** Create the account turned off, in the same INSERT, so it is never active before its own approval flow turns it on (the break-glass account). */
     disabled?: boolean;
+    /** Runs first inside the account's transaction, for a check that must hold when the row is written (scripts/create_admin.ts locks and counts here). Throwing rolls the account back. */
+    guard?: (tx: Queryable) => Promise<void>;
+    /** What the user.create audit row names as the way the account came, when it is not `provisionedBy` (scripts/create_admin.ts: "create_admin"). */
+    auditVia?: string;
   }) {
     // The same role sent twice is one role.
     const a = {...input, roles: [...new Set(input.roles)]};
@@ -131,17 +141,21 @@ export class AuthService {
     const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
     if (a.supervisorId) await this.checkSupervisor(a.roles, a.supervisorId);
     const email = a.email.trim().toLowerCase();
+    await this.refuseBreakGlassEmail(email, a);
     this.checkNewRoles(a.roles, kind, !!a.viaIdp);
     const hash = await this.newPasswordHash(a.password, email, kind, fromIdp);
     const id = randomUUID();
     // SEC-101(c): an administrator's hand-made account gets no privileged role until the role of gate HG-14 approves it (NIST 800-53 AC-5).
     const held = this.heldAtCreate(a);
     const applied = a.roles.filter(r => !held.includes(r));
+    // With only privileged roles asked for, the account has no role until approval, so it waits turned off and approval turns it on.
+    const off = !!a.disabled || (held.length > 0 && applied.length === 0);
     const actorId = a.actorId ?? null;
-    const via = a.provisionedBy ?? 'admin';
-    const row = this.accountRow(id, email, kind, hash, a);
+    const via = a.auditVia ?? a.provisionedBy ?? 'admin';
+    const row = this.accountRow(id, email, kind, hash, {...a, disabled: off});
     // The account, its roles, the request for any held role and their audit rows commit together.
     const [notify, request] = await this.db.transaction(async tx => {
+      await a.guard?.(tx);
       await tx.query(
         'INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
         row,
@@ -163,7 +177,7 @@ export class AuthService {
             kind,
             via,
             ...(held.length ? {waiting: held} : {}),
-            ...(a.disabled ? {status: 'disabled'} : {}),
+            ...(off ? {status: 'disabled'} : {}),
           },
         }),
       ];
@@ -175,6 +189,30 @@ export class AuthService {
     });
     notify();
     return request ? {id, roleGrant: {id: request, roles: held}} : {id};
+  }
+
+  /**
+   * The break-glass account (breakGlass.email) is made only by server/auth/break_glass.ts, which passes twoPersonControl, so no other path makes an account that signs in as it (CWE-863).
+   * Refuses with 403 and a user.create deny audit row.
+   */
+  private async refuseBreakGlassEmail(
+    email: string,
+    a: {twoPersonControl?: boolean; actorId?: string},
+  ) {
+    const bg = this.cfg.breakGlass?.email.toLowerCase();
+    if (!bg || email !== bg || a.twoPersonControl) return;
+    await this.audit.append({
+      actorId: a.actorId ?? null,
+      action: 'user.create',
+      resourceType: 'user',
+      outcome: 'deny',
+      detail: {reason: 'break_glass_account'},
+    });
+    throw new AuthError(
+      'break_glass_account',
+      'This is the emergency account address. Set up the emergency account on the Emergency access page, or use another email address.',
+      403,
+    );
   }
 
   /** The privileged roles a new account waits for: only on an account an administrator makes by hand, outside the provider and any other two-person control. */
@@ -459,34 +497,90 @@ export class AuthService {
     );
   }
 
-  /**
-   * A turned-off account that holds a privileged role is turned back on only through a role request that gate HG-14 approves, so one administrator cannot bring back privileged access alone (NIST 800-53 AC-5, AC-2(7)).
-   * Refuses with 403 and a user.enable deny audit row. An account with no privileged role is not affected.
-   */
-  async refuseHandEnable(userId: string, actorId: string): Promise<void> {
+  /** Why a hand turn-on of this account is refused, read through `via` (inside enableAccount's transaction too), or null when it is allowed. */
+  private async handEnableRefusal(userId: string, via: Queryable = this.db) {
     const u = await one<{status: string; provisioned_by: string}>(
-      this.db,
+      via,
       'SELECT status, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
     );
-    const held = this.newlyPrivileged(await this.rolesOf(userId), []);
-    if (u?.status !== 'disabled' || !held.length) return;
+    const held = this.newlyPrivileged(await this.rolesOf(userId, via), []);
+    if (u?.status !== 'disabled' || !held.length) return null;
+    const names = held.map(r => roleName(this.cfg, r)).join(', ');
+    return {
+      held,
+      error: new AuthError(
+        'role_grant_required',
+        u.provisioned_by === 'scim' || u.provisioned_by === 'sign_in'
+          ? `This account has a privileged role (${names}) from the agency's sign-in system. Ask the identity team to turn it back on there.`
+          : `This account has a privileged role (${names}), so ${this.deciderWords()} must approve turning it back on. Choose Change role or grade, keep the role, and send the request.`,
+        403,
+      ),
+    };
+  }
+
+  private async denyHandEnable(
+    userId: string,
+    actorId: string,
+    why: {held: string[]},
+  ) {
     await this.audit.append({
       actorId,
       action: 'user.enable',
       resourceType: 'user',
       resourceId: userId,
       outcome: 'deny',
-      detail: {reason: 'privileged_role', roles: held},
+      detail: {reason: 'privileged_role', roles: why.held},
     });
-    const names = held.map(r => roleName(this.cfg, r)).join(', ');
-    throw new AuthError(
-      'role_grant_required',
-      u.provisioned_by === 'scim' || u.provisioned_by === 'sign_in'
-        ? `This account has a privileged role (${names}) from the agency's sign-in system. Ask the identity team to turn it back on there.`
-        : `This account has a privileged role (${names}), so ${this.deciderWords()} must approve turning it back on. Choose Change role or grade, keep the role, and send the request.`,
-      403,
+  }
+
+  /**
+   * Whether this account is the agency's last active holder of gate HG-14's role, so removing that role or turning the account off would leave nobody to decide privileged role requests.
+   * Reads through `via`; the account itself counts as a holder whatever its status, so the check also works after the turn-off UPDATE inside the same transaction.
+   */
+  async isLastDecider(userId: string, via: Queryable = this.db) {
+    const role = this.policy.gate('HG-14').requiredRole;
+    const holds = await one(
+      via,
+      'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id=$2',
+      [userId, role],
     );
+    if (!holds) return false;
+    const others = await one<{n: number}>(
+      via,
+      `SELECT count(DISTINCT u.id)::int AS n FROM users u JOIN user_roles ur ON ur.user_id=u.id
+        WHERE u.agency_id=$1 AND u.id<>$2 AND u.status='active' AND u.kind='human' AND ur.role_id=$3`,
+      [this.cfg.agencyId, userId, role],
+    );
+    return (others?.n ?? 0) === 0;
+  }
+
+  /** What an administrator is told when a change would leave nobody to decide privileged role requests (gate HG-14). */
+  lastDeciderError() {
+    return new AuthError(
+      'last_decider',
+      `This would leave the agency with no active ${this.deciderWords().replace(/^an? /, '')} to decide privileged role requests. Ask an administrator to give the role to another person, approve that request, then try again.`,
+      409,
+    );
+  }
+
+  /** Writes the deny row for a change refused because it would leave nobody to decide privileged role requests. */
+  async denyLastDecider(
+    userId: string,
+    actorId: string,
+    action: 'user.change' | 'user.disable',
+  ) {
+    await this.audit.append({
+      actorId,
+      action,
+      resourceType: 'user',
+      resourceId: userId,
+      outcome: 'deny',
+      detail: {
+        why: 'nobody left to decide privileged role requests',
+        gate: 'HG-14',
+      },
+    });
   }
 
   /**
@@ -536,7 +630,7 @@ export class AuthService {
       ? await one<{
           user_id: string;
           roles: string;
-          roles_at_request: string | null;
+          roles_at_request: string;
           requested_by: string;
           status: string;
         }>(
@@ -606,11 +700,9 @@ export class AuthService {
       );
     const roles = JSON.parse(r.roles) as string[];
     const changed = new AuthError('wrong_state', ROLES_CHANGED, 409);
-    // A request saved before roles_at_request existed has no role set to compare, so it is treated as changed.
     const sameRoles = async (via: Queryable) =>
-      r.roles_at_request !== null &&
       AuthService.roleSet(await this.rolesOf(r.user_id, via)) ===
-        r.roles_at_request;
+      r.roles_at_request;
     let notify: () => void;
     try {
       if (decision === 'approve') {
@@ -645,6 +737,9 @@ export class AuthService {
           // A role given in between may now conflict; the whole decision rolls back.
           const conflict = this.policy.rolesAreCompatible(next);
           if (conflict) throw new AuthError('role_conflict', conflict, 400);
+          // The account and the sender may have changed since the first checks; read them again under the lock.
+          await this.recheckUnderLock(tx, r.user_id, next);
+          await this.mustStillSend(r.requested_by, tx);
           told.push(await this.writeRoles(tx, r.user_id, next, p.id));
           if (off) told.push(await this.turnOnIn(tx, r.user_id, p, reason, id));
           await this.revokeSessions(r.user_id, tx); // role change forces re-authentication
@@ -671,18 +766,61 @@ export class AuthService {
     return {status: decision === 'approve' ? 'approved' : 'refused', roles};
   }
 
-  /** The administrator who sent a request must still be an active administrator when it is approved. */
-  private async mustStillSend(requestedBy: string) {
-    const by = await one<{status: string}>(
-      this.db,
-      'SELECT status FROM users WHERE id=$1 AND agency_id=$2',
+  /** What the decider is told about a request for the break-glass account, which changes only through its own two-approver flow (CWE-863). */
+  private breakGlassGrantError() {
+    return new AuthError(
+      'break_glass_account',
+      'This is the emergency account. Refuse this request; the emergency account changes only on the Emergency access page.',
+      403,
+    );
+  }
+
+  /** The administrator who sent a request must still be an active administrator when it is approved. Reads through `via`, inside the approval's transaction too. */
+  private async mustStillSend(requestedBy: string, via: Queryable = this.db) {
+    const by = await one<{status: string; kind: 'human' | 'service'}>(
+      via,
+      'SELECT status, kind FROM users WHERE id=$1 AND agency_id=$2',
       [requestedBy, this.cfg.agencyId],
     );
+    const roles = await this.rolesOf(requestedBy, via);
     if (
       by?.status !== 'active' ||
-      !this.policy.has(await this.principalOf(requestedBy), 'user:admin')
+      !this.policy.has(
+        {
+          id: requestedBy,
+          kind: by.kind,
+          roles,
+          office: null,
+          aal: 1,
+          mfaAt: null,
+        },
+        'user:admin',
+      )
     )
       throw new AuthError('wrong_state', SENDER_GONE, 409);
+  }
+
+  /**
+   * The approval's checks on the account that can change between the first read and the write, read again under the account row lock: the break-glass rule, roles from the identity provider, and roles for the account's kind. Writes no audit row; the caller writes the deny row after the rollback.
+   */
+  private async recheckUnderLock(
+    tx: Queryable,
+    userId: string,
+    next: string[],
+  ) {
+    if (await this.isBreakGlass(userId, tx)) throw this.breakGlassGrantError();
+    const target = await one<{
+      kind: 'human' | 'service';
+      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+    }>(
+      tx,
+      'SELECT kind, provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
+      [userId, this.cfg.agencyId],
+    );
+    if (!target) throw new AuthError('not_found', NO_USER, 404);
+    this.refuseHandRoles(next, target.provisioned_by);
+    const wrong = next.find(r => this.cfg.roles[r]?.kind !== target.kind);
+    if (wrong) throw this.roleKindError(wrong, target.kind);
   }
 
   /** Turns an approved request's account back on inside the approval's transaction, with its user.enable audit row (gate HG-14). Returns the audit notifier. */
@@ -758,12 +896,7 @@ export class AuthService {
     );
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
-    if (await this.isBreakGlass(userId))
-      throw new AuthError(
-        'break_glass_account',
-        'This is the emergency account. Refuse this request; the emergency account changes only on the Emergency access page.',
-        403,
-      );
+    if (await this.isBreakGlass(userId)) throw this.breakGlassGrantError();
     await this.mustBeOn(userId, this.db, true);
     const current = await this.rolesOf(userId);
     const next = [...current, ...roles.filter(x => !current.includes(x))];
@@ -881,6 +1014,16 @@ export class AuthService {
           applied.some(r => !before.includes(r));
         if (changes && (await this.leavesTooFewWatchers(userId, applied, tx)))
           throw new AuthError('last_watchers', LAST_WATCHERS, 409);
+        // A hand change never takes the role of gate HG-14 from its last active holder, or nobody could approve a privileged role again.
+        const decider = this.policy.gate('HG-14').requiredRole;
+        if (
+          !viaIdp &&
+          changes &&
+          before.includes(decider) &&
+          !applied.includes(decider) &&
+          (await this.isLastDecider(userId, tx))
+        )
+          throw this.lastDeciderError();
         const told = viaIdp
           ? []
           : await this.closeGrants(
@@ -890,6 +1033,26 @@ export class AuthService {
               CLOSED_BY_ROLE_CHANGE,
               roles,
             );
+        // A request that still waits was sent against the roles before this change, so it closes too.
+        if (!viaIdp && changes)
+          told.push(
+            ...(await this.closeGrants(
+              tx,
+              userId,
+              actorId,
+              CLOSED_BY_ROLE_SET,
+            )),
+          );
+        // One request waits per account (index role_grant_requests_one_waiting).
+        if (
+          asks.length &&
+          (await one(
+            tx,
+            "SELECT 1 AS x FROM role_grant_requests WHERE agency_id=$1 AND user_id=$2 AND status='pending'",
+            [this.cfg.agencyId, userId],
+          ))
+        )
+          throw new AuthError('exists', GRANT_WAITING, 409);
         if (changes)
           told.push(await this.writeRoles(tx, userId, applied, actorId));
         const g = asks.length
@@ -915,6 +1078,11 @@ export class AuthService {
           outcome: 'deny',
           detail: {why: 'too few left to receive security notices'},
         });
+      if (e instanceof AuthError && e.code === 'last_decider')
+        await this.denyLastDecider(userId, actorId, 'user.change');
+      // Two requests for one account sent at the same moment: the unique index lets one through.
+      if ((e as {code?: string}).code === '23505')
+        throw new AuthError('exists', GRANT_WAITING, 409);
       throw e;
     }
     const [notify, , request, held] = done;
@@ -1376,20 +1544,32 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    const done = await this.changeStatus(
-      userId,
-      by,
-      'user.disable',
-      "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
-      // A service account's keys stop working with it, and its waiting role requests close (SEC-101(c)).
-      async tx => {
-        await tx.query(
-          'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
-          [userId],
-        );
-        return this.closeGrants(tx, userId, by.actorId, CLOSED_BY_TURN_OFF);
-      },
-    );
+    let done: boolean;
+    try {
+      done = await this.changeStatus(
+        userId,
+        by,
+        'user.disable',
+        "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
+        // A service account's keys stop working with it, and its waiting role requests close (SEC-101(c)).
+        async tx => {
+          await tx.query(
+            'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+            [userId],
+          );
+          return this.closeGrants(tx, userId, by.actorId, CLOSED_BY_TURN_OFF);
+        },
+        // The last active holder of gate HG-14's role stays on, or nobody could approve a privileged role again.
+        async tx => {
+          if (await this.isLastDecider(userId, tx))
+            throw this.lastDeciderError();
+        },
+      );
+    } catch (e) {
+      if (e instanceof AuthError && e.code === 'last_decider')
+        await this.denyLastDecider(userId, by.actorId, 'user.disable');
+      throw e;
+    }
     if (done) await this.revokeSessions(userId);
     return done;
   }
@@ -1399,10 +1579,29 @@ export class AuthService {
     userId: string,
     by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    // A waiting request was sent while the account was off, so it closes (SEC-101(c)).
-    return this.changeStatus(userId, by, 'user.enable', TURN_ON_SQL, tx =>
-      this.closeGrants(tx, userId, by.actorId, CLOSED_BY_TURN_ON),
-    );
+    // A turned-off account with a privileged role comes back on only through a role request that gate HG-14 approves (NIST 800-53 AC-5, AC-2(7)).
+    // Checked under the account row lock, so a role given in between is seen.
+    let refused: {held: string[]; error: AuthError} | null = null;
+    try {
+      // A waiting request was sent while the account was off, so it closes (SEC-101(c)).
+      return await this.changeStatus(
+        userId,
+        by,
+        'user.enable',
+        TURN_ON_SQL,
+        tx => this.closeGrants(tx, userId, by.actorId, CLOSED_BY_TURN_ON),
+        async tx => {
+          refused = await this.handEnableRefusal(userId, tx);
+          if (refused) throw refused.error;
+        },
+      );
+    } catch (e) {
+      // The deny row is written after the rollback, so it stays.
+      const why = refused as {held: string[]; error: AuthError} | null;
+      if (why && e === why.error)
+        await this.denyHandEnable(userId, by.actorId, why);
+      throw e;
+    }
   }
 
   /** Closes the account's waiting role requests when its agency's identity provider turns it off or on (server/auth/provisioning.ts), in the caller's transaction. */
@@ -1428,8 +1627,17 @@ export class AuthService {
     action: 'user.disable' | 'user.enable',
     sql: string,
     alsoIn?: (tx: Queryable) => Promise<(() => void)[]>,
+    first?: (tx: Queryable) => Promise<void>,
   ): Promise<boolean> {
     const notify = await this.db.transaction(async tx => {
+      // `first` runs under the account row lock, before the change.
+      if (first) {
+        await tx.query(
+          'SELECT id FROM users WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          [userId, this.cfg.agencyId],
+        );
+        await first(tx);
+      }
       const hit = await one<{id: string}>(tx, sql, [userId, this.cfg.agencyId]);
       if (!hit) return null;
       const also = (await alsoIn?.(tx)) ?? [];
