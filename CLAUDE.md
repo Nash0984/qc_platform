@@ -15,7 +15,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
   - Code conventions: `docs/CONVENTIONS.md`.
 - No hard coding. Machine paths, hosts and ports come from settings, environment variables or command arguments in `package.json` scripts. A value that has a source of truth (copyright holder, license, product name, route list, permission id, version) is read from it, in tests too. Tests keep fixed expected results of behavior.
 - Look up current versions and standards online, give the date, and cite the primary source. Training memory is not a source.
-- Every per-jurisdiction behavior is a setting in `server/config.ts` with a default that meets FNS rules.
+- Every per-jurisdiction behavior is a setting in `server/config.ts` with a default that meets the federal program rules (for SNAP, the Food and Nutrition Administration rules in 7 CFR).
 - Find a defect in a file you are already changing? Fix it in the same change. Defects anywhere else go in `.handoff/backlog.md` with the file and line.
 - Measure with the tools' own output, such as `node --test` durations or `npm run verify`. Throwaway timing or test scripts stay out of the repo.
 - No ADR files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.
@@ -23,7 +23,8 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- A pull request merges only when `.github/workflows/verify.yml` passes on its head commit (checks, 3 test parts on Postgres 18.6, coverage).
+- A pull request merges only when `.github/workflows/verify.yml` passes on its head commit.
+- That workflow runs the checks, the tests in 3 parts on Postgres 18.6, and changed-line coverage.
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
 ## Skills for development tasks
