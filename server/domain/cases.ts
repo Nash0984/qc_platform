@@ -970,7 +970,7 @@ export class CaseService {
     const d = this.policy.canReadCase(p, this.ref(r), opts);
     if (!d.allow) return this.deny(p, 'case.read', id, d.reason);
     const s = this.shape(r);
-    const V = s.data.face.program === 'Negative' ? null : await this.vary(s);
+    const V = s.case_type === 'Negative' ? null : await this.vary(s);
     const tasks = await q<{
       id: string;
       gate_id: string;
@@ -1118,17 +1118,18 @@ export class CaseService {
     return {items, ok: items.length > 0 && items.every(i => i.ok)};
   }
 
-  /** Determination stage checks: computation, disposition, tolerance, authorized allotment, comparisons and findings. */
+  /** Determination stage checks: computation, disposition, tolerance, authorized allotment, comparisons and findings. A negative case has no benefit computation, so it is not asked to accept one. */
   private determinationItems(
     s: CaseShape,
     V: Variance | null,
   ): {ok: boolean; text: string}[] {
     const d: CaseData = s.data;
     const items: {ok: boolean; text: string}[] = [];
-    items.push({
-      ok: d.compReviewed,
-      text: 'Computation sheet reviewed and accepted by the reviewer',
-    });
+    if (s.case_type === 'Active')
+      items.push({
+        ok: d.compReviewed,
+        text: 'Computation sheet reviewed and accepted by the reviewer',
+      });
     items.push(dispositionItem(s));
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
@@ -1533,7 +1534,7 @@ export class CaseService {
     const dec = this.policy.canReadCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'case.proof', id, dec.reason);
     const s = this.shape(r);
-    if (s.data.face.program === 'Negative')
+    if (s.case_type === 'Negative')
       throw new DomainError(
         'not_applicable',
         'A negative case review has no benefit worksheet to prove',
