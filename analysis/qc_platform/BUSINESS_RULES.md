@@ -1424,7 +1424,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 - Priority P0. Confidence High.
 - Given any human gate, when settings load, then a gate with `systemMayDecide` true, or one whose role is not a human role, stops the server from starting.
-- Citation: OMB M-25-21; agency human gates HG-1 to HG-12.
+- Citation: OMB M-25-21; agency human gates HG-1 to HG-14.
 - Source: `server/config.ts:563-571`; `settings/policy/base.json:490-600`.
 - Test: `test/policy.test.ts:236`, `test/policy.test.ts:515`, `test/auth.test.ts:356`.
 

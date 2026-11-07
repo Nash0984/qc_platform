@@ -46,7 +46,7 @@ Each login joins one group role. The roles follow least privilege (NIST SP 800-5
 | `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                            |
 | Migration login  | Run migrations and change anything.                                                                   |
 
-`test/agency_separation.test.ts` holds 13 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes the agency's first system administrator only while the agency has no account. With `--security-manager` it makes the agency's first holder of the role that decides gate HG-14 (read from the settings) only after the agency has an active administrator and only while no active account in the agency holds it, so the first privileged role request has someone to approve it. The count and the new account share one transaction under a per-agency advisory lock. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row with `via: create_admin`.
+`test/agency_separation.test.ts` holds 13 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes a system administrator (a role that holds `user:admin`, from the settings) only while no active account in the agency holds such a role. With `--security-manager` it makes a holder of the role that decides gate HG-14 (read from the settings) only while no active account in the agency holds it, so a privileged role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row with `via: create_admin`.
 
 {% hint style="warning" %}
 The FedRAMP penetration test guidance (section 3.1.4) still asks for an agency-to-agency test on two live agencies before launch. No such test is in the repository.
@@ -141,7 +141,7 @@ Start the server once with the database settings above. It runs the schema files
 {% endstep %}
 
 {% step %}
-Map the app login with `npm run db:login`. Then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses.
+Map the app login with `npm run db:login`. Then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses. It prints the next step: run `scripts/first_admin.sh "Full Name" email --security-manager` for another person, the first security manager, who approves privileged roles (gate HG-14).
 {% endstep %}
 
 {% step %}
