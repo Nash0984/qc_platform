@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # qc_platform modernization brief
 
-Regenerated 2026-11-07 by `/code-modernization:modernize-brief` at main `2bd2769`, replacing the brief of 2026-11-01 (amended 2026-11-06). Status: draft, waiting for approval. The earlier approvals covered the earlier text; this version needs a new signature in section 8. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands, and a note in chat does not.
+Regenerated 2026-11-07 by `/code-modernization:modernize-brief` at main `2bd2769`, replacing the brief of 2026-11-01 (amended 2026-11-06). Status: approved in full by Graham O'Neill on 2026-11-07 (section 8). Phases 0 and 1 are done; Phases 2 to 7 run as written here. The approver steers the work by editing this file: an edited entry or exit criterion binds the execution commands, and a note in chat does not.
 
 Why regenerated: `ASSESSMENT.md` changed after the last brief (`de2b796`, 2026-11-07), Phase 4 now has an approved design (`docs/PRODUCTION_CONTROLS_DESIGN.md`) with its first unit merged, and the Phase 3 back-test ran on the platform's own rule-learning code.
 
@@ -269,8 +269,8 @@ From the 4 flows in `topology.json`.
 ## 8. Approval
 
 ```
-Approved by: ________________  Date: __________
-Approval covers: Phase 1 only | Full plan
+Approved by: Graham O'Neill  Date: 2026-11-07
+Approval covers: Full plan
 ```
 
 Earlier approvals, kept as a record. They covered the brief as it read on those dates:
