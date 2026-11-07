@@ -118,7 +118,7 @@ flowchart LR
 ### Phase 0: merge and baseline (done)
 
 - Result, 2026-11-01: `main` at `680fcc9` holds PRs #77, #78, #74 and #79. The verify run passed; `BASELINE.md` holds the comparison.
-- Since then the merge gate moved from CircleCI (removed in PR #84) to GitHub Actions `.github/workflows/verify.yml` (PR #94, split in PR #96).
+- Since then the merge gate moved from CircleCI (removed in PR #84) to GitHub Actions `verify.yml` (PRs #94 and #96), and on 2026-11-07 to a full session `npm run verify` on the PR head with Codacy green (GitHub Actions removed by the owner).
 
 ### Phase 1: harvest pilot, 7 CFR 275.16(b) triggers (done)
 
@@ -248,7 +248,7 @@ From the 4 flows in `topology.json`.
 | 4          | Integration tests through each real interface or a stand-in (SSO, SIEM, KMS, ClamAV, Postgres TLS); start-up refusal tests; browser role sweep          | Controls fail closed only if the boundary is tested                                  |
 | 5          | Same as Phase 2, per program; the Medicaid pilot first                                                                                                  | Each program has its own law                                                         |
 | 6          | axe-core, browser role sweep with a virtual passkey, Copy standard review                                                                               | WCAG 2.1 AA and Section 508                                                          |
-| Every PR   | GitHub Actions `verify.yml` green on the PR head: checks, 3 test parts on Postgres 18.6, changed-line coverage of 90%; Codacy green                     | The merge gate (`CLAUDE.md`, "Git")                                                  |
+| Every PR   | A full session `npm run verify` on the PR head (checks, all tests, changed-line coverage of 90%), counts posted on the PR; Codacy green                 | The merge gate (`CLAUDE.md`, "Git")                                                  |
 
 ## 7. Open questions
 
@@ -264,7 +264,7 @@ From the 4 flows in `topology.json`.
 - [ ] Phase 7: the 2 agencies for re-review points, the FCA lawyer, one agency's vendor rules.
 - [ ] Phase 6: browser versions each agency's staff use (D13); who runs the signed-in walks.
 - [ ] Owner: add the `CODACY_PROJECT_TOKEN` repository secret; remove `CODACY_API_KEY` (name ends in a space) from the Default environment; check why the Codacy API answers 404 for the repo.
-- [ ] Owner: protect `main` so `verify.yml` must pass before a merge.
+- [x] Owner: no branch protection; GitHub Actions removed 2026-11-07, the session verify is the gate.
 
 ## 8. Approval
 

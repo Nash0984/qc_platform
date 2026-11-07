@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-07 GitHub Actions is removed; the session verify is the merge gate
+
+- `.github/workflows/verify.yml` is deleted. GitHub stopped starting its jobs on 2026-11-07 for an account billing reason, and the owner decided to remove GitHub Actions from the process.
+- A pull request merges on a full `npm run verify` on its head, run in the session that built it, with the counts posted on the pull request, and a green Codacy check (`CLAUDE.md`, "Git"; `docs/CONVENTIONS.md`). Changed-line coverage stays in `npm run verify` (`coverage-check`); nothing sends coverage to Codacy.
+- `README.md`, `docs/agent_engineering.md`, `docs/PRODUCTION_CONTROLS_DESIGN.md`, `scripts/verify.sh` and the brief's validation table name the new gate.
+
 ## 2026-11-07 Fixes from a browser walk of the four staff flows
 
 - `PATCH /api/cases/:id` (`cases.update`) now answers `{ok: true, version}`: the case version after the change. The case screen runs its saves one at a time, each on the version the previous save returned. Before, leaving one narrative box and then switching tabs sent two saves on the same version; the server refused the second (409) and what was typed in it was lost.

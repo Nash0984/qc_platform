@@ -32,7 +32,7 @@ Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87.
 
 ### Working within the constraints
 
-- One owner, no other engineers; agentic delivery in small PRs, each green on `verify.yml`.
+- One owner, no other engineers; agentic delivery in small PRs, each with a green full `npm run verify` on its head.
 - Fastify 5.12.7, PGlite 0.5.14 in tests, `pg` 8.23.1 on Postgres per agency, Node 26.13.0.
 - Every per-agency behavior is a setting in `server/config.ts` with a default that meets the rules (CLAUDE.md).
 - Use maintained libraries before custom code (CLAUDE.md): pino (bundled with Fastify), `@fastify/rate-limit`, the cloud KMS SDKs, CodeQL or Semgrep, `npm sbom` and `pnpm sbom`.
@@ -59,7 +59,7 @@ Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87.
                                       │ TLS, verify-full (C8)
                                       ▼
                               Postgres (agency)
- CI: verify.yml ──► checks, tests, coverage, SAST and SBOM (C9)
+ Gate: npm run verify ──► checks, tests, coverage, SAST and SBOM (C9)
 ```
 
 Data flow for a security event: a service calls `audit.append()` inside its transaction, and the row lands in `audit_log`. A reader process sends rows from a stored cursor to the SIEM. It moves the cursor only after the SIEM accepts. So the SIEM sees every event at least once, even across a restart.
@@ -144,7 +144,7 @@ Data flow for a security event: a service calls `audit.append()` inside its tran
 
 ## 6. Building the units in order
 
-Each unit is one PR, green on `verify.yml` before it merges.
+Each unit is one PR, with a green full `npm run verify` on its head before it merges.
 
 1. C1 role grants (High).
 2. C2 logging (every later unit needs its failures visible).

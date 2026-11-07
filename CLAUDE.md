@@ -23,8 +23,8 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- A pull request merges only when `.github/workflows/verify.yml` passes on its head commit.
-- `verify.yml` runs the checks, the tests in 3 parts on Postgres 18.6, and changed-line coverage.
+- A pull request merges only when a full `npm run verify` passes on its head commit, run in the session that built it, with the result posted on the PR, and Codacy is green. GitHub Actions is not used (owner, 2026-11-07).
+- `npm run verify` runs the checks, every test, and changed-line coverage. Set `TEST_DATABASE_URL` to also run the tests on Postgres when a server is available.
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
 ## Skills for development tasks
