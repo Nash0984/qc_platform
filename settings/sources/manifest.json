@@ -764,6 +764,19 @@
       "raw": "raw/va-medicaid-expansion-adults-page-2026-10-17.htm",
       "sha256": "sha256:e1bb622021a004b3c2c12807e9d7f40074cc4ff6a6d4fc5a579104e9f2114c4c",
       "rawSha256": "sha256:a2137cee8eef2af3567128eab7ac755f0c870d793fc6711b1c1a2e2d9f28f2f8"
+    },
+    {
+      "id": "fns-245-with-instructions",
+      "title": "FNS Handbook 310 Appendix D: Instructions for Completing Form FNS-245, Quality Control Negative Case Action Review Schedule",
+      "documentType": "handbook",
+      "citation": "FNS-245",
+      "url": "https://omb.report/icr/200607-0584-004/doc/22701.pdf",
+      "retrievedAt": "2026-11-06",
+      "file": "fns-245-with-instructions.txt",
+      "sha256": "sha256:7ad4efdd3bafe369292ae063df05cbaa6c5b0632e0da7330ce08e0d9ff13442e",
+      "note": "From the OMB information collection package for control number 0584-0034 (ICR 200607-0584-004, 2006). Supplies Item N disposition codes 1 to 4 and the other FNS-245 code lists. The 2026 Handbook 310 (fna-handbook-310-2026.txt, s.1330) points to Appendix D as a placeholder and gives no codes. The current form is revision 01/12; replace this copy when the current Appendix A of the 2021 package (ICR 202104-0584-003) is found.",
+      "raw": "raw/fns-245-with-instructions.pdf",
+      "rawSha256": "sha256:0dcff1c9bc56064b8db324f24b7c359eb07c6da62af1654b19c62f6a18d8693f"
     }
   ]
 }
