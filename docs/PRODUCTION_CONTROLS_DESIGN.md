@@ -10,18 +10,18 @@ Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87.
 
 ### Listing what each control must do
 
-| #   | Control                                         | Today (code)                                                                                                | Required                                                                           |
-| --- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| C1  | Role grants at user creation (SEC-101(c), High) | Built in de2b796: a privileged role given by hand waits in `role_grant_requests` for a second administrator | A grant of a case-power or approval role needs a second approver and fresh step-up |
-| C2  | Server logging                                  | `server/app.ts:168` `logger: false`; job failures go to a logger that does nothing                          | Structured logs to stdout, with redaction, for every job failure and 500 error     |
-| C3  | Security events to the agency SIEM (S5)         | `server/audit/siem.ts`: in-memory buffer, 10,000 cap drops the oldest, no timeout, no final flush           | No event lost across an outage or restart; failures visible                        |
-| C4  | Outbound calls                                  | `server/outbound.ts:79` checks only the first URL; redirects are followed                                   | Every hop checked against `outboundHosts`, or redirects refused                    |
-| C5  | Rate limits (SEC-006)                           | `server/app.ts:215` `global: false`, 6 routes limited                                                       | A global limit per signed-in person, with an IP fallback for sign-in routes        |
-| C6  | Agency SSO first, passkeys as fallback (S6)     | OIDC and SAML exist; `acr` "phr"/"phrh" rule at `server/config.ts:220`                                      | SSO is the default sign-in per agency; local passwords off in production           |
-| C7  | Envelope encryption with the agency KMS (S8)    | `server/auth/crypto.ts`: one `QCP_DATA_KEY` seals every secret                                              | A data key per record, wrapped by the agency's KMS key; rotation without downtime  |
-| C8  | Encrypted database connections                  | `server/db/client.ts:175` has no `ssl`                                                                      | TLS with certificate checks to Postgres                                            |
-| C9  | Code scanning and SBOM (S10)                    | Codacy only; SBOMs lack supplier and hashes                                                                 | SAST in `verify.yml`; CycloneDX SBOM with supplier and hashes for each release     |
-| C10 | Smaller items                                   | Webhook replay (SEC-007), API keys with no expiry (SEC-010), CSP `unsafe-inline` (SEC-009), N-2 to N-5      | Each fixed with a test                                                             |
+| #   | Control                                         | Today (code)                                                                                                | Required                                                                                                 |
+| --- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| C1  | Role grants at user creation (SEC-101(c), High) | Built in de2b796: a privileged role given by hand waits in `role_grant_requests` for a second administrator | A grant of a case-power or approval role needs a second approver and fresh step-up                       |
+| C2  | Server logging                                  | `server/app.ts:168` `logger: false`; job failures go to a logger that does nothing                          | Structured logs to stdout, with redaction, for every job failure and 500 error                           |
+| C3  | Security events to the agency SIEM (S5)         | `server/audit/siem.ts`: in-memory buffer, 10,000 cap drops the oldest, no timeout, no final flush           | No event lost across an outage or restart; failures visible                                              |
+| C4  | Outbound calls                                  | `server/outbound.ts:79` checks only the first URL; redirects are followed                                   | Every hop checked against `outboundHosts`, or redirects refused                                          |
+| C5  | Rate limits (SEC-006)                           | `server/app.ts:215` `global: false`, 6 routes limited                                                       | A global limit per signed-in person, with an IP fallback for sign-in routes                              |
+| C6  | Agency SSO first, passkeys as fallback (S6)     | OIDC and SAML exist; `acr` "phr"/"phrh" rule at `server/config.ts:220`                                      | SSO is the default sign-in per agency; local passwords off in production                                 |
+| C7  | Envelope encryption with the agency KMS (S8)    | `server/auth/crypto.ts`: one `QCP_DATA_KEY` seals every secret                                              | A data key per record, wrapped by the agency's KMS key; rotation without downtime                        |
+| C8  | Encrypted database connections                  | `server/db/client.ts:175` has no `ssl`                                                                      | TLS with certificate checks to Postgres                                                                  |
+| C9  | Code scanning and SBOM (S10)                    | Codacy only; SBOMs lack supplier and hashes                                                                 | SAST in `npm run verify` (`scripts/verify.sh`); CycloneDX SBOM with supplier and hashes for each release |
+| C10 | Smaller items                                   | Webhook replay (SEC-007), API keys with no expiry (SEC-010), CSP `unsafe-inline` (SEC-009), N-2 to N-5      | Each fixed with a test                                                                                   |
 
 ### Setting the quality targets
 
@@ -59,7 +59,7 @@ Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87.
                                       │ TLS, verify-full (C8)
                                       ▼
                               Postgres (agency)
- Gate: npm run verify ──► checks, tests, coverage, SAST and SBOM (C9)
+ Gate: npm run verify ──► checks, tests, coverage (C9 adds SAST and SBOM)
 ```
 
 Data flow for a security event: a service calls `audit.append()` inside its transaction, and the row lands in `audit_log`. A reader process sends rows from a stored cursor to the SIEM. It moves the cursor only after the SIEM accepts. So the SIEM sees every event at least once, even across a restart.
