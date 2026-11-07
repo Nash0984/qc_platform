@@ -116,10 +116,9 @@ test('S-19: the package has every review area, shows missing evidence as gaps, a
 
 test('S-19: a failed read of staff roles stops the package; it never shows the agency as having no roles', async () => {
   const w = await world();
-  // Matches the role count query only: "SELECT ur.role_id AS role, count(*)::int AS people ..." fails; "SELECT kind ... FROM ops_evidence" runs.
-  // https://regex101.com/?flavor=javascript&regex=AS%20people%20FROM%20user_roles&flags=gm&testString=SELECT%20ur.role_id%20AS%20role%2C%20count%28*%29%3A%3Aint%20AS%20people%20FROM%20user_roles%20ur%0ASELECT%20kind%20FROM%20ops_evidence
+  // Only the role count query fails; every other query runs.
   const review = new SecurityReviewService(
-    failingDb(w.db, /AS people FROM user_roles/),
+    failingDb(w.db, 'AS people FROM user_roles'),
     w.cfg,
     w.audit,
     w.ops,

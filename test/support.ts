@@ -450,13 +450,13 @@ export async function openTestDb(): Promise<TestDb> {
   );
   return d;
 }
-/** The same database, except that any query whose text matches `when` fails as a database outage would. Tests use it to check that a failed read is reported, never shown as an empty result. */
-export function failingDb(db: Db, when: RegExp): Db {
+/** The same database, except that any query whose text contains `fragment` fails as a database outage would. Tests use it to check that a failed read is reported, never shown as an empty result. A plain text match, so no pattern built from a caller's input runs. */
+export function failingDb(db: Db, fragment: string): Db {
   return new Proxy(db, {
     get(target, key) {
       if (key === 'query')
         return (sql: string, params?: unknown[]) =>
-          when.test(sql)
+          sql.includes(fragment)
             ? Promise.reject(new Error('database unavailable'))
             : target.query(sql, params);
       const value: unknown = Reflect.get(target, key);
