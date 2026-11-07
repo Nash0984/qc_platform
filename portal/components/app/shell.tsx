@@ -357,7 +357,7 @@ export function Shell({
           <button
             type="button"
             onClick={() => setJump(true)}
-            className="usa-button usa-button--outline m-0! flex w-full! items-center justify-between gap-2 px-3! text-left text-base!"
+            className="usa-button usa-button--outline m-0! flex w-full! items-center justify-between gap-2 px-3! text-left text-[1rem]!"
             aria-keyshortcuts="Control+K Meta+K"
           >
             <span className="min-w-0">Find a page or case</span>
