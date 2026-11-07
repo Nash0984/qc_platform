@@ -14,7 +14,7 @@ import {RuleSet, RuleError, loadRuleRecords} from '../rules/index.js';
 import {eligibilitySchema} from '../domain/eligibility.js';
 import {utilityStandard} from '../domain/utility.js';
 import {rulesInForceOnForSampleMonth, type Inputs} from '../domain/calc.js';
-import {DISP_WORDS} from '../domain/codes.js';
+import {DISP_WORDS, NEGATIVE_DISP_WORDS} from '../domain/codes.js';
 
 export function registerCaseRoutes(h: Hub): void {
   const {app, d, svc, principalOf} = h;
@@ -190,7 +190,7 @@ export function registerCaseRoutes(h: Hub): void {
                   .string()
                   .optional()
                   .describe(
-                    `FNS-380-1 item 7 disposition of an active case (7 CFR 275.12(g)): ${DISP_WORDS}.`,
+                    `Disposition of the review. Active case, FNS-380-1 item 7 (7 CFR 275.12(g)): ${DISP_WORDS}. Negative case, FNS-245 item N (7 CFR 275.13(e)): ${NEGATIVE_DISP_WORDS}.`,
                   ),
               })
               .catchall(z.unknown())

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and FNS-380-1 item 7 disposition, computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); 7 CFR 275.12(g); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -35,14 +35,7 @@ import {lineLabels, usd} from './lines.js';
 import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
-import {
-  AGENCY_C,
-  CLIENT_C,
-  DISP,
-  DISP_CODES,
-  DISP_COMPLETE,
-  DISP_WORDS,
-} from './codes.js';
+import {AGENCY_C, CLIENT_C, DISP_COMPLETE, dispositionCodes} from './codes.js';
 import {workerFlags} from './case_flags.js';
 import {
   buildUpload,
@@ -247,17 +240,17 @@ function checkTasksUnchanged(
     );
 }
 
-/** 7 CFR 275.12(g): each active case is coded complete, not complete or not subject to review on Form FNS-380-1 (item 7). */
-function dispositionItem(s: CaseShape): {ok: boolean; text: string} | null {
-  if (s.case_type !== 'Active') return null;
+/** 7 CFR 275.12(g) and 275.13(e): each sampled case is coded complete, not complete or not subject to review, on Form FNS-380-1 (item 7) for an active case and on Form FNS-245 (item N) for a negative case. */
+function dispositionItem(s: CaseShape): {ok: boolean; text: string} {
+  const d = dispositionCodes(s.case_type);
   return s.disposition
     ? {
         ok: true,
-        text: `Disposition recorded (Form FNS-380-1 item 7): ${s.disposition} ${DISP[s.disposition]}`,
+        text: `Disposition recorded (${d.form}): ${s.disposition} ${d.codes[s.disposition]}`,
       }
     : {
         ok: false,
-        text: `Record the disposition of the review (Form FNS-380-1 item 7): ${DISP_WORDS}`,
+        text: `Record the disposition of the review (${d.form}): ${d.words}`,
       };
 }
 
@@ -1136,8 +1129,7 @@ export class CaseService {
       ok: d.compReviewed,
       text: 'Computation sheet reviewed and accepted by the reviewer',
     });
-    const disp = dispositionItem(s);
-    if (disp) items.push(disp);
+    items.push(dispositionItem(s));
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
     return items;
@@ -1354,18 +1346,13 @@ export class CaseService {
             },
     });
   }
-  /** A disposition is one of the FNS-380-1 item 7 codes, on an active case. Negative cases code theirs on Form FNS-245 (7 CFR 275.13(e)), whose codes are not stored. */
+  /** A disposition is one of the codes for the case type: FNS-380-1 item 7 on an active case (7 CFR 275.12(g)), FNS-245 item N on a negative case (7 CFR 275.13(e)). */
   private checkDisposition(r: CaseTableRow, code: unknown) {
-    if (typeof code !== 'string' || !DISP_CODES.includes(code))
+    const d = dispositionCodes(r.case_type);
+    if (typeof code !== 'string' || !Object.hasOwn(d.codes, code))
       throw new DomainError(
         'bad_disposition',
-        `Choose a disposition from Form FNS-380-1 item 7: ${DISP_WORDS}.`,
-        400,
-      );
-    if (r.case_type !== 'Active')
-      throw new DomainError(
-        'disposition_active_only',
-        'A disposition can be recorded on an active case only. The codes for negative cases, from Form FNS-245, are not in the platform yet.',
+        `Choose a disposition from ${d.form}: ${d.words}.`,
         400,
       );
   }
@@ -2062,7 +2049,7 @@ export class CaseService {
         `These cases have no result frozen at supervisory review: ${missing.join(', ')}`,
         409,
       );
-    // 7 CFR 275.12(g) and 275.21(a): every sampled active case is accounted for with its stored disposition, never an assumed one.
+    // 7 CFR 275.12(g) and 275.21(a): every sampled active case is accounted for with its stored disposition, never an assumed one. Transmittals hold active cases only.
     const undisposed = rows.filter(r => !r.disposition).map(r => r.review_no);
     if (undisposed.length)
       throw new DomainError(

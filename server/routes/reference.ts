@@ -15,6 +15,7 @@ import {
   CAUSE,
   DISC,
   DISP,
+  NEGATIVE_DISP,
   ELEMS,
   ELNAME,
   ELNAT,
@@ -36,6 +37,7 @@ export function registerReferenceRoutes(h: Hub): void {
     OCC,
     FIND,
     DISP,
+    NEGATIVE_DISP,
     stages: d.cfg.workflow.stages,
     dispositionDays: qc.dispositionDays(
       todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),

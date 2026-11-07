@@ -22,6 +22,8 @@ import {
   DISP_COMPLETE,
   DISP_INCOMPLETE,
   DISP_WORDS,
+  NEGATIVE_DISP,
+  NEGATIVE_DISP_WORDS,
 } from '../server/domain/codes.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
@@ -636,27 +638,24 @@ test('FNS-380-1 item 7: a reviewer records each disposition code on an active ca
   );
 });
 
-test('FNS-380-1 item 7: a negative case takes no disposition until the Form FNS-245 codes are stored', async () => {
+test('FNS-245 item N: a negative case records its disposition from the Form FNS-245 codes, and a code outside them is refused', async () => {
   const w = await world();
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example');
   const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
   await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [c.id]);
+  for (const code of Object.keys(NEGATIVE_DISP)) {
+    const g = await svc.get(rev1, c.id);
+    await svc.update(rev1, c.id, {disposition: code}, g.summary.version);
+    assert.equal((await svc.get(rev1, c.id)).summary.disposition, code);
+  }
   const g = await svc.get(rev1, c.id);
   await assert.rejects(
-    () =>
-      svc.update(rev1, c.id, {disposition: DISP_COMPLETE}, g.summary.version),
+    () => svc.update(rev1, c.id, {disposition: '5'}, g.summary.version),
     (e: {code?: string; message?: string}) =>
-      e.code === 'disposition_active_only' &&
-      (e.message ?? '').includes('Form FNS-245'),
-  );
-  await assert.rejects(
-    () =>
-      w.db.query('UPDATE cases SET disposition=$2 WHERE id=$1', [
-        c.id,
-        DISP_COMPLETE,
-      ]),
-    /check/,
+      e.code === 'bad_disposition' &&
+      e.message ===
+        `Choose a disposition from Form FNS-245 item N: ${NEGATIVE_DISP_WORDS}.`,
   );
 });
 
