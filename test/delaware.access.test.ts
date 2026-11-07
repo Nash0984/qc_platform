@@ -1139,3 +1139,32 @@ test('a twoPersonControl field sent to the account route is dropped, so the priv
   assert.deepEqual(made.json.roleGrant!.roles, [w.adminRole]);
   assert.deepEqual(await w.rolesOf(made.json.id), []);
 });
+
+test('two administrators approving the same request at the same moment: one succeeds, the other gets 409, and the roles and the decision are written once (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  await w.e.auth.createUser({
+    email: 'admin3@demo.example',
+    name: 'Third Admin',
+    password: DEMO_PASSWORD,
+    roles: [w.adminRole],
+    provisionedBy: 'seed',
+  });
+  const admin3 = await w.e.signin('admin3@demo.example');
+  const {pid, before, gid} = await askAdminRoleForPolicy(w);
+  const body = {decision: 'approve', reason: 'Covers system administration'};
+  const both = await Promise.all([
+    w.decide(w.admin2, gid, body),
+    w.decide(admin3, gid, body),
+  ]);
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual(await w.rolesOf(pid), [...before, w.adminRole].sort());
+  const added = (await w.audits('user.roles', 'success')).filter(
+    a => a.resource_id === pid && a.detail.roles?.includes(w.adminRole),
+  );
+  assert.equal(added.length, 1, 'the roles are written once');
+  const decided = (await w.audits('role_grant.decide', 'success')).filter(
+    a => a.detail.request === gid,
+  );
+  assert.equal(decided.length, 1);
+  assert.equal((await w.grantRows(gid))[0].status, 'approved');
+});
