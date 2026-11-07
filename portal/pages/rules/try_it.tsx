@@ -20,7 +20,7 @@ import {
   AreaField,
   useCheck,
 } from '@/components/app/form';
-import {showValue, span, type RuleEvaluation} from './rule_display';
+import {place, showValue, span, type RuleEvaluation} from './rule_display';
 import {TierChip} from './tier_chip';
 import {parseFacts} from './parse_facts';
 
@@ -204,12 +204,12 @@ export function TryIt({ids}: {ids: string[]}) {
                       <TierChip tier={t.tier} />
                       {(t.overrides?.length ?? 0) > 0 && (
                         <Chip tone="info">
-                          Overrides {t.overrides!.map(o => o.layer).join(', ')}
+                          Overrides {t.overrides!.map(place).join(', ')}
                         </Chip>
                       )}
                     </div>
                     <div className="mt-1 text-muted-foreground">
-                      {t.layer === 'federal' ? 'Federal' : t.jurisdiction} ·{' '}
+                      {place(t)} ·{' '}
                       {span({from: t.effectiveFrom, to: t.effectiveTo})}
                     </div>
                     <div className="mt-1">

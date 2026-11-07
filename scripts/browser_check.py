@@ -155,6 +155,16 @@ with sync_playwright() as p:
     page.wait_for_load_state("networkidle")
     time.sleep(1)
     step(page, "13-cases")
+    page.goto(base + "/#/rules")
+    page.wait_for_load_state("networkidle")
+    time.sleep(1)
+    rules_text = page.inner_text("main")
+    step(
+        page,
+        "14-rules-jurisdictions",
+        "Federal" in rules_text and "undefined" not in rules_text,
+        "each rule names its jurisdiction",
+    )
     print(page.inner_text("body")[:700])
     print("console errors:", errors[:5])
     b.close()
