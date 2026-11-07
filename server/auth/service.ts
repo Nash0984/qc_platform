@@ -101,7 +101,10 @@ export class AuthService {
     private key: Buffer,
   ) {
     this.policy = new Policy(cfg);
+    this.roleDefs = new Map(Object.entries(cfg.roles));
   }
+  /** Role definitions by id. A Map, so a role id from a request such as "constructor" never reads Object.prototype. */
+  private readonly roleDefs: Map<string, AgencyConfig['roles'][string]>;
 
   // ---------- accounts ----------
   /** Creates an account and returns its id. createAccount also returns any privileged role request it made. */
@@ -285,7 +288,7 @@ export class AuthService {
     const conflict = this.policy.rolesAreCompatible(roles);
     if (conflict) throw new AuthError('role_conflict', conflict, 400);
     if (!viaIdp) this.refuseIeeRoles(roles);
-    const wrong = roles.find(r => this.cfg.roles[r].kind !== kind);
+    const wrong = roles.find(r => this.roleDefs.get(r)?.kind !== kind);
     if (wrong) throw this.roleKindError(wrong, kind);
   }
 
@@ -826,9 +829,7 @@ export class AuthService {
     );
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     this.refuseHandRoles(next, target.provisioned_by);
-    // A Map lookup, so a role id from the request such as "constructor" never reads Object.prototype.
-    const roleDefs = new Map(Object.entries(this.cfg.roles));
-    const wrong = next.find(r => roleDefs.get(r)?.kind !== target.kind);
+    const wrong = next.find(r => this.roleDefs.get(r)?.kind !== target.kind);
     if (wrong) throw this.roleKindError(wrong, target.kind);
   }
 
@@ -953,7 +954,7 @@ export class AuthService {
 
   /** IEE staff roles belong to the eligibility system's own sign-in. Nobody here may grant them by hand. */
   private refuseIeeRoles(roles: string[]) {
-    const ieeRoles = roles.filter(r => this.cfg.roles[r]?.staffScoped);
+    const ieeRoles = roles.filter(r => this.roleDefs.get(r)?.staffScoped);
     if (ieeRoles.length)
       throw new AuthError(
         'iee_role_from_idp',
@@ -1155,7 +1156,7 @@ export class AuthService {
     actorId: string,
     kind: 'human' | 'service',
   ) {
-    const wrong = roles.find(r => this.cfg.roles[r].kind !== kind);
+    const wrong = roles.find(r => this.roleDefs.get(r)?.kind !== kind);
     if (!wrong) return;
     await this.audit.append({
       actorId,
@@ -2122,7 +2123,7 @@ export class AuthService {
     const pr = await this.principalOf(k.user_id, 1, null);
     return {
       ...pr,
-      roles: pr.roles.filter(r => this.cfg.roles[r]?.kind === 'service'),
+      roles: pr.roles.filter(r => this.roleDefs.get(r)?.kind === 'service'),
     };
   }
 }

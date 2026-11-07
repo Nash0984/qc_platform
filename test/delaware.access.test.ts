@@ -486,6 +486,10 @@ async function bgPeople(e: Env) {
 }
 
 /** A refusal from a request that changed first: 409, and the message says to refresh the list. */
+/** A role's settings, read through a Map so a variable key never reaches Object.prototype. */
+const roleDef = (c: AgencyConfig, r: string) =>
+  new Map(Object.entries(c.roles)).get(r)!;
+
 const refusedCleanly = (r: PromiseSettledResult<unknown>) => {
   assert.equal(r.status, 'rejected');
   const err = r.reason as {
@@ -681,7 +685,7 @@ async function twoAdmins(mut?: (c: AgencyConfig) => void) {
   const e = await apiEnv(mut);
   // The administrator role comes from the settings: the privileged role that holds user:admin.
   const adminRole = e.cfg.accountManagement.privilegedRoles.find(r =>
-    e.cfg.roles[r].permissions.includes('user:admin'),
+    roleDef(e.cfg, r).permissions.includes('user:admin'),
   )!;
   const admin2Id = await e.auth.createUser({
     email: 'admin2@demo.example',
@@ -1008,9 +1012,9 @@ test('a role that is not privileged applies at once when an administrator makes 
   const w = await twoAdmins();
   const role = Object.keys(w.e.cfg.roles).find(
     r =>
-      w.e.cfg.roles[r].kind === 'human' &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r) &&
-      !w.e.cfg.roles[r].staffScoped,
+      !roleDef(w.e.cfg, r).staffScoped,
   )!;
   const made = await w.send(w.admin, 'POST', '/api/admin/users', {
     email: 'newstaff@demo.example',
@@ -1141,8 +1145,8 @@ test('a role change that removes one role and adds a privileged one removes it n
   const second = Object.keys(w.e.cfg.roles).find(
     r =>
       r !== keep &&
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r) &&
       w.e.auth.policy.rolesAreCompatible([keep, r, w.adminRole]) === null,
   )!;
@@ -1288,8 +1292,8 @@ test('a role change that keeps the waiting role closes the older request and mak
   const other = Object.keys(w.e.cfg.roles).find(
     r =>
       !before.includes(r) &&
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r) &&
       w.e.auth.policy.rolesAreCompatible([r, w.adminRole]) === null,
   )!;
@@ -1345,8 +1349,8 @@ test('approval and a role change at the same moment take turns on the account ro
   const other = Object.keys(w.e.cfg.roles).find(
     r =>
       !before.includes(r) &&
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r) &&
       w.e.auth.policy.rolesAreCompatible([r, w.adminRole]) === null,
   )!;
@@ -1442,8 +1446,8 @@ function lonePrivilegedRole(w: Awaited<ReturnType<typeof twoAdmins>>): string {
   const watch = [...am.notifyRoles, ...am.fallbackRoles];
   return am.privilegedRoles.find(
     r =>
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !watch.includes(r) &&
       w.e.auth.policy.rolesAreCompatible([r]) === null,
   )!;
@@ -1574,8 +1578,8 @@ test('a role change that lands between the first role check and the approval tra
   const other = Object.keys(w.e.cfg.roles).find(
     r =>
       !before.includes(r) &&
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r),
   )!;
   // The requester check runs after the first role check and before the transaction; the role change is made there.
@@ -1644,8 +1648,8 @@ test('a hand role change that removes the role of gate HG-14 from its last activ
   const other = keep.filter(r => r !== w.deciderRole);
   const plain = Object.keys(w.e.cfg.roles).find(
     r =>
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r),
   )!;
   const drop = await w.send(
@@ -1843,8 +1847,8 @@ test('with a second active holder of gate HG-14, removing the role from one appl
   });
   const plain = Object.keys(w.e.cfg.roles).find(
     r =>
-      w.e.cfg.roles[r].kind === 'human' &&
-      !w.e.cfg.roles[r].staffScoped &&
+      roleDef(w.e.cfg, r).kind === 'human' &&
+      !roleDef(w.e.cfg, r).staffScoped &&
       !w.e.cfg.accountManagement.privilegedRoles.includes(r),
   )!;
   const drop = await w.send(w.admin, 'POST', `/api/admin/users/${sm2}/roles`, {
