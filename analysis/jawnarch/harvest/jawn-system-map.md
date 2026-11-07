@@ -7,7 +7,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 Every path below is relative to `/home/user/jawnarch`. Counts come from `git ls-files`, `wc -l`, `git grep` and `git log`. They count .ts/.tsx/.js/.mjs/.cjs/.py/.sql lines only.
 
-### 1. Repository facts
+## 1. Repository facts
 
 - 2,458 commits across all refs. 2,435 are on main.
 - 15 remote branches plus main.
@@ -24,7 +24,7 @@ Every path below is relative to `/home/user/jawnarch`. Counts come from `git ls-
   - The catalog has 477 evidence paths. 2 of them are missing on disk.
   - 31 entries have no evidence path at all.
 
-### 2. Product and library inventory
+## 2. Product and library inventory
 
 | Package (product id)                                    | Files | Code lines | Test files | Tables                                      | Stack                                                        | Role in `governance/jawn-product-topology.json` |
 | ------------------------------------------------------- | ----- | ---------- | ---------- | ------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
@@ -52,7 +52,7 @@ Files outside the products:
 - `scripts/` (41 files of CI boundary checks, plus `scripts/workbook/extract_workbook.py`).
 - `tests/integration/` (2 files: `taxCreditZ3Chain.test.ts`, `capOverdueSweep.test.ts`).
 
-#### 2.1 jawn_iee (flagship backend)
+### 2.1 jawn_iee (flagship backend)
 
 - Purpose: the system of record for applications, cases, determinations, notices and audit (`artifacts/jawn-iee/README.md:1-12`).
 - Users: applicants, caseworkers, supervisors, administrators, navigators, partners, hearing officers, QC reviewers, VITA staff and taxpayers. The route groups in `source/api/routes/groups/` show these roles.
@@ -114,7 +114,7 @@ Files outside the products:
   - The VITA contract is only a candidate (`governance/jawn-product-topology.json`, `contracts`).
   - The domain-contracts library is shared: `lib/domain-contracts/source/caseDataContract.ts`.
 
-#### 2.2 jawn_portal (flagship browser client)
+### 2.2 jawn_portal (flagship browser client)
 
 - 540 page files under `source/pages/`, grouped by role:
 
@@ -149,7 +149,7 @@ Files outside the products:
 - Database: none. `README.md:1-10` says the old `migrations/` folder is kept only as history.
 - Tests: 45 test files. The `test:a11y`, `test:partner-security` and `check:route-guards` scripts exist.
 
-#### 2.3 jawn_mobile
+### 2.3 jawn_mobile
 
 - Expo Router screens:
   - Applicant (`app/(applicant)/`): index, notifications, profile, upload.
@@ -160,7 +160,7 @@ Files outside the products:
 - Server: `server/authorization.ts` takes its permissions from IEE (`README.md` "Authority boundary").
 - Tests: 5 Jest files in `__tests__/`.
 
-#### 2.4 jawn_qc (standalone QC)
+### 2.4 jawn_qc (standalone QC)
 
 - Purpose: payment-error checks for 12 programs: SNAP, Medicaid, TANF, LIHEAP, WIC, SSI, CCDF, Section 8, EITC, VITA, PHL and SEBT (`artifacts/jawn-quality-control/README.md:1-10`).
 - Database: its own, read from `JAWN_QC_DB_*` fields with no fallback.
@@ -181,7 +181,7 @@ Files outside the products:
   - That file names "Giannella et al., FNS SNAP QC public-use micro-data FY2017 to 2023" as its source (`:15`). I did not verify this citation.
 - Tests: 51 unit files, 14 integration files, 1 browser file.
 
-#### 2.5 jawn_vita_efile_diy (tax)
+### 2.5 jawn_vita_efile_diy (tax)
 
 - Purpose: VITA tax preparation and e-file (`README.md:1-40`).
 - Entry points: `server/index.ts` and `server/app.ts`. Routes live in `server/filing/`, `server/intake/`, `server/identity/`, `server/compliance/`, `server/tax/` and `server/integrations/`, for 83 handlers.
@@ -203,7 +203,7 @@ Files outside the products:
 - Tie to IEE: `server/contracts/ieeReferral.v1.json` and `server/integrations/ieeBenefitScreeningReferral.*`.
 - TODO markers: 8.
 
-#### 2.6 Internal tools
+### 2.6 Internal tools
 
 - jawn_policy_reference:
   - FastAPI service at `artifacts/jawn-policy-reference/service/main.py:30`.
@@ -216,9 +216,9 @@ Files outside the products:
 - jawn_architecture_review: software catalog and evidence review. Main files are `server/catalog.ts`, `server/review-catalog.ts` and `server/assurance.ts`. It adds WebAuthn sign-in (`server/webauthn.ts`).
 - jawn_canvas: component gallery for design. Main files are `source/Gallery.tsx`, `source/PreviewRenderer.tsx` and `mockupPreviewPlugin.ts`. It holds 1 mockup (`source/components/mockups/brand-color-type/ColorTypographyAlt.tsx`).
 
-### 3. Capabilities by area (main)
+## 3. Capabilities by area (main)
 
-#### Eligibility rules and Z3
+### Eligibility rules and Z3
 
 - Z3 layer: `artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts`. Its header (`:1-37`) says it encodes rules and case facts as SMT, then maps the solver result: SAT means eligible, UNSAT means ineligible with violation traces, UNKNOWN means needs review.
 - The header (`:36`) names a legacy `./z3Solver.ts`. That file is not on main.
@@ -239,7 +239,7 @@ Files outside the products:
 - jawn_qc uses Z3 only for a yes/no answer on a prediction (`artifacts/jawn-quality-control/source/kernel/QcPolicyControlZ3.ts:1-17`). It reads approved RaC rules from IEE (`source/integrations/jawnApiRacZ3Contract.ts`).
 - Benefit math and microsimulation: `engine/z3/benefitCalculation/jawnBenefitCalculationEngine.service.ts`, `engine/z3/amiMicrosimulation.service.ts`. Simulation pages: `engine/hybrid/digitalTwin.service.ts` and portal `pages/scenario/`.
 
-#### Rules as code and policy authority
+### Rules as code and policy authority
 
 - Routes: `routes/rulesAsCode.routes.ts`, `racZ3Contract.routes.ts`, `rulesAsCodeCanonical.validation.ts`.
 - Contracts: `lib/domain-contracts/source/{rulesAsCode,racZ3Contract}.ts`.
@@ -251,7 +251,7 @@ Files outside the products:
   - Monitoring of primary sources: `dataScrapers/primarySourceMonitor.service.ts`.
 - Rule extraction with an LLM: `engine/z3/ruleExtraction.service.ts`.
 
-#### Policy chat and LLM help
+### Policy chat and LLM help
 
 - Chat: `routes/chat.routes.ts`. It runs a Gemini call (`:43-44`, `:301`) over `formalRulesService.searchPolicyChatRules` (`:257`).
 - Policy assistant: `engine/z3/policyAssistant.service.ts`, `policyManualQuery.service.ts`.
@@ -261,7 +261,7 @@ Files outside the products:
 - VITA side: `VitaChat.tsx` and `VitaCounselorAssistant.tsx`, in both the portal and the VITA app.
 - AI evaluation: the `aive_*` tables and `routes/aive.routes.ts`.
 
-#### Document intake and extraction
+### Document intake and extraction
 
 - Uploads: `routes/documents/` (19 files: upload, intelligent upload, evidence, preview, review).
 - Classification: `documents/classification/` (classification, state machine, type training).
@@ -274,7 +274,7 @@ Files outside the products:
   - Upload checks: `lib/document-security`.
 - VITA: `server/intake/taxpayerDocuments.service.ts`, `server/tax/taxDocumentExtraction.ts`.
 
-#### Notices and letters
+### Notices and letters
 
 - Generation with pdf-lib: `communications/notices/noticeGeneration.service.ts`.
 - Delivery: `noticeDeliveryAuthorization.ts`, `printDispatch.service.ts`.
@@ -289,7 +289,7 @@ Files outside the products:
   - VITA readability: `server/tax/readingLevelService.ts`.
 - Templates: `notice_templates`, plus Spanish seed text in `api/db/seeds/spanishNoticeTemplateText.ts`.
 
-#### QC and payment accuracy (IEE side)
+### QC and payment accuracy (IEE side)
 
 - Error prediction: `quality-control/prediction/` (55 files). There is one service per program (`{snap,medicaid,tanf,liheap,wic,ssi,ccdf,section8,sebt,eitc,vita,phlCity}ErrorPrediction.service.ts`).
 - Model support: drift (`driftDetection`), fairness (`fairnessAnalysis`), forecasting, churn, model promotion gates (`modelPromotion.gates.ts`) and model identity registry.
@@ -302,7 +302,7 @@ Files outside the products:
 - Routes: `qcReview`, `qcCap`, `qcRiskGate`, `qcSnapErrorRates`, `qcStatisticalReport`, `qcSupervisor`, `qcRegressionTrees`, `localQcGateway`, `fnsErrorReports`, `fns310Elements`, `crossProgramQC`, `pqa`, `swicaAudit`.
 - Portal pages: `pages/quality-control/` (9) and `pages/supervisor/{CaseAccuracySampling,AccuracyReports,BenefitsAccuracyReview,SwicaCrossmatchAudit}.tsx`.
 
-#### Fraud and integrity
+### Fraud and integrity
 
 - EBT theft claims: `cases/determinations/ebtTheftClaim.service.ts` (portal `pages/applicant/EbtTheftClaim.tsx`).
 - Overpayment claims: `claimEstablishment.service.ts` and the `overpayment_claims` table.
@@ -314,7 +314,7 @@ Files outside the products:
   - NCOA address check: `communications/channels/ncoaVerification.service.ts`.
 - Duplicate-participation (NAC) text appears only in config and seed files (`api/db/authority/sources/axiomData/ne.rules.ts`). No NAC adapter was found.
 
-#### ML models and governance
+### ML models and governance
 
 - ML is TypeScript only. There is no Python ML in jawnarch: the only Python is policy-reference (7 files) plus 2 scripts.
 - Models: CART-tree QC predictors, churn, forecasting and a lapse-risk route (`routes/lapseRisk.routes.ts`).
@@ -323,7 +323,7 @@ Files outside the products:
 - Model cards: `routes/mlPipeline.modelCards.ts`.
 - Monitoring: `routes/aiMonitoring.routes.ts`, portal `pages/admin/AIMonitoring.tsx` (6,137 lines).
 
-#### Case management
+### Case management
 
 - Case lifecycle on xstate: `cases/determinations/caseMachine.ts`, `caseLifecycle.service.ts`, `lifecycleAuthorization.ts`.
 - Case records: notes, delegations, ownership.
@@ -333,13 +333,13 @@ Files outside the products:
 - Change reports and work requirements: `changeReport.service.ts`, `workRequirement.service.ts`, `medicaidWorkHours.service.ts`.
 - Worker pages: portal `pages/eligibility-worker/` (32) and `pages/supervisor/` (17).
 
-#### Call center
+### Call center
 
 - Services: `cases/determinations/callCenter.service.ts`, `communications/channels/{ivrCallFlow,screenPop,callIntelligence,phoneSystemAdapter,twilioVoiceAdapter}.service.ts`.
 - Routes: `routes/{callCenter,phone,phoneCti,smsWebhook}.routes.ts`.
 - Pages: portal `pages/callcenter/` (11: queue, log call, scripts, warm transfer, knowledge base, performance).
 
-#### Tax filing in IEE (duplicate of VITA)
+### Tax filing in IEE (duplicate of VITA)
 
 - `source/programs/vita/` (33 files):
   - Forms: 1040, 502, PA-40, 8879.
@@ -349,13 +349,13 @@ Files outside the products:
 - Routes: `tax`, `taxFiling`, `taxReturns`, `taxpayer`, `efileQueue`, `form8879`, `vita*`, `publicTax`, `taxCrossEnrollment`, `adminEfile`.
 - A retirement plan exists in `governance/jawn-vita-tax-runtime-transfer-retirement-plan.json`. It cites `artifacts/jawn-iee/migrations/0002_retire_iee_tax_runtime_access.sql` (`:7`). That migration is not on main: commit 4fc6f60c7 (2026-09-19) deleted it in a baseline rebuild. Today's `0002` is `0002_policy_embedding_backfill.sql`.
 
-#### Consent
+### Consent
 
 - IEE: `routes/consent.routes.ts`, `compliance/pii/consent.service.ts`, `routes/vitaConsent.routes.ts`, `call_recording_consents`, `hearing_referral_consents`, `user_consents`.
 - VITA: `server/filing/consent.routes.ts`, `consentSignature.service.ts`.
 - Unmerged branch: `consent-stage-guard-2026-10-20` (2 commits).
 
-#### Audit
+### Audit
 
 - IEE:
   - `compliance/audit/auditLog.service.ts`, with an HMAC per record (`computeAuditHmac`, imported in `noticeGeneration.service.ts`).
@@ -365,7 +365,7 @@ Files outside the products:
 - VITA: `server/compliance/audit.ts`, which rebuilds the hash chain (`GET /api/admin/audit/reconstruct/:returnId`).
 - jawn_qc: `source/services/auditLog.service.ts` and `jawn_qc.audit_event`.
 
-#### Auth and access
+### Auth and access
 
 - IEE:
   - Login: `users/auth/{auth.service,webauthn.service,passwordSecurity.service,identitySession}.ts`, with bcrypt, speakeasy TOTP and zxcvbn.
@@ -377,7 +377,7 @@ Files outside the products:
 - Architecture review and canvas: WebAuthn.
 - Mobile: permissions taken from IEE.
 
-#### Reporting
+### Reporting
 
 - FNS-810 and FNS-811 in jawn_qc (`source/routes/reports.routes.ts:53`, `:117`).
 - Other federal reports in IEE:
@@ -389,7 +389,7 @@ Files outside the products:
   - Improper payment rates: `routes/adminImproperPaymentRates.routes.ts`.
 - Analytics: `routes/{analytics,kpiTracking,publicPlatformScorecard}.routes.ts`, portal `pages/analytics/` (8).
 
-#### Design systems
+### Design systems
 
 - shadcn/ui copies:
   - portal: `source/components/ui/` (65 files).
@@ -398,7 +398,7 @@ Files outside the products:
 - VITA: its own `source/components/ui-lite/`.
 - jawn_qc brand: navy #1A3666, gold #C8861A, Libre Franklin and DM Sans (`README.md` "Standalone console").
 
-#### Other capabilities in the code
+### Other capabilities in the code
 
 - Training: portal `pages/training/` (56, including video scenes) and `public/training/frontline.webm`.
 - Gamification: `users/management/gamification/`, `community/gamification/badgeAwardSweep.service.ts`.
@@ -419,7 +419,7 @@ Files outside the products:
 - VA benefits: `integrations/federal/vaLighthouse.service.ts`, `seedVaPrograms.ts`.
 - Operational authority and integration readiness: `source/governance/`.
 
-### 4. Removed from main (history)
+## 4. Removed from main (history)
 
 Method:
 
@@ -479,7 +479,7 @@ Unmerged branches (ahead of main):
 | `circleci-project-setup`                        | 1           | 1 file                                                                                           |
 | 6 `jules-*` branches plus 1 `perf/*` branch     | 0 or 1 each | tests and small fixes                                                                            |
 
-### 5. Capabilities by the 3 planned products
+## 5. Capabilities by the 3 planned products
 
 - Full JAWN platform (iee + portal + mobile):
   - All eligibility, cases, notices, documents, call center, hearings and renewals.
@@ -507,7 +507,7 @@ Unmerged branches (ahead of main):
   - `research/`, `governance/` and `.agents/memory/`.
   - The removed mockup sandbox and Census explorer.
 
-### 6. Risks seen in the code
+## 6. Risks seen in the code
 
 - Duplicate code across products:
   - QC ML: 41 file pairs, all with different content.
@@ -519,7 +519,7 @@ Unmerged branches (ahead of main):
 - The catalog count (388) does not match `replit.md` (389).
 - `lib/db` and `lib/api-spec` are almost empty, yet they are listed as shared libraries.
 
-### 7. Confidence and gaps
+## 7. Confidence and gaps
 
 - No test was run, because no `node_modules` is installed and installs were not allowed. Pass/fail is unknown for every product.
 - Maturity in the CSV comes from file presence, test-file presence, stub headers and catalog status. It does not come from execution.
