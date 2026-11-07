@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {Provisioning} from '../server/auth/provisioning.js';
 import {
   AgencyConfigSchema,
   validateInvariants,
@@ -298,11 +299,12 @@ test('AC-2(h): switch-off, removed roles and a move reach the security manager; 
     reason: 'Left the agency',
   });
   await w.run();
-  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices).
-  await w.e.auth.disableAccount(w.ids.secmgr, {
-    actorId: 'scim',
-    reason: 'Test',
-  });
+  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices, and one must decide privileged role requests).
+  await new Provisioning(w.e.db, w.e.cfg, w.e.audit, w.e.auth).setActive(
+    w.ids.secmgr,
+    false,
+    'scim',
+  );
   const dir = (
     await w.e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='director@demo.example'",
@@ -626,11 +628,12 @@ test('notices: the security manager reads and closes them; the auditor reads onl
   await w.e.call(adm, 'POST', `/api/admin/users/${w.ids.reviewer}/disable`, {
     reason: 'Left',
   });
-  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices).
-  await w.e.auth.disableAccount(w.ids.secmgr, {
-    actorId: 'scim',
-    reason: 'Test',
-  });
+  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices, and one must decide privileged role requests).
+  await new Provisioning(w.e.db, w.e.cfg, w.e.audit, w.e.auth).setActive(
+    w.ids.secmgr,
+    false,
+    'scim',
+  );
   await w.run();
   await w.e.db.query("UPDATE users SET status='active' WHERE id=$1", [
     w.ids.secmgr,

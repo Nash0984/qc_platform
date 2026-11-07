@@ -641,6 +641,7 @@ interface Reply {
 }
 /** The detail of a role_grant or user.create audit row. */
 interface GrantDetail {
+  status?: string;
   request?: string;
   roles?: string[];
   decision?: string;
@@ -1042,7 +1043,7 @@ test("a request in another agency's rows is not listed, and deciding it gives 40
   const w = await twoAdmins();
   const pid = await w.idOf('policy@demo.example');
   await w.e.db.query(
-    "INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by) VALUES ($4, 'other-agency', $1, $2, $3)",
+    "INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by, roles_at_request) VALUES ($4, 'other-agency', $1, $2, $3, '[]')",
     [pid, JSON.stringify([w.adminRole]), w.adminId, NO_REQUEST],
   );
   assert.deepEqual((await w.grants(w.admin2)).json, []);
@@ -1254,7 +1255,7 @@ test('two security managers approving the same request at the same moment: one s
   assert.equal((await w.grantRows(gid))[0].status, 'approved');
 });
 
-test('approval is refused with 409 when the account roles changed since the request, by a role change that keeps the waiting role or by any other path; the request keeps the roles it was sent against (SEC-101(c), gate HG-14, NIST 800-53 AC-2(7))', async () => {
+test('a role change that keeps the waiting role closes the older request and makes one new request; a change by any other path makes approval answer 409; the request keeps the roles it was sent against (SEC-101(c), gate HG-14, NIST 800-53 AC-2(7))', async () => {
   const w = await twoAdmins();
   const {pid, before, gid} = await askAdminRoleForPolicy(w);
   assert.equal(
@@ -1262,7 +1263,7 @@ test('approval is refused with 409 when the account roles changed since the requ
     JSON.stringify([...before].sort()),
     'the roles at sending, sorted',
   );
-  // A role change that keeps the waiting role does not close the request, but changes what it was sent against.
+  // A role change that keeps the waiting role changes what the request was sent against, so the request closes and a new one waits.
   const other = Object.keys(w.e.cfg.roles).find(
     r =>
       !before.includes(r) &&
@@ -1275,15 +1276,19 @@ test('approval is refused with 409 when the account roles changed since the requ
     roles: [other, w.adminRole],
   });
   assert.equal(moved.status, 200, JSON.stringify(moved.json));
-  assert.equal((await w.grantRows(gid))[0].status, 'pending');
+  const [old] = await w.grantRows(gid);
+  assert.equal(old.status, 'refused');
+  assert.equal(
+    old.reason,
+    "Closed because the person's roles changed after the request was sent.",
+  );
   const late = await w.decide(w.sm, gid, {
     decision: 'approve',
     reason: 'Approving the old ask',
   });
   assert.equal(late.status, 409);
-  assert.match(late.json.message, /ask an administrator to send a new one\.$/);
+  assert.equal(late.json.error, 'wrong_state');
   assert.deepEqual(await w.rolesOf(pid), [other]);
-  assert.equal((await w.grantRows(gid))[0].status, 'pending');
   // The newer request was sent against the roles now, so it applies.
   const newer = moved.json.roleGrant!.id;
   assert.equal(
@@ -1339,13 +1344,14 @@ test('approval and a role change at the same moment take turns on the account ro
     // Approved first: the change then kept the administrator role and set the other one.
     assert.deepEqual(now, [other, w.adminRole].sort());
   else {
-    // The change came first: the request no longer matches the roles, so the role still waits on the newer request.
+    // The change came first: it closed the request, so the role still waits on the newer request.
     assert.equal(approved.status, 409);
     assert.deepEqual(now, [other]);
   }
   assert.equal(
     (await w.grantRows(gid))[0].status,
-    approved.status === 200 ? 'approved' : 'pending',
+    // The change came first: it closed the request it made stale.
+    approved.status === 200 ? 'approved' : 'refused',
   );
 });
 
@@ -1568,7 +1574,270 @@ test('a role change that lands between the first role check and the approval tra
     reason: 'Covers system administration',
   });
   assert.equal(r.status, 409);
-  assert.match(r.json.message, /send a new one\.$/);
+  assert.match(r.json.message, /roles changed after the request was sent/);
   assert.deepEqual(await w.rolesOf(pid), [other]);
   assert.equal((await w.grantRows(gid))[0].status, 'pending');
+});
+
+test('an account made with only privileged roles waits turned off with no role, and approval gives the role and turns it on (SEC-101(c), gate HG-14)', async () => {
+  const w = await twoAdmins();
+  const made = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: 'onlypriv@demo.example',
+    name: 'Only Privileged',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: [w.adminRole],
+  });
+  assert.equal(made.status, 200);
+  const status = async () =>
+    (
+      await w.e.db.query<{status: string}>(
+        'SELECT status FROM users WHERE id=$1',
+        [made.json.id],
+      )
+    ).rows[0].status;
+  assert.equal(await status(), 'disabled', 'no active account with no role');
+  assert.equal(
+    (await w.audits('user.create', 'success')).at(-1)!.detail.status,
+    'disabled',
+  );
+  const ok = await w.decide(w.sm, made.json.roleGrant!.id, {
+    decision: 'approve',
+    reason: 'New administrator for the unit',
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(await status(), 'active');
+  assert.deepEqual(await w.rolesOf(made.json.id), [w.adminRole]);
+});
+
+test('nobody takes the role of gate HG-14 from its last active holder by hand: a role change and a turn-off are refused with 409 and a deny row (gate HG-14)', async () => {
+  const w = await twoAdmins();
+  // A third person receives security notices, so only the HG-14 rule is in play.
+  await w.e.auth.createUser({
+    email: 'auditor2@demo.example',
+    name: 'Second Auditor',
+    password: DEMO_PASSWORD,
+    roles: [w.e.cfg.accountManagement.fallbackRoles[0]],
+    provisionedBy: 'seed',
+  });
+  const keep = await w.rolesOf(w.smId);
+  const other = keep.filter(r => r !== w.deciderRole);
+  const plain = Object.keys(w.e.cfg.roles).find(
+    r =>
+      w.e.cfg.roles[r].kind === 'human' &&
+      !w.e.cfg.roles[r].staffScoped &&
+      !w.e.cfg.accountManagement.privilegedRoles.includes(r),
+  )!;
+  const drop = await w.send(
+    w.admin,
+    'POST',
+    `/api/admin/users/${w.smId}/roles`,
+    {
+      roles: other.length ? other : [plain],
+    },
+  );
+  assert.equal(drop.status, 409, JSON.stringify(drop.json));
+  assert.equal(drop.json.error, 'last_decider');
+  assert.match(drop.json.message, /give the role to another person/);
+  assert.deepEqual(await w.rolesOf(w.smId), keep);
+  await assert.rejects(
+    () => w.e.auth.disableAccount(w.smId, {actorId: w.adminId, reason: 'Test'}),
+    (e: {code?: string}) => e.code === 'last_decider',
+  );
+  const denied = [
+    ...(await w.audits('user.change', 'deny')),
+    ...(await w.audits('user.disable', 'deny')),
+  ].filter(d => (d.detail as {gate?: string}).gate === 'HG-14');
+  assert.equal(denied.length, 2);
+  // With a second active holder the change applies.
+  await w.e.auth.createUser({
+    email: 'sm2@demo.example',
+    name: 'Second Security Manager',
+    password: DEMO_PASSWORD,
+    roles: [w.deciderRole],
+    provisionedBy: 'seed',
+  });
+  assert.equal(
+    await w.e.auth.disableAccount(w.smId, {actorId: w.adminId, reason: 'Left'}),
+    true,
+  );
+});
+
+test('the inactivity sweep leaves the last active holder of gate HG-14 on and logs why once a day; others are turned off as before (NIST 800-53 AC-2(3))', async () => {
+  const w = await twoAdmins();
+  await w.e.watch.run(new Date());
+  // Every account last used long ago.
+  await w.e.db.query(
+    "UPDATE users SET last_active_at = now() - interval '400 days', created_at = now() - interval '400 days'",
+  );
+  await w.e.db.query(
+    "UPDATE job_state SET value=$1 WHERE name='inactivity_start'",
+    [new Date(Date.now() - 400 * 86_400_000).toISOString()],
+  );
+  const status = async (id: string) =>
+    (
+      await w.e.db.query<{status: string}>(
+        'SELECT status FROM users WHERE id=$1',
+        [id],
+      )
+    ).rows[0].status;
+  for (let i = 0; i < 2; i++) {
+    await w.e.db.query(
+      "DELETE FROM job_state WHERE name='account_watch_lease'",
+    );
+    await w.e.watch.run(new Date());
+  }
+  assert.equal(await status(w.smId), 'active');
+  assert.equal(await status(w.adminId), 'disabled');
+  const kept = (await w.audits('user.disable', 'deny')).filter(
+    d => d.resource_id === w.smId,
+  );
+  assert.equal(kept.length, 1, 'logged once, not on every run');
+  assert.equal(kept[0].actor_id, 'system');
+});
+
+test('the break-glass address cannot be used for an account made outside the break-glass service (CWE-863)', async () => {
+  const w = await twoAdmins(withBG);
+  const r = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: BG.toUpperCase(),
+    name: 'Not The Emergency Account',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: ['policy_staff'],
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, 'break_glass_account');
+  assert.equal(
+    (await w.audits('user.create', 'deny')).at(-1)!.detail.reason,
+    'break_glass_account',
+  );
+  const {id} = await provisionBreakGlass(w.e, w.admin);
+  assert.ok(id, 'the break-glass service still makes it');
+});
+
+test('turning a privileged account back on is refused by enableAccount itself, under the account row lock, with a deny row (gate HG-14)', async () => {
+  const w = await twoAdmins();
+  const role = lonePrivilegedRole(w);
+  const rev = await w.idOf('reviewer2@demo.example');
+  await w.e.auth.disableAccount(rev, {actorId: w.adminId, reason: 'On leave'});
+  // A privileged role arrives while the account is off, after any check a caller made first.
+  await w.e.auth.setRoles(rev, [role], 'identity-provider', true);
+  await assert.rejects(
+    () => w.e.auth.enableAccount(rev, {actorId: w.adminId, reason: 'Back'}),
+    (e: {code?: string}) => e.code === 'role_grant_required',
+  );
+  assert.equal(
+    (
+      await w.e.db.query<{status: string}>(
+        'SELECT status FROM users WHERE id=$1',
+        [rev],
+      )
+    ).rows[0].status,
+    'disabled',
+  );
+  assert.equal((await w.audits('user.enable', 'deny')).length, 1);
+});
+
+test('one request waits per account: a second one is refused with 409, also when two are sent at the same moment (index role_grant_requests_one_waiting)', async () => {
+  const w = await twoAdmins();
+  const pid = await w.idOf('policy@demo.example');
+  const before = await w.rolesOf(pid);
+  const body = {roles: [...before, w.adminRole]};
+  const both = await Promise.all([
+    w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, body),
+    w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, body),
+  ]);
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 409]);
+  assert.equal(both.find(r => r.status === 409)!.json.error, 'exists');
+  assert.equal(
+    (
+      await w.e.db.query<{n: number}>(
+        "SELECT count(*)::int AS n FROM role_grant_requests WHERE user_id=$1 AND status='pending'",
+        [pid],
+      )
+    ).rows[0].n,
+    1,
+  );
+  // The table refuses a second waiting row even if a code path skips the check.
+  await assert.rejects(() =>
+    w.insert(
+      '00000000-0000-4000-8000-000000000009',
+      pid,
+      [w.adminRole],
+      w.adminId,
+    ),
+  );
+});
+
+test('a sender turned off between the first check and the approval transaction is caught under the account row lock (SEC-101(c), gate HG-14)', async () => {
+  const w = await twoAdmins();
+  const {pid, before, gid} = await askAdminRoleForPolicy(w);
+  const auth = w.e.auth as unknown as {
+    mustStillSend: (by: string, via?: unknown) => Promise<void>;
+  };
+  const real = auth.mustStillSend.bind(w.e.auth);
+  let first = true;
+  auth.mustStillSend = async (by, via) => {
+    await real(by, via);
+    if (first) {
+      first = false;
+      await w.e.db.query("UPDATE users SET status='disabled' WHERE id=$1", [
+        by,
+      ]);
+    }
+  };
+  const r = await w.decide(w.sm, gid, {
+    decision: 'approve',
+    reason: 'Covers system administration',
+  });
+  assert.equal(r.status, 409);
+  assert.match(r.json.message, /no longer an active administrator/);
+  assert.deepEqual(await w.rolesOf(pid), before);
+});
+
+test('an access review cannot remove the last active holder of gate HG-14 (gate HG-14; NIST 800-53 AC-2(j))', async () => {
+  // A jurisdiction may let its security auditor review access too.
+  const w = await twoAdmins(c => {
+    c.roles[c.accountManagement.fallbackRoles[0]].permissions.push(
+      'access:review',
+    );
+  });
+  // A third person receives security notices, so only the HG-14 rule is in play.
+  await w.e.auth.createUser({
+    email: 'auditor2@demo.example',
+    name: 'Second Auditor',
+    password: DEMO_PASSWORD,
+    roles: [w.e.cfg.accountManagement.fallbackRoles[0]],
+    provisionedBy: 'seed',
+  });
+  await w.e.watch.run(new Date());
+  const review = (
+    await w.e.db.query<{id: string}>(
+      "SELECT id FROM access_reviews WHERE scope='privileged' LIMIT 1",
+    )
+  ).rows[0].id;
+  const auditor = (
+    await w.e.db.query<{id: string}>(
+      'SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE ur.role_id=$1 LIMIT 1',
+      [w.e.cfg.accountManagement.fallbackRoles[0]],
+    )
+  ).rows[0].id;
+  await assert.rejects(
+    async () =>
+      w.e.watch.decide(
+        await w.e.auth.principalOf(auditor, 2, new Date()),
+        review,
+        w.smId,
+        'remove',
+        'No longer needed',
+      ),
+    (e: {code?: string}) => e.code === 'last_decider',
+  );
+  assert.equal(
+    (
+      await w.e.db.query<{decision: string | null}>(
+        'SELECT decision FROM access_review_items WHERE review_id=$1 AND user_id=$2',
+        [review, w.smId],
+      )
+    ).rows[0].decision,
+    null,
+  );
 });
