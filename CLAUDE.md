@@ -23,8 +23,13 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- A pull request merges only when a full `npm run verify` passes on its head commit, run in the session that built it, with the result posted on the PR, and Codacy is green. GitHub Actions is not used (owner, 2026-11-07).
-- `npm run verify` runs the checks, every test, and changed-line coverage. Set `TEST_DATABASE_URL` to also run the tests on Postgres when a server is available.
+- Merge a pull request only after a full `npm run verify` passes on its head commit.
+- Run that verify in the session that built the change.
+- Post the verify result on the pull request.
+- Merge only when the Codacy check is green.
+- GitHub Actions is not used (owner, 2026-11-07).
+- `npm run verify` covers the checks, every test and changed-line coverage.
+- To also run the tests on Postgres, set `TEST_DATABASE_URL` to a test server.
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
 ## Skills for development tasks
