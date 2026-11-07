@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Types and display helpers for rules: evidence tier and plain labels for the quote lock, place and date-span text, value formatting, plain words for units, kinds and statuses, and change-status colors.
+ * @file Types and display helpers for rules: evidence tier and plain labels for the quote lock, issuing jurisdiction and date-span text, value formatting, plain words for units, kinds and statuses, and change-status colors.
  * @module pages/rules/rule_display
  * @see docs/rules-layout.md
  * @remarks
@@ -10,14 +10,13 @@
  * Access: none - pure computation.
  */
 import {fmtD, money} from '@/lib/api';
+import {jurisdictionName} from '@/lib/terms';
 import type {GoverningSource} from '../../../server/rules/governing';
 
 export interface RuleRow {
   id: string;
   title: string;
-  layer: string;
   jurisdiction: string;
-  office: string | null;
   program: string;
   kind: string;
   status: string;
@@ -34,9 +33,7 @@ export interface RuleRow {
 export interface RuleVersion {
   id: string;
   title: string;
-  layer: string;
   jurisdiction: string;
-  office?: string | null;
   program: string;
   kind: string;
   status: string;
@@ -95,12 +92,11 @@ export interface RuleEvaluation {
     unit: string;
     value: unknown;
     tier: number;
-    layer: string;
     jurisdiction: string;
     effectiveFrom: string;
     effectiveTo: string | null;
     citation: string;
-    overrides?: {layer: string}[];
+    overrides?: {jurisdiction: string}[];
   }[];
 }
 export interface Health {
@@ -151,16 +147,9 @@ export const HASH: Record<
   none: {label: 'No quote', tone: 'neutral'},
 };
 
-export const place = (r: {
-  layer: string;
-  jurisdiction: string;
-  office?: string | null;
-}) =>
-  r.layer === 'federal'
-    ? 'Federal'
-    : r.layer === 'state'
-      ? `State ${r.jurisdiction}`
-      : `${r.jurisdiction} · ${r.office}`;
+/** Who issued the rule, in words: "Federal", or the jurisdiction's name ("California", "New York City"). */
+export const place = (r: {jurisdiction: string}) =>
+  jurisdictionName(r.jurisdiction);
 /** "Jan 1, 2000 to no end date" in the house date style. */
 export const span = (r: {from: string; to?: string | null}) =>
   `${fmtD(r.from)} to ${r.to ? fmtD(r.to) : 'no end date'}`;

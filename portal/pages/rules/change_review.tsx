@@ -26,6 +26,7 @@ import {
 import {S} from '@/lib/api';
 import {
   CHANGE_TONE,
+  place,
   STATUS_WORDS,
   TIER,
   type RuleChangeDetail,
@@ -106,10 +107,7 @@ export function ChangeReview({
                   {STATUS_WORDS[c.status] ?? c.status}
                 </Chip>
                 <span className="text-sm text-muted-foreground">
-                  {c.proposed.layer === 'federal'
-                    ? 'Federal'
-                    : c.proposed.jurisdiction}{' '}
-                  · from {c.proposed.effective.from}
+                  {place(c.proposed)} · from {c.proposed.effective.from}
                   {c.proposed.effective.to
                     ? ` to ${c.proposed.effective.to}`
                     : ''}

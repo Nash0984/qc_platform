@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Side panel listing every version of one rule across layers and dates, with its source, evidence tier, quote hash status and lint problems.
+ * @file Side panel listing every version of one rule across jurisdictions and dates, with its source, evidence tier, quote hash status and lint problems.
  * @module pages/rules/rule_detail
  * @see docs/rules-layout.md
  * @remarks
@@ -179,7 +179,7 @@ function Version({
   );
 }
 
-/** All versions of one rule across layers and dates, newest layer first as the engine would resolve them. */
+/** All versions of one rule across jurisdictions and dates, in the order the server lists them. */
 export function RuleDetail({
   id,
   onClose,
@@ -200,9 +200,10 @@ export function RuleDetail({
             {data?.versions?.[0]?.title ?? 'Rule'}
           </SheetTitle>
           <SheetDescription>
-            Every version of this rule. When several apply on a date, the office
-            version is used first, then State, then Federal. Within one level
-            the latest start date wins.
+            Every version of this rule. When several apply on a date, the one
+            from the nearest jurisdiction is used: a city before its State, a
+            State before Federal. Within one jurisdiction the latest start date
+            wins.
           </SheetDescription>
           {id && (
             <p className="text-sm text-muted-foreground">
@@ -221,7 +222,7 @@ export function RuleDetail({
           )}
           {data?.versions.map(v => (
             <Version
-              key={`${v.layer}|${v.jurisdiction}|${v.office}|${v.effective.from}`}
+              key={`${v.jurisdiction}|${v.effective.from}|${v.status}`}
               v={v}
               onPropose={has('param:propose') ? onPropose : undefined}
             />

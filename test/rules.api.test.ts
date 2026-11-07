@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the rules API: session requirement, rule listing with health and versions, evaluation with a trace, input validation, the utility-standard check, and the case utility comparison.
+ * @file Tests the rules API: session requirement, rule listing with health and versions, the Applies to words the Rules and sources page shows for each row, evaluation with a trace, input validation, the utility-standard check, and the case utility comparison.
  * @module rules.api.test
  * @remarks
  * Data handled: synthetic test data only (invented utility facts).
@@ -11,6 +11,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {jurisdictionName} from '../portal/lib/terms.js';
 
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
@@ -31,6 +32,19 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(tfp, 'the food plan cost is in force today');
   assert.equal(tfp.jurisdiction, 'US');
   assert.equal(typeof tfp.tier, 'number');
+  // The Applies to column (place() in portal/pages/rules/rule_display.ts) names the issuing jurisdiction from the row the API sends (Nov 6, 2026: rows such as "Variance amount" showed "US · undefined").
+  const {rows} = list.json as {rows: {jurisdiction: string}[]};
+  const words = new Map(
+    rows.map(r => [r.jurisdiction, jurisdictionName(r.jurisdiction)]),
+  );
+  assert.equal(words.get('US'), 'Federal');
+  assert.equal(words.get('CA'), 'California');
+  assert.equal(words.get('NYC'), 'New York City');
+  for (const [code, w] of words)
+    assert.ok(
+      w !== code && !/undefined|null/.test(w),
+      `${code} shows as "${w}"`,
+    );
   const tolerance = list.json.rows.find(
     (r: {id: string; inForce: boolean}) =>
       r.id === 'snap.param.tolerance' && r.inForce,
