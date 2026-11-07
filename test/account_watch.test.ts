@@ -590,9 +590,10 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
     .setRoles(dir, ['qc_director', 'system_admin'], w.ids.secmgr)
     .catch(() => undefined);
   // A privileged role waits for a second administrator; the notice comes when it is given.
+  // The reviewer role does not fit with the auditor role, so policy staff stays while the auditor role waits.
   const asked = await w.e.auth.setRoles(
     w.ids.reviewer2,
-    ['security_auditor'],
+    ['policy_staff', 'security_auditor'],
     w.ids.admin,
   );
   await w.e.auth.decideRoleGrant(
@@ -762,8 +763,10 @@ test('a privileged role given to a new account once a second administrator appro
     roles: ['system_admin'],
   });
   assert.equal(made.status, 200);
+  // The second administrator's account comes with its role at once (made outside the admin routes), so it reaches the "new account" notice.
+  const second = await w.secondAdmin();
   await w.e.auth.decideRoleGrant(
-    await w.secondAdmin(),
+    second,
     (made.json as Held).roleGrant.id,
     'approve',
     'New administrator for the State QC Unit',
@@ -783,6 +786,12 @@ test('a privileged role given to a new account once a second administrator appro
   assert.match(
     g.message,
     /New Admin was given a privileged role: System admin/,
+  );
+  assert.match(
+    (await w.notices('privileged_role_granted')).find(
+      n => n.subject_user_id === second.id,
+    )!.message,
+    /new account for Second Admin was made with a privileged role: System admin/,
   );
   assert.match(
     (await w.notices('break_glass_enabled'))[0].message,
@@ -817,7 +826,7 @@ test('at least two people keep receiving security notices: the last ones cannot 
     adm,
     'POST',
     `/api/admin/users/${w.ids.reviewer2}/roles`,
-    {roles: ['security_auditor']},
+    {roles: ['policy_staff', 'security_auditor']},
   );
   assert.equal(asked.status, 200);
   // The auditor role is privileged, so a second administrator gives it (SEC-101(c)).
@@ -836,6 +845,75 @@ test('at least two people keep receiving security notices: the last ones cannot 
     200,
     'with a third person it is allowed',
   );
+});
+
+test('a role change counts only the roles that apply now: one that moves a security notice role into a waiting request is refused when too few would be left (SEC-101(c))', async () => {
+  const w = await world();
+  const adm = await w.e.signin('admin@demo.example');
+  // The demo has one security manager and one security auditor. Asking for policy staff and security manager would leave the auditor with policy staff only until a second administrator decides.
+  const r = await w.e.call(
+    adm,
+    'POST',
+    `/api/admin/users/${w.ids.auditor}/roles`,
+    {roles: ['policy_staff', 'security_manager']},
+  );
+  assert.equal(r.status, 409);
+  assert.equal((r.json as {error: string}).error, 'last_watchers');
+  const deny = await w.e.db.query<{detail: string}>(
+    "SELECT detail FROM audit_log WHERE action='user.change' AND outcome='deny' AND resource_id=$1",
+    [w.ids.auditor],
+  );
+  assert.equal(deny.rows.length, 1);
+  const roles = await w.e.db.query<{role_id: string}>(
+    'SELECT role_id FROM user_roles WHERE user_id=$1',
+    [w.ids.auditor],
+  );
+  assert.deepEqual(
+    roles.rows.map(x => x.role_id),
+    ['security_auditor'],
+  );
+  assert.equal(
+    (
+      await w.e.db.query<{n: number}>(
+        'SELECT count(*)::int AS n FROM role_grant_requests',
+      )
+    ).rows[0].n,
+    0,
+  );
+});
+
+test('an account keeps its roles while the only role asked for is privileged and waits, and a kept role that does not fit with it is refused at once (SEC-101(c))', async () => {
+  const w = await world();
+  const adm = await w.e.signin('admin@demo.example');
+  const roleRows = async (id: string) =>
+    (
+      await w.e.db.query<{role_id: string}>(
+        'SELECT role_id FROM user_roles WHERE user_id=$1 ORDER BY role_id',
+        [id],
+      )
+    ).rows.map(x => x.role_id);
+  const policy = (
+    await w.e.db.query<{id: string}>(
+      "SELECT id FROM users WHERE email='policy@demo.example'",
+    )
+  ).rows[0].id;
+  const before = await roleRows(policy);
+  const r = await w.e.call(adm, 'POST', `/api/admin/users/${policy}/roles`, {
+    roles: ['system_admin'],
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual((r.json as Held).roleGrant.roles, ['system_admin']);
+  assert.deepEqual(await roleRows(policy), before, 'no empty role list');
+  // The auditor keeps the auditor role while security manager waits, and the two are kept apart, so the request could never apply.
+  const bad = await w.e.call(
+    adm,
+    'POST',
+    `/api/admin/users/${w.ids.auditor}/roles`,
+    {roles: ['security_manager']},
+  );
+  assert.equal(bad.status, 400);
+  assert.equal((bad.json as {error: string}).error, 'role_conflict');
+  assert.deepEqual(await roleRows(w.ids.auditor), ['security_auditor']);
 });
 
 test('removing access in a review needs a fresh second-factor check', async () => {

@@ -232,7 +232,7 @@ export class Policy {
         reason: `requires role ${g.requiredRole}`,
         rule: g.id,
       };
-    if (p.aal < 2)
+    if (p.aal < STEP_UP_AAL)
       return {
         allow: false,
         reason: 'multi-factor authentication required',

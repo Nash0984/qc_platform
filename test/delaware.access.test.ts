@@ -929,3 +929,213 @@ test('a role that is not privileged applies at once when an administrator makes 
   assert.deepEqual(await w.rolesOf(made.json.id), [role]);
   assert.equal((await w.audits('role_grant.request')).length, 0);
 });
+
+/** Asks for the administrator role for the policy staff member, keeping their role, and returns the person and the request. */
+async function askAdminRoleForPolicy(w: Awaited<ReturnType<typeof twoAdmins>>) {
+  const pid = await w.idOf('policy@demo.example');
+  const before = await w.rolesOf(pid);
+  const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: [...before, w.adminRole],
+  });
+  assert.equal(r.status, 200);
+  return {pid, before, gid: r.json.roleGrant!.id};
+}
+
+test('a role that conflicts, given between the request and the approval, refuses the approval with 400 and a deny row; the request still waits (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const {pid, gid} = await askAdminRoleForPolicy(w);
+  // Another path (here the database itself) gives a role kept apart from the administrator role.
+  const kept = w.e.cfg.roleExclusions.find(([a]) => a === w.adminRole)![1];
+  await w.e.db.query(
+    'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,NULL)',
+    [pid, kept],
+  );
+  const roles = await w.rolesOf(pid);
+  const r = await w.decide(w.admin2, gid, {
+    decision: 'approve',
+    reason: 'Covers system administration',
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'role_conflict');
+  assert.equal((await w.grantRows(gid))[0].status, 'pending');
+  assert.deepEqual(await w.rolesOf(pid), roles);
+  const denied = await w.audits('role_grant.decide', 'deny');
+  assert.deepEqual(
+    denied.map(d => [d.detail.request, d.detail.reason]),
+    [[gid, 'role_conflict']],
+  );
+});
+
+test("a request in another agency's rows is not listed, and deciding it gives 404 with a deny row (SEC-101(c))", async () => {
+  const w = await twoAdmins();
+  const pid = await w.idOf('policy@demo.example');
+  await w.e.db.query(
+    "INSERT INTO role_grant_requests (id, agency_id, user_id, roles, requested_by) VALUES ('g-other', 'other-agency', $1, $2, $3)",
+    [pid, JSON.stringify([w.adminRole]), w.adminId],
+  );
+  assert.deepEqual((await w.grants(w.admin2)).json, []);
+  const r = await w.decide(w.admin2, 'g-other', {
+    decision: 'approve',
+    reason: 'Looks right',
+  });
+  assert.equal(r.status, 404);
+  assert.match(r.json.message, /Refresh the list of role requests/);
+  const denied = await w.audits('role_grant.decide', 'deny');
+  assert.deepEqual(
+    denied.map(d => [d.detail.request, d.detail.reason]),
+    [['g-other', 'not_found']],
+  );
+  assert.deepEqual(await w.rolesOf(pid), ['policy_staff']);
+});
+
+test('a person without the administrator permission who tries to decide gets 403 and a deny row (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const {gid} = await askAdminRoleForPolicy(w);
+  const rev = await w.e.signin('reviewer1@demo.example');
+  const r = await w.decide(rev, gid, {decision: 'approve', reason: 'Fine'});
+  assert.equal(r.status, 403);
+  assert.equal(
+    (await w.audits('role_grant.decide', 'deny')).length,
+    1,
+    'the refusal is logged',
+  );
+  assert.equal((await w.grantRows(gid))[0].status, 'pending');
+});
+
+test('the decision reason is 3 to 500 characters after trimming: 2, "  ab  " and 501 are refused, 3 and 500 are kept (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const {gid} = await askAdminRoleForPolicy(w);
+  for (const reason of ['ab', '  ab  ', 'x'.repeat(501)]) {
+    const r = await w.decide(w.admin2, gid, {decision: 'refuse', reason});
+    assert.equal(r.status, 400, JSON.stringify(reason));
+    assert.match(r.json.message, /in 3 to 500 characters\.$/);
+  }
+  assert.equal((await w.grantRows(gid))[0].status, 'pending');
+  const ok3 = await w.decide(w.admin2, gid, {
+    decision: 'refuse',
+    reason: 'abc',
+  });
+  assert.equal(ok3.status, 200);
+  assert.equal((await w.grantRows(gid))[0].reason, 'abc');
+  const second = await askAdminRoleForPolicy(w);
+  const long = 'y'.repeat(500);
+  const ok500 = await w.decide(w.admin2, second.gid, {
+    decision: 'refuse',
+    reason: long,
+  });
+  assert.equal(ok500.status, 200);
+  assert.equal((await w.grantRows(second.gid))[0].reason, long);
+});
+
+test('a role change that removes one role and adds a privileged one removes it now and ends the sessions, while the privileged role waits (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const pid = await w.idOf('policy@demo.example');
+  const [keep] = await w.rolesOf(pid);
+  // Give a second role that fits with both, then take it away while asking for the administrator role.
+  const second = Object.keys(w.e.cfg.roles).find(
+    r =>
+      r !== keep &&
+      w.e.cfg.roles[r].kind === 'human' &&
+      !w.e.cfg.roles[r].staffScoped &&
+      !w.e.cfg.accountManagement.privilegedRoles.includes(r) &&
+      w.e.auth.policy.rolesAreCompatible([keep, r, w.adminRole]) === null,
+  )!;
+  assert.equal(
+    (
+      await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+        roles: [keep, second],
+      })
+    ).status,
+    200,
+  );
+  const sess = await w.e.signin('policy@demo.example');
+  const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: [keep, w.adminRole],
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.roleGrant!.roles, [w.adminRole]);
+  assert.deepEqual(await w.rolesOf(pid), [keep]);
+  assert.equal(
+    (await w.send(sess, 'GET', '/api/auth/me')).json.authenticated,
+    false,
+    'the removal ends the sessions',
+  );
+  assert.equal((await w.grantRows(r.json.roleGrant!.id))[0].status, 'pending');
+});
+
+test('a later role change that drops a waiting role closes its request, and approving it after is refused (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const {pid, before, gid} = await askAdminRoleForPolicy(w);
+  assert.equal(
+    (
+      await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+        roles: before,
+      })
+    ).status,
+    200,
+  );
+  const [row] = await w.grantRows(gid);
+  assert.equal(row.status, 'refused');
+  assert.equal(row.decided_by, w.adminId);
+  assert.equal(
+    row.reason,
+    'Closed because a later role change removed this role.',
+  );
+  const closed = (await w.audits('role_grant.decide', 'success')).filter(
+    a => a.detail.request === gid,
+  );
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0].detail.decision, 'refuse');
+  const late = await w.decide(w.admin2, gid, {
+    decision: 'approve',
+    reason: 'Approving the old ask',
+  });
+  assert.equal(late.status, 409);
+  assert.deepEqual(await w.rolesOf(pid), before);
+});
+
+test('turning an account off closes its waiting requests, and an account that is off cannot get an approval (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const {pid, gid} = await askAdminRoleForPolicy(w);
+  assert.equal(
+    (
+      await w.send(w.admin, 'POST', `/api/admin/users/${pid}/disable`, {
+        reason: 'Left the unit',
+      })
+    ).status,
+    200,
+  );
+  const [row] = await w.grantRows(gid);
+  assert.equal(row.status, 'refused');
+  assert.equal(row.decided_by, w.adminId);
+  assert.equal(row.reason, 'Closed because the account was turned off.');
+  // A request that still waits on an account turned off some other way is refused at approval.
+  const e2 = await twoAdmins();
+  const asked = await askAdminRoleForPolicy(e2);
+  await e2.e.db.query("UPDATE users SET status='disabled' WHERE id=$1", [
+    asked.pid,
+  ]);
+  const r = await e2.decide(e2.admin2, asked.gid, {
+    decision: 'approve',
+    reason: 'Covers system administration',
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, 'account_off');
+  assert.match(r.json.message, /Turn it back on, then decide again\.$/);
+  assert.equal((await e2.grantRows(asked.gid))[0].status, 'pending');
+  assert.deepEqual(await e2.rolesOf(asked.pid), asked.before);
+});
+
+test('a twoPersonControl field sent to the account route is dropped, so the privileged role still waits (SEC-101(c))', async () => {
+  const w = await twoAdmins();
+  const made = await w.send(w.admin, 'POST', '/api/admin/users', {
+    email: 'sneaky@demo.example',
+    name: 'Sneaky Admin',
+    password: 'Long-Enough-Passphrase-2026!',
+    roles: [w.adminRole],
+    twoPersonControl: true,
+  });
+  assert.equal(made.status, 200);
+  assert.deepEqual(made.json.roleGrant!.roles, [w.adminRole]);
+  assert.deepEqual(await w.rolesOf(made.json.id), []);
+});
