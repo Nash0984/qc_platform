@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here. Also checks the gate's security headers (each one, and HSTS only over https) and the Fetch Metadata rule: a change sent by another site is refused, except the SAML return.
+ * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here. Also checks the gate's security headers (each one, and HSTS only over https) and the Fetch Metadata rule: a change sent by another site is refused, except the SAML return. Also checks that the server logs errors as JSON lines and writes no line per request.
  * @module routes.guard.test
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: synthetic test data only; every request is refused before it reaches any case data.
+ * Data handled: synthetic test data only; every request is refused before it reaches any case data; log lines are kept in memory.
  * Access: none - this test checks that access is refused to callers with no valid credentials.
  */
 import {test} from 'node:test';
@@ -192,5 +192,29 @@ test('Fetch Metadata: a change sent by another site is refused; same-origin, sam
     assert.notEqual(saml.statusCode, 403);
   } finally {
     await e.app.close();
+  }
+});
+
+test('the server logs errors and scheduled-job failures as JSON lines, and writes no line per request', async () => {
+  const lines: string[] = [];
+  const {app} = await buildApp({
+    db: await openTestDb(),
+    cfg: loadStateConfig(),
+    key: randomBytes(32),
+    baseUrl: BASE_URL,
+    webRoot: WEB_ROOT,
+    logger: {stream: {write: (line: string) => lines.push(line)}},
+  });
+  try {
+    await app.inject({method: 'GET', url: '/api/health'});
+    assert.deepEqual(lines, [], 'a request writes no log line');
+    // The scheduled jobs report a failure through app.log.error (server/background.ts).
+    app.log.error({err: 'database unavailable'}, 'alert sweep failed');
+    assert.equal(lines.length, 1);
+    const entry = JSON.parse(lines[0]) as {level: number; msg: string};
+    assert.equal(entry.msg, 'alert sweep failed');
+    assert.equal(entry.level, 50, 'Pino level 50 is error');
+  } finally {
+    await app.close();
   }
 });

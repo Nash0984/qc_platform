@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fair hearings: record a notice, take a hearing request, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the deadlines (day counts) the State uses.
+ * @file Fair hearings: record a notice, take a hearing request, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the deadlines (day counts) the agency uses.
  * @module pages/hearings
  * @remarks
  * Data handled: Case ids, review numbers, notice and hearing dates, officer names, decision text and the held benefit amount. All go to the server; nothing is kept in the browser.
@@ -126,7 +126,7 @@ function List({toNotices}: {toNotices: () => void}) {
           <h3 className="usa-process-list__heading">Record the notice</h3>
           <p className="margin-top-05">
             Notices made in Letters are added on their own. Record a notice from
-            your State's system on the Notices tab.
+            your agency's system on the Notices tab.
           </p>
         </li>
         <li className="usa-process-list__item">
@@ -603,7 +603,7 @@ function Notices() {
     <>
       <Panel
         title="Notices"
-        hint="Notices made in Letters appear here on their own. A notice from your State's system can be recorded below."
+        hint="Notices made in Letters appear here on their own. A notice from your agency's system can be recorded below."
         className="mb-4"
       >
         {!data?.length ? (
@@ -752,7 +752,7 @@ function Settings() {
   return (
     <Panel
       title="Deadlines"
-      hint="These start as the federal numbers. Your State changes them to match its own rules. Letters and hearings both use them."
+      hint="These start as the federal numbers. Your agency changes them to match its own rules. Letters and hearings both use them."
     >
       <Form onSubmit={save}>
         {LABELS.map(([k, label, hint]) => (

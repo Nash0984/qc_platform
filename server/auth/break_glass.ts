@@ -160,6 +160,8 @@ export class BreakGlassService {
       password,
       roles: ['system_admin'],
       actorId: p.id,
+      // Two other people approve each time the account is turned on, so the role needs no separate role request.
+      twoPersonControl: true,
     });
     await this.db.query("UPDATE users SET status='disabled' WHERE id=$1", [id]);
     await this.log(p, 'breakglass.provision', id);

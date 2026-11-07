@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Language access: the State's languages and the language-help line for each, turning a language on for letters once its wording is in, ordered legal wording sections of fixed kinds with a source, the reading limit, the plain-language word list, interpreter requests, and a short report.
+ * @file Language access: the agency's languages and the language-help line for each, turning a language on for letters once its wording is in, ordered legal wording sections of fixed kinds with a source, the reading limit, the plain-language word list, interpreter requests, and a short report.
  * @module pages/language_access
  * @see X-13.5
  * @remarks
- * Data handled: State-entered wording and word lists; interpreter requests show a case id, a language and a date. Everything goes to the server; nothing is kept in the browser.
+ * Data handled: Agency-entered wording and word lists; interpreter requests show a case id, a language and a date. Everything goes to the server; nothing is kept in the browser.
  * Access: language:manage to change anything; letter:send, letter:edit, letter:approve or call:handle to open the page and view. Interpreter requests tied to a case show only when the person may read that case, so letter:edit alone sees only requests with no case. Enforced by App and the server.
  */
 import {InterpreterLists} from '@/components/app/interpreter_lists';
@@ -42,7 +42,7 @@ import {
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 
 const err = (e: unknown) => toast.error((e as Error).message);
-/** Names for the codes in one of the State's interpreter lists. A switched-off choice keeps its name for old requests. */
+/** Names for the codes in one of the agency's interpreter lists. A switched-off choice keeps its name for old requests. */
 const names = (l: InterpreterOption[] | undefined) =>
   Object.fromEntries((l ?? []).map(o => [o.code, o.label])) as Record<
     string,
@@ -96,7 +96,7 @@ export default function LanguageAccess() {
     <>
       <PageHead
         title="Language access"
-        sub="The languages your State uses in letters and other contact, the required wording for each, and help for people who need an interpreter."
+        sub="The languages your agency uses in letters and other contact, the required wording for each, and help for people who need an interpreter."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
@@ -155,7 +155,7 @@ function Languages() {
     <>
       <Panel title="Your languages" className="mb-4">
         <p className="mb-2">
-          Your State writes the wording for each language. Nothing is supplied
+          Your agency writes the wording for each language. Nothing is supplied
           for you. For each language:
         </p>
         <ol className="usa-process-list mb-4">
@@ -172,7 +172,7 @@ function Languages() {
               Add the required wording
             </h3>
             <p className="margin-top-05">
-              At least the fair hearing rights, copied from your State's
+              At least the fair hearing rights, copied from your jurisdiction's
               approved notice.
             </p>
           </li>
@@ -333,7 +333,7 @@ function LanguageRow({
           <TextField
             optional
             label="Where this line comes from"
-            hint="For example the State notice it was copied from."
+            hint="For example the agency notice it was copied from."
             disabled={!canEdit}
             value={f.sourceNote}
             onChange={e => setF({...f, sourceNote: e.target.value})}
@@ -452,8 +452,8 @@ function Sections({
       <h3 className="mb-2 text-lg font-bold">Required wording</h3>
       {!list.length ? (
         <Empty>
-          No wording yet. Add the fair hearing rights from your State's approved
-          notice.
+          No wording yet. Add the fair hearing rights from your jurisdiction's
+          approved notice.
         </Empty>
       ) : (
         <ul className="space-y-3">
@@ -527,7 +527,7 @@ function Sections({
             error={chk.err('content')}
             label="Wording"
             rows={5}
-            hint="Copy it from your State's approved notice."
+            hint="Copy it from your jurisdiction's approved notice."
             value={f.content}
             onChange={e => setF({...f, content: e.target.value})}
           />
@@ -643,7 +643,7 @@ function Reading() {
         className="mb-4"
       >
         {!terms.data?.length && (
-          <Empty>No words yet. Add the words your State wants replaced.</Empty>
+          <Empty>No words yet. Add the words your agency wants replaced.</Empty>
         )}
         <ul className="divide-y text-sm">
           {(terms.data ?? []).map(r => (
@@ -779,7 +779,7 @@ function Interpreters() {
     <>
       <Panel
         title="Interpreter requests"
-        hint="If your State has set up an interpreter service, a new request is sent to it and a booked request shows as confirmed. If not, or if the service does not answer, the request stays open: book the interpreter by hand, then mark it confirmed."
+        hint="If your agency has set up an interpreter service, a new request is sent to it and a booked request shows as confirmed. If not, or if the service does not answer, the request stays open: book the interpreter by hand, then mark it confirmed."
         className="mb-4"
       >
         {!data?.length ? (
