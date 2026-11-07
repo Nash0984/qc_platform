@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the rules API: session requirement, rule listing with health and versions, evaluation with a trace, input validation, the utility-standard check, and the case utility comparison.
+ * @file Tests the rules API: session requirement, rule listing with health and versions, the Applies to words the Rules and sources page shows for each row, evaluation with a trace, input validation, the utility-standard check, and the case utility comparison.
  * @module rules.api.test
  * @remarks
  * Data handled: synthetic test data only (invented utility facts).
@@ -11,6 +11,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {currentJurisdictions} from '../server/rules/index.js';
 
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
@@ -31,6 +32,15 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(tfp, 'the food plan cost is in force today');
   assert.equal(tfp.jurisdiction, 'US');
   assert.equal(typeof tfp.tier, 'number');
+  // The Applies to column (place() and jurisdictionName() in the web app) names each row from its jurisdiction id and the jurisdiction list: "Federal" for a root, the name otherwise. Nov 6, 2026: rows read a removed layer field and showed "US · undefined". The web app's own files cannot be imported here (the server type check refuses their browser imports), so this checks the data the names come from.
+  const {rows} = list.json as {rows: {jurisdiction: string}[]};
+  const tree = currentJurisdictions();
+  for (const r of rows) {
+    assert.ok(tree.has(r.jurisdiction), `${r.jurisdiction} is in the list`);
+    assert.ok(!('layer' in r) && !('office' in r), 'no layer or office field');
+  }
+  assert.deepEqual(tree.get('US').parents, [], 'US is a root: Federal');
+  assert.equal(tree.get('NYC').name, 'New York City');
   const tolerance = list.json.rows.find(
     (r: {id: string; inForce: boolean}) =>
       r.id === 'snap.param.tolerance' && r.inForce,

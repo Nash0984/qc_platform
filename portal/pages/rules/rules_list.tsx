@@ -115,7 +115,7 @@ export function RulesList({
   const [q, setQ] = useState('');
   const [live, setLive] = useState(true);
   const [f, setF] = useState({
-    layer: 'all',
+    jurisdiction: 'all',
     tier: 'all',
     kind: 'all',
     program: 'all',
@@ -125,7 +125,7 @@ export function RulesList({
     return rows.filter(
       r =>
         (!live || r.inForce) &&
-        (f.layer === 'all' || r.layer === f.layer) &&
+        (f.jurisdiction === 'all' || r.jurisdiction === f.jurisdiction) &&
         (f.tier === 'all' || String(r.tier) === f.tier) &&
         (f.kind === 'all' || r.kind === f.kind) &&
         (f.program === 'all' || r.program === f.program) &&
@@ -138,12 +138,20 @@ export function RulesList({
   const pg = usePages(
     list,
     PAGE,
-    `${q}|${live}|${f.layer}|${f.tier}|${f.kind}|${f.program}`,
+    `${q}|${live}|${f.jurisdiction}|${f.tier}|${f.kind}|${f.program}`,
   );
   const uniq = (k: 'kind' | 'program') =>
     [...new Set(rows.map(r => r[k]))]
       .sort()
       .map(x => [x, x[0].toUpperCase() + x.slice(1)] as [string, string]);
+  // Federal first, then the other jurisdictions that issued a rule, by name.
+  const places = [...new Set(rows.map(r => r.jurisdiction))]
+    .map(j => [j, place({jurisdiction: j})] as [string, string])
+    .sort(
+      (a, b) =>
+        Number(b[1] === 'Federal') - Number(a[1] === 'Federal') ||
+        a[1].localeCompare(b[1]),
+    );
   const issues =
     health.lintProblems + health.overlaps.length + health.hashMismatch;
   return (
@@ -193,15 +201,11 @@ export function RulesList({
           )}
         </Field>
         <Filter
-          label="Level"
-          all="All levels"
-          value={f.layer}
-          onChange={v => setF({...f, layer: v})}
-          opts={[
-            ['federal', 'Federal'],
-            ['state', 'Jurisdiction'],
-            ['office', 'Office'],
-          ]}
+          label="Jurisdiction"
+          all="All jurisdictions"
+          value={f.jurisdiction}
+          onChange={v => setF({...f, jurisdiction: v})}
+          opts={places}
         />
         <Filter
           label="Evidence"
@@ -251,7 +255,7 @@ export function RulesList({
             <TableHeader>
               <TableRow>
                 <TableHead>Rule</TableHead>
-                <TableHead>Applies to</TableHead>
+                <TableHead>Jurisdiction</TableHead>
                 <TableHead>Effective</TableHead>
                 <TableHead>Evidence</TableHead>
                 <TableHead>Status</TableHead>
@@ -260,7 +264,7 @@ export function RulesList({
             <TableBody>
               {pg.rows.map(r => (
                 <TableRow
-                  key={`${r.id}|${r.layer}|${r.jurisdiction}|${r.office}|${r.from}`}
+                  key={`${r.id}|${r.jurisdiction}|${r.from}|${r.status}`}
                 >
                   <TableCell>
                     <button

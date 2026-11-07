@@ -352,15 +352,20 @@ export function Shell({
         className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background text-foreground md:flex"
       >
         <BrandMark />
-        <button
-          type="button"
-          onClick={() => setJump(true)}
-          className="usa-button usa-button--outline margin-x-2 margin-y-1 flex w-auto items-center justify-between whitespace-nowrap"
-          aria-keyshortcuts="Control+K Meta+K"
-        >
-          <span>Find a page or case</span>
-          <kbd className="font-sans text-xs">Ctrl K</kbd>
-        </button>
+        {/* The bottom border marks where the menu list scrolls, so a link that scrolls up reads as cut off by the list's edge, not hidden under the button. */}
+        <div className="border-b px-2 pb-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setJump(true)}
+            className="usa-button usa-button--outline m-0! flex w-full! items-center justify-between gap-2 px-3! text-left text-[1rem]!"
+            aria-keyshortcuts="Control+K Meta+K"
+          >
+            <span className="min-w-0">Find a page or case</span>
+            <kbd className="shrink-0 whitespace-nowrap font-sans text-xs">
+              Ctrl K
+            </kbd>
+          </button>
+        </div>
         {navBody}
         {navFoot}
       </nav>
