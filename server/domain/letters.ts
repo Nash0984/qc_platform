@@ -104,8 +104,10 @@ export function merge(body: string, v: Record<string, string>): string {
 
 /** A YYYY-MM-DD date written out in the letter's language ("November 17, 2026"; "17 de noviembre de 2026"), as a household reads it. Anything else is returned as given. */
 export function letterDate(ymd: string, language: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
   const d = new Date(`${ymd}T00:00:00Z`);
+  // A real calendar date round-trips to the same YYYY-MM-DD; anything else (another format, 2026-02-30) is returned as given.
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== ymd)
+    return ymd;
   let locale = language;
   try {
     Intl.DateTimeFormat.supportedLocalesOf([language]);
