@@ -94,6 +94,9 @@ Screens: Security notices, Access reviews, Access settings and Emergency access.
 - The time zone is not an IANA name.
 - The work start is not before the work end.
 - `warnDaysBefore` has a value that is not less than `disableAfterDays`.
+- Gate HG-14 (privileged role grant) is missing, or does not ask for a fresh second factor.
+- A role that holds `user:admin`, or the role that decides gate HG-13 or HG-14, is not in `privilegedRoles`.
+- HG-14's role holds `user:admin`, so one person could send and approve a role request.
 
 The schema caps inactivity at 90 days, the privileged review at 3 months and the other review at 12 months. A jurisdiction can tighten these limits. It cannot loosen them.
 
@@ -114,5 +117,5 @@ Open question for Graham: who reviews the security manager's own access when a j
 {% endhint %}
 
 {% hint style="info" %}
-Open question for Graham: should the bulk-read signal also cover roles that read cases, such as the QC director and supervisors? The privileged roles cannot read cases, so today the signal mainly covers the break-glass account.
+Open question for Graham: should the bulk-read signal also cover roles that read cases, such as supervisors? Since `qc_director` joined `privilegedRoles` (2026-11-07), one privileged role reads cases, so the signal covers the QC director as well as the break-glass account. Its holders also get the other "Privileged only" notices above (new network, new device, outside work hours, new sign-in method, locked out).
 {% endhint %}
