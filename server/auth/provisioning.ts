@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file One account model for everyone who comes from the State's identity provider, whether by sign-in (OIDC or SAML) or by SCIM: how provider groups become roles, how an account is found or bound at sign-in, how it is switched off and on, and the notices the person gets.
+ * @file One account model for everyone who comes from the agency's identity provider, whether by sign-in (OIDC or SAML) or by SCIM: how provider groups become roles, how an account is found or bound at sign-in, how it is switched off and on, and the notices the person gets.
  * @module auth/provisioning
  * @see DE-7.2; DE-7.3; DE-7.4; docs/PROVISIONING.md
  * @remarks
  * Data handled: email, names, the provider's subject and external id, group names, staff id and account status; notices to the person about their own account. Audit entries carry the user id, roles and reasons, not names or emails.
- * Access: called by sign-in (before any session exists) and by the SCIM routes (bearer token). It never grants a role a group does not map to, and refuses role combinations the State excludes.
+ * Access: called by sign-in (before any session exists) and by the SCIM routes (bearer token). It never grants a role a group does not map to, and refuses role combinations the agency excludes. Turning an account off or on closes its waiting role requests (role_grant_requests), which were sent against its earlier state.
  */
 import {randomUUID} from 'node:crypto';
 import type {Db} from '../db/client.js';
@@ -58,7 +58,7 @@ export class Provisioning {
     return this.cfg.auth.scim?.provider === providerId;
   }
 
-  /** The provider the SCIM feed belongs to, or null when the State has none. */
+  /** The provider the SCIM feed belongs to, or null when the agency has none. */
   scimProvider(): ProviderRef | null {
     const id = this.cfg.auth.scim?.provider;
     if (!id) return null;
@@ -96,7 +96,7 @@ export class Provisioning {
     const withheld: RoleResult['withheld'] = [];
     for (const r of [...want].sort()) {
       const def = this.cfg.roles[r];
-      if (!def) withheld.push({role: r, why: 'not a role in this State'});
+      if (!def) withheld.push({role: r, why: 'not a role in this agency'});
       else if (def.kind !== 'human')
         withheld.push({role: r, why: 'not a staff role'});
       else if (def.staffScoped && !staffRef)
@@ -106,7 +106,7 @@ export class Provisioning {
     return {roles, withheld};
   }
 
-  /** Sets a person's roles from their provider groups. Refuses (and logs) a combination the State excludes; logs any role withheld. */
+  /** Sets a person's roles from their provider groups. Refuses (and logs) a combination the agency excludes; logs any role withheld. */
   async applyGroups(
     userId: string,
     groups: string[],
@@ -193,7 +193,7 @@ export class Provisioning {
           "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1",
           [userId],
         );
-      return this.audit.appendIn(tx, {
+      const logged = await this.audit.appendIn(tx, {
         actorId: via,
         actorRoles: ['service'],
         action: active ? 'user.enable' : 'user.disable',
@@ -202,6 +202,17 @@ export class Provisioning {
         outcome: 'success',
         detail: {via},
       });
+      // A waiting role request was sent while the account was in its earlier state, so it closes.
+      const closed = await this.auth.closeGrantsOnStatus(
+        tx,
+        userId,
+        via,
+        active,
+      );
+      return () => {
+        logged();
+        closed();
+      };
     });
     notify();
     if (!active) {
@@ -211,7 +222,7 @@ export class Provisioning {
         await this.notify(
           userId,
           'identity_removed',
-          'Your account here was turned off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.',
+          'Your account here was turned off and its link to your agency sign-in was removed. If this is wrong, contact your supervisor.',
         );
     } else if (rebind) await this.bind(userId, p.issuer, u.scim_external_id!);
   }
@@ -332,7 +343,7 @@ export class Provisioning {
         await this.notify(
           cand.id,
           'identity_linked',
-          'Your account here is now linked to your State sign-in. If you did not just sign in, tell your supervisor and the help desk.',
+          'Your account here is now linked to your agency sign-in. If you did not just sign in, tell your supervisor and the help desk.',
         );
         await this.audit.append({
           actorId: cand.id,

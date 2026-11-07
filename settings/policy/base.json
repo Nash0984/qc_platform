@@ -604,6 +604,15 @@
       "stepUp": true,
       "reasonRequired": true,
       "systemMayDecide": false
+    },
+    {
+      "id": "HG-14",
+      "name": "Privileged role grant",
+      "decides": "approve or refuse an administrator's request to give another person a privileged role, or to turn back on a turned-off account that has one",
+      "requiredRole": "security_manager",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
     }
   ],
   "auth": {
@@ -722,7 +731,12 @@
   "accountManagement": {
     "$note": "NIST 800-53 AC-2 with FedRAMP Moderate values: switch off after 90 days unused, warn 14 and 3 days before (AC-2(3)(d)); tell the security manager about account changes within 8 hours (AC-2(h)); review privileged access every 3 months and the rest every 12 (AC-2(j)); report unusual use of privileged accounts to the ISSO role (AC-2(12)). Each State sets its own time zone and work hours.",
     "inactivity": {"disableAfterDays": 90, "warnDaysBefore": [14, 3]},
-    "privilegedRoles": ["system_admin", "security_manager", "security_auditor"],
+    "privilegedRoles": [
+      "system_admin",
+      "security_manager",
+      "security_auditor",
+      "qc_director"
+    ],
     "notifyRoles": ["security_manager"],
     "fallbackRoles": ["security_auditor"],
     "reviews": {

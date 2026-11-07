@@ -127,7 +127,7 @@ const oktaUser = (
   ...extra,
 });
 
-test('closed unless the State sets up SCIM, and a wrong token is refused with a SCIM error body', async () => {
+test('closed unless the agency sets up SCIM, and a wrong token is refused with a SCIM error body', async () => {
   const {call} = await world(c => {
     delete c.auth.scim;
   });
@@ -387,7 +387,7 @@ test('eligibility staff roles wait for the staff id; the same group gives the ro
   assert.deepEqual(await roles(u.id), ['iee_worker']);
 });
 
-test('a group change that would give a person two roles the State keeps apart is refused whole, and logged', async () => {
+test('a group change that would give a person two roles the agency keeps apart is refused whole, and logged', async () => {
   const {e, call, roles} = await world();
   const u = (
     await call(
@@ -755,7 +755,7 @@ test('configuration: the SCIM provider must exist and cannot also create account
   c.auth.scim = {provider: 'nope', tokenEnv: 'SCIM_TOKEN'};
   assert.ok(
     validateInvariants(c).some(m =>
-      m.includes("not one of the State's sign-in providers"),
+      m.includes("not one of the agency's sign-in providers"),
     ),
   );
   c.auth.scim.provider = 'okta';
@@ -861,7 +861,7 @@ test('a body that is not JSON gets a SCIM 400 invalidSyntax answer, under either
   }
 });
 
-test("a provider group that maps to a privileged role gives it at once, with no role request: the State's provider decides who is in the group (SEC-101(c))", async () => {
+test("a provider group that maps to a privileged role gives it at once, with no role request: the agency's provider decides who is in the group (SEC-101(c))", async () => {
   const {e, call, roles} = await world(c => {
     c.auth.idpRoleMapping.map['qcp-system_admin'] = ['system_admin'];
   });
