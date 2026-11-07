@@ -157,6 +157,16 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
     ),
     'the summary is the first line of the letter, before the body',
   );
+  assert.doesNotMatch(
+    l.rendered,
+    /\d{4}-\d{2}-\d{2}/,
+    'dates in a letter are written out, never as YYYY-MM-DD',
+  );
+  assert.match(
+    l.rendered,
+    /by (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 2026\./,
+    'the answer-by date reads as month, day and year',
+  );
   const chk = (
     await w.db.query<{grade: number | null; max_grade: number}>(
       'SELECT grade, max_grade FROM letter_checks WHERE letter_id=$1',
@@ -206,6 +216,11 @@ test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline
       [made.letterIds[0]],
     )
   ).rows[0].rendered;
+  assert.match(
+    text,
+    /antes del \d{1,2} de [a-z]+ de 2026\./,
+    'a Spanish letter writes its dates in Spanish',
+  );
   const iHear = text.indexOf('Su derecho a una audiencia\nES hearing text');
   const iEs = text.indexOf('ES tagline: ayuda gratis');
   const iEn = text.indexOf('EN tagline: free help');

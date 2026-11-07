@@ -1027,7 +1027,11 @@ function Templates() {
       <Panel title="Templates" className="mb-4">
         {!data?.length ? (
           <Empty>
-            No letter templates are set up yet. Ask a supervisor to add them.
+            {has('letter:edit')
+              ? 'No letter templates yet. Write one below. A supervisor approves it before it can be used.'
+              : has('letter:approve')
+                ? 'No letter templates yet. Policy staff write them here, and you approve them.'
+                : 'No letter templates yet. Ask policy staff to write one and a supervisor to approve it.'}
           </Empty>
         ) : (
           <ul className="divide-y text-sm">

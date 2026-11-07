@@ -100,7 +100,7 @@ test('letters: only an approved template is used, never by its author, and each 
   assert.equal(before.letterIds.length, 0);
   assert.match(
     before.skipped[0].reason,
-    /No approved/,
+    /no approved/i,
     'a draft template cannot be used',
   );
 

@@ -587,12 +587,13 @@ export class CaseService {
       [id, this.cfg.agencyId],
     );
   }
+  /** Writes the case and returns its new version. With `version`, refuses (409) when the stored version differs. */
   private async save(
     id: string,
     d: CaseData,
     set: Record<string, unknown> = {},
     version?: number,
-  ) {
+  ): Promise<number> {
     const cols = Object.keys(set);
     const vals = Object.values(set);
     const sql = `UPDATE cases SET data=$1, version=version+1${cols.map((c, i) => `, ${c}=$${i + 3}`).join('')} WHERE id=$2${version !== undefined ? ` AND version=${version}` : ''} RETURNING version`;
@@ -603,6 +604,7 @@ export class CaseService {
         'This case was changed by someone else. Reload and try again.',
         409,
       );
+    return (r[0] as {version: number}).version;
   }
 
   // ---------- intake (sidecar adapters / extracts) ----------
@@ -1152,8 +1154,8 @@ export class CaseService {
       ok: V.authorizedCents !== null,
       text:
         V.authorizedCents !== null
-          ? `Allotment the State authorized for the sample month recorded (${usd(V.authorizedCents)})`
-          : 'Record the allotment the State authorized for the sample month, from the master issuance file, before the comparison can be used (7 CFR 275.10(a))',
+          ? `Allotment the agency authorized for the sample month recorded (${usd(V.authorizedCents)})`
+          : 'Record the allotment the agency authorized for the sample month, from the master issuance file, before the comparison can be used (7 CFR 275.10(a))',
     });
     if (V.comparisonII === 'required')
       items.push({
@@ -1324,7 +1326,7 @@ export class CaseService {
     );
     Object.assign(s.data, ok.data);
     this.hist(s.data, p, `Updated ${keys.map(fieldLabel).join(', ')}`);
-    await this.save(
+    const saved = await this.save(
       id,
       s.data,
       disposition === undefined ? {} : {disposition},
@@ -1346,6 +1348,7 @@ export class CaseService {
               disposition: {from: r.disposition, to: disposition},
             },
     });
+    return saved;
   }
   /** A disposition is one of the codes for the case type: FNS-380-1 item 7 on an active case (7 CFR 275.12(g)), FNS-245 item N on a negative case (7 CFR 275.13(e)). */
   private checkDisposition(r: CaseTableRow, code: unknown) {
@@ -1968,7 +1971,7 @@ export class CaseService {
     if (V.authorizedCents === null)
       throw new DomainError(
         'authorized_missing',
-        'Record the allotment the State authorized for the sample month before this case is cleared',
+        'Record the allotment the agency authorized for the sample month before this case is cleared',
         409,
       );
     const trace = V.trace.map(t => ({

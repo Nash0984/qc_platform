@@ -12,6 +12,15 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-07 Fixes from a browser walk of the four staff flows
+
+- `PATCH /api/cases/:id` (`cases.update`) now answers `{ok: true, version}`: the case version after the change. The case screen runs its saves one at a time, each on the version the previous save returned. Before, leaving one narrative box and then switching tabs sent two saves on the same version; the server refused the second (409) and what was typed in it was lost.
+- Letter fields `{{sent_on}}`, `{{response_due}}`, `{{effective_date}}` and `{{appeal_deadline}}` are written out in the letter's language ("November 17, 2026"; "17 de noviembre de 2026"). `{{sample_month}}` uses the letter's language too. Before, the dates read 2026-11-17.
+- A letter with no approved template names the language and says where to write and approve it. The Templates tab's empty message fits who reads it.
+- The screen label "State figure" is now "Agency figure" (`portal/lib/terms.ts`, `docs/COPY_STANDARD.md`), and the case checklist says "the allotment the agency authorized".
+- The income chart on the Computation tab uses round axis steps, and says in a sentence that there is no income when gross income is $0 on both sides.
+- `npm run e2e:roles` (`scripts/role_sweep.py`) registers each role's passkey on Chromium's virtual authenticator, since every role needs one by default (`auth.mfa.appCodeRoles` is empty).
+
 ## 2026-11-07 Negative QC cases store their disposition from Form FNS-245
 
 - `settings/data/fns-245-codes.json` holds the FNS-245 item N disposition codes, read from `settings/sources/fns-245-with-instructions.txt` (Handbook 310 Appendix D, OMB 0584-0034): 1 Review completed, 2 Not subject to Review/Listed in Error, 3 Incomplete/Review Not Processed, 4 Case deselected/correction for oversampling (7 CFR 275.13(e)). `test/findings.test.ts` reads the codes from the source text and checks the code file against them.
