@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions and checked against the code file and the database CHECK list.
+ * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions, and the FNS-245 item N codes from the stored Handbook 310 Appendix D, and both are checked against the code files and the database CHECK list.
  * @module findings.test
- * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt)
+ * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt); FNS-245 item N (settings/sources/fns-245-with-instructions.txt); 7 CFR 275.13(e)
  * @remarks
  * Data handled: synthetic test data only (invented findings).
  * Access: none - pure computation.
@@ -33,6 +33,9 @@ import {
   DISP_COMPLETE,
   DISP_INCOMPLETE,
   DISP_WORDS,
+  NEGATIVE_DISP,
+  NEGATIVE_DISP_WORDS,
+  dispositionCodes,
 } from '../server/domain/codes.js';
 import type {Variance} from '../server/domain/calc.js';
 import {ANY_NAT} from './support.js';
@@ -340,8 +343,50 @@ describe('code tables', () => {
       DISP_CODES,
     );
   });
+  // FNS-245 item N, read from the stored Handbook 310 Appendix D instructions, not from the code file.
+  const itemN = () => {
+    const text = readFileSync(
+      new URL(
+        '../settings/sources/fns-245-with-instructions.txt',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const at = text.indexOf('ITEM N. Disposition of Review');
+    assert.ok(at >= 0, 'item N is in the stored instructions');
+    const block = text.slice(at, text.indexOf('ITEM O.', at));
+    return Object.fromEntries(
+      [...block.matchAll(/^\s+(\d) [-\u2013] (.+?)\s*$/gm)].map(m => [
+        m[1],
+        m[2].split('. ')[0].replace(/\.$/, ''),
+      ]),
+    );
+  };
+  test('the item N disposition codes for negative cases are the codes in the stored FNS-245 instructions', () => {
+    assert.deepEqual(NEGATIVE_DISP, itemN());
+    assert.equal(NEGATIVE_DISP[DISP_COMPLETE], 'Review completed');
+    assert.equal(
+      NEGATIVE_DISP[DISP_INCOMPLETE],
+      'Incomplete/Review Not Processed',
+    );
+    const sql = readFileSync(
+      new URL('../server/db/schema.sql', import.meta.url),
+      'utf8',
+    );
+    const m = /^\s*disposition TEXT CHECK \(disposition IN \(([^)]*)\)\)/m.exec(
+      sql,
+    );
+    assert.ok(m, 'cases.disposition has a CHECK list');
+    assert.deepEqual(
+      Object.keys(NEGATIVE_DISP),
+      m[1].split(',').map(x => x.trim().replace(/'/g, '')),
+      'the database CHECK list holds the item N codes too',
+    );
+    assert.equal(dispositionCodes('Negative').words, NEGATIVE_DISP_WORDS);
+    assert.equal(dispositionCodes('Active').words, DISP_WORDS);
+  });
   test('every label is non-empty in every table', () => {
-    for (const t of [NAT, CAUSE, DISC, OCC, FIND, DISP])
+    for (const t of [NAT, CAUSE, DISC, OCC, FIND, DISP, NEGATIVE_DISP])
       for (const [k, v] of Object.entries(t)) assert.ok(v.trim().length > 0, k);
   });
 

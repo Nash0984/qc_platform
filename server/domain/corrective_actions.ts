@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates and the negative sample counts from a person, counts the active "not complete" share from the disposition stored on each active case, and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates from a person, counts the active and negative "not complete" shares from the disposition stored on each case (FNS-380-1 item 7 and FNS-245 item N), and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
  * @module domain/corrective_actions
- * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g)
+ * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N
  * @remarks
- * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates and sample counts, and counts the active cases of the year by their disposition code without reading any case record.
+ * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates, and counts the active and negative cases of the year by their disposition code without reading any case record.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
@@ -94,7 +94,7 @@ export interface TriggerInput {
   paymentErrorRatePct?: number | null;
   negativeErrorRatePct?: number | null;
   active?: SampleCount | ShareUnavailable | null;
-  negative?: SampleCount | null;
+  negative?: SampleCount | ShareUnavailable | null;
 }
 /**
  * Which fact of the qc.cap.state_level_action_required record each input feeds. These are the record's input names, not rule values.
@@ -283,11 +283,12 @@ const TriggerCheck = z
           'Leave out the active sample counts. The check counts them from the disposition recorded on each case.',
       })
       .optional(),
-    // Typed in: negative cases code their disposition on Form FNS-245 (7 CFR 275.13(e)), and those codes are not stored in the platform yet.
+    // The negative sample is counted from the FNS-245 item N dispositions stored on the cases (7 CFR 275.13(e)), so it is never typed in.
     negative: z
-      .object({sampled: z.number(), notComplete: z.number()})
-      .strict()
-      .nullable()
+      .undefined({
+        error:
+          'Leave out the negative sample counts. The check counts them from the disposition recorded on each case.',
+      })
       .optional(),
   })
   .strict();
@@ -359,7 +360,7 @@ export class CorrectiveActionService {
   }
 
   /**
-   * 7 CFR 275.16(b): a person enters the fiscal year's FNA-published rates and the negative sample counts; the active "not complete" share is counted from the disposition stored on each active case. The check tests them on the rule engine and Z3.
+   * 7 CFR 275.16(b): a person enters the fiscal year's FNA-published rates; the active and negative "not complete" shares are counted from the disposition stored on each case. The check tests them on the rule engine and Z3.
    * When an item is met and the year has no open plan, a draft plan is made for a person to complete and approve. Adapted from JAWN
    * jawn-iee/source/quality-control/cap/correctiveActionPlan.service.ts checkThresholdAndAutoFlag (b75fbe6cf); its rolling 6-month count, fixed 6% and
    * automatic fiscal year from the clock are not carried over.
@@ -376,8 +377,14 @@ export class CorrectiveActionService {
       throw new Error('The trigger check needs the QC rule records');
     const b = TriggerCheck.parse(input);
     const {fiscalYear, fnaNoticeDate, ...typed} = b;
-    const activeSample = await this.activeSample(fiscalYear);
-    const figures: TriggerInput = {...typed, active: activeSample.share};
+    const activeSample = await this.sampleShare(fiscalYear, 'Active');
+    const negativeSample = await this.sampleShare(fiscalYear, 'Negative');
+    const figures: TriggerInput = {
+      ...typed,
+      active: activeSample.share,
+      negative: negativeSample.share,
+    };
+    const counted: string[] = [TRIGGER_FACTS.active, TRIGGER_FACTS.negative];
     const {results, proofs} = await provedOrDomainError(
       this.qc,
       lastMonthOf(fiscalYear),
@@ -386,7 +393,7 @@ export class CorrectiveActionService {
     const met = results.flatMap(r =>
       r.status === 'met'
         ? [
-            `${r.label}: the limit is ${r.threshold}%, the figure ${r.item === TRIGGER_FACTS.active ? 'counted from the cases' : 'entered'} is ${r.value}%`,
+            `${r.label}: the limit is ${r.threshold}%, the figure ${counted.includes(r.item) ? 'counted from the cases' : 'entered'} is ${r.value}%`,
           ]
         : [],
     );
@@ -429,6 +436,7 @@ export class CorrectiveActionService {
       fnaNoticeDate,
       figures,
       activeSample: activeSample.counts,
+      negativeSample: negativeSample.counts,
       results: results.map(r => ({item: r.item, status: r.status})),
       proofs,
       planCreated: plan?.created ?? false,
@@ -436,6 +444,7 @@ export class CorrectiveActionService {
     return {
       fiscalYear,
       activeSample: activeSample.counts,
+      negativeSample: negativeSample.counts,
       results,
       proofs,
       plan,
@@ -443,11 +452,11 @@ export class CorrectiveActionService {
   }
 
   /**
-   * 7 CFR 275.16(b)(4) for the active sample: the share of the fiscal year's active QC cases coded not complete (FNS-380-1 item 7 code 3, 7 CFR 275.12(g)(1)).
-   * The share is out of the cases coded complete or not complete. Cases coded not subject to review (7 CFR 275.12(g)(2)) or deselected are eliminated from the sample, so they are not counted.
+   * 7 CFR 275.16(b)(4) for one sample: the share of the fiscal year's QC cases of that type coded not complete (code 3 on FNS-380-1 item 7 for active cases, 7 CFR 275.12(g)(1); on FNS-245 item N for negative cases, 7 CFR 275.13(e)(1)).
+   * The share is out of the cases coded complete or not complete. Cases coded not subject to review or deselected are eliminated from the sample (7 CFR 275.12(g)(2), 275.13(e)(2)), so they are not counted.
    * The share is unavailable while any case has no disposition, so a partial count is never reported as "not met".
    */
-  private async activeSample(fy: number) {
+  private async sampleShare(fy: number, caseType: 'Active' | 'Negative') {
     const c = (await one<{
       cases: number;
       complete: number;
@@ -457,21 +466,23 @@ export class CorrectiveActionService {
       this.db,
       `SELECT count(*)::int AS cases, count(*) FILTER (WHERE disposition = $3)::int AS complete,
          count(*) FILTER (WHERE disposition = $4)::int AS "notComplete", count(*) FILTER (WHERE disposition IS NULL)::int AS "notYetCoded"
-       FROM cases WHERE agency_id = $1 AND kind = 'qc' AND case_type = 'Active' AND sample_month = ANY($2::text[])`,
+       FROM cases WHERE agency_id = $1 AND kind = 'qc' AND case_type = $5 AND sample_month = ANY($2::text[])`,
       [
         this.cfg.agencyId,
         monthsOfFiscalYear(fy),
         DISP_COMPLETE,
         DISP_INCOMPLETE,
+        caseType,
       ],
     ))!;
     const sampled = c.complete + c.notComplete;
     const counts = {...c, sampled};
+    const type = caseType.toLowerCase();
     const plural = (n: number, one: string, many: string) =>
-      `${n} active ${n === 1 ? one : many}`;
+      `${n} ${type} ${n === 1 ? one : many}`;
     const share: SampleCount | ShareUnavailable = !c.cases
       ? {
-          unavailable: `No active cases from fiscal year ${fy} are in the platform, so the "not complete" share cannot be counted. Load the year's active sample first.`,
+          unavailable: `No ${type} cases from fiscal year ${fy} are in the platform, so the "not complete" share cannot be counted. Load the year's ${type} sample first.`,
         }
       : c.notYetCoded
         ? {
@@ -479,7 +490,7 @@ export class CorrectiveActionService {
           }
         : !sampled
           ? {
-              unavailable: `No active case from fiscal year ${fy} is coded complete or incomplete, so the "not complete" share cannot be counted.`,
+              unavailable: `No ${type} case from fiscal year ${fy} is coded complete or incomplete, so the "not complete" share cannot be counted.`,
             }
           : {sampled, notComplete: c.notComplete};
     return {counts, share};
