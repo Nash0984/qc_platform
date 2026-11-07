@@ -23,8 +23,11 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- A pull request merges only when `.github/workflows/verify.yml` passes on its head commit.
-- `verify.yml` runs the checks, the tests in 3 parts on Postgres 18.6, and changed-line coverage.
+- A pull request merges only when `npm run verify` passes on its head commit, with the tests on Postgres 18.6.
+- Two outside services run it on each push, with the same jobs: GitHub Actions (`.github/workflows/verify.yml`) and CircleCI (`.circleci/config.yml`). Each runs the checks, the tests in 3 parts on Postgres 18.6, and changed-line coverage, and posts its own check on the PR.
+- A green run from either service on the head commit passes the gate. A red run from either one blocks the merge until it is fixed. A service that could not start (billing, credits) counts as no result.
+- Only when neither service can run does the Claude Code session run the same gate on the head commit (`docs/CONVENTIONS.md`, "Running the tests") and post the counts as one PR comment.
+- Codacy reviews every pull request on either path.
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
 ## Skills for development tasks
