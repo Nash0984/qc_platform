@@ -68,6 +68,8 @@ export interface Reference {
   FIND: Record<string, string>;
   /** FNS-380-1 item 7 disposition codes. */
   DISP: Record<string, string>;
+  /** FNS-245 item N disposition codes, for a negative case. */
+  NEGATIVE_DISP: Record<string, string>;
   stages: string[];
   dispositionDays: number;
   dueSoonDays: number;

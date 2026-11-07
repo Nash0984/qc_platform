@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; fixed review tasks; and the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
  * @module workflow.test
- * @see HG-2; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7
+ * @see HG-2; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
@@ -657,6 +657,34 @@ test('FNS-245 item N: a negative case records its disposition from the Form FNS-
       e.message ===
         `Choose a disposition from Form FNS-245 item N: ${NEGATIVE_DISP_WORDS}.`,
   );
+});
+
+test('FNS-245 item N: a negative case at Determination is asked for its disposition and shows the recorded code', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [c.id]);
+  await workCaseToDetermination(svc, rev1, c.id, null);
+  let g = await svc.get(rev1, c.id);
+  const ask = `Record the disposition of the review (Form FNS-245 item N): ${NEGATIVE_DISP_WORDS}`;
+  assert.ok(g.gate.items.some(i => !i.ok && i.text === ask));
+  await assert.rejects(
+    () => svc.advance(rev1, c.id, g.summary.version),
+    (e: {code?: string; extra?: {text: string}[]}) =>
+      e.code === 'gate_open' && (e.extra ?? []).some(i => i.text === ask),
+  );
+  await svc.update(rev1, c.id, {disposition: DISP_COMPLETE}, g.summary.version);
+  g = await svc.get(rev1, c.id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        i.ok &&
+        i.text ===
+          `Disposition recorded (Form FNS-245 item N): ${DISP_COMPLETE} ${NEGATIVE_DISP[DISP_COMPLETE]}`,
+    ),
+  );
+  assert.ok(!g.gate.items.some(i => i.text === ask));
 });
 
 test('FNS-380-1 item 7: an active case cannot leave Determination without a disposition, and a cleared one cannot change it', async () => {

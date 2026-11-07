@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case routes: load cases (one or a batch), read, assign, edit (including the FNS-380-1 item 7 disposition), move through stages, clear, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
+ * @file Case routes: load cases (one or a batch), read, assign, edit (including the disposition: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), move through stages, clear, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
  * @module routes/cases
  * @remarks
  * Data handled: Case data including household income amounts, client contact details including the mailing address, and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.

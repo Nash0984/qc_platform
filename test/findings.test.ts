@@ -4,7 +4,7 @@
 /**
  * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions, and the FNS-245 item N codes from the stored Handbook 310 Appendix D, and both are checked against the code files and the database CHECK list.
  * @module findings.test
- * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt)
+ * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt); FNS-245 item N (settings/sources/fns-245-with-instructions.txt); 7 CFR 275.13(e)
  * @remarks
  * Data handled: synthetic test data only (invented findings).
  * Access: none - pure computation.
@@ -369,9 +369,17 @@ describe('code tables', () => {
       NEGATIVE_DISP[DISP_INCOMPLETE],
       'Incomplete/Review Not Processed',
     );
+    const sql = readFileSync(
+      new URL('../server/db/schema.sql', import.meta.url),
+      'utf8',
+    );
+    const m = /^\s*disposition TEXT CHECK \(disposition IN \(([^)]*)\)\)/m.exec(
+      sql,
+    );
+    assert.ok(m, 'cases.disposition has a CHECK list');
     assert.deepEqual(
       Object.keys(NEGATIVE_DISP),
-      DISP_CODES,
+      m[1].split(',').map(x => x.trim().replace(/'/g, '')),
       'the database CHECK list holds the item N codes too',
     );
     assert.equal(dispositionCodes('Negative').words, NEGATIVE_DISP_WORDS);

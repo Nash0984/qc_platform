@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7), error findings, narratives, supervisory review (clear or return), and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), error findings, narratives, supervisory review (clear or return), and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
  * @see FNS-380-1 items 12-19
+ * @see FNS-245 item N; 7 CFR 275.13(e)
  * @see Handbook steps 211-214
  * @see QC PM 09-02
  * @remarks
@@ -35,6 +36,7 @@ import {
   cite,
   type ApiError,
   type Case,
+  type Reference,
 } from '@/lib/api';
 import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
 import {
@@ -1332,6 +1334,13 @@ export default function CasePage({
           {!V ? (
             <Panel>
               This page cannot yet show negative-case determinations (FNS-245).
+              <DispositionPicker
+                type={s.type}
+                value={s.disposition}
+                editable={editable}
+                R={R}
+                onPick={x => void patch({disposition: x})}
+              />
             </Panel>
           ) : (
             <>
@@ -1438,39 +1447,13 @@ export default function CasePage({
                     the reviewer.
                   </p>
                 )}
-                {s.type === 'Active' ? (
-                  <div className="mt-3 max-w-sm space-y-2">
-                    <Label htmlFor="disposition">
-                      Disposition (Form FNS-380-1 item 7)
-                    </Label>
-                    {editable ? (
-                      <Select
-                        value={s.disposition ?? ''}
-                        onValueChange={x => void patch({disposition: x})}
-                      >
-                        <SelectTrigger
-                          id="disposition"
-                          aria-label="Disposition (Form FNS-380-1 item 7)"
-                        >
-                          <SelectValue placeholder="Choose one" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(R.DISP).map(([k, t]) => (
-                            <SelectItem key={k} value={k}>
-                              {k} {t}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <p id="disposition" className="text-sm">
-                        {s.disposition
-                          ? `${s.disposition} ${R.DISP[s.disposition]}`
-                          : 'Not recorded yet'}
-                      </p>
-                    )}
-                  </div>
-                ) : null}
+                <DispositionPicker
+                  type={s.type}
+                  value={s.disposition}
+                  editable={editable}
+                  R={R}
+                  onPick={x => void patch({disposition: x})}
+                />
               </Panel>
               <ComparisonTwoPanel
                 data={C.data}
@@ -1738,6 +1721,49 @@ export default function CasePage({
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** The disposition of the review: Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case (7 CFR 275.12(g), 275.13(e)). */
+function DispositionPicker({
+  type,
+  value,
+  editable,
+  R,
+  onPick,
+}: {
+  type: string;
+  value: string | null;
+  editable: boolean;
+  R: Reference;
+  onPick: (code: string) => void;
+}) {
+  const [codes, label] =
+    type === 'Negative'
+      ? [R.NEGATIVE_DISP, 'Disposition (Form FNS-245 item N)']
+      : [R.DISP, 'Disposition (Form FNS-380-1 item 7)'];
+  return (
+    <div className="mt-3 max-w-sm space-y-2">
+      <Label htmlFor="disposition">{label}</Label>
+      {editable ? (
+        <Select value={value ?? ''} onValueChange={onPick}>
+          <SelectTrigger id="disposition" aria-label={label}>
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(codes).map(([k, t]) => (
+              <SelectItem key={k} value={k}>
+                {k} {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p id="disposition" className="text-sm">
+          {value ? `${value} ${codes[value]}` : 'Not recorded yet'}
+        </p>
+      )}
+    </div>
   );
 }
 
