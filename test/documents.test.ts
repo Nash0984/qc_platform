@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 import {apiEnv, bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {DocumentService} from '../server/domain/documents/service.js';
+import {DocumentRequirementService} from '../server/domain/documents/requirements.js';
+import {DocumentRetentionService} from '../server/domain/documents/retention.js';
 import {
   CATEGORY,
   DOC_TYPES,
@@ -41,6 +43,8 @@ async function world(today = '2026-10-14') {
   const docs = new DocumentService(db, cfg, audit, () => now);
   return {
     docs,
+    requirements: new DocumentRequirementService(db, cfg, docs),
+    retention: new DocumentRetentionService(db, cfg, docs, () => now),
     svc,
     db,
     audit,
@@ -68,10 +72,10 @@ const upload = (
 async function approveWork(w: Awaited<ReturnType<typeof world>>) {
   const policy = await w.P('policy@demo.example'),
     dir = await w.P('director@demo.example');
-  const id = (await w.docs.listRequirements(policy)).find(
+  const id = (await w.requirements.listRequirements(policy)).find(
     r => r.code === 'EXEMPT.WRK',
   )!.id;
-  await w.docs.approveRequirement(dir, id, {
+  await w.requirements.approveRequirement(dir, id, {
     basis: '7 CFR 273.24',
     sourceId: 'ecfr-7cfr-273',
     quote: QUOTE,
@@ -177,7 +181,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     dir = await w.P('director@demo.example'),
     r1 = await w.P('reviewer1@demo.example');
   const mine = (await w.svc.list(r1)).map(c => c.id);
-  const reqs = await w.docs.listRequirements(policy);
+  const reqs = await w.requirements.listRequirements(policy);
   assert.ok(
     reqs.length >= 8 &&
       reqs.every(r => r.status === 'candidate' && r.origin === 'recovered'),
@@ -191,7 +195,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
 
   const wrk = reqs.find(r => r.code === 'EXEMPT.WRK')!;
   await assert.rejects(
-    w.docs.approveRequirement(r1, wrk.id, {
+    w.requirements.approveRequirement(r1, wrk.id, {
       basis: 'x',
       sourceId: 'ecfr-7cfr-273',
       quote: QUOTE,
@@ -199,7 +203,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     /requires doc:requirements:approve/,
   );
   await assert.rejects(
-    w.docs.approveRequirement(dir, wrk.id, {
+    w.requirements.approveRequirement(dir, wrk.id, {
       basis: '7 CFR 273.24',
       sourceId: 'ecfr-7cfr-273',
       quote: 'text that is not in the regulation at all, honestly',
@@ -207,7 +211,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     /does not appear in the stored source/,
   );
   await assert.rejects(
-    w.docs.approveRequirement(dir, wrk.id, {
+    w.requirements.approveRequirement(dir, wrk.id, {
       basis: '7 CFR 273.24',
       sourceId: 'no-such-source',
       quote: QUOTE,
@@ -215,7 +219,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     /No stored source/,
   );
   await assert.rejects(
-    w.docs.approveRequirement(dir, wrk.id, {
+    w.requirements.approveRequirement(dir, wrk.id, {
       basis: '7 CFR 273.24',
       sourceId: 'ecfr-7cfr-273',
       quote: 'short',
@@ -224,7 +228,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
   );
 
   // An author cannot approve their own: policy staff create one, then the same person is refused as approver by role; the director's own is refused by authorship.
-  const mineReq = await w.docs.createRequirement(policy, {
+  const mineReq = await w.requirements.createRequirement(policy, {
     code: 'INC.TEST',
     kind: 'income',
     title: 'Test requirement',
@@ -233,7 +237,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     maxAgeDays: 45,
   });
   await assert.rejects(
-    w.docs.createRequirement(r1, {
+    w.requirements.createRequirement(r1, {
       code: 'INC.BAD',
       kind: 'income',
       title: 'Nope nope',
@@ -242,13 +246,13 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     }),
     /requires doc:requirements:edit/,
   );
-  await w.docs.approveRequirement(dir, mineReq.id, {
+  await w.requirements.approveRequirement(dir, mineReq.id, {
     basis: '7 CFR 273.24',
     sourceId: 'ecfr-7cfr-273',
     quote: QUOTE,
   });
   await assert.rejects(
-    w.docs.approveRequirement(dir, mineReq.id, {
+    w.requirements.approveRequirement(dir, mineReq.id, {
       basis: '7 CFR 273.24',
       sourceId: 'ecfr-7cfr-273',
       quote: QUOTE,
@@ -373,36 +377,48 @@ test('lifecycle: retention marks only what is due, a hold stops disposal, a seco
     "the state's configured period sets the date",
   );
 
-  assert.deepEqual((await w.docs.sweep(sup)).marked, [], 'nothing is due yet');
-  await assert.rejects(w.docs.sweep(r1), /requires doc:retention:manage/);
+  assert.deepEqual(
+    (await w.retention.sweep(sup)).marked,
+    [],
+    'nothing is due yet',
+  );
+  await assert.rejects(w.retention.sweep(r1), /requires doc:retention:manage/);
   await assert.rejects(
-    w.docs.proposeDisposal(sup, a.documentId, 'clean-up of old files'),
+    w.retention.proposeDisposal(sup, a.documentId, 'clean-up of old files'),
     /past its retention date/,
   );
 
   w.setToday(plusDays(KEEP_ENDS, 18));
-  await w.docs.placeHold(dir, b.documentId, 'Open fiscal review of this case');
+  await w.retention.placeHold(
+    dir,
+    b.documentId,
+    'Open fiscal review of this case',
+  );
   await assert.rejects(
-    w.docs.placeHold(sup, a.documentId, 'not my call here'),
+    w.retention.placeHold(sup, a.documentId, 'not my call here'),
     /requires doc:hold/,
   );
   assert.deepEqual(
-    (await w.docs.sweep(sup)).marked,
+    (await w.retention.sweep(sup)).marked,
     [a.documentId],
     'the held document is skipped',
   );
   await assert.rejects(
-    w.docs.proposeDisposal(sup, b.documentId, 'trying to dispose a held file'),
+    w.retention.proposeDisposal(
+      sup,
+      b.documentId,
+      'trying to dispose a held file',
+    ),
     /A document on hold cannot be disposed of/,
   );
 
-  const prop = await w.docs.proposeDisposal(
+  const prop = await w.retention.proposeDisposal(
     sup,
     a.documentId,
     'Retention period ended',
   );
   await assert.rejects(
-    w.docs.decideDisposal(sup, prop.id, true),
+    w.retention.decideDisposal(sup, prop.id, true),
     /requires doc:dispose:approve/,
   );
   await assert.rejects(
@@ -415,7 +431,7 @@ test('lifecycle: retention marks only what is due, a hold stops disposal, a seco
     /scheduled for disposal/,
   );
 
-  const res = await w.docs.decideDisposal(dir, prop.id, true);
+  const res = await w.retention.decideDisposal(dir, prop.id, true);
   assert.equal(res.status, 'executed');
   assert.deepEqual(res.hashes, [a.contentHash]);
   await assert.rejects(w.docs.download(r1, a.documentId), /disposed of/);
@@ -442,14 +458,14 @@ test('lifecycle: retention marks only what is due, a hold stops disposal, a seco
     w.db.query('DELETE FROM document_disposals'),
     /cannot be deleted/,
   );
-  const log = await w.docs.disposalLog(sup);
+  const log = await w.retention.disposalLog(sup);
   assert.equal(log.length, 1);
   assert.equal(log[0].status, 'executed');
   assert.ok(!JSON.stringify(log).includes('%PDF'));
 
   // Releasing the hold on the other document makes it eligible again.
-  await w.docs.releaseHold(dir, b.documentId, 'Fiscal review closed');
-  assert.ok((await w.docs.sweep(sup)).marked.includes(b.documentId));
+  await w.retention.releaseHold(dir, b.documentId, 'Fiscal review closed');
+  assert.ok((await w.retention.sweep(sup)).marked.includes(b.documentId));
   assert.equal((await w.audit.verify()).ok, true);
 });
 
@@ -460,26 +476,29 @@ test('lifecycle: the proposer cannot approve their own disposal', async () => {
   const mine = (await w.svc.list(r1)).map(c => c.id);
   const a = await upload(w, r1, mine[0]);
   w.setToday(plusDays(KEEP_ENDS, 79));
-  await w.docs.sweep(sup);
-  const prop = await w.docs.proposeDisposal(
+  await w.retention.sweep(sup);
+  const prop = await w.retention.proposeDisposal(
     sup,
     a.documentId,
     'Retention period ended',
   );
   // The supervisor holds only the propose duty, so approval is refused by role; an approver who proposed is refused by identity (checked in the service).
   await assert.rejects(
-    w.docs.decideDisposal(sup, prop.id, true),
+    w.retention.decideDisposal(sup, prop.id, true),
     /requires doc:dispose:approve/,
   );
   const dir = await w.P('director@demo.example');
-  const rej = await w.docs.decideDisposal(
+  const rej = await w.retention.decideDisposal(
     dir,
     prop.id,
     false,
     'Keep for the audit',
   );
   assert.equal(rej.status, 'rejected');
-  await assert.rejects(w.docs.decideDisposal(dir, prop.id, true), /Not open/);
+  await assert.rejects(
+    w.retention.decideDisposal(dir, prop.id, true),
+    /Not open/,
+  );
   assert.equal(
     (await w.docs.download(r1, a.documentId)).contentHash,
     a.contentHash,
@@ -492,50 +511,50 @@ test('sources: nothing goes live without a checked legal basis, and readiness is
   const admin = await w.P('admin@demo.example'),
     dir = await w.P('director@demo.example'),
     r1 = await w.P('reviewer1@demo.example');
-  const list = await w.docs.listSources(dir);
+  const list = await w.requirements.listSources(dir);
   assert.equal(list.length, 6);
   assert.ok(list.every(s => s.readiness === 'unconfigured' && !s.basisChecked));
   await assert.rejects(
-    w.docs.setReadiness(admin, 'state_wage_database', {
+    w.requirements.setReadiness(admin, 'state_wage_database', {
       readiness: 'live',
       reason: 'Credentials received',
     }),
     /legal basis is checked/,
   );
-  await w.docs.setReadiness(admin, 'state_wage_database', {
+  await w.requirements.setReadiness(admin, 'state_wage_database', {
     readiness: 'sandbox',
     reason: 'Testing with synthetic data',
   });
   await assert.rejects(
-    w.docs.setReadiness(r1, 'state_wage_database', {
+    w.requirements.setReadiness(r1, 'state_wage_database', {
       readiness: 'sandbox',
       reason: 'reviewer trying',
     }),
     /requires config:admin/,
   );
   await assert.rejects(
-    w.docs.checkSourceBasis(dir, 'state_wage_database', {
+    w.requirements.checkSourceBasis(dir, 'state_wage_database', {
       storedSourceId: 'ecfr-7cfr-273',
       quote: 'wage database is a source of truth for everything',
     }),
     /does not appear/,
   );
   await assert.rejects(
-    w.docs.checkSourceBasis(dir, 'nope', {
+    w.requirements.checkSourceBasis(dir, 'nope', {
       storedSourceId: 'ecfr-7cfr-273',
       quote: QUOTE,
     }),
     /Unknown verification source/,
   );
-  await w.docs.checkSourceBasis(dir, 'state_wage_database', {
+  await w.requirements.checkSourceBasis(dir, 'state_wage_database', {
     storedSourceId: 'ecfr-7cfr-273',
     quote: QUOTE,
   });
-  await w.docs.setReadiness(admin, 'state_wage_database', {
+  await w.requirements.setReadiness(admin, 'state_wage_database', {
     readiness: 'live',
     reason: 'Agreement signed and tested',
   });
-  const after = await w.docs.listSources(dir);
+  const after = await w.requirements.listSources(dir);
   assert.equal(
     after.find(s => s.sourceId === 'state_wage_database')!.readiness,
     'live',

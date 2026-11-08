@@ -578,6 +578,11 @@
       "count": 3
     }
   },
+  "server/domain/documents/requirements.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
   "server/domain/documents/screening.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -591,9 +596,6 @@
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
       "count": 1
     }
   },
@@ -1581,6 +1583,11 @@
       "count": 1
     }
   },
+  "test/second_look_independent.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
   "test/second_look_learned_end_to_end.test.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -1595,11 +1602,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 15
-    }
-  },
-  "test/second_look_rules.independent.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
     }
   },
   "test/second_look_service.test.ts": {
