@@ -19,15 +19,6 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Codacy coverage reporter release and the SHA-512 Codacy publishes for its x64 Linux build
-  # (codacy-coverage-reporter-linux.SHA512SUM, release 14.1.3, read 2026-11-06) and for its Java
-  # build, which ARM64 runners use: the release has no checksum for its ARM build
-  # (codacy-coverage-reporter-assembly.jar.SHA512SUM, read 2026-11-08).
-  CODACY_REPORTER_VERSION: 14.1.3
-  CODACY_REPORTER_SHA512: 73a6c93fc5db509fd0423d6e545759c3f61d8360ee12054e32a9277daab6add0da6c6639248f6ed6c0042366440293ebc0b6144325aef52c5d3d4b230d65eb17
-  CODACY_REPORTER_JAR_SHA512: 551d495c3eb306c6948511e074d6fa60f35191beb33296b016214ae3803450a5f49149ac305a6c88a89f4db89ed97938566db156b940a900774b7a1e191c2d5d
-
 jobs:
   checks:
     # Repository variable QCP_RUNNER empty or unset: GitHub's hosted ubuntu-24.04 runner. Set to a
@@ -144,35 +135,14 @@ jobs:
           pattern: coverage-part-*
           path: coverage
           merge-multiple: true
+      # Codacy gets the coverage before the changed-line check runs, so its pull request gate has the
+      # numbers even when that check fails. The secret is set only on this step: a job-level secret
+      # would reach the package install scripts. The script exits 0 when the secret is not set.
+      - name: Send coverage to Codacy
+        env:
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        run: npm run --silent ci:codacy-coverage -- coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov
       # A line counts as covered when any part covers it. 90 percent of the lines this branch adds or
       # changes, compared with origin/main, must be covered (scripts/verify.sh, coverage-check).
       - name: Changed-line coverage
         run: .venv/bin/diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov --compare-branch=origin/main --fail-under=90
-      # A step's own env cannot gate its if, and a job-level secret would reach the
-      # package install scripts, so one step reports whether the secret is set.
-      - name: Codacy token present
-        id: codacy
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-        run: echo "set=$([ -n "$CODACY_PROJECT_TOKEN" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - name: Send coverage to Codacy
-        # Skipped when the repository has no CODACY_PROJECT_TOKEN secret.
-        if: ${{ steps.codacy.outputs.set == 'yes' }}
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-        # RUNNER_ARCH is X64 or ARM64 (docs.github.com, "Variables reference", read 2026-11-08).
-        run: |
-          base="https://github.com/codacy/codacy-coverage-reporter/releases/download/${CODACY_REPORTER_VERSION}"
-          if [ "$RUNNER_ARCH" = X64 ]; then
-            bin="$RUNNER_TEMP/codacy-coverage-reporter"
-            curl -fsSL -o "$bin" "$base/codacy-coverage-reporter-linux"
-            echo "${CODACY_REPORTER_SHA512}  $bin" | sha512sum -c -
-            chmod +x "$bin"
-            reporter=("$bin")
-          else
-            jar="$RUNNER_TEMP/codacy-coverage-reporter.jar"
-            curl -fsSL -o "$jar" "$base/codacy-coverage-reporter-assembly.jar"
-            echo "${CODACY_REPORTER_JAR_SHA512}  $jar" | sha512sum -c -
-            reporter=(java -jar "$jar")
-          fi
-          "${reporter[@]}" report -r coverage/part-1.lcov -r coverage/part-2.lcov -r coverage/part-3.lcov
