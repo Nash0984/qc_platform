@@ -673,6 +673,89 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     );
   });
 
+  test('REV-12, 14 to 18, 20 and 21: every part of each test record is needed; making any one part fail leaves the variance in the error', () => {
+    // [record, facts that must be yes, facts that must be no] as the regulation states each test.
+    const parts: [string, string[], string[]][] = [
+      [
+        'qc.variance_excl.unverifiable_income',
+        [
+          'income_source_refused_verification',
+          'no_other_verification_source',
+          'conclusive_documentation_of_attempts',
+        ],
+        [],
+      ],
+      [
+        'qc.variance_excl.unreported_not_required',
+        ['change_after_certification'],
+        ['was_reported', 'required_to_be_reported_by_review_date'],
+      ],
+      [
+        'qc.variance_excl.questionable_expense_not_provided_for',
+        ['deduction_not_provided_for_questionable_expense'],
+        ['verification_later_provided_state_did_not_redetermine'],
+      ],
+      [
+        'qc.variance_excl.federal_source_info',
+        ['info_from_appropriate_federal_source', 'correctly_processed_timely'],
+        [],
+      ],
+      [
+        'qc.variance_excl.save_verification',
+        [
+          'based_on_save_verification',
+          'state_used_save_properly',
+          'state_gave_name_status_and_verification_number_or_g845',
+        ],
+        [],
+      ],
+      [
+        'qc.variance_excl.save_wait',
+        [
+          'waiting_for_ins_response',
+          'state_used_save_properly',
+          'state_gave_request_date_or_g845',
+        ],
+        [],
+      ],
+      [
+        'qc.variance_excl.incorrect_written_federal_policy',
+        ['from_incorrect_written_federal_policy', 'state_applied_it_correctly'],
+        [],
+      ],
+      [
+        'qc.variance_excl.child_support_unreported_change',
+        [
+          'element_is_child_support_deduction',
+          'from_unreported_change_after_certification',
+        ],
+        [],
+      ],
+    ];
+    for (const [R, must, mustNot] of parts) {
+      const all = yes(...must);
+      assert.equal(met(R, all), true, R);
+      for (const k of must)
+        assert.equal(
+          met(R, {...all, [`v.${k}`]: false}),
+          false,
+          `${R}: ${k} no`,
+        );
+      for (const k of mustNot)
+        assert.equal(
+          met(R, {...all, [`v.${k}`]: true}),
+          false,
+          `${R}: ${k} yes`,
+        );
+      // Every question the record asks is one of the parts above.
+      assert.deepEqual(
+        EXCLUSIONS[R].map(q => q.fact).sort(),
+        [...must, ...mustNot].map(k => `v.${k}`).sort(),
+        R,
+      );
+    }
+  });
+
   const R7 = 'qc.variance_excl.new_provision_120_days';
   const vii = (
     action: string,
