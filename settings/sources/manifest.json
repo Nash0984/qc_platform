@@ -777,6 +777,95 @@
       "note": "From the OMB information collection package for control number 0584-0034 (ICR 200607-0584-004, 2006). Supplies Item N disposition codes 1 to 4 and the other FNS-245 code lists. The 2026 Handbook 310 (fna-handbook-310-2026.txt, s.1330) points to Appendix D as a placeholder and gives no codes. The current form is revision 01/12; replace this copy when the current Appendix A of the 2021 package (ICR 202104-0584-003) is found.",
       "raw": "raw/fns-245-with-instructions.pdf",
       "rawSha256": "sha256:0dcff1c9bc56064b8db324f24b7c359eb07c6da62af1654b19c62f6a18d8693f"
+    },
+    {
+      "id": "nist-ai-100-1",
+      "title": "NIST AI 100-1, Artificial Intelligence Risk Management Framework (AI RMF 1.0)",
+      "documentType": "notice",
+      "citation": "NIST AI 100-1",
+      "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf",
+      "retrievedAt": "2026-11-08",
+      "file": "nist-ai-100-1.txt",
+      "sha256": "sha256:b2eebd6b11d4beeb8ad4e4bf74789758439e5401930171d8f3c2182cab40ca2d",
+      "note": "National Institute of Standards and Technology, January 2023 (DOI 10.6028/NIST.AI.100-1). PDF of 48 pages downloaded with curl from nvlpubs.nist.gov; text made with pdftotext -layout (poppler 24.02.0).",
+      "raw": "raw/nist-ai-100-1.pdf",
+      "rawSha256": "sha256:7576edb531d9848825814ee88e28b1795d3a84b435b4b797d3670eafdc4a89f1"
+    },
+    {
+      "id": "fna-snap-advanced-automation-memo-2025-02-24",
+      "title": "Supplemental Nutrition Assistance Program: Use of Advanced Automation in SNAP (revised memo, February 24, 2025)",
+      "documentType": "notice",
+      "citation": "FNS memo, Use of Advanced Automation in SNAP, revised 2025-02-24",
+      "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-automation-revised-022425.pdf",
+      "retrievedAt": "2026-11-08",
+      "file": "fna-snap-advanced-automation-memo-2025-02-24.txt",
+      "sha256": "sha256:21bd1b84ee3742b7ac43693f4728cada0ce99e18bf48362e15976789cf60682f",
+      "note": "Signed by Sasha Gersten-Paal, Director, Program Development Division. The FNA page https://www.fna.usda.gov/snap/advanced-automation (fns.usda.gov redirects there; page updated February 20, 2026) holds only a link to the USDA guidance portal copy at this address. usda.gov refused curl (HTTP 403), so the PDF is not stored; the text was read with the Tavily extract connector (advanced depth) on 2026-11-08 and the digest is of this text. One line on page 2 is set in a font with no text mapping; the extractor returned control characters there, which this copy replaces with a bracketed marker. Page footers are interleaved as extracted."
+    },
+    {
+      "id": "omb-m-25-21",
+      "title": "OMB Memorandum M-25-21, Accelerating Federal Use of AI through Innovation, Governance, and Public Trust",
+      "documentType": "notice",
+      "citation": "OMB M-25-21",
+      "url": "https://www.whitehouse.gov/wp-content/uploads/2025/02/M-25-21-Accelerating-Federal-Use-of-AI-through-Innovation-Governance-and-Public-Trust.pdf",
+      "retrievedAt": "2026-11-08",
+      "file": "omb-m-25-21.txt",
+      "sha256": "sha256:74f5f625c1a11f71d6fd1d423ed0c402d43f27ed60e91da224194256593e350b",
+      "note": "Office of Management and Budget, dated April 3, 2025; rescinds M-24-10. PDF of 25 pages downloaded with curl from whitehouse.gov; text made with pdftotext -layout (poppler 24.02.0). The scanned signature block reads as garbled characters.",
+      "raw": "raw/omb-m-25-21.pdf",
+      "rawSha256": "sha256:0aab0aa4eaeac969ed93894d3940c5dc9d0b7377048171b164a439e8b9e49813"
+    },
+    {
+      "id": "snapqc-fy2022-technical-documentation",
+      "title": "Technical Documentation for the Fiscal Year 2022 Supplemental Nutrition Assistance Program Quality Control Database and the QC Minimodel",
+      "documentType": "manual",
+      "citation": "SNAP QC FY2022 technical documentation (Mathematica, March 2024)",
+      "url": "https://snapqcdata.net/sites/default/files/2024-07/FY%202022%20Tech%20Doc.pdf",
+      "retrievedAt": "2026-11-08",
+      "file": "snapqc-fy2022-technical-documentation.txt",
+      "sha256": "sha256:4c992e0dfbfbfd24399de3c3f1b88ca360d222da8b3b78efc3f831d2132bc07e",
+      "note": "Final report by Mathematica for USDA, March 2024, linked from the snapqcdata.net data access page. Full PDF of 190 pages downloaded with curl from snapqcdata.net; text made with pdftotext -layout (poppler 24.02.0) and holds all 190 pages. Replaces the copy in jawnarch research/snap-qc-probability-models/sources, which stopped at 250,000 characters.",
+      "raw": "raw/snapqc-fy2022-technical-documentation.pdf",
+      "rawSha256": "sha256:390093f7aca702cbb0d58edea2a827ca5ceb85baa53bea59d0caa6dd0e7870a3"
+    },
+    {
+      "id": "snapqcdata-data-access",
+      "title": "Quality Control Data Access, Supplemental Nutrition Assistance Program (SNAP) Quality Control Data",
+      "documentType": "notice",
+      "citation": "snapqcdata.net data access page",
+      "url": "https://snapqcdata.net/datafiles",
+      "retrievedAt": "2026-11-08",
+      "file": "snapqcdata-data-access.txt",
+      "sha256": "sha256:dd9a7fa0e6002e176f2fb69b325bd629dcf765ba6f76313de2e5092cbd24acb6",
+      "note": "Public use SNAP QC data files and technical documentation, fiscal years 1996 to 2024. The page names FY2024 files posted August 18, 2026 and an FAQ and sample code marked October 2026. https://www.snapqcdata.net/data-access returns 404; the data access page is /datafiles. HTML downloaded with curl; text is the page's main element with tags removed.",
+      "raw": "raw/snapqcdata-data-access.htm",
+      "rawSha256": "sha256:be27433fab4e6cc23b2df2f7acaf5ebf5da8d0cdb1fbea38fbc3faaa9668b798"
+    },
+    {
+      "id": "fna-snap-qc-process",
+      "title": "SNAP Quality Control",
+      "documentType": "notice",
+      "citation": "FNA SNAP quality control page",
+      "url": "https://www.fna.usda.gov/snap/qc",
+      "retrievedAt": "2026-11-08",
+      "file": "fna-snap-qc-process.txt",
+      "sha256": "sha256:511b2e97cce308e228b73c6d116f9af756e9922a85fcb4bae01c1f82b3c6d996",
+      "note": "Describes the QC process: State reviews of about 50,000 cases a year, the federal re-review of about half, payment error rates each June, and liabilities. https://www.fns.usda.gov/snap/qc redirects here. HTML downloaded with curl; text is the page's main element with tags removed.",
+      "raw": "raw/fna-snap-qc-process.htm",
+      "rawSha256": "sha256:8e2efe5ddaeb3d8989dc2aa6244eeec2fa2e605e929b52c23795f406c70064e0"
+    },
+    {
+      "id": "irs-rev-proc-2013-14",
+      "title": "Rev. Proc. 2013-14, consents to disclose and consents to use tax return information (26 CFR 301.7216-3)",
+      "documentType": "notice",
+      "citation": "Rev. Proc. 2013-14, 2013-3 I.R.B.",
+      "url": "https://www.irs.gov/irb/2013-03_IRB",
+      "retrievedAt": "2026-11-08",
+      "file": "irs-rev-proc-2013-14.txt",
+      "sha256": "sha256:feb1b263ea281f1c945aa0d20b0c55274abdf79366c4713c9c33279038269e07",
+      "note": "Internal Revenue Bulletin 2013-3 (January 14, 2013). Section 5.04(1) sets the mandatory statements for IRC 7216 consents to disclose (5.04(1)(a)) and consents to use (5.04(1)(c)); effective January 14, 2013; modifies and supersedes Rev. Proc. 2008-35. The raw file is the whole bulletin page downloaded with curl; the text is only the Rev. Proc. 2013-14 article with tags removed.",
+      "raw": "raw/irs-rev-proc-2013-14.htm",
+      "rawSha256": "sha256:ee2b30ee6b6d09ca78ac02ee0c8ce176c88af5174fcd601daa687fffd73bd016"
     }
   ]
 }
