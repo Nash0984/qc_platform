@@ -121,6 +121,8 @@ The person sees these notices at the next sign-in:
 
 For inactivity turn-off, notices to the security manager, access reviews and unusual-use alerts, read [Account management](ACCOUNT_MANAGEMENT.md). An account turned off for inactivity keeps its link, so it can be turned on again.
 
+An account from the provider gets a privileged role straight from its groups, with no role request at gate HG-14. The provider's group membership is the agency's own approval step, and the platform cannot edit those roles (`role_from_idp`). The last-decider rule also does not apply there: when the provider removes HG-14's role from its last active holder, or turns that account off, the change applies. The provider is the record of who works for the agency. A turn-off by the provider writes `lastDecider: true` on its audit row, and the security role's notice names the recovery step ([Authentication](AUTH_DESIGN.md#the-first-security-manager)).
+
 ## Not built
 
 - A check against a live Okta organization. It would show whether the SCIM `externalId` that Okta sends equals the `sub` claim in its ID token. If they differ, nobody signs in under `subject`.

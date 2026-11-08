@@ -26,14 +26,14 @@ The account watch runs every 5 minutes. It runs only on a server that starts wit
 
 ## What the platform does
 
-| Rule                     | Default                                                   | What the platform does                                                                                                                                  |
-| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Turn off unused accounts | 90 days (`inactivity.disableAfterDays`, at most 90)       | Turns the account off and ends every session. It excludes the break-glass account. Service keys that go unused for the same time are revoked.           |
-| Warn before turn-off     | 14 days and 3 days before (`inactivity.warnDaysBefore`)   | Warns the person in the app, and by email when the jurisdiction has set `messageProvider`.                                                              |
-| Report account changes   | Within 8 hours; the watch runs every 5 minutes            | Tells the security manager about every turn-off, removed role and change of office, manager, department or staff ID. The first scan looks back 8 hours. |
-| Review access            | Every 3 months for privileged accounts, 12 for all others | Opens a review for each account. Each review is due in 30 days (`reviews`). A late review is reported as `review_overdue`.                              |
-| Report unusual use       | Signals in the next section                               | Tells the security manager. If nobody can be told, it tells the security auditor.                                                                       |
-| Check with the provider  | 60 minutes at most (`auth.session.idpRecheckMinutes`)     | See [Authentication design](AUTH_DESIGN.md).                                                                                                            |
+| Rule                     | Default                                                   | What the platform does                                                                                                                                                                                                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn off unused accounts | 90 days (`inactivity.disableAfterDays`, at most 90)       | Turns the account off and ends every session. It excludes the break-glass account. When it turns off the last active holder of gate HG-14's role, the audit row says `lastDecider: true` and the notice names the recovery step, `npm run admin:create -- --security-manager`. Service keys that go unused for the same time are revoked. |
+| Warn before turn-off     | 14 days and 3 days before (`inactivity.warnDaysBefore`)   | Warns the person in the app, and by email when the jurisdiction has set `messageProvider`.                                                                                                                                                                                                                                                |
+| Report account changes   | Within 8 hours; the watch runs every 5 minutes            | Tells the security manager about every turn-off, removed role and change of office, manager, department or staff ID. The first scan looks back 8 hours.                                                                                                                                                                                   |
+| Review access            | Every 3 months for privileged accounts, 12 for all others | Opens a review for each account. Each review is due in 30 days (`reviews`). A late review is reported as `review_overdue`.                                                                                                                                                                                                                |
+| Report unusual use       | Signals in the next section                               | Tells the security manager. If nobody can be told, it tells the security auditor.                                                                                                                                                                                                                                                         |
+| Check with the provider  | 60 minutes at most (`auth.session.idpRecheckMinutes`)     | See [Authentication design](AUTH_DESIGN.md).                                                                                                                                                                                                                                                                                              |
 
 How the 90 days are counted:
 
@@ -43,7 +43,7 @@ How the 90 days are counted:
 
 ## Who is privileged
 
-A privileged account is any account with a role in `accountManagement.privilegedRoles`, the break-glass account, or a service account. The default roles are `system_admin`, `security_manager` and `security_auditor`.
+A privileged account is any account with a role in `accountManagement.privilegedRoles`, the break-glass account, or a service account. The default roles are `system_admin`, `security_manager`, `security_auditor` and `qc_director`. An administrator who gives one of these roles by hand sends a request that the security manager approves (gate HG-14, [Authentication](AUTH_DESIGN.md#privileged-roles-need-a-second-person-gate-hg-14)). A turned-off account with one of these roles turns back on only through such a request.
 
 ## Who gets notices
 
@@ -94,6 +94,9 @@ Screens: Security notices, Access reviews, Access settings and Emergency access.
 - The time zone is not an IANA name.
 - The work start is not before the work end.
 - `warnDaysBefore` has a value that is not less than `disableAfterDays`.
+- Gate HG-14 (privileged role grant) is missing, or does not ask for a fresh second factor.
+- A role that holds `user:admin`, or the role that decides gate HG-13 or HG-14, is not in `privilegedRoles`.
+- HG-14's role holds `user:admin`, so one person could send and approve a role request.
 
 The schema caps inactivity at 90 days, the privileged review at 3 months and the other review at 12 months. A jurisdiction can tighten these limits. It cannot loosen them.
 
@@ -114,5 +117,5 @@ Open question for Graham: who reviews the security manager's own access when a j
 {% endhint %}
 
 {% hint style="info" %}
-Open question for Graham: should the bulk-read signal also cover roles that read cases, such as the QC director and supervisors? The privileged roles cannot read cases, so today the signal mainly covers the break-glass account.
+Open question for Graham: should the bulk-read signal also cover roles that read cases, such as supervisors? Since `qc_director` joined `privilegedRoles` (2026-11-07), one privileged role reads cases, so the signal covers the QC director as well as the break-glass account. Its holders also get the other "Privileged only" notices above (new network, new device, outside work hours, new sign-in method, locked out).
 {% endhint %}

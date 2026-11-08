@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shows the jurisdiction's own weighted payment error rate, marked as not the official rate, beside the published jurisdiction and national rates; the agency review results by month and county office; how often agency findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan.
+ * @file Shows the jurisdiction's own weighted payment error rate, marked as not the official rate, beside the published jurisdiction and national rates; the agency review results by month and county office; how often agency findings match Regional Office results; the cost-share tier; what-if budget scenarios with a spreadsheet download; and the sample plan, with the cases drawn so far and a warning when the sample list is too far behind the plan (7 CFR 275.11(c)(2)).
  * @module pages/payment_rate
- * @see 7 CFR 275.23
+ * @see 7 CFR 275.23; 7 CFR 275.11(c)(2)
  * @see X-15.1; X-15.2
  * @see P.L. 119-21
  * @remarks
@@ -517,19 +517,27 @@ export default function PaymentRate() {
         ) : !plan.data ? (
           <Empty>No sample plan has been set for this year yet.</Empty>
         ) : (
-          <dl
-            aria-label="Sample plan for Active cases"
-            className="grid grid-cols-1 gap-y-1 text-sm sm:grid-cols-[14rem_1fr]"
-          >
-            {Object.entries(plan.data)
-              .filter(([, v]) => typeof v !== 'object')
-              .map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-muted-foreground">{planLabel(k)}</dt>
-                  <dd>{String(v)}</dd>
-                </div>
-              ))}
-          </dl>
+          <>
+            {typeof plan.data.undersampleNotice === 'string' && (
+              <Banner tone="warn">{plan.data.undersampleNotice}</Banner>
+            )}
+            <dl
+              aria-label="Sample plan for Active cases"
+              className="grid grid-cols-1 gap-y-1 text-sm sm:grid-cols-[14rem_1fr]"
+            >
+              {Object.entries(plan.data)
+                .filter(
+                  ([k, v]) =>
+                    typeof v !== 'object' && k !== 'undersampleNotice',
+                )
+                .map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-muted-foreground">{planLabel(k)}</dt>
+                    <dd>{String(v)}</dd>
+                  </div>
+                ))}
+            </dl>
+          </>
         )}
       </Panel>
     </>

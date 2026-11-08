@@ -33,9 +33,8 @@ test('seeding fills an empty folder from QCP_DB_DIR, and a second run refuses an
   try {
     const first = seed({QCP_DB_DIR: dir});
     assert.equal(first.status, 0, first.stderr);
-    assert.match(
-      first.stdout,
-      new RegExp(`into ${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+    assert.ok(
+      first.stdout.includes(`into ${dir}`),
       'it must seed the folder it was told to, not the default',
     );
     const second = seed({QCP_DB_DIR: dir});

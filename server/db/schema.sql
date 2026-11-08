@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
   staff_ref     TEXT,
   staff_manager_ref TEXT,
   supervisor_id TEXT REFERENCES users(id),   -- the supervisor a QC reviewer reports to
-  grade         TEXT,                        -- reviewer grade, from the list each State sets in configuration
+  grade         TEXT,                        -- reviewer grade, from the list each agency sets in configuration
   given_name    TEXT,                        -- SCIM name.givenName (Okta stores and sends it)
   family_name   TEXT,                        -- SCIM name.familyName
   provisioned_by TEXT NOT NULL DEFAULT 'admin' CHECK (provisioned_by IN ('admin','sign_in','scim','seed')),
@@ -43,7 +43,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_federated_id ON users (agency_id, idp_is
 -- externalId is unique within a agency (RFC 7644 sec. 6.2).
 CREATE UNIQUE INDEX IF NOT EXISTS users_scim_external_id ON users (agency_id, scim_external_id) WHERE scim_external_id IS NOT NULL;
 
--- Groups the State's identity provider pushes over SCIM (RFC 7643 sec. 4.2). A group gives roles only through auth.idpRoleMapping, the same map sign-in uses.
+-- Groups the agency's identity provider pushes over SCIM (RFC 7643 sec. 4.2). A group gives roles only through auth.idpRoleMapping, the same map sign-in uses.
 CREATE TABLE IF NOT EXISTS scim_groups (
   id           TEXT PRIMARY KEY,
   agency_id    TEXT NOT NULL,
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   ip TEXT,
   ua TEXT,
   revoked_at TIMESTAMPTZ,
-  -- Set for a session that came from a State identity provider: which provider, and when it last confirmed the person (DE-7.4).
+  -- Set for a session that came from the agency's identity provider: which provider, and when it last confirmed the person (DE-7.4).
   idp_provider TEXT,
   idp_checked_at TIMESTAMPTZ,
   CONSTRAINT sessions_idp_pair CHECK ((idp_provider IS NULL) = (idp_checked_at IS NULL))
@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS cases (
   agency_id TEXT NOT NULL,
   review_no TEXT NOT NULL,
   case_number TEXT NOT NULL,
-  household_id TEXT,   -- as supplied by the State, never reformatted (X-20.1)
+  household_id TEXT,   -- as supplied by the agency, never reformatted (X-20.1)
   client_id TEXT,
   case_type TEXT NOT NULL CHECK (case_type IN ('Active','Negative')),
   sample_month TEXT NOT NULL,
@@ -385,7 +385,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS rule_changes_one_open ON rule_changes (rule_ke
 CREATE TABLE IF NOT EXISTS policy_documents (
   id           TEXT PRIMARY KEY,
   agency_id    TEXT NOT NULL,
-  doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fns_memo','qc_policy_memo','regulation','handbook','other')),
+  doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fna_memo','qc_policy_memo','regulation','handbook','other')),
   identifier   TEXT NOT NULL,                 -- the issuer's own number, such as "AT 26-05" or "QC PM 25-04"
   title        TEXT NOT NULL,
   issuer       TEXT NOT NULL,
@@ -458,7 +458,7 @@ CREATE TRIGGER negative_case_results_no_change BEFORE UPDATE OR DELETE ON negati
 DROP TRIGGER IF EXISTS negative_case_results_no_truncate ON negative_case_results;
 CREATE TRIGGER negative_case_results_no_truncate BEFORE TRUNCATE ON negative_case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
--- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNS, so only the release step can touch them
+-- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNA, so only the release step can touch them
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE released integer := stage_mark('released'); cleared integer := stage_mark('cleared');
 BEGIN
@@ -466,12 +466,12 @@ BEGIN
   IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition
       OR NEW.error_amount IS DISTINCT FROM OLD.error_amount OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id
       OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at) THEN
-    RAISE EXCEPTION 'findings of a case released to FNS cannot be changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'findings of a case released to FNA cannot be changed' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD.stage = cleared AND (NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition OR NEW.error_amount IS DISTINCT FROM OLD.error_amount
       OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at
       OR (NEW.stage IS DISTINCT FROM OLD.stage AND NEW.stage <> released)) THEN
-    RAISE EXCEPTION 'a cleared case can only be released to FNS, not changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'a cleared case can only be released to FNA, not changed' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
@@ -1159,12 +1159,13 @@ CREATE TABLE IF NOT EXISTS break_glass_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until a second administrator, not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5).
+-- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until the role of gate HG-14 (security manager), not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5). A request sent while the account is turned off also turns it back on when approved.
 CREATE TABLE IF NOT EXISTS role_grant_requests (
   id TEXT PRIMARY KEY,
   agency_id TEXT NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id),
   roles TEXT NOT NULL,                             -- JSON list of the privileged roles asked for
+  roles_at_request TEXT NOT NULL CHECK (jsonb_typeof(roles_at_request::jsonb) = 'array'),  -- the account's roles when the request was sent, a sorted JSON list; approval is refused when the roles now differ (NIST 800-53 AC-2(7))
   requested_by TEXT NOT NULL REFERENCES users(id),
   requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','refused')),
@@ -1172,10 +1173,12 @@ CREATE TABLE IF NOT EXISTS role_grant_requests (
   decided_at TIMESTAMPTZ,
   reason TEXT,                                     -- why the decider approved or refused
   CHECK ((status = 'pending') = (decided_at IS NULL)),
-  -- An approval is always a second administrator's. A refusal may also be a later role change or a turn-off closing the request.
+  -- An approval is always a second person's. A refusal may also be a later role change or a turn-off or turn-on closing the request.
   CHECK (status <> 'approved' OR (decided_by IS NOT NULL AND decided_by <> requested_by AND decided_by <> user_id))
 );
 CREATE INDEX IF NOT EXISTS role_grant_requests_pending ON role_grant_requests (agency_id, status);
+-- One waiting request per account at a time, so two requests sent at once cannot both wait.
+CREATE UNIQUE INDEX IF NOT EXISTS role_grant_requests_one_waiting ON role_grant_requests (agency_id, user_id) WHERE status = 'pending';
 
 -- ===== Replaces rule_governing_valid() so a governing source marked readOnline needs no stored digest, though a digest that is given must still be 
 
@@ -1397,11 +1400,12 @@ CREATE TABLE IF NOT EXISTS sample_plans (
   fiscal_year integer NOT NULL CHECK (fiscal_year BETWEEN 2000 AND 2100),
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   avg_monthly_caseload integer NOT NULL CHECK (avg_monthly_caseload >= 0),
-  formula text NOT NULL CHECK (formula IN ('standard','reduced')),
-  required_annual integer NOT NULL,
+  formula text NOT NULL CHECK (formula IN ('standard','reduced','alternative')),   -- 'alternative': a design FNA approved under 7 CFR 275.11(b)(4)
+  required_annual integer NOT NULL,   -- from the 275.11(b) formula, or for an alternative design the size FNA approved (275.11(b)(4) gives no formula)
   rule_id text NOT NULL,
   rule_tier integer NOT NULL,
   reliability_statement boolean NOT NULL DEFAULT false,   -- the sampling-plan statement 275.11(a)(2)(iii)/(iv) that the reduced formulas require
+  fna_approval_ref text CHECK (fna_approval_ref IS NULL OR length(fna_approval_ref) BETWEEN 1 AND 200),   -- reference of the FNA approval of an alternative design (7 CFR 275.11(b)(4))
   set_by text NOT NULL,
   set_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (agency_id, fiscal_year, case_type)

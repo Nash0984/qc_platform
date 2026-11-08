@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Code lists (FNS-380-1 and FNS-245), the plain "how it works" summary of roles, and the human-review gates.
+ * @file Code lists (FNS-380-1 and FNS-245), the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
  * @module routes/reference
  * @remarks
  * Data handled: Settings and code lists only; no case or personal data.
@@ -68,6 +68,8 @@ export function registerReferenceRoutes(h: Hub): void {
             duties: r.duties,
             postTransmissionOnly: !!r.postTransmissionOnly,
             readOnly: !!r.readOnly,
+            // A privileged role given by hand waits for the role of gate HG-14, so the accounts page says so before it is sent.
+            privileged: d.cfg.accountManagement.privilegedRoles.includes(k),
           },
         ]),
       ),

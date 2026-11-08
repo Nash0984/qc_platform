@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 from datetime import date
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -54,14 +55,13 @@ def _fingerprint(df: pd.DataFrame) -> str:
 def check_no_overlap(*frames: pd.DataFrame) -> None:
     """Raise OverlapLeakage if any identical row appears in two different frames."""
     hash_sets = [set(_row_hashes(frame).tolist()) for frame in frames]
-    for i in range(len(hash_sets)):
-        for j in range(i + 1, len(hash_sets)):
-            common = hash_sets[i] & hash_sets[j]
-            if common:
-                raise OverlapLeakage(
-                    f"{len(common)} identical row(s) appear in both split {i} and split {j}; "
-                    "deduplicate before splitting"
-                )
+    for (i, first), (j, second) in combinations(enumerate(hash_sets), 2):
+        common = first & second
+        if common:
+            raise OverlapLeakage(
+                f"{len(common)} identical row(s) appear in both split {i} and split {j}; "
+                "deduplicate before splitting"
+            )
 
 
 def _datetime_columns(df: pd.DataFrame) -> list[str]:

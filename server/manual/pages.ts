@@ -5,10 +5,12 @@
  * @file Splits any policy document into manual pages by a split profile (a setting kept in the database, never a document type in code), cuts pages into retrieval passages, links rules to the pages their citations name, and compares two editions page by page.
  * @module manual/pages
  * @remarks
+ * A heading pattern comes from a person, so it runs on re2js (a JavaScript port of Google's RE2), whose match time grows only with the length of the line. A pattern written to backtrack cannot stall the server, and RE2 refuses look-arounds and back-references.
  * Data handled: public policy text and rule records only; no personal data.
  * Access: none - pure computation; the caller decides who may read or change profiles.
  */
 import {createHash} from 'node:crypto';
+import {RE2JS} from 're2js';
 import type {RuleRecord} from '../rules/types.js';
 
 /** How one kind of document is cut into pages. A State or a person with permission edits these; nothing here names a manual. */
@@ -56,7 +58,6 @@ const decode = (s: string) =>
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&nbsp;/g, ' ');
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const page = (
   docId: string,
   section: string,
@@ -77,12 +78,17 @@ const page = (
   };
 };
 
+/** An XML element or attribute name of up to 41 letters, digits, _, : or -, starting with a letter. */
+const xmlName = (v: unknown): boolean =>
+  typeof v === 'string' && /^[A-Za-z][\w:-]{0,40}$/.test(v);
+
 /** Problems with a profile, in plain words. Empty means it can be used. */
 export function profileProblems(p: unknown): string[] {
   const o = p as {
     mode?: unknown;
     pattern?: unknown;
     element?: unknown;
+    titleElement?: unknown;
     sectionAttr?: unknown;
     maxChars?: unknown;
   } | null;
@@ -90,23 +96,26 @@ export function profileProblems(p: unknown): string[] {
   if (o.mode === 'heading') {
     if (typeof o.pattern !== 'string' || o.pattern.length > 300)
       return ['Give a heading pattern of up to 300 characters'];
+    let named: Record<string, number>;
     try {
-      const re = new RegExp(o.pattern);
-      if (!o.pattern.includes('(?<section>'))
-        return ['The pattern needs a (?<section>...) part'];
-      void re;
+      named = RE2JS.compile(o.pattern).namedGroups();
     } catch {
-      return ['The heading pattern is not a valid expression'];
+      return [
+        'Fix the heading pattern. Use a plain regular expression with no look-ahead, look-behind or back-reference',
+      ];
     }
-    return [];
+    return Object.hasOwn(named, 'section')
+      ? []
+      : ['The pattern needs a (?<section>...) part'];
   }
   if (o.mode === 'xml')
-    return typeof o.element === 'string' &&
-      /^[A-Za-z][\w:-]{0,40}$/.test(o.element) &&
-      typeof o.sectionAttr === 'string' &&
-      /^[A-Za-z][\w:-]{0,40}$/.test(o.sectionAttr)
+    return xmlName(o.element) &&
+      xmlName(o.sectionAttr) &&
+      (o.titleElement === undefined || xmlName(o.titleElement))
       ? []
-      : ['Name the page element and the section attribute'];
+      : [
+          'Name the page element and the section attribute, and the title element if you use one',
+        ];
   if (o.mode === 'size')
     return typeof o.maxChars === 'number' &&
       Number.isInteger(o.maxChars) &&
@@ -153,20 +162,27 @@ export function splitDocument(
     return out;
   }
   if (profile.mode === 'xml') {
-    const el = profile.element,
+    const el = RE2JS.quote(profile.element),
       out: ManualPage[] = [];
-    const re = new RegExp(`<${el}\\b([^>]*)>([\\s\\S]*?)</${el}>`, 'g');
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(raw))) {
-      const sec = new RegExp(`\\b${esc(profile.sectionAttr)}="([^"]*)"`).exec(
-        m[1],
-      )?.[1];
+    const attr = RE2JS.compile(
+      `\\b${RE2JS.quote(profile.sectionAttr)}="([^"]*)"`,
+    );
+    const titleEl = profile.titleElement && RE2JS.quote(profile.titleElement);
+    const titleRe =
+      titleEl && RE2JS.compile(`<${titleEl}\\b[^>]*>([\\s\\S]*?)</${titleEl}>`);
+    const firstGroup = (re: RE2JS, text: string) => {
+      const found = re.matcher(text);
+      return found.find() ? (found.group(1) ?? undefined) : undefined;
+    };
+    const m = RE2JS.compile(`<${el}\\b([^>]*)>([\\s\\S]*?)</${el}>`).matcher(
+      raw,
+    );
+    while (m.find()) {
+      const attrs = m.group(1) ?? '',
+        body = m.group(2) ?? '';
+      const sec = firstGroup(attr, attrs);
       if (!sec) continue;
-      const th = profile.titleElement
-        ? new RegExp(
-            `<${esc(profile.titleElement)}\\b[^>]*>([\\s\\S]*?)</${esc(profile.titleElement)}>`,
-          ).exec(m[2])?.[1]
-        : undefined;
+      const th = titleRe ? firstGroup(titleRe, body) : undefined;
       const t = decode((th ?? sec).replace(/<[^>]+>/g, ' '))
         .replace(/\s+/g, ' ')
         .replace(/^§\s*[\d.]+\s*/, '');
@@ -176,7 +192,7 @@ export function splitDocument(
           decode(sec),
           t,
           decode(
-            m[2]
+            body
               .replace(/<\/(?:P|p|HEAD|head|li)>/g, '\n')
               .replace(/<[^>]+>/g, ' '),
           ),
@@ -185,8 +201,18 @@ export function splitDocument(
     }
     return out;
   }
-  const lines = raw.split('\n');
-  const re = new RegExp(profile.pattern);
+  // RE2's \s is [\t\n\f\r ] and its . matches \r, where JavaScript's \s also takes no-break and other Unicode spaces.
+  // Lines are split on CRLF too and Unicode spaces become plain spaces, so a heading reads the same under both engines.
+  const lines = raw
+    .split(/\r?\n/)
+    .map(l =>
+      l.replace(
+        /[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff\v\f]/g,
+        ' ',
+      ),
+    );
+  const re = RE2JS.compile(profile.pattern);
+  const hasTitle = Object.hasOwn(re.namedGroups(), 'title');
   let start = 0;
   if (profile.skipContents) {
     let seen = false;
@@ -200,11 +226,13 @@ export function splitDocument(
   const heads: {section: string; title: string; from: number}[] = [];
   let last = -1;
   for (let i = start; i < lines.length; i++) {
-    const m = re.exec(lines[i]);
-    const g = m?.groups;
-    if (!g?.section) continue;
-    const lead = parseFloat(g.section);
-    const section = g.section.trim();
+    const m = re.matcher(lines[i]);
+    if (!m.find()) continue;
+    const found = m.group('section');
+    if (!found) continue;
+    const title = hasTitle ? m.group('title') : null;
+    const lead = parseFloat(found);
+    const section = found.trim();
     if (heads.some(h => h.section === section)) continue;
     if (profile.ordered && Number.isFinite(lead)) {
       if (
@@ -214,7 +242,7 @@ export function splitDocument(
         continue;
       last = lead;
     }
-    heads.push({section, title: g.title ?? section, from: i});
+    heads.push({section, title: title ?? section, from: i});
   }
   return heads.map((h, k) =>
     page(
@@ -266,9 +294,31 @@ export function citedPages(
   citation: string,
   pages: ManualPage[],
 ): ManualPage[] {
-  return pages.filter(p =>
-    new RegExp(`(?<!\\d\\.?)${esc(p.section)}(?![\\d]|\\.\\d)`).test(citation),
-  );
+  return pages.filter(p => namesSection(citation, p.section));
+}
+
+const isDigit = (c: string | undefined) =>
+  c !== undefined && c >= '0' && c <= '9';
+
+/** True when `section` appears in `citation` with no digit, or digit and dot, just before it and no digit, or dot and digit, just after it. A plain text search, so a section number is never read as an expression. */
+function namesSection(citation: string, section: string): boolean {
+  // An empty section is found at every position and never fails the digit checks, so it names nothing.
+  if (section === '') return false;
+  for (
+    let at = citation.indexOf(section);
+    at !== -1;
+    at = citation.indexOf(section, at + 1)
+  ) {
+    const end = at + section.length;
+    const before =
+      isDigit(citation[at - 1]) ||
+      (citation[at - 1] === '.' && isDigit(citation[at - 2]));
+    const after =
+      isDigit(citation[end]) ||
+      (citation[end] === '.' && isDigit(citation[end + 1]));
+    if (!before && !after) return true;
+  }
+  return false;
 }
 
 /** Rule ids linked to each page id, from the rule's own citation and those of its governing sources. A rule that names no page is returned in `unlinked`. */

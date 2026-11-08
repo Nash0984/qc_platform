@@ -140,9 +140,9 @@ describe('canReadCase: who reads every case, and who reads none', () => {
       'case:read:state',
     );
   });
-  test('FNS reviewer reads all cases (case:read:all)', () =>
+  test('FNA reviewer reads all cases (case:read:all)', () =>
     assert.equal(
-      pol.canReadCase(h('f', ['fns_reviewer']), CASE({reviewer_id: 'x'})).rule,
+      pol.canReadCase(h('f', ['fna_reviewer']), CASE({reviewer_id: 'x'})).rule,
       'case:read:all',
     ));
   test('roles without case permissions never read cases: policy_staff, county_staff, system_admin, security_auditor', () => {
@@ -286,6 +286,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
     'HG-11': 'qc_director',
     'HG-12': 'qc_director',
     'HG-13': 'security_manager',
+    'HG-14': 'security_manager',
   };
   const stepUp: Record<string, boolean> = {
     'HG-1': false,
@@ -301,6 +302,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
     'HG-11': true,
     'HG-12': false,
     'HG-13': true,
+    'HG-14': true,
   };
   test('gate table matches the design: required role and step-up per gate', () => {
     for (const g of cfg.humanGates) {
@@ -308,7 +310,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
       assert.equal(g.stepUp, stepUp[g.id], g.id);
       assert.equal(g.systemMayDecide, false);
     }
-    assert.equal(cfg.humanGates.length, 13);
+    assert.equal(cfg.humanGates.length, Object.keys(required).length);
   });
   test('the right role with AAL2 and fresh MFA is allowed at every gate', () => {
     for (const [g, role] of Object.entries(required)) {
@@ -327,7 +329,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
         'qc_supervisor',
         'qc_director',
         'system_admin',
-        'fns_reviewer',
+        'fna_reviewer',
         'policy_staff',
       ].filter(r => r !== role)) {
         const d = pol.canDecide(h('w', [wrong]), g, {now: NOW});
@@ -606,7 +608,7 @@ describe('service accounts never hold decision permissions', () => {
       ),
     );
   });
-  test('read-only roles (fns_reviewer) hold no write, decide or admin permissions', () => {
+  test('read-only roles (fna_reviewer) hold no write, decide or admin permissions', () => {
     for (const [name, r] of Object.entries(cfg.roles).filter(
       ([, r]) => r.readOnly,
     ))
@@ -632,7 +634,7 @@ describe('analytics scope and post-transmission-only roles', () => {
       qc_director: 'state',
       policy_staff: 'state',
       county_staff: 'office',
-      fns_reviewer: 'state',
+      fna_reviewer: 'state',
       system_admin: 'none',
       security_auditor: 'none',
       service_adapter: 'none',
@@ -694,7 +696,7 @@ describe('rolesAreCompatible', () => {
       'qc_director',
       'policy_staff',
       'county_staff',
-      'fns_reviewer',
+      'fna_reviewer',
       'security_auditor',
       'security_manager',
       'system_admin',
@@ -715,7 +717,7 @@ describe('rolesAreCompatible', () => {
         'qc_director',
         'policy_staff',
         'county_staff',
-        'fns_reviewer',
+        'fna_reviewer',
         'security_auditor',
         'security_manager',
         'system_admin',

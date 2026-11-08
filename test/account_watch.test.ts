@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {Provisioning} from '../server/auth/provisioning.js';
 import {
   AgencyConfigSchema,
   validateInvariants,
@@ -24,7 +25,7 @@ import {
 } from '../server/domain/account_watch.js';
 
 const DAY = 86_400_000;
-/** The admin routes' reply when a privileged role waits for a second administrator (SEC-101(c)). */
+/** The admin routes' reply when a privileged role waits for the security manager (gate HG-14) (SEC-101(c)). */
 interface Held {
   roleGrant: {id: string; roles: string[]};
 }
@@ -95,21 +96,12 @@ async function world() {
     await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
     return e.watch.run(now);
   };
-  /** A second administrator, freshly confirmed with a second factor, who decides role requests another administrator made (SEC-101(c)). */
-  const secondAdmin = async () => {
-    const uid = await e.auth.createUser({
-      email: 'admin2@demo.example',
-      name: 'Second Admin',
-      password: 'Long-Enough-Passphrase-2026!',
-      roles: ['system_admin'],
-      provisionedBy: 'seed',
-    });
-    return e.auth.principalOf(uid, 2, new Date());
-  };
-  return {e, ids, notices, told, status, idle, run, secondAdmin};
+  /** The person who decides privileged role requests (gate HG-14): the demo's security manager, with a fresh second factor. */
+  const decider = () => e.auth.principalOf(ids.secmgr, 2, new Date());
+  return {e, ids, notices, told, status, idle, run, decider};
 }
 
-test("helpers: network to /24 or /48, browser family without version, local time in the State's zone", () => {
+test("helpers: network to /24 or /48, browser family without version, local time in the agency's zone", () => {
   assert.equal(networkOf('203.0.113.77'), '203.0.113.0/24');
   assert.equal(networkOf('::ffff:203.0.113.77'), '203.0.113.0/24');
   assert.equal(networkOf('2001:db8:abcd:12::1'), '2001:db8:abcd::/48');
@@ -307,11 +299,12 @@ test('AC-2(h): switch-off, removed roles and a move reach the security manager; 
     reason: 'Left the agency',
   });
   await w.run();
-  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices).
-  await w.e.auth.disableAccount(w.ids.secmgr, {
-    actorId: 'scim',
-    reason: 'Test',
-  });
+  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices, and one must decide privileged role requests).
+  await new Provisioning(w.e.db, w.e.cfg, w.e.audit, w.e.auth).setActive(
+    w.ids.secmgr,
+    false,
+    'scim',
+  );
   const dir = (
     await w.e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='director@demo.example'",
@@ -589,7 +582,7 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
   await w.e.auth
     .setRoles(dir, ['qc_director', 'system_admin'], w.ids.secmgr)
     .catch(() => undefined);
-  // A privileged role waits for a second administrator; the notice comes when it is given.
+  // A privileged role waits for the security manager (gate HG-14); the notice comes when it is given.
   // The reviewer role does not fit with the auditor role, so policy staff stays while the auditor role waits.
   const asked = await w.e.auth.setRoles(
     w.ids.reviewer2,
@@ -597,7 +590,7 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
     w.ids.admin,
   );
   await w.e.auth.decideRoleGrant(
-    await w.secondAdmin(),
+    await w.decider(),
     asked.roleGrant!.id,
     'approve',
     'Covers the audit work while the auditor is away',
@@ -635,11 +628,12 @@ test('notices: the security manager reads and closes them; the auditor reads onl
   await w.e.call(adm, 'POST', `/api/admin/users/${w.ids.reviewer}/disable`, {
     reason: 'Left',
   });
-  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices).
-  await w.e.auth.disableAccount(w.ids.secmgr, {
-    actorId: 'scim',
-    reason: 'Test',
-  });
+  // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices, and one must decide privileged role requests).
+  await new Provisioning(w.e.db, w.e.cfg, w.e.audit, w.e.auth).setActive(
+    w.ids.secmgr,
+    false,
+    'scim',
+  );
   await w.run();
   await w.e.db.query("UPDATE users SET status='active' WHERE id=$1", [
     w.ids.secmgr,
@@ -753,7 +747,7 @@ test('switching the watch on never switches off old accounts at once: the 90 day
   assert.ok(warned > 0);
 });
 
-test('a privileged role given to a new account once a second administrator approves it, and the emergency account switched on, reach the security manager', async () => {
+test('a privileged role given to a new account once the security manager approves it, and the emergency account switched on, reach the security manager', async () => {
   const w = await world();
   const adm = await w.e.signin('admin@demo.example');
   const made = await w.e.call(adm, 'POST', '/api/admin/users', {
@@ -763,13 +757,22 @@ test('a privileged role given to a new account once a second administrator appro
     roles: ['system_admin'],
   });
   assert.equal(made.status, 200);
-  // The second administrator's account comes with its role at once (made outside the admin routes), so it reaches the "new account" notice.
-  const second = await w.secondAdmin();
+  // An account made outside the admin routes comes with its role at once, so it reaches the "new account" notice.
+  const second = {
+    id: await w.e.auth.createUser({
+      email: 'admin2@demo.example',
+      name: 'Second Admin',
+      password: 'Long-Enough-Passphrase-2026!',
+      roles: ['system_admin'],
+      provisionedBy: 'seed',
+    }),
+  };
+  // The security manager approves at gate HG-14.
   await w.e.auth.decideRoleGrant(
-    second,
+    await w.decider(),
     (made.json as Held).roleGrant.id,
     'approve',
-    'New administrator for the State QC Unit',
+    'New administrator for the agency QC Unit',
   );
   await w.e.audit.append({
     actorId: w.ids.admin,
@@ -829,9 +832,9 @@ test('at least two people keep receiving security notices: the last ones cannot 
     {roles: ['policy_staff', 'security_auditor']},
   );
   assert.equal(asked.status, 200);
-  // The auditor role is privileged, so a second administrator gives it (SEC-101(c)).
+  // The auditor role is privileged, so the security manager approves it (SEC-101(c), gate HG-14).
   await w.e.auth.decideRoleGrant(
-    await w.secondAdmin(),
+    await w.decider(),
     (asked.json as Held).roleGrant.id,
     'approve',
     'Second auditor so notices keep reaching two people',
@@ -850,7 +853,7 @@ test('at least two people keep receiving security notices: the last ones cannot 
 test('a role change counts only the roles that apply now: one that moves a security notice role into a waiting request is refused when too few would be left (SEC-101(c))', async () => {
   const w = await world();
   const adm = await w.e.signin('admin@demo.example');
-  // The demo has one security manager and one security auditor. Asking for policy staff and security manager would leave the auditor with policy staff only until a second administrator decides.
+  // The demo has one security manager and one security auditor. Asking for policy staff and security manager would leave the auditor with policy staff only until the security manager decides.
   const r = await w.e.call(
     adm,
     'POST',

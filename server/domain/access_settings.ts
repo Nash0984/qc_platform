@@ -536,8 +536,9 @@ export class AccessSettingsService {
       roles = applyChanges(roles, changes).roles;
       applied++;
     }
+    // The roles object is shared with every service that holds this configuration, so it is changed in place.
     for (const k of Object.keys(this.cfg.roles)) delete this.cfg.roles[k];
-    Object.assign(this.cfg.roles, roles);
+    for (const [k, v] of Object.entries(roles)) this.cfg.roles[k] = v;
     return {applied, skipped};
   }
 }

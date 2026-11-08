@@ -158,14 +158,15 @@ class SamlRequestIds implements CacheProvider {
  */
 function claimAt(src: Record<string, unknown>, name: string): unknown {
   if (Object.hasOwn(src, name)) return src[name];
-  let at: unknown = src;
-  for (const key of name.split('.')) {
-    if (typeof at !== 'object' || at === null || !Object.hasOwn(at, key)) {
-      return undefined;
-    }
-    at = (at as Record<string, unknown>)[key];
-  }
-  return at;
+  return name
+    .split('.')
+    .reduce<unknown>(
+      (at, key) =>
+        typeof at === 'object' && at !== null && Object.hasOwn(at, key)
+          ? (at as Record<string, unknown>)[key]
+          : undefined,
+      src,
+    );
 }
 
 export class Federation {
