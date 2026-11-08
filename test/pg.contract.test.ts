@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped.
+ * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, the schema installs as an operator with no superuser rights (as on managed Postgres such as Neon or RDS), transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped.
  * @module pg.contract.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -11,6 +11,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import pg from 'pg';
 import {openPgDb} from '../server/db/client.js';
 
 const url = process.env.TEST_DATABASE_URL,
@@ -83,6 +85,52 @@ test(
     } finally {
       await db.exec(`DROP TABLE IF EXISTS ${t}`).catch(() => {});
       await db.close();
+    }
+  },
+);
+
+test(
+  'the schema installs as an operator login with CREATEROLE and CREATEDB but no superuser rights, as managed Postgres gives',
+  {skip},
+  async () => {
+    // Managed Postgres (Neon, RDS) gives the operator no SUPERUSER, so a schema that needs one would fail only in production.
+    const tag = randomBytes(4).toString('hex'),
+      op = `qcp_op_${tag}`,
+      dbName = `qcp_install_${tag}`,
+      password = randomBytes(18).toString('hex');
+    const admin = new pg.Client({connectionString: direct});
+    await admin.connect();
+    try {
+      await admin.query(
+        `CREATE ROLE ${op} LOGIN CREATEROLE CREATEDB NOSUPERUSER NOBYPASSRLS PASSWORD '${password}'`,
+      );
+      await admin.query(`CREATE DATABASE ${dbName} OWNER ${op}`);
+      const target = new URL(direct!);
+      target.username = op;
+      target.password = password;
+      target.pathname = `/${dbName}`;
+      const db = await openPgDb({url: target.toString(), max: 1});
+      try {
+        const {rows} = await db.query<{who: string; superuser: boolean}>(
+          'SELECT current_user AS who, rolsuper AS superuser FROM pg_roles WHERE rolname = current_user',
+        );
+        assert.deepEqual(rows, [{who: op, superuser: false}]);
+        const groups = await db.query<{rolname: string}>(
+          "SELECT rolname FROM pg_roles WHERE rolname IN ('qcp_app','qcp_reporting','qcp_audit_read') AND NOT rolbypassrls AND NOT rolsuper ORDER BY rolname",
+        );
+        assert.equal(
+          groups.rows.length,
+          3,
+          'the three group roles exist with no extra rights',
+        );
+      } finally {
+        await db.close();
+      }
+    } finally {
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.query(`DROP OWNED BY ${op}`).catch(() => undefined);
+      await admin.query(`DROP ROLE IF EXISTS ${op}`).catch(() => undefined);
+      await admin.end();
     }
   },
 );
