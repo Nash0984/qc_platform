@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests income verification end to end through the API: method, date and standard per line, the four flags, consent-based employer requests and answers, the wage-data threshold flag, and the IRS and SSA gate.
+ * @file Tests income verification end to end through the API: method, date and standard per line, the four flags, consent-based employer requests and answers, the consent rules (use and disclose kept apart, the consent wording copied onto each consent from the agency's text or the IRS default, the end date and its one-year default, and which consents allow an employer request, including the employer matching the recipient), the wage-data threshold flag, and the IRS and SSA gate.
  * @module income.verify.test
  * @remarks
  * Data handled: synthetic households, amounts and consent names; no real data.
@@ -11,7 +11,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {apiEnv} from './support.js';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {agencyDay, apiEnv} from './support.js';
+import {SOURCES_DIR, loadSourceManifest} from '../server/rules/sources.js';
 
 type W = Awaited<ReturnType<typeof world>>;
 
@@ -184,6 +187,9 @@ test('X-6.3: a consent produces a logged request and a logged result that feeds 
   const id = await addLine(w, 'Wages at Acme', 100000);
   const off = await w.e.call(w.rev, 'POST', base + '/consents', {
     personName: 'Pat Example',
+    kind: 'disclose',
+    purpose: 'Check the pay for the income line',
+    recipient: 'Acme Corp',
     method: 'written',
     givenOn: '2026-09-01',
   });
@@ -202,6 +208,9 @@ test('X-6.3: a consent produces a logged request and a logged result that feeds 
   );
   const c = await w.e.call(w.rev, 'POST', base + '/consents', {
     personName: 'Pat Example',
+    kind: 'disclose',
+    purpose: 'Check the pay for the income line',
+    recipient: 'Acme Corp',
     method: 'written',
     givenOn: '2026-09-01',
   });
@@ -256,6 +265,337 @@ test('X-6.3: a consent produces a logged request and a logged result that feeds 
     {answeredOn: '2026-09-11', amountCents: 1},
   );
   assert.equal(again.status, 409, 'one answer per request');
+});
+
+/** What these consent calls answer: an id on success, an error code and message on refusal. */
+interface Reply {
+  id: string;
+  error: string;
+  message: string;
+}
+/** A call as the reviewer whose answer has the shape `T`. */
+const send = async <T = Reply>(
+  w: W,
+  method: string,
+  url: string,
+  body?: unknown,
+) => {
+  const r = await w.e.call(w.rev, method, url, body);
+  return {status: r.status, json: r.json as T};
+};
+/** Consent-based verification turned on, with request wording, and one income line. */
+async function consentWorld(over: object = {}) {
+  const w = await world();
+  const base = `/api/cases/${w.caseId}/employer-verification`;
+  const r = await setSettings(w, {
+    consentVerificationOffered: true,
+    consentLetterWording: 'To {employer}: {person} agreed on {consent_date}.',
+    ...over,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const incomeId = await addLine(w, 'Wages at Acme', 100000);
+  return {w, base, incomeId};
+}
+const useConsent = {
+  personName: 'Pat Example',
+  kind: 'use',
+  purpose: 'Check the pay for the income line',
+  method: 'written',
+  givenOn: '2026-09-01',
+};
+const discloseConsent = {
+  ...useConsent,
+  kind: 'disclose',
+  recipient: 'Acme Corp',
+};
+const rowOf = async (w: W, id: string) =>
+  (
+    await w.e.db.query<{
+      kind: string;
+      purpose: string;
+      recipient: string | null;
+      wording: string;
+    }>(
+      'SELECT kind, purpose, recipient, wording FROM income_consents WHERE id=$1',
+      [id],
+    )
+  ).rows[0];
+
+test('CON: each check on income_consents refuses a bad row', async () => {
+  const w = await world();
+  const insert = (over: Record<string, unknown>) => {
+    const r: Record<string, unknown> = {
+      kind: 'disclose',
+      purpose: 'Check pay',
+      recipient: 'Acme Corp',
+      wording: 'Agreed text',
+      given_on: '2026-09-01',
+      expires_on: '2027-09-01',
+      ...over,
+    };
+    return w.e.db.query(
+      'INSERT INTO income_consents (id,agency_id,case_id,person_name,kind,purpose,recipient,wording,method,given_on,expires_on,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+      [
+        randomUUID(),
+        w.e.cfg.agencyId,
+        w.caseId,
+        'Pat Example',
+        r.kind,
+        r.purpose,
+        r.recipient,
+        r.wording,
+        'written',
+        r.given_on,
+        r.expires_on,
+        'test',
+      ],
+    );
+  };
+  await insert({});
+  await insert({kind: 'use', recipient: null});
+  await insert({expires_on: '2026-09-02'});
+  await assert.rejects(
+    insert({expires_on: null}),
+    'refuses a consent with no end date stored',
+  );
+  for (const [why, over] of [
+    ['a kind other than use or disclose', {kind: 'share'}],
+    ['a consent to disclose with no recipient', {recipient: null}],
+    ['a consent to disclose with a blank recipient', {recipient: '  '}],
+    ['a consent to use with a recipient', {kind: 'use'}],
+    ['no purpose', {purpose: null}],
+    ['no wording', {wording: null}],
+    ['an expiry on the day given', {expires_on: '2026-09-01'}],
+    ['an expiry before the day given', {expires_on: '2026-08-31'}],
+  ] as [string, Record<string, unknown>][])
+    await assert.rejects(insert(over), `refuses ${why}`);
+});
+
+test('CON: the default consent wording is the IRS statements read from the stored Rev. Proc. 2013-14', async () => {
+  const {w, base} = await consentWorld();
+  const s = (
+    (await w.e.call(w.dir, 'GET', '/api/income-settings')) as {
+      json: {
+        consentUseWording: string;
+        consentDiscloseWording: string;
+        consentWordingDefaults: {use: string; disclose: string};
+      };
+    }
+  ).json;
+  assert.equal(s.consentUseWording, '');
+  assert.equal(s.consentDiscloseWording, '');
+  const doc = loadSourceManifest().find(d => d.id === 'irs-rev-proc-2013-14');
+  const text = readFileSync(join(SOURCES_DIR, doc!.file!), 'utf8');
+  const at = (head: string) => text.indexOf('\n' + head + ' ');
+  const {use, disclose} = s.consentWordingDefaults;
+  // 5.04(1)(a): both paragraphs, word for word, between headings (a) and (b).
+  assert.equal(disclose.split('\n\n').length, 2);
+  assert.ok(text.indexOf(disclose) > at('(a)'));
+  assert.ok(text.indexOf(disclose) < at('(b)'));
+  // 5.04(1)(c): the consent to use, between headings (c) and (d).
+  assert.equal(use.split('\n\n').length, 2);
+  assert.ok(text.indexOf(use) > at('(c)'));
+  assert.ok(text.indexOf(use) < at('(d)'));
+
+  const d = await send(w, 'POST', base + '/consents', discloseConsent);
+  assert.equal(d.status, 200, JSON.stringify(d.json));
+  const u = await send(w, 'POST', base + '/consents', useConsent);
+  assert.equal(u.status, 200, JSON.stringify(u.json));
+  assert.equal((await rowOf(w, d.json.id)).wording, disclose);
+  assert.equal((await rowOf(w, u.json.id)).wording, use);
+  const st = (
+    await send<{
+      consentWording: {use: string; disclose: string};
+      consents: {kind: string; purpose: string}[];
+    }>(w, 'GET', base)
+  ).json;
+  assert.deepEqual(st.consentWording, {use, disclose});
+  assert.deepEqual(
+    st.consents.map(c => [c.kind, c.purpose]),
+    [
+      ['disclose', discloseConsent.purpose],
+      ['use', useConsent.purpose],
+    ],
+  );
+  const audit = (
+    await w.e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='employer.consent' AND resource_id=$1",
+      [d.json.id],
+    )
+  ).rows[0];
+  assert.equal((JSON.parse(audit.detail) as {kind: string}).kind, 'disclose');
+});
+
+test("CON: the agency's own consent wording is copied onto the consent and kept when the setting changes", async () => {
+  const {w, base} = await consentWorld({
+    consentUseWording: 'Agency text for a consent to use.',
+    consentDiscloseWording: 'Agency text for a consent to disclose.',
+  });
+  const d = await send(w, 'POST', base + '/consents', discloseConsent);
+  const u = await send(w, 'POST', base + '/consents', useConsent);
+  const dRow = await rowOf(w, d.json.id);
+  assert.equal(dRow.wording, 'Agency text for a consent to disclose.');
+  assert.equal(dRow.recipient, 'Acme Corp');
+  assert.equal(
+    (await rowOf(w, u.json.id)).wording,
+    'Agency text for a consent to use.',
+  );
+  assert.equal(
+    (
+      await setSettings(w, {
+        consentVerificationOffered: true,
+        consentDiscloseWording: 'Newer agency text.',
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await rowOf(w, d.json.id)).wording,
+    'Agency text for a consent to disclose.',
+    'a recorded consent keeps the text the person agreed to',
+  );
+});
+
+test('CON: a consent needs a recipient only to disclose, and must run out after the day it was given', async () => {
+  const {w, base} = await consentWorld();
+  const post = (b: object) => send(w, 'POST', base + '/consents', b);
+  const noRecipient = await post({...discloseConsent, recipient: undefined});
+  assert.equal(noRecipient.status, 422);
+  assert.match(noRecipient.json.message, /name the recipient/);
+  const useWithRecipient = await post({...useConsent, recipient: 'Acme Corp'});
+  assert.equal(useWithRecipient.status, 422);
+  assert.match(useWithRecipient.json.message, /Leave the recipient empty/);
+  const sameDay = await post({...discloseConsent, expiresOn: '2026-09-01'});
+  assert.equal(sameDay.status, 422, 'an expiry on the day given is refused');
+  assert.match(sameDay.json.message, /must be after the date it was given/);
+  assert.equal(
+    (await post({...discloseConsent, expiresOn: '2026-09-02'})).status,
+    200,
+  );
+});
+
+test('CON: an employer request needs an active consent to disclose that has not run out', async () => {
+  const {w, base, incomeId} = await consentWorld();
+  const post = async (b: object) => {
+    const r = await send(w, 'POST', base + '/consents', b);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.id;
+  };
+  const ask = async (consentId: string) => {
+    const draft = await send(w, 'POST', base + '/draft', {
+      incomeId,
+      consentId,
+      employerName: 'Acme Corp',
+    });
+    const sent = await send(w, 'POST', base + '/requests', {
+      incomeId,
+      consentId,
+      employerName: 'Acme Corp',
+      channel: 'mail',
+      sentOn: agencyDay(),
+    });
+    return [draft, sent];
+  };
+  for (const r of await ask(await post(useConsent))) {
+    assert.equal(r.status, 409, 'a consent to use does not allow a request');
+    assert.equal(r.json.error, 'no_consent');
+    assert.match(r.json.message, /record a consent to disclose/);
+  }
+  const expired = await post({
+    ...discloseConsent,
+    givenOn: agencyDay(-30),
+    expiresOn: agencyDay(-1),
+  });
+  for (const r of await ask(expired)) {
+    assert.equal(r.status, 409, 'an expired consent does not allow a request');
+    assert.equal(r.json.error, 'no_consent');
+    assert.match(r.json.message, /run out/);
+  }
+  const withdrawn = await post(discloseConsent);
+  assert.equal(
+    (
+      await w.e.call(w.rev, 'POST', `${base}/consents/${withdrawn}/withdraw`, {
+        note: 'The person asked to stop',
+      })
+    ).status,
+    200,
+  );
+  for (const r of await ask(withdrawn)) {
+    assert.equal(r.status, 409, 'a withdrawn consent does not allow a request');
+    assert.equal(r.json.error, 'no_consent');
+    assert.match(r.json.message, /withdrawn/);
+  }
+  for (const r of await ask(await post(discloseConsent)))
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+});
+
+test('CON: a consent with no end date ends one year after the date given, and staff may set an earlier date', async () => {
+  const {w, base, incomeId} = await consentWorld();
+  const post = async (b: object) => {
+    const r = await send(w, 'POST', base + '/consents', b);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.id;
+  };
+  const list = async () =>
+    (
+      await send<{
+        consents: {id: string; expiresOn: string; expired: boolean}[];
+      }>(w, 'GET', base)
+    ).json.consents;
+  const plain = await post(discloseConsent);
+  const leap = await post({...discloseConsent, givenOn: '2024-02-29'});
+  const early = await post({...discloseConsent, expiresOn: '2026-10-01'});
+  const byId = new Map((await list()).map(c => [c.id, c]));
+  assert.equal(byId.get(plain)!.expiresOn, '2027-09-01');
+  assert.equal(byId.get(leap)!.expiresOn, '2025-02-28');
+  assert.equal(byId.get(early)!.expiresOn, '2026-10-01');
+
+  // Given 400 days ago with no end date: it ran out after one year.
+  const old = await post({...discloseConsent, givenOn: agencyDay(-400)});
+  assert.equal((await list()).find(c => c.id === old)!.expired, true);
+  const r = await send(w, 'POST', base + '/requests', {
+    incomeId,
+    consentId: old,
+    employerName: 'Acme Corp',
+    channel: 'mail',
+    sentOn: agencyDay(),
+  });
+  assert.equal(r.status, 409, 'an undated consent past one year is refused');
+  assert.equal(r.json.error, 'no_consent');
+  assert.match(r.json.message, /run out/);
+});
+
+test('CON: an employer request is refused when the employer is not the consent recipient', async () => {
+  const {w, base, incomeId} = await consentWorld();
+  const c = await send(w, 'POST', base + '/consents', {
+    ...discloseConsent,
+    recipient: 'Acme   Corp',
+  });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  const ask = async (employerName: string) => [
+    await send(w, 'POST', base + '/draft', {
+      incomeId,
+      consentId: c.json.id,
+      employerName,
+    }),
+    await send(w, 'POST', base + '/requests', {
+      incomeId,
+      consentId: c.json.id,
+      employerName,
+      channel: 'mail',
+      sentOn: agencyDay(),
+    }),
+  ];
+  for (const r of await ask('Other Company')) {
+    assert.equal(r.status, 409, 'another employer is refused');
+    assert.equal(r.json.error, 'no_consent');
+    assert.match(
+      r.json.message,
+      /Record a consent to disclose that names Other Company/,
+    );
+  }
+  for (const r of await ask('  acme corp '))
+    assert.equal(r.status, 200, 'case and extra spaces are ignored');
 });
 
 test('X-6.4: a planted wage difference above the threshold is flagged and one at the threshold is not', async () => {
