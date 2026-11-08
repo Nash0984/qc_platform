@@ -6,7 +6,7 @@
  * @module app
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
- * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, and removes the row values, query and parameters a database error carries; it writes no line per request.
+ * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
  * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
  */
 import Fastify, {LogController, type FastifyInstance} from 'fastify';
@@ -155,18 +155,25 @@ import {registerStaffRoutes} from './routes/staff.js';
 export type {Deps};
 
 /**
- * Pino options when logging is on. A Postgres error carries the row values that broke a rule (`detail`, for example "Key (email)=(a@b.example) already exists"), the query and its parameters; the log keeps the error's message, code and stack and drops those fields (AU-3, SI-11).
- * Pino's own redact option does this (pino 10 "redact"); requests are not logged at all (see logController below).
+ * Error fields a database driver sets that can hold a row value, a query or its parameters. node-postgres (pg-protocol 1.16 DatabaseError, filled from the Postgres ErrorResponse fields D, H, W, q) sets `detail` (for example "Key (email)=(a@b.example) already exists"), `hint`, `where` and `internalQuery`. PGlite 0.5 adds `query`, `params` and `queryOptions` to the same error (dist/chunk-INORSRB2.js). The other fields (code, severity, schema, table, column, constraint, position, file, line, routine) name places, not values, and stay.
+ */
+const DB_ERROR_VALUE_FIELDS = [
+  'detail',
+  'hint',
+  'where',
+  'internalQuery',
+  'query',
+  'params',
+  'queryOptions',
+] as const;
+
+/**
+ * Pino options when logging is on. The log keeps a database error's message, code and stack and replaces every field in DB_ERROR_VALUE_FIELDS (AU-3, SI-11).
+ * Pino's own redact option does this (pino 10 "redact"). pino-std-serializers 7 copies a cause only into the message and stack, so only `err.<field>` needs a path. Requests are not logged at all (see logController below).
  */
 const LOGGER = {
   redact: {
-    paths: [
-      'err.detail',
-      'err.where',
-      'err.internalQuery',
-      'err.query',
-      'err.parameters',
-    ],
+    paths: DB_ERROR_VALUE_FIELDS.map(f => `err.${f}`),
     censor: '[removed]',
   },
 };
