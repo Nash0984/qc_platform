@@ -2441,7 +2441,7 @@ export class CaseService {
     });
     throw new DomainError(
       'frozen_result_changed',
-      `These cases changed after they were cleared, so this upload was not approved: ${changed.join(', ')}. Reopen each case, clear it again in supervisory review, then draft a new upload file.`,
+      `These cases changed after they were cleared, so this upload was not approved: ${changed.join(', ')}. Reopen each case, clear it again in supervisory review, then make a new Federal upload file.`,
       409,
     );
   }
