@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file npm run chunks:ingest: cuts the stored policy sources into sections, embeds each new or changed section with the agency's embedding server (policyChat.search), and writes them to policy_chunks; unchanged sections are kept and removed ones deleted.
+ * @file npm run chunks:ingest: cuts the stored policy sources into sections, embeds each section with new text with the agency's embedding server (policyChat.search), copies the embedding of a stored section with the same text, and writes them to policy_chunks; unchanged sections are kept with their passage ids brought up to date, and removed ones deleted. It changes nothing when a source file cannot be read.
  * @module scripts/policy_chunks_ingest
  * @see docs/DATABASE.md "Change the schema" (pgvector); settings/sources
  * @remarks
- * Data handled: policy text only, sent to the embedding server at policyChat.search.baseUrl with the key in POLICY_SEARCH_API_KEY; no case or personal data.
+ * Data handled: policy text only, sent to the embedding server at policyChat.search.baseUrl (checked against outboundHosts on every call) with the key in POLICY_SEARCH_API_KEY; no case or personal data.
  * Access: run by an operator with the agency's database login; writes only policy_chunks rows for the configured agency.
  */
 import {createHash} from 'node:crypto';
@@ -14,7 +14,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadStateConfig} from '../server/config.js';
 import {openDbFromEnv, q, type Db} from '../server/db/client.js';
-import {checkOutbound} from '../server/outbound.js';
+import {loadSourceManifest} from '../server/rules/sources.js';
 import {sourceChunks} from '../server/domain/policy_chat/retrieval.js';
 import {
   sectionsOf,
@@ -32,18 +32,30 @@ const sha256 = (s: string): string =>
 /** pgvector's text form of a vector: "[0.1,0.2,...]". */
 const asVector = (v: readonly number[]): string => `[${v.join(',')}]`;
 
-/** What one run changed. */
+/** What one run changed. `reused` counts the added or updated sections whose embedding was copied from a stored row with the same text and model, so nothing was sent for them. */
 export interface IngestCounts {
   added: number;
   updated: number;
   kept: number;
   removed: number;
+  reused: number;
+}
+
+/** The number of values the policy_chunks.embedding column holds. The column type in schema.sql is the one place the size is set; pgvector keeps it as the column's type modifier. */
+export async function embeddingDimensions(db: Db): Promise<number> {
+  const [row] = await q<{dims: number}>(
+    db,
+    "SELECT atttypmod AS dims FROM pg_attribute WHERE attrelid = 'policy_chunks'::regclass AND attname = 'embedding'",
+  );
+  return row.dims;
 }
 
 /**
- * Brings policy_chunks in line with the sections: embeds and writes a section whose text or model changed, keeps the rest,
- * and removes rows for sections that no longer exist. A section's text is matched by its SHA-256, so a run with no source
- * change sends nothing to the embedding server.
+ * Brings policy_chunks in line with the sections. A section whose id keeps the same text and model keeps its embedding, and its
+ * passage ids, citation, heading and jurisdiction are brought up to date. A section with new text is matched to any stored row
+ * with the same text SHA-256 and model, so an edit that renumbers later sections copies their embeddings and sends nothing for
+ * them; only text with no stored match goes to the embedding server. Rows for sections that no longer exist are removed.
+ * An empty list is refused: it would remove every row, and it means the sources could not be read.
  */
 export async function ingestPolicyChunks(
   db: Db,
@@ -51,6 +63,10 @@ export async function ingestPolicyChunks(
   embedder: Embedder,
   sections: readonly Section[],
 ): Promise<IngestCounts> {
+  if (!sections.length)
+    throw new Error(
+      'No policy text sections to load, so nothing was changed. Check that the files in settings/sources can be read.',
+    );
   const stored = new Map(
     (
       await q<{id: string; text_sha256: string; embedding_model: string}>(
@@ -60,41 +76,66 @@ export async function ingestPolicyChunks(
       )
     ).map(r => [r.id, r]),
   );
-  const changed = sections.filter(s => {
+  const hashed = sections.map(s => ({...s, sha: sha256(s.text)}));
+  const changed = hashed.filter(s => {
     const was = stored.get(s.id);
-    return (
-      was?.text_sha256 !== sha256(s.text) || was.embedding_model !== embedder.id
-    );
+    return was?.text_sha256 !== s.sha || was.embedding_model !== embedder.id;
   });
-  const vectors = changed.length
-    ? await embedder.embed(changed.map(s => s.text))
+  const kept = hashed.filter(s => !changed.includes(s));
+  // Embeddings already stored for the same text and model, read before any row is written.
+  const reusable = new Map(
+    (
+      await q<{text_sha256: string; embedding: string}>(
+        db,
+        'SELECT DISTINCT ON (text_sha256) text_sha256, embedding::text AS embedding FROM policy_chunks WHERE agency_id=$1 AND embedding_model=$2 AND text_sha256 = ANY($3)',
+        [agencyId, embedder.id, changed.map(s => s.sha)],
+      )
+    ).map(r => [r.text_sha256, r.embedding]),
+  );
+  const toEmbed = changed.filter(s => !reusable.has(s.sha));
+  const fresh = toEmbed.length
+    ? await embedder.embed(toEmbed.map(s => s.text))
     : [];
+  const vectorOf = new Map(toEmbed.map((s, i) => [s.id, asVector(fresh[i])]));
   const wanted = new Set(sections.map(s => s.id));
   const gone = [...stored.keys()].filter(id => !wanted.has(id));
   await db.transaction(async tx => {
-    await Promise.all(
-      changed.map((s, i) =>
-        tx.query(
-          `INSERT INTO policy_chunks (id, agency_id, source_id, citation, section, jurisdiction, passage_ids, text_sha256, embedding_model, embedding)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-           ON CONFLICT (id) DO UPDATE SET source_id=EXCLUDED.source_id, citation=EXCLUDED.citation, section=EXCLUDED.section,
-             jurisdiction=EXCLUDED.jurisdiction, passage_ids=EXCLUDED.passage_ids, text_sha256=EXCLUDED.text_sha256,
-             embedding_model=EXCLUDED.embedding_model, embedding=EXCLUDED.embedding, ingested_at=now()`,
-          [
-            s.id,
-            agencyId,
-            s.sourceId,
-            s.citation,
-            s.heading ?? null,
-            s.jurisdiction ?? null,
-            s.passageIds,
-            sha256(s.text),
-            embedder.id,
-            asVector(vectors[i]),
-          ],
-        ),
-      ),
-    );
+    for (const s of changed)
+      await tx.query(
+        `INSERT INTO policy_chunks (id, agency_id, source_id, citation, section, jurisdiction, passage_ids, text_sha256, embedding_model, embedding)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (id) DO UPDATE SET source_id=EXCLUDED.source_id, citation=EXCLUDED.citation, section=EXCLUDED.section,
+           jurisdiction=EXCLUDED.jurisdiction, passage_ids=EXCLUDED.passage_ids, text_sha256=EXCLUDED.text_sha256,
+           embedding_model=EXCLUDED.embedding_model, embedding=EXCLUDED.embedding, ingested_at=now()`,
+        [
+          s.id,
+          agencyId,
+          s.sourceId,
+          s.citation,
+          s.heading ?? null,
+          s.jurisdiction ?? null,
+          s.passageIds,
+          s.sha,
+          embedder.id,
+          vectorOf.get(s.id) ?? reusable.get(s.sha),
+        ],
+      );
+    // Same text, but a passage added before it renumbers its passages, and a citation can be corrected in the manifest.
+    for (const s of kept)
+      await tx.query(
+        `UPDATE policy_chunks SET source_id=$3, citation=$4, section=$5, jurisdiction=$6, passage_ids=$7
+         WHERE agency_id=$1 AND id=$2 AND (source_id, citation, section, jurisdiction, passage_ids)
+           IS DISTINCT FROM ($3::text, $4::text, $5::text, $6::text, $7::text[])`,
+        [
+          agencyId,
+          s.id,
+          s.sourceId,
+          s.citation,
+          s.heading ?? null,
+          s.jurisdiction ?? null,
+          s.passageIds,
+        ],
+      );
     if (gone.length)
       await tx.query(
         'DELETE FROM policy_chunks WHERE agency_id=$1 AND id = ANY($2)',
@@ -105,10 +146,20 @@ export async function ingestPolicyChunks(
   return {
     added,
     updated: changed.length - added,
-    kept: sections.length - changed.length,
+    kept: kept.length,
     removed: gone.length,
+    reused: changed.length - toEmbed.length,
   };
 }
+
+/** The ids of the manifest's documents that gave no section, because their text file is missing or cannot be read. */
+export const unreadSources = (
+  docs: readonly {id: string}[],
+  sections: readonly Section[],
+): string[] => {
+  const seen = new Set(sections.map(s => s.sourceId));
+  return docs.map(d => d.id).filter(id => !seen.has(id));
+};
 
 // Run only when started as a script, not when a test imports it.
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
@@ -120,7 +171,15 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     );
     process.exit(2);
   }
-  checkOutbound(search.baseUrl, cfg.outboundHosts);
+  const docs = loadSourceManifest();
+  const sections = sectionsOf(sourceChunks(docs));
+  const unread = unreadSources(docs, sections);
+  if (unread.length) {
+    console.error(
+      `These source documents could not be read, so nothing was changed: ${unread.join(', ')}. Restore their files in settings/sources, then run npm run chunks:ingest again.`,
+    );
+    process.exit(2);
+  }
   const db = await openDbFromEnv();
   try {
     const counts = await ingestPolicyChunks(
@@ -129,13 +188,14 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       httpEmbedder({
         baseUrl: search.baseUrl,
         model: search.model,
-        dimensions: search.dimensions,
+        dimensions: await embeddingDimensions(db),
+        outboundHosts: cfg.outboundHosts,
         apiKey: process.env[POLICY_SEARCH_KEY_NAME],
       }),
-      sectionsOf(sourceChunks()),
+      sections,
     );
     console.log(
-      `policy_chunks: ${counts.added} added, ${counts.updated} updated, ${counts.kept} kept, ${counts.removed} removed.`,
+      `policy_chunks: ${counts.added} added, ${counts.updated} updated, ${counts.kept} kept, ${counts.removed} removed; ${counts.reused} embeddings copied from stored rows with the same text.`,
     );
   } catch (e) {
     console.error((e as Error).message);

@@ -6,10 +6,12 @@
  * @module domain/policy_chat/embedder
  * @see https://developers.openai.com/api/reference/resources/embeddings/methods/create (read 2026-11-07)
  * @remarks
- * Data handled: policy text and staff questions are sent to the server at policyChat.search.baseUrl; its host must be on outboundHosts unless it is this machine. The key comes from POLICY_SEARCH_API_KEY.
+ * Data handled: policy text and staff questions are sent to the server at policyChat.search.baseUrl; its host must be on outboundHosts, this machine (localhost) included, and every call goes through the outbound guard (X-21.1). The key comes from POLICY_SEARCH_API_KEY.
  * Access: none - the caller decides what is sent.
  */
 import {z} from 'zod';
+import {guardFetch} from '../../outbound.js';
+import {DomainError} from '../errors.js';
 
 /** Makes one embedding per text, each with exactly `dimensions` numbers. */
 export interface Embedder {
@@ -39,15 +41,16 @@ const reply = z.object({
   ),
 });
 
-/** A client for POST {baseUrl}/embeddings. `fetchImpl` lets tests answer without a network. */
+/** A client for POST {baseUrl}/embeddings. Every call is checked against `outboundHosts` (X-21.1). `fetchImpl` lets tests answer without a network. */
 export function httpEmbedder(o: {
   baseUrl: string;
   model: string;
   dimensions: number;
+  outboundHosts: readonly string[];
   apiKey?: string;
   fetchImpl?: typeof fetch;
 }): Embedder {
-  const send = o.fetchImpl ?? fetch;
+  const send = guardFetch(o.outboundHosts, o.fetchImpl ?? fetch);
   // A base ending in "/v1" or "/v1/" both give ".../v1/embeddings".
   const url = new URL(
     'embeddings',
@@ -69,6 +72,8 @@ export function httpEmbedder(o: {
         }),
       });
     } catch (e) {
+      // A host off outboundHosts keeps the guard's own words, which say how to allow it.
+      if (e instanceof DomainError) throw e;
       throw new EmbeddingError(
         `The embedding server at ${url} could not be reached.`,
         {cause: e},
@@ -78,16 +83,25 @@ export function httpEmbedder(o: {
       throw new EmbeddingError(
         `The embedding server at ${url} answered ${res.status}.`,
       );
-    const parsed = reply.safeParse(await res.json());
+    const unknownShape = new EmbeddingError(
+      `The embedding server at ${url} sent an answer in an unknown shape.`,
+    );
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw unknownShape;
+    }
+    const parsed = reply.safeParse(body);
     if (!parsed.success || parsed.data.data.length !== batch.length)
-      throw new EmbeddingError(
-        `The embedding server at ${url} sent an answer in an unknown shape.`,
-      );
+      throw unknownShape;
     const ordered = [...parsed.data.data].sort((a, b) => a.index - b.index);
+    // Each text must get exactly one answer: indexes 0 to n-1, none missing or repeated.
+    if (ordered.some((d, i) => d.index !== i)) throw unknownShape;
     const wrong = ordered.find(d => d.embedding.length !== o.dimensions);
     if (wrong)
       throw new EmbeddingError(
-        `Model ${o.model} made embeddings of ${wrong.embedding.length} numbers; policyChat.search.dimensions is ${o.dimensions}. Pick a model that makes ${o.dimensions}.`,
+        `Model ${o.model} made embeddings of ${wrong.embedding.length} numbers; the policy_chunks.embedding column holds ${o.dimensions}. Pick a model that makes ${o.dimensions}.`,
       );
     return ordered.map(d => d.embedding);
   };

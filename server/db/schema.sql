@@ -1260,7 +1260,7 @@ CREATE TABLE IF NOT EXISTS policy_chunks (
   passage_ids     TEXT[] NOT NULL,                  -- the keyword-search passages (src:<source id>#<n>) the section covers
   text_sha256     TEXT NOT NULL,
   embedding_model TEXT NOT NULL,
-  embedding       vector(1024) NOT NULL,            -- policyChat.search.dimensions must equal 1024
+  embedding       vector(1024) NOT NULL,            -- the one place the size is set; npm run chunks:ingest reads it and refuses a model that makes another
   ingested_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS policy_chunks_source ON policy_chunks (agency_id, source_id);

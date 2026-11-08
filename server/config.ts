@@ -361,10 +361,8 @@ export const AgencyConfigSchema = z.object({
           enabled: z.boolean().default(false),
           /** The embedding server, any server that speaks the OpenAI embeddings API, such as https://embed.agency.example/v1. Its host must be on outboundHosts. */
           baseUrl: z.string().url().optional(),
-          /** The embedding model's name on that server. Changing it means running npm run chunks:ingest again. */
+          /** The embedding model's name on that server. Changing it means running npm run chunks:ingest again. It must make embeddings of the size the policy_chunks.embedding column holds; npm run chunks:ingest reads that size from the database and refuses a model that differs. */
           model: z.string().min(1).optional(),
-          /** Numbers in each embedding. Fixed by the policy_chunks.embedding column (vector(1024)), so the model must make 1,024. */
-          dimensions: z.literal(1024).default(1024),
           /** Meaning matches blended with the keyword matches for each question. */
           candidates: z.number().int().min(1).max(100).default(20),
           /** The constant in reciprocal rank fusion, 1 / (rrfK + rank). 50 is the value in Supabase's hybrid search guide (supabase.com/docs/guides/ai/hybrid-search, read 2026-11-06). */
