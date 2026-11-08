@@ -803,6 +803,18 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     );
   });
 
+  test('an exclusion whose record is not in force for the sample month says what to do and does not throw', () => {
+    // The OBBB records start on 2025-07-04, so a June 2025 sample month has none.
+    assert.equal(
+      qc.exclusionTest(
+        {rule: 'snap.qc.obbb_abawd_misapplication_exclusion_end', facts: {}},
+        '2025-06',
+        [],
+      ).problem,
+      'The rule for this exclusion is not in force for sample month 2025-06. Choose another exclusion, or remove it',
+    );
+  });
+
   test('an excluded variance is recorded but does not count: a lone counted finding must still match Item 8', () => {
     const V = {over: true, item8: 3} as Variance;
     const excluded: Finding = {
