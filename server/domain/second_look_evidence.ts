@@ -39,6 +39,7 @@ import {isElementCode} from './second_look_elements.js';
 import {
   indexRules,
   loadDeliveredList,
+  RuleListError,
   SECOND_LOOK_DIR,
 } from './second_look_rules.js';
 import {
@@ -400,10 +401,10 @@ export class SecondLookEvidenceService {
     let list;
     try {
       list = loadDeliveredList(this.dir, String(input.listFile ?? ''));
-    } catch {
+    } catch (e) {
       throw new DomainError(
         'bad_list',
-        'That rule list is not one of the delivered lists, or it does not match its recorded digest',
+        `That rule list cannot be scored: ${e instanceof RuleListError ? e.message : 'it is not one of the delivered lists'}. Choose a delivered list, or publish this one again`,
         400,
       );
     }
