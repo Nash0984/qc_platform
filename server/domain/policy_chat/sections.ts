@@ -9,7 +9,7 @@
  * Data handled: none - policy text only.
  * Access: none - pure computation.
  */
-import type {Chunk} from './retrieval.js';
+import {OVERLAP_LIMIT, type Chunk} from './retrieval.js';
 
 /** One section of a source document: the passages it covers and their joined text, which is what gets embedded. */
 export interface Section {
@@ -34,12 +34,41 @@ export const SECTION_MIN_CHARS = 2000;
 export const SECTION_MAX_CHARS = 6000;
 
 /**
- * A regulation section heading in the stored (lower-case) text: "§ 275.11 sampling" and "§ 273.9 income and deductions" match;
- * "§ 275.11(b)", "see 275.11" and "§ 275.11 and 275.12" do not, because a heading has a title word, not a joining word, after the number.
- * https://regex101.com/?flavor=javascript&regex=%C2%A7%5Cs%3F%5Cd%2B%5C.%5Cd%2B%5Ba-z%5D%3F%20(%3F!(%3Fand%7Cor%7Cthrough%7Cto%7Cof%7Cin)%5Cb)%5Ba-z%5D%5B%5E.%5D%7B0%2C80%7D&flags=g&testString=%C2%A7%20275.11%20sampling.%0A%C2%A7%20275.11(b)%0Asee%20275.11%0A%C2%A7%20275.11%20and%20275.12
+ * A regulation section heading in the stored (lower-case) text. eCFR text puts a heading at the start of the text, after a sentence ends,
+ * or after the bracketed Federal Register history of the section before ("... oct. 17, 1996] § 273.7 work provisions"), or after a subpart title ("subpart a-administration § 275.1 general scope and purpose").
+ * "§ 275.11 sampling" there matches; "§ 275.11(b)", "see 275.11", "§ 275.11 and 275.12" and a cross-reference inside a sentence
+ * ("as defined in § 271.2 for purposes of this part", "the time limit of § 273.24 shall") do not.
  */
 const HEADING =
-  /§\s?\d+\.\d+[a-z]? (?!(?:and|or|through|to|of|in)\b)[a-z][^.]{0,80}/;
+  /(?<=^|[.\]]\s|subpart [a-z]+-[^.§]{1,80}\s)§\s?\d+\.\d+[a-z]? (?!(?:and|or|through|to|of|in)\b)[a-z][^.]{0,80}/;
+
+/**
+ * Joins a group's passages without the sentence each one repeats from the passage before (retrieval.ts sourceChunks carries
+ * one sentence of overlap), so the embedded text holds each sentence once. The repeat is the longest start of the passage,
+ * ending before a space and at most OVERLAP_LIMIT characters, that the passage before ends with as a whole sentence (after ".", ";" or ":", where sourceChunks splits).
+ */
+export function joinWithoutOverlap(group: readonly Chunk[]): string {
+  let text = group[0]?.text ?? '';
+  for (let i = 1; i < group.length; i++) {
+    const prev = group[i - 1].text,
+      cur = group[i].text;
+    let cut = 0;
+    for (
+      let k = cur.indexOf(' ');
+      k > 0 && k <= OVERLAP_LIMIT;
+      k = cur.indexOf(' ', k + 1)
+    ) {
+      const head = cur.slice(0, k);
+      if (
+        prev.endsWith(head) &&
+        (prev.length === k || /[.;:]\s$/.test(prev.slice(0, prev.length - k)))
+      )
+        cut = k + 1;
+    }
+    text += ` ${cur.slice(cut)}`;
+  }
+  return text;
+}
 
 /** The source id inside a passage id: src:ecfr-7cfr-275#12 gives ecfr-7cfr-275. */
 const sourceOf = (passageId: string): string =>
@@ -48,7 +77,7 @@ const sourceOf = (passageId: string): string =>
 /**
  * Cuts each document's passages into sections. A new section starts at a passage that holds a heading once the current
  * section has SECTION_MIN_CHARS, or at any passage that would push it past SECTION_MAX_CHARS. Sections never cross documents.
- * Passages carry one sentence of overlap already (retrieval.ts sourceChunks), so sections add none.
+ * The sentence each passage repeats from the one before is left out of the section text (joinWithoutOverlap).
  */
 export function sectionsOf(passages: readonly Chunk[]): Section[] {
   const out: Section[] = [];
@@ -57,7 +86,7 @@ export function sectionsOf(passages: readonly Chunk[]): Section[] {
   let source = '';
   const close = (): void => {
     if (!group.length) return;
-    const text = group.map(c => c.text).join(' ');
+    const text = joinWithoutOverlap(group);
     const first = group[0];
     out.push({
       id: `sec:${source}#${numberInSource++}`,

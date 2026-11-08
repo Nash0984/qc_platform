@@ -26,9 +26,11 @@ import {
   tokens,
 } from '../server/domain/policy_chat/retrieval.js';
 import {
+  joinWithoutOverlap,
   SECTION_MAX_CHARS,
   sectionsOf,
 } from '../server/domain/policy_chat/sections.js';
+import {unreadSources} from '../scripts/policy_chunks_ingest.js';
 import {
   EmbeddingError,
   httpEmbedder,
@@ -210,6 +212,11 @@ test('meaning search: every passage of every source sits in exactly one section,
     );
   }
   assert.equal(new Set(secs.map(s => s.id)).size, secs.length);
+  assert.deepEqual(
+    unreadSources(loadSourceManifest(), secs),
+    [],
+    'every stored source document gives at least one section, so npm run chunks:ingest runs on this checkout',
+  );
 });
 
 test('meaning search: a section starts at a regulation heading and carries it', () => {
@@ -223,6 +230,62 @@ test('meaning search: a section starts at a regulation heading and carries it', 
       s => !s.heading?.match(/§ \d+\.\d+ (and|or|through|to|of|in)\b/),
     ),
     'a cross-reference such as "§ 275.11 and 275.12" is never taken for a heading',
+  );
+  const one = (text: string) => [
+    {
+      id: 'src:doc#0',
+      kind: 'source' as const,
+      label: 'doc',
+      text,
+      citation: '7 CFR 273',
+    },
+  ];
+  assert.equal(
+    sectionsOf(
+      one('households as defined in § 271.2 for purposes of this part apply.'),
+    )[0].heading,
+    undefined,
+    'a cross-reference inside a sentence is not a heading',
+  );
+  assert.equal(
+    sectionsOf(
+      one('[61 fr 54317, oct. 17, 1996] § 273.7 work provisions. (a) text.'),
+    )[0].heading,
+    '§ 273.7 work provisions',
+    'a heading after the Federal Register history of the section before is found',
+  );
+});
+
+test('meaning search: a section holds the sentence two passages share only once', () => {
+  const p = (n: number, text: string) => ({
+    id: `src:doc#${n}`,
+    kind: 'source' as const,
+    label: 'doc',
+    text,
+    citation: '7 CFR 273',
+  });
+  assert.equal(
+    joinWithoutOverlap([
+      p(0, 'first one. shared sentence.'),
+      p(1, 'shared sentence. next one.'),
+    ]),
+    'first one. shared sentence. next one.',
+  );
+  assert.equal(
+    joinWithoutOverlap([
+      p(0, 'first one. ends here.'),
+      p(1, 'here. starts new.'),
+    ]),
+    'first one. ends here. here. starts new.',
+    'only a whole piece counts as the repeat, not the end of a word or sentence',
+  );
+  const passages = sourceChunks();
+  const secs = sectionsOf(passages);
+  const joined = secs.reduce((n, s) => n + s.text.length, 0);
+  const raw = passages.reduce((n, c) => n + c.text.length + 1, 0);
+  assert.ok(
+    joined < raw,
+    'the stored sources repeat sentences that the sections drop',
   );
 });
 
@@ -259,6 +322,7 @@ test('meaning search: the embedding client sends batches of 32 to {baseUrl}/embe
     baseUrl: 'https://embed.agency.example/v1/',
     model: 'test-model',
     dimensions: 4,
+    outboundHosts: ['embed.agency.example'],
     apiKey: 'k',
     fetchImpl: s.fetchImpl,
   });
@@ -282,6 +346,7 @@ test('meaning search: a refusal, a wrong size or an unknown answer from the embe
     baseUrl: 'https://embed.agency.example/v1',
     model: 'small-model',
     dimensions: 1024,
+    outboundHosts: ['embed.agency.example'],
     fetchImpl: fakeServer(384).fetchImpl,
   });
   await assert.rejects(wrongSize.embed(['a']), (e: Error) => {
@@ -293,6 +358,7 @@ test('meaning search: a refusal, a wrong size or an unknown answer from the embe
     baseUrl: 'https://embed.agency.example/v1',
     model: 'm',
     dimensions: 4,
+    outboundHosts: ['embed.agency.example'],
     fetchImpl: fakeServer(4, {status: 401}).fetchImpl,
   });
   await assert.rejects(refused.embed(['a']), /answered 401/);
@@ -300,7 +366,48 @@ test('meaning search: a refusal, a wrong size or an unknown answer from the embe
     baseUrl: 'https://embed.agency.example/v1',
     model: 'm',
     dimensions: 4,
+    outboundHosts: ['embed.agency.example'],
     fetchImpl: () => Promise.resolve(new Response('{"result":[]}')),
   });
   await assert.rejects(shapeless.embed(['a']), /unknown shape/);
+  const notJson = httpEmbedder({
+    baseUrl: 'https://embed.agency.example/v1',
+    model: 'm',
+    dimensions: 4,
+    outboundHosts: ['embed.agency.example'],
+    fetchImpl: () => Promise.resolve(new Response('<html>sign in</html>')),
+  });
+  await assert.rejects(notJson.embed(['a']), /unknown shape/);
+  const repeated = httpEmbedder({
+    baseUrl: 'https://embed.agency.example/v1',
+    model: 'm',
+    dimensions: 1,
+    outboundHosts: ['embed.agency.example'],
+    fetchImpl: () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: [0, 0, 2].map(index => ({index, embedding: [index]})),
+          }),
+        ),
+      ),
+  });
+  await assert.rejects(
+    repeated.embed(['a', 'b', 'c']),
+    /unknown shape/,
+    'a repeated or missing index would attach an embedding to the wrong text',
+  );
+  let sent = 0;
+  const offList = httpEmbedder({
+    baseUrl: 'https://other.example/v1',
+    model: 'm',
+    dimensions: 4,
+    outboundHosts: ['embed.agency.example'],
+    fetchImpl: () => {
+      sent++;
+      return Promise.resolve(new Response('{}'));
+    },
+  });
+  await assert.rejects(offList.embed(['a']), /may not call other\.example/);
+  assert.equal(sent, 0, 'a host off outboundHosts is never called');
 });

@@ -226,16 +226,6 @@ test('policyChat.search: off by default; an agency can turn it on; a wrong size,
     });
   const ok = withSearch(on);
   assert.deepEqual(validateInvariants(ok), []);
-  assert.equal(ok.policyChat?.search?.dimensions, 1024);
-  assert.equal(ok.policyChat?.search?.rrfK, 50);
-  assert.equal(
-    AgencyConfigSchema.safeParse({
-      ...base,
-      policyChat: {...base.policyChat, search: {...on, dimensions: 768}},
-    }).success,
-    false,
-    'the policy_chunks column holds 1,024 numbers, so another size is refused',
-  );
   assert.match(
     validateInvariants(withSearch({enabled: true})).join(' '),
     /set baseUrl, model and minSimilarity/,

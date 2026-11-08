@@ -81,7 +81,7 @@ DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', curren
 `;
 /**
  * Runs as the migration login, before SET ROLE, because pgvector is not a trusted extension: qcp_owner may not create it.
- * A superuser login (PGlite, the test server) creates it here; on a hosted database the host's administrator creates it once (docs/DATABASE.md).
+ * A superuser login (PGlite, the test server) creates it here; on a hosted database the host's administrator creates it once (docs/DATABASE.md). The tables name the type without a schema, so the extension must sit in public; a host that put it in another schema (Supabase's dashboard uses "extensions") gets the command that moves it.
  * When it already exists, IF NOT EXISTS returns before any rights check, so a login without the right still starts.
  */
 const EXTENSIONS = `
@@ -90,6 +90,13 @@ BEGIN
   CREATE EXTENSION IF NOT EXISTS vector;
 EXCEPTION WHEN insufficient_privilege THEN
   RAISE EXCEPTION 'The vector extension (pgvector) is not in database %, and login % may not add it. Ask the host administrator to run CREATE EXTENSION vector; in this database once, then start again.', current_database(), current_user;
+END $$;
+DO $$
+DECLARE at TEXT := (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector');
+BEGIN
+  IF at <> 'public' THEN
+    RAISE EXCEPTION 'The vector extension (pgvector) is in schema %, but the tables are in schema public and look for it there. Ask the host administrator to run ALTER EXTENSION vector SET SCHEMA public; in database %, then start again.', at, current_database();
+  END IF;
 END $$;
 `;
 const TRACKING = [

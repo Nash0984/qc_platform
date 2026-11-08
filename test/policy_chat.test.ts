@@ -12,7 +12,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, openTestDb} from './support.js';
-import {ingestPolicyChunks} from '../scripts/policy_chunks_ingest.js';
+import {
+  embeddingDimensions,
+  ingestPolicyChunks,
+  unreadSources,
+} from '../scripts/policy_chunks_ingest.js';
 import type {Section} from '../server/domain/policy_chat/sections.js';
 import type {Embedder} from '../server/domain/policy_chat/embedder.js';
 import {seedDemo} from '../tools/demo/seed.js';
@@ -825,12 +829,12 @@ test('meaning search: loading sections embeds only new or changed text, keeps th
   const first = countingEmbedder('model-a');
   assert.deepEqual(
     await ingestPolicyChunks(db, 'agency-1', first.embedder, sections),
-    {added: 3, updated: 0, kept: 0, removed: 0},
+    {added: 3, updated: 0, kept: 0, removed: 0, reused: 0},
   );
   const again = countingEmbedder('model-a');
   assert.deepEqual(
     await ingestPolicyChunks(db, 'agency-1', again.embedder, sections),
-    {added: 0, updated: 0, kept: 3, removed: 0},
+    {added: 0, updated: 0, kept: 3, removed: 0, reused: 0},
   );
   assert.deepEqual(
     again.sent,
@@ -844,13 +848,13 @@ test('meaning search: loading sections embeds only new or changed text, keeps th
   const third = countingEmbedder('model-a');
   assert.deepEqual(
     await ingestPolicyChunks(db, 'agency-1', third.embedder, edited),
-    {added: 0, updated: 1, kept: 1, removed: 1},
+    {added: 0, updated: 1, kept: 1, removed: 1, reused: 0},
   );
   assert.deepEqual(third.sent, ['section text 0, amended']);
   const newModel = countingEmbedder('model-b');
   assert.deepEqual(
     await ingestPolicyChunks(db, 'agency-1', newModel.embedder, edited),
-    {added: 0, updated: 2, kept: 0, removed: 0},
+    {added: 0, updated: 2, kept: 0, removed: 0, reused: 0},
     'a new model re-embeds every section',
   );
   const rows = (
@@ -879,6 +883,69 @@ test('meaning search: loading sections embeds only new or changed text, keeps th
     nearest.id,
     'sec:doc#1',
     'pgvector finds a stored embedding as its own nearest match',
+  );
+  assert.equal(
+    await embeddingDimensions(db),
+    1024,
+    'the embedding size is read from the policy_chunks column',
+  );
+});
+
+test('meaning search: a renumbered section copies its stored embedding, a kept one gets its new passage ids, and an empty list changes nothing', async () => {
+  const db = await openTestDb();
+  const sec = (n: number, text: string, passage = n): Section => ({
+    id: `sec:doc#${n}`,
+    sourceId: 'doc',
+    citation: '7 CFR 275',
+    passageIds: [`src:doc#${passage}`],
+    text,
+  });
+  const first = countingEmbedder('model-a');
+  await ingestPolicyChunks(db, 'agency-1', first.embedder, [
+    sec(0, 'alpha'),
+    sec(1, 'beta'),
+  ]);
+  // A new section at the top moves "alpha" and "beta" down by one id.
+  const shifted = countingEmbedder('model-a');
+  assert.deepEqual(
+    await ingestPolicyChunks(db, 'agency-1', shifted.embedder, [
+      sec(0, 'new text'),
+      sec(1, 'alpha'),
+      sec(2, 'beta'),
+    ]),
+    {added: 1, updated: 2, kept: 0, removed: 0, reused: 2},
+  );
+  assert.deepEqual(
+    shifted.sent,
+    ['new text'],
+    'only text with no stored match goes to the embedding server',
+  );
+  // A passage added inside section 0 renumbers the passages of section 1, whose text stays the same.
+  const kept = countingEmbedder('model-a');
+  await ingestPolicyChunks(db, 'agency-1', kept.embedder, [
+    sec(0, 'new text'),
+    sec(1, 'alpha', 7),
+    sec(2, 'beta'),
+  ]);
+  assert.deepEqual(kept.sent, []);
+  const row = (
+    await db.query<{passage_ids: string[]}>(
+      "SELECT passage_ids FROM policy_chunks WHERE id='sec:doc#1'",
+    )
+  ).rows[0];
+  assert.deepEqual(row.passage_ids, ['src:doc#7']);
+  await assert.rejects(
+    ingestPolicyChunks(db, 'agency-1', kept.embedder, []),
+    /No policy text sections to load, so nothing was changed/,
+  );
+  assert.equal(
+    (await db.query('SELECT id FROM policy_chunks')).rows.length,
+    3,
+    'an empty list removes no rows',
+  );
+  assert.deepEqual(
+    unreadSources([{id: 'doc'}, {id: 'missing'}], [sec(0, 'x')]),
+    ['missing'],
   );
 });
 
