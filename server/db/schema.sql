@@ -222,7 +222,7 @@ CREATE TABLE IF NOT EXISTS transmittals (
   case_ids TEXT NOT NULL DEFAULT '[]',
   file_text TEXT NOT NULL,
   file_hash TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released')),
+  status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released','withdrawn')),  -- withdrawn: a case in the draft was reopened, so the file is out of date
   created_by TEXT NOT NULL REFERENCES users(id),
   approved_by TEXT REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -458,11 +458,19 @@ CREATE TRIGGER negative_case_results_no_change BEFORE UPDATE OR DELETE ON negati
 DROP TRIGGER IF EXISTS negative_case_results_no_truncate ON negative_case_results;
 CREATE TRIGGER negative_case_results_no_truncate BEFORE TRUNCATE ON negative_case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
--- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNA, so only the release step can touch them
+-- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNA, so only the release step can touch them.
+-- Two paths set a session value for one case id: the Regional Office return (qcp.regional_return) and a supervisor's reopen (qcp.case_reopen).
+-- The reopen value lets a cleared case go back to supervisory review only: it clears cleared_by and cleared_at and leaves the findings as they are.
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE released integer := stage_mark('released'); cleared integer := stage_mark('cleared');
 BEGIN
   IF current_setting('qcp.regional_return', true) = OLD.id THEN RETURN NEW; END IF;
+  IF current_setting('qcp.case_reopen', true) = OLD.id AND OLD.stage = cleared AND NEW.stage = stage_mark('supervisory_review')
+      AND NEW.cleared_by IS NULL AND NEW.cleared_at IS NULL
+      AND NEW.item8 IS NOT DISTINCT FROM OLD.item8 AND NEW.disposition IS NOT DISTINCT FROM OLD.disposition
+      AND NEW.error_amount IS NOT DISTINCT FROM OLD.error_amount AND NEW.reviewer_id IS NOT DISTINCT FROM OLD.reviewer_id THEN
+    RETURN NEW;
+  END IF;
   IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition
       OR NEW.error_amount IS DISTINCT FROM OLD.error_amount OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id
       OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at) THEN
@@ -1112,7 +1120,7 @@ CREATE TABLE IF NOT EXISTS case_events (
   kind TEXT NOT NULL CHECK (kind IN ('stage','assignment')),
   from_value TEXT,
   to_value TEXT NOT NULL,
-  how TEXT NOT NULL DEFAULT 'normal' CHECK (how IN ('normal','skip','return','system')),
+  how TEXT NOT NULL DEFAULT 'normal' CHECK (how IN ('normal','skip','return','system','reopen')),  -- reopen: a supervisor sent a cleared case back to supervisory review
   reason TEXT,
   by_user TEXT NOT NULL,
   at TIMESTAMPTZ NOT NULL DEFAULT now()
