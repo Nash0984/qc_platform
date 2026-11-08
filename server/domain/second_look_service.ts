@@ -5,6 +5,7 @@
  * @file Runs the extra check list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/second_look_service
  * @remarks
+ * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`), and loading a learned list is refused when it was published by other scoring code (see second_look_rules.ts).
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
  * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
@@ -210,6 +211,8 @@ export class SecondLookService {
     private cfg: AgencyConfig,
     private audit: Audit,
     private qc: QcRules,
+    /** Where the delivered lists and their manifest live; a month run loads its list from here. */
+    private dir: string = SECOND_LOOK_DIR,
   ) {
     this.policy = new Policy(cfg);
   }
@@ -858,19 +861,30 @@ export class SecondLookService {
       this.db,
       this.cfg,
       this.audit,
+      this.dir,
     ).current();
-    if (!cur || !cur.enabled)
+    if (!cur?.enabled)
       throw new DomainError(
         'second_look_off',
         'The extra check list is switched off. Settings must be approved and enabled before it can run',
         409,
       );
-    return this.scoreFile(
-      sampleMonth,
-      loadSecondLookModel(cur.listFile, SECOND_LOOK_DIR, cur.roles),
-      runBy,
-      cur.version,
-    );
+    const model = loadSecondLookModel(cur.listFile, this.dir, cur.roles);
+    // The approval rests on evidence that scored one exact file. A list published again since then is not the approved list.
+    const ev = cur.evidenceId
+      ? await one<{rules_sha256: string}>(
+          this.db,
+          'SELECT rules_sha256 FROM second_look_evidence WHERE id=$1 AND agency_id=$2',
+          [cur.evidenceId, this.cfg.agencyId],
+        )
+      : null;
+    if (ev?.rules_sha256 !== model.list.fileSha256)
+      throw new DomainError(
+        'list_changed',
+        `The rule list ${JSON.stringify(cur.listFile)} is not the file that was approved: it was published again after its evidence was prepared. Switch the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again`,
+        409,
+      );
+    return this.scoreFile(sampleMonth, model, runBy, cur.version);
   }
 
   /**
