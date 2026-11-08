@@ -300,6 +300,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03).
 - Source: record `snap.qc.obbb_abawd_misapplication_exclusion_end` (`settings/rules/snap-qc-procedure.json:193`).
 - Test: none.
+- Stopped 2026-11-08: the memo is not stored (`settings/sources/` has no copy), so the end date and the four covered ABAWD changes cannot be matched against source text. Needs a stored copy (proposed file `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt`) and the exclusion field named in REV-12. The exclusion period ended 2025-11-01, so it only matters for fiscal year 2025 and 2026 reviews still open.
 
 ### REV-07 QC variance exclusion for misapplied OBBB noncitizen eligibility changes ends
 
@@ -308,6 +309,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: FNS SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Implementation Memorandum (2025-10-31).
 - Source: record `snap.qc.obbb_alien_misapplication_exclusion_end` (`settings/rules/snap-qc-procedure.json:230`).
 - Test: none.
+- Stopped 2026-11-08: the memo is not stored, so the end date and the late-implementing State rule cannot be matched against source text. Needs a stored copy (proposed file `settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt`) and the exclusion field named in REV-12.
 
 ### REV-08 Household refusal/failure to cooperate: days to return a signed release of information after agreeing or being asked
 
@@ -332,6 +334,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(vii).
 - Source: record `qc.variance_exclusion.new_provision_days` (`settings/rules/snap-qc-procedure.json:882`).
 - Test: none.
+- Stopped 2026-11-08: the day count is read by nothing. It needs the exclusion field named in REV-12, an agency setting for a State's early implementation date with its written notice to the FNA Regional Office (7 CFR 275.12(d)(2)(vii)(A); proposed `qcVarianceExclusion.earlyImplementation`), and a decision on the start date (the batch C notes cite New York v. Rollins, D. Or., tying it to the implementing memo date; recommended: the required implementation date the FNA memo names, as the regulation says).
 
 ### REV-11 A household terminated for refusing to cooperate with QC and reapplying after this many days from the end of the annual review period is not held ineligible for that refusal
 
@@ -348,6 +351,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(i).
 - Source: record `qc.variance_excl.unverifiable_income` (`settings/rules/snap-qc-procedure.json:952`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-13 Variance excluded: expedited case with postponed verification, in the first month of participation
 
@@ -356,6 +360,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(ii).
 - Source: record `qc.variance_excl.expedited_postponed_verification` (`settings/rules/snap-qc-procedure.json:1005`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false). Also a decision: 7 CFR 275.12(d)(2)(ii) says the exclusion applies "only to those cases which are selected for QC review in the first month of participation"; Handbook 310 s.753.2 also applies it to the second month when the household applied after the 15th (recommended: follow s.753.2 for that case only).
 
 ### REV-14 Variance excluded: change after certification that was not reported and was not required to be reported by the review date
 
@@ -364,6 +369,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(iii).
 - Source: record `qc.variance_excl.unreported_not_required` (`settings/rules/snap-qc-procedure.json:1063`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-15 Variance excluded: a questionable claimed deduction left out of the benefit level so certification would not be delayed
 
@@ -372,6 +378,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(iv).
 - Source: record `qc.variance_excl.questionable_expense_not_provided_for` (`settings/rules/snap-qc-procedure.json:1126`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-16 Variance excluded: information from an appropriate Federal source that the State correctly processed
 
@@ -380,6 +387,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(v).
 - Source: record `qc.variance_excl.federal_source_info` (`settings/rules/snap-qc-procedure.json:1180`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false). FNS-380-1 Item 14 cause code 8 says such a variance "is excluded from the error determination but must be recorded"; nothing checks cause 8 either.
 
 ### REV-17 Variance excluded: alien documentation verified through SAVE with the required proof
 
@@ -388,6 +396,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(vi)(A).
 - Source: record `qc.variance_excl.save_verification` (`settings/rules/snap-qc-procedure.json:1229`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-18 Variance excluded: State was waiting for a SAVE (INS) response
 
@@ -396,6 +405,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(vi)(B).
 - Source: record `qc.variance_excl.save_wait` (`settings/rules/snap-qc-procedure.json:1282`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-19 Variance excluded: new regulation or implementing memo for a Federal law change, within 120 days of the required implementation date
 
@@ -404,6 +414,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(vii).
 - Source: record `qc.variance_excl.new_provision_120_days` (`settings/rules/snap-qc-procedure.json:1335`).
 - Test: none.
+- Stopped 2026-11-08: same needs as REV-10 (exclusion field, early implementation setting, start-date decision). The test record also needs the limits in (vii)(B) to (F) checked against it: no exclusion before the State implemented, none for a State that implemented after the period, the period always ends on day 120.
 
 ### REV-20 Variance excluded: State correctly followed incorrect written policy from an authorized Departmental employee
 
@@ -412,6 +423,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(viii).
 - Source: record `qc.variance_excl.incorrect_written_federal_policy` (`settings/rules/snap-qc-procedure.json:1393`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-21 Variance excluded: child support deduction variance from an unreported change since the last certification
 
@@ -420,6 +432,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.12(d)(2)(ix).
 - Source: record `qc.variance_excl.child_support_unreported_change` (`settings/rules/snap-qc-procedure.json:1442`).
 - Test: none.
+- Stopped 2026-11-08: no code records which 7 CFR 275.12(d)(2) exclusion a reviewer applied or checks its test record. Comparison II takes the reviewer's figures "excluding any variances as appropriate" (Handbook 310 s.622.1) with no check. Needs the owner's name for the finding field that holds the exclusion and its facts (proposed `exclusion`), and a decision on how an exclusion changes the result (recommended: the reviewer still builds Comparison II; clearing is refused when a recorded exclusion's test record is false).
 
 ### REV-22 Restored or retroactive benefits in the sample month are excluded from the eligibility and basis of issuance determination
 
@@ -469,6 +482,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.13(c)(2).
 - Source: record `qc.negative.save_variance_excluded` (`settings/rules/snap-qc-procedure.json:1680`).
 - Test: none.
+- Stopped 2026-11-08: FNS-245 has no item for this exclusion, so no code records it. Needs the owner's name for the FNS-245 findings field that holds the SAVE facts (proposed `saveExclusion` in `negativeReview`), and a decision on the result (recommended: the action counts as valid when the test record is true, with the facts frozen in `negative_case_results`, which needs a column name, proposed `save_exclusion`).
 
 ### REV-28 Negative case may be reported not completed only when the record cannot be located after all reasonable efforts (lateness alone is not a basis without FNA approval)
 
@@ -477,6 +491,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.13(e)(1).
 - Source: record `qc.negative.not_completed_no_late_reason` (`settings/rules/snap-qc-procedure.json:1741`).
 - Test: none.
+- Stopped 2026-11-08: the platform accepts FNS-245 item N code 3 with no reason. Needs the owner's name for the reason field (proposed `notCompleteReason`, values record not found or late with prior FNA approval) and a decision: FNS-245 item N code 3 also allows a reviewer "unable to process the case", which 7 CFR 275.13(e)(1) does not (recommended: follow the regulation and accept only the two reasons).
 
 ### REV-29 Negative case not subject to review: dropped by oversampling correction or listed incorrectly in the negative frame
 
