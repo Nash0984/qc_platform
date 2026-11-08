@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Business rules: SNAP quality control
 
-This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 72 with code (High or Medium) and 105 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
+This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 74 with code (High or Medium) and 103 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
 
 Sources read: `settings/rules/snap-qc-sampling.json`, `snap-qc-procedure.json`, `snap-qc-liability.json` and the `qc.*` and `snap.param.tolerance` records in `snap.json`; the code that reads them in `server/domain/` and `server/rules/`; the phase 2 batch C notes (13 QC review rules mapped, 46 requirements with no code); and the JAWN files `jawnarch/artifacts/jawn-quality-control/source/engine/fns310PolicyRules.service.ts` and `jawnarch/artifacts/jawn-iee/source/quality-control/`. The eligibility, procedure and per-jurisdiction rule files (`snap-eligibility.json`, `snap-procedure.json`, `snap-state-*.json`) hold certification rules that QC reviewers apply; they are out of this list.
 
@@ -20,7 +20,7 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Group                                 | Rules | P0  | P1  | P2  | High | Medium | Low |
 | ------------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
 | Sampling                              | 19    | 12  | 7   | 0   | 14   | 0      | 5   |
-| Case review and variance              | 29    | 24  | 5   | 0   | 7    | 0      | 22  |
+| Case review and variance              | 29    | 24  | 5   | 0   | 9    | 0      | 20  |
 | Error findings and tolerance          | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
 | Reporting to FNA                      | 18    | 12  | 6   | 0   | 6    | 0      | 12  |
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
@@ -29,13 +29,13 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 68   | 4      | 105 |
+| Total                                 | 177   | 123 | 41  | 13  | 70   | 4      | 103 |
 
 ## P0 rules below High confidence
 
-68 P0 rules are below High. 2 are Medium and 66 are Low.
+66 P0 rules are below High. 2 are Medium and 64 are Low.
 
-- Case review and variance: REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-26, REV-27, REV-28, REV-29.
+- Case review and variance: REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-27, REV-28.
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
 - Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
@@ -455,11 +455,12 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-26 Negative case valid: record documents that denial, suspension or termination was correct for the reason in the notice
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.valid_test` decides it. Source text: "A negative case shall be considered valid if the reviewer is able to verify through documentation in the household case record that a household was correctly denied, ..."
-- Citation: 7 CFR 275.13(c)(1).
-- Source: record `qc.negative.valid_test` (`settings/rules/snap-qc-procedure.json:1631`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a negative case coded complete (FNS-245 item N code 1), when the reviewer records items J, L and M, then the action is valid when the case record verifies the reason given (item L code 1) or a contact beyond the record verifies it (item M code 1). It is invalid when neither verifies the reason given: item M blank, code 3, or code 2 (correct for another reason). A notice that broke the rules (item J code 2) makes it invalid (Handbook 310 s.1350.2). Clearing freezes the result in `negative_case_results`.
+- Citation: 7 CFR 275.13(c)(1): "A negative case shall be considered valid if the reviewer is able to verify through documentation in the household case record that a household was correctly denied, suspended, or terminated from the program in accordance with the reason for the action given by the State agency in the notice." "the QC reviewer may contact the household or a collateral contact to verify the correctness of the specific negative action under review." "If the reviewer is unable to verify the correctness of the State agency's decision to deny, suspend, or terminate the case for the specific reason given for the action, the negative case shall be considered invalid." FNS-245 items J, L, M; Handbook 310 s.1350.2.
+- Source: `server/domain/negative_review.ts` `negativeFinding()`; `server/domain/cases.ts` `negativeItems()`, `freezeNegative()`.
+- Test: `test/negative_review.test.ts` "REV-26: 7 CFR 275.13(c)(1) as stored decides the three outcomes" and "Handbook 310 s.1350.2: an action is valid only with a valid reason and a correct notice"; `test/workflow.test.ts` "FNS-245: a negative case with its findings moves through supervisory review".
+- Note: Record `qc.negative.valid_test` (`settings/rules/snap-qc-procedure.json:1631`) holds the same test without the notice condition and is not read by code. Keep one (`.handoff/backlog.md`).
 
 ### REV-27 Negative case: variance excluded when the erroneous action rested on an erroneous SAVE alien-status verification and the State supplied the three items
 
@@ -479,11 +480,12 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-29 Negative case not subject to review: dropped by oversampling correction or listed incorrectly in the negative frame
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.not_subject_extra_reasons` decides it. Source text: "A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame."
-- Citation: 7 CFR 275.13(e)(2).
-- Source: record `qc.negative.not_subject_extra_reasons` (`settings/rules/snap-qc-procedure.json:1804`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a negative case dropped by the oversampling correction or listed in error, when the reviewer codes FNS-245 item N code 4 or code 2, then no FNS-245 findings are asked for, the case is cleared with no valid or invalid result, and the 7 CFR 275.16(b)(4) "not complete" share leaves it out of the sample.
+- Citation: 7 CFR 275.13(e)(2): "Negative cases which are not subject to review, if they have not been eliminated in the sampling process, shall be eliminated in the review process. In addition to cases listed in § 275.11(f)(2), these shall include: (i) A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame." FNS-245 item N: "If Code 2 is entered in this item, no further entries are required on this schedule."
+- Source: `settings/data/fns-245-codes.json` (item N); `server/domain/cases.ts` `negativeItems()`, `freezeNegative()`; `server/domain/corrective_actions.ts` `sampleShare()`.
+- Test: `test/workflow.test.ts` "REV-29: a negative case dropped by the oversampling correction"; `test/corrective_actions.verify.test.ts` "7 CFR 275.16(b)(4): the negative "not complete" share is counted from the FNS-245 disposition stored on each case".
+- Note: Record `qc.negative.not_subject_extra_reasons` (`settings/rules/snap-qc-procedure.json:1804`) is not read by code; the item N codes carry the rule.
 
 ## Error findings and tolerance
 

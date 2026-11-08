@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Negative cases: REV-26 and REV-29 proved
+
+- A test reads 7 CFR 275.13(c)(1) from the stored eCFR file and checks the three outcomes: valid from the case record, valid after a contact beyond the record, and invalid when the reason given is not verified.
+- A test takes a negative case coded FNS-245 item N code 2 (listed in error) and code 4 (correction for oversampling) through Determination with no FNS-245 findings, through supervisory review and clearing, and checks that it is frozen with no valid or invalid result (7 CFR 275.13(e)(2)).
+- REV-26 and REV-29 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 70 High, 4 Medium, 103 Low.
+
 ## 2026-11-08 Case review: an active case the agency issued nothing for is not subject to review
 
 - An active case coded complete (Form FNS-380-1 item 7 code 1) whose authorized allotment is $0 once restored or back benefits are left out cannot leave Determination. The check tells the reviewer to code it 2 not subject to review (Handbook 310 s.130, s.332).

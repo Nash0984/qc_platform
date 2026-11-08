@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2, and that only FNS-245 codes can be saved.
+ * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2 and the three outcomes of 7 CFR 275.13(c)(1) as stored, and that only FNS-245 codes can be saved.
  * @module negative_review.test
- * @see FNS-245 items H to N; Handbook 310 s.1350, s.1360
+ * @see FNS-245 items H to N; Handbook 310 s.1350, s.1360; 7 CFR 275.13(c)(1)
  * @remarks
  * Data handled: none - FNS-245 code values only.
  * Access: none - pure computation.
@@ -93,6 +93,35 @@ test('Handbook 310 s.1350.2: an action is valid only with a valid reason and a c
     'invalid',
     'a wrong notice makes the action invalid whatever the reason',
   );
+});
+
+test('REV-26: 7 CFR 275.13(c)(1) as stored decides the three outcomes: verified from the record, verified by contact, and not verified', () => {
+  const cfr = flat(source('ecfr-7cfr-275.xml'));
+  for (const quote of [
+    'A negative case shall be considered valid if the reviewer is able to verify through documentation in the household case record that a household was correctly denied, suspended, or terminated from the program in accordance with the reason for the action given by the State agency in the notice.',
+    'the QC reviewer may contact the household or a collateral contact to verify the correctness of the specific negative action under review.',
+    "If the reviewer is unable to verify the correctness of the State agency's decision to deny, suspend, or terminate the case for the specific reason given for the action, the negative case shall be considered invalid.",
+  ])
+    assert.ok(cfr.includes(quote), quote);
+  // Verified from the case record: item L code 1.
+  assert.equal(negativeFinding(valid), 'valid');
+  // The record does not verify it (item L code 2); a contact beyond the record verifies the reason given (item M code 1).
+  assert.equal(
+    negativeFinding({...valid, reasonValid: '2', expanded: '1'}),
+    'valid',
+  );
+  // Not verified for the specific reason given: no review beyond the record, one that found it invalid, or one that found another reason.
+  for (const expanded of [undefined, '3', '2'])
+    assert.equal(
+      negativeFinding({
+        ...valid,
+        reasonValid: '2',
+        ...(expanded ? {expanded} : {}),
+        ...(expanded === '2' ? {otherReason: '8'} : {}),
+      }),
+      'invalid',
+      `item M ${expanded ?? 'blank'}`,
+    );
 });
 
 test('a completed negative review lists each FNS-245 item it still lacks', () => {
