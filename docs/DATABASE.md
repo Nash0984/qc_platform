@@ -91,6 +91,7 @@ Not built: that second database. Until it exists, each agency confirms its safeg
 
 - Before launch there is one file, `server/db/schema.sql`. Edit it in place and rebuild every database after a change.
 - After the first database holds data you must keep, freeze the baseline. Put each change in a new numbered file that runs once. Never edit an applied file. The list of files is `MIGRATIONS` in `server/db/client.ts`.
+- The schema creates the `vector` extension (pgvector) for the policy chat's meaning-based search. The extension is not trusted, so the migration login cannot create it. Before the first migration, the host's administrator runs `CREATE EXTENSION vector;` once in the agency's database (Neon, Supabase and Amazon RDS all offer pgvector). The schema's `CREATE EXTENSION IF NOT EXISTS vector` then finds it. The embedded database loads it from `@electric-sql/pglite-pgvector`.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file changed after it ran, the server stops with a message that says to rebuild.
 - `npm run db:check` compares a hosted database with a fresh one built from the files. It compares columns, constraints, indexes, triggers, functions, views, sequences, policies, the row-level security flags and the grants to the three group roles. It also lists parts that exist only in the hosted database. It reads the catalog only, never rows.
 
