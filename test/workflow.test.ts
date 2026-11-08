@@ -678,7 +678,7 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
       e.code === 'frozen_result_changed' &&
       e.status === 409 &&
       e.message ===
-        `These cases changed after they were cleared, so this upload was not approved: ${named}. Reopen each case, clear it again in supervisory review, then draft a new upload file.`,
+        `These cases changed after they were cleared, so this upload was not approved: ${named}. Reopen each case, clear it again in supervisory review, then make a new Federal upload file.`,
   );
   assert.equal((await svc.get(dir, a.summary.id)).summary.stageName, 'Cleared');
   assert.equal((await svc.getTransmittal(dir, t.id)).status, 'drafted');
@@ -1139,7 +1139,7 @@ test('REP-18 with reopen: a case changed after clearing is refused at release, r
     (e: {code?: string; message?: string}) =>
       e.code === 'frozen_result_changed' &&
       e.message ===
-        `These cases changed after they were cleared, so this upload was not approved: ${a.summary.reviewNo}. Reopen each case, clear it again in supervisory review, then draft a new upload file.`,
+        `These cases changed after they were cleared, so this upload was not approved: ${a.summary.reviewNo}. Reopen each case, clear it again in supervisory review, then make a new Federal upload file.`,
   );
   const r = await svc.reopen(
     sup,
