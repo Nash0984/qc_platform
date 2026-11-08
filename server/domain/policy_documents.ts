@@ -43,7 +43,7 @@ const httpsUrl = z
 export const DOC_TYPES = [
   'action_transmittal',
   'information_memo',
-  'fns_memo',
+  'fna_memo',
   'qc_policy_memo',
   'regulation',
   'handbook',
@@ -193,7 +193,7 @@ export class PolicyDocumentService {
       doc_type:
         | 'action_transmittal'
         | 'information_memo'
-        | 'fns_memo'
+        | 'fna_memo'
         | 'qc_policy_memo'
         | 'regulation'
         | 'handbook'

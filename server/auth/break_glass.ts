@@ -59,7 +59,7 @@ export class BreakGlassService {
     if (!this.cfg.breakGlass)
       throw new DomainError(
         'BREAKGLASS_NOT_CONFIGURED',
-        "Set up emergency access first: a system administrator adds the break-glass email and the longest time it may stay on to this agency's settings.",
+        "Set up emergency access first: an agency administrator adds the break-glass email and the longest time it may stay on to this agency's settings.",
         503,
       );
     return this.cfg.breakGlass;

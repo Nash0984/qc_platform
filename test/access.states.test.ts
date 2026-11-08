@@ -36,7 +36,7 @@ const CASE_READ: Record<string, string> = {
   qc_reviewer: 'case:read:assigned',
   qc_supervisor: 'case:read:unit',
   qc_director: 'case:read:state',
-  fns_reviewer: 'case:read:all',
+  fna_reviewer: 'case:read:all',
 };
 /** DQ-1: a reviewer may also read, by grade, the cases of lower grades in the same unit (docs/ROLE_MODEL.md, "Reviewer grades"). No other extra scope. */
 const EXTRA_READ: Record<string, string[]> = {
@@ -87,7 +87,7 @@ for (const state of STATES)
         assert.equal(v.permissions.includes('case:read:transmitted'), false, r);
     });
     test('federal reviewers read every case and the statewide numbers', () => {
-      const p = pol.permissionsOf(who(['fns_reviewer']));
+      const p = pol.permissionsOf(who(['fna_reviewer']));
       assert.ok(p.has('case:read:all') && p.has('analytics:read:state'));
     });
     test('committee-type roles see transmitted results only', () => {

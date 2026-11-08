@@ -10,6 +10,7 @@
  * Access: `language:manage` to change languages, wording, the reading limit, the word list and the interpreter lists; `letter:send`, `call:handle` or `language:manage` to record language choices and request interpreters; `call:handle` or `language:manage` to book one or change a request's step; `letter:send`, `letter:edit`, `letter:approve`, `call:handle` or `language:manage` to open the languages, wording, word list, request list and report. A household's choice, and any request tied to a case, also need case read on that case (mustReadCase, Policy.canReadCase): with a grade read to view, without one to record or change. So `letter:edit` alone (policy staff) sees no case's choice and only the requests with no case. The request list leaves out cases the person cannot read before its row limit, and each refusal is logged against the case.
  */
 import {randomUUID} from 'node:crypto';
+import {RE2JS} from 're2js';
 import {z} from 'zod';
 import {one, q} from '../db/client.js';
 import {
@@ -96,7 +97,7 @@ const OPTION_SEEDS: Record<
     ['no_show', 'No-show'],
   ],
 };
-/** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not switched off. */
+/** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not turned off. */
 const LOCKED = new Set(['status:requested', 'context:hearing']);
 const OptionKind = z.enum(['service_type', 'context', 'status']);
 const OptionCode = z
@@ -143,7 +144,11 @@ const RECORD = ['letter:send', 'call:handle', 'language:manage'];
 /** Who may book an interpreter or move a request to another step. */
 const BOOK = ['call:handle', 'language:manage'];
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** True when `term` appears in `text`, ignoring case, with a word boundary at both ends. RE2 (re2js) runs in linear time, and RE2JS.quote keeps a term from the list from being read as an expression. */
+const hasWord = (text: string, term: string): boolean =>
+  RE2JS.compile(`(?i)\\b${RE2JS.quote(term)}\\b`)
+    .matcher(text)
+    .find();
 
 /** The interpreter request columns a booking needs. */
 interface BookingRow {
@@ -486,7 +491,7 @@ export class LanguageAccessService extends CaseAccessService {
     );
     return rows
       .map(r => r.term)
-      .filter(t => new RegExp(`\\b${esc(t)}\\b`, 'i').test(text))
+      .filter(t => hasWord(text, t))
       .sort();
   }
   /** The reading grade is a warning, not a block. Only English is scored: the measure does not fit other languages, so other languages are checked by human review. */
@@ -659,7 +664,7 @@ export class LanguageAccessService extends CaseAccessService {
     if (!b.enabled && LOCKED.has(`${k}:${c}`))
       throw new DomainError(
         'locked',
-        'The program relies on this choice, so it can be renamed but not switched off.',
+        'The program relies on this choice, so it can be renamed but not turned off.',
         409,
       );
     await this.seedOptions();

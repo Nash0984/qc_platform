@@ -387,11 +387,11 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     assert.equal(smtp.mails.length, 1);
     assert.equal(smtp.mails[0].from, 'snap-office@state.example');
     assert.equal(smtp.mails[0].to, 'client@demo.example');
-    assert.match(
-      smtp.mails[0].data,
-      new RegExp(
-        `Case ${c1.case_number}: Call to book your interview\\. Call 555-0100\\.`,
+    assert.ok(
+      smtp.mails[0].data.includes(
+        `Case ${c1.case_number}: Call to book your interview. Call 555-0100.`,
       ),
+      smtp.mails[0].data,
     );
     // Text: one POST to the gateway with the bearer token and the message.
     assert.equal(calls.length, 1);

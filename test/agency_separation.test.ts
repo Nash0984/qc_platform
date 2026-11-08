@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users and makes the first security manager only while the agency has none, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
+ * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users and makes the first security manager only while the agency has none, and db_check notices a changed grant. Also proves the schema refuses a group role made earlier with more rights than it needs, such as BYPASSRLS. The agency itself is kept apart by its own database, not by row rules.
  * @module agency_separation.test
  * @see S-22
  * @see docs/DATABASE.md
@@ -12,10 +12,13 @@
  */
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
-import type {PGlite} from '@electric-sql/pglite';
+import {PGlite} from '@electric-sql/pglite';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {openLocalDb} from '../server/db/client.js';
 import {bindAgency, AgencyLoginError} from '../server/db/agency.js';
-import {createHash, createHmac} from 'node:crypto';
+import {createHash, createHmac, randomBytes} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
 import {createFirstAccount, usersInAgency} from '../scripts/create_admin.js';
 import {bootWorld} from './support.js';
@@ -217,7 +220,7 @@ test('db_login makes the SCRAM-SHA-256 verifier of RFC 7677, so the server can c
 });
 
 test('db_login makes a role with no superuser rights, stores only a verifier, and does nothing when the password is too short', async () => {
-  const password = 'test-only-password-for-a-new-login';
+  const password = randomBytes(24).toString('base64url');
   assert.equal(
     await makeLogin(db, {
       login: 'app_c',
@@ -360,4 +363,19 @@ test('create_admin recovers an agency whose administrators and security managers
     both.map(r => ('password' in r ? 'made' : 'refused')).sort(),
     ['made', 'refused'],
   );
+});
+
+test('the schema refuses a group role made earlier with more rights than it needs, such as BYPASSRLS (AC-6)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qcp-role-'));
+  try {
+    const pre = new PGlite(dir);
+    await pre.exec('CREATE ROLE qcp_app NOLOGIN BYPASSRLS');
+    await pre.close();
+    await assert.rejects(
+      openLocalDb(dir),
+      /Role qcp_app has more rights than it needs/,
+    );
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
 });

@@ -70,6 +70,8 @@ export interface Reference {
   DISP: Record<string, string>;
   /** FNS-245 item N disposition codes, for a negative case. */
   NEGATIVE_DISP: Record<string, string>;
+  /** FNS-245 code tables for a negative review: disposition, actionType (item H), notice (J), reason (K), reasonValidity (L), expandedReview (M). */
+  FNS245: Record<string, Record<string, string>>;
   stages: string[];
   dispositionDays: number;
   dueSoonDays: number;
@@ -94,7 +96,7 @@ export const roleName = (r: string): string => {
   if (typeof own === 'string' && own) return own;
   const t = r
     .split('_')
-    .map(w => (['qc', 'qa', 'fns', 'iee'].includes(w) ? w.toUpperCase() : w))
+    .map(w => (['qc', 'qa', 'fna', 'iee'].includes(w) ? w.toUpperCase() : w))
     .join(' ');
   return t ? t[0].toUpperCase() + t.slice(1) : r;
 };
@@ -116,10 +118,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The HTTP methods the API answers. A fixed list lets the compiler catch a call that passes the address where the method goes. */
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 const inflight = new Map<string, Promise<unknown>>();
 /** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
 export function api<T = unknown>(
-  method: string,
+  method: ApiMethod,
   url: string,
   body?: unknown,
 ): Promise<T> {
@@ -134,7 +139,7 @@ export function api<T = unknown>(
   return p;
 }
 async function request<T>(
-  method: string,
+  method: ApiMethod,
   url: string,
   body?: unknown,
 ): Promise<T> {

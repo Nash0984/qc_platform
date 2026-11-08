@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Security notices for the security manager: privileged role requests waiting for a decision (approve or refuse, with a reason and a fresh second factor, gate HG-14), account changes (switched off, roles removed, moved to another office), unusual use of privileged accounts, inactivity and access-review events, each marked done once looked at.
+ * @file Security notices for the security manager: privileged role requests waiting for a decision (approve or refuse, with a reason and a fresh second factor, gate HG-14), account changes (turned off, roles removed, moved to another office), unusual use of privileged accounts, inactivity and access-review events, each marked done once looked at.
  * @module pages/security_notices
  * @see NIST SP 800-53 Rev. 5 AC-2(h), AC-2(12), AC-5; HG-14; docs/ACCOUNT_MANAGEMENT.md; docs/AUTH_DESIGN.md
  * @remarks
@@ -42,7 +42,7 @@ import {
 
 /** Plain names for each kind of notice. */
 const SIGNAL: Record<string, string> = {
-  disabled: 'Account switched off',
+  disabled: 'Account turned off',
   roles_removed: 'Roles removed',
   transferred: 'Moved or changed job',
   privileged_role_granted: 'Privileged role given',

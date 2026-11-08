@@ -121,7 +121,7 @@ export class RegionalService {
     if (c.stage !== marks.released)
       throw new DomainError(
         'not_released',
-        'The case has not been released to FNA, so there is no Regional Office outcome to record',
+        'The case has not been sent to the Federal office, so there is no Regional Office outcome to record. Record it after the case is sent.',
         409,
       );
     const id = randomUUID();

@@ -5,6 +5,7 @@
  * @file Runs the extra check list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/second_look_service
  * @remarks
+ * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), when the running scoring code is not the code that scored that evidence (`second_look_evidence.code_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal. When there is no approved digest or no case in the month it writes one second_look.file_run failure audit entry instead.
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
  * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
@@ -27,6 +28,8 @@ import {
 import {
   loadDeliveredList,
   indexRules,
+  RuleListError,
+  runningCodeSha256,
   SECOND_LOOK_DIR,
   secondLookIndexed,
   type CaseSecondLook,
@@ -47,6 +50,8 @@ export interface SecondLookModel {
 }
 export const MODEL_ID = 'snap_qc_rule_list';
 const SOURCE_VERSION = 'giannella-v2.7.0';
+/** A learned list's model version: the first 12 hex characters of its file digest. */
+const LEARNED_VERSION_CHARS = 12;
 export {SECOND_LOOK_DIR};
 
 /** Builds the model identity for a delivered list, from the manifest. The file name carries the budget (budget05 or budget10). */
@@ -56,16 +61,22 @@ export function loadSecondLookModel(
   roles: ('core' | 'buffer')[] = ['core'],
 ): SecondLookModel {
   const list = loadDeliveredList(dir, listFile);
-  // A learned list has no review budget; it is identified by its own digest.
+  return {...modelIdentity(listFile, list.fileSha256), listFile, roles, list};
+}
+
+/** The model id, version and budget of a list file with this digest. A learned list has no review budget; it is identified by its own digest. */
+function modelIdentity(
+  listFile: string,
+  sha256: string,
+): Pick<SecondLookModel, 'id' | 'version' | 'budget'> {
+  // A learned list file name: matches "learned_test.csv", rejects "learned-test.csv" and "learned_x.csv.bak".
   if (/^learned_[a-z0-9_]+\.csv$/.test(listFile))
     return {
       id: 'learned-rules',
-      version: list.fileSha256.slice(0, 12),
-      listFile,
+      version: sha256.slice(0, LEARNED_VERSION_CHARS),
       budget: 'learned',
-      roles,
-      list,
     };
+  // A delivered list's review budget: matches "..._budget05.csv" (captures "05"), rejects "..._budget5.csv".
   const m = /budget(05|10)\.csv$/.exec(listFile);
   if (!m)
     throw new DomainError(
@@ -73,22 +84,38 @@ export function loadSecondLookModel(
       'List file name must end in budget05.csv or budget10.csv, or be a learned list',
       400,
     );
-  return {
-    id: MODEL_ID,
-    version: SOURCE_VERSION,
-    listFile,
-    budget: m[1] as '05' | '10',
-    roles,
-    list,
-  };
+  return {id: MODEL_ID, version: SOURCE_VERSION, budget: m[1] as '05' | '10'};
 }
 
+/** Why a run under the approved settings was refused, recorded on every case of the month: the error codes the settings checks already use. */
+export type RefusedReason = 'bad_list' | 'list_changed';
 export type UnavailableReason =
   | Extract<CaseSecondLook, {status: 'unavailable'}>['reason']
   | 'case_type_not_modelled'
   | 'program_not_modelled'
   | 'calculation_failed'
-  | 'case_data_unreadable';
+  | 'case_data_unreadable'
+  | RefusedReason;
+/** Every reason a look can record as unavailable, for code that must cover each one (the case page words them for staff). */
+export const UNAVAILABLE_REASONS = [
+  'household_size_unavailable',
+  'rule_inputs_unavailable',
+  'no_rules_for_band',
+  'case_type_not_modelled',
+  'program_not_modelled',
+  'calculation_failed',
+  'case_data_unreadable',
+  'bad_list',
+  'list_changed',
+] as const satisfies readonly UnavailableReason[];
+/** Fails to compile when a reason is added to UnavailableReason but not to UNAVAILABLE_REASONS. */
+const everyReasonListed: Exclude<
+  UnavailableReason,
+  (typeof UNAVAILABLE_REASONS)[number]
+> extends never
+  ? true
+  : never = true;
+void everyReasonListed;
 export type SecondLookResult = 'flagged' | 'not_flagged' | 'unavailable';
 export interface PredictionRow {
   id: string;
@@ -210,6 +237,8 @@ export class SecondLookService {
     private cfg: AgencyConfig,
     private audit: Audit,
     private qc: QcRules,
+    /** Where the delivered lists and their manifest live; a month run loads its list from here. */
+    private dir: string = SECOND_LOOK_DIR,
   ) {
     this.policy = new Policy(cfg);
   }
@@ -239,7 +268,7 @@ export class SecondLookService {
       data: string;
     }>(
       this.db,
-      'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND agency_id=$2',
+      "SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND agency_id=$2 AND kind='qc'",
       [caseId, this.cfg.agencyId],
     );
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
@@ -451,6 +480,22 @@ export class SecondLookService {
     runBy: string,
     settingsVersion: number | null = null,
   ): Promise<RunSummary> {
+    const cases = await this.monthCases(sampleMonth);
+    const idx = indexRules(model.list, model.roles); // built once; every case is checked against only its own household band
+    const rows = cases.map(c =>
+      this.evaluate(c, model, idx, 'file_run', runBy),
+    );
+    return this.writeRun(
+      sampleMonth,
+      {...model, sha256: model.list.fileSha256},
+      rows,
+      runBy,
+      settingsVersion,
+    );
+  }
+
+  /** Every case of a month's file, in a fixed order. Refuses a badly written month and a month with no cases. */
+  private async monthCases(sampleMonth: string) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth))
       throw new DomainError('bad_month', 'Month must look like 2026-09', 400);
     const cases = await q<{
@@ -461,7 +506,7 @@ export class SecondLookService {
       data: string;
     }>(
       this.db,
-      'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE agency_id=$1 AND sample_month=$2 ORDER BY id',
+      "SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE agency_id=$1 AND sample_month=$2 AND kind='qc' ORDER BY id",
       [this.cfg.agencyId, sampleMonth],
     );
     if (!cases.length)
@@ -470,10 +515,24 @@ export class SecondLookService {
         'There are no cases for that month',
         404,
       );
-    const idx = indexRules(model.list, model.roles); // built once; every case is checked against only its own household band
-    const rows = cases.map(c =>
-      this.evaluate(c, model, idx, 'file_run', runBy),
-    );
+    return cases;
+  }
+
+  /**
+   * Stores a month run: its prediction rows, the run row, the work list (flagged cases plus a random comparison group of the same size)
+   * and the audit entry. A refused run has only unavailable rows, so its work list is empty and its audit outcome is `failure` with the reason.
+   */
+  private async writeRun(
+    sampleMonth: string,
+    model: Pick<
+      SecondLookModel,
+      'id' | 'version' | 'listFile' | 'budget' | 'roles'
+    > & {sha256: string},
+    rows: PredictionRow[],
+    runBy: string,
+    settingsVersion: number | null,
+    refused?: RefusedReason,
+  ): Promise<RunSummary> {
     const seed = randomBytes(8).toString('hex');
     const flagged = rows.filter(r => r.result === 'flagged'),
       notFlagged = rows.filter(r => r.result === 'not_flagged');
@@ -494,7 +553,7 @@ export class SecondLookService {
       modelId: model.id,
       modelVersion: model.version,
       listFile: model.listFile,
-      listSha256: model.list.fileSha256,
+      listSha256: model.sha256,
       budget: model.budget,
       comparisonSeed: seed,
       nCases: rows.length,
@@ -578,8 +637,9 @@ export class SecondLookService {
         action: 'second_look.file_run',
         resourceType: 'second_look_run',
         resourceId: run.id,
-        outcome: 'success',
+        outcome: refused ? 'failure' : 'success',
         detail: {
+          ...(refused ? {reason: refused} : {}),
           month: sampleMonth,
           model: run.modelId,
           version: run.modelVersion,
@@ -858,19 +918,124 @@ export class SecondLookService {
       this.db,
       this.cfg,
       this.audit,
+      this.dir,
     ).current();
-    if (!cur || !cur.enabled)
+    if (!cur?.enabled)
       throw new DomainError(
         'second_look_off',
-        'The extra check list is switched off. Settings must be approved and enabled before it can run',
+        'The extra check list is off. Settings must be approved and enabled before it can run',
         409,
       );
-    return this.scoreFile(
-      sampleMonth,
-      loadSecondLookModel(cur.listFile, SECOND_LOOK_DIR, cur.roles),
+    // The approval rests on evidence that scored one exact file. A list published again since then is not the approved list.
+    const ev = cur.evidenceId
+      ? await one<{rules_sha256: string; code_sha256: string}>(
+          this.db,
+          'SELECT rules_sha256, code_sha256 FROM second_look_evidence WHERE id=$1 AND agency_id=$2',
+          [cur.evidenceId, this.cfg.agencyId],
+        )
+      : null;
+    const approved = ev?.rules_sha256 ?? null;
+    const name = JSON.stringify(cur.listFile);
+    let model: SecondLookModel;
+    try {
+      model = loadSecondLookModel(cur.listFile, this.dir, cur.roles);
+    } catch (e) {
+      if (!(e instanceof RuleListError)) throw e;
+      return this.refuse(
+        sampleMonth,
+        cur,
+        approved,
+        runBy,
+        'bad_list',
+        `The rule list ${name} cannot be used, so no case was scored: ${e.message}. Until then, turn the extra check list off`,
+      );
+    }
+    if (approved !== model.list.fileSha256)
+      return this.refuse(
+        sampleMonth,
+        cur,
+        approved,
+        runBy,
+        'list_changed',
+        `The rule list ${name} is not the file that was approved: it was published again after its evidence was prepared. Turn the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again.`,
+      );
+    // The approval also rests on the scoring code that scored the evidence. Other code running now is not the approved model.
+    if (ev?.code_sha256 !== runningCodeSha256())
+      return this.refuse(
+        sampleMonth,
+        cur,
+        approved,
+        runBy,
+        'list_changed',
+        `The scoring code changed after the evidence for ${name} was prepared, so the approval does not cover the code running now. Turn the extra check list off, prepare new evidence for the list with the code running now, then propose and approve the change again`,
+      );
+    return this.scoreFile(sampleMonth, model, runBy, cur.version);
+  }
+
+  /**
+   * A month run whose approved list is not loaded (GRD-09): every case of the month is recorded as unavailable, with the refusal's code
+   * as the reason and the digest the approval scored, so the case page and the run list show why no score exists. Then the refusal is
+   * thrown (409). With no approval digest to record (no evidence row), or no case in the month, no prediction is written: one
+   * second_look.file_run failure entry with the reason goes on the audit chain and the refusal is thrown (AU-2, AU-12).
+   */
+  private async refuse(
+    sampleMonth: string,
+    cur: {listFile: string; roles: ('core' | 'buffer')[]; version: number},
+    approvedSha256: string | null,
+    runBy: string,
+    code: RefusedReason,
+    message: string,
+  ): Promise<never> {
+    const why = new DomainError(code, message, 409);
+    const auditOnly = async (): Promise<never> => {
+      await this.audit.append({
+        actorId: runBy,
+        actorRoles: [],
+        action: 'second_look.file_run',
+        resourceType: 'second_look_run',
+        outcome: 'failure',
+        detail: {
+          reason: code,
+          month: sampleMonth,
+          list: cur.listFile,
+          sha256: approvedSha256 ?? '',
+          settings: cur.version,
+          cases: 0,
+        },
+      });
+      throw why;
+    };
+    if (approvedSha256 === null) return auditOnly();
+    // A month with no cases has nothing to record but the audit entry; the refusal is still what the person needs to see.
+    const cases = await this.monthCases(sampleMonth).catch(() => null);
+    if (!cases) return auditOnly();
+    const model = {
+      ...modelIdentity(cur.listFile, approvedSha256),
+      listFile: cur.listFile,
+      roles: cur.roles,
+      sha256: approvedSha256,
+    };
+    const rows = cases.map((c): PredictionRow => ({
+      id: randomUUID(),
+      caseId: c.id,
+      runKind: 'file_run',
+      sampleMonth: String(c.sample_month),
+      modelId: model.id,
+      modelVersion: model.version,
+      listFile: model.listFile,
+      listSha256: model.sha256,
+      budget: model.budget,
+      result: 'unavailable',
+      unavailableReason: code,
+      firedRanks: [],
+      needs: [],
+      features: {},
+      provenance: 'unvalidated_prior',
       runBy,
-      cur.version,
-    );
+      createdAt: new Date().toISOString(),
+    }));
+    await this.writeRun(sampleMonth, model, rows, runBy, cur.version, code);
+    throw why;
   }
 
   /**

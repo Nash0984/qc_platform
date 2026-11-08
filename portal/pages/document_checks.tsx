@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Document checks settings, one tab per job: measure the document checks against sample files the agency has labeled and read past measurements; set the agency's income verification settings (household statements, the age limit, data match difference, employer request wording, wage data threshold); turn IRS and SSA income on or off with a reason; and load wage data from a file.
- * @see X-5.4; X-6.2; X-6.3; X-6.4; X-6.5
+ * @file Document checks settings, one tab per job: measure the document checks against sample files the agency has labeled and read past measurements; set the agency's income verification settings (household statements, the age limit, data match difference, employer request wording, the consent wording for a consent to use and a consent to disclose with the IRS wording shown when it is empty, wage data threshold); turn IRS and SSA income on or off with a reason; and load wage data from a file.
+ * @see X-5.4; X-6.2; X-6.3; X-6.4; X-6.5; Rev. Proc. 2013-14 section 5.04(1)
  * @module pages/document_checks
  * @remarks
  * Data handled: sample files are read in the browser and sent once for measuring; only file names, hashes and results are kept. Income settings hold no personal data.
  * Access: doc:requirements:approve. The server enforces it.
  */
-import {useRef, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, errText} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
@@ -58,7 +58,8 @@ const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => no(r.error);
+    r.onerror = () =>
+      no(r.error ?? new Error('The file could not be read. Choose it again.'));
     r.readAsDataURL(f);
   });
 /** The fields an agency's employer request can fill in, in plain words, with the placeholder each button adds to the text. */
@@ -71,7 +72,7 @@ const FIELDS: [string, string][] = [
 ];
 
 /** A dollar amount box with "$" in front, in the USWDS input group. */
-const DollarField = ({
+function DollarField({
   label,
   hint,
   value,
@@ -81,24 +82,29 @@ const DollarField = ({
   hint: string;
   value: string;
   onChange: (v: string) => void;
-}) => (
-  <Field label={label} hint={hint}>
-    {a => (
-      <div className="usa-input-group">
-        <div className="usa-input-prefix" aria-hidden="true">
-          $
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      {a => (
+        <div className="usa-input-group">
+          <div className="usa-input-prefix" aria-hidden="true">
+            $
+          </div>
+          {/* The three attributes Field gives, named one by one: Lizard 1.24.3 (Codacy) cannot read a JSX spread attribute and counts the rest of the file as this function. */}
+          <input
+            id={a.id}
+            aria-describedby={a['aria-describedby']}
+            aria-invalid={a['aria-invalid']}
+            className="usa-input"
+            inputMode="decimal"
+            value={value}
+            onChange={e => onChange(e.target.value)}
+          />
         </div>
-        <input
-          {...a}
-          className="usa-input"
-          inputMode="decimal"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-        />
-      </div>
-    )}
-  </Field>
-);
+      )}
+    </Field>
+  );
+}
 
 interface Measurement {
   id: string;
@@ -113,6 +119,10 @@ interface IncomeSettingsData {
   conflictToleranceCents: number;
   consentVerificationOffered: boolean;
   consentLetterWording: string;
+  consentUseWording: string;
+  consentDiscloseWording: string;
+  /** The IRS wording used while the agency's consent wording is empty. */
+  consentWordingDefaults: {use: string; disclose: string};
   wageThresholdCents: number | null;
   restrictedIncomeAllowed: boolean;
   restrictedIncomeReason?: string | null;
@@ -124,7 +134,51 @@ interface SettingsDraft {
   tol: string;
   consent: boolean;
   wording: string;
+  useWording: string;
+  discloseWording: string;
   wage: string;
+}
+
+/** One consent wording box. While it is empty, the IRS wording that is used in its place is shown under it. */
+function ConsentWording({
+  label,
+  section,
+  value,
+  irs,
+  onChange,
+}: {
+  label: string;
+  section: string;
+  value: string;
+  irs: string;
+  onChange: (v: string) => void;
+}) {
+  const id = useId();
+  const empty = !value.trim();
+  return (
+    <div>
+      <AreaField
+        id={id}
+        label={label}
+        optional
+        hint={`Your agency's own text. Leave it empty to use the IRS wording from IRS Revenue Procedure 2013-14, section ${section}. The text is saved with each consent when it is recorded.`}
+        rows={6}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        aria-describedby={empty ? `${id}-h ${id}-irs` : `${id}-h`}
+      />
+      {empty && (
+        <div className="mt-1" id={`${id}-irs`}>
+          <p className="usa-hint">
+            This box is empty, so this IRS wording is used:
+          </p>
+          <p className="whitespace-pre-wrap border-l-4 border-border pl-3">
+            {irs}
+          </p>
+        </div>
+      )}
+    </div>
+  );
 }
 interface WageRow {
   caseNumber: string;
@@ -282,6 +336,8 @@ function IncomeSettings() {
     tol: String(s.data!.conflictToleranceCents / 100),
     consent: s.data!.consentVerificationOffered,
     wording: s.data!.consentLetterWording,
+    useWording: s.data!.consentUseWording ?? '',
+    discloseWording: s.data!.consentDiscloseWording ?? '',
     wage:
       s.data!.wageThresholdCents === null ||
       s.data!.wageThresholdCents === undefined
@@ -296,6 +352,8 @@ function IncomeSettings() {
         conflictToleranceCents: Math.round(Number(v.tol) * 100),
         consentVerificationOffered: v.consent,
         consentLetterWording: v.wording,
+        consentUseWording: v.useWording,
+        consentDiscloseWording: v.discloseWording,
         wageThresholdCents:
           v.wage === '' ? null : Math.round(Number(v.wage) * 100),
       });
@@ -377,6 +435,20 @@ function IncomeSettings() {
           ))}
         </div>
       </div>
+      <ConsentWording
+        label="Consent wording for a consent to disclose"
+        section="5.04(1)(a)"
+        value={v.discloseWording}
+        irs={s.data!.consentWordingDefaults.disclose}
+        onChange={x => setF({...v, discloseWording: x})}
+      />
+      <ConsentWording
+        label="Consent wording for a consent to use"
+        section="5.04(1)(c)"
+        value={v.useWording}
+        irs={s.data!.consentWordingDefaults.use}
+        onChange={x => setF({...v, useWording: x})}
+      />
       <Actions>
         <Button type="submit">Save the settings</Button>
       </Actions>

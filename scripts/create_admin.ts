@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first system administrator of one agency (a role holding user:admin, from the settings), only while no active account in the agency holds such a role. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only while no active account in the agency holds that role, so a role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
+ * @file Creates the first agency administrator (a role holding user:admin, from the settings), only while no active account in the agency holds such a role. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only while no active account in the agency holds that role, so a role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
  * @module scripts/create_admin
  * @see HG-14; docs/AUTH_DESIGN.md
  * @remarks
@@ -56,7 +56,7 @@ export async function activeHoldersInAgency(
 class Refused extends Error {}
 
 /**
- * Creates the agency's first system administrator (a role holding user:admin, from the settings) while no active account holds such a role, or, with `securityManager`, its first security manager (the role that decides gate HG-14, from the settings) while no active account holds that role.
+ * Creates the agency's first administrator (a role holding user:admin, from the settings) while no active account holds such a role, or, with `securityManager`, its first security manager (the role that decides gate HG-14, from the settings) while no active account holds that role.
  * Either can run first. The same runs recover an agency whose administrators or security managers were all turned off.
  * The lock, the count and the new account share one transaction (a per-agency advisory lock), so two runs at once cannot both pass. Returns the one-time password, or the reason it refused.
  */

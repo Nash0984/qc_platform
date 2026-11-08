@@ -788,13 +788,13 @@ test('a privileged role given to a new account once the security manager approve
   )!;
   assert.match(
     g.message,
-    /New Admin was given a privileged role: System admin/,
+    /New Admin was given a privileged role: Agency administrator/,
   );
   assert.match(
     (await w.notices('privileged_role_granted')).find(
       n => n.subject_user_id === second.id,
     )!.message,
-    /new account for Second Admin was made with a privileged role: System admin/,
+    /new account for Second Admin was made with a privileged role: Agency administrator/,
   );
   assert.match(
     (await w.notices('break_glass_enabled'))[0].message,

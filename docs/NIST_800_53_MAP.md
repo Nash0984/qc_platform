@@ -48,7 +48,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| AU-2 | Event logging | Implemented | Sign-ins, denials, reads of case data, decisions and administration are logged. | code: `server/audit/chain.ts`<br>test: `test/audit.chain.test.ts` |
+| AU-2 | Event logging | Implemented | Sign-ins, denials, reads of case data, decisions, administration and refused outbound calls are logged. | code: `server/audit/chain.ts`<br>test: `test/audit.chain.test.ts` |
 | AU-3 | Content of audit records | Implemented | Each record holds actor, roles, action, resource, outcome, detail and time. | code: `server/audit/chain.ts` |
 | AU-6 | Audit review and reporting | Partial | Auditors can list and filter the log. No automated anomaly report. | code: `server/routes/ops.ts` |
 | AU-8 | Time stamps | Implemented | Records use the database server's clock in UTC. | code: `server/audit/chain.ts` |
@@ -141,7 +141,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
 | SC-5 | Denial of service protection | Partial | Rate limits are on, and the host provides network protection. The load test measures capacity. | code: `scripts/load_test.ts`<br>page: `docs/LOAD_TEST.md` |
-| SC-7 | Boundary protection | Inherited from the host | Network boundary is the host's; the app trusts only named proxies. | code: `server/server.ts` |
+| SC-7 | Boundary protection | Inherited from the host | Network boundary is the host's; the app trusts only named proxies. The app calls out only to hosts in outboundHosts, and each refused call writes an outbound.blocked audit row. | code: `server/server.ts`<br>code: `server/outbound.ts`<br>test: `test/not_yet_built.verify.test.ts` |
 | SC-8 | Transmission confidentiality and integrity | Partial | Production refuses a non-HTTPS base URL; the TLS scan result is recorded as evidence. | code: `server/server.ts`<br>operations record: `tls_scan` |
 | SC-12 | Cryptographic key establishment and management | Partial | A data key is read from the environment; no rotation tool or key management service yet. | code: `server/auth/crypto.ts` |
 | SC-13 | Cryptographic protection | Partial | Node crypto (OpenSSL) for AES-256-GCM, SHA-256 and PBKDF2-HMAC-SHA-512, all in the OpenSSL FIPS provider. No FIPS 140 validated module is claimed: the host must run Node against a validated OpenSSL in FIPS mode. | code: `server/auth/crypto.ts` |

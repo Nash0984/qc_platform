@@ -104,14 +104,14 @@ A mapping changes what the platform believes about every case, so it goes throug
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Proposed: System administrator proposes
+    [*] --> Proposed: Agency administrator proposes
     Proposed --> Active: QC director approves
     Proposed --> Rejected: QC director rejects
     Proposed --> Withdrawn: Proposer withdraws
     Active --> Superseded: A later version takes over
 ```
 
-- The system administrator proposes with `iee:configure`.
+- The agency administrator proposes with `iee:configure`.
 - The QC director decides. The director needs a second sign-in step and never decides on their own proposal.
 - The server refuses a decision that is stale or whose digest does not match.
 - A `testOnly` mapping cannot be proposed in production.

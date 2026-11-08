@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here. Also checks the gate's security headers (each one, and HSTS only over https) and the Fetch Metadata rule: a change sent by another site is refused, except the SAML return. Also checks that the server logs errors as JSON lines and writes no line per request.
+ * @file Calls every route the server registers with no sign-in, and again with a made-up API key, and fails if any route other than the few public ones answers with anything but "sign in required". A new route that forgets to check who is calling fails here. Also checks the gate's security headers (each one, and HSTS only over https) and the Fetch Metadata rule: a change sent by another site is refused, except the SAML return. Also checks that the server logs errors as JSON lines with their stack, says "database error <code>" in place of a database error's message (in the stack too), removes the row values a database error carries, and writes no line per request.
  * @module routes.guard.test
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -157,7 +157,11 @@ test('Fetch Metadata: a change sent by another site is refused; same-origin, sam
     });
     for (const site of [undefined, 'same-origin', 'same-site', 'none']) {
       const r = await login(site);
-      assert.notEqual(r.json().error, 'cross_site', String(site));
+      assert.notEqual(
+        r.json<{error?: string}>().error,
+        'cross_site',
+        String(site),
+      );
       assert.equal(r.statusCode, 401, String(site));
     }
     // Reading is never refused for where it came from.
@@ -178,7 +182,7 @@ test('Fetch Metadata: a change sent by another site is refused; same-origin, sam
         'sec-fetch-site': 'cross-site',
       },
     });
-    assert.equal(out.json().error, 'cross_site');
+    assert.equal(out.json<{error?: string}>().error, 'cross_site');
     // The SAML return is a cross-site form POST by design: it reaches its route.
     const saml = await e.app.inject({
       method: 'POST',
@@ -197,8 +201,9 @@ test('Fetch Metadata: a change sent by another site is refused; same-origin, sam
 
 test('the server logs errors and scheduled-job failures as JSON lines, and writes no line per request', async () => {
   const lines: string[] = [];
+  const db = await openTestDb();
   const {app} = await buildApp({
-    db: await openTestDb(),
+    db,
     cfg: loadStateConfig(),
     key: randomBytes(32),
     baseUrl: BASE_URL,
@@ -214,6 +219,130 @@ test('the server logs errors and scheduled-job failures as JSON lines, and write
     const entry = JSON.parse(lines[0]) as {level: number; msg: string};
     assert.equal(entry.msg, 'alert sweep failed');
     assert.equal(entry.level, 50, 'Pino level 50 is error');
+    // A real unique violation from the test database's driver (PGlite, or node-postgres when TEST_DATABASE_URL is set). It carries the duplicate value in detail, and PGlite also adds the query, its parameters and the query options. The log keeps the code, the constraint and table names and the stack, says "database error <code>" in place of the message, and drops every value (AU-3, SI-11).
+    const marker = `log-probe-${randomBytes(6).toString('hex')}@a.example`;
+    await db.exec('CREATE TABLE log_probe (email text PRIMARY KEY)');
+    const insert = 'INSERT INTO log_probe (email) VALUES ($1)';
+    await db.query(insert, [marker]);
+    const pgError = await db.query(insert, [marker]).then(
+      () => assert.fail('the second insert must fail'),
+      (e: unknown) => e as Error & {code: string; detail: string},
+    );
+    assert.equal(pgError.code, '23505', 'SQLSTATE 23505 is unique_violation');
+    assert.ok(pgError.detail.includes(marker), 'detail holds the value');
+    app.log.error({err: pgError}, 'scheduled extract load failed');
+    assert.equal(lines.length, 2);
+    const line: string = lines[1];
+    const logged = JSON.parse(line) as {err: Record<string, unknown>};
+    assert.equal(logged.err.message, 'database error 23505');
+    assert.equal(logged.err.code, '23505');
+    assert.equal(logged.err.constraint, 'log_probe_pkey');
+    assert.equal(logged.err.table, 'log_probe');
+    const stack = String(logged.err.stack);
+    assert.match(stack, /^\w+: database error 23505\n {4}at /);
+    assert.doesNotMatch(
+      stack,
+      /duplicate key value/,
+      'the stack drops the message',
+    );
+    assert.equal(logged.err.detail, '[removed]');
+    for (const field of ['query', 'params', 'queryOptions'])
+      if (field in pgError) assert.equal(logged.err[field], '[removed]', field);
+    assert.equal(line.indexOf(marker), -1, 'no value from the error is logged');
+    assert.equal(line.indexOf('VALUES ($1)'), -1, 'no query text is logged');
+    // Postgres also puts a value in the message itself: text sent to an integer column fails with SQLSTATE 22P02 (invalid_text_representation) and a message that quotes the text.
+    const typed = `typed-probe-${randomBytes(6).toString('hex')}`;
+    await db.exec('CREATE TABLE log_probe_n (n integer)');
+    const typeError = await db
+      .query('INSERT INTO log_probe_n (n) VALUES ($1)', [typed])
+      .then(
+        () => assert.fail('text in an integer column must fail'),
+        (e: unknown) => e as Error & {code: string},
+      );
+    assert.equal(typeError.code, '22P02');
+    assert.ok(typeError.message.includes(typed), 'the message holds the value');
+    app.log.error({err: typeError}, 'scheduled extract load failed');
+    assert.equal(lines.length, 3);
+    const typedLine: string = lines[2];
+    const typedLog = JSON.parse(typedLine) as {err: Record<string, unknown>};
+    assert.equal(typedLog.err.code, '22P02');
+    assert.equal(typedLog.err.message, 'database error 22P02');
+    assert.match(String(typedLog.err.stack), /database error 22P02\n {4}at /);
+    assert.equal(
+      typedLine.indexOf(typed),
+      -1,
+      'the value is not in the log line',
+    );
+    assert.notEqual(
+      typedLine.indexOf('22P02'),
+      -1,
+      'the code is in the log line',
+    );
+    // A wrapper whose cause is a database error: the serializer copies the cause's message into the wrapper's message and stack, so it is replaced there too.
+    app.log.error(
+      {err: new Error('extract load failed', {cause: typeError})},
+      'scheduled extract load failed',
+    );
+    const wrapped: string = lines[3];
+    assert.equal(wrapped.indexOf(typed), -1, 'a cause value is not logged');
+    assert.match(
+      (JSON.parse(wrapped) as {err: {message: string}}).err.message,
+      /^extract load failed: database error 22P02$/,
+    );
+    // Other errors keep their message.
+    app.log.error(
+      {err: new Error('alert sweep timed out')},
+      'alert sweep failed',
+    );
+    const other = JSON.parse(lines[4]) as {err: {message: string}};
+    assert.equal(other.err.message, 'alert sweep timed out');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a duplicate of something that must be unique answers 409 with what to do, and an unexpected fault answers 500 and is logged with its stack', async () => {
+  const lines: string[] = [];
+  const {app} = await buildApp({
+    db: await openTestDb(),
+    cfg: loadStateConfig(),
+    key: randomBytes(32),
+    baseUrl: BASE_URL,
+    webRoot: WEB_ROOT,
+    logger: {stream: {write: (line: string) => lines.push(line)}},
+  });
+  // Postgres raises SQLSTATE 23505 (unique_violation) for a second copy of a unique value.
+  app.get('/api/health/duplicate-probe', {config: {public: true}}, () => {
+    throw Object.assign(
+      new Error('duplicate key value violates unique constraint'),
+      {code: '23505'},
+    );
+  });
+  app.get('/api/health/fault-probe', {config: {public: true}}, () => {
+    throw new Error('unexpected fault');
+  });
+  try {
+    const dup = await app.inject({
+      method: 'GET',
+      url: '/api/health/duplicate-probe',
+    });
+    assert.equal(dup.statusCode, 409);
+    assert.equal(dup.json<{error: string}>().error, 'already_exists');
+    assert.match(dup.json<{message: string}>().message, /then try again/);
+    const fault = await app.inject({
+      method: 'GET',
+      url: '/api/health/fault-probe',
+    });
+    assert.equal(fault.statusCode, 500);
+    assert.doesNotMatch(
+      fault.body,
+      /unexpected fault/,
+      'the reply never shows the internal error',
+    );
+    const logged = lines
+      .map(l => JSON.parse(l) as {msg: string; err?: {stack?: string}})
+      .find(l => l.msg === 'request failed');
+    assert.match(logged?.err?.stack ?? '', /unexpected fault/);
   } finally {
     await app.close();
   }

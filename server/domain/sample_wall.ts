@@ -15,7 +15,7 @@ import {todayYmd} from './deadlines.js';
 
 /**
  * Keyed digests of the cases in the agency's QC sample list: every sample month, or the recent window the State set.
- * FNS forbids any tool from showing local staff which cases are in the QC sample, or from giving those cases extra review
+ * FNA forbids any tool from showing local staff which cases are in the QC sample, or from giving those cases extra review
  * before QC finishes (7 CFR 275.2; FNS Handbook 310 Sec. 154). With no `months`, every sampled case is left out. A State may set
  * `qcSafeguards.sampleWallMonths` (12 or more) to leave out only cases sampled in that many recent months, counting this month.
  */

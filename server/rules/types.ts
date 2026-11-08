@@ -11,7 +11,7 @@
  */
 import type {GoverningSource} from './governing.js';
 
-/** Evidence tier. 0 = checked against the primary source (regulation, Handbook, FNS notice) for this project; 1 = taken from a secondary
+/** Evidence tier. 0 = checked against the primary source (regulation, Handbook, FNS or FNA notice) for this project; 1 = taken from a secondary
  *  source that quotes the primary one; 2 = seeded or recalled, not checked; 3 = citation only, no text seen. */
 export type Tier = 0 | 1 | 2 | 3;
 export type Unit =
@@ -42,7 +42,7 @@ export const AUTHORITIES = [
   'demonstration',
   'waiver',
   'jurisdiction_only',
-  'jurisdiction_set_fns_approved',
+  'jurisdiction_set_fna_approved',
   'federal_restatement',
   'federal_mandatory',
 ] as const;
@@ -52,7 +52,7 @@ export const OVERRIDE_AUTHORITIES: readonly Authority[] = [
   'demonstration',
   'waiver',
   'jurisdiction_only',
-  'jurisdiction_set_fns_approved',
+  'jurisdiction_set_fna_approved',
 ];
 
 export interface RuleSource {

@@ -149,6 +149,7 @@ Page-specific meanings that are not in the table must be added here before use.
   - The Federal side is the "Federal office". On first use on a page, name the agency as above. Cases are "sent to the Federal office".
   - The file this app makes for SNAP-QCS is the "Federal upload file". The app makes and approves it. It does not send it, so no label says it does. The menu page is "Federal upload file".
   - An account that cannot sign in is "turned off", never "switched off".
+  - Who to ask is named by job (decided by Graham O'Neill 2026-11-08). The "agency administrator" changes what the agency controls: turning a list or feature on or off, wording, roles, accounts and settings. The "platform team" fixes a fault in the system itself, such as a failed save, a scanner or solver that did not answer, or a record that could not be read. "System administrator" and "system admin" are not used in any text a person reads. The role `system_admin` shows as "Agency administrator" (`vocabulary` in `settings/policy/base.json`).
   - Permission names never show as labels. `portal/lib/permission_labels.ts` holds the plain label for each; the name stays in the tooltip.
 - Never call the code that decides who may do what an "engine". It is the "access rules" (page: Access settings). "Engine" is kept for the eligibility engine only, so the two are never confused. (user decision 2026-10-14)
 
@@ -159,6 +160,7 @@ Letters to households follow the same rules plus the notice content set by 7 CFR
 ## How we check
 
 - Review changed text in these steps: read it aloud, find the longest sentence, search the jargon list, confirm one name per thing, and confirm every error says what happened, why and what to do.
+- ESLint checks the web app's shown text (JSX text, string literals and template text in `portal/`, outside `portal/components/ui/`) with the `no-restricted-syntax` rule in `eslint.config.js`. It fails the Latin words, the jargon list, "click here", "Please note", "It is important to", "second factor", "switched off", "system admin" or "system administrator", "tenant", a bare "Submit", "OK" or "Cancel" on a button, and an email address or web address on a .gov domain outside a link target (use `.example`, RFC 2606). A pattern cannot judge the rest, so a reader checks it: "State" as the general idea, "hub", "portal", "module" and "dashboard" outside an established name, gate ids (the code compares them as values), "engine", label words such as "EW", and the server's API messages.
 - Update tests that assert wording together with the copy. Error `code` values, routes and permissions do not change for wording.
 - These open items need a person: wording of the FNA transition, the languages the jurisdiction's language-access plan requires, and any change to required notice text.
 

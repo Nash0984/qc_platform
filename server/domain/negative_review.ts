@@ -1,0 +1,80 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
+ * @module domain/negative_review
+ * @see FNS-245 items H to N; 7 CFR 275.13; Handbook 310 s.1350, s.1360
+ * @remarks
+ * Data handled: none - FNS-245 code values only, no household data.
+ * Access: none - pure computation.
+ */
+import {z} from 'zod';
+import {FNS245} from './codes.js';
+
+/** The reviewer's FNS-245 findings on a negative case: item H action type, item J notice, item K recorded reason, item L validity, item M expanded review and, with M code 2, the other reason (item M(b), a reason code). Every value is a code string. */
+export interface NegativeReview {
+  actionType?: string;
+  notice?: string;
+  reason?: string;
+  reasonValid?: string;
+  expanded?: string;
+  otherReason?: string;
+}
+
+const code = (table: Record<string, string>, item: string) =>
+  z
+    .string()
+    .refine(v => Object.hasOwn(table, v), {
+      message: `Choose a code from Form FNS-245 ${item}.`,
+    })
+    .optional();
+
+/** What a reviewer may save as the FNS-245 findings. Each value must be a code from its item. */
+export const NegativeReviewSchema = z
+  .object({
+    actionType: code(FNS245.actionType, 'item H'),
+    notice: code(FNS245.notice, 'item J'),
+    reason: code(FNS245.reason, 'item K'),
+    reasonValid: code(FNS245.reasonValidity, 'item L'),
+    expanded: code(FNS245.expandedReview, 'item M'),
+    otherReason: code(FNS245.reason, 'item M(b)'),
+  })
+  .strict();
+
+/** FNS-245 items a completed negative review must carry before it leaves Determination, in plain words for the reviewer (Handbook 310 s.1350.4). An empty list means the findings are complete. */
+export function negativeReviewProblems(
+  nr: NegativeReview | undefined,
+): string[] {
+  const r = nr ?? {};
+  const out: string[] = [];
+  if (!r.actionType) out.push('Record the action type (Form FNS-245 item H)');
+  if (!r.notice)
+    out.push('Record whether the notice met the rules (Form FNS-245 item J)');
+  if (!r.reason)
+    out.push('Record the reason the agency gave (Form FNS-245 item K)');
+  if (!r.reasonValid)
+    out.push('Record whether that reason is valid (Form FNS-245 item L)');
+  if (r.reasonValid === '1' && r.expanded)
+    out.push(
+      'Leave item M empty when the reason is valid (Form FNS-245 item L code 1)',
+    );
+  if (r.expanded === '2' && !r.otherReason)
+    out.push(
+      'Record the other reason the action was valid for (Form FNS-245 item M(b))',
+    );
+  if (r.expanded !== '2' && r.otherReason)
+    out.push('Leave item M(b) empty unless item M is code 2');
+  return out;
+}
+
+/**
+ * Whether the sampled negative action was valid, under Handbook 310 (2026) s.1350.2: the action is invalid when the household was not properly notified (item J code 2)
+ * or when the recorded reason is not correct, unless a review beyond the case record found the recorded reason correct (item M code 1).
+ * A valid action for a reason the agency did not give (item M code 2) is invalid, because the notice must match the reason (owner's decision, 2026-11-07).
+ */
+export function negativeFinding(nr: NegativeReview): 'valid' | 'invalid' {
+  if (nr.notice === '2') return 'invalid';
+  if (nr.reasonValid === '1') return 'valid';
+  return nr.expanded === '1' ? 'valid' : 'invalid';
+}

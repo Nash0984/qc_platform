@@ -7,7 +7,7 @@
  * @see X-19.1; X-19.2; X-19.4
  * @remarks
  * Data handled: synthetic test data only (an invented two-edition manual, demo-agency cases); the one real-text case reads public Handbook 310 and 7 CFR text from settings/sources.
- * Access: runs as policy staff (param:propose), a QC reviewer, a director and the system administrator.
+ * Access: runs as policy staff (param:propose), a QC reviewer, a director and the agency administrator.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +17,7 @@ import {AlertService} from '../server/domain/alerts.js';
 import {
   citedPages,
   passagesOf,
+  profileProblems,
   splitDocument,
   type SplitProfile,
 } from '../server/manual/pages.js';
@@ -288,4 +289,54 @@ test('X-19.1: loading a book stores every page and every passage with one insert
       })),
     ),
   );
+});
+
+test('a heading pattern runs in linear time: a pattern that backtracks still splits a long line at once, and look-arounds are refused', () => {
+  const nested: SplitProfile = {
+    mode: 'heading',
+    pattern: '^(?<section>(\\d+)+)x$',
+  };
+  assert.deepEqual(profileProblems(nested), []);
+  const started = performance.now();
+  const pages = splitDocument('doc', `${'1'.repeat(5000)}y\n12x\nbody`, nested);
+  assert.ok(performance.now() - started < 1000, 'no backtracking');
+  assert.deepEqual(
+    pages.map(p => [p.section, p.title, p.text]),
+    [['12', '12', 'body']],
+  );
+  assert.deepEqual(
+    profileProblems({mode: 'heading', pattern: '^(?<!x)(?<section>\\d+)'}),
+    [
+      'Fix the heading pattern. Use a plain regular expression with no look-ahead, look-behind or back-reference',
+    ],
+  );
+  assert.deepEqual(profileProblems({mode: 'heading', pattern: '^(\\d+)'}), [
+    'The pattern needs a (?<section>...) part',
+  ]);
+});
+
+test('a heading after a no-break space or on a CRLF line splits the same as a plain one, and an empty section names no rule', () => {
+  const pages = splitDocument(
+    'doc',
+    '621.3\u00a0Income\r\nbody one\r\n622 Next\r\nbody two',
+    HEADING,
+  );
+  assert.deepEqual(
+    pages.map(p => [p.section, p.title]),
+    [
+      ['621.3', 'Income'],
+      ['622', 'Next'],
+    ],
+  );
+  const started = performance.now();
+  assert.deepEqual(citedPages('7 CFR 273', [{...pages[0], section: ''}]), []);
+  assert.ok(performance.now() - started < 1000, 'the search ends');
+});
+
+test('an XML profile names its title element the same way as its page element: a name with expression characters is refused', () => {
+  const xml = {mode: 'xml', element: 'DIV8', sectionAttr: 'N'} as const;
+  assert.deepEqual(profileProblems({...xml, titleElement: 'HEAD'}), []);
+  assert.deepEqual(profileProblems({...xml, titleElement: 'HEAD|P'}), [
+    'Name the page element and the section attribute, and the title element if you use one',
+  ]);
 });

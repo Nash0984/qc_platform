@@ -15,7 +15,6 @@ All rule records sit in `settings/rules/`. Each file is one JSON object with a `
 | Federal SNAP rules                          | `snap.json`, `snap-eligibility.json`, `snap-procedure.json`, `snap-qc-procedure.json`, `snap-qc-sampling.json`, `snap-qc-liability.json` |
 | Jurisdiction options and utility allowances | `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`                                                             |
 | One file per jurisdiction for its own rules | `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling rules are in `snap-state-sampling-ks.json`.     |
-| Medicaid                                    | `medicaid-state-work-requirement-va.json`                                                                                                |
 
 ### What a rule record holds
 
@@ -30,7 +29,7 @@ All rule records sit in `settings/rules/`. Each file is one JSON object with a `
 ### How a jurisdiction's rule replaces the rule above it
 
 1. A rule from a jurisdiction that has a parent can reuse the `id` of the rule above it. The lower rule then replaces the upper rule for that jurisdiction.
-2. The lower rule must carry an `authority`. The values that may override are `option`, `demonstration`, `waiver`, `jurisdiction_only` and `jurisdiction_set_fns_approved`.
+2. The lower rule must carry an `authority`. The values that may override are `option`, `demonstration`, `waiver`, `jurisdiction_only` and `jurisdiction_set_fna_approved`.
 3. When the ids differ, `floorId` names the rule above that this one stands in for. The two values then show side by side.
 4. The nearest jurisdiction wins. The evaluation trace shows which jurisdiction supplied each value.
 

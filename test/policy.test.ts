@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the policy engine: permissions, deny by default, which roles read every case, the next step a case refusal gives, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
+ * @file Tests the policy engine: permissions, deny by default, which roles read every case, the next step a case refusal gives, human gates HG-1 to HG-6, separation of duties, role compatibility, that service accounts never hold decision permissions, and that the access rules header names the last gate and separation rule in settings/policy/base.json. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
  * @module policy.test
  * @see HG-1 to HG-6; settings/policy/base.json; settings/agencies/demo
  * @remarks
@@ -11,6 +11,7 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
   Policy,
   type Principal,
@@ -140,9 +141,9 @@ describe('canReadCase: who reads every case, and who reads none', () => {
       'case:read:state',
     );
   });
-  test('FNS reviewer reads all cases (case:read:all)', () =>
+  test('FNA reviewer reads all cases (case:read:all)', () =>
     assert.equal(
-      pol.canReadCase(h('f', ['fns_reviewer']), CASE({reviewer_id: 'x'})).rule,
+      pol.canReadCase(h('f', ['fna_reviewer']), CASE({reviewer_id: 'x'})).rule,
       'case:read:all',
     ));
   test('roles without case permissions never read cases: policy_staff, county_staff, system_admin, security_auditor', () => {
@@ -329,7 +330,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
         'qc_supervisor',
         'qc_director',
         'system_admin',
-        'fns_reviewer',
+        'fna_reviewer',
         'policy_staff',
       ].filter(r => r !== role)) {
         const d = pol.canDecide(h('w', [wrong]), g, {now: NOW});
@@ -504,7 +505,7 @@ describe('separation of duties', () => {
   test('CHARACTERIZATION (unverified rule): HG-3 without a case in context skips separation of duties', () => {
     assert.equal(pol.canDecide(sup, 'HG-3', {now: NOW}).allow, true);
   });
-  test('config defines SOD-1 to SOD-7 with the expected actions', () => {
+  test('config defines SOD-1 to SOD-8 with the expected actions', () => {
     assert.deepEqual(
       cfg.separationOfDuties.map(s => [s.id, s.action]),
       [
@@ -515,7 +516,30 @@ describe('separation of duties', () => {
         ['SOD-5', 'second_look:configure'],
         ['SOD-6', 'iee:configure'],
         ['SOD-7', 'help:propose'],
+        ['SOD-8', 'case:reopen'],
       ],
+    );
+  });
+  test('the access rules header names the last gate and the last separation rule in settings/policy/base.json', () => {
+    const header = readFileSync(
+      new URL('../server/policy/permissions.ts', import.meta.url),
+      'utf8',
+    );
+    const base = JSON.parse(
+      readFileSync(
+        new URL('../settings/policy/base.json', import.meta.url),
+        'utf8',
+      ),
+    ) as {humanGates: {id: string}[]; separationOfDuties: {id: string}[]};
+    const last = (rows: {id: string}[]) =>
+      Math.max(...rows.map(r => Number(r.id.split('-')[1])));
+    assert.ok(
+      header.includes(`gates HG-1 to HG-${last(base.humanGates)} `),
+      'header names every human gate',
+    );
+    assert.ok(
+      header.includes(`rules SOD-1 to SOD-${last(base.separationOfDuties)} `),
+      'header names every separation-of-duties rule',
     );
   });
 });
@@ -524,6 +548,7 @@ describe('service accounts never hold decision permissions', () => {
   const decision = [
     'case:clear',
     'case:return',
+    'case:reopen',
     'case:assign',
     'case:amend:unit',
     'case:submit:assigned',
@@ -608,7 +633,7 @@ describe('service accounts never hold decision permissions', () => {
       ),
     );
   });
-  test('read-only roles (fns_reviewer) hold no write, decide or admin permissions', () => {
+  test('read-only roles (fna_reviewer) hold no write, decide or admin permissions', () => {
     for (const [name, r] of Object.entries(cfg.roles).filter(
       ([, r]) => r.readOnly,
     ))
@@ -634,7 +659,7 @@ describe('analytics scope and post-transmission-only roles', () => {
       qc_director: 'state',
       policy_staff: 'state',
       county_staff: 'office',
-      fns_reviewer: 'state',
+      fna_reviewer: 'state',
       system_admin: 'none',
       security_auditor: 'none',
       service_adapter: 'none',
@@ -696,7 +721,7 @@ describe('rolesAreCompatible', () => {
       'qc_director',
       'policy_staff',
       'county_staff',
-      'fns_reviewer',
+      'fna_reviewer',
       'security_auditor',
       'security_manager',
       'system_admin',
@@ -717,7 +742,7 @@ describe('rolesAreCompatible', () => {
         'qc_director',
         'policy_staff',
         'county_staff',
-        'fns_reviewer',
+        'fna_reviewer',
         'security_auditor',
         'security_manager',
         'system_admin',

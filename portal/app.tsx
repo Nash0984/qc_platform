@@ -133,15 +133,16 @@ export default function App() {
       const next = hashPath();
       // Within 10 minutes of the hourly sign-in check, a page change is the moment to take it: nothing is half typed.
       if (recheckSoon() && recheckTrip(next)) return;
-      const vt = (
-        document as Document & {
-          startViewTransition?: (cb: () => void) => unknown;
-        }
-      ).startViewTransition;
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => unknown;
+      };
       // A short cross-fade of the page body; skipped when the browser lacks it or the user asked for less motion.
-      if (!vt || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      if (
+        !doc.startViewTransition ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
         setRoute(next);
-      else vt.call(document, () => flushSync(() => setRoute(next)));
+      else doc.startViewTransition(() => flushSync(() => setRoute(next)));
     };
     const out = () => setAuthed(false);
     window.addEventListener('hashchange', h);
@@ -152,14 +153,14 @@ export default function App() {
     };
   }, [boot]);
   useEffect(() => {
-    const k0 = route.split('/').filter(Boolean)[0];
+    const k0 = route.split('/').find(Boolean);
     if (k0 && Object.hasOwn(MOVED, k0))
       location.replace(
         `#/${MOVED[k0]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
       );
   }, [route]);
   useEffect(() => {
-    const k = route.split('/').filter(Boolean)[0];
+    const k = route.split('/').find(Boolean);
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
     const brand = S.pub?.brand?.product || 'QC Platform';
     const h1 = document.querySelector('#main h1')?.textContent?.trim();

@@ -6,7 +6,7 @@
  * @module routes/gate
  * @see DE-7.4
  * @remarks
- * Data handled: Session tokens are read from an HttpOnly cookie and looked up hashed; service keys are checked here before any route runs. Error replies never include internal detail.
+ * Data handled: Session tokens are read from an HttpOnly cookie and looked up hashed; service keys are checked here before any route runs. Error replies never include internal detail; an unexpected fault is logged through the app logger, which removes the row values a database error carries, and a duplicate of a unique value answers 409.
  * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; a session from a State identity provider whose hourly check is due may only sign out until the provider confirms the person again; service keys skip cookies and CSRF but must be valid.
  */
 import type {
@@ -132,10 +132,20 @@ export async function installGate(
       return reply
         .status(err.statusCode)
         .send({error: err.code ?? 'bad_request', message: err.message});
-    console.error(err);
-    return reply
-      .status(500)
-      .send({error: 'server_error', message: 'Something went wrong'});
+    // Postgres unique_violation: a second copy of something that must be unique is a conflict (RFC 9110 15.5.10), not a server fault.
+    if ((err as {code?: string}).code === '23505')
+      return reply.status(409).send({
+        error: 'already_exists',
+        message:
+          'This record already exists. Open the one that is there, or change the value that must be unique, then try again.',
+      });
+    // Through the app logger, so the stack is kept and the row values a database error carries are removed (server/app.ts LOGGER).
+    req.log.error({err}, 'request failed');
+    return reply.status(500).send({
+      error: 'server_error',
+      message:
+        'Something went wrong on our side. Try again; if it keeps failing, tell the platform team.',
+    });
   });
 
   const ctxOf = (req: FastifyRequest) => ({

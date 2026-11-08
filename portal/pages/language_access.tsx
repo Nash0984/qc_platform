@@ -435,7 +435,7 @@ function Sections({
     next.splice(i + by, 0, it);
     try {
       await Promise.all(
-        next.map((s, j) => (s.sortOrder === j + 1 ? null : put(s, j + 1))),
+        next.flatMap((s, j) => (s.sortOrder === j + 1 ? [] : [put(s, j + 1)])),
       );
       void reload();
     } catch (e) {

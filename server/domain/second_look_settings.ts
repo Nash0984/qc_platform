@@ -6,7 +6,7 @@
  * @module domain/second_look_settings
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
  * @remarks
- * Turning the screen on, or changing a list that is already on, needs stored evidence (back-test, hold-out, fairness) that passes every promotion gate, checked when proposed and again at approval, with the approver a different person from both the proposer and the person who prepared the evidence. Turning the screen off needs no evidence.
+ * Turning the screen on, or changing a list that is already on, needs stored evidence (back-test, hold-out, fairness) that passes every promotion gate, checked when proposed and again at approval, with the approver a different person from both the proposer and the person who prepared the evidence. Turning the screen off needs no evidence. The chosen list and, for a learned list, its model card and scoring code are checked against the manifest digests and the running code when proposed and again at approval; a mismatch refuses the change and says to publish the list again. A change that names evidence is refused, at proposal and at approval, when the list's digest is not the one the evidence scored (`rules_sha256`), or the running scoring code is not the code that scored it (`code_sha256`).
  * Data handled: a list file name, rule roles, reasons and user ids; no case or personal data. Every step is audited.
  * Access: `second_look:configure` to propose or withdraw (the proposer only); `second_look:configure` or `second_look:read` to view; gate HG-10 to approve or reject.
  */
@@ -18,8 +18,17 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {validateText as text} from './validation.js';
-import {loadDeliveredList, SECOND_LOOK_DIR} from './second_look_rules.js';
-import {SecondLookEvidenceService} from './second_look_evidence.js';
+import {
+  loadDeliveredList,
+  RuleListError,
+  runningCodeSha256,
+  SECOND_LOOK_DIR,
+  type RuleList,
+} from './second_look_rules.js';
+import {
+  SecondLookEvidenceService,
+  type EvidenceRecord,
+} from './second_look_evidence.js';
 
 export type RuleRoles = 'core' | 'core,buffer';
 export interface SecondLookSettings {
@@ -28,6 +37,8 @@ export interface SecondLookSettings {
   listFile: string;
   roles: ('core' | 'buffer')[];
   rolesText: RuleRoles;
+  /** The evidence the approval rested on; null when the screen is off. */
+  evidenceId: string | null;
 }
 export interface SettingsChange {
   id: string;
@@ -145,21 +156,41 @@ export class SecondLookSettingsService {
           listFile: r.list_file,
           roles: r.roles.split(',') as ('core' | 'buffer')[],
           rolesText: r.roles,
+          evidenceId: r.evidence_id ?? null,
         }
       : null;
   }
 
-  /** Refuses a list that is not a delivered list or does not match its manifest digest. */
-  private checkList(listFile: string): void {
+  /** Refuses a list that is not a delivered list, whose file or model card does not match the digest in the manifest, or that was published by other scoring code. `next` says what the person does then. */
+  private checkList(listFile: string, next: string): RuleList {
     try {
-      loadDeliveredList(this.dir, listFile);
-    } catch {
+      return loadDeliveredList(this.dir, listFile);
+    } catch (e) {
       throw new DomainError(
         'bad_list',
-        'That rule list is not one of the delivered lists, or it does not match its recorded digest',
+        `That rule list cannot be used: ${e instanceof RuleListError ? e.message : 'it is not one of the delivered lists'}. ${next}`,
         400,
       );
     }
+  }
+
+  /**
+   * Refuses evidence that scored other bytes than the list has now (the list was published again after the evidence was prepared),
+   * or that was scored by other scoring code than the code running now (`code_sha256`). Both are `list_changed`: the approved model changed.
+   */
+  private checkScored(ev: EvidenceRecord, list: RuleList, next: string): void {
+    if (ev.rulesSha256 !== list.fileSha256)
+      throw new DomainError(
+        'list_changed',
+        `The rule list ${JSON.stringify(ev.listFile)} was published again after this evidence was prepared, so the evidence does not describe it. ${next}`,
+        409,
+      );
+    if (ev.codeSha256 !== runningCodeSha256())
+      throw new DomainError(
+        'list_changed',
+        `The scoring code changed after this evidence for ${JSON.stringify(ev.listFile)} was prepared, so the evidence does not describe the code running now. ${next}`,
+        409,
+      );
   }
 
   async propose(
@@ -201,7 +232,10 @@ export class SecondLookSettingsService {
         'List file name must end in budget05.csv or budget10.csv, or be a learned list',
         400,
       );
-    this.checkList(listFile);
+    const list = this.checkList(
+      listFile,
+      'Choose a delivered list, or publish this one again, then propose the change',
+    );
     const why = text(
       input.reason,
       10,
@@ -231,6 +265,11 @@ export class SecondLookSettingsService {
           `The evidence does not pass: ${failed.map(g => `${g.id} (${g.detail})`).join('; ')}`,
           409,
         );
+      this.checkScored(
+        ev,
+        list,
+        'Prepare new evidence for the list as it is now, then propose the change',
+      );
       evidenceId = ev.id;
     }
     const id = randomUUID();
@@ -451,6 +490,7 @@ export class SecondLookSettingsService {
         'The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings',
         409,
       );
+    let ev: EvidenceRecord | null = null;
     if (r.enabled) {
       if (!r.evidence_id)
         throw new DomainError(
@@ -458,11 +498,7 @@ export class SecondLookSettingsService {
           'This change turns the extra check list on but names no evidence',
           409,
         );
-      const ev = await this.evidence.assertFits(
-        r.evidence_id,
-        r.list_file,
-        r.roles,
-      );
+      ev = await this.evidence.assertFits(r.evidence_id, r.list_file, r.roles);
       const failed = this.evidence
         .check(ev, p.id, (await this.current())?.enabled === true)
         .gates.filter(g => !g.pass);
@@ -480,7 +516,17 @@ export class SecondLookSettingsService {
         throw new DomainError('evidence_failing', why, 409);
       }
     }
-    this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
+    // Checked again at approval: the list, its card, the manifest or the running scoring code may have changed since it was proposed.
+    const list = this.checkList(
+      r.list_file,
+      'Reject this change. Publish the list again, prepare new evidence, then propose the change again',
+    );
+    if (ev)
+      this.checkScored(
+        ev,
+        list,
+        'Reject this change. Prepare new evidence for the list as it is now, then propose the change again',
+      );
     const done = await this.db.transaction(async tx => {
       const live = (
         await tx.query<{v: number}>(

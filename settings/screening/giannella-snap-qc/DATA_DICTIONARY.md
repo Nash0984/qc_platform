@@ -42,7 +42,7 @@ deductions_by_hh_size      # sourced from: Sums several deductions variables and
                                            raw_total_deductions <- rawdepded + rawcsded + rawsltded + rawmedded + rawernded
                                            total_deductions <- total_deductions
                                            total_deductions / HH_size_n               # deductions by HH size
-                                           					          # Corresponding corrected (not reconstructed raw) variables from the QC Tech Manual below
+                                                                                          # Corresponding corrected (not reconstructed raw) variables from the QC Tech Manual below
                                                                                       # Per FNS: FSDEPDED = Reported dependent care deduction
                                                                                                  FSCSDED = Child support payment deduction
                                                                                                  FSSLTDED = Calculated excess shelter expense deduction
@@ -172,7 +172,7 @@ percent_abawd              # sourced from: count_abawd = rowSums(across(num_rang
 ```text
 n_income_types             # sourced from: rowSums(across(all_of(tolower(income_vars)), ~ !is.na(.) & . > 0), na.rm = TRUE)
                                                                                       # count of all income types that aren't blank or have values greater than 0
-											  # NOTE: this variable captures CORRECTED data, meaning that it will be misleading for predictive models (e.g., a source of income missed in the case and found in QC will be reflected in these variables).
+                                                                                          # NOTE: this variable captures CORRECTED data, meaning that it will be misleading for predictive models (e.g., a source of income missed in the case and found in QC will be reflected in these variables).
                                            note:    income_vars <- c( "FSWAGES",      # Wages and salaries
                                                                       "FSSLFEMP",     # Self-employment income
                                                                       "FSOTHERN",     # Other earned income
@@ -239,4 +239,3 @@ count_divisible_by_100     # sourced from: all_vars <- c(income_vars, deduction_
 ```text
 total_error_amount         # sourced from: amterr                                     # Per FNS: AMTERR = Amount of benefit in error
 ```
-

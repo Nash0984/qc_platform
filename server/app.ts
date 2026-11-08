@@ -6,11 +6,12 @@
  * @module app
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
- * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures to standard output; it writes no line per request.
+ * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, replaces a database error's message with "database error <code>" in the message and the stack (keeping the code, constraint and table names), and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
  * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
  */
 import Fastify, {LogController, type FastifyInstance} from 'fastify';
 import cookie from '@fastify/cookie';
+import pino from 'pino';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import {
@@ -60,6 +61,8 @@ import {registerQaFollowUpRoutes} from './routes/qa_follow_up.js';
 import {QaAuditService} from './domain/qa_audits.js';
 import {registerQaAuditRoutes} from './routes/qa_audits.js';
 import {DocumentService} from './domain/documents/service.js';
+import {DocumentRequirementService} from './domain/documents/requirements.js';
+import {DocumentRetentionService} from './domain/documents/retention.js';
 import {IdentityService} from './domain/identity.js';
 import {ReviewerReportService} from './domain/reviewer_reports.js';
 import {SampleService} from './domain/sample_service.js';
@@ -137,8 +140,7 @@ import {registerHelpRoutes} from './routes/help.js';
 import {HelpContentService} from './domain/help_content.js';
 import {registerIeeRoutes} from './routes/iee.js';
 import {IeeScheduleService, scheduleEnvFromProcess} from './iee/schedule.js';
-import type {FetchLike} from './iee/connector.js';
-import {guardFetch} from './outbound.js';
+import {guardFetch, onOutboundRefused} from './outbound.js';
 import {registerSecondLookRoutes} from './routes/second_look.js';
 import {registerPreApprovalRoutes} from './routes/pre_approval.js';
 import {registerCorrectiveActionRoutes} from './routes/corrective_actions.js';
@@ -153,19 +155,80 @@ import {registerStaffRoutes} from './routes/staff.js';
 
 export type {Deps};
 
-export async function buildApp(d: Deps): Promise<{
-  app: FastifyInstance;
-  audit: Audit;
-  auth: AuthService;
-  svc: CaseService;
-  qc: QcRules;
-  disputes: DisputeService;
-  bg: BreakGlassService;
-  access: AccessSettingsService;
-  watch: AccountWatch;
-}> {
+/**
+ * Error fields a database driver sets that can hold a row value, a query or its parameters. node-postgres (pg-protocol 1.16 DatabaseError, filled from the Postgres ErrorResponse fields D, H, W, q) sets `detail` (for example "Key (email)=(a@b.example) already exists"), `hint`, `where` and `internalQuery`. PGlite 0.5 adds `query`, `params` and `queryOptions` to the same error (dist/chunk-INORSRB2.js). The other fields (code, severity, schema, table, column, constraint, position, file, line, routine) name places, not values, and stay.
+ */
+const DB_ERROR_VALUE_FIELDS = [
+  'detail',
+  'hint',
+  'where',
+  'internalQuery',
+  'query',
+  'params',
+  'queryOptions',
+] as const;
+
+/** A Postgres SQLSTATE: five digits or upper-case letters (PostgreSQL 18 Appendix A). */
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+
+/** A database error from node-postgres or PGlite: both drivers throw pg-protocol's DatabaseError, which carries the SQLSTATE in `code` and the Postgres severity. The severity keeps out Node's own five-letter codes such as EPIPE. */
+type DbError = Error & {code: string};
+const field = (e: Error, k: string): unknown =>
+  (e as unknown as Record<string, unknown>)[k];
+const isDbError = (e: unknown): e is DbError => {
+  if (!(e instanceof Error)) return false;
+  const code = field(e, 'code');
+  return (
+    typeof code === 'string' &&
+    SQLSTATE.test(code) &&
+    typeof field(e, 'severity') === 'string'
+  );
+};
+
+/**
+ * Pino's error serializer (pino.stdSerializers.err, pino-std-serializers 7) with every database error's message replaced by "database error <code>". Postgres puts row values in the message too (for example 22P02 "invalid input syntax for type integer: \"abc\""). The serializer copies the message of the error and of each cause into `message` and `stack`, the stack's first line included, so the original text is replaced in both. The code, constraint, table and other place names stay; DB_ERROR_VALUE_FIELDS are removed by `redact`. Other errors keep their message. Pino passes whatever is logged under `err`; a value that is not an error comes back unchanged.
+ */
+function logErr(err: Error): pino.SerializedError {
+  const out = pino.stdSerializers.err(err);
+  if (!(err instanceof Error) || typeof out !== 'object' || !out) return out;
+  for (
+    let e: unknown = err, n = 0;
+    e instanceof Error && n < 20;
+    e = e.cause, n++
+  ) {
+    if (!isDbError(e) || !e.message) continue;
+    const plain = `database error ${e.code}`;
+    if (typeof out.message === 'string')
+      out.message = out.message.split(e.message).join(plain);
+    if (typeof out.stack === 'string')
+      out.stack = out.stack.split(e.message).join(plain);
+  }
+  if (isDbError(err) && typeof out.stack === 'string') {
+    // The first line is "<name>: <message>"; a message the driver changed after the stack was taken would not match above.
+    const at = out.stack.indexOf('\n    at ');
+    out.stack = `${err.name}: database error ${err.code}${at === -1 ? '' : out.stack.slice(at)}`;
+  }
+  return out;
+}
+
+/**
+ * Pino options when logging is on. The log keeps a database error's code, constraint and table names and stack, replaces its message with "database error <code>" (logErr), and replaces every field in DB_ERROR_VALUE_FIELDS (AU-3, SI-11).
+ * Pino's own serializers and redact options do this (pino 10 "serializers" and "redact"). pino-std-serializers 7 copies a cause only into the message and stack, so only `err.<field>` needs a path. Requests are not logged at all (see logController below).
+ */
+const LOGGER = {
+  serializers: {err: logErr},
+  redact: {
+    paths: DB_ERROR_VALUE_FIELDS.map(f => `err.${f}`),
+    censor: '[removed]',
+  },
+};
+
+/** Builds the Fastify instance, seeds the rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
+async function createCoreServices(d: Deps) {
   const app = Fastify({
-    logger: d.logger ?? false,
+    logger: d.logger
+      ? {...LOGGER, ...(d.logger === true ? {} : d.logger)}
+      : false,
     // One line per request would put addresses such as /api/persons/:no in the log. Errors and the scheduled jobs log; requests do not.
     // Fastify 5.12 takes this through logController; the top-level disableRequestLogging option is deprecated (FSTDEP023).
     logController: new LogController({disableRequestLogging: true}),
@@ -181,6 +244,21 @@ export async function buildApp(d: Deps): Promise<{
   // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
   app.addHook('onClose', closePdfBrowser);
   const audit = new Audit(d.db, d.cfg.agencyId);
+  // Every refused outbound call made with this app's outboundHosts list is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike. Another app in the same process audits its own.
+  const stopOutboundAudit = onOutboundRefused(d.cfg.outboundHosts, ({host}) => {
+    audit
+      .append({
+        action: 'outbound.blocked',
+        outcome: 'deny',
+        resourceType: 'host',
+        resourceId: host ?? 'not an address',
+      })
+      .catch(e => app.log.error({err: e}, 'outbound.blocked audit failed'));
+  });
+  app.addHook('onClose', (_instance, done) => {
+    stopOutboundAudit();
+    done();
+  });
   /** Today in the agency's time zone; every service that needs today's date gets this one. */
   const today = () => todayYmd(d.cfg.accountManagement.workHours.timeZone);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
@@ -324,6 +402,34 @@ export async function buildApp(d: Deps): Promise<{
     svc: new HelpContentService(d.db, d.cfg, audit),
     principalOf,
   });
+  return {
+    app,
+    audit,
+    today,
+    auth,
+    svc,
+    qc,
+    disputes,
+    bg,
+    access,
+    prov,
+    principalOf,
+    openStream,
+    alertSvc,
+    qaFlags,
+    trainingSvc,
+    preApproval,
+    watch,
+    dictSvc,
+  };
+}
+
+/** Makes the feature services, registers their routes in a fixed order and starts the scheduled extract loads. */
+function registerFeatureRoutes(
+  d: Deps,
+  c: Awaited<ReturnType<typeof createCoreServices>>,
+): void {
+  const {app, audit, today, svc, qc, principalOf, alertSvc, qaFlags} = c;
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
     ieeStore = new IeeExtractStore(d.db, d.cfg, audit);
   const ieeSchedules = new IeeScheduleService(
@@ -343,9 +449,7 @@ export async function buildApp(d: Deps): Promise<{
     const t = setInterval(() => {
       ieeSchedules
         .runDue()
-        .catch(e =>
-          app.log.error({err: String(e)}, 'scheduled extract load failed'),
-        );
+        .catch(e => app.log.error({err: e}, 'scheduled extract load failed'));
     }, 5 * 60_000);
     app.addHook('onClose', async () => {
       clearInterval(t);
@@ -366,7 +470,7 @@ export async function buildApp(d: Deps): Promise<{
     monitoring: new ModelMonitoringService(d.db, d.cfg, audit, alertSvc),
     principalOf,
   });
-  registerPreApprovalRoutes(app, {svc: preApproval, principalOf});
+  registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});
   const opsSvc = new OpsService(d.db, d.cfg, audit);
   registerOpsRoutes(app, {
     svc: opsSvc,
@@ -377,14 +481,14 @@ export async function buildApp(d: Deps): Promise<{
   });
   const deskAidSvc = new DeskAidService(d.db, d.cfg, audit, today);
   registerTrainingRoutes(app, {
-    svc: trainingSvc,
+    svc: c.trainingSvc,
     deskAids: deskAidSvc,
     principalOf,
   });
   registerCallCenterRoutes(app, {
     svc: new CallCenterService(d.db, d.cfg, audit),
     principalOf,
-    openStream,
+    openStream: c.openStream,
   });
   registerScimRoutes(app, {
     cfg: d.cfg,
@@ -392,8 +496,8 @@ export async function buildApp(d: Deps): Promise<{
       d.db,
       d.cfg,
       audit,
-      auth,
-      prov,
+      c.auth,
+      c.prov,
       `${d.baseUrl}/scim/v2`,
     ),
   });
@@ -436,7 +540,7 @@ export async function buildApp(d: Deps): Promise<{
       svc,
       qc,
       new OfficialRates(),
-      dictSvc,
+      c.dictSvc,
     ),
     principalOf,
   });
@@ -449,7 +553,12 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   const docSvc = new DocumentService(d.db, d.cfg, audit, today);
-  registerDocumentRoutes(app, {svc: docSvc, principalOf});
+  registerDocumentRoutes(app, {
+    svc: docSvc,
+    requirements: new DocumentRequirementService(d.db, d.cfg, docSvc),
+    retention: new DocumentRetentionService(d.db, d.cfg, docSvc, today),
+    principalOf,
+  });
   const screening = new DocumentScreeningService(
     d.db,
     d.cfg,
@@ -499,6 +608,22 @@ export async function buildApp(d: Deps): Promise<{
     svc: new CorrectiveActionService(d.db, d.cfg, audit, qc),
     principalOf,
   });
+}
+
+export async function buildApp(d: Deps): Promise<{
+  app: FastifyInstance;
+  audit: Audit;
+  auth: AuthService;
+  svc: CaseService;
+  qc: QcRules;
+  disputes: DisputeService;
+  bg: BreakGlassService;
+  access: AccessSettingsService;
+  watch: AccountWatch;
+}> {
+  const core = await createCoreServices(d);
+  registerFeatureRoutes(d, core);
+  const {app, audit, auth, svc, qc, disputes, bg, access, watch} = core;
   await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
   await registerWebRoutes(app, d.webRoot);
   return {app, audit, auth, svc, qc, disputes, bg, access, watch};

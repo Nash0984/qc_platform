@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Income verification review: a case's income lines (typed by a reviewer or read from the eligibility extract), how each was verified, when, and against which document standard, with flags for a line that is unverified, out of date, in conflict with a data match, or resting on the household's own statement where the State does not allow that.
+ * @file Income verification review: a case's income lines (typed by a reviewer or read from the eligibility extract), how each was verified, when, and against which document standard, with flags for a line that is unverified, out of date, in conflict with a data match, or resting on the household's own statement where the agency does not allow that.
  * @module domain/income
- * @see X-6.1; X-6.2; X-6.5
+ * @see X-6.1; X-6.2; X-6.5; Rev. Proc. 2013-14 section 5.04(1) (settings/sources/irs-rev-proc-2013-14.txt)
  * @remarks
- * Data handled: income labels and monthly amounts in cents, verification method, date and notes, links to case documents; extract amounts come from the case's own extract record, found by the keyed digest of the case number.
- * Access: case visibility to read; `doc:verify` as a person to add a line, import from the extract or record a verification; `doc:requirements:approve` as a person to change the State's income settings, including the IRS and SSA switch (off until the State gives a reason). Flags are advice and change no finding. Denials are audited.
+ * Data handled: income labels and monthly amounts in cents, verification method, date and notes, links to case documents; extract amounts come from the case's own extract record, found by the keyed digest of the case number. Settings also hold the agency's consent wording for a consent to use and a consent to disclose (no personal data); empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1), which the settings read also returns.
+ * Access: case visibility to read; `doc:verify` as a person to add a line, import from the extract or record a verification; `doc:requirements:approve` as a person to change the agency's income settings, including the consent wording and the IRS and SSA switch (off until the agency gives a reason). Flags are advice and change no finding. Denials are audited.
  */
 import {usd} from './lines.js';
 import {randomUUID} from 'node:crypto';
@@ -20,6 +20,7 @@ import type {Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import type {DocumentService} from './documents/service.js';
 import {caseKeyOf} from '../iee/mapping.js';
+import {irsConsentWording} from './employer_verification.js';
 
 export const METHODS = [
   'document',
@@ -61,6 +62,8 @@ const Settings = z
     conflictToleranceCents: z.number().int().min(0).max(1_000_000),
     consentVerificationOffered: z.boolean().default(false),
     consentLetterWording: z.string().trim().max(6000).default(''),
+    consentUseWording: z.string().trim().max(6000).default(''),
+    consentDiscloseWording: z.string().trim().max(6000).default(''),
     wageThresholdCents: z
       .number()
       .int()
@@ -133,6 +136,8 @@ export class IncomeService {
       conflict_tolerance_cents: number;
       consent_verification_offered: boolean;
       consent_letter_wording: string;
+      consent_use_wording: string;
+      consent_disclose_wording: string;
       wage_threshold_cents: number | null;
       restricted_income_allowed: boolean;
       restricted_income_reason: string | null;
@@ -147,6 +152,10 @@ export class IncomeService {
       conflictToleranceCents: s?.conflict_tolerance_cents ?? 0,
       consentVerificationOffered: s?.consent_verification_offered ?? false,
       consentLetterWording: s?.consent_letter_wording ?? '',
+      consentUseWording: s?.consent_use_wording ?? '',
+      consentDiscloseWording: s?.consent_disclose_wording ?? '',
+      /** Used when the wording above is empty. */
+      consentWordingDefaults: irsConsentWording(),
       wageThresholdCents: s?.wage_threshold_cents ?? null,
       restrictedIncomeAllowed: s?.restricted_income_allowed ?? false,
       restrictedIncomeReason: s?.restricted_income_reason ?? null,
@@ -183,7 +192,7 @@ export class IncomeService {
     await this.need(p, 'doc:requirements:approve', 'income.settings.write');
     const s = Settings.parse(input);
     await this.db.query(
-      'INSERT INTO income_settings (agency_id,self_attestation_allowed,default_window_days,conflict_tolerance_cents,consent_verification_offered,consent_letter_wording,wage_threshold_cents,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (agency_id) DO UPDATE SET self_attestation_allowed=$2, default_window_days=$3, conflict_tolerance_cents=$4, consent_verification_offered=$5, consent_letter_wording=$6, wage_threshold_cents=$7, updated_by=$8, updated_at=now()',
+      'INSERT INTO income_settings (agency_id,self_attestation_allowed,default_window_days,conflict_tolerance_cents,consent_verification_offered,consent_letter_wording,wage_threshold_cents,updated_by,consent_use_wording,consent_disclose_wording) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (agency_id) DO UPDATE SET self_attestation_allowed=$2, default_window_days=$3, conflict_tolerance_cents=$4, consent_verification_offered=$5, consent_letter_wording=$6, wage_threshold_cents=$7, updated_by=$8, consent_use_wording=$9, consent_disclose_wording=$10, updated_at=now()',
       [
         this.t,
         s.selfAttestationAllowed,
@@ -193,6 +202,8 @@ export class IncomeService {
         s.consentLetterWording,
         s.wageThresholdCents,
         p.id,
+        s.consentUseWording,
+        s.consentDiscloseWording,
       ],
     );
     await this.audit.append({
@@ -213,7 +224,7 @@ export class IncomeService {
     if (b.dataSource !== 'case' && !(await this.restrictedAllowed()))
       throw new DomainError(
         'restricted_off',
-        'Income from the IRS or SSA cannot be entered until your State confirms how that data is handled. A State administrator turns this on under Document checks.',
+        'Income from the IRS or SSA cannot be entered until your agency confirms how that data is handled. An agency administrator turns this on under Document checks.',
         409,
       );
     try {
@@ -414,6 +425,8 @@ export class IncomeService {
       conflict_tolerance_cents: number;
       consent_verification_offered: boolean;
       consent_letter_wording: string;
+      consent_use_wording: string;
+      consent_disclose_wording: string;
       wage_threshold_cents: number | null;
       restricted_income_allowed: boolean;
       restricted_income_reason: string | null;
@@ -486,7 +499,7 @@ export class IncomeService {
           flags.push({
             code: 'self_statement',
             reason:
-              'This income rests on the household’s own statement, which the State does not accept as verification.',
+              'This income rests on the household’s own statement, which the agency does not accept as verification.',
           });
       }
       const match = vs.find(

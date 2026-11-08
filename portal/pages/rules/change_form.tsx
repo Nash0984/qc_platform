@@ -453,7 +453,7 @@ export function ChangeForm({
               {busy ? 'Sending' : 'Propose change'}
             </Button>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              Close without saving
             </Button>
           </Actions>
         </Form>

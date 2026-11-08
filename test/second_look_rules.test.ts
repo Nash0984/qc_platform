@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, strict CSV and number reading, and that a list with nothing for a household band reads as unavailable.
+ * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, the delivered manifest's scoring code digest (equal to the running code, refused when missing or different), strict CSV and number reading, that a list with nothing for a household band reads as unavailable, and that every split threshold in the delivered lists sends one step below, the threshold and one step above to the side its operator defines.
  * @module second_look_rules.test
  * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/MANIFEST.json
  * @remarks
@@ -12,7 +12,13 @@
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -24,11 +30,17 @@ import {
   secondLookCase,
   RuleListError,
   LIMITS,
+  deliveredListNames,
+  ruleResult,
+  runningCodeSha256,
+  SECOND_LOOK_DIR,
+  type Condition,
+  type Op,
 } from '../server/domain/second_look_rules.js';
 import type {FeatureSet} from '../server/domain/second_look_features.js';
 import {FEATURE_NAMES} from '../server/domain/second_look_features.js';
 
-const DIR = 'settings/screening/giannella-snap-qc';
+const DIR = SECOND_LOOK_DIR;
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
 const row = (
@@ -71,6 +83,56 @@ test('the four delivered lists load through the manifest with the upstream count
   };
   for (const [name, n] of Object.entries(want))
     assert.equal(loadDeliveredList(DIR, name).rules.length, n, name);
+});
+
+/** A copy of the delivery folder whose manifest `codeSha256` is set to `code` (removed when undefined). */
+const deliveredCopy = (code: string | undefined) => {
+  const d = mkdtempSync(join(tmpdir(), 'sr-code-'));
+  folders.push(d);
+  cpSync(DIR, d, {recursive: true});
+  const mp = join(d, 'MANIFEST.json');
+  const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
+  if (code === undefined) delete m.codeSha256;
+  else m.codeSha256 = code;
+  writeFileSync(mp, JSON.stringify(m, null, 2) + '\n');
+  return d;
+};
+const BUDGET05 = 'blended_delivery_Delaware_2022_2024_budget05.csv';
+
+test('the delivered manifest records the digest of the scoring code running now (GRD-08)', () => {
+  const m = JSON.parse(readFileSync(join(DIR, 'MANIFEST.json'), 'utf8')) as {
+    codeSha256?: string;
+  };
+  assert.equal(
+    m.codeSha256,
+    runningCodeSha256(),
+    'the scoring code changed: run test/second_look_rules.independent.test.ts, then record the new digest as codeSha256 in MANIFEST.json',
+  );
+});
+
+test('a delivered list checked against other scoring code, or with no code digest, is refused at load, also after a cached load (GRD-08, GRD-09)', () => {
+  const ok = deliveredCopy(runningCodeSha256());
+  assert.equal(loadDeliveredList(ok, BUDGET05).rules.length, 65);
+  const mp = join(ok, 'MANIFEST.json');
+  const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
+  writeFileSync(mp, JSON.stringify({...m, codeSha256: sha('other code')}));
+  assert.throws(
+    () => loadDeliveredList(ok, BUDGET05),
+    (e: Error) =>
+      e instanceof RuleListError &&
+      e.message.startsWith(
+        `"${BUDGET05}" was checked against scoring code that differs from the code running now.`,
+      ) &&
+      e.message.endsWith(
+        `Check the delivered lists against the code running now, record that code's digest as codeSha256 in MANIFEST.json, prepare new evidence for "${BUDGET05}", then approve it again`,
+      ),
+  );
+  for (const code of [undefined, 'not a digest'])
+    assert.throws(
+      () => loadDeliveredList(deliveredCopy(code), BUDGET05),
+      /^RuleListError: the manifest of the delivered lists names no scoring code digest\. Check the delivered lists/,
+      String(code),
+    );
 });
 
 test('a file not in the manifest, or named with a path, is refused', () => {
@@ -337,6 +399,75 @@ test('an unknown with an empty needs list still reads as unavailable', () => {
   const l = load(full);
   const f = feats({HH_size_n: v(1), children_i: {ok: false, needs: []}});
   assert.equal(secondLookCase(l, f).status, 'unavailable');
+});
+
+/** Steps per whole unit of a threshold as the list writes it: 580 steps by 1 (1), 0.932 by 0.001 (1000). */
+const scaleOf = (t: number) => {
+  const s = String(t);
+  assert.doesNotMatch(s, /e/i, `threshold ${s} is written plainly`);
+  return 10 ** (s.split('.')[1]?.length ?? 0);
+};
+/** t moved by n steps, counted in whole steps so 0.999 and one step is 1, not 0.9999999999999999. */
+const shift = (t: number, scale: number, n: number) =>
+  (Math.round(t * scale) + n) / scale;
+/** Which side of a threshold each operator puts a value on, from the operator's definition: below, at, above. */
+const SIDE: Record<Op, [boolean, boolean, boolean]> = {
+  '<': [true, false, false],
+  '<=': [true, true, false],
+  '>': [false, false, true],
+  '>=': [false, true, true],
+};
+const holds = (c: Condition, x: number) => {
+  const [below, at, above] = SIDE[c.op];
+  return x < c.value ? below : x === c.value ? at : above;
+};
+
+/** A value for one feature that meets every condition the rule puts on it, tried at each bound and one step inside it. */
+function inside(conds: Condition[]): number | undefined {
+  const scale = Math.max(...conds.map(c => scaleOf(c.value)));
+  const tries = conds.flatMap(c => [
+    c.value,
+    shift(c.value, scale, 1),
+    shift(c.value, scale, -1),
+  ]);
+  return tries.find(x => conds.every(c => holds(c, x)));
+}
+
+test('every split threshold in the delivered lists puts one step below, the threshold and one step above on the side its operator defines', () => {
+  let checked = 0;
+  for (const file of deliveredListNames(DIR))
+    for (const rule of loadDeliveredList(DIR, file).rules) {
+      const byFeature = new Map<string, Condition[]>();
+      for (const c of rule.conditions)
+        byFeature.set(c.feature, [...(byFeature.get(c.feature) ?? []), c]);
+      // Every other input meets its conditions, so the rule's result turns on the feature under test.
+      const met: Record<string, {ok: true; value: number}> = {};
+      for (const [f, conds] of byFeature) {
+        const x = inside(conds);
+        assert.notEqual(
+          x,
+          undefined,
+          `${file} rank ${rule.rank}: ${f} can be met`,
+        );
+        met[f] = v(x!);
+      }
+      for (const c of rule.conditions) {
+        const scale = scaleOf(c.value);
+        const same = byFeature.get(c.feature)!;
+        for (const n of [-1, 0, 1]) {
+          const x = shift(c.value, scale, n);
+          const want = holds(c, x) && same.every(o => holds(o, x));
+          assert.equal(
+            ruleResult(rule, feats({...met, [c.feature]: v(x)})),
+            want,
+            `${file} rank ${rule.rank}: ${c.feature} ${c.op} ${c.value} at ${x}`,
+          );
+          checked++;
+        }
+      }
+    }
+  // 4 lists, each with at least one rule of at least one condition, 3 points each.
+  assert.ok(checked >= 4 * 3, `${checked} points checked`);
 });
 
 test('hostile feature names in a list are refused, not looked up', () => {
