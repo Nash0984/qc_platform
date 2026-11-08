@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Database role check, safer error logs, and 409 for duplicates
+
+- `server/db/schema.sql` refuses to finish when `qcp_app`, `qcp_reporting` or `qcp_audit_read` already exists with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION (NIST AC-6). A `qcp_app` with BYPASSRLS would skip every agency row policy. The schema changed in place under the rule for work before launch, so rebuild development databases.
+- Error logs keep each error's stack and remove the row values, query and parameters a Postgres error carries (pino `redact`, AU-3, SI-11). The gate's unexpected-fault path logs through the app logger in place of `console.error`.
+- A duplicate of a unique value (Postgres 23505) answers 409 `already_exists` with what to do (RFC 9110 15.5.10). The 500 message says to try again and to tell the platform team if it keeps failing.
+- The portal's `api()` takes only GET, POST, PUT, PATCH or DELETE. The add-user form's example address is `name@agency.example` (RFC 2606).
+
 ## 2026-11-08 Sampling: the plan read flags undersampling that must be made up in the fiscal year
 
 - SAM-14 in `analysis/qc_platform/BUSINESS_RULES.md` is High. Graham O'Neill confirmed the rule as subject expert on 2026-11-08.

@@ -61,7 +61,7 @@ export function startBackground(
   }
   if (process.env.QCP_SCHEDULER !== '1') return; // never in tests unless asked
   const safe = (label: string, f: () => Promise<unknown>) => () => {
-    f().catch(e => app.log.error({err: String(e)}, `${label} failed`));
+    f().catch(e => app.log.error({err: e}, `${label} failed`));
   };
   // Security work runs whether or not the State has set up notifications: break-glass expiry (AC-2(2)), access changes,
   // and the account watch (AC-2(3), AC-2(h), AC-2(j), AC-2(12)). Each is safe to run on several servers at once.
