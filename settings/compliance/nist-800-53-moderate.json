@@ -229,7 +229,7 @@
       "family": "AU",
       "title": "Event logging",
       "status": "implemented",
-      "how": "Sign-ins, denials, reads of case data, decisions and administration are logged.",
+      "how": "Sign-ins, denials, reads of case data, decisions, administration and refused outbound calls are logged.",
       "evidence": [
         {
           "type": "code",
@@ -764,11 +764,19 @@
       "family": "SC",
       "title": "Boundary protection",
       "status": "inherited",
-      "how": "Network boundary is the host's; the app trusts only named proxies.",
+      "how": "Network boundary is the host's; the app trusts only named proxies. The app calls out only to hosts in outboundHosts, and each refused call writes an outbound.blocked audit row.",
       "evidence": [
         {
           "type": "code",
           "ref": "server/server.ts"
+        },
+        {
+          "type": "code",
+          "ref": "server/outbound.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/not_yet_built.verify.test.ts"
         }
       ]
     },
