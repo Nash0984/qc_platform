@@ -2,10 +2,29 @@ $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
   title: APS Docs
   structure:
-    - type: space
-      key: space-1
-      title: Documentation
-      path: documentation
+    - type: section
+      key: section-1
+      title: APS Docs
+      path: aps-docs
       default: true
-      content:
-        directory: ./docs
+      children:
+        - type: space
+          key: space-1
+          title: Documentation
+          path: documentation
+          default: true
+          content:
+            directory: ./docs
+    - type: section
+      key: section-2
+      title: APS sites (apsllccode)
+      path: aps-sites-apsllccode
+      icon: globe
+      children:
+        - type: space
+          key: space-2
+          title: APS sites (apsllccode)
+          path: aps-sites-apsllccode
+          default: true
+          content:
+            directory: ./aps-sites-apsllccode
