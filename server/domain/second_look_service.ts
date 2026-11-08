@@ -5,7 +5,7 @@
  * @file Runs the extra check list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/second_look_service
  * @remarks
- * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), when the running scoring code is not the code that scored that evidence (`second_look_evidence.code_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal.
+ * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), when the running scoring code is not the code that scored that evidence (`second_look_evidence.code_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal. When there is no approved digest or no case in the month it writes one second_look.file_run failure audit entry instead.
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
  * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
@@ -975,7 +975,8 @@ export class SecondLookService {
   /**
    * A month run whose approved list is not loaded (GRD-09): every case of the month is recorded as unavailable, with the refusal's code
    * as the reason and the digest the approval scored, so the case page and the run list show why no score exists. Then the refusal is
-   * thrown (409). With no approval digest to record (no evidence row) nothing is written and the refusal is thrown.
+   * thrown (409). With no approval digest to record (no evidence row), or no case in the month, no prediction is written: one
+   * second_look.file_run failure entry with the reason goes on the audit chain and the refusal is thrown (AU-2, AU-12).
    */
   private async refuse(
     sampleMonth: string,
@@ -986,10 +987,28 @@ export class SecondLookService {
     message: string,
   ): Promise<never> {
     const why = new DomainError(code, message, 409);
-    if (approvedSha256 === null) throw why;
-    const cases = await this.monthCases(sampleMonth).catch(() => {
-      throw why; // a month with no cases has nothing to record; the refusal is still what the person needs to see
-    });
+    const auditOnly = async (): Promise<never> => {
+      await this.audit.append({
+        actorId: runBy,
+        actorRoles: [],
+        action: 'second_look.file_run',
+        resourceType: 'second_look_run',
+        outcome: 'failure',
+        detail: {
+          reason: code,
+          month: sampleMonth,
+          list: cur.listFile,
+          sha256: approvedSha256 ?? '',
+          settings: cur.version,
+          cases: 0,
+        },
+      });
+      throw why;
+    };
+    if (approvedSha256 === null) return auditOnly();
+    // A month with no cases has nothing to record but the audit entry; the refusal is still what the person needs to see.
+    const cases = await this.monthCases(sampleMonth).catch(() => null);
+    if (!cases) return auditOnly();
     const model = {
       ...modelIdentity(cur.listFile, approvedSha256),
       listFile: cur.listFile,
