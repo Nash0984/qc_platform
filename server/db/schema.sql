@@ -222,7 +222,7 @@ CREATE TABLE IF NOT EXISTS transmittals (
   case_ids TEXT NOT NULL DEFAULT '[]',
   file_text TEXT NOT NULL,
   file_hash TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released')),
+  status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released','withdrawn')),  -- withdrawn: a case in the draft was reopened, so the file is out of date
   created_by TEXT NOT NULL REFERENCES users(id),
   approved_by TEXT REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -458,20 +458,28 @@ CREATE TRIGGER negative_case_results_no_change BEFORE UPDATE OR DELETE ON negati
 DROP TRIGGER IF EXISTS negative_case_results_no_truncate ON negative_case_results;
 CREATE TRIGGER negative_case_results_no_truncate BEFORE TRUNCATE ON negative_case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
--- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNA, so only the release step can touch them
+-- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a released case (sent to the Federal office, FNA), so only the release step can touch them.
+-- Two paths set a session value for one case id: the Regional Office return (qcp.regional_return) and a supervisor's reopen (qcp.case_reopen).
+-- The reopen value lets a cleared case go back to supervisory review only: it clears cleared_by and cleared_at and leaves the findings as they are.
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE released integer := stage_mark('released'); cleared integer := stage_mark('cleared');
 BEGIN
   IF current_setting('qcp.regional_return', true) = OLD.id THEN RETURN NEW; END IF;
+  IF current_setting('qcp.case_reopen', true) = OLD.id AND OLD.stage = cleared AND NEW.stage = stage_mark('supervisory_review')
+      AND NEW.cleared_by IS NULL AND NEW.cleared_at IS NULL
+      AND NEW.item8 IS NOT DISTINCT FROM OLD.item8 AND NEW.disposition IS NOT DISTINCT FROM OLD.disposition
+      AND NEW.error_amount IS NOT DISTINCT FROM OLD.error_amount AND NEW.reviewer_id IS NOT DISTINCT FROM OLD.reviewer_id THEN
+    RETURN NEW;
+  END IF;
   IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition
       OR NEW.error_amount IS DISTINCT FROM OLD.error_amount OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id
       OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at) THEN
-    RAISE EXCEPTION 'findings of a case released to FNA cannot be changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'The findings of a case sent to the Federal office cannot be changed.' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD.stage = cleared AND (NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition OR NEW.error_amount IS DISTINCT FROM OLD.error_amount
       OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at
       OR (NEW.stage IS DISTINCT FROM OLD.stage AND NEW.stage <> released)) THEN
-    RAISE EXCEPTION 'a cleared case can only be released to FNA, not changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A cleared case can only be sent to the Federal office. Its findings cannot be changed.' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
@@ -1112,7 +1120,7 @@ CREATE TABLE IF NOT EXISTS case_events (
   kind TEXT NOT NULL CHECK (kind IN ('stage','assignment')),
   from_value TEXT,
   to_value TEXT NOT NULL,
-  how TEXT NOT NULL DEFAULT 'normal' CHECK (how IN ('normal','skip','return','system')),
+  how TEXT NOT NULL DEFAULT 'normal' CHECK (how IN ('normal','skip','return','system','reopen')),  -- reopen: a supervisor sent a cleared case back to supervisory review
   reason TEXT,
   by_user TEXT NOT NULL,
   at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -1687,6 +1695,10 @@ CREATE TABLE IF NOT EXISTS second_look_evidence (
   agency_id TEXT NOT NULL,
   list_file TEXT NOT NULL CHECK (list_file ~ '^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\.csv$'),
   roles TEXT NOT NULL CHECK (roles IN ('core','core,buffer')),
+  -- SHA-256 of the list file's bytes that were scored. Approval refuses when the published list no longer has this digest (GRD-08).
+  rules_sha256 TEXT NOT NULL CHECK (rules_sha256 ~ '^[0-9a-f]{64}$'),
+  -- SHA-256 of the scoring code that scored it (SCORING_CODE_FILES in server/domain/second_look_rules.ts). Proposal, approval and each run refuse when the running code differs (GRD-08).
+  code_sha256 TEXT NOT NULL CHECK (code_sha256 ~ '^[0-9a-f]{64}$'),
   -- Digest of the labelled cases that were scored, so the same file can be recognised later without keeping it here.
   cases_sha256 TEXT NOT NULL CHECK (cases_sha256 ~ '^[0-9a-f]{64}$'),
   n_cases INTEGER NOT NULL CHECK (n_cases > 0),
@@ -2262,9 +2274,12 @@ CREATE TABLE IF NOT EXISTS income_settings (
   self_attestation_allowed BOOLEAN NOT NULL DEFAULT true,
   default_window_days INT CHECK (default_window_days IS NULL OR default_window_days > 0),
   conflict_tolerance_cents INT NOT NULL DEFAULT 0 CHECK (conflict_tolerance_cents >= 0),
-  -- X-6.3: only where the State offers consent-based employer or payroll checks; the letter wording is the State's own and starts empty.
+  -- X-6.3: only where the agency offers consent-based employer or payroll checks; the letter wording is the agency's own and starts empty.
   consent_verification_offered BOOLEAN NOT NULL DEFAULT false,
   consent_letter_wording TEXT NOT NULL DEFAULT '',
+  -- The consent wording copied onto each consent to use and consent to disclose. Empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1)(c) and (a), read from settings/sources/irs-rev-proc-2013-14.txt.
+  consent_use_wording TEXT NOT NULL DEFAULT '',
+  consent_disclose_wording TEXT NOT NULL DEFAULT '',
   -- X-6.4: the State's dollar threshold; empty means no threshold has been set, so nothing is flagged.
   wage_threshold_cents INT CHECK (wage_threshold_cents IS NULL OR wage_threshold_cents >= 0),
   -- X-6.5: income from the IRS or SSA is blocked until the State confirms the section S-4 handling rules, with a reason.
@@ -2280,15 +2295,24 @@ CREATE TABLE IF NOT EXISTS income_consents (
   agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   person_name TEXT NOT NULL,
+  -- 26 CFR 301.7216-3(c)(1): a use and a disclosure need separate consents.
+  kind TEXT NOT NULL CHECK (kind IN ('use','disclose')),
+  purpose TEXT NOT NULL,
+  recipient TEXT,
+  -- The exact consent text the person agreed to, copied in when the consent is recorded.
+  wording TEXT NOT NULL,
   method TEXT NOT NULL CHECK (method IN ('written','verbal','electronic')),
   given_on DATE NOT NULL,
-  expires_on DATE,
+  -- Set when the consent is recorded: the date staff give, or one year after given_on (Rev. Proc. 2013-14 section 5.04(1); 26 CFR 301.7216-3(b)(5)).
+  expires_on DATE NOT NULL,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
   note TEXT,
   recorded_by TEXT NOT NULL,
   withdrawn_on DATE,
   withdrawn_by TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((kind = 'disclose' AND recipient IS NOT NULL AND btrim(recipient) <> '') OR (kind = 'use' AND recipient IS NULL)),
+  CHECK (expires_on IS NULL OR expires_on > given_on)
 );
 CREATE TABLE IF NOT EXISTS employer_requests (
   id TEXT PRIMARY KEY,

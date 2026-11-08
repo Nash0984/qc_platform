@@ -230,7 +230,7 @@ export class PolicyChatService {
       });
       throw new DomainError(
         'forbidden',
-        'Only a system administrator can turn the policy chat on or off',
+        'Only an agency administrator can turn the policy chat on or off. Ask one to make this change.',
         403,
       );
     }

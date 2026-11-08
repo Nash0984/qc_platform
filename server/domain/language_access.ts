@@ -97,7 +97,7 @@ const OPTION_SEEDS: Record<
     ['no_show', 'No-show'],
   ],
 };
-/** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not switched off. */
+/** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not turned off. */
 const LOCKED = new Set(['status:requested', 'context:hearing']);
 const OptionKind = z.enum(['service_type', 'context', 'status']);
 const OptionCode = z
@@ -664,7 +664,7 @@ export class LanguageAccessService extends CaseAccessService {
     if (!b.enabled && LOCKED.has(`${k}:${c}`))
       throw new DomainError(
         'locked',
-        'The program relies on this choice, so it can be renamed but not switched off.',
+        'The program relies on this choice, so it can be renamed but not turned off.',
         409,
       );
     await this.seedOptions();

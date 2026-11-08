@@ -732,6 +732,68 @@
         }
       }
     },
+    "/api/cases/{id}/reopen": {
+      "post": {
+        "operationId": "cases.reopen",
+        "summary": "Reopen a cleared case that is not yet sent to the Federal office and send it back to supervisory review",
+        "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "description": "Why the case is reopened, at least 5 characters. Required.",
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "stage": {
+                      "type": "string",
+                      "description": "The stage the case is in now: supervisory review."
+                    },
+                    "withdrawn": {
+                      "type": "array",
+                      "items": {"type": "string"},
+                      "description": "Draft upload files that held the case and were withdrawn. Draft a new one after the case is cleared again."
+                    }
+                  },
+                  "required": ["ok", "stage", "withdrawn"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/cases/{id}/contacts": {
       "post": {
         "tags": ["cases"],

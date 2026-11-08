@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Test helper that stores a piece of second-look evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list.
+ * @file Test helper that stores a piece of second-look evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list. The evidence records the digest of the named list as it loads from the delivery folder now, and the running scoring code digest unless the test names another.
  * @module second_look_evidence_fixture
  * @see docs/SECOND_LOOK_DESIGN.md (slice 7)
  * @remarks
@@ -22,6 +22,9 @@ import {
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
 import {
+  loadDeliveredList,
+  runningCodeSha256,
+  SECOND_LOOK_DIR,
   STRATA,
   type RuleIndex,
   type SecondLookRule,
@@ -87,7 +90,7 @@ export function syntheticCases(
   return out;
 }
 
-/** Inserts evidence for the given list and roles. Returns its id. Variants: `failAccuracy` makes the list no better than chance. */
+/** Inserts evidence for the given list and roles, with the list's digest from `dir` (the live delivery folder unless named). Returns its id. Variants: `failAccuracy` makes the list no better than chance. */
 export async function insertEvidence(
   db: Db,
   agencyId: string,
@@ -100,8 +103,15 @@ export async function insertEvidence(
     requireHealth?: boolean;
     health?: {labelled: number; rollingPrecision: number | null} | null;
     preparedAt?: string;
+    dir?: string;
+    /** The scoring code digest to record; the running code's when left out. */
+    codeSha256?: string;
   } = {},
 ): Promise<string> {
+  const rulesSha256 = loadDeliveredList(
+    o.dir ?? SECOND_LOOK_DIR,
+    listFile,
+  ).fileSha256;
   const cases = syntheticCases({
     flaggedPrecision: o.failAccuracy ? 0.05 : 0.6,
     skewB: o.skewB,
@@ -109,12 +119,14 @@ export async function insertEvidence(
   const hold = cases.filter(c => c.month.startsWith('2024'));
   const id = randomUUID();
   await db.query(
-    'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14::timestamptz, now()))',
+    'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, rules_sha256, code_sha256, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,COALESCE($16::timestamptz, now()))',
     [
       id,
       agencyId,
       listFile,
       roles,
+      rulesSha256,
+      o.codeSha256 ?? runningCodeSha256(),
       'a'.repeat(64),
       cases.length,
       'g',

@@ -134,6 +134,10 @@ const bannedCopy = [
     '"switched off": write "turned off" (Copy standard, "Names decided").',
   ],
   [
+    String.raw`\bsystem admin(istrator)?\b`,
+    'Name who to ask by job: "agency administrator" for settings, roles and wording the agency controls, "platform team" for a fault in the system (Copy standard, "Names decided").',
+  ],
+  [
     String.raw`\b(multi-?)?tenant`,
     '"tenant": write "agency" for the body that runs the platform or "jurisdiction" for a governing unit (Copy standard, the "State" open question).',
   ],

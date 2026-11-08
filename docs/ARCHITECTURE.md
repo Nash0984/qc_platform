@@ -82,14 +82,15 @@ Every gate needs a person signed in with multi-factor sign-in. The system can su
 
 ## Separation of duties
 
-`settings/policy/base.json` lists seven rules, SOD-1 to SOD-7.
+`settings/policy/base.json` lists eight rules, SOD-1 to SOD-8.
 
 - SOD-1: a supervisor cannot clear a case they reviewed.
 - SOD-2: someone other than the original reviewer makes an amendment during supervisory review, and the amendment is recorded.
 - SOD-3: the transmittal approver did not clear any case in the batch.
 - SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the extra check settings, an eligibility-system mapping and the help contacts.
+- SOD-8: a supervisor cannot reopen a case they reviewed.
 
-Role pairs in `roleExclusions` are checked when you assign roles. For example, a system administrator cannot also hold a reviewer role.
+Role pairs in `roleExclusions` are checked when you assign roles. For example, an agency administrator cannot also hold a reviewer role.
 
 ## Intake from the eligibility system
 

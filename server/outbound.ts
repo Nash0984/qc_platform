@@ -7,7 +7,7 @@
  * @see X-21.1; S-8; X-20.3
  * @remarks
  * Data handled: none - addresses only; the request body passes through unread.
- * Access: none - callers decide who may start a call. A refused call is reported to the listeners the server registers, which write the outbound.blocked audit row.
+ * Access: none - callers decide who may start a call. A refused call is reported to the listeners registered for the outboundHosts list it was checked against; each app registers one for its own list and writes the outbound.blocked audit row.
  */
 import {z} from 'zod';
 import {DomainError} from './domain/errors.js';
@@ -50,14 +50,20 @@ export interface OutboundRefusal {
   host: string | null;
 }
 type RefusalListener = (r: OutboundRefusal) => void;
-const refusalListeners = new Set<RefusalListener>();
+/** Listeners by the outboundHosts list they watch. Every caller inside one app passes that app's own `cfg.outboundHosts` array, so a refusal reaches only the app whose call it was. */
+const refusalListeners = new WeakMap<readonly string[], Set<RefusalListener>>();
 /**
- * Registers a listener told about every refused outbound call, so the server can audit it (NIST AU-2, AU-12, SC-7) without each of the callers carrying the audit log.
- * Returns the function that removes it; the server removes its listener when it closes.
+ * Registers a listener told about every refused outbound call made with `hosts` (the same array instance), so the server can audit it (NIST AU-2, AU-12, SC-7) without each of the callers carrying the audit log.
+ * Two apps in one process each register their own list, and neither hears the other's refusals. Returns the function that removes the listener; the server removes its listener when it closes.
  */
-export function onOutboundRefused(listener: RefusalListener): () => void {
-  refusalListeners.add(listener);
-  return () => refusalListeners.delete(listener);
+export function onOutboundRefused(
+  hosts: readonly string[],
+  listener: RefusalListener,
+): () => void {
+  let set = refusalListeners.get(hosts);
+  if (!set) refusalListeners.set(hosts, (set = new Set()));
+  set.add(listener);
+  return () => set.delete(listener);
 }
 
 /** X-21.1: refuses an address whose host is not in the deployment's `outboundHosts`, and tells the refusal listeners. */
@@ -67,7 +73,8 @@ export function checkOutbound(
 ): void {
   if (hostAllowed(url, hosts)) return;
   const u = hostOf(url);
-  for (const l of refusalListeners) l({host: u ? u.host : null});
+  for (const l of refusalListeners.get(hosts) ?? [])
+    l({host: u ? u.host : null});
   throw new DomainError(
     'OUTBOUND_HOST_BLOCKED',
     u

@@ -91,7 +91,7 @@ test('a State with no approved mapping has none; the registry never falls back t
   assert.equal(await reg.active('PA'), null);
 });
 
-test('only a system administrator proposes; only the QC director decides, with a fresh second factor, and never their own proposal', async () => {
+test('only an agency administrator proposes; only the QC director decides, with a fresh second factor, and never their own proposal', async () => {
   const {reg, admin, dir, dir2, stale, rev} = await world();
   await assert.rejects(
     reg.propose(dir, {

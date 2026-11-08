@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file, or a learned list's model card, whose SHA-256 differs from the manifest, and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
+ * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file, or a learned list's model card, whose SHA-256 differs from the manifest, refuses a learned list published by, or a delivered list checked against, scoring code other than the code running now (`codeSha256`, from the one list `SCORING_CODE_FILES`), and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
  * @module domain/second_look_rules
  * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/UPSTREAM_LISTS_README.md; 7 CFR 275.11
  * @remarks
  * Data handled: rule lists and the numeric features of one case (no names, addresses or identifiers); nothing is stored here.
- * Access: none - pure computation and a read of vendored files; the caller decides who may screen a case.
+ * Access: none - pure computation and a read of vendored files and of the scoring code files; the caller decides who may screen a case.
  */
 import {createHash} from 'node:crypto';
 import {
@@ -15,10 +15,12 @@ import {
   fstatSync,
   openSync,
   readFileSync,
+  existsSync,
   readSync,
   statSync,
 } from 'node:fs';
-import {basename, join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {
   FEATURE_NAMES,
   type FeatureName,
@@ -330,6 +332,88 @@ const fileSig = (path: string) => {
   }
 };
 
+/**
+ * The scoring code of a rule list: the files that turn a certified case into features and run a list's rules on them.
+ * This is the one list. second_look_publish.ts records its digest in the manifest as `learned[file].codeSha256`, the manifest's own
+ * `codeSha256` records it for the delivered lists, and loadDeliveredList refuses a list whose recorded digest differs from the code running now.
+ * Paths are from the repository root, in this fixed order. calc.ts is left out: the features read its result type only.
+ */
+export const SCORING_CODE_FILES = [
+  'server/domain/second_look_features.ts',
+  'server/domain/second_look_rules.ts',
+] as const;
+/**
+ * The package root: the nearest folder at or above `from` that holds package.json. The scoring files are named from there, so the
+ * digest does not depend on how deep the running module sits (source run by tsx, or a compiled copy inside the package). A deployment
+ * that ships no package root, or no scoring source, is refused by scoringCodeSha256 with the missing file named.
+ */
+export function packageRoot(from: string | URL = import.meta.url): string {
+  let dir = dirname(fileURLToPath(from));
+  for (;;) {
+    if (existsSync(join(dir, 'package.json'))) return dir;
+    const up = dirname(dir);
+    if (up === dir)
+      throw new RuleListError(
+        'no package.json was found above the running code, so the scoring code cannot be found to check a rule list. Deploy the release package with its package.json and server folder',
+      );
+    dir = up;
+  }
+}
+
+/**
+ * SHA-256 of the scoring code under `root`: the digest of the `sha256sum` lines (`<hex>  <path>`, one per file in SCORING_CODE_FILES order).
+ * The same value as `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root.
+ */
+export function scoringCodeSha256(root: string = packageRoot()): string {
+  const lines = SCORING_CODE_FILES.map(f => {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(join(root, f));
+    } catch {
+      throw new RuleListError(
+        `the scoring code file ${q(f)} cannot be read, so no rule list can be checked against it. Restore the file from the release package`,
+      );
+    }
+    return `${createHash('sha256').update(bytes).digest('hex')}  ${f}\n`;
+  }).join('');
+  return createHash('sha256').update(lines).digest('hex');
+}
+
+/** Read once when this module loads, so it is the code this process runs. A file that could not be read is reported at each use. */
+const RUNNING_CODE: {sha256: string} | {error: RuleListError} = (() => {
+  try {
+    return {sha256: scoringCodeSha256()};
+  } catch (e) {
+    return {error: e as RuleListError};
+  }
+})();
+/** The scoring code digest of this process. Throws RuleListError when a scoring code file could not be read at start. */
+export function runningCodeSha256(): string {
+  if ('error' in RUNNING_CODE) throw RUNNING_CODE.error;
+  return RUNNING_CODE.sha256;
+}
+
+/**
+ * Refuses a list whose recorded scoring code digest is missing or is not the running code's.
+ * A learned list's digest is in its `learned` entry, written by publish. A delivered list's digest is the manifest's own `codeSha256`:
+ * the code the delivered lists were last checked against (test/second_look_rules.independent.test.ts reads them apart from this code).
+ */
+function checkCode(file: string, entry: unknown, learned: boolean): void {
+  const e = (entry ?? {}) as {codeSha256?: unknown};
+  const where = learned
+    ? `the manifest entry for ${q(file)}`
+    : 'the manifest of the delivered lists';
+  const redo = learned
+    ? `Publish ${q(file)} again with the code running now, prepare new evidence for it, then approve it again`
+    : `Check the delivered lists against the code running now, record that code's digest as codeSha256 in MANIFEST.json, prepare new evidence for ${q(file)}, then approve it again`;
+  if (typeof e.codeSha256 !== 'string' || !SHA256_HEX.test(e.codeSha256))
+    throw new RuleListError(`${where} names no scoring code digest. ${redo}`);
+  if (e.codeSha256 !== runningCodeSha256())
+    throw new RuleListError(
+      `${q(file)} was ${learned ? 'published by' : 'checked against'} scoring code that differs from the code running now. ${redo}`,
+    );
+}
+
 /** The card file name and digest that second_look_publish.ts writes for a learned list. */
 const CARD_FILE = /^learned_[a-z0-9_]{1,60}\.card\.json$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -368,7 +452,8 @@ function checkCard(dir: string, file: string, entry: unknown): string {
 
 /**
  * Loads a list by file name from a directory whose MANIFEST.json records the trusted digests.
- * A learned list's model card is checked against its recorded digest too (checkCard).
+ * Every list's scoring code digest is checked against the running code (checkCode), and a learned list's model card against its recorded digest (checkCard).
+ * The running code is fixed for the life of the process, so a cached load needs no new code check.
  * A list already read and checked is reused only while the file, its card and the manifest are byte-for-byte the same files
  * (same inode, size and modification time); any change reads and checks the digests again.
  */
@@ -391,6 +476,7 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
     sha256?: Record<string, string>;
     learned?: Record<string, unknown>;
+    codeSha256?: unknown;
   };
   const sha =
     manifest.sha256 && Object.hasOwn(manifest.sha256, file)
@@ -400,6 +486,7 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   // A learned list may cover only some household bands; a band with no rule then reports "no rules for band" instead of refusing the whole list.
   const learned =
     manifest.learned !== undefined && Object.hasOwn(manifest.learned, file);
+  checkCode(file, learned ? manifest.learned![file] : manifest, learned);
   const cardPath = learned
     ? checkCard(dir, file, manifest.learned![file])
     : undefined;

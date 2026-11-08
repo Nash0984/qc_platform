@@ -43,7 +43,7 @@ Every open work item for qc_platform: defects found outside the file being chang
   - [P6] `server/domain/account_watch.ts` (`transferred` notice): the text says "State's sign-in system". Only SCIM writes `user.update` today (checked 2026-10-30), so the text is right for now; the word "State" waits on the copy-standard question.
   - [P4] `server/config.ts:160`: typo "A agency".
   - [P6] "State" used as the general idea in copy: `gate.ts:10,198`, `routes/scim.ts:115`, `provisioning.ts:99,214,335`, `scim.ts:580,1019`, `federation.ts:299`, `service.ts:124,246,336`.
-  - [P3] `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
+  - [Closed 2026-11-08: both reads now filter `kind='qc'`] `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
   - [P3] `second_look_service.ts:229`: `scoreSampledCase` has no caller outside tests, so no HG-2 suggestion opens.
   - [P3] `server/domain/second_look_features.ts:196-199`: `homeless` reads `ew.homeless` directly, coding unverified. No dollar-year adjustment of the 2026-dollar thresholds, and no guard on `unc_rawben_rel_max` for ineligible households.
   - [P3] `server/domain/labelled_cases.ts`: `loadLabelledCases` has no caller. The scoring job (`runJob`) and `POST /monitoring/check` have no timer.
@@ -213,3 +213,5 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
   - [P6] Language access shows "Not ready" and "On" together for a language that is switched on but cannot be used (`portal/pages/language_access.tsx:283,286`); "Language-help line" is both the section heading and its field label.
   - [P6] The Extra check list offers "Start the run" while the list is off and answers with a 409 toast (`portal/pages/second_look_list.tsx:483`); say the list is off beside the button instead.
   - [P6] The role label "State QC director" (`settings/policy/base.json:6`) uses "State" as the general idea; the director appears on every screen footer.
+- [P3] 2026-11-08, branch `design-pass`: the page error box fails contrast (WCAG 2.2 1.4.3). `portal/components/app/error_boundary.tsx:37` puts `text-base` on the paragraph. In this app `text-base` is also the USWDS color utility, so the text renders #71767a on #f4e3db, 3.68:1 (axe-core 4.14.0 `color-contrast`). Drop the class or use `text-foreground`.
+- [P6] 2026-11-08, branch `design-pass`: `server/domain/second_look_service.ts:884` and `server/domain/second_look_settings.ts:181` call the file "rule list" while the screen is the "Extra check list". Decide whether "rule list" stays as the file's name.
