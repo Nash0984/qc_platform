@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
   staff_ref     TEXT,
   staff_manager_ref TEXT,
   supervisor_id TEXT REFERENCES users(id),   -- the supervisor a QC reviewer reports to
-  grade         TEXT,                        -- reviewer grade, from the list each State sets in configuration
+  grade         TEXT,                        -- reviewer grade, from the list each agency sets in configuration
   given_name    TEXT,                        -- SCIM name.givenName (Okta stores and sends it)
   family_name   TEXT,                        -- SCIM name.familyName
   provisioned_by TEXT NOT NULL DEFAULT 'admin' CHECK (provisioned_by IN ('admin','sign_in','scim','seed')),
@@ -43,7 +43,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_federated_id ON users (agency_id, idp_is
 -- externalId is unique within a agency (RFC 7644 sec. 6.2).
 CREATE UNIQUE INDEX IF NOT EXISTS users_scim_external_id ON users (agency_id, scim_external_id) WHERE scim_external_id IS NOT NULL;
 
--- Groups the State's identity provider pushes over SCIM (RFC 7643 sec. 4.2). A group gives roles only through auth.idpRoleMapping, the same map sign-in uses.
+-- Groups the agency's identity provider pushes over SCIM (RFC 7643 sec. 4.2). A group gives roles only through auth.idpRoleMapping, the same map sign-in uses.
 CREATE TABLE IF NOT EXISTS scim_groups (
   id           TEXT PRIMARY KEY,
   agency_id    TEXT NOT NULL,
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   ip TEXT,
   ua TEXT,
   revoked_at TIMESTAMPTZ,
-  -- Set for a session that came from a State identity provider: which provider, and when it last confirmed the person (DE-7.4).
+  -- Set for a session that came from the agency's identity provider: which provider, and when it last confirmed the person (DE-7.4).
   idp_provider TEXT,
   idp_checked_at TIMESTAMPTZ,
   CONSTRAINT sessions_idp_pair CHECK ((idp_provider IS NULL) = (idp_checked_at IS NULL))
@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS cases (
   agency_id TEXT NOT NULL,
   review_no TEXT NOT NULL,
   case_number TEXT NOT NULL,
-  household_id TEXT,   -- as supplied by the State, never reformatted (X-20.1)
+  household_id TEXT,   -- as supplied by the agency, never reformatted (X-20.1)
   client_id TEXT,
   case_type TEXT NOT NULL CHECK (case_type IN ('Active','Negative')),
   sample_month TEXT NOT NULL,
@@ -1135,12 +1135,13 @@ CREATE TABLE IF NOT EXISTS break_glass_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until a second administrator, not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5).
+-- ===== SEC-101(c): a privileged role an administrator gives by hand waits here until the role of gate HG-14 (security manager), not the requester and not the person, approves or refuses it (NIST 800-53 AC-2, AC-5). A request sent while the account is turned off also turns it back on when approved.
 CREATE TABLE IF NOT EXISTS role_grant_requests (
   id TEXT PRIMARY KEY,
   agency_id TEXT NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id),
   roles TEXT NOT NULL,                             -- JSON list of the privileged roles asked for
+  roles_at_request TEXT NOT NULL CHECK (jsonb_typeof(roles_at_request::jsonb) = 'array'),  -- the account's roles when the request was sent, a sorted JSON list; approval is refused when the roles now differ (NIST 800-53 AC-2(7))
   requested_by TEXT NOT NULL REFERENCES users(id),
   requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','refused')),
@@ -1148,10 +1149,12 @@ CREATE TABLE IF NOT EXISTS role_grant_requests (
   decided_at TIMESTAMPTZ,
   reason TEXT,                                     -- why the decider approved or refused
   CHECK ((status = 'pending') = (decided_at IS NULL)),
-  -- An approval is always a second administrator's. A refusal may also be a later role change or a turn-off closing the request.
+  -- An approval is always a second person's. A refusal may also be a later role change or a turn-off or turn-on closing the request.
   CHECK (status <> 'approved' OR (decided_by IS NOT NULL AND decided_by <> requested_by AND decided_by <> user_id))
 );
 CREATE INDEX IF NOT EXISTS role_grant_requests_pending ON role_grant_requests (agency_id, status);
+-- One waiting request per account at a time, so two requests sent at once cannot both wait.
+CREATE UNIQUE INDEX IF NOT EXISTS role_grant_requests_one_waiting ON role_grant_requests (agency_id, user_id) WHERE status = 'pending';
 
 -- ===== Replaces rule_governing_valid() so a governing source marked readOnline needs no stored digest, though a digest that is given must still be 
 

@@ -54,7 +54,11 @@ test('password policy and role conflicts are enforced', async () => {
         roles: ['qc_reviewer'],
         kind: 'service',
       }),
-    (e: {code?: string}) => e.code === 'role_kind',
+    // The role's display name and what to do, never the role id (docs/COPY_STANDARD.md, Errors).
+    (e: {code?: string; message?: string}) =>
+      e.code === 'role_kind' &&
+      !(e.message ?? '').includes('qc_reviewer') &&
+      (e.message ?? '').endsWith('Choose a service role, then save again.'),
   );
 });
 

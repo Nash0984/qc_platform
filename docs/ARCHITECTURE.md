@@ -67,15 +67,16 @@ At intake the server sets the case due date. It adds the days from the rule `qc.
 
 A gate names who may decide, whether a recent multi-factor sign-in is needed (step-up) and whether the person must give a written reason. `settings/policy/base.json` lists the gates. This table groups them.
 
-| Gates         | Decision                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| HG-1 to HG-6  | Findings, model suggestions, supervisory review, intake exceptions, transmittal and disputes. |
-| HG-7          | A change to a rule value, source or verified status.                                          |
-| HG-8 and HG-9 | A change to what a role may do. The director approves. The security manager concurs.          |
-| HG-10         | The extra check list settings.                                                                |
-| HG-11         | An eligibility-system field mapping.                                                          |
-| HG-12         | The help contacts and help topics each role sees.                                             |
-| HG-13         | A sign-in reset after a lost passkey or security key. The security manager decides.           |
+| Gates         | Decision                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| HG-1 to HG-6  | Findings, model suggestions, supervisory review, intake exceptions, transmittal and disputes.              |
+| HG-7          | A change to a rule value, source or verified status.                                                       |
+| HG-8 and HG-9 | A change to what a role may do. The director approves. The security manager concurs.                       |
+| HG-10         | The extra check list settings.                                                                             |
+| HG-11         | An eligibility-system field mapping.                                                                       |
+| HG-12         | The help contacts and help topics each role sees.                                                          |
+| HG-13         | A sign-in reset after a lost passkey or security key. The security manager decides.                        |
+| HG-14         | A privileged role given by hand, or turning back on an account that has one. The security manager decides. |
 
 Every gate needs a person signed in with multi-factor sign-in. The system can suggest, but it cannot decide. `Policy.canDecide` in `server/policy/permissions.ts` enforces this. An API key cannot decide either.
 
@@ -89,10 +90,6 @@ Every gate needs a person signed in with multi-factor sign-in. The system can su
 - SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the extra check settings, an eligibility-system mapping and the help contacts.
 
 Role pairs in `roleExclusions` are checked when you assign roles. For example, a system administrator cannot also hold a reviewer role.
-
-{% hint style="warning" %}
-The `@see` line in `server/policy/permissions.ts` (line 7) still says HG-1 to HG-11 and SOD-1 to SOD-6. The settings file lists HG-1 to HG-12 and SOD-1 to SOD-7.
-{% endhint %}
 
 ## Intake from the eligibility system
 

@@ -2,15 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for a second administrator, turn off with a confirmation and a reason, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, send that role's request to turn back on a turned-off account that has a privileged role, turn off with a confirmation and a reason, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
- * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade). Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
+ * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade); a privileged role, or turning back on a turned-off account with one, waits for the role of gate HG-14 (named from the settings), who decides it on the Security notices page. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import {useMemo, useState} from 'react';
-import {S, api, has, passkeyRegister, roleName, todayYmd} from '@/lib/api';
+import {
+  S,
+  api,
+  has,
+  passkeyRegister,
+  roleName,
+  roleWords,
+  todayYmd,
+} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   PageHead,
@@ -52,12 +60,12 @@ import {
 import {toast} from 'sonner';
 import {gradeWords} from '@/lib/grades';
 
-/** The server's reply when a privileged role waits for a second administrator (SEC-101(c)). */
+/** The server's reply when a privileged role waits for the role of gate HG-14 (SEC-101(c)). */
 interface HeldReply {
   roleGrant?: {id: string; roles: string[]};
 }
-/** Says which roles wait and who decides, in the roles' display names. Empty when nothing waits. */
-function waitingNote(r: HeldReply | undefined): string {
+/** Says which roles wait and who decides (`decider`, the role of gate HG-14), in the roles' display names. Empty when nothing waits. */
+function waitingNote(r: HeldReply | undefined, decider: string): string {
   const roles = r?.roleGrant?.roles ?? [];
   if (!roles.length) return '';
   const names = roles.map(roleName);
@@ -66,8 +74,8 @@ function waitingNote(r: HeldReply | undefined): string {
       ? names[0]
       : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
   return names.length === 1
-    ? `The ${list} role waits for a second administrator to approve it.`
-    : `The ${list} roles wait for a second administrator to approve them.`;
+    ? `The ${list} role waits for the ${decider} to approve it.`
+    : `The ${list} roles wait for the ${decider} to approve them.`;
 }
 
 interface AdminUser {
@@ -105,6 +113,8 @@ interface HowRole {
   kind?: string;
   postTransmissionOnly?: boolean;
   readOnly?: boolean;
+  /** Given by hand only when the role of gate HG-14 approves it (accountManagement.privilegedRoles). */
+  privileged?: boolean;
   permissions: string[];
   duties: {text: string; source: string}[];
 }
@@ -177,21 +187,37 @@ export function Users() {
   if (u.loading || h.loading) return <Loading />;
   if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
   const roles = Object.keys(h.data!.roles).filter(r => r !== 'service_adapter');
+  /** Who decides privileged role requests, in the agency's own words, from gate HG-14 in the settings. */
+  const decider = roleWords(
+    h.data!.gates.find(g => g.id === 'HG-14')?.requiredRole ?? '',
+  );
+  const roleDefs = new Map(Object.entries(h.data!.roles));
+  const privileged = (r: string) => !!roleDefs.get(r)?.privileged;
+  /** A turned-off account that keeps a privileged role turns back on only when the decider approves a request. */
+  const askToTurnOn = (who: AdminUser | null, r: string) =>
+    who?.status === 'disabled' && privileged(r);
   const gradeList = grades.data ?? [];
   /** Roles that work cases carry a grade; the grade decides whose cases a reviewer may also read (DQ-1). */
   const graded = (r: string) =>
     gradeList.length > 0 &&
-    !!h.data!.roles[r]?.permissions?.includes('case:work:assigned');
+    !!roleDefs.get(r)?.permissions?.includes('case:work:assigned');
   const saveRole = async () => {
     try {
-      if (!(roleFor!.roles.length === 1 && roleFor!.roles[0] === newRole)) {
+      const same = roleFor!.roles.length === 1 && roleFor!.roles[0] === newRole;
+      if (!same || askToTurnOn(roleFor, newRole)) {
         const r = await api<HeldReply>(
           'POST',
           `/api/admin/users/${roleFor!.id}/roles`,
           {roles: [newRole]},
         );
-        const note = waitingNote(r);
-        if (note) toast.success(`Role change saved. ${note}`);
+        if (same)
+          toast.success(
+            `Request sent. The account turns back on when the ${decider} approves it.`,
+          );
+        else {
+          const note = waitingNote(r, decider);
+          if (note) toast.success(`Role change saved. ${note}`);
+        }
       }
       if (graded(newRole) && newGrade !== (roleFor!.grade ?? ''))
         await api('PUT', `/api/users/${roleFor!.id}/grade`, {
@@ -216,7 +242,7 @@ export function Users() {
       setNu({email: '', name: '', office: '', role: '', password: ''});
       setAdding(false);
       void u.reload();
-      toast.success(`Account created. ${waitingNote(made)}`.trim());
+      toast.success(`Account created. ${waitingNote(made, decider)}`.trim());
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -528,6 +554,19 @@ export function Users() {
             onChange={setNewRole}
             options={roles.map(r => ({value: r, label: roleName(r)}))}
           />
+          {privileged(newRole) && !roleFor?.roles.includes(newRole) && (
+            <p className="usa-hint">
+              {roleName(newRole)} is a privileged role. The {decider} must
+              approve it before the person gets it.
+            </p>
+          )}
+          {askToTurnOn(roleFor, newRole) && (
+            <p className="usa-hint">
+              This account is turned off and has a privileged role. Send the
+              request, and the account turns back on when the {decider} approves
+              it.
+            </p>
+          )}
           {graded(newRole) && (
             <PickField
               label="Reviewer grade"
@@ -543,7 +582,9 @@ export function Users() {
             />
           )}
           <Actions>
-            <Button onClick={saveRole}>Save</Button>
+            <Button onClick={saveRole}>
+              {askToTurnOn(roleFor, newRole) ? 'Send request' : 'Save'}
+            </Button>
             <Button variant="ghost" onClick={() => setRoleFor(null)}>
               Keep current role
             </Button>

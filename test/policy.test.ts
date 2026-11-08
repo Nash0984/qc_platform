@@ -286,6 +286,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
     'HG-11': 'qc_director',
     'HG-12': 'qc_director',
     'HG-13': 'security_manager',
+    'HG-14': 'security_manager',
   };
   const stepUp: Record<string, boolean> = {
     'HG-1': false,
@@ -301,6 +302,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
     'HG-11': true,
     'HG-12': false,
     'HG-13': true,
+    'HG-14': true,
   };
   test('gate table matches the design: required role and step-up per gate', () => {
     for (const g of cfg.humanGates) {
@@ -308,7 +310,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
       assert.equal(g.stepUp, stepUp[g.id], g.id);
       assert.equal(g.systemMayDecide, false);
     }
-    assert.equal(cfg.humanGates.length, 13);
+    assert.equal(cfg.humanGates.length, Object.keys(required).length);
   });
   test('the right role with AAL2 and fresh MFA is allowed at every gate', () => {
     for (const [g, role] of Object.entries(required)) {
