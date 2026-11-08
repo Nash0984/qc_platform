@@ -199,8 +199,8 @@ async function createCoreServices(d: Deps) {
   // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
   app.addHook('onClose', closePdfBrowser);
   const audit = new Audit(d.db, d.cfg.agencyId);
-  // Every refused outbound call is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike.
-  const stopOutboundAudit = onOutboundRefused(({host}) => {
+  // Every refused outbound call made with this app's outboundHosts list is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike. Another app in the same process audits its own.
+  const stopOutboundAudit = onOutboundRefused(d.cfg.outboundHosts, ({host}) => {
     audit
       .append({
         action: 'outbound.blocked',
