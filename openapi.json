@@ -5499,6 +5499,22 @@
                         },
                         {"type": "null"}
                       ]
+                    },
+                    "drawnToDate": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Rows on the sample list for this fiscal year and case type so far."
+                    },
+                    "undersampledBy": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Whole cases the list is short of the plan's share for October through the latest month with a list; 0 when it is not short or there is no plan."
+                    },
+                    "undersampleNotice": {
+                      "description": "Says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)) when the shortfall is more than the agency's sampling.undersampleLimitPct percent of that share; null otherwise.",
+                      "type": ["string", "null"]
                     }
                   },
                   "required": [
@@ -5506,7 +5522,10 @@
                     "caseType",
                     "plan",
                     "months",
-                    "growth"
+                    "growth",
+                    "drawnToDate",
+                    "undersampledBy",
+                    "undersampleNotice"
                   ],
                   "additionalProperties": false
                 }
