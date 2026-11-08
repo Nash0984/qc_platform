@@ -90,7 +90,7 @@ test(
 );
 
 test(
-  'the schema installs as an operator login with CREATEROLE and CREATEDB but no superuser rights, as managed Postgres gives',
+  'the schema installs as an operator login with CREATEROLE and CREATEDB but no superuser rights, as managed Postgres gives, and the tables belong to qcp_owner, which the login holds only by SET ROLE',
   {skip},
   async () => {
     // Managed Postgres (Neon, RDS) gives the operator no SUPERUSER, so a schema that needs one would fail only in production.
@@ -105,6 +105,13 @@ test(
         `CREATE ROLE ${op} LOGIN CREATEROLE CREATEDB NOSUPERUSER NOBYPASSRLS PASSWORD '${password}'`,
       );
       await admin.query(`CREATE DATABASE ${dbName} OWNER ${op}`);
+      // qcp_owner may already exist, made by the superuser in an earlier test; its holder grants it, as an agency's database administrator would.
+      await admin.query(
+        "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_owner') THEN CREATE ROLE qcp_owner NOLOGIN; END IF; END $$",
+      );
+      await admin.query(
+        `GRANT qcp_owner TO ${op} WITH INHERIT FALSE, SET TRUE`,
+      );
       const target = new URL(direct!);
       target.username = op;
       target.password = password;
@@ -123,6 +130,11 @@ test(
           3,
           'the three group roles exist with no extra rights',
         );
+        // qcp_owner owns the tables; the login holds it WITH INHERIT FALSE, so it has no table rights until SET ROLE (NIST AC-6).
+        const own = await db.query<{owner: string; can: boolean}>(
+          "SELECT tableowner AS owner, has_table_privilege(current_user, 'public.cases', 'SELECT') AS can FROM pg_tables WHERE schemaname = 'public' AND tablename = 'cases'",
+        );
+        assert.deepEqual(own.rows, [{owner: 'qcp_owner', can: false}]);
       } finally {
         await db.close();
       }
