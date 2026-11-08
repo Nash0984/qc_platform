@@ -285,7 +285,7 @@ function UndoDialog({
             Undo match
           </Button>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            Close without saving
           </Button>
         </DialogFooter>
       </DialogContent>
