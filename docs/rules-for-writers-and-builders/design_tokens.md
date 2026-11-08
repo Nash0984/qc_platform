@@ -1,0 +1,97 @@
+---
+description: 'The color, type and shared-part rules the web app follows, with contrast ratios computed from the token values.'
+---
+
+# Design tokens
+
+The source of truth is `portal/index.css`. The web app uses the U.S. Web Design System (USWDS) 3.14.0 precompiled CSS and the Public Sans font. The app has a light theme only. A dark theme is not built.
+
+## Token layers
+
+The tokens have two layers.
+
+1. **Layer 1, raw values** (`--uswds-*`). These are USWDS hex values. Nothing in the web app uses them directly.
+2. **Layer 2, meaning** (`--color-*`). They name the job of a color: surface, text, action, error, warning, success, info, focus, border and menu footer. Components use only these.
+
+The older shadcn-style names point at layer 2, so existing classes keep working. The names are `--primary`, `--foreground`, `--muted-foreground`, `--ok`, `--warn`, `--bad`, `--info`, `--rail`, `--ring`, `--input` and `--border`. The `@theme inline` block in `portal/index.css` maps each one to a Tailwind color name, and Tailwind 4 adds the opacity for classes such as `bg-primary/10`.
+
+To change what a color means, change the layer 2 token. Components stay the same.
+
+## Type
+
+- Public Sans is the font for all text, headings and USWDS components. `portal/index.css` points USWDS's Source Sans Pro Web and Merriweather Web names at the Public Sans files.
+- Roboto Mono is the font for codes (the `.mono` class and `.field-mono` fields).
+- Body text is 16px. The smallest text is 14px. `text-xs` and `text-sm` both map to 0.875rem in the `@theme` block of `portal/index.css`.
+
+## Contrast
+
+Each ratio was computed on October 23, 2026 from the hex values in `portal/index.css`, using the WCAG relative luminance formula. The pass mark is 4.5 to 1 for text, and 3 to 1 for borders, focus rings and other non-text parts.
+
+| Pair (foreground on background)     | Ratio | Pass mark |
+| ----------------------------------- | ----- | --------- |
+| text on surface                     | 17.22 | 4.5       |
+| text-muted on surface               | 9.59  | 4.5       |
+| text-muted on surface-subtle        | 8.41  | 4.5       |
+| action-on on action                 | 6.72  | 4.5       |
+| action on surface (links)           | 6.72  | 4.5       |
+| action-soft-text on action-soft     | 10.90 | 4.5       |
+| error on error-bg                   | 5.60  | 4.5       |
+| warning on warning-bg               | 7.88  | 4.5       |
+| success on success-bg               | 5.61  | 4.5       |
+| info on info-bg                     | 6.06  | 4.5       |
+| error on surface                    | 6.98  | 4.5       |
+| success on surface                  | 6.34  | 4.5       |
+| input border on surface             | 6.74  | 3         |
+| focus on surface                    | 4.62  | 3         |
+| focus on surface-subtle (`#f0f0f0`) | 4.06  | 3         |
+| focus on `#dfe1e2`                  | 3.52  | 3         |
+
+Every pair passes. Not built: a script or test that recomputes these ratios. If you change a token, recompute the pairs by hand.
+
+{% hint style="info" %}
+Open question for Graham: the old page gave 7.71 for action-soft-text on action-soft. The hex values in `portal/index.css` give 10.90. This page uses 10.90. Please confirm that the old figure came from a value that has since changed.
+{% endhint %}
+
+## Shared parts
+
+`portal/components/app/bits.tsx` holds the shared parts. Each part uses a USWDS class where one exists and the tokens above.
+
+| Part       | Use it for                                                                     | Built on          | Keyboard and screen reader                                         |
+| ---------- | ------------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------ |
+| Banner     | An event the reader should know about now (a warning, a result, an error)      | `usa-alert`       | An error banner has `role="alert"`. Other tones are read in place. |
+| SummaryBox | A rule that stays true on the page (for example "advice only"). Not for events | `usa-summary-box` | A labelled region, so a screen reader can jump to it.              |
+| Disclosure | Detail most readers skip (for example "Why this check is suggested")           | Native `details`  | Enter and Space open it. The summary is at least 44px tall.        |
+| Chip       | A short status next to a name                                                  | `usa-tag`         | Text carries the meaning, never color alone.                       |
+| Panel      | A titled group of content                                                      | `border-2` box    | The title is an `h2`.                                              |
+
+Rules for using the parts:
+
+- Use one Banner per event.
+- Use at most one SummaryBox per page.
+- Never let a Disclosure hide an action the reader must take.
+
+## USWDS rules in the code
+
+- **Focus color.** The focus color is blue-50v `#2672de`, set in `portal/index.css`. USWDS lets a theme pick its focus color. The default `#2491ff` is below 3 to 1 on light gray surfaces.
+- **Focus ring.** The ring is 0.25rem (4px) solid with no offset.
+- **Corner radius.** The intended steps are 0, 2px, 4px, 8px or a pill. `--radius` is 0.25rem. This is a convention, not a check.
+- **Borders.** Decoration uses gray-cool-20 `#c6cace`. Control edges use base-dark `#565c65`.
+- **Brand color.** The menu color is `brand.accent` in an agency's settings. `server/config.ts` accepts only a USWDS system color from `settings/design/uswds-system-colors.json`.
+- **Radios.** A radio is 20px with a 2px edge and no shadow (`portal/components/ui/radio_group.tsx`).
+- **Close buttons.** The dialog and sheet close buttons are 44px targets. Buttons have a minimum height of 44px.
+- **Tables.** On a phone each row stacks into a block (`usa-table--stacked` in `portal/components/ui/table.tsx`).
+
+## Known defects
+
+- `portal/pages/policy_chat.tsx` line 534 uses `rounded-2xl`, which is 16px. It breaks the corner radius steps.
+- `server/config.ts` does not check contrast for `brand.accent`. A system color on the menu could fall below the 4.5 to 1 pass mark.
+
+## Candidates, not adopted
+
+These came from earlier design and planning notes dated October 16, 2026. None is in use until the owner chooses a design system.
+
+- Role accents: reviewer `#0f6460`, supervisor `#4a50c4`, admin `#a72f10` and policy `#783cb9`. On the dark menu, use the 20 grade of the same hue.
+- A focus ring with a dark inner edge. The code has a single 4px ring.
+- Content width of 1200px and tap targets of 48px on phones.
+- Money right-aligned in a monospace face.
+- A rule that lets an agency change only primary, primary-hover and menu-active colors, and only when every contrast pair still passes (spec S-46).
