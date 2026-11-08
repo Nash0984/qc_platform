@@ -28,6 +28,8 @@ import {
 import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
 import {roleName, rolesFor} from '../server/config.js';
+import {CaseService} from '../server/domain/cases.js';
+import type {Queryable} from '../server/db/client.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -1206,4 +1208,132 @@ test('reopen is refused for a case released to FNA and for the supervisor who re
   const own = (await reopenAudit(w, b)).at(-1)!;
   assert.equal(own.outcome, 'deny');
   assert.equal(own.detail.rule, sod8.id);
+});
+
+test('approval and reopen take turns: a reopen started while the approval runs waits for it and is refused and audited, so a released upload never holds a case back in supervisory review', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id);
+  const id = a.summary.id;
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  const t = await svc.draftTransmittal(dir, 2026);
+  // The approval runs on a database that starts the reopen right after the upload file is marked released.
+  let reopening: Promise<unknown> | undefined;
+  const RELEASE = "SET status='released'";
+  const watch =
+    (run: Queryable['query'], inTx: boolean): Queryable['query'] =>
+    async (sql, params) => {
+      const out = await run(sql, params);
+      if (sql.includes(RELEASE) && !reopening) {
+        reopening = svc.reopen(sup, id, WHY).catch((e: unknown) => e);
+        // Outside a transaction nothing stops the reopen, so it runs to the end before the approval moves on.
+        if (!inTx) await reopening;
+      }
+      return out as never;
+    };
+  const watched = new Proxy(db, {
+    get(target, key) {
+      if (key === 'query') return watch(target.query.bind(target), false);
+      if (key === 'transaction')
+        return <T>(fn: (tx: Queryable) => Promise<T>) =>
+          target.transaction(tx => fn({query: watch(tx.query.bind(tx), true)}));
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+  const approver = new CaseService(watched, w.cfg, w.audit, svc.qc);
+  await approver.approveTransmittal(dir, t.id);
+  assert.ok(reopening, 'the approval marked the upload file released');
+  const refusal = (await reopening) as {code?: string; status?: number};
+  assert.equal(refusal.status, 409);
+  // PGlite runs the reopen after the approval (already_released); Postgres lets it read first, then its update waits on the row lock and finds the case moved (conflict).
+  assert.ok(
+    ['already_released', 'conflict'].includes(String(refusal.code)),
+    String(refusal.code),
+  );
+  assert.equal((await svc.getTransmittal(dir, t.id)).status, 'released');
+  assert.equal((await svc.get(dir, id)).summary.stageName, 'Transmitted');
+  const audited = await reopenAudit(w, id);
+  assert.equal(audited.length, 1);
+  assert.equal(audited[0].outcome, 'deny');
+  assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('reopen: a change between the checks and the move is refused as a conflict, rolled back and audited, and a failed audit write rolls the move back', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id);
+  const id = a.summary.id;
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  // The move's UPDATE finds no cleared row, as when another person changed the case after the checks.
+  const MOVE = 'UPDATE cases SET stage=$2, data=$3, cleared_by=NULL';
+  const racing = new Proxy(db, {
+    get(target, key) {
+      if (key === 'transaction')
+        return <T>(fn: (tx: Queryable) => Promise<T>) =>
+          target.transaction(tx =>
+            fn({
+              query: (sql: string, params?: unknown[]) =>
+                tx.query(
+                  sql.startsWith(MOVE)
+                    ? sql.replace(' RETURNING id', ' AND false RETURNING id')
+                    : sql,
+                  params,
+                ) as never,
+            }),
+          );
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+  const raced = new CaseService(racing, w.cfg, w.audit, svc.qc);
+  await assert.rejects(
+    () => raced.reopen(sup, id, WHY),
+    (e: {code?: string; status?: number}) =>
+      e.code === 'conflict' && e.status === 409,
+  );
+  assert.equal((await svc.get(sup, id)).summary.stageName, 'Cleared');
+  const refused = (await reopenAudit(w, id)).at(-1)!;
+  assert.equal(refused.outcome, 'deny');
+  assert.equal(
+    refused.detail.refused,
+    'This case was changed by someone else. Reload and try again.',
+  );
+  // A failure after the move (here the audit write) rolls the move back with it.
+  const failingAudit = new Proxy(db, {
+    get(target, key) {
+      if (key === 'transaction')
+        return <T>(fn: (tx: Queryable) => Promise<T>) =>
+          target.transaction(tx =>
+            fn({
+              query: (sql: string, params?: unknown[]) =>
+                sql.startsWith('INSERT INTO audit_log')
+                  ? Promise.reject(new Error('audit store unavailable'))
+                  : (tx.query(sql, params) as never),
+            }),
+          );
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+  const unaudited = new CaseService(failingAudit, w.cfg, w.audit, svc.qc);
+  await assert.rejects(
+    () => unaudited.reopen(sup, id, WHY),
+    /audit store unavailable/,
+  );
+  assert.equal((await svc.get(sup, id)).summary.stageName, 'Cleared');
+  assert.equal((await w.audit.verify()).ok, true);
 });
