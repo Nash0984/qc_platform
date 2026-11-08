@@ -352,6 +352,25 @@ export const AgencyConfigSchema = z.object({
        *  No default: with none set, an exchange gets no retention date and the sweep never removes it. 7 CFR 272.1(f) (settings/sources/ecfr-7cfr-272.txt) keeps Program records
        *  "for no less than 3 years from the month of origin", so a period below 1,096 days is refused. A period never overrides a hold or an open case, appeal or audit (S-11). */
       keepDays: z.number().int().min(1096).max(36_525).optional(),
+      /** Meaning-based search beside the keyword search (policy_chunks, npm run chunks:ingest). Off by default; when off, answers come from keyword search alone, as before.
+       *  No FNA rule sets these; each answer still cites only stored policy text. */
+      search: z
+        .object({
+          enabled: z.boolean().default(false),
+          /** The embedding server, any server that speaks the OpenAI embeddings API, such as https://embed.agency.example/v1. Its host must be on outboundHosts. */
+          baseUrl: z.string().url().optional(),
+          /** The embedding model's name on that server. Changing it means running npm run chunks:ingest again. */
+          model: z.string().min(1).optional(),
+          /** Numbers in each embedding. Fixed by the policy_chunks.embedding column (vector(1024)), so the model must make 1,024. */
+          dimensions: z.literal(1024).default(1024),
+          /** Meaning matches blended with the keyword matches for each question. */
+          candidates: z.number().int().min(1).max(100).default(20),
+          /** The constant in reciprocal rank fusion, 1 / (rrfK + rank). 50 is the value in Supabase's hybrid search guide (supabase.com/docs/guides/ai/hybrid-search, read 2026-11-06). */
+          rrfK: z.number().int().min(1).max(1000).default(50),
+          /** Cosine similarity, 0 to 1, below which a meaning match is dropped. Tuned per model on the agency's own questions, so there is no default. */
+          minSimilarity: z.number().min(0).max(1).optional(),
+        })
+        .optional(),
     })
     .optional(),
   /** Case documents. `keepDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal.
@@ -614,6 +633,17 @@ export function validateInvariants(c: AgencyConfig): string[] {
     if (u && !hostAllowed(u, c.outboundHosts))
       errs.push(
         `policyChat.provider "${c.policyChat.provider}" calls ${new URL(u).host}: add it to outboundHosts, or pick a provider on the list`,
+      );
+  }
+  const search = c.policyChat?.search;
+  if (search?.enabled) {
+    if (!search.baseUrl || !search.model || search.minSimilarity === undefined)
+      errs.push(
+        'policyChat.search: to turn meaning-based search on, set baseUrl, model and minSimilarity, or set enabled to false',
+      );
+    else if (!hostAllowed(search.baseUrl, c.outboundHosts))
+      errs.push(
+        `policyChat.search: add the host of ${search.baseUrl} to outboundHosts, or the embedding server cannot be reached`,
       );
   }
   const scan = c.documents.virusScan;

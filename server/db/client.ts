@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), runs the numbered SQL migrations under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, runs the numbered SQL migrations under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
  * Access: none - the caller supplies the connection; it does not check roles.
  */
 import {PGlite} from '@electric-sql/pglite';
+import {vector} from '@electric-sql/pglite-pgvector';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -102,7 +103,9 @@ const MIGRATION_LOCK = 7_261_026;
 
 /** Opens an embedded Postgres (PGlite) for development and tests. Pass a directory for persistence, nothing for in-memory. */
 export async function openLocalDb(dataDir?: string): Promise<PGlite> {
-  const db = new PGlite(dataDir);
+  // pgvector for the policy chat's meaning-based search (policy_chunks); a hosted Postgres needs the same extension installed.
+  // Options go in one object: PGlite ignores a second argument when the first (dataDir) is undefined, so the extension would not load in memory.
+  const db = new PGlite({dataDir, extensions: {vector}});
   await db.waitReady;
   await migrate(db);
   return db;

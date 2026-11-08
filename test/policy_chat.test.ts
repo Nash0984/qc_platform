@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests of the policy chat against the spec rows X-9.2 (answers only from cited rule passages, no answer when nothing applies), X-10.1 (each exchange records provider, inputs, output, asker and time, and can be replayed), X-19.6 (asking from a case never changes the case), S-15 (the answer is labelled, a person asks, a model answer that breaks the checks is dropped, the chat can be switched off) and X-19.12 (a half-covered question names the gap; an engine error is a refusal with nothing shown in its place).
+ * @file Tests of the policy chat against the spec rows X-9.2 (answers only from cited rule passages, no answer when nothing applies), X-10.1 (each exchange records provider, inputs, output, asker and time, and can be replayed), X-19.6 (asking from a case never changes the case), S-15 (the answer is labelled, a person asks, a model answer that breaks the checks is dropped, the chat can be switched off) and X-19.12 (a half-covered question names the gap; an engine error is a refusal with nothing shown in its place), plus loading policy text sections for the meaning-based search into policy_chunks.
  * @module policy_chat.test
  * @see X-9.2; X-10.1; X-19.6; S-15; X-19.12
  * @remarks
@@ -11,7 +11,10 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
+import {bootWorld, openTestDb} from './support.js';
+import {ingestPolicyChunks} from '../scripts/policy_chunks_ingest.js';
+import type {Section} from '../server/domain/policy_chat/sections.js';
+import type {Embedder} from '../server/domain/policy_chat/embedder.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {PolicyChatService} from '../server/domain/policy_chat/service.js';
 import type {
@@ -789,4 +792,91 @@ test('X-19.12: an engine error is a refusal: no answer, no sources, no case valu
   );
   const t = await w.chat.thread(who, r.threadId);
   assert.equal(t.exchanges[0].passages.length, 0);
+});
+
+/** An embedder that makes a fixed 1,024-number vector from each text and counts what it was sent. */
+function countingEmbedder(id: string) {
+  const sent: string[] = [];
+  const embedder: Embedder = {
+    id,
+    dimensions: 1024,
+    embed: texts => {
+      sent.push(...texts);
+      return Promise.resolve(
+        texts.map(t =>
+          Array.from({length: 1024}, (_, k) => ((t.length + k) % 11) + 1),
+        ),
+      );
+    },
+  };
+  return {embedder, sent};
+}
+
+test('meaning search: loading sections embeds only new or changed text, keeps the rest and removes sections that are gone', async () => {
+  const db = await openTestDb();
+  const sections: Section[] = [0, 1, 2].map(n => ({
+    id: `sec:doc#${n}`,
+    sourceId: 'doc',
+    citation: '7 CFR 275',
+    passageIds: [`src:doc#${n}`],
+    text: `section text ${n}`,
+  }));
+  const first = countingEmbedder('model-a');
+  assert.deepEqual(
+    await ingestPolicyChunks(db, 'agency-1', first.embedder, sections),
+    {added: 3, updated: 0, kept: 0, removed: 0},
+  );
+  const again = countingEmbedder('model-a');
+  assert.deepEqual(
+    await ingestPolicyChunks(db, 'agency-1', again.embedder, sections),
+    {added: 0, updated: 0, kept: 3, removed: 0},
+  );
+  assert.deepEqual(
+    again.sent,
+    [],
+    'an unchanged run sends nothing to the embedding server',
+  );
+  const edited = [
+    {...sections[0], text: 'section text 0, amended'},
+    sections[1],
+  ];
+  const third = countingEmbedder('model-a');
+  assert.deepEqual(
+    await ingestPolicyChunks(db, 'agency-1', third.embedder, edited),
+    {added: 0, updated: 1, kept: 1, removed: 1},
+  );
+  assert.deepEqual(third.sent, ['section text 0, amended']);
+  const newModel = countingEmbedder('model-b');
+  assert.deepEqual(
+    await ingestPolicyChunks(db, 'agency-1', newModel.embedder, edited),
+    {added: 0, updated: 2, kept: 0, removed: 0},
+    'a new model re-embeds every section',
+  );
+  const rows = (
+    await db.query<{
+      id: string;
+      passage_ids: string[];
+      embedding_model: string;
+    }>(
+      "SELECT id, passage_ids, embedding_model FROM policy_chunks WHERE agency_id='agency-1' ORDER BY id",
+    )
+  ).rows;
+  assert.deepEqual(
+    rows.map(r => [r.id, r.passage_ids, r.embedding_model]),
+    [
+      ['sec:doc#0', ['src:doc#0'], 'model-b'],
+      ['sec:doc#1', ['src:doc#1'], 'model-b'],
+    ],
+  );
+  const nearest = (
+    await db.query<{id: string}>(
+      'SELECT id FROM policy_chunks ORDER BY embedding <=> (SELECT embedding FROM policy_chunks WHERE id=$1) LIMIT 1',
+      ['sec:doc#1'],
+    )
+  ).rows[0];
+  assert.equal(
+    nearest.id,
+    'sec:doc#1',
+    'pgvector finds a stored embedding as its own nearest match',
+  );
 });

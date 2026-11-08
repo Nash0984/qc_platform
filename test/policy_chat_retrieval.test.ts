@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests of how the policy chat finds passages: section references stay whole, passages are cut at sentence ends and never run past the limit, and a set of real questions each find the regulation, handbook page or rule that answers them.
+ * @file Tests of how the policy chat finds passages: section references stay whole, passages are cut at sentence ends and never run past the limit, a set of real questions each find the regulation, handbook page or rule that answers them, and, for the meaning-based search, how passages group into sections and how the embedding client batches, orders and checks answers.
  * @module policy_chat_retrieval.test
  * @see server/domain/policy_chat/retrieval.ts
  * @remarks
@@ -25,6 +25,14 @@ import {
   sourceChunks,
   tokens,
 } from '../server/domain/policy_chat/retrieval.js';
+import {
+  SECTION_MAX_CHARS,
+  sectionsOf,
+} from '../server/domain/policy_chat/sections.js';
+import {
+  EmbeddingError,
+  httpEmbedder,
+} from '../server/domain/policy_chat/embedder.js';
 
 const rules = loadRuleFiles();
 /** The sample month the questions below are asked about. */
@@ -182,3 +190,117 @@ test(
     );
   },
 );
+
+test('meaning search: every passage of every source sits in exactly one section, in order, and no section crosses documents', () => {
+  const passages = sourceChunks();
+  const secs = sectionsOf(passages);
+  assert.deepEqual(
+    secs.flatMap(s => s.passageIds),
+    passages.map(p => p.id),
+    'the sections cover the passages once each, in document order',
+  );
+  for (const s of secs) {
+    assert.ok(
+      s.passageIds.every(id => id.startsWith(`src:${s.sourceId}#`)),
+      `${s.id} holds passages of one document only`,
+    );
+    assert.ok(
+      s.passageIds.length === 1 || s.text.length <= SECTION_MAX_CHARS,
+      `${s.id} is no longer than the limit unless it is one passage`,
+    );
+  }
+  assert.equal(new Set(secs.map(s => s.id)).size, secs.length);
+});
+
+test('meaning search: a section starts at a regulation heading and carries it', () => {
+  const part275 = sectionsOf(sourceChunks()).filter(
+    s => s.sourceId === 'ecfr-7cfr-275',
+  );
+  // 7 CFR 275.1 is titled "General scope and purpose" (ecfr.gov, title 7 part 275).
+  assert.equal(part275[0].heading, '§ 275.1 general scope and purpose');
+  assert.ok(
+    part275.every(
+      s => !s.heading?.match(/§ \d+\.\d+ (and|or|through|to|of|in)\b/),
+    ),
+    'a cross-reference such as "§ 275.11 and 275.12" is never taken for a heading',
+  );
+});
+
+/** A stand-in for an embedding server that speaks the OpenAI embeddings API and records each request. */
+function fakeServer(
+  dims: number,
+  opts: {status?: number; shuffle?: boolean} = {},
+) {
+  const calls: {url: string; inputs: string[]; auth?: string}[] = [];
+  const fetchImpl: typeof fetch = (url, init) => {
+    // The client always sends a JSON string body and a string address.
+    const body = JSON.parse(init?.body as string) as {input: string[]};
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({
+      url: url as string,
+      inputs: body.input,
+      auth: headers.authorization,
+    });
+    const data = body.input.map((t, index) => ({
+      index,
+      embedding: Array.from({length: dims}, (_, k) => (t.length + k) % 7),
+    }));
+    if (opts.shuffle) data.reverse();
+    return Promise.resolve(
+      new Response(JSON.stringify({data}), {status: opts.status ?? 200}),
+    );
+  };
+  return {calls, fetchImpl};
+}
+
+test('meaning search: the embedding client sends batches of 32 to {baseUrl}/embeddings and keeps the order of the answers', async () => {
+  const s = fakeServer(4, {shuffle: true});
+  const e = httpEmbedder({
+    baseUrl: 'https://embed.agency.example/v1/',
+    model: 'test-model',
+    dimensions: 4,
+    apiKey: 'k',
+    fetchImpl: s.fetchImpl,
+  });
+  const texts = Array.from({length: 70}, (_, i) => 'x'.repeat(i + 1));
+  const out = await e.embed(texts);
+  assert.deepEqual(
+    s.calls.map(c => c.inputs.length),
+    [32, 32, 6],
+  );
+  assert.equal(s.calls[0].url, 'https://embed.agency.example/v1/embeddings');
+  assert.equal(s.calls[0].auth, 'Bearer k');
+  assert.deepEqual(
+    out.map(v => v[0]),
+    texts.map(t => t.length % 7),
+    'each text gets its own embedding even when the server answers out of order',
+  );
+});
+
+test('meaning search: a refusal, a wrong size or an unknown answer from the embedding server stops with a plain reason', async () => {
+  const wrongSize = httpEmbedder({
+    baseUrl: 'https://embed.agency.example/v1',
+    model: 'small-model',
+    dimensions: 1024,
+    fetchImpl: fakeServer(384).fetchImpl,
+  });
+  await assert.rejects(wrongSize.embed(['a']), (e: Error) => {
+    assert.ok(e instanceof EmbeddingError);
+    assert.match(e.message, /384 numbers.*1024/);
+    return true;
+  });
+  const refused = httpEmbedder({
+    baseUrl: 'https://embed.agency.example/v1',
+    model: 'm',
+    dimensions: 4,
+    fetchImpl: fakeServer(4, {status: 401}).fetchImpl,
+  });
+  await assert.rejects(refused.embed(['a']), /answered 401/);
+  const shapeless = httpEmbedder({
+    baseUrl: 'https://embed.agency.example/v1',
+    model: 'm',
+    dimensions: 4,
+    fetchImpl: () => Promise.resolve(new Response('{"result":[]}')),
+  });
+  await assert.rejects(shapeless.embed(['a']), /unknown shape/);
+});
