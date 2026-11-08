@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Writes a learned second-look rule list into a delivery folder as a CSV, a model card and a manifest entry with SHA-256 digests, so the same loader, back-test and promotion gates that handle delivered lists handle it.
+ * @file Writes a learned second-look rule list into a delivery folder as a CSV, a model card and a manifest entry with SHA-256 digests of the list, the card and the scoring code that runs it (`codeSha256`), so the same loader, back-test and promotion gates that handle delivered lists handle it.
  * @module domain/second_look_publish
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
@@ -13,7 +13,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {elementListFile, type ElementModel} from './second_look_elements.js';
-import {SECOND_LOOK_DIR} from './second_look_rules.js';
+import {runningCodeSha256, SECOND_LOOK_DIR} from './second_look_rules.js';
 import type {TrainResult} from './second_look_train.js';
 
 const NAME = /^learned_[a-z0-9_]{1,60}\.csv$/;
@@ -54,10 +54,11 @@ export interface PublishedLearned {
   file: string;
   csvSha256: string;
   cardSha256: string;
+  codeSha256: string;
 }
 
 /**
- * Adds a learned list to a delivery folder. The manifest records the CSV digest, and a `learned` entry records the card file, its digest and whether the labels were real.
+ * Adds a learned list to a delivery folder. The manifest records the CSV digest, and a `learned` entry records the card file, its digest, the scoring code digest (`codeSha256`, from SCORING_CODE_FILES in second_look_rules.ts) and whether the labels were real.
  * Refuses: a name not shaped `learned_*.csv`, a list with no rules, and seeded labels written to the live delivery folder.
  */
 export function publishLearned(
@@ -78,6 +79,7 @@ export function publishLearned(
     );
   mkdirSync(join(dir, 'lists'), {recursive: true});
   mkdirSync(join(dir, 'cards'), {recursive: true});
+  const code = runningCodeSha256();
   const csv = learnedCsv(r);
   const cardFile = file.replace(/\.csv$/, '.card.json');
   const card = JSON.stringify(r.card, null, 1) + '\n';
@@ -100,13 +102,14 @@ export function publishLearned(
     [file]: {
       cardFile,
       cardSha256: sha(card),
+      codeSha256: code,
       provenance: r.card.provenance,
       claimAllowed: r.card.claimAllowed,
     },
   };
   writeFileSync(mp + '.tmp', JSON.stringify(m, null, 2) + '\n');
   renameSync(mp + '.tmp', mp);
-  return {file, csvSha256: sha(csv), cardSha256: sha(card)};
+  return {file, csvSha256: sha(csv), cardSha256: sha(card), codeSha256: code};
 }
 
 /**
