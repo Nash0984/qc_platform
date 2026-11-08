@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -38,6 +38,12 @@ import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C, DISP_COMPLETE, dispositionCodes} from './codes.js';
 import {workerFlags} from './case_flags.js';
 import {
+  NegativeReviewSchema,
+  negativeFinding,
+  negativeReviewProblems,
+  type NegativeReview,
+} from './negative_review.js';
+import {
   buildUpload,
   validateExport,
   type ExportCase,
@@ -69,6 +75,8 @@ export interface CaseData {
     source: 'intake' | 'reviewer';
     note?: string;
   };
+  /** The reviewer's FNS-245 findings on a negative case (items H, J, K, L, M), Handbook 310 s.1350.4. */
+  negativeReview?: NegativeReview;
   /** Comparison II inputs: the reviewer's verified budget-month circumstances, excluding variances as appropriate (Handbook 310 s.622.1). Needed only when Comparison I exceeds the threshold. */
   cmp2?: Inputs;
   tasks: {
@@ -165,6 +173,7 @@ const PATCH_SCHEMA = z
     narrF: z.string().max(20000),
     compReviewed: z.boolean(),
     negDone: z.boolean(),
+    negativeReview: NegativeReviewSchema,
     sq: INPUTS_SCHEMA,
     cmp2: INPUTS_SCHEMA,
     authorized: z
@@ -192,6 +201,7 @@ const WORK_FIELDS = [
   'narrF',
   'compReviewed',
   'negDone',
+  'negativeReview',
   'sq',
   'cmp2',
   'authorized',
@@ -207,6 +217,7 @@ const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
   narrF: 'worksheet narrative',
   compReviewed: 'computation review',
   negDone: 'negative case check',
+  negativeReview: 'negative review findings',
   sq: 'QC figures',
   cmp2: 'Comparison II figures',
   authorized: 'authorized allotment',
@@ -252,6 +263,20 @@ function dispositionItem(s: CaseShape): {ok: boolean; text: string} {
         ok: false,
         text: `Record the disposition of the review (${d.form}): ${d.words}`,
       };
+}
+
+/** Handbook 310 s.1350.4: a negative case coded complete (FNS-245 item N code 1) carries its FNS-245 findings before it leaves Determination; codes 2 to 4 need no further entries. */
+function negativeItems(s: CaseShape): {ok: boolean; text: string}[] {
+  if (s.disposition !== DISP_COMPLETE) return [];
+  const problems = negativeReviewProblems(s.data.negativeReview);
+  return problems.length
+    ? problems.map(text => ({ok: false, text}))
+    : [
+        {
+          ok: true,
+          text: `FNS-245 findings recorded: the action is ${negativeFinding(s.data.negativeReview!)}`,
+        },
+      ];
 }
 
 /** File assembly stage checks: both narratives written and no verification document marked Missing. */
@@ -357,6 +382,14 @@ const CASE_WITH_SUPERVISOR =
 
 /** Passed by callers that only read, so a grade read (DQ-1) counts for them. */
 const REVIEW = {review: true} as const;
+
+/** The latest frozen round of a case, per result table (fixed SQL text, no table name from input). */
+const LAST_FROZEN_SQL = {
+  case_results:
+    'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1',
+  negative_case_results:
+    'SELECT round, frozen_at FROM negative_case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1',
+} as const;
 
 export class CaseService {
   readonly policy: Policy;
@@ -1135,6 +1168,7 @@ export class CaseService {
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
     items.push(dispositionItem(s));
+    if (s.case_type === 'Negative') items.push(...negativeItems(s));
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
     return items;
@@ -1368,8 +1402,9 @@ export class CaseService {
     const dec = this.policy.canWorkCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'case.advance', id, dec.reason);
     const s = this.shape(r);
-    const V = await this.vary(s);
-    this.requireTolerance(V, s.sample_month);
+    // A negative review has no benefit computation (7 CFR 275.13), so it has no variance or tolerance.
+    const V = s.case_type === 'Negative' ? null : await this.vary(s);
+    if (V) this.requireTolerance(V, s.sample_month);
     const g = this.gate(s, V);
     if (!g.ok)
       throw new DomainError(
@@ -1399,8 +1434,10 @@ export class CaseService {
       );
     const set: Record<string, unknown> & {stage: number} = {stage: next};
     if (kindAt(this.marks, next) === 'supervisory_review') {
-      set.item8 = V.item8;
-      set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
+      if (V) {
+        set.item8 = V.item8;
+        set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
+      }
       if (this.cfg.workflow.supervisoryReview.enabled) {
         await this.db.query(
           'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
@@ -1411,7 +1448,17 @@ export class CaseService {
             'supervisory-review',
             id,
             rolesFor(this.cfg, 'supervisor')[0],
-            JSON.stringify({item8: V.item8, amount: V.amt}),
+            JSON.stringify(
+              V
+                ? {item8: V.item8, amount: V.amt}
+                : {
+                    disposition: s.disposition,
+                    negative:
+                      s.disposition === DISP_COMPLETE
+                        ? negativeFinding(s.data.negativeReview!)
+                        : null,
+                  },
+            ),
           ],
         );
       } else set.stage = this.marks.cleared;
@@ -1967,6 +2014,7 @@ export class CaseService {
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: CaseRow, s: CaseShape) {
+    if (s.case_type === 'Negative') return this.freezeNegative(p, r, s);
     const D = await this.decided(s);
     const V = D.result;
     this.requireTolerance(V, s.sample_month);
@@ -2001,20 +2049,7 @@ export class CaseService {
     const ruleSetHash = createHash('sha256')
       .update(stableJson(trace))
       .digest('hex');
-    // A new round is frozen only when the Regional Office has returned the case since the last one; otherwise a retry finds the same frozen result.
-    const last = await one<{round: number; frozen_at: Date}>(
-      this.db,
-      'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1',
-      [r.id],
-    );
-    const returned = last
-      ? await one(
-          this.db,
-          "SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2",
-          [r.id, last.frozen_at],
-        )
-      : null;
-    const round = last ? Number(last.round) + (returned ? 1 : 0) : 1;
+    const round = await this.frozenRound('case_results', r.id);
     await this.db.query(
       'INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
       [
@@ -2040,6 +2075,58 @@ export class CaseService {
       scriptSha256: D.proofs.map(x => x.scriptSha256),
     };
   }
+  /** A cleared negative case keeps the FNS-245 findings it was cleared with (Handbook 310 s.1370: findings cannot change once released). One row per round, as for active cases. */
+  private async freezeNegative(p: Principal, r: CaseRow, s: CaseShape) {
+    const nr = s.data.negativeReview ?? {};
+    const complete = s.disposition === DISP_COMPLETE;
+    const findings = {
+      disposition: s.disposition,
+      ...(complete ? {...nr, finding: negativeFinding(nr)} : {}),
+    };
+    const inputHash = createHash('sha256')
+      .update(stableJson({findings, month: s.sample_month}))
+      .digest('hex');
+    const round = await this.frozenRound('negative_case_results', r.id);
+    await this.db.query(
+      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (case_id, round) DO NOTHING',
+      [
+        r.id,
+        round,
+        this.cfg.agencyId,
+        s.disposition,
+        complete ? negativeFinding(nr) : null,
+        nr.actionType ?? null,
+        nr.notice ?? null,
+        nr.reason ?? null,
+        nr.reasonValid ?? null,
+        nr.expanded ?? null,
+        nr.otherReason ?? null,
+        inputHash,
+        p.id,
+      ],
+    );
+    return {inputHash, ruleSetHash: '', questions: 0, scriptSha256: []};
+  }
+
+  /** The round a freeze writes to: a new round only when the Regional Office has returned the case since the last frozen one, so a retry finds the same frozen result. */
+  private async frozenRound(
+    table: keyof typeof LAST_FROZEN_SQL,
+    caseId: string,
+  ): Promise<number> {
+    const last = await one<{round: number; frozen_at: Date}>(
+      this.db,
+      LAST_FROZEN_SQL[table],
+      [caseId],
+    );
+    if (!last) return 1;
+    const returned = await one(
+      this.db,
+      "SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2",
+      [caseId, last.frozen_at],
+    );
+    return Number(last.round) + (returned ? 1 : 0);
+  }
+
   private async exportRows(rows: CaseTableRow[]): Promise<ExportCase[]> {
     const frozen = new Map<string, FrozenResult>();
     for (const f of await q<FrozenResult>(

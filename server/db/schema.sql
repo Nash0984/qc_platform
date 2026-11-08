@@ -434,6 +434,30 @@ CREATE TRIGGER case_results_no_change BEFORE UPDATE OR DELETE ON case_results FO
 DROP TRIGGER IF EXISTS case_results_no_truncate ON case_results;
 CREATE TRIGGER case_results_no_truncate BEFORE TRUNCATE ON case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
+-- ===== The FNS-245 findings a negative case was cleared with (Handbook 310 s.1350.4, s.1370). Frozen like case_results: no change, no removal.
+CREATE TABLE IF NOT EXISTS negative_case_results (
+  case_id      TEXT NOT NULL REFERENCES cases(id),
+  round        INTEGER NOT NULL DEFAULT 1,
+  agency_id    TEXT NOT NULL,
+  disposition  TEXT NOT NULL CHECK (disposition IN ('1','2','3','4')),  -- FNS-245 item N
+  finding      TEXT CHECK (finding IN ('valid','invalid')),             -- set when the review is complete (item N code 1)
+  action_type  TEXT,  -- item H
+  notice       TEXT,  -- item J
+  reason       TEXT,  -- item K
+  reason_valid TEXT,  -- item L
+  expanded     TEXT,  -- item M
+  other_reason TEXT,  -- item M(b)
+  input_hash   TEXT NOT NULL CHECK (input_hash ~ '^[0-9a-f]{64}$'),
+  frozen_by    TEXT NOT NULL,
+  frozen_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (case_id, round),
+  CHECK ((disposition = '1') = (finding IS NOT NULL))
+);
+DROP TRIGGER IF EXISTS negative_case_results_no_change ON negative_case_results;
+CREATE TRIGGER negative_case_results_no_change BEFORE UPDATE OR DELETE ON negative_case_results FOR EACH ROW EXECUTE FUNCTION case_results_immutable();
+DROP TRIGGER IF EXISTS negative_case_results_no_truncate ON negative_case_results;
+CREATE TRIGGER negative_case_results_no_truncate BEFORE TRUNCATE ON negative_case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
+
 -- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNA, so only the release step can touch them
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE released integer := stage_mark('released'); cleared integer := stage_mark('cleared');

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), error findings, narratives, supervisory review (clear or return), and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M), error findings, narratives, supervisory review (clear or return), and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -172,6 +172,7 @@ interface CaseData {
   narrF: string;
   compReviewed: boolean;
   negDone: boolean;
+  negativeReview?: Record<string, string | undefined>;
   history: {at: string; by: string; byName?: string | null; text: string}[];
   returnComment?: string;
 }
@@ -1378,7 +1379,6 @@ export default function CasePage({
         <TabsContent value="comp" className="space-y-4">
           {!V ? (
             <Panel>
-              This page cannot yet show negative-case determinations (FNS-245).
               <DispositionPicker
                 type={s.type}
                 value={s.disposition}
@@ -1386,6 +1386,14 @@ export default function CasePage({
                 R={R}
                 onPick={x => void patch({disposition: x})}
               />
+              {s.disposition === '1' ? (
+                <NegativeReviewForm
+                  value={C.data.negativeReview ?? {}}
+                  editable={editable}
+                  R={R}
+                  onChange={v => void patch({negativeReview: v})}
+                />
+              ) : null}
             </Panel>
           ) : (
             <>
@@ -1766,6 +1774,90 @@ export default function CasePage({
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** Sets one FNS-245 item and clears the items the new answer makes empty: item M when the reason is valid, item M(b) unless item M is code 2. */
+function pick(
+  value: Record<string, string | undefined>,
+  key: string,
+  code: string,
+) {
+  const next = {...value, [key]: code};
+  if (next.reasonValid !== '2') delete next.expanded;
+  if (next.expanded !== '2') delete next.otherReason;
+  return next;
+}
+
+/** The FNS-245 findings of a completed negative review (items H, J, K, L, M and M(b)), Handbook 310 s.1350.4. Item M is asked only when the reason is invalid, and M(b) only with M code 2. */
+function NegativeReviewForm({
+  value,
+  editable,
+  R,
+  onChange,
+}: {
+  value: Record<string, string | undefined>;
+  editable: boolean;
+  R: Reference;
+  onChange: (v: Record<string, string | undefined>) => void;
+}) {
+  const T = R.FNS245;
+  const fields: [string, string, Record<string, string>, boolean][] = [
+    ['actionType', 'Action type (Form FNS-245 item H)', T.actionType, true],
+    ['notice', 'Notice (Form FNS-245 item J)', T.notice, true],
+    ['reason', 'Reason the agency gave (Form FNS-245 item K)', T.reason, true],
+    [
+      'reasonValid',
+      'Is that reason valid? (Form FNS-245 item L)',
+      T.reasonValidity,
+      true,
+    ],
+    [
+      'expanded',
+      'Review beyond the case record (Form FNS-245 item M)',
+      T.expandedReview,
+      value.reasonValid === '2',
+    ],
+    [
+      'otherReason',
+      'The other reason it was valid for (Form FNS-245 item M(b))',
+      T.reason,
+      value.expanded === '2',
+    ],
+  ];
+  return (
+    <div className="mt-3 max-w-xl space-y-3">
+      {fields
+        .filter(f => f[3])
+        .map(([key, label, codes]) => (
+          <div key={key} className="space-y-1">
+            <Label htmlFor={`neg-${key}`}>{label}</Label>
+            {editable ? (
+              <Select
+                value={value[key] ?? ''}
+                onValueChange={x => onChange(pick(value, key, x))}
+              >
+                <SelectTrigger id={`neg-${key}`} aria-label={label}>
+                  <SelectValue placeholder="Choose one" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(codes).map(([k, t]) => (
+                    <SelectItem key={k} value={k}>
+                      {k} {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p id={`neg-${key}`} className="text-sm">
+                {value[key]
+                  ? `${value[key]} ${codes[value[key]]}`
+                  : 'Not recorded yet'}
+              </p>
+            )}
+          </div>
+        ))}
+    </div>
   );
 }
 
