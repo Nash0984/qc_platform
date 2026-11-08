@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests income verification end to end through the API: method, date and standard per line, the four flags, consent-based employer requests and answers, the consent rules (use and disclose kept apart, the consent wording copied onto each consent from the agency's text or the IRS default, the expiry date, and which consents allow an employer request), the wage-data threshold flag, and the IRS and SSA gate.
+ * @file Tests income verification end to end through the API: method, date and standard per line, the four flags, consent-based employer requests and answers, the consent rules (use and disclose kept apart, the consent wording copied onto each consent from the agency's text or the IRS default, the end date and its one-year default, and which consents allow an employer request, including the employer matching the recipient), the wage-data threshold flag, and the IRS and SSA gate.
  * @module income.verify.test
  * @remarks
  * Data handled: synthetic households, amounts and consent names; no real data.
@@ -330,7 +330,7 @@ test('CON: each check on income_consents refuses a bad row', async () => {
       recipient: 'Acme Corp',
       wording: 'Agreed text',
       given_on: '2026-09-01',
-      expires_on: null,
+      expires_on: '2027-09-01',
       ...over,
     };
     return w.e.db.query(
@@ -354,6 +354,10 @@ test('CON: each check on income_consents refuses a bad row', async () => {
   await insert({});
   await insert({kind: 'use', recipient: null});
   await insert({expires_on: '2026-09-02'});
+  await assert.rejects(
+    insert({expires_on: null}),
+    'refuses a consent with no end date stored',
+  );
   for (const [why, over] of [
     ['a kind other than use or disclose', {kind: 'share'}],
     ['a consent to disclose with no recipient', {recipient: null}],
@@ -523,6 +527,75 @@ test('CON: an employer request needs an active consent to disclose that has not 
   }
   for (const r of await ask(await post(discloseConsent)))
     assert.equal(r.status, 200, JSON.stringify(r.json));
+});
+
+test('CON: a consent with no end date ends one year after the date given, and staff may set an earlier date', async () => {
+  const {w, base, incomeId} = await consentWorld();
+  const post = async (b: object) => {
+    const r = await send(w, 'POST', base + '/consents', b);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.id;
+  };
+  const list = async () =>
+    (
+      await send<{
+        consents: {id: string; expiresOn: string; expired: boolean}[];
+      }>(w, 'GET', base)
+    ).json.consents;
+  const plain = await post(discloseConsent);
+  const leap = await post({...discloseConsent, givenOn: '2024-02-29'});
+  const early = await post({...discloseConsent, expiresOn: '2026-10-01'});
+  const byId = new Map((await list()).map(c => [c.id, c]));
+  assert.equal(byId.get(plain)!.expiresOn, '2027-09-01');
+  assert.equal(byId.get(leap)!.expiresOn, '2025-02-28');
+  assert.equal(byId.get(early)!.expiresOn, '2026-10-01');
+
+  // Given 400 days ago with no end date: it ran out after one year.
+  const old = await post({...discloseConsent, givenOn: agencyDay(-400)});
+  assert.equal((await list()).find(c => c.id === old)!.expired, true);
+  const r = await send(w, 'POST', base + '/requests', {
+    incomeId,
+    consentId: old,
+    employerName: 'Acme Corp',
+    channel: 'mail',
+    sentOn: agencyDay(),
+  });
+  assert.equal(r.status, 409, 'an undated consent past one year is refused');
+  assert.equal(r.json.error, 'no_consent');
+  assert.match(r.json.message, /run out/);
+});
+
+test('CON: an employer request is refused when the employer is not the consent recipient', async () => {
+  const {w, base, incomeId} = await consentWorld();
+  const c = await send(w, 'POST', base + '/consents', {
+    ...discloseConsent,
+    recipient: 'Acme   Corp',
+  });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  const ask = async (employerName: string) => [
+    await send(w, 'POST', base + '/draft', {
+      incomeId,
+      consentId: c.json.id,
+      employerName,
+    }),
+    await send(w, 'POST', base + '/requests', {
+      incomeId,
+      consentId: c.json.id,
+      employerName,
+      channel: 'mail',
+      sentOn: agencyDay(),
+    }),
+  ];
+  for (const r of await ask('Other Company')) {
+    assert.equal(r.status, 409, 'another employer is refused');
+    assert.equal(r.json.error, 'no_consent');
+    assert.match(
+      r.json.message,
+      /Record a consent to disclose that names Other Company/,
+    );
+  }
+  for (const r of await ask('  acme corp '))
+    assert.equal(r.status, 200, 'case and extra spaces are ignored');
 });
 
 test('X-6.4: a planted wage difference above the threshold is flagged and one at the threshold is not', async () => {
