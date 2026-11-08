@@ -414,7 +414,7 @@ export function ReassignDialog({
             Reassign
           </Button>
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            Close without saving
           </Button>
         </DialogFooter>
       </DialogContent>

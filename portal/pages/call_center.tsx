@@ -231,7 +231,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
           <DialogFooter>
             <Button onClick={chk.submit(finish)}>Record result</Button>
             <Button variant="outline" onClick={() => setFin(null)}>
-              Cancel
+              Close without saving
             </Button>
           </DialogFooter>
         </DialogContent>
