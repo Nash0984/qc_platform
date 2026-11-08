@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Second Look: delivered lists carry a scoring code digest, and a refused run records unavailable scores
+
+- `settings/screening/giannella-snap-qc/MANIFEST.json` has a top-level `codeSha256`: the scoring code the delivered lists were last checked against. Load, proposal and approval refuse a delivered list when it is missing or differs from the running code. A change to `second_look_features.ts` or `second_look_rules.ts` now needs the new digest there, after `test/second_look_rules.independent.test.ts` passes.
+- A month run that is refused because its list does not load (`bad_list`) or is not the file the approval scored (`list_changed`) writes one `unavailable` row per case with that code as the reason, a run row with every case unavailable, and an audit entry with outcome `failure`. Then it returns the refusal (409). A list that does not load was a 500 before.
+- GRD-08 and GRD-09 stay Medium: the approval holds no code digest, so a code change that comes with a new manifest digest keeps its old approval.
+
 ## 2026-11-08 Second Look: the scoring code digest and the scored list digest are checked
 
 - Publish writes `codeSha256` into each learned list's manifest entry: the SHA-256 of the scoring code named in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts`), `second_look_features.ts` then `second_look_rules.ts`. Load, proposal and approval compare it with the running code. A missing or different digest is refused with what to do: publish the list again and approve it again. Owner decision 2026-11-08.

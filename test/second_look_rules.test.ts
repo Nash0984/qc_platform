@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, strict CSV and number reading, that a list with nothing for a household band reads as unavailable, and that every split threshold in the delivered lists sends one step below, the threshold and one step above to the side its operator defines.
+ * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, the delivered manifest's scoring code digest (equal to the running code, refused when missing or different), strict CSV and number reading, that a list with nothing for a household band reads as unavailable, and that every split threshold in the delivered lists sends one step below, the threshold and one step above to the side its operator defines.
  * @module second_look_rules.test
  * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/MANIFEST.json
  * @remarks
@@ -12,7 +12,13 @@
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -26,6 +32,7 @@ import {
   LIMITS,
   deliveredListNames,
   ruleResult,
+  runningCodeSha256,
   SECOND_LOOK_DIR,
   type Condition,
   type Op,
@@ -76,6 +83,56 @@ test('the four delivered lists load through the manifest with the upstream count
   };
   for (const [name, n] of Object.entries(want))
     assert.equal(loadDeliveredList(DIR, name).rules.length, n, name);
+});
+
+/** A copy of the delivery folder whose manifest `codeSha256` is set to `code` (removed when undefined). */
+const deliveredCopy = (code: string | undefined) => {
+  const d = mkdtempSync(join(tmpdir(), 'sr-code-'));
+  folders.push(d);
+  cpSync(DIR, d, {recursive: true});
+  const mp = join(d, 'MANIFEST.json');
+  const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
+  if (code === undefined) delete m.codeSha256;
+  else m.codeSha256 = code;
+  writeFileSync(mp, JSON.stringify(m, null, 2) + '\n');
+  return d;
+};
+const BUDGET05 = 'blended_delivery_Delaware_2022_2024_budget05.csv';
+
+test('the delivered manifest records the digest of the scoring code running now (GRD-08)', () => {
+  const m = JSON.parse(readFileSync(join(DIR, 'MANIFEST.json'), 'utf8')) as {
+    codeSha256?: string;
+  };
+  assert.equal(
+    m.codeSha256,
+    runningCodeSha256(),
+    'the scoring code changed: run test/second_look_rules.independent.test.ts, then record the new digest as codeSha256 in MANIFEST.json',
+  );
+});
+
+test('a delivered list checked against other scoring code, or with no code digest, is refused at load, also after a cached load (GRD-08, GRD-09)', () => {
+  const ok = deliveredCopy(runningCodeSha256());
+  assert.equal(loadDeliveredList(ok, BUDGET05).rules.length, 65);
+  const mp = join(ok, 'MANIFEST.json');
+  const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
+  writeFileSync(mp, JSON.stringify({...m, codeSha256: sha('other code')}));
+  assert.throws(
+    () => loadDeliveredList(ok, BUDGET05),
+    (e: Error) =>
+      e instanceof RuleListError &&
+      e.message.startsWith(
+        `"${BUDGET05}" was checked against scoring code that differs from the code running now.`,
+      ) &&
+      e.message.endsWith(
+        `Check the delivered lists against the code running now, record that code's digest as codeSha256 in MANIFEST.json, prepare new evidence for "${BUDGET05}", then approve it again`,
+      ),
+  );
+  for (const code of [undefined, 'not a digest'])
+    assert.throws(
+      () => loadDeliveredList(deliveredCopy(code), BUDGET05),
+      /^RuleListError: the manifest of the delivered lists names no scoring code digest\. Check the delivered lists/,
+      String(code),
+    );
 });
 
 test('a file not in the manifest, or named with a path, is refused', () => {
