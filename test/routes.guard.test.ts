@@ -201,8 +201,9 @@ test('Fetch Metadata: a change sent by another site is refused; same-origin, sam
 
 test('the server logs errors and scheduled-job failures as JSON lines, and writes no line per request', async () => {
   const lines: string[] = [];
+  const db = await openTestDb();
   const {app} = await buildApp({
-    db: await openTestDb(),
+    db,
     cfg: loadStateConfig(),
     key: randomBytes(32),
     baseUrl: BASE_URL,
@@ -218,20 +219,29 @@ test('the server logs errors and scheduled-job failures as JSON lines, and write
     const entry = JSON.parse(lines[0]) as {level: number; msg: string};
     assert.equal(entry.msg, 'alert sweep failed');
     assert.equal(entry.level, 50, 'Pino level 50 is error');
-    // A Postgres error carries the row values in detail; the log keeps the message and stack and drops the values (AU-3, SI-11).
-    const pgError = Object.assign(new Error('duplicate key value'), {
-      code: '23505',
-      detail: 'Key (email)=(a@b.example) already exists.',
-    });
+    // A real unique violation from the test database's driver (PGlite, or node-postgres when TEST_DATABASE_URL is set). It carries the duplicate value in detail, and PGlite also adds the query, its parameters and the query options. The log keeps the message, code and stack and drops every value (AU-3, SI-11).
+    const marker = `log-probe-${randomBytes(6).toString('hex')}@a.example`;
+    await db.exec('CREATE TABLE log_probe (email text PRIMARY KEY)');
+    const insert = 'INSERT INTO log_probe (email) VALUES ($1)';
+    await db.query(insert, [marker]);
+    const pgError = await db.query(insert, [marker]).then(
+      () => assert.fail('the second insert must fail'),
+      (e: unknown) => e as Error & {code: string; detail: string},
+    );
+    assert.equal(pgError.code, '23505', 'SQLSTATE 23505 is unique_violation');
+    assert.ok(pgError.detail.includes(marker), 'detail holds the value');
     app.log.error({err: pgError}, 'scheduled extract load failed');
-    const logged = JSON.parse(lines[1]) as {
-      err: {message: string; stack: string; code: string; detail: string};
-    };
-    assert.equal(logged.err.message, 'duplicate key value');
+    assert.equal(lines.length, 2);
+    const line: string = lines[1];
+    const logged = JSON.parse(line) as {err: Record<string, unknown>};
+    assert.equal(logged.err.message, pgError.message);
     assert.equal(logged.err.code, '23505');
-    assert.match(logged.err.stack, /duplicate key value/);
+    assert.match(String(logged.err.stack), /duplicate key value/);
     assert.equal(logged.err.detail, '[removed]');
-    assert.doesNotMatch(lines[1], /a@b\.example/);
+    for (const field of ['query', 'params', 'queryOptions'])
+      if (field in pgError) assert.equal(logged.err[field], '[removed]', field);
+    assert.equal(line.indexOf(marker), -1, 'no value from the error is logged');
+    assert.equal(line.indexOf('VALUES ($1)'), -1, 'no query text is logged');
   } finally {
     await app.close();
   }
