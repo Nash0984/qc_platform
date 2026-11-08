@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan (a formula, or an alternative design with the FNA approval reference), loads the sample list of drawn records and refuses a row that would replace a drawn household, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
+ * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan (a formula, or an alternative design with the FNA approval reference), loads the sample list of drawn records and refuses a row that would replace a drawn household, reads the plan with the cases drawn so far and a notice when the list falls further behind the plan than the agency's undersampling limit, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
  * @module domain/sample_service
- * @see 7 CFR 275.11(a)(2), 275.11(b), 275.11(b)(4), 275.11(c)(1); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
+ * @see 7 CFR 275.11(a)(2), 275.11(b), 275.11(b)(4), 275.11(c)(1), 275.11(c)(2); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
  * @remarks
  * Data handled: review numbers and case numbers on the sample list, universe counts and aggregate dollars; no names, SSN or addresses; every change is audited.
  * Access: `sample:manage` (a person) to set frames, plans and lists; `sample:manage` or statewide analytics access to read the plan; any person for the rate, but its facts need statewide access.
@@ -32,6 +32,8 @@ const TYPE = z.enum(['Active', 'Negative']);
 /** Sample designs: the two formulas of 7 CFR 275.11(b), and an alternative design under 275.11(b)(4). */
 export const FORMULAS = ['standard', 'reduced', 'alternative'] as const;
 type Formula = (typeof FORMULAS)[number];
+/** `sampling.undersampleLimitPct` is in percent of the plan's share so far. */
+const PERCENT = 100;
 /** Longest FNA approval reference kept: a letter number or memo title, not the letter. */
 const APPROVAL_REF_MAX = 200;
 interface FactSource {
@@ -364,6 +366,12 @@ export class SampleService {
       frames.map(f => [f.sample_month, Number(f.universe_size)]),
     );
     const lmap = new Map(list.map(l => [l.sample_month, l]));
+    const undersampling = this.undersampling(
+      fiscalYear,
+      months,
+      lmap,
+      plan?.required_annual ?? 0,
+    );
     let growth: {
       actualAvg: number;
       pctOverEstimate: number;
@@ -422,6 +430,43 @@ export class SampleService {
         received: lmap.get(m)?.received ?? 0,
       })),
       growth,
+      ...undersampling,
+    };
+  }
+
+  /**
+   * 7 CFR 275.11(c)(2): "Excessive undersampling must be corrected during the annual review period."
+   * The plan's share so far is the annual size times the fiscal-year months from October through the latest month with a list, over 12.
+   * The shortfall is that share, rounded up to whole cases, less the rows drawn so far. Past `sampling.undersampleLimitPct` percent of the share it is excessive,
+   * and the notice says how many cases to add before the fiscal year ends. Neither 7 CFR 275 nor Handbook 310 says what "excessive" is, so the agency sets it.
+   */
+  private undersampling(
+    fiscalYear: number,
+    months: string[],
+    lmap: Map<string, {listed: number}>,
+    requiredAnnual: number,
+  ): {
+    drawnToDate: number;
+    undersampledBy: number;
+    undersampleNotice: string | null;
+  } {
+    const drawnToDate = [...lmap.values()].reduce((a, l) => a + l.listed, 0);
+    const monthsPassed =
+      months.findLastIndex(m => (lmap.get(m)?.listed ?? 0) > 0) + 1;
+    const share = (requiredAnnual * monthsPassed) / months.length;
+    const undersampledBy = Math.max(0, Math.ceil(share) - drawnToDate);
+    const pctShort = share > 0 ? (undersampledBy / share) * PERCENT : 0;
+    const rule =
+      pctShort > this.cfg.sampling.undersampleLimitPct
+        ? this.qc.undersamplingRule(`${fiscalYear - 1}-10-01`)
+        : null;
+    const noun = undersampledBy === 1 ? 'case' : 'cases';
+    return {
+      drawnToDate,
+      undersampledBy,
+      undersampleNotice: rule
+        ? `The sample list is ${undersampledBy} ${noun} short of the plan so far this fiscal year. Draw ${undersampledBy} more ${noun} at random from the whole frame before fiscal year ${fiscalYear} ends, as ${rule.citation} requires.`
+        : null,
     };
   }
 

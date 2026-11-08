@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the alternative design with its FNA approval, the drawn-case list intake checks (no substitution, a reselected case reviewed each time), fiscal-year months, and the weighted rate beside the figures FNS and FNA published.
+ * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the alternative design with its FNA approval, the drawn-case list intake checks (no substitution, a reselected case reviewed each time), the undersampling shortfall and notice against the plan with the agency's limit, fiscal-year months, and the weighted rate beside the figures FNS and FNA published.
  * @module sampling.test
- * @see 7 CFR 275.11(b), 275.11(b)(4), 275.11(c)(1)
+ * @see 7 CFR 275.11(b), 275.11(b)(4), 275.11(c)(1), 275.11(c)(2)
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests use the seeded roles.
@@ -373,7 +373,7 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
 });
 test('sample list: a jurisdiction that requires one refuses cases for a month with none loaded', async () => {
   const w = await world();
-  w.cfg.sampling = {requireSampleList: true};
+  w.cfg.sampling = {...w.cfg.sampling, requireSampleList: true};
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w)),
     (e: {code?: string}) => e.code === 'no_sample_list',
@@ -575,6 +575,9 @@ interface PlanBody {
     largerSampleRequired: boolean;
     requiredAtActual: number | null;
   } | null;
+  drawnToDate: number;
+  undersampledBy: number;
+  undersampleNotice: string | null;
 }
 const body = <T>(r: {json: unknown}): T => r.json as T;
 
@@ -905,4 +908,121 @@ test('sampling rule records: a record that allows substitution or skips a resele
     ).alternativeDesignRule('2026-10-01').requiresApproval,
     false,
   );
+});
+
+/** Sample list rows with consecutive six-digit review numbers. */
+const listRows = (start: number, n: number) =>
+  Array.from({length: n}, (_, i) => ({
+    reviewNo: String(start + i),
+    caseNumber: `DE-${start + i}`,
+  }));
+/** Loads a FY2027 Active standard plan (1,350 cases a year at 35,000) and the given rows per month, then reads the plan through the route. */
+const undersampledPlan = async (
+  limitPct: number | undefined,
+  loads: [month: string, start: number, n: number][],
+) => {
+  const e = await apiEnv(c => {
+    c.brand.jurisdictionId = 'DE';
+    if (limitPct !== undefined) c.sampling.undersampleLimitPct = limitPct;
+  });
+  const jar = await e.signin('director@demo.example');
+  const read = async () => {
+    const r = await e.call(jar, 'GET', '/api/sample/plan?fy=2027');
+    assert.equal(r.status, 200);
+    return body<PlanBody>(r);
+  };
+  const before = await read();
+  const set = await e.call(jar, 'PUT', '/api/sample/plan', {
+    fiscalYear: 2027,
+    caseType: 'Active',
+    avgMonthlyCaseload: 35000,
+  });
+  assert.equal(body<{requiredAnnual: number}>(set).requiredAnnual, 1350);
+  const after: PlanBody[] = [];
+  for (const [sampleMonth, start, n] of loads) {
+    const r = await e.call(jar, 'POST', '/api/sample/list', {
+      sampleMonth,
+      caseType: 'Active',
+      records: listRows(start, n),
+    });
+    assert.equal(r.status, 200);
+    after.push(await read());
+  }
+  return {before, after};
+};
+
+test('undersampling (7 CFR 275.11(c)(2)): the plan read gives the cases drawn so far and the shortfall against the plan; past the 5 percent default it says how many cases to add before the fiscal year ends', async () => {
+  const {before, after} = await undersampledPlan(undefined, [
+    ['2026-10', 830001, 110],
+    ['2026-11', 830201, 105],
+    ['2026-12', 830401, 20],
+  ]);
+  assert.deepEqual(
+    [before.drawnToDate, before.undersampledBy, before.undersampleNotice],
+    [0, 0, null],
+    'no plan and no list: nothing drawn, nothing short',
+  );
+  const [oct, nov, dec] = after;
+  // October: 1,350 x 1 / 12 = 112.5, so 113 due; 110 drawn is 3 short, 2.7 percent.
+  assert.deepEqual(
+    [oct.drawnToDate, oct.undersampledBy, oct.undersampleNotice],
+    [110, 3, null],
+  );
+  // October and November: 1,350 x 2 / 12 = 225 due; 215 drawn is 10 short, 4.4 percent.
+  assert.deepEqual(
+    [nov.drawnToDate, nov.undersampledBy, nov.undersampleNotice],
+    [215, 10, null],
+    'within the limit: the shortfall is shown, with no notice',
+  );
+  // October to December: 1,350 x 3 / 12 = 337.5, so 338 due; 235 drawn is 103 short, 30.5 percent.
+  assert.deepEqual([dec.drawnToDate, dec.undersampledBy], [235, 103]);
+  assert.equal(
+    dec.undersampleNotice,
+    'The sample list is 103 cases short of the plan so far this fiscal year. Draw 103 more cases at random from the whole frame before fiscal year 2027 ends, as 7 CFR 275.11(c)(2) requires.',
+  );
+});
+
+test('undersampling (7 CFR 275.11(c)(2)): the agency setting sampling.undersampleLimitPct moves the line, a value outside 0 to 50 is refused, and a record that says false sends no notice', async () => {
+  const {AgencyConfigSchema} = await import('../server/config.js');
+  const block = AgencyConfigSchema.shape.sampling;
+  assert.equal(block.parse({}).undersampleLimitPct, 5, 'the default is 5');
+  for (const bad of [-1, 51, '5'])
+    assert.equal(
+      block.safeParse({undersampleLimitPct: bad}).success,
+      false,
+      String(bad),
+    );
+  // Same list as the test above: 103 short of 338 is 30.5 percent, under a 40 percent limit.
+  const loose = await undersampledPlan(40, [
+    ['2026-10', 830001, 110],
+    ['2026-11', 830201, 105],
+    ['2026-12', 830401, 20],
+  ]);
+  const dec = loose.after[2];
+  assert.deepEqual(
+    [dec.drawnToDate, dec.undersampledBy, dec.undersampleNotice],
+    [235, 103, null],
+  );
+  // A limit of 0 flags any shortfall: 3 short of 113 in October.
+  const strict = await undersampledPlan(0, [['2026-10', 830001, 110]]);
+  assert.equal(
+    strict.after[0].undersampleNotice,
+    'The sample list is 3 cases short of the plan so far this fiscal year. Draw 3 more cases at random from the whole frame before fiscal year 2027 ends, as 7 CFR 275.11(c)(2) requires.',
+  );
+  const edited = new QcRules(
+    new RuleSet(
+      seedRuleSet()
+        .all()
+        .map(r =>
+          r.id === 'qc.sample.undersampling_correction_required'
+            ? {...r, value: false}
+            : r,
+        ),
+    ),
+  );
+  assert.equal(edited.undersamplingRule('2026-10-01'), null);
+  assert.deepEqual(new QcRules(seedRuleSet()).undersamplingRule('2026-10-01'), {
+    ruleId: 'qc.sample.undersampling_correction_required',
+    citation: '7 CFR 275.11(c)(2)',
+  });
 });

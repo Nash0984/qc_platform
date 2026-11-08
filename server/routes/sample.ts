@@ -68,6 +68,24 @@ const PlanRead = z.object({
       requiredAtActual: z.number().nullable(),
     })
     .nullable(),
+  drawnToDate: z
+    .number()
+    .int()
+    .describe(
+      'Rows on the sample list for this fiscal year and case type so far.',
+    ),
+  undersampledBy: z
+    .number()
+    .int()
+    .describe(
+      "Whole cases the list is short of the plan's share for October through the latest month with a list; 0 when it is not short or there is no plan.",
+    ),
+  undersampleNotice: z
+    .string()
+    .nullable()
+    .describe(
+      "Says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)) when the shortfall is more than the agency's sampling.undersampleLimitPct percent of that share; null otherwise.",
+    ),
 });
 const Published = z.object({
   pct: z.number(),

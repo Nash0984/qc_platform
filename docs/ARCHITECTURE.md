@@ -98,6 +98,7 @@ The platform reads from the eligibility system. It never writes back.
 - `POST /api/intake` takes one case. `POST /api/intake/batch` takes a batch. Both need a key with the `intake:write` permission.
 - A review number must be six digits. It is unique within an agency, so a second copy of the same case is refused.
 - When the agency turns on `sampling.requireSampleList`, a case needs a sample list for its month and type.
+- `sampling.undersampleLimitPct` (default 5, from 0 to 50) is how far, in percent, the sample list may fall behind the plan's share for the months so far. Past it, the plan read says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)).
 - `server/iee/` loads extract files on a schedule, under a field mapping that a director approves (gate HG-11).
 
 Not built: serving the web app under a host system's path. Sign-in through the host's identity provider works today through OIDC and SAML.
