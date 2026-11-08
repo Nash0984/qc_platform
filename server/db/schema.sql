@@ -2262,9 +2262,12 @@ CREATE TABLE IF NOT EXISTS income_settings (
   self_attestation_allowed BOOLEAN NOT NULL DEFAULT true,
   default_window_days INT CHECK (default_window_days IS NULL OR default_window_days > 0),
   conflict_tolerance_cents INT NOT NULL DEFAULT 0 CHECK (conflict_tolerance_cents >= 0),
-  -- X-6.3: only where the State offers consent-based employer or payroll checks; the letter wording is the State's own and starts empty.
+  -- X-6.3: only where the agency offers consent-based employer or payroll checks; the letter wording is the agency's own and starts empty.
   consent_verification_offered BOOLEAN NOT NULL DEFAULT false,
   consent_letter_wording TEXT NOT NULL DEFAULT '',
+  -- The consent wording copied onto each consent to use and consent to disclose. Empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1)(c) and (a), read from settings/sources/irs-rev-proc-2013-14.txt.
+  consent_use_wording TEXT NOT NULL DEFAULT '',
+  consent_disclose_wording TEXT NOT NULL DEFAULT '',
   -- X-6.4: the State's dollar threshold; empty means no threshold has been set, so nothing is flagged.
   wage_threshold_cents INT CHECK (wage_threshold_cents IS NULL OR wage_threshold_cents >= 0),
   -- X-6.5: income from the IRS or SSA is blocked until the State confirms the section S-4 handling rules, with a reason.
@@ -2280,15 +2283,24 @@ CREATE TABLE IF NOT EXISTS income_consents (
   agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   person_name TEXT NOT NULL,
+  -- 26 CFR 301.7216-3(c)(1): a use and a disclosure need separate consents.
+  kind TEXT NOT NULL CHECK (kind IN ('use','disclose')),
+  purpose TEXT NOT NULL,
+  recipient TEXT,
+  -- The exact consent text the person agreed to, copied in when the consent is recorded.
+  wording TEXT NOT NULL,
   method TEXT NOT NULL CHECK (method IN ('written','verbal','electronic')),
   given_on DATE NOT NULL,
-  expires_on DATE,
+  -- Set when the consent is recorded: the date staff give, or one year after given_on (Rev. Proc. 2013-14 section 5.04(1); 26 CFR 301.7216-3(b)(5)).
+  expires_on DATE NOT NULL,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
   note TEXT,
   recorded_by TEXT NOT NULL,
   withdrawn_on DATE,
   withdrawn_by TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((kind = 'disclose' AND recipient IS NOT NULL AND btrim(recipient) <> '') OR (kind = 'use' AND recipient IS NULL)),
+  CHECK (expires_on IS NULL OR expires_on > given_on)
 );
 CREATE TABLE IF NOT EXISTS employer_requests (
   id TEXT PRIMARY KEY,
