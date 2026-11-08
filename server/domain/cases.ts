@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -390,6 +390,34 @@ const LAST_FROZEN_SQL = {
   negative_case_results:
     'SELECT round, frozen_at FROM negative_case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1',
 } as const;
+
+/** SHA-256 of what a case is cleared with: for an active case its two budgets, the Comparison II budget, the authorized allotment and the sample month; for a negative case its FNS-245 findings and the sample month.
+ *  Clearing stores it (case_results.input_hash, negative_case_results.input_hash) and release recomputes it from the case as it is now (REP-18). */
+const frozenInputHash = (s: CaseShape): string => {
+  if (s.case_type === 'Negative') {
+    const nr = s.data.negativeReview ?? {};
+    const findings = {
+      disposition: s.disposition,
+      ...(s.disposition === DISP_COMPLETE
+        ? {...nr, finding: negativeFinding(nr)}
+        : {}),
+    };
+    return createHash('sha256')
+      .update(stableJson({findings, month: s.sample_month}))
+      .digest('hex');
+  }
+  return createHash('sha256')
+    .update(
+      stableJson({
+        ew: s.data.ew,
+        sq: s.data.sq,
+        cmp2: s.data.cmp2 ?? null,
+        authorized: s.data.authorized ?? null,
+        month: s.sample_month,
+      }),
+    )
+    .digest('hex');
+};
 
 export class CaseService {
   readonly policy: Policy;
@@ -2035,17 +2063,7 @@ export class CaseService {
       citation: t.citation,
       value: t.value,
     }));
-    const inputHash = createHash('sha256')
-      .update(
-        stableJson({
-          ew: s.data.ew,
-          sq: s.data.sq,
-          cmp2: s.data.cmp2 ?? null,
-          authorized: s.data.authorized ?? null,
-          month: s.sample_month,
-        }),
-      )
-      .digest('hex');
+    const inputHash = frozenInputHash(s);
     const ruleSetHash = createHash('sha256')
       .update(stableJson(trace))
       .digest('hex');
@@ -2079,13 +2097,7 @@ export class CaseService {
   private async freezeNegative(p: Principal, r: CaseRow, s: CaseShape) {
     const nr = s.data.negativeReview ?? {};
     const complete = s.disposition === DISP_COMPLETE;
-    const findings = {
-      disposition: s.disposition,
-      ...(complete ? {...nr, finding: negativeFinding(nr)} : {}),
-    };
-    const inputHash = createHash('sha256')
-      .update(stableJson({findings, month: s.sample_month}))
-      .digest('hex');
+    const inputHash = frozenInputHash(s);
     const round = await this.frozenRound('negative_case_results', r.id);
     await this.db.query(
       'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (case_id, round) DO NOTHING',
@@ -2258,6 +2270,53 @@ export class CaseService {
     });
     return {id, count: cases.length};
   }
+  /** REP-18 (Handbook 310 s.623, s.1240): before release, each case's inputs are hashed again as at clearing and compared with its latest frozen round.
+   *  The cases trigger fixes the findings of a cleared case but not its data, and the migration login can turn triggers off; this catches both. */
+  private async requireFrozenMatch(
+    p: Principal,
+    transmittalId: string,
+    ids: string[],
+  ) {
+    const rows = await q<CaseTableRow>(
+      this.db,
+      'SELECT * FROM cases WHERE agency_id=$1 AND id = ANY($2::text[]) ORDER BY review_no',
+      [this.cfg.agencyId, ids],
+    );
+    const latest = async (table: keyof typeof LAST_FROZEN_SQL) =>
+      new Map(
+        (
+          await q<{case_id: string; input_hash: string}>(
+            this.db,
+            `SELECT DISTINCT ON (case_id) case_id, input_hash FROM ${table} WHERE agency_id=$1 AND case_id = ANY($2::text[]) ORDER BY case_id, round DESC`,
+            [this.cfg.agencyId, ids],
+          )
+        ).map(f => [f.case_id, f.input_hash]),
+      );
+    const active = await latest('case_results'),
+      negative = await latest('negative_case_results');
+    const changed = rows
+      .filter(
+        r =>
+          (r.case_type === 'Negative' ? negative : active).get(r.id) !==
+          frozenInputHash(this.shape(r)),
+      )
+      .map(r => r.review_no);
+    if (!changed.length) return;
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'transmittal.approve',
+      resourceType: 'transmittal',
+      resourceId: transmittalId,
+      outcome: 'deny',
+      detail: {rule: 'REP-18', changed},
+    });
+    throw new DomainError(
+      'frozen_result_changed',
+      `These cases changed after they were cleared, so this upload was not approved: ${changed.join(', ')}. Return each case, clear it again in supervisory review, then draft a new upload file.`,
+      409,
+    );
+  }
   async approveTransmittal(p: Principal, id: string) {
     const dec = this.policy.canDecide(p, 'HG-5');
     if (!dec.allow) {
@@ -2323,6 +2382,7 @@ export class CaseService {
         'The cases in this upload have changed since you drafted it. Draft it again.',
         409,
       );
+    await this.requireFrozenMatch(p, id, ids);
     if (clearedBy.some(x => x.cleared_by === p.id)) {
       await this.audit.append({
         actorId: p.id,
