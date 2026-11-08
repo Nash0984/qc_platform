@@ -1251,7 +1251,7 @@ CREATE TRIGGER policy_chat_feedback_no_change BEFORE UPDATE OR DELETE ON policy_
 -- text or the embedding model changes; the source documents in settings/sources stay the record.
 -- The vector type comes from pgvector, which server/db/client.ts creates as the migration login before this file runs.
 CREATE TABLE IF NOT EXISTS policy_chunks (
-  id              TEXT PRIMARY KEY,                 -- sec:<source id>#<n>
+  id              TEXT NOT NULL,                    -- sec:<source id>#<n>, unique within one agency
   agency_id       TEXT NOT NULL,
   source_id       TEXT NOT NULL,                    -- the id in settings/sources/manifest.json
   citation        TEXT NOT NULL,
@@ -1261,7 +1261,8 @@ CREATE TABLE IF NOT EXISTS policy_chunks (
   text_sha256     TEXT NOT NULL,
   embedding_model TEXT NOT NULL,
   embedding       vector(1024) NOT NULL,            -- the one place the size is set; npm run chunks:ingest reads it and refuses a model that makes another
-  ingested_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+  ingested_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (agency_id, id)
 );
 CREATE INDEX IF NOT EXISTS policy_chunks_source ON policy_chunks (agency_id, source_id);
 -- HNSW needs no training rows, so it can be built on an empty table (pgvector 0.8 README, read 2026-11-06); m and ef_construction stay at pgvector's defaults.

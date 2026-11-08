@@ -891,6 +891,40 @@ test('meaning search: loading sections embeds only new or changed text, keeps th
   );
 });
 
+test('meaning search: two agencies with the same section ids keep their own rows', async () => {
+  const db = await openTestDb();
+  const sec = (text: string): Section => ({
+    id: 'sec:doc#0',
+    sourceId: 'doc',
+    citation: '7 CFR 275',
+    passageIds: ['src:doc#0'],
+    text,
+  });
+  await ingestPolicyChunks(db, 'agency-1', countingEmbedder('m').embedder, [
+    sec('agency one text'),
+  ]);
+  assert.deepEqual(
+    await ingestPolicyChunks(db, 'agency-2', countingEmbedder('m').embedder, [
+      sec('agency two text'),
+    ]),
+    {added: 1, updated: 0, kept: 0, removed: 0, reused: 0},
+  );
+  const rows = (
+    await db.query<{agency_id: string; text_sha256: string}>(
+      "SELECT agency_id, text_sha256 FROM policy_chunks WHERE id='sec:doc#0' ORDER BY agency_id",
+    )
+  ).rows;
+  assert.deepEqual(
+    rows.map(r => r.agency_id),
+    ['agency-1', 'agency-2'],
+  );
+  assert.notEqual(
+    rows[0].text_sha256,
+    rows[1].text_sha256,
+    "loading agency-2 leaves agency-1's text in place",
+  );
+});
+
 test('meaning search: a renumbered section copies its stored embedding, a kept one gets its new passage ids, and an empty list changes nothing', async () => {
   const db = await openTestDb();
   const sec = (n: number, text: string, passage = n): Section => ({
