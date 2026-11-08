@@ -85,8 +85,8 @@ osv_check() {
 export OSV_SCANNER_VERSION OSV_SCANNER_SHA256_AMD64 OSV_SCANNER_SHA256_ARM64 ALLOWED_LICENSES
 export -f osv_check
 if [ "$part" != tests ]; then
-  step "headers" 60 npx tsx scripts/check_headers.ts
-  step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
+  step "headers" 60 npm run --silent check:headers
+  step "scripts-listed" 60 npm run --silent check:scripts
   step "doc-links" 120 npm run --silent check:links
   for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
     echo "FAIL  lint: $tool is not installed (npm run tools:python)"
