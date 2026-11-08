@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan, loads the sample list of drawn records, and computes the State-weighted payment error rate beside the FNS-published rate with the cost-share tier it implies.
+ * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan, loads the sample list of drawn records, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
  * @module domain/sample_service
  * @see 7 CFR 275.11(a)(2), 275.11(b); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
  * @remarks
@@ -43,7 +43,7 @@ interface FactSource {
 const pct = (x: number | null) =>
   x === null ? null : Math.round(x * 100_0000) / 1_0000; // percent with four decimals, for display of a computed fraction
 
-/** Sampling and the payment error rate: the monthly frame, the annual sample size from 7 CFR 275.11(b), the sample list, and the State-computed weighted rate set beside what FNS published. */
+/** Sampling and the payment error rate: the monthly frame, the annual sample size from 7 CFR 275.11(b), the sample list, and the agency-computed weighted rate set beside what FNA published. */
 export class SampleService {
   readonly policy: Policy;
   constructor(
@@ -380,7 +380,7 @@ export class SampleService {
     };
   }
 
-  /** The State-computed weighted payment error rate for a fiscal year, with FNS's published figures for the same year beside it. */
+  /** The agency-computed weighted payment error rate for a fiscal year, with FNA's published figures for the same year beside it. */
   async paymentErrorRate(p: Principal, fiscalYear: number) {
     if (p.kind !== 'human')
       return this.deny(p, 'sample.rate.read', 'people only');

@@ -11,7 +11,7 @@
  */
 import type {GoverningSource} from './governing.js';
 
-/** Evidence tier. 0 = checked against the primary source (regulation, Handbook, FNS notice) for this project; 1 = taken from a secondary
+/** Evidence tier. 0 = checked against the primary source (regulation, Handbook, FNS or FNA notice) for this project; 1 = taken from a secondary
  *  source that quotes the primary one; 2 = seeded or recalled, not checked; 3 = citation only, no text seen. */
 export type Tier = 0 | 1 | 2 | 3;
 export type Unit =

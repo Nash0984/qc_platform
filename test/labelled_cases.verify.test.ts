@@ -142,7 +142,7 @@ test('X-16.49: only closed reviews give labels: a returned case and a case with 
   assert.equal(kept.length, w.ids.length - 2);
 });
 
-test('X-16.49: a case released to FNS still gives its label', async () => {
+test('X-16.49: a case released to FNA still gives its label', async () => {
   const w = await clearedWorld(2);
   assert.equal(w.marks.released, w.marks.cleared + 1);
   await w.db.query('UPDATE cases SET stage=$2 WHERE id=$1', [
