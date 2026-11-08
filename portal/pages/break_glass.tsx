@@ -102,7 +102,7 @@ export default function BreakGlass() {
   const close = async (id: string) => {
     try {
       await api('POST', `/api/break-glass/requests/${id}/close`, {});
-      toast.success('Account switched off');
+      toast.success('Account turned off');
       void reload();
     } catch (e) {
       err(e);
@@ -113,7 +113,7 @@ export default function BreakGlass() {
       await stepUp(() =>
         api('POST', '/api/break-glass/provision', {password: pw}),
       );
-      toast.success('Emergency account created. It stays switched off.');
+      toast.success('Emergency account created. It stays turned off.');
       setPw('');
       void st.reload();
     } catch (e) {
@@ -128,7 +128,7 @@ export default function BreakGlass() {
   const setupPanel = has('user:admin') && s?.configured && !s.accountExists && (
     <Panel
       title="Step 1: Set up the emergency account"
-      hint="Do this once. The account is created switched off. Nobody can ask for emergency access until it exists."
+      hint="Do this once. The account is created turned off. Nobody can ask for emergency access until it exists."
       className="mb-4"
     >
       <Form check={mk} onSubmit={mk.submit(setup)}>

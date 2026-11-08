@@ -314,7 +314,7 @@ export function MoveStage({
             Move case
           </Button>
           <Button variant="outline" onClick={() => onClose(false)}>
-            Cancel
+            Close without saving
           </Button>
         </DialogFooter>
       </DialogContent>
