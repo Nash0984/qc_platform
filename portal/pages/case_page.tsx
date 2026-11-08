@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M), error findings, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -147,6 +147,8 @@ interface Finding {
   verified: number;
   occurrence: number;
   note?: string;
+  /** The 7 CFR 275.12(d)(2) exclusion that leaves this variance out of the error, and its facts. */
+  exclusion?: {rule: string; facts: Record<string, boolean | string>};
 }
 interface CaseData {
   face: {
@@ -1762,6 +1764,14 @@ export default function CasePage({
                 Verified (item 18) {f.verified}: {R.DISC[f.verified]}
                 <br />
                 Occurrence (item 19) {f.occurrence}: {R.OCC[f.occurrence]}
+                {f.exclusion && (
+                  <>
+                    <br />
+                    Left out of the error:{' '}
+                    {R.EXCLUSIONS.find(x => x.rule === f.exclusion!.rule)
+                      ?.citation ?? f.exclusion.rule}
+                  </>
+                )}
                 {f.note && (
                   <>
                     <br />
@@ -1921,6 +1931,85 @@ function NegativeReviewForm({
   );
 }
 
+/** 7 CFR 275.12(d)(2): whether this variance is left out of the error, which exclusion applies, and the facts its rule record needs. The server checks the facts against the record. */
+function ExclusionFields({
+  R,
+  value,
+  onChange,
+}: {
+  R: Reference;
+  value?: {rule: string; facts: Record<string, boolean | string>};
+  onChange: (v?: {
+    rule: string;
+    facts: Record<string, boolean | string>;
+  }) => void;
+}) {
+  const label = 'Leave this variance out of the error? (7 CFR 275.12(d)(2))';
+  const chosen = R.EXCLUSIONS.find(x => x.rule === value?.rule);
+  const facts = value?.facts ?? {};
+  const set = (fact: string, x: boolean | string) =>
+    value && onChange({...value, facts: {...facts, [fact]: x}});
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="finding-exclusion">{label}</Label>
+      <Select
+        value={value?.rule ?? 'none'}
+        onValueChange={x =>
+          onChange(x === 'none' ? undefined : {rule: x, facts: {}})
+        }
+      >
+        <SelectTrigger id="finding-exclusion" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-72">
+          <SelectItem value="none">
+            No: the variance counts in the error
+          </SelectItem>
+          {R.EXCLUSIONS.map(x => (
+            <SelectItem key={x.rule} value={x.rule}>
+              {x.citation}: {x.title.slice(0, 80)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {chosen && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm text-muted-foreground">
+            Answer from the case record. The variance is left out only when the
+            answers meet {chosen.citation}.
+          </legend>
+          {chosen.questions.map(q =>
+            q.kind === 'yes_no' ? (
+              <div key={q.fact} className="flex items-start gap-2">
+                <Checkbox
+                  id={`ex-${q.fact}`}
+                  checked={facts[q.fact] === true}
+                  onCheckedChange={x => set(q.fact, x === true)}
+                />
+                <Label htmlFor={`ex-${q.fact}`} className="font-normal">
+                  {q.label}
+                </Label>
+              </div>
+            ) : (
+              <TextField
+                key={q.fact}
+                label={q.label}
+                type={q.kind === 'date' ? 'date' : 'text'}
+                value={
+                  typeof facts[q.fact] === 'string'
+                    ? (facts[q.fact] as string)
+                    : ''
+                }
+                onChange={e => set(q.fact, e.target.value)}
+              />
+            ),
+          )}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 /** The disposition of the review: Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case (7 CFR 275.12(g), 275.13(e)). */
 function DispositionPicker({
   type,
@@ -1986,6 +2075,7 @@ function FindingDialog({
     verified?: number;
     occurrence?: number;
     note: string;
+    exclusion?: {rule: string; facts: Record<string, boolean | string>};
   }>({
     finding: V?.item8 ?? 2,
     amount: V?.over ? V.amt : 0,
@@ -1995,7 +2085,11 @@ function FindingDialog({
   const nat = chosenNature(allowed, v.nature);
   const toChoose = itemsToChoose(v, nat);
   const complete = toChoose.length === 0;
-  const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => {
+  const pick = (
+    k: Exclude<keyof typeof v, 'exclusion' | 'note'>,
+    label: string,
+    opts: [string, string][],
+  ) => {
     const chosen = k === 'nature' ? nat : v[k];
     return (
       <div className="space-y-2">
@@ -2066,6 +2160,11 @@ function FindingDialog({
           label="Note"
           value={v.note}
           onChange={e => setV({...v, note: e.target.value})}
+        />
+        <ExclusionFields
+          R={R}
+          value={v.exclusion}
+          onChange={exclusion => setV({...v, exclusion})}
         />
         {!complete && (
           <p className="text-sm text-muted-foreground">

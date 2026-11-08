@@ -216,7 +216,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Read through a fetch summary, not a stored copy. Scope detail (which action dates qualify, late-implementing States) should be confirmed from the memo text. Not wired into variance calculation. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
     },
     {
       "jurisdiction": "US",
@@ -253,7 +253,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Read through a fetch summary, not a stored copy. Not wired into variance calculation. Confirm the end date against the memo text. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
     },
     {
       "jurisdiction": "US",
@@ -908,7 +908,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Not applied by the variance calculation yet; flagged in ledger."
+      "notes": "The variance exclusion check reads it: the window for qc.variance_excl.new_provision_120_days ends this many days after the required implementation date, or after the State's early start date when the agency setting qcVarianceExclusion.earlyImplementation records the State's written notice to the FNA Regional Office before it started (7 CFR 275.12(d)(2)(vii)(A) and (D))."
     },
     {
       "jurisdiction": "US",
@@ -1004,13 +1004,29 @@
       "status": "active",
       "id": "qc.variance_excl.expedited_postponed_verification",
       "kind": "test",
-      "title": "Variance excluded: expedited case with postponed verification, in the first month of participation",
+      "title": "Variance excluded: expedited case with postponed verification, in the first month of participation (or the second month when the household applied after the 15th)",
       "unit": "bool",
       "expr": {
         "op": "and",
         "args": [
           {
-            "fact": "v.expedited_first_month"
+            "op": "or",
+            "args": [
+              {
+                "fact": "v.expedited_first_month"
+              },
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "fact": "v.expedited_second_month"
+                  },
+                  {
+                    "fact": "v.applied_after_15th"
+                  }
+                ]
+              }
+            ]
           },
           {
             "fact": "v.from_postponed_verification"
@@ -1027,6 +1043,8 @@
       },
       "inputs": [
         "fact:v.expedited_first_month",
+        "fact:v.expedited_second_month",
+        "fact:v.applied_after_15th",
         "fact:v.from_postponed_verification",
         "fact:v.is_residency_or_boi_or_identity_or_expedited_income_error"
       ],
@@ -1049,12 +1067,23 @@
             "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
+          },
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17) s.753.2",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "graham.oneill@gmail.com, decided 2026-11-08 to follow s.753.2 for a household that applied after the 15th",
+            "role": "defines_procedure",
+            "roleExplanation": "Handbook 310 s.753.2 extends the exclusion to the second month's issuance when the household applied after the 15th and was entitled to expedited service and waived verification for both months"
           }
         ],
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included."
+      "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included. 7 CFR 275.12(d)(2)(ii) limits the exclusion to the first month; Handbook 310 s.753.2 also applies it to the second month when the household applied after the 15th and got waived verification for both months. The owner decided on 2026-11-08 to follow s.753.2 for that case only."
     },
     {
       "jurisdiction": "US",

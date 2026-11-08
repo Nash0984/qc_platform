@@ -110,6 +110,10 @@ export interface CaseData {
 
 /** Whole cents. */
 const cents = z.number().int().nonnegative();
+/** FNS-380-1 Item 14 cause 8, "Acted on incorrect Federal computer match information": "This variance is excluded from the error determination but must be recorded." */
+const FEDERAL_MATCH_CAUSE = 8;
+/** The rule record of 7 CFR 275.12(d)(2)(v), information from an appropriate Federal source. */
+const FEDERAL_SOURCE_RULE = 'qc.variance_excl.federal_source_info';
 const INPUTS_SCHEMA = z.object({
   hh: z.number().int().min(1).max(30),
   ed: z.boolean(),
@@ -174,6 +178,16 @@ const PATCH_SCHEMA = z
         verified: z.number().int(),
         occurrence: z.number().int(),
         note: z.string().optional(),
+        exclusion: z
+          .object({
+            rule: z.string().max(100),
+            facts: z.record(
+              z.string().max(100),
+              z.union([z.boolean(), z.string().max(200)]),
+            ),
+          })
+          .strict()
+          .optional(),
       }),
     ),
     narrE: z.string().max(20000),
@@ -1213,6 +1227,41 @@ export class CaseService {
     if (s.case_type === 'Negative') items.push(...negativeItems(s));
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
+    items.push(...this.exclusionItems(s));
+    return items;
+  }
+
+  /**
+   * Exclusion checks. Active case: each variance exclusion a finding records must meet its 7 CFR 275.12(d)(2) test record, and a cause 8 finding (FNS-380-1 Item 14, "excluded from the error determination") must record the Federal source exclusion.
+   * Clearing runs the same checks again.
+   */
+  private exclusionItems(s: CaseShape): {ok: boolean; text: string}[] {
+    const items: {ok: boolean; text: string}[] = [];
+    if (s.case_type === 'Negative') return items;
+    s.data.findings.forEach((f, i) => {
+      const n = `Finding ${i + 1}`;
+      if (
+        f.cause === FEDERAL_MATCH_CAUSE &&
+        f.exclusion?.rule !== FEDERAL_SOURCE_RULE
+      )
+        items.push({
+          ok: false,
+          text: `${n}: cause 8 is left out of the error. Record the Federal source exclusion with its facts (7 CFR 275.12(d)(2)(v)), or choose another cause`,
+        });
+      if (!f.exclusion) return;
+      const t = this.qc.exclusionTest(
+        f.exclusion,
+        s.sample_month,
+        this.cfg.qcVarianceExclusion.earlyImplementation,
+      );
+      if (t.problem)
+        items.push({ok: false, text: `${n}: ${t.problem} (${t.citation})`});
+      else if (!t.met)
+        items.push({
+          ok: false,
+          text: `${n}: the facts do not meet the exclusion in ${t.citation}. Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error`,
+        });
+    });
     return items;
   }
 
@@ -1253,7 +1302,7 @@ export class CaseService {
       });
     if (V.over)
       items.push({
-        ok: d.findings.length > 0,
+        ok: d.findings.some(f => !f.exclusion),
         text: `Variance of ${usd(V.amt)} exceeds the ${usd(this.qc.toleranceCents(s.sample_month))} threshold: at least one finding is required`,
       });
     return items;
@@ -1272,12 +1321,14 @@ export class CaseService {
       this.qc.anyElementNatures(s.sample_month),
     );
     fp.forEach(x => items.push({ok: false, text: x}));
-    if (V?.over && d.findings.length === 1 && d.findings[0].amount !== V.amt)
+    // An excluded variance is recorded but is not part of the error (7 CFR 275.12(d)(2)).
+    const counted = d.findings.filter(f => !f.exclusion);
+    if (V?.over && counted.length === 1 && counted[0].amount !== V.amt)
       items.push({
         ok: false,
         text: `A single finding must carry the full error amount ${usd(V.amt)}`,
       });
-    if ((!V || V.over === false) && d.findings.length)
+    if ((!V || V.over === false) && counted.length)
       items.push({
         ok: false,
         text: 'Findings recorded but the computed variance is below the threshold',
@@ -2200,6 +2251,15 @@ export class CaseService {
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: CaseRow, s: CaseShape) {
+    // The rules in force can change after Determination, so clearing checks each recorded exclusion again.
+    const open = this.exclusionItems(s).filter(i => !i.ok);
+    if (open.length)
+      throw new DomainError(
+        'exclusion_not_met',
+        'Return the case to the reviewer: a recorded exclusion does not meet its test',
+        409,
+        open,
+      );
     if (s.case_type === 'Negative') return this.freezeNegative(p, r, s);
     const D = await this.decided(s);
     const V = D.result;

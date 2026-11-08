@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; and a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)).
  * @module workflow.test
- * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
+ * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(e); FNS-245 item N
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
@@ -1439,4 +1439,130 @@ test('REV-29: a negative case dropped by the oversampling correction (item N cod
     ).rows;
     assert.deepEqual(frozen, [{disposition: code, finding: null}]);
   }
+});
+
+test('REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record; one that fails stops the case at Determination and at clearing', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  let id = '';
+  for (const c of mine) {
+    await workCaseToDetermination(svc, rev1, c.id);
+    if ((await svc.get(rev1, c.id)).variance?.over === false) {
+      id = c.id;
+      break;
+    }
+  }
+  assert.ok(id, 'a case with no error above the threshold');
+  // FNS-380-1 Item 14 cause 8: "This variance is excluded from the error determination but must be recorded."
+  const federal = {
+    elem: 311,
+    nature: 38,
+    cause: 8,
+    finding: 2 as const,
+    amount: 4000,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+  };
+  const facts = {
+    'v.info_from_appropriate_federal_source': true,
+    'v.correctly_processed_timely': false,
+  };
+  let g = await svc.get(rev1, id);
+  await svc.update(rev1, id, {findings: [federal]}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Findings recorded but the computed variance is below the threshold',
+      'Finding 1: cause 8 is left out of the error. Record the Federal source exclusion with its facts (7 CFR 275.12(d)(2)(v)), or choose another cause',
+    ],
+  );
+  await svc.update(
+    rev1,
+    id,
+    {
+      findings: [
+        {
+          ...federal,
+          exclusion: {rule: 'qc.variance_excl.federal_source_info', facts},
+        },
+      ],
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Finding 1: the facts do not meet the exclusion in 7 CFR 275.12(d)(2)(v). Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error',
+    ],
+  );
+  await assert.rejects(
+    () => svc.advance(rev1, id, g.summary.version),
+    (e: {code?: string}) => e.code === 'gate_open',
+  );
+  const met = {
+    ...federal,
+    exclusion: {
+      rule: 'qc.variance_excl.federal_source_info',
+      facts: {...facts, 'v.correctly_processed_timely': true},
+    },
+  };
+  await svc.update(rev1, id, {findings: [met]}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+    'an excluded variance is recorded and does not count toward the threshold',
+  );
+  await svc.advance(rev1, id, g.summary.version);
+  g = await svc.get(rev1, id);
+  const words =
+    'The reviewer recorded the Federal source variance and left it out of the error because the agency acted correctly on current Federal match facts.';
+  await svc.update(
+    rev1,
+    id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  await svc.advance(rev1, id, g.summary.version);
+  assert.equal(
+    (await svc.get(rev1, id)).summary.stageName,
+    'Supervisory review',
+  );
+  // The facts change after Determination (here written straight to the row): clearing checks the exclusion again and refuses.
+  const row = (
+    await w.db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [id])
+  ).rows[0];
+  const data = JSON.parse(row.data) as {
+    findings: {exclusion: {facts: Record<string, boolean>}}[];
+  };
+  data.findings[0].exclusion.facts['v.correctly_processed_timely'] = false;
+  await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+    id,
+    JSON.stringify(data),
+  ]);
+  await assert.rejects(
+    () => svc.clearance(sup, id, {decision: 'cleared'}),
+    (e: {code?: string; status?: number; message?: string}) =>
+      e.code === 'exclusion_not_met' &&
+      e.status === 409 &&
+      e.message ===
+        'Return the case to the reviewer: a recorded exclusion does not meet its test',
+  );
+  assert.equal(
+    (await w.db.query('SELECT 1 FROM case_results WHERE case_id=$1', [id])).rows
+      .length,
+    0,
+    'nothing is frozen',
+  );
 });

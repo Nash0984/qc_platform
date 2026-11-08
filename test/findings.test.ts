@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions, and the FNS-245 item N codes from the stored Handbook 310 Appendix D, and both are checked against the code files and the database CHECK list.
+ * @file Tests finding validation, the 7 CFR 275.12(d)(2) variance exclusions run on their rule records (REV-06, 07, 10, 12 to 21) with expected results taken from the regulation, Handbook 310 s.753.2 and the stored OBBB memos, and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json. The item 7 disposition codes are read from the stored FNS-380-1 instructions, and the FNS-245 item N codes from the stored Handbook 310 Appendix D, and both are checked against the code files and the database CHECK list.
  * @module findings.test
- * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt); FNS-245 item N (settings/sources/fns-245-with-instructions.txt); 7 CFR 275.13(e)
+ * @see 7 CFR 275.12(d)(2); Handbook 310 s.750 to 757; Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8); FNS-380-1 item 7 (settings/sources/fns-380-1-with-instructions.txt); FNS-245 item N (settings/sources/fns-245-with-instructions.txt); 7 CFR 275.13(e)
  * @remarks
  * Data handled: synthetic test data only (invented findings).
  * Access: none - pure computation.
@@ -13,10 +13,14 @@ import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
+  EXCLUSIONS,
   findingProblems,
   agencyOrClient,
   type Finding,
 } from '../server/domain/findings.js';
+import {QcRules} from '../server/domain/qc_rules.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {RuleSet} from '../server/rules/ruleset.js';
 import {
   ELEMS,
   ELNAT,
@@ -495,5 +499,324 @@ describe('the Add a finding form: nothing starts chosen and every item is requir
     assert.equal(itemsInWords([14]), 'item 14');
     assert.equal(itemsInWords([13, 17]), 'items 13 and 17');
     assert.equal(itemsInWords([12, 13, 19]), 'items 12, 13 and 19');
+  });
+});
+
+describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regulation states it', () => {
+  const qc = new QcRules(seedRuleSet(), 'US');
+  // A sample month inside the OBBB window; every exclusion record is in force then.
+  const MONTH = '2025-09';
+  const met = (
+    rule: string,
+    facts: Record<string, boolean | string>,
+    early: {provision: string; date: string; noticeDate: string}[] = [],
+  ) => {
+    const r = qc.exclusionTest({rule, facts}, MONTH, early);
+    assert.equal(r.problem, undefined, r.problem ?? rule);
+    return r.met;
+  };
+  const yes = (...ks: string[]) =>
+    Object.fromEntries(ks.map(k => [`v.${k}`, true]));
+
+  test('every exclusion names a rule record in force, and asks for each yes-or-no fact its record reads', () => {
+    for (const [rule, questions] of Object.entries(EXCLUSIONS)) {
+      const r = seedRuleSet().resolve(rule, {
+        rulesInForceOn: '2025-09-01',
+        jurisdiction: 'US',
+      }).rule;
+      const asked = new Set(questions.map(q => q.fact));
+      for (const i of r.inputs ?? [])
+        if (
+          i !== 'fact:v.within_120_days_of_implementation_date' &&
+          i !== 'fact:v.occurred_before_state_implemented'
+        )
+          assert.ok(asked.has(i.slice(5)), `${rule} asks for ${i}`);
+    }
+    assert.equal(Object.keys(EXCLUSIONS).length, 12);
+  });
+
+  test('REV-12: (d)(2)(i) income excluded only with conclusive documentation that the source would not cooperate and no other source existed', () => {
+    const R = 'qc.variance_excl.unverifiable_income';
+    const all = yes(
+      'income_source_refused_verification',
+      'no_other_verification_source',
+      'conclusive_documentation_of_attempts',
+    );
+    assert.equal(met(R, all), true);
+    // "If there is no conclusive documentation as explained above, then the reviewer shall not exclude any resulting variance".
+    assert.equal(
+      met(R, {...all, 'v.conclusive_documentation_of_attempts': false}),
+      false,
+    );
+    assert.equal(
+      met(R, {...all, 'v.no_other_verification_source': false}),
+      false,
+    );
+  });
+
+  test('REV-13: (d)(2)(ii) expedited postponed verification is excluded in the first month, and in the second only when the household applied after the 15th (Handbook 310 s.753.2)', () => {
+    const R = 'qc.variance_excl.expedited_postponed_verification';
+    const first = yes('expedited_first_month', 'from_postponed_verification');
+    assert.equal(met(R, first), true);
+    // "if a case ... contains a variance as a result of a residency deficiency ... the variance shall be included".
+    assert.equal(
+      met(R, {
+        ...first,
+        'v.is_residency_or_boi_or_identity_or_expedited_income_error': true,
+      }),
+      false,
+    );
+    const second = yes('expedited_second_month', 'from_postponed_verification');
+    assert.equal(met(R, second), false, 'second month, applied by the 15th');
+    assert.equal(met(R, {...second, 'v.applied_after_15th': true}), true);
+    assert.equal(
+      met(R, yes('expedited_first_month')),
+      false,
+      'a variance not from the postponed proof',
+    );
+  });
+
+  test('REV-14: (d)(2)(iii) a change after certification is excluded only when it was neither reported nor required to be reported', () => {
+    const R = 'qc.variance_excl.unreported_not_required';
+    const base = yes('change_after_certification');
+    assert.equal(met(R, base), true);
+    // "If, however, a change in any element is reported, and the State agency fails to act ... included".
+    assert.equal(met(R, {...base, 'v.was_reported': true}), false);
+    assert.equal(
+      met(R, {...base, 'v.required_to_be_reported_by_review_date': true}),
+      false,
+    );
+  });
+
+  test('REV-15: (d)(2)(iv) a questionable expense left out is excluded unless proof came later and benefits were not redone', () => {
+    const R = 'qc.variance_excl.questionable_expense_not_provided_for';
+    const base = yes('deduction_not_provided_for_questionable_expense');
+    assert.equal(met(R, base), true);
+    assert.equal(
+      met(R, {
+        ...base,
+        'v.verification_later_provided_state_did_not_redetermine': true,
+      }),
+      false,
+    );
+  });
+
+  test('REV-16: (d)(2)(v) Federal source facts are excluded only when the agency processed them correctly and on time', () => {
+    const R = 'qc.variance_excl.federal_source_info';
+    const all = yes(
+      'info_from_appropriate_federal_source',
+      'correctly_processed_timely',
+    );
+    assert.equal(met(R, all), true);
+    assert.equal(
+      met(R, {...all, 'v.correctly_processed_timely': false}),
+      false,
+    );
+  });
+
+  test('REV-17 and REV-18: (d)(2)(vi)(A) and (B) SAVE variances are excluded only with proper use and the items the agency must supply', () => {
+    const A = 'qc.variance_excl.save_verification';
+    const a = yes(
+      'based_on_save_verification',
+      'state_used_save_properly',
+      'state_gave_name_status_and_verification_number_or_g845',
+    );
+    assert.equal(met(A, a), true);
+    assert.equal(met(A, {...a, 'v.state_used_save_properly': false}), false);
+    assert.equal(
+      met(A, {
+        ...a,
+        'v.state_gave_name_status_and_verification_number_or_g845': false,
+      }),
+      false,
+    );
+    const B = 'qc.variance_excl.save_wait';
+    const b = yes(
+      'waiting_for_ins_response',
+      'state_used_save_properly',
+      'state_gave_request_date_or_g845',
+    );
+    assert.equal(met(B, b), true);
+    assert.equal(
+      met(B, {...b, 'v.state_gave_request_date_or_g845': false}),
+      false,
+    );
+  });
+
+  test('REV-20: (d)(2)(viii) wrong written Federal policy is excluded only when the agency applied it correctly', () => {
+    const R = 'qc.variance_excl.incorrect_written_federal_policy';
+    const all = yes(
+      'from_incorrect_written_federal_policy',
+      'state_applied_it_correctly',
+    );
+    assert.equal(met(R, all), true);
+    assert.equal(
+      met(R, {...all, 'v.state_applied_it_correctly': false}),
+      false,
+    );
+  });
+
+  test('REV-21: (d)(2)(ix) a child support deduction variance is excluded only when it comes from an unreported change after the last certification', () => {
+    const R = 'qc.variance_excl.child_support_unreported_change';
+    const all = yes(
+      'element_is_child_support_deduction',
+      'from_unreported_change_after_certification',
+    );
+    assert.equal(met(R, all), true);
+    assert.equal(
+      met(R, {...all, 'v.from_unreported_change_after_certification': false}),
+      false,
+    );
+    assert.equal(
+      met(R, {...all, 'v.element_is_child_support_deduction': false}),
+      false,
+    );
+  });
+
+  const R7 = 'qc.variance_excl.new_provision_120_days';
+  const vii = (
+    action: string,
+    stateImplemented = '2025-07-04',
+    extra: Record<string, string> = {},
+  ) => ({
+    'v.from_new_provision': true,
+    'v.required_implementation_date': '2025-07-04',
+    'v.state_implemented_date': stateImplemented,
+    'v.action_date': action,
+    ...extra,
+  });
+
+  test('REV-10 and REV-19: (d)(2)(vii) the window starts on the required date and ends on the 120th day after it, read from the day count record', () => {
+    // OBBB enacted 2025-07-04; both FNA memos put the end of the 120-day window on November 1, 2025.
+    assert.equal(met(R7, vii('2025-07-04')), true);
+    assert.equal(met(R7, vii('2025-11-01')), true, 'the 120th day');
+    assert.equal(met(R7, vii('2025-11-02')), false);
+    assert.equal(met(R7, vii('2025-07-03')), false, 'before the window');
+    assert.equal(
+      met(R7, {...vii('2025-08-01'), 'v.from_new_provision': false}),
+      false,
+    );
+    // The day count comes from qc.variance_exclusion.new_provision_days: a record of 90 days ends the window on 2025-10-02.
+    const shorter = new QcRules(
+      new RuleSet(
+        seedRuleSet()
+          .all()
+          .map(r =>
+            r.id === 'qc.variance_exclusion.new_provision_days'
+              ? {...r, value: 90}
+              : r,
+          ),
+      ),
+      'US',
+    );
+    const at = (action: string) =>
+      shorter.exclusionTest({rule: R7, facts: vii(action)}, MONTH, []).met;
+    assert.equal(at('2025-10-02'), true);
+    assert.equal(at('2025-10-03'), false);
+  });
+
+  test('REV-19: (vii)(B) to (E) a late State gets only the time left, a State after the window gets none, and nothing before it put the change in effect is excluded', () => {
+    assert.equal(met(R7, vii('2025-07-20', '2025-08-01')), false, '(B)');
+    assert.equal(met(R7, vii('2025-08-15', '2025-08-01')), true);
+    assert.equal(met(R7, vii('2025-11-01', '2025-08-01')), true);
+    assert.equal(met(R7, vii('2025-11-02', '2025-08-01')), false, '(D)');
+    assert.equal(met(R7, vii('2025-11-03', '2025-11-02')), false, '(C)');
+  });
+
+  test('REV-10 and REV-19: (vii)(A) an early start counts only with the agency setting that records written notice to the Regional Office before it', () => {
+    const early = [
+      {provision: '89 FR 12345', date: '2025-06-01', noticeDate: '2025-05-15'},
+    ];
+    const f = (action: string, provision = '89 FR 12345') =>
+      vii(action, '2025-06-01', {'v.provision': provision});
+    assert.equal(met(R7, f('2025-06-10'), early), true);
+    // "end on the 120th day that follows" the early date.
+    assert.equal(met(R7, f('2025-09-29'), early), true);
+    assert.equal(met(R7, f('2025-09-30'), early), false);
+    // "Absent such notification, the exclusionary period will commence with the required implementation date."
+    assert.equal(met(R7, f('2025-06-10'), []), false);
+    assert.equal(met(R7, f('2025-06-10', 'another change'), early), false);
+    assert.equal(met(R7, f('2025-11-01'), []), true);
+  });
+
+  test('REV-06 and REV-07: the OBBB ABAWD and noncitizen exclusions end on the date in their records, November 1, 2025, as the stored memos say', () => {
+    const memo = (name: string) =>
+      readFileSync(
+        new URL(`../settings/sources/${name}`, import.meta.url),
+        'utf8',
+      );
+    assert.match(
+      memo('fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt'),
+      /The exclusionary period end date for all the above provisions is November 1, 2025\./,
+    );
+    assert.match(
+      memo('fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt'),
+      /until the exclusionary period end date on November 1, 2025/,
+    );
+    for (const R of [
+      'snap.qc.obbb_abawd_misapplication_exclusion_end',
+      'snap.qc.obbb_alien_misapplication_exclusion_end',
+    ]) {
+      const f = (action: string, stateImplemented = '2025-07-04') => ({
+        'v.from_new_provision': true,
+        'v.state_implemented_date': stateImplemented,
+        'v.action_date': action,
+      });
+      assert.equal(met(R, f('2025-07-04')), true, R);
+      assert.equal(met(R, f('2025-11-01')), true, R);
+      assert.equal(met(R, f('2025-11-02')), false, R);
+      // "State agencies that implement a provision later than the required implementation date ... will only be allowed a variance exclusion for the time remaining."
+      assert.equal(met(R, f('2025-08-15', '2025-09-01')), false, R);
+      assert.equal(met(R, f('2025-09-15', '2025-09-01')), true, R);
+      // "State agencies that implement after the exclusionary period end date do not get a variance exclusion."
+      assert.equal(met(R, f('2025-11-05', '2025-11-02')), false, R);
+      // "None of the above provisions are subject to early implementation rules at 7 CFR 275.12(d)(2)(vii)(A)".
+      assert.equal(
+        qc.exclusionTest(
+          {
+            rule: R,
+            facts: {...f('2025-06-10', '2025-06-01'), 'v.provision': R},
+          },
+          MONTH,
+          [{provision: R, date: '2025-06-01', noticeDate: '2025-05-01'}],
+        ).met,
+        false,
+        R,
+      );
+    }
+  });
+
+  test('a missing or badly written date, or an unknown exclusion, says what to fix', () => {
+    const r = qc.exclusionTest(
+      {rule: R7, facts: {...vii('2025-08-01'), 'v.action_date': '08/01/2025'}},
+      MONTH,
+      [],
+    );
+    assert.equal(r.met, false);
+    assert.match(
+      r.problem ?? '',
+      /^Enter the date as year-month-day for "Date of the action/,
+    );
+    assert.match(
+      qc.exclusionTest({rule: 'qc.other', facts: {}}, MONTH, []).problem ?? '',
+      /not one of the variance exclusions in 7 CFR 275\.12\(d\)\(2\)/,
+    );
+  });
+
+  test('an excluded variance is recorded but does not count: a lone counted finding must still match Item 8', () => {
+    const V = {over: true, item8: 3} as Variance;
+    const excluded: Finding = {
+      ...OK,
+      finding: 2,
+      exclusion: {rule: 'qc.variance_excl.federal_source_info', facts: {}},
+    };
+    assert.deepEqual(
+      findingProblems([{...OK, finding: 3}, excluded], V, ANY_NAT),
+      [],
+    );
+    assert.equal(
+      findingProblems([{...OK, finding: 2}, excluded], V, ANY_NAT).length,
+      1,
+    );
   });
 });
