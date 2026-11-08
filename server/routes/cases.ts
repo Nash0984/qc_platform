@@ -295,7 +295,7 @@ export function registerCaseRoutes(h: Hub): void {
       schema: {
         operationId: 'cases.reopen',
         summary:
-          'Reopen a cleared case that is not yet released to FNA and send it back to supervisory review',
+          'Reopen a cleared case that is not yet sent to the Federal office and send it back to supervisory review',
         params: z.object({id: z.string()}),
         // The reason is optional here so a caller who is not signed in gets "sign in required"; the case service refuses a missing reason after sign-in.
         body: z

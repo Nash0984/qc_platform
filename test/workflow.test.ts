@@ -1176,8 +1176,11 @@ test('reopen is refused for a case released to FNA and for the supervisor who re
   await svc.approveTransmittal(dir, t.id);
   await assert.rejects(
     () => svc.reopen(sup, a.summary.id, WHY),
-    (e: {code?: string; status?: number}) =>
-      e.code === 'already_released' && e.status === 409,
+    (e: {code?: string; status?: number; message?: string}) =>
+      e.code === 'already_released' &&
+      e.status === 409 &&
+      e.message ===
+        'This case was sent to the Federal office, so it cannot be reopened. Record the Regional Office return instead.',
   );
   assert.equal(
     (await svc.get(dir, a.summary.id)).summary.stageName,

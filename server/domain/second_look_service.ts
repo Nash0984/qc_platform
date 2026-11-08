@@ -923,7 +923,7 @@ export class SecondLookService {
     if (!cur?.enabled)
       throw new DomainError(
         'second_look_off',
-        'The extra check list is switched off. Settings must be approved and enabled before it can run',
+        'The extra check list is off. Settings must be approved and enabled before it can run',
         409,
       );
     // The approval rests on evidence that scored one exact file. A list published again since then is not the approved list.
@@ -947,7 +947,7 @@ export class SecondLookService {
         approved,
         runBy,
         'bad_list',
-        `The rule list ${name} cannot be used, so no case was scored: ${e.message}. Until then, switch the extra check list off`,
+        `The rule list ${name} cannot be used, so no case was scored: ${e.message}. Until then, turn the extra check list off`,
       );
     }
     if (approved !== model.list.fileSha256)
@@ -967,7 +967,7 @@ export class SecondLookService {
         approved,
         runBy,
         'list_changed',
-        `The scoring code changed after the evidence for ${name} was prepared, so the approval does not cover the code running now. Switch the extra check list off, prepare new evidence for the list with the code running now, then propose and approve the change again`,
+        `The scoring code changed after the evidence for ${name} was prepared, so the approval does not cover the code running now. Turn the extra check list off, prepare new evidence for the list with the code running now, then propose and approve the change again`,
       );
     return this.scoreFile(sampleMonth, model, runBy, cur.version);
   }
