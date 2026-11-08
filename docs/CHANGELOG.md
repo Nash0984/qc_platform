@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Consents: use and disclose kept apart, with the wording agreed to saved on each consent
+
+- Owner decisions of 2026-11-08 (Graham O'Neill). `income_consents` gains `kind` (`use` or `disclose`; 26 CFR 301.7216-3(c)(1) needs separate consents for each), `purpose`, `recipient` (required for `disclose`, empty for `use`) and `wording`, the exact consent text the person agreed to, copied in when the consent is recorded. A consent must run out after the day it was given (database check and a 422 that says what to do); the same day was allowed before.
+- `income_settings` gains `consent_use_wording` and `consent_disclose_wording`. Empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1)(c) and 5.04(1)(a), read word for word at run time from `settings/sources/irs-rev-proc-2013-14.txt` after its digest is checked. `GET /api/income-settings` returns both fields and `consentWordingDefaults`; `PUT /api/income-settings` takes both. Document checks lets the agency set its own text and shows the IRS wording while a box is empty.
+- A request to an employer (draft and log) needs an active consent to disclose that has not run out. A consent to use gets 409 `no_consent` with what to do. The case panel asks for the kind, purpose and recipient, shows the wording that will be saved, and lists each consent's kind and purpose. The `employer.consent` audit entry names the kind.
+- The "not turned on" error says "agency" in place of "State" (docs/COPY_STANDARD.md).
+- `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases ([Rebuild a database](DATABASE.md#rebuild-a-database-before-launch-only)).
+
 ## 2026-11-08 Database role check, safer error logs, and 409 for duplicates
 
 - `server/db/schema.sql` refuses to finish when `qcp_app`, `qcp_reporting` or `qcp_audit_read` already exists with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION (NIST AC-6). A `qcp_app` with BYPASSRLS would skip every agency row policy. The schema changed in place under the rule for work before launch, so rebuild development databases.
