@@ -6,7 +6,7 @@
  * @module domain/second_look_evidence
  * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
  * @remarks
- * Data handled: labelled cases are read in memory to compute counts and rates and are not stored; only a digest of the file, the digest of the rule list that was scored, counts, rates, group names and user ids are kept. Labels must come from random-sample cases only (a caller attests to this).
+ * Data handled: labelled cases are read in memory to compute counts and rates and are not stored; only a digest of the file, the digests of the rule list that was scored and of the scoring code that scored it, counts, rates, group names and user ids are kept. Labels must come from random-sample cases only (a caller attests to this).
  * Access: `second_look:configure` to prepare evidence (human only); `second_look:configure` or `second_look:read` to view it.
  */
 import {createHash, randomUUID} from 'node:crypto';
@@ -40,6 +40,7 @@ import {
   indexRules,
   loadDeliveredList,
   RuleListError,
+  runningCodeSha256,
   SECOND_LOOK_DIR,
 } from './second_look_rules.js';
 import {
@@ -74,6 +75,8 @@ export interface EvidenceRecord {
   roles: RuleRoles;
   /** SHA-256 of the list file that was scored. */
   rulesSha256: string;
+  /** SHA-256 of the scoring code that scored it (`runningCodeSha256` when the evidence was prepared). */
+  codeSha256: string;
   casesSha256: string;
   nCases: number;
   groupName: string;
@@ -93,6 +96,7 @@ interface EvidenceRow {
   list_file: string;
   roles: 'core' | 'core,buffer';
   rules_sha256: string;
+  code_sha256: string;
   cases_sha256: string;
   n_cases: number;
   group_name: string;
@@ -110,6 +114,7 @@ const toRecord = (r: EvidenceRow): EvidenceRecord => ({
   listFile: r.list_file,
   roles: r.roles,
   rulesSha256: r.rules_sha256,
+  codeSha256: r.code_sha256,
   casesSha256: r.cases_sha256,
   nCases: r.n_cases,
   groupName: r.group_name,
@@ -478,13 +483,14 @@ export class SecondLookEvidenceService {
         `This same set of cases has already been used to score ${others.length} other rule list(s). Picking the best of several lists on one file can overstate how well the winner will do. Use newer labelled cases to confirm.`,
       );
     await this.db.query(
-      'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, rules_sha256, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, rules_sha256, code_sha256, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
       [
         id,
         this.cfg.agencyId,
         input.listFile,
         roles,
         list.fileSha256,
+        runningCodeSha256(),
         sha,
         cases.length,
         groupName,
@@ -508,6 +514,7 @@ export class SecondLookEvidenceService {
         list: input.listFile,
         roles,
         rulesSha256: list.fileSha256,
+        codeSha256: runningCodeSha256(),
         nCases: cases.length,
         casesSha256: sha,
         gatesFailed: r.gates.filter(g => !g.pass).map(g => g.id),
