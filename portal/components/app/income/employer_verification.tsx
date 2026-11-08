@@ -553,7 +553,7 @@ export function EmployerVerification({
                 setWdNote('');
               }}
             >
-              Cancel
+              Close without saving
             </Button>
             <Button
               onClick={() =>

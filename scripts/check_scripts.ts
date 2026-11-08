@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks that package.json is the one list of runnable scripts: every shell, Python, TypeScript or JavaScript file under scripts/, tools/, design/, ml_pipeline/ or analysis/ must be named by a package.json script, be imported by a file that is, or be a helper module listed in HELPERS below. Every package.json script that names a file must name one that exists.
+ * @file Checks that package.json is the one list of runnable scripts: every shell, Python, TypeScript or JavaScript file under scripts/, tools/, design/, ml_pipeline/ or analysis/ must be named by a package.json script, be imported by a file that is, or be a helper module listed in HELPERS below. Every package.json script that names a file must name one that exists. Every `check:*` package.json script must be run by the merge gate (the file the `verify` script runs, scripts/verify.sh) or be listed in NOT_IN_VERIFY below with where it runs instead, so a new check cannot be left out of the gate unseen.
  * @module scripts/check_scripts
  * @see docs/CONVENTIONS.md
  * @remarks
- * Data handled: reads package.json and the file list from git; no personal data.
+ * Data handled: reads package.json, the merge gate script and the file list from git; no personal data.
  * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access and no credentials.
  */
 import {execSync} from 'node:child_process';
@@ -28,6 +28,12 @@ const HELPERS: Record<string, string> = {
     'imported by the ml-pipeline skill notebooks; copied from the skill, not run on its own',
   'analysis/qc_platform/topology_report.py':
     'loaded by analysis/qc_platform/extract_topology.py (npm run analysis:topology) through importlib',
+};
+
+/** `check:*` scripts that the merge gate does not run by name. Each entry says where the check runs instead. */
+const NOT_IN_VERIFY: Record<string, string> = {
+  'check:api':
+    'npm test runs the same comparison as test/api_contract.test.ts (contractText from scripts/api_spec.ts), and the commit hook runs the script',
 };
 
 interface Problem {
@@ -115,18 +121,62 @@ export function check(
   return problems;
 }
 
+/** package.json script names that a shell file runs with `npm run`, such as `npm run --silent check:links`. */
+export function npmRuns(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\bnpm run(?:\s+--?[\w-]+)*\s+([\w:.-]+)/g))
+    out.add(m[1]);
+  return out;
+}
+
+/** Fails a `check:*` script that the merge gate's text does not run and the exclusion list does not name, and an exclusion that is no longer needed. */
+export function checkGate(
+  scripts: Record<string, string>,
+  gateFile: string,
+  gateText: string,
+  notInGate: Record<string, string> = NOT_IN_VERIFY,
+): Problem[] {
+  const runs = npmRuns(gateText);
+  const problems: Problem[] = [];
+  for (const name of Object.keys(scripts).filter(s => s.startsWith('check:')))
+    if (!runs.has(name) && !notInGate[name])
+      problems.push({
+        file: 'package.json',
+        message: `${name} is not run by ${gateFile}; add a step that runs npm run ${name}, or list it in NOT_IN_VERIFY in scripts/check_scripts.ts with where it runs instead`,
+      });
+  for (const name of Object.keys(notInGate))
+    if (!scripts[name] || runs.has(name))
+      problems.push({
+        file: 'scripts/check_scripts.ts',
+        message: `NOT_IN_VERIFY lists ${name}, which ${scripts[name] ? `${gateFile} already runs` : 'package.json has no script for'}; remove the entry`,
+      });
+  return problems;
+}
+
 if (process.argv[1]?.endsWith('check_scripts.ts')) {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     scripts: Record<string, string>;
   };
   const files = scriptFiles();
-  const problems = check(pkg.scripts, files);
+  // The merge gate is the file the verify script runs (CLAUDE.md, "Git").
+  const [gateFile] = namedPaths({verify: pkg.scripts.verify ?? ''});
+  const problems = [
+    ...check(pkg.scripts, files),
+    ...(gateFile
+      ? checkGate(pkg.scripts, gateFile, readFileSync(gateFile, 'utf8'))
+      : [
+          {
+            file: 'package.json',
+            message: 'the verify script names no merge gate file',
+          },
+        ]),
+  ];
   for (const p of problems) console.error(`${p.file}: ${p.message}`);
   if (problems.length) {
     console.error(`check-scripts: ${problems.length} problem(s)`);
     process.exit(1);
   }
   console.log(
-    `check-scripts: ok (${files.length} files, ${Object.keys(pkg.scripts).length} package.json scripts, ${Object.keys(HELPERS).length} helpers)`,
+    `check-scripts: ok (${files.length} files, ${Object.keys(pkg.scripts).length} package.json scripts, ${Object.keys(HELPERS).length} helpers, ${Object.keys(NOT_IN_VERIFY).length} check script(s) run outside verify)`,
   );
 }

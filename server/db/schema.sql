@@ -2562,7 +2562,7 @@ CREATE TABLE IF NOT EXISTS db_login_agency (
 CREATE OR REPLACE FUNCTION qcp_current_agency() RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
   $$ SELECT agency_id FROM public.db_login_agency WHERE role_name = session_user $$;
 REVOKE ALL ON FUNCTION qcp_current_agency() FROM PUBLIC;
-DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()); END $$;
+-- REVOKE TEMPORARY ON DATABASE runs in the migration runner (server/db/client.ts ROLES): only the database owner may change database rights, and this file runs as qcp_owner.
 
 -- The 19 tables that had no agency column get one, filled from the login.
 DO $$
@@ -2575,13 +2575,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- One group role per purpose. Logins are created per agency outside this file and made members of one group.
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_app') THEN CREATE ROLE qcp_app NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_reporting') THEN CREATE ROLE qcp_reporting NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_audit_read') THEN CREATE ROLE qcp_audit_read NOLOGIN; END IF;
-END $$;
+-- The group roles (qcp_app, qcp_reporting, qcp_audit_read) and the owner role are made by the migration runner before this file runs (server/db/client.ts ROLES), because only a login with CREATEROLE may create a role and this file runs as qcp_owner.
 GRANT USAGE ON SCHEMA public TO qcp_app, qcp_reporting, qcp_audit_read;
 GRANT EXECUTE ON FUNCTION qcp_current_agency() TO qcp_app, qcp_reporting, qcp_audit_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO qcp_app;

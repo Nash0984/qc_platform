@@ -6,7 +6,7 @@
  * @module app
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
- * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures to standard output; it writes no line per request.
+ * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, and removes the row values, query and parameters a database error carries; it writes no line per request.
  * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
  */
 import Fastify, {LogController, type FastifyInstance} from 'fastify';
@@ -139,7 +139,7 @@ import {registerHelpRoutes} from './routes/help.js';
 import {HelpContentService} from './domain/help_content.js';
 import {registerIeeRoutes} from './routes/iee.js';
 import {IeeScheduleService, scheduleEnvFromProcess} from './iee/schedule.js';
-import {guardFetch} from './outbound.js';
+import {guardFetch, onOutboundRefused} from './outbound.js';
 import {registerSecondLookRoutes} from './routes/second_look.js';
 import {registerPreApprovalRoutes} from './routes/pre_approval.js';
 import {registerCorrectiveActionRoutes} from './routes/corrective_actions.js';
@@ -154,10 +154,29 @@ import {registerStaffRoutes} from './routes/staff.js';
 
 export type {Deps};
 
+/**
+ * Pino options when logging is on. A Postgres error carries the row values that broke a rule (`detail`, for example "Key (email)=(a@b.example) already exists"), the query and its parameters; the log keeps the error's message, code and stack and drops those fields (AU-3, SI-11).
+ * Pino's own redact option does this (pino 10 "redact"); requests are not logged at all (see logController below).
+ */
+const LOGGER = {
+  redact: {
+    paths: [
+      'err.detail',
+      'err.where',
+      'err.internalQuery',
+      'err.query',
+      'err.parameters',
+    ],
+    censor: '[removed]',
+  },
+};
+
 /** Builds the Fastify instance, seeds the rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
 async function createCoreServices(d: Deps) {
   const app = Fastify({
-    logger: d.logger ?? false,
+    logger: d.logger
+      ? {...LOGGER, ...(d.logger === true ? {} : d.logger)}
+      : false,
     // One line per request would put addresses such as /api/persons/:no in the log. Errors and the scheduled jobs log; requests do not.
     // Fastify 5.12 takes this through logController; the top-level disableRequestLogging option is deprecated (FSTDEP023).
     logController: new LogController({disableRequestLogging: true}),
@@ -173,6 +192,21 @@ async function createCoreServices(d: Deps) {
   // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
   app.addHook('onClose', closePdfBrowser);
   const audit = new Audit(d.db, d.cfg.agencyId);
+  // Every refused outbound call is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike.
+  const stopOutboundAudit = onOutboundRefused(({host}) => {
+    audit
+      .append({
+        action: 'outbound.blocked',
+        outcome: 'deny',
+        resourceType: 'host',
+        resourceId: host ?? 'not an address',
+      })
+      .catch(e => app.log.error({err: e}, 'outbound.blocked audit failed'));
+  });
+  app.addHook('onClose', (_instance, done) => {
+    stopOutboundAudit();
+    done();
+  });
   /** Today in the agency's time zone; every service that needs today's date gets this one. */
   const today = () => todayYmd(d.cfg.accountManagement.workHours.timeZone);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
@@ -363,9 +397,7 @@ function registerFeatureRoutes(
     const t = setInterval(() => {
       ieeSchedules
         .runDue()
-        .catch(e =>
-          app.log.error({err: String(e)}, 'scheduled extract load failed'),
-        );
+        .catch(e => app.log.error({err: e}, 'scheduled extract load failed'));
     }, 5 * 60_000);
     app.addHook('onClose', async () => {
       clearInterval(t);

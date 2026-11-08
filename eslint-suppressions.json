@@ -1481,11 +1481,6 @@
       "count": 7
     }
   },
-  "test/routes.guard.test.ts": {
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "test/rulechanges.test.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 6
@@ -1585,14 +1580,6 @@
   },
   "test/second_look_independent.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "test/second_look_learned_end_to_end.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
     }
   },

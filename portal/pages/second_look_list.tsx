@@ -732,7 +732,7 @@ function SettingsTab() {
     [
       'why',
       offReason.trim().length >= 10,
-      'Write at least 10 characters on why the list is being switched off',
+      'Write at least 10 characters on why the list is being turned off',
     ],
   ]);
   const mine = S.me?.user?.id;
@@ -1138,8 +1138,8 @@ function SettingsTab() {
                 </div>
                 <div className="mt-1">{c.reason}</div>
                 <div className="text-xs text-muted-foreground">
-                  {c.emergency ? 'Switched off' : 'Proposed'}{' '}
-                  {fmtD(c.proposedAt)} by {c.proposedByName ?? c.proposedBy}
+                  {c.emergency ? 'Turned off' : 'Proposed'} {fmtD(c.proposedAt)}{' '}
+                  by {c.proposedByName ?? c.proposedBy}
                   {c.evidenceId ? ' · rests on stored evidence' : ''}
                   {c.decisionNote ? ` · Note: ${c.decisionNote}` : ''}
                 </div>

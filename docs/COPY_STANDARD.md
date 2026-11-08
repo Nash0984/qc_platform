@@ -159,6 +159,7 @@ Letters to households follow the same rules plus the notice content set by 7 CFR
 ## How we check
 
 - Review changed text in these steps: read it aloud, find the longest sentence, search the jargon list, confirm one name per thing, and confirm every error says what happened, why and what to do.
+- ESLint checks the web app's shown text (JSX text, string literals and template text in `portal/`, outside `portal/components/ui/`) with the `no-restricted-syntax` rule in `eslint.config.js`. It fails the Latin words, the jargon list, "click here", "Please note", "It is important to", "second factor", "switched off", "tenant", a bare "Submit", "OK" or "Cancel" on a button, and an email address or web address on a .gov domain outside a link target (use `.example`, RFC 2606). A pattern cannot judge the rest, so a reader checks it: "State" as the general idea, "hub", "portal", "module" and "dashboard" outside an established name, gate ids (the code compares them as values), "engine", label words such as "EW", and the server's API messages.
 - Update tests that assert wording together with the copy. Error `code` values, routes and permissions do not change for wording.
 - These open items need a person: wording of the FNA transition, the languages the jurisdiction's language-access plan requires, and any change to required notice text.
 

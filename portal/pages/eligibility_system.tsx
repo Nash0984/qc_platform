@@ -657,7 +657,7 @@ export default function EligibilitySystem() {
                           variant="outline"
                           onClick={() => setRc(null)}
                         >
-                          Cancel
+                          Close without saving
                         </Button>
                       </Actions>
                     </Form>

@@ -12,6 +12,28 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Business rules: duplicates merged, ended bonus rules removed, 10 rules added
+
+- `analysis/qc_platform/BUSINESS_RULES.md` lists 177 rules, down from 192: 123 P0, 41 P1, 13 P2; 63 High, 5 Medium, 109 Low. 73 P0 rules are below High (3 Medium, 70 Low). The counts are recounted from the rule cards.
+- Merged, each old id kept as a short card that names where it went: CAP-12 into CAP-11 (7 CFR 275.17(a) gives both dates in one sentence); LIA-11 and LIA-12 into LIA-26; LIA-13 and LIA-14 into LIA-27 (all four values are in 7 CFR 275.23(d)(2)); LIA-15 into LIA-31 and LIA-32 (its text is in 275.23(e)(1)(i), not 275.23(d)); LIA-19 into LIA-18; LIA-37 and LIA-38 into LIA-40.
+- CAP-10 stays its own rule. `qc.cap.state_level_action_required` checks six items, including 7 CFR 275.16(b)(3) and (b)(5), which CAP-07 to CAP-09 do not hold. Its title now names all six.
+- Two record gaps are noted on the cards. `qc.liability.established` never reads `snap.qc.liability.trigger_pct_of_national`; the 105 percent comparison is folded into the input `v.probability_over_trigger_pct` (LIA-26). `qc.goodcause.caseload_growth_considered` never reads `qc.goodcause.caseload_growth_excluded_final_months`; the three months is fixed in the input name `v.growth_in_final_three_months` (LIA-40).
+- Bonuses ended. P.L. 115-334 section 4013(d) limits the 7 U.S.C. 2025(d)(2) bonus payments to "through fiscal year 2017" and bars a fiscal year 2019 award for fiscal year 2018 (congress.gov and govinfo, read 2026-11-08). 7 CFR 275.24 is still in the eCFR, last amended 2016-12-22. On the owner's choice, OTH-12 to OTH-26 become one card, and the 15 `qc.bonus.*` records are removed from `settings/rules/snap-qc-liability.json`. No code or test read them.
+- New P0 rules: GRD-08 and GRD-09 (a model approval binds the model version and code digest; a model that differs is not loaded), CON-01 to CON-06 in the new group "Consent and disclosure of income data" (7 CFR 272.1(c); 26 CFR 301.7216-3; Rev. Proc. 2013-14 section 5.04), and REP-18 (release to FNA is refused when findings no longer match their frozen hash). All are Low except CON-05 (Medium) and CON-06 (High).
+
+## 2026-11-08 The tables belong to qcp_owner; the migration login takes it only by SET ROLE
+
+- New role `qcp_owner` owns every table and function. The migration login holds it `WITH INHERIT FALSE, SET TRUE` (PostgreSQL 16 and later), so a session on that login reads and changes nothing until `SET ROLE qcp_owner` (NIST AC-6). The migration runner does that for the schema files. Graham O'Neill approved the name on 2026-11-08.
+- The runner (`server/db/client.ts`) now makes `qcp_owner` and the group roles and revokes TEMPORARY on the database before the schema runs, since those need CREATEROLE or the database owner. It refuses a role with extra rights and a migration login that inherits `qcp_owner`.
+- `test/pg.contract.test.ts` installs the schema as an operator with no superuser rights and checks the owner and the missing default rights. Rebuild development databases.
+
+## 2026-11-08 Database role check, safer error logs, and 409 for duplicates
+
+- `server/db/schema.sql` refuses to finish when `qcp_app`, `qcp_reporting` or `qcp_audit_read` already exists with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION (NIST AC-6). A `qcp_app` with BYPASSRLS would skip every agency row policy. The schema changed in place under the rule for work before launch, so rebuild development databases.
+- Error logs keep each error's stack and remove the row values, query and parameters a Postgres error carries (pino `redact`, AU-3, SI-11). The gate's unexpected-fault path logs through the app logger in place of `console.error`.
+- A duplicate of a unique value (Postgres 23505) answers 409 `already_exists` with what to do (RFC 9110 15.5.10). The 500 message says to try again and to tell the platform team if it keeps failing.
+- The portal's `api()` takes only GET, POST, PUT, PATCH or DELETE. The add-user form's example address is `name@agency.example` (RFC 2606).
+
 ## 2026-11-08 Sampling: the plan read flags undersampling that must be made up in the fiscal year
 
 - SAM-14 in `analysis/qc_platform/BUSINESS_RULES.md` is High. Graham O'Neill confirmed the rule as subject expert on 2026-11-08.
