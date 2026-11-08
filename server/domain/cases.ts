@@ -42,6 +42,7 @@ import {
   DISP_COMPLETE,
   DISP_INCOMPLETE,
   DISP_NOT_SUBJECT,
+  EXCLUDED_CAUSE,
   dispositionCodes,
 } from './codes.js';
 import {workerFlags} from './case_flags.js';
@@ -111,8 +112,6 @@ export interface CaseData {
 
 /** Whole cents. */
 const cents = z.number().int().nonnegative();
-/** FNS-380-1 Item 14 cause 8, "Acted on incorrect Federal computer match information": "This variance is excluded from the error determination but must be recorded." */
-const FEDERAL_MATCH_CAUSE = 8;
 /** The rule record of 7 CFR 275.12(d)(2)(v), information from an appropriate Federal source. */
 const FEDERAL_SOURCE_RULE = 'qc.variance_excl.federal_source_info';
 const INPUTS_SCHEMA = z.object({
@@ -1296,12 +1295,12 @@ export class CaseService {
     s.data.findings.forEach((f, i) => {
       const n = `Finding ${i + 1}`;
       if (
-        f.cause === FEDERAL_MATCH_CAUSE &&
+        f.cause === EXCLUDED_CAUSE &&
         f.exclusion?.rule !== FEDERAL_SOURCE_RULE
       )
         items.push({
           ok: false,
-          text: `${n}: cause 8 is left out of the error. Record the Federal source exclusion with its facts (7 CFR 275.12(d)(2)(v)), or choose another cause`,
+          text: `${n}: cause ${EXCLUDED_CAUSE} is left out of the error. Record the Federal source exclusion with its facts (7 CFR 275.12(d)(2)(v)), or choose another cause`,
         });
       if (!f.exclusion) return;
       const t = this.qc.exclusionTest(

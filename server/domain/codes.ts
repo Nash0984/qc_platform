@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads the FNS-380-1 code tables (elements, natures, causes, discovery, occurrence, findings) from codes.json and builds an element-name lookup. Reads the disposition codes from the code files in settings/data: FNS-380-1 item 7 for an active case and FNS-245 item N for a negative case, and names the codes for a completed and a not complete review.
+ * @file Loads the FNS-380-1 code tables (elements, natures, causes, discovery, occurrence, findings) from codes.json and builds an element-name lookup. Finds the Item 14 cause whose variance is excluded from the error determination from its label. Reads the disposition codes from the code files in settings/data: FNS-380-1 item 7 for an active case and FNS-245 item N for a negative case, and names the codes for a completed and a not complete review.
  * @module domain/codes
  * @see server/domain/codes.json (FNS-380-1 code tables); settings/data/fns-380-1-codes.json (item 7 disposition); settings/sources/fns-380-1-with-instructions.txt item 7; settings/data/fns-245-codes.json (item N disposition); settings/sources/fns-245-with-instructions.txt item N; 7 CFR 275.12(g); 7 CFR 275.13(e)
  * @remarks
@@ -16,6 +16,17 @@ export const ELEMS = raw.ELEMS as [string, [number, string][]][];
 export const ELNAT = raw.ELNAT as Record<string, number[]>;
 export const NAT = raw.NAT as Record<string, string>;
 export const CAUSE = raw.CAUSE as Record<string, string>;
+/** FNS-380-1 Item 14: the cause whose variance "is excluded from the error determination but must be recorded" (acted on incorrect Federal match information), read from its label in the code list. */
+export const EXCLUDED_CAUSE = ((): number => {
+  const k = Object.keys(CAUSE).find(c =>
+    /excluded from error determination/i.test(CAUSE[c]),
+  );
+  if (k === undefined)
+    throw new Error(
+      'codes.json CAUSE has no cause excluded from the error determination (FNS-380-1 Item 14)',
+    );
+  return Number(k);
+})();
 export const CLIENT_C = raw.CLIENT_C;
 export const AGENCY_C = raw.AGENCY_C;
 export const DISC = raw.DISC as Record<string, string>;
