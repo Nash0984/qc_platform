@@ -15,7 +15,6 @@ All rule records sit in `settings/rules/`. Each file is one JSON object with a `
 | Federal SNAP rules                          | `snap.json`, `snap-eligibility.json`, `snap-procedure.json`, `snap-qc-procedure.json`, `snap-qc-sampling.json`, `snap-qc-liability.json` |
 | Jurisdiction options and utility allowances | `snap-state-options.json`, `snap-state-bbce.json`, `snap-state-utility.json`                                                             |
 | One file per jurisdiction for its own rules | `snap-state-regs-<code>.json` for CA, DE, IL, MD, ME, NJ, NY, PA and VA. Kansas sampling rules are in `snap-state-sampling-ks.json`.     |
-| Medicaid                                    | `medicaid-state-work-requirement-va.json`                                                                                                |
 
 ### What a rule record holds
 
