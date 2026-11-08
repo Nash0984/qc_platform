@@ -504,7 +504,7 @@ describe('separation of duties', () => {
   test('CHARACTERIZATION (unverified rule): HG-3 without a case in context skips separation of duties', () => {
     assert.equal(pol.canDecide(sup, 'HG-3', {now: NOW}).allow, true);
   });
-  test('config defines SOD-1 to SOD-7 with the expected actions', () => {
+  test('config defines SOD-1 to SOD-8 with the expected actions', () => {
     assert.deepEqual(
       cfg.separationOfDuties.map(s => [s.id, s.action]),
       [
@@ -515,6 +515,7 @@ describe('separation of duties', () => {
         ['SOD-5', 'second_look:configure'],
         ['SOD-6', 'iee:configure'],
         ['SOD-7', 'help:propose'],
+        ['SOD-8', 'case:reopen'],
       ],
     );
   });
@@ -524,6 +525,7 @@ describe('service accounts never hold decision permissions', () => {
   const decision = [
     'case:clear',
     'case:return',
+    'case:reopen',
     'case:assign',
     'case:amend:unit',
     'case:submit:assigned',

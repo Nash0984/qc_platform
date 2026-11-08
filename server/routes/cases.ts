@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case routes: load cases (one or a batch), read, assign, edit (including the disposition: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), move through stages, clear, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
+ * @file Case routes: load cases (one or a batch), read, assign, edit (including the disposition: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), move through stages, clear, reopen a cleared case, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
  * @module routes/cases
  * @remarks
  * Data handled: Case data including household income amounts, client contact details including the mailing address, and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.
@@ -289,6 +289,54 @@ export function registerCaseRoutes(h: Hub): void {
     );
     return {ok: true};
   });
+  app.post(
+    '/api/cases/:id/reopen',
+    {
+      schema: {
+        operationId: 'cases.reopen',
+        summary:
+          'Reopen a cleared case that is not yet released to FNA and send it back to supervisory review',
+        params: z.object({id: z.string()}),
+        // The reason is optional here so a caller who is not signed in gets "sign in required"; the case service refuses a missing reason after sign-in.
+        body: z
+          .object({
+            reason: z
+              .string()
+              .max(2000)
+              .optional()
+              .describe(
+                'Why the case is reopened, at least 5 characters. Required.',
+              ),
+          })
+          .optional(),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            stage: z
+              .string()
+              .describe('The stage the case is in now: supervisory review.'),
+            withdrawn: z
+              .array(z.string())
+              .describe(
+                'Draft upload files that held the case and were withdrawn. Draft a new one after the case is cleared again.',
+              ),
+          }),
+        },
+      },
+    },
+    async req => {
+      const b = z
+        .object({reason: z.string().max(2000).optional()})
+        .optional()
+        .parse(req.body);
+      const r = await svc.reopen(
+        await principalOf(req),
+        (req.params as {id: string}).id,
+        b?.reason,
+      );
+      return {ok: true as const, ...r};
+    },
+  );
 
   app.post('/api/cases/:id/contacts', async req => {
     const b = z
