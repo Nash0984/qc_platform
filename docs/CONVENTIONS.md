@@ -113,7 +113,7 @@ The heading says "State" because `CLAUDE.md` cites it by that name. Open questio
 
 To add a setting:
 
-1. Add the field to the right block of `AgencyConfig` in `server/config.ts`. Give it a zod default that is the FNS-safe choice, and bounds that stop a value below the legal floor.
+1. Add the field to the right block of `AgencyConfig` in `server/config.ts`. Give it a zod default that is the FNA-safe choice, and bounds that stop a value below the legal floor.
 2. Read it as `cfg.<block>.<field>` where it is used. Do not copy it into a constant.
 3. Record the value a run used in its audit entry `detail` or its model card, so a reviewer can rebuild the run.
 4. Name the rule the default comes from (CFR section, Handbook 310 section or the published source) in the doc comment on the field.

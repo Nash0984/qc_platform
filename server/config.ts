@@ -367,7 +367,7 @@ export const AgencyConfigSchema = z.object({
         .default(10_000_000),
       /** The most pixels (width times height) a picture may have before it is opened. It is passed to sharp's `limitInputPixels`, which reads only the header,
        *  so a small file that claims a huge size (a decompression bomb) is refused before it fills memory. An upload over it is refused with words that ask for a
-       *  lower-resolution scan. No FNS rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
+       *  lower-resolution scan. No FNA rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
        *  the same page at 300 dots per inch is 2,550 by 3,300, or 8,415,000.
        *  The floor is 600 by 600 pixels, the smallest picture the checks call readable; the ceiling is sharp's own default (16,383 by 16,383). */
       maxImagePixels: z
@@ -378,7 +378,7 @@ export const AgencyConfigSchema = z.object({
         .default(100_000_000),
       /** The jurisdiction's ClamAV server. Every upload is sent there before it is saved; a file with a virus is refused, and so is every upload while the
        *  scanner cannot answer, so nothing unscanned is stored (OWASP File Upload Cheat Sheet, read 2026-11-01). `url` is tls://host:port (a TLS proxy in front of clamd) or
-       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNS rule sets it.
+       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNA rule sets it.
        *  `timeoutMs` is how long one scan may take; 30 seconds covers the largest upload `maxUploadBytes` allows. */
       virusScan: z
         .object({
@@ -416,7 +416,7 @@ export const AgencyConfigSchema = z.object({
     })
     .optional(),
   /**
-   * QC safeguards each agency may tune. Every default is the FNS-safe one, and every run that uses a value records it.
+   * QC safeguards each agency may tune. Every default is the FNA-safe one, and every run that uses a value records it.
    * `ruleZ`: how strict the lower bound is that a learned flag rule must clear (2.326 = 99 percent, the Better Government Lab
    * rule lists; never below 1.96). `sampleWallMonths`: with no value, every case ever in the QC sample is left out of flag lists and
    * pre-approval checks; a value leaves out cases sampled in that many recent months (at least 12, so open reviews, federal

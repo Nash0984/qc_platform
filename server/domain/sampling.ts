@@ -88,7 +88,7 @@ export interface WeightedRate {
 }
 
 /** State-computed payment error rate: each completed review stands for universe ÷ completed reviews in its month; the rate is weighted error dollars over weighted dollars issued.
- *  This is the rate before FNS's federal re-review regression adjustment (7 CFR 275.23(b)(2)); it is not the rate FNS publishes. */
+ *  This is the rate before FNA's federal re-review regression adjustment (7 CFR 275.23(b)(2)); it is not the rate FNA publishes. */
 export function weightedRate(
   cases: RateCase[],
   universe: Record<string, number>,

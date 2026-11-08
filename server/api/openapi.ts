@@ -69,7 +69,7 @@ export const TAGS = [
   {
     name: 'federal',
     description:
-      'Transmittals to FNS, federal re-review, disputes and arbitration.',
+      'Transmittals to FNA, federal re-review, disputes and arbitration.',
   },
   {
     name: 'qa',

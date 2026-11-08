@@ -28,7 +28,7 @@ const GOVERNANCE = (p: string) =>
   p === 'config:admin';
 
 /** Permissions that work or decide a case, or release results. The administrator, the auditor and the security manager can never hold them. */
-/** The one case permission a committee-type role may be given: read-only, for cases already transmitted to FNS. */
+/** The one case permission a committee-type role may be given: read-only, for cases already transmitted to FNA. */
 export const TRANSMITTED_READ = 'case:read:transmitted';
 /** Permissions a State may add that no role holds in the shared policy (so they are not found by looking at the roles). */
 export const OPTIONAL_PERMISSIONS = [TRANSMITTED_READ];
@@ -173,7 +173,7 @@ export function standingProblems(
       );
       if (bad.length)
         problems.push(
-          `${role} sees results only after transmission to FNS (Memo 16-02) and cannot hold ${bad.join(', ')}`,
+          `${role} sees results only after transmission to FNA (Memo 16-02) and cannot hold ${bad.join(', ')}`,
         );
     }
   }

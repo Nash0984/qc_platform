@@ -558,7 +558,7 @@ test('clearing freezes the result; it cannot be changed, and a cleared case with
   );
 });
 
-test('findings of a case released to FNS cannot be changed (Handbook 310 section 1240), and a single cleared case can be transmitted', async () => {
+test('findings of a case released to FNA cannot be changed (Handbook 310 section 1240), and a single cleared case can be transmitted', async () => {
   const w = await world();
   const {svc, db} = w;
   const rev1 = await w.P('reviewer1@demo.example'),

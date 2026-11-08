@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 The agency is named FNA in the code and screens; FNS stays only in citations
+
+- Text, comments, API tag descriptions and two database messages now name the federal agency the Food and Nutrition Administration (FNA). The Phase 2 exit in the brief asks that `git grep -w FNS` return only citations and history.
+- FNS stays where it names a document or quotes one: Forms FNS-380-1 and FNS-245, FNS memos, FNS Handbook 310, the FNS State Options Report, the published FNS tables and data, and 7 CFR text. 34 server and portal files still say FNS, all of that kind; before this change 42 files did, many naming the agency.
+- `server/db/schema.sql`: the two cleared-case messages say "released to FNA". The schema changed in place (the pre-launch rule), so rebuild existing development databases (docs/DATABASE.md, "Rebuild a database").
+- Comments in `server/domain/sample_service.ts` say "agency-computed" in place of "State-computed" (docs/COPY_STANDARD.md).
+
 ## 2026-11-07 A security manager decides privileged role requests (gate HG-14)
 
 - Gate HG-14 "Privileged role grant" is new in `settings/policy/base.json`: the security manager, a fresh second factor and a reason. `POST /api/admin/role-grants/:id/decide` now checks it with `Policy.canDecide`, and refuses a decider who holds `user:admin` (NIST SP 800-53 AC-5). Before, any second administrator decided.

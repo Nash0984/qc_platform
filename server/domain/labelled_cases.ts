@@ -67,7 +67,7 @@ export function certFactsOf(data: {
  * Builds one labelled case from a closed review. The features come from the certified (eligibility worker) figures only, never the
  * reviewer's, so the model learns what can be seen before review. The label is the final QC result counted the way the payment error rate
  * counts it (7 CFR 275.12(f)): an error is an ineligible case (Item 8 = 4) or a variance above the tolerance for the sample month. A variance
- * at or under the tolerance is not an error. When FNS has not published the tolerance for the month, the case is left out and counted. An agency may choose
+ * at or under the tolerance is not an error. When FNA has not published the tolerance for the month, the case is left out and counted. An agency may choose
  * "any_variance" (config qcSafeguards.errorLabel) to also count variances at or under the tolerance.
  */
 export function labelReview(
