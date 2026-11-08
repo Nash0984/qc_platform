@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
+ * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, lists and downloads them, records human verification against each requirement, and builds the per-case checklist. It also holds the case and document visibility checks and the audit helpers that `DocumentRequirementService` (requirements.ts) and `DocumentRetentionService` (retention.ts) use.
  * @module domain/documents/service
- * @see settings/sources (stored source texts that approval quotes must match)
  * @remarks
- * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a virus scan by the jurisdiction's ClamAV server before anything is saved (a virus or a silent scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
- * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:hold` and `doc:dispose:approve` (a second person) for lifecycle.
+ * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a virus scan by the jurisdiction's ClamAV server before anything is saved (a virus or a silent scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
+ * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify.
  */
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -16,7 +15,6 @@ import {one, q} from '../../db/client.js';
 import type {AgencyConfig} from '../../config.js';
 import type {Audit} from '../../audit/chain.js';
 import {Policy, type Principal} from '../../policy/permissions.js';
-import {loadSourceManifest, documentText} from '../../rules/sources.js';
 import {DomainError} from '../errors.js';
 import {
   CATEGORY,
@@ -34,7 +32,8 @@ const ymd = (v: unknown): string | null =>
     : v instanceof Date
       ? v.toISOString().slice(0, 10)
       : String(v).slice(0, 10);
-const DATE = z
+/** A real calendar date written YYYY-MM-DD. Shared with the retention service. */
+export const DATE = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(
@@ -44,8 +43,6 @@ const DATE = z
     'not a real date',
   );
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
-const norm = (s: string) =>
-  s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
 const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
@@ -89,26 +86,6 @@ const UploadSchema = z
     b => !b.periodStart || !b.periodEnd || b.periodStart <= b.periodEnd,
     'period start is after period end',
   );
-const RequirementSchema = z
-  .object({
-    code: z.string().regex(/^[A-Z][A-Z0-9_.]{2,40}$/),
-    kind: z.enum([
-      'exemption',
-      'income',
-      'identity',
-      'residence',
-      'expense',
-      'resource',
-      'other',
-    ]),
-    title: z.string().trim().min(3).max(160),
-    plainLanguage: z.string().trim().min(10).max(600),
-    acceptedTypes: z.array(z.enum(DOC_TYPES as [string, ...string[]])).min(1),
-    maxAgeDays: z.number().int().min(1).max(3660).nullable().default(null),
-    ruleId: z.string().max(120).optional(),
-  })
-  .strict();
-
 interface CaseRow {
   id: string;
   reviewer_id: string | null;
@@ -179,7 +156,8 @@ export class DocumentService {
     );
   }
 
-  private async deny(
+  /** Writes a deny audit row and throws 403. Also used by the requirement and retention services. */
+  async deny(
     p: Principal,
     action: string,
     why: string,
@@ -196,7 +174,8 @@ export class DocumentService {
     });
     throw new DomainError('forbidden', why, 403);
   }
-  private log(
+  /** Writes a success audit row for a document action. Also used by the requirement and retention services. */
+  log(
     p: Principal,
     action: string,
     rid: string | undefined,
@@ -212,7 +191,8 @@ export class DocumentService {
       detail,
     });
   }
-  private human(p: Principal, perm: string, action: string) {
+  /** Denies unless a person holds `perm`. Also used by the requirement and retention services. */
+  human(p: Principal, perm: string, action: string) {
     if (p.kind !== 'human' || !this.policy.has(p, perm))
       return this.deny(p, action, `requires ${perm} as a person`);
     return undefined;
@@ -626,202 +606,6 @@ export class DocumentService {
     };
   }
 
-  // ---- requirements (data, not code) ----
-  async listRequirements(p: Principal) {
-    if (p.kind !== 'human')
-      return this.deny(p, 'document.requirement.list', 'people only');
-    await this.ensureSeeded();
-    const rows = await q<{
-      id: string;
-      agency_id: string;
-      code: string;
-      kind:
-        | 'exemption'
-        | 'income'
-        | 'identity'
-        | 'residence'
-        | 'expense'
-        | 'resource'
-        | 'other';
-      title: string;
-      plain_language: string;
-      accepted_types: string[];
-      max_age_days: number | null;
-      basis: string | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-      rule_id: string | null;
-      status: 'candidate' | 'approved' | 'retired';
-      origin: string;
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      created_at: Date;
-    }>(
-      this.db,
-      'SELECT * FROM document_requirements WHERE agency_id=$1 ORDER BY code',
-      [this.t],
-    );
-    return rows.map(r => ({
-      id: r.id,
-      code: r.code,
-      kind: r.kind,
-      title: r.title,
-      plainLanguage: r.plain_language,
-      acceptedTypes: r.accepted_types,
-      maxAgeDays: r.max_age_days,
-      status: r.status,
-      origin: r.origin,
-      basisSourceId: r.basis_source_id,
-      basisQuote: r.basis_quote,
-      approvedBy: r.approved_by,
-    }));
-  }
-  async createRequirement(p: Principal, input: unknown) {
-    await this.human(p, 'doc:requirements:edit', 'document.requirement.create');
-    const b = RequirementSchema.parse(input);
-    if (
-      await one(
-        this.db,
-        'SELECT 1 FROM document_requirements WHERE agency_id=$1 AND code=$2',
-        [this.t, b.code],
-      )
-    )
-      throw new DomainError(
-        'exists',
-        'A requirement with that code exists',
-        409,
-      );
-    const id = randomUUID();
-    await this.db.query(
-      'INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,rule_id,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [
-        id,
-        this.t,
-        b.code,
-        b.kind,
-        b.title,
-        b.plainLanguage,
-        b.acceptedTypes,
-        b.maxAgeDays,
-        b.ruleId ?? null,
-        p.id,
-      ],
-    );
-    await this.log(p, 'document.requirement.create', id, {code: b.code});
-    return {id};
-  }
-  /** The quote must appear, word for word, in a stored source text. Approval is by someone other than the author. */
-  private async quoteInSource(sourceId: string, quote: string): Promise<void> {
-    const doc = loadSourceManifest().find(d => d.id === sourceId);
-    if (!doc)
-      throw new DomainError(
-        'unknown_source',
-        `No stored source "${sourceId}"`,
-        400,
-      );
-    if (quote.trim().length < 25)
-      throw new DomainError(
-        'quote_too_short',
-        'Quote at least 25 characters so the match means something',
-        400,
-      );
-    if (!norm(documentText(doc)).includes(norm(quote)))
-      throw new DomainError(
-        'quote_not_found',
-        'That text does not appear in the stored source',
-        422,
-      );
-  }
-  async approveRequirement(p: Principal, id: string, input: unknown) {
-    await this.human(
-      p,
-      'doc:requirements:approve',
-      'document.requirement.approve',
-    );
-    const b = z
-      .object({
-        basis: z.string().trim().min(3).max(200),
-        sourceId: z.string().min(1).max(120),
-        quote: z.string().min(1).max(2000),
-      })
-      .strict()
-      .parse(input);
-    const r = await one<{
-      id: string;
-      agency_id: string;
-      code: string;
-      kind:
-        | 'exemption'
-        | 'income'
-        | 'identity'
-        | 'residence'
-        | 'expense'
-        | 'resource'
-        | 'other';
-      title: string;
-      plain_language: string;
-      accepted_types: string[];
-      max_age_days: number | null;
-      basis: string | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-      rule_id: string | null;
-      status: 'candidate' | 'approved' | 'retired';
-      origin: string;
-      authored_by: string;
-      approved_by: string | null;
-      approved_at: Date | null;
-      created_at: Date;
-    }>(
-      this.db,
-      'SELECT * FROM document_requirements WHERE id=$1 AND agency_id=$2',
-      [id, this.t],
-    );
-    if (!r) throw new DomainError('not_found', 'Requirement not found', 404);
-    if (r.status === 'approved')
-      throw new DomainError('wrong_state', 'Already approved', 409);
-    if (r.authored_by === p.id)
-      return this.deny(
-        p,
-        'document.requirement.approve',
-        'the author cannot approve their own requirement',
-        id,
-      );
-    await this.quoteInSource(b.sourceId, b.quote);
-    await this.db.query(
-      "UPDATE document_requirements SET status='approved', basis=$2, basis_source_id=$3, basis_quote=$4, approved_by=$5, approved_at=now() WHERE id=$1",
-      [id, b.basis, b.sourceId, b.quote.trim(), p.id],
-    );
-    await this.log(p, 'document.requirement.approve', id, {
-      code: r.code,
-      sourceId: b.sourceId,
-    });
-  }
-  async retireRequirement(p: Principal, id: string, reason: string) {
-    await this.human(
-      p,
-      'doc:requirements:approve',
-      'document.requirement.retire',
-    );
-    if (reason.trim().length < 5)
-      throw new DomainError('reason_required', 'Give a reason', 400);
-    const r = await one<{code: string}>(
-      this.db,
-      'SELECT code FROM document_requirements WHERE id=$1 AND agency_id=$2',
-      [id, this.t],
-    );
-    if (!r) throw new DomainError('not_found', 'Requirement not found', 404);
-    await this.db.query(
-      "UPDATE document_requirements SET status='retired' WHERE id=$1",
-      [id],
-    );
-    await this.log(p, 'document.requirement.retire', id, {
-      code: r.code,
-      reason: reason.trim(),
-    });
-  }
-
   // ---- verification ----
   async verify(p: Principal, caseId: string, input: unknown) {
     await this.human(p, 'doc:verify', 'document.verify');
@@ -1061,334 +845,5 @@ export class DocumentService {
         .filter(r => r.status === 'candidate' && want(r))
         .map(r => ({code: r.code, title: r.title})),
     };
-  }
-
-  // ---- verification sources ----
-  async listSources(p: Principal) {
-    if (p.kind !== 'human')
-      return this.deny(p, 'document.source.list', 'people only');
-    await this.ensureSeeded();
-    const rows = await q<{
-      agency_id: string;
-      source_id: string;
-      display_name: string;
-      regulatory_basis: string;
-      degradation: string;
-      activation_path: string;
-      readiness: 'unconfigured' | 'sandbox' | 'live';
-      readiness_reason: string | null;
-      changed_by: string | null;
-      changed_at: Date | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-    }>(
-      this.db,
-      'SELECT * FROM verification_sources WHERE agency_id=$1 ORDER BY source_id',
-      [this.t],
-    );
-    return rows.map(r => ({
-      sourceId: r.source_id,
-      displayName: r.display_name,
-      regulatoryBasis: r.regulatory_basis,
-      degradation: r.degradation,
-      activationPath: r.activation_path,
-      readiness: r.readiness,
-      readinessReason: r.readiness_reason,
-      basisChecked: !!r.basis_source_id,
-    }));
-  }
-  async checkSourceBasis(p: Principal, sourceId: string, input: unknown) {
-    await this.human(p, 'doc:requirements:approve', 'document.source.basis');
-    const b = z
-      .object({
-        storedSourceId: z.string().min(1).max(120),
-        quote: z.string().min(1).max(2000),
-      })
-      .strict()
-      .parse(input);
-    await this.ensureSeeded();
-    if (
-      !(await one(
-        this.db,
-        'SELECT 1 FROM verification_sources WHERE agency_id=$1 AND source_id=$2',
-        [this.t, sourceId],
-      ))
-    )
-      throw new DomainError('not_found', 'Unknown verification source', 404);
-    await this.quoteInSource(b.storedSourceId, b.quote);
-    await this.db.query(
-      'UPDATE verification_sources SET basis_source_id=$3, basis_quote=$4 WHERE agency_id=$1 AND source_id=$2',
-      [this.t, sourceId, b.storedSourceId, b.quote.trim()],
-    );
-    await this.log(p, 'document.source.basis', sourceId, {
-      storedSourceId: b.storedSourceId,
-    });
-  }
-  /** Nothing goes live without a checked basis. Readiness is a governed decision with a reason, never an environment variable. */
-  async setReadiness(p: Principal, sourceId: string, input: unknown) {
-    await this.human(p, 'config:admin', 'document.source.readiness');
-    const b = z
-      .object({
-        readiness: z.enum(['unconfigured', 'sandbox', 'live']),
-        reason: z.string().trim().min(5).max(300),
-      })
-      .strict()
-      .parse(input);
-    await this.ensureSeeded();
-    const s = await one<{
-      agency_id: string;
-      source_id: string;
-      display_name: string;
-      regulatory_basis: string;
-      degradation: string;
-      activation_path: string;
-      readiness: 'unconfigured' | 'sandbox' | 'live';
-      readiness_reason: string | null;
-      changed_by: string | null;
-      changed_at: Date | null;
-      basis_source_id: string | null;
-      basis_quote: string | null;
-    }>(
-      this.db,
-      'SELECT * FROM verification_sources WHERE agency_id=$1 AND source_id=$2',
-      [this.t, sourceId],
-    );
-    if (!s)
-      throw new DomainError('not_found', 'Unknown verification source', 404);
-    if (b.readiness === 'live' && !s.basis_source_id)
-      throw new DomainError(
-        'basis_unchecked',
-        'A source cannot go live until its legal basis is checked against a stored source text',
-        409,
-      );
-    await this.db.query(
-      'UPDATE verification_sources SET readiness=$3, readiness_reason=$4, changed_by=$5, changed_at=now() WHERE agency_id=$1 AND source_id=$2',
-      [this.t, sourceId, b.readiness, b.reason, p.id],
-    );
-    await this.log(p, 'document.source.readiness', sourceId, {
-      readiness: b.readiness,
-      reason: b.reason,
-    });
-  }
-
-  // ---- lifecycle: retention, hold, disposal ----
-  async setRetention(p: Principal, docId: string, input: unknown) {
-    await this.human(p, 'doc:retention:manage', 'document.retention.set');
-    const b = z
-      .object({category: z.string().trim().min(2).max(60), until: DATE})
-      .strict()
-      .parse(input);
-    const d = await this.docFor(p, docId, 'document.retention.set');
-    if (d.state === 'disposed')
-      throw new DomainError('wrong_state', 'Disposed', 409);
-    await this.db.query(
-      'UPDATE case_documents SET retention_category=$2, keep_until=$3 WHERE id=$1',
-      [docId, b.category, b.until],
-    );
-    await this.log(p, 'document.retention.set', docId, {
-      category: b.category,
-      until: b.until,
-    });
-  }
-  async placeHold(p: Principal, docId: string, reason: string) {
-    await this.human(p, 'doc:hold', 'document.hold.place');
-    if (reason.trim().length < 5)
-      throw new DomainError('reason_required', 'Give a reason', 400);
-    const d = await this.docFor(p, docId, 'document.hold.place');
-    if (d.state === 'disposed')
-      throw new DomainError('wrong_state', 'Disposed', 409);
-    // A hold also pulls the document out of any scheduled disposal and cancels an open proposal.
-    await this.db.transaction(async tx => {
-      await tx.query(
-        'UPDATE case_documents SET hold=true, hold_reason=$2, scheduled_for_disposal=false WHERE id=$1',
-        [docId, reason.trim()],
-      );
-      await tx.query(
-        "UPDATE document_disposals SET status='rejected', decided_by=$2, decided_at=now() WHERE document_id=$1 AND status IN ('proposed','approved')",
-        [docId, p.id],
-      );
-    });
-    await this.log(p, 'document.hold.place', docId, {reason: reason.trim()});
-  }
-  async releaseHold(p: Principal, docId: string, reason: string) {
-    await this.human(p, 'doc:hold', 'document.hold.release');
-    if (reason.trim().length < 5)
-      throw new DomainError('reason_required', 'Give a reason', 400);
-    const d = await this.docFor(p, docId, 'document.hold.release');
-    if (!d.hold)
-      throw new DomainError('wrong_state', 'No hold on this document', 409);
-    await this.db.query(
-      'UPDATE case_documents SET hold=false, hold_reason=NULL WHERE id=$1',
-      [docId],
-    );
-    await this.log(p, 'document.hold.release', docId, {
-      reason: reason.trim(),
-    });
-  }
-  /** Marks, never deletes. Held, disposed and no-date documents are left alone. */
-  async sweep(p: Principal) {
-    await this.human(p, 'doc:retention:manage', 'document.sweep');
-    const rows = await q<{id: string}>(
-      this.db,
-      "UPDATE case_documents SET scheduled_for_disposal=true WHERE agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND hold=false AND state<>'disposed' AND scheduled_for_disposal=false RETURNING id",
-      [this.t, this.today()],
-    );
-    await this.log(p, 'document.sweep', undefined, {
-      rulesInForceOn: this.today(),
-      marked: rows.map(r => r.id),
-    });
-    return {marked: rows.map(r => r.id)};
-  }
-  async proposeDisposal(p: Principal, docId: string, reason: string) {
-    await this.human(p, 'doc:retention:manage', 'document.disposal.propose');
-    if (reason.trim().length < 5)
-      throw new DomainError('reason_required', 'Give a reason', 400);
-    const d = await this.docFor(p, docId, 'document.disposal.propose');
-    if (d.hold)
-      throw new DomainError(
-        'document_on_hold',
-        'A document on hold cannot be disposed of',
-        409,
-      );
-    if (d.state === 'disposed')
-      throw new DomainError('wrong_state', 'Already disposed', 409);
-    if (!d.scheduled_for_disposal)
-      throw new DomainError(
-        'not_due',
-        'Only a document past its retention date and marked by the sweep can be proposed',
-        409,
-      );
-    if (
-      await one(
-        this.db,
-        "SELECT 1 FROM document_disposals WHERE document_id=$1 AND status IN ('proposed','approved')",
-        [docId],
-      )
-    )
-      throw new DomainError(
-        'exists',
-        'A disposal is already open for this document',
-        409,
-      );
-    const id = randomUUID();
-    await this.db.query(
-      'INSERT INTO document_disposals (id,agency_id,document_id,proposed_by,reason) VALUES ($1,$2,$3,$4,$5)',
-      [id, this.t, docId, p.id, reason.trim()],
-    );
-    await this.log(p, 'document.disposal.propose', docId, {
-      disposalId: id,
-      reason: reason.trim(),
-    });
-    return {id};
-  }
-  /** A second person approves; approval executes. Content is removed, the hashes and the log stay. */
-  async decideDisposal(
-    p: Principal,
-    id: string,
-    approve: boolean,
-    note?: string,
-  ) {
-    await this.human(p, 'doc:dispose:approve', 'document.disposal.decide');
-    const x = await one<{
-      id: string;
-      agency_id: string;
-      document_id: string;
-      proposed_by: string;
-      proposed_at: Date;
-      reason: string;
-      status: 'proposed' | 'approved' | 'rejected' | 'executed';
-      decided_by: string | null;
-      decided_at: Date | null;
-      executed_at: Date | null;
-      hashes: string;
-    }>(
-      this.db,
-      'SELECT * FROM document_disposals WHERE id=$1 AND agency_id=$2',
-      [id, this.t],
-    );
-    if (!x) throw new DomainError('not_found', 'Disposal not found', 404);
-    if (x.status !== 'proposed')
-      throw new DomainError('wrong_state', 'Not open for a decision', 409);
-    if (x.proposed_by === p.id)
-      return this.deny(
-        p,
-        'document.disposal.decide',
-        'the person who proposed a disposal cannot approve it',
-        id,
-      );
-    if (!approve) {
-      await this.db.query(
-        "UPDATE document_disposals SET status='rejected', decided_by=$2, decided_at=now() WHERE id=$1",
-        [id, p.id],
-      );
-      await this.log(p, 'document.disposal.reject', x.document_id, {
-        disposalId: id,
-        note: note ?? null,
-      });
-      return {status: 'rejected' as const};
-    }
-    const d = (await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      doc_type: string;
-      category: string;
-      title: string;
-      period_start: Date | null;
-      period_end: Date | null;
-      state:
-        | 'received'
-        | 'under_review'
-        | 'accepted'
-        | 'rejected'
-        | 'superseded'
-        | 'disposed';
-      retention_category: string;
-      keep_until: Date | null;
-      hold: boolean;
-      hold_reason: string | null;
-      scheduled_for_disposal: boolean;
-      uploaded_by: string;
-      created_at: Date;
-    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1', [x.document_id]))!;
-    if (d.hold)
-      throw new DomainError(
-        'document_on_hold',
-        'A document on hold cannot be disposed of',
-        409,
-      );
-    const hashes = await this.db.transaction(async tx => {
-      const vs = await q<{content_hash: string}>(
-        tx,
-        'SELECT content_hash FROM case_document_versions WHERE document_id=$1 ORDER BY version',
-        [d.id],
-      );
-      await tx.query(
-        'UPDATE case_document_versions SET content=NULL WHERE document_id=$1',
-        [d.id],
-      );
-      await tx.query(
-        "UPDATE case_documents SET state='disposed', scheduled_for_disposal=false WHERE id=$1",
-        [d.id],
-      );
-      await tx.query(
-        "UPDATE document_disposals SET status='executed', decided_by=$2, decided_at=now(), executed_at=now(), hashes=$3 WHERE id=$1",
-        [id, p.id, JSON.stringify(vs.map(v => v.content_hash))],
-      );
-      return vs.map(v => v.content_hash);
-    });
-    await this.log(p, 'document.disposal.execute', d.id, {
-      disposalId: id,
-      hashes,
-    });
-    return {status: 'executed' as const, hashes};
-  }
-  async disposalLog(p: Principal) {
-    await this.human(p, 'doc:retention:manage', 'document.disposal.log');
-    return q(
-      this.db,
-      'SELECT id, document_id AS "documentId", proposed_by AS "proposedBy", proposed_at AS "proposedAt", reason, status, decided_by AS "decidedBy", decided_at AS "decidedAt", executed_at AS "executedAt", hashes FROM document_disposals WHERE agency_id=$1 ORDER BY proposed_at DESC',
-      [this.t],
-    );
   }
 }
