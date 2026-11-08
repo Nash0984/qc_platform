@@ -90,7 +90,8 @@ TypeScript and JavaScript follow Google's style guide through [gts](https://gith
 ## Names
 
 - Name files and folders in snake_case with plain words, such as `access_settings.ts` or `policy_chat/`. Name a test file after the file it tests, then add `.test.ts`.
-- Get the owner's approval before you make any new or renamed file, folder, permission id, table or setting name.
+- Get the owner's approval before you make or rename a name a person reads: a file, folder, table, column, setting, permission id, audit action, route, `package.json` script, business rule prefix or source file. Ask while the work is under way, not later through the backlog. The owner decided this split on 2026-11-08.
+- Internal code names (functions, types, local constants, test names) follow these rules without asking.
 
 ## API contract
 
