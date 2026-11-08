@@ -15,6 +15,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {
   appendFileSync,
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -22,7 +23,7 @@ import {
 } from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {apiEnv} from './support.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
@@ -32,6 +33,7 @@ import {SecondLookService} from '../server/domain/second_look_service.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {
   loadDeliveredList,
+  packageRoot,
   RuleListError,
   runningCodeSha256,
   SCORING_CODE_FILES,
@@ -791,4 +793,30 @@ test('evidence scored by other scoring code is refused at proposal, at approval 
     ),
   );
   await assertRefusedRun(e, svc, agency, month, 'list_changed', ev);
+});
+
+test('the scoring code is found from the package root, however deep the running module sits, and refused without one', () => {
+  // The real module: the package root is the repository, where both scoring files are.
+  assert.equal(packageRoot(), ROOT.replace(/\/$/, ''));
+  assert.equal(scoringCodeSha256(), runningCodeSha256());
+  // A compiled copy one folder deeper (dist/server/domain) still finds the same root.
+  const pkg = mkdtempSync(join(tmpdir(), 'pkg-'));
+  writeFileSync(join(pkg, 'package.json'), '{}');
+  const deep = join(pkg, 'dist', 'server', 'domain');
+  mkdirSync(deep, {recursive: true});
+  assert.equal(
+    packageRoot(pathToFileURL(join(deep, 'second_look_rules.js'))),
+    pkg,
+  );
+  // With the source missing from that package, the digest is refused and names the file.
+  assert.throws(
+    () => scoringCodeSha256(pkg),
+    /scoring code file .*second_look_features\.ts.* cannot be read/,
+  );
+  // With no package.json above the code at all, the root is refused.
+  const bare = mkdtempSync(join(tmpdir(), 'bare-'));
+  assert.throws(
+    () => packageRoot(pathToFileURL(join(bare, 'x.js'))),
+    RuleListError,
+  );
 });
