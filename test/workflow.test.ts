@@ -574,7 +574,7 @@ test('findings of a case released to FNA cannot be changed (Handbook 310 section
       db.query('UPDATE cases SET item8=COALESCE(item8,0)%4+1 WHERE id=$1', [
         a.summary.id,
       ]),
-    /can only be released/,
+    /can only be sent to the Federal office/,
   );
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1, 'no minimum batch size: cases are not held');
@@ -955,7 +955,7 @@ test('FNS-380-1 item 7: an active case cannot leave Determination without a disp
         done.summary.id,
         DISP_INCOMPLETE,
       ]),
-    /can only be released/,
+    /can only be sent to the Federal office/,
   );
 });
 
@@ -1115,7 +1115,7 @@ test('reopen: a supervisor reopens a cleared case with a reason, it goes back to
   await assert.rejects(
     () =>
       db.query('UPDATE cases SET stage=$2 WHERE id=$1', [id, a.summary.stage]),
-    /can only be released/,
+    /can only be sent to the Federal office/,
   );
   assert.equal((await w.audit.verify()).ok, true);
 });

@@ -458,7 +458,7 @@ CREATE TRIGGER negative_case_results_no_change BEFORE UPDATE OR DELETE ON negati
 DROP TRIGGER IF EXISTS negative_case_results_no_truncate ON negative_case_results;
 CREATE TRIGGER negative_case_results_no_truncate BEFORE TRUNCATE ON negative_case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
--- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNA, so only the release step can touch them.
+-- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a released case (sent to the Federal office, FNA), so only the release step can touch them.
 -- Two paths set a session value for one case id: the Regional Office return (qcp.regional_return) and a supervisor's reopen (qcp.case_reopen).
 -- The reopen value lets a cleared case go back to supervisory review only: it clears cleared_by and cleared_at and leaves the findings as they are.
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -474,12 +474,12 @@ BEGIN
   IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition
       OR NEW.error_amount IS DISTINCT FROM OLD.error_amount OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id
       OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at) THEN
-    RAISE EXCEPTION 'findings of a case released to FNA cannot be changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'The findings of a case sent to the Federal office cannot be changed.' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD.stage = cleared AND (NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition OR NEW.error_amount IS DISTINCT FROM OLD.error_amount
       OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at
       OR (NEW.stage IS DISTINCT FROM OLD.stage AND NEW.stage <> released)) THEN
-    RAISE EXCEPTION 'a cleared case can only be released to FNA, not changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A cleared case can only be sent to the Federal office. Its findings cannot be changed.' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
