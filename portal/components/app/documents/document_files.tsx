@@ -329,7 +329,8 @@ export function DocumentFiles({
           </Button>
         </Actions>
       )}
-      <Disposals reload={reload} />
+      {/* The server lists disposals only for doc:retention:manage (DocumentRetentionService.disposalLog); others would get a 403 and a deny audit row. */}
+      {has('doc:retention:manage') && <Disposals reload={reload} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@
  * Data handled: synthetic demo cases and generated users only; nothing leaves the process. Results are printed and, with --write, saved to docs/LOAD_TEST.md.
  * Access: run by a developer from the command line; it creates its own users in memory.
  */
+import {randomInt} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {bootWorld} from '../test/support.js';
 import {seedDemo, DEMO_PASSWORD} from '../tools/demo/seed.js';
@@ -143,7 +144,7 @@ await Promise.all(
           }),
         );
       k++;
-      await new Promise(r => setTimeout(r, 500 + Math.random() * 1500)); // think time between actions
+      await new Promise(r => setTimeout(r, randomInt(500, 2000))); // think time between actions
     }
   }),
 );

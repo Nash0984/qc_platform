@@ -60,6 +60,8 @@ import {registerQaFollowUpRoutes} from './routes/qa_follow_up.js';
 import {QaAuditService} from './domain/qa_audits.js';
 import {registerQaAuditRoutes} from './routes/qa_audits.js';
 import {DocumentService} from './domain/documents/service.js';
+import {DocumentRequirementService} from './domain/documents/requirements.js';
+import {DocumentRetentionService} from './domain/documents/retention.js';
 import {IdentityService} from './domain/identity.js';
 import {ReviewerReportService} from './domain/reviewer_reports.js';
 import {SampleService} from './domain/sample_service.js';
@@ -137,7 +139,6 @@ import {registerHelpRoutes} from './routes/help.js';
 import {HelpContentService} from './domain/help_content.js';
 import {registerIeeRoutes} from './routes/iee.js';
 import {IeeScheduleService, scheduleEnvFromProcess} from './iee/schedule.js';
-import type {FetchLike} from './iee/connector.js';
 import {guardFetch} from './outbound.js';
 import {registerSecondLookRoutes} from './routes/second_look.js';
 import {registerPreApprovalRoutes} from './routes/pre_approval.js';
@@ -153,17 +154,8 @@ import {registerStaffRoutes} from './routes/staff.js';
 
 export type {Deps};
 
-export async function buildApp(d: Deps): Promise<{
-  app: FastifyInstance;
-  audit: Audit;
-  auth: AuthService;
-  svc: CaseService;
-  qc: QcRules;
-  disputes: DisputeService;
-  bg: BreakGlassService;
-  access: AccessSettingsService;
-  watch: AccountWatch;
-}> {
+/** Builds the Fastify instance, seeds the rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
+async function createCoreServices(d: Deps) {
   const app = Fastify({
     logger: d.logger ?? false,
     // One line per request would put addresses such as /api/persons/:no in the log. Errors and the scheduled jobs log; requests do not.
@@ -324,6 +316,34 @@ export async function buildApp(d: Deps): Promise<{
     svc: new HelpContentService(d.db, d.cfg, audit),
     principalOf,
   });
+  return {
+    app,
+    audit,
+    today,
+    auth,
+    svc,
+    qc,
+    disputes,
+    bg,
+    access,
+    prov,
+    principalOf,
+    openStream,
+    alertSvc,
+    qaFlags,
+    trainingSvc,
+    preApproval,
+    watch,
+    dictSvc,
+  };
+}
+
+/** Makes the feature services, registers their routes in a fixed order and starts the scheduled extract loads. */
+function registerFeatureRoutes(
+  d: Deps,
+  c: Awaited<ReturnType<typeof createCoreServices>>,
+): void {
+  const {app, audit, today, svc, qc, principalOf, alertSvc, qaFlags} = c;
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
     ieeStore = new IeeExtractStore(d.db, d.cfg, audit);
   const ieeSchedules = new IeeScheduleService(
@@ -366,7 +386,7 @@ export async function buildApp(d: Deps): Promise<{
     monitoring: new ModelMonitoringService(d.db, d.cfg, audit, alertSvc),
     principalOf,
   });
-  registerPreApprovalRoutes(app, {svc: preApproval, principalOf});
+  registerPreApprovalRoutes(app, {svc: c.preApproval, principalOf});
   const opsSvc = new OpsService(d.db, d.cfg, audit);
   registerOpsRoutes(app, {
     svc: opsSvc,
@@ -377,14 +397,14 @@ export async function buildApp(d: Deps): Promise<{
   });
   const deskAidSvc = new DeskAidService(d.db, d.cfg, audit, today);
   registerTrainingRoutes(app, {
-    svc: trainingSvc,
+    svc: c.trainingSvc,
     deskAids: deskAidSvc,
     principalOf,
   });
   registerCallCenterRoutes(app, {
     svc: new CallCenterService(d.db, d.cfg, audit),
     principalOf,
-    openStream,
+    openStream: c.openStream,
   });
   registerScimRoutes(app, {
     cfg: d.cfg,
@@ -392,8 +412,8 @@ export async function buildApp(d: Deps): Promise<{
       d.db,
       d.cfg,
       audit,
-      auth,
-      prov,
+      c.auth,
+      c.prov,
       `${d.baseUrl}/scim/v2`,
     ),
   });
@@ -436,7 +456,7 @@ export async function buildApp(d: Deps): Promise<{
       svc,
       qc,
       new OfficialRates(),
-      dictSvc,
+      c.dictSvc,
     ),
     principalOf,
   });
@@ -449,7 +469,12 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   const docSvc = new DocumentService(d.db, d.cfg, audit, today);
-  registerDocumentRoutes(app, {svc: docSvc, principalOf});
+  registerDocumentRoutes(app, {
+    svc: docSvc,
+    requirements: new DocumentRequirementService(d.db, d.cfg, docSvc),
+    retention: new DocumentRetentionService(d.db, d.cfg, docSvc, today),
+    principalOf,
+  });
   const screening = new DocumentScreeningService(
     d.db,
     d.cfg,
@@ -499,6 +524,22 @@ export async function buildApp(d: Deps): Promise<{
     svc: new CorrectiveActionService(d.db, d.cfg, audit, qc),
     principalOf,
   });
+}
+
+export async function buildApp(d: Deps): Promise<{
+  app: FastifyInstance;
+  audit: Audit;
+  auth: AuthService;
+  svc: CaseService;
+  qc: QcRules;
+  disputes: DisputeService;
+  bg: BreakGlassService;
+  access: AccessSettingsService;
+  watch: AccountWatch;
+}> {
+  const core = await createCoreServices(d);
+  registerFeatureRoutes(d, core);
+  const {app, audit, auth, svc, qc, disputes, bg, access, watch} = core;
   await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
   await registerWebRoutes(app, d.webRoot);
   return {app, audit, auth, svc, qc, disputes, bg, access, watch};

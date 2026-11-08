@@ -1324,7 +1324,7 @@ export class CaseService {
         to: to ?? null,
       }),
     );
-    Object.assign(s.data, ok.data);
+    s.data = {...s.data, ...ok.data};
     this.hist(s.data, p, `Updated ${keys.map(fieldLabel).join(', ')}`);
     const saved = await this.save(
       id,

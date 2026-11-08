@@ -171,7 +171,10 @@ test('X-16.35: no per-person report reads extra-check or pre-approval flags or t
   ].map(m => m[1]);
   assert.ok(tables.includes('preapproval_flags'), 'flag tables found');
   assert.ok(tables.includes('second_look_predictions'), 'flag tables found');
-  const readsTable = new RegExp(`\\b(?:${tables.join('|')})\\b`);
+  // A table name used as a whole word: the first such word in a file, if any.
+  const tableSet = new Set(tables);
+  const tableNamed = (text: string) =>
+    text.match(/\w+/g)?.find(w => tableSet.has(w));
   // The services that read those tables (SecondLookService, PreApprovalService and their evidence and settings services).
   const flagService = /\b(?:SecondLook|PreApproval)\w*Service\b/;
   // In the per-person files themselves, any extra-check or pre-approval name at all.
@@ -198,12 +201,9 @@ test('X-16.35: no per-person report reads extra-check or pre-approval flags or t
     if (seen.has(f)) continue;
     seen.add(f);
     const text = readFileSync(f, 'utf8');
-    for (const re of [readsTable, flagService])
-      assert.doesNotMatch(
-        text,
-        re,
-        `${relative(root, f)} is imported by a per-person report and must not read flags or their outcomes (X-16.35)`,
-      );
+    const why = `${relative(root, f)} is imported by a per-person report and must not read flags or their outcomes (X-16.35)`;
+    assert.equal(tableNamed(text), undefined, why);
+    assert.doesNotMatch(text, flagService, why);
     for (const m of text.matchAll(
       /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g,
     )) {

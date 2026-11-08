@@ -208,7 +208,7 @@ test('lint catches undeclared inputs, unknown refs, missing quotes for tier 0/1,
     'quote the source',
     'before the start',
   ])
-    assert.match(p, new RegExp(needle));
+    assert.ok(p.includes(needle), p);
   assert.deepEqual(
     lintRule(
       C(

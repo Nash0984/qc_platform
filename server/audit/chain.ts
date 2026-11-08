@@ -147,7 +147,7 @@ export class Audit {
       notify();
     };
     // Appends from this process queue up, so a burst holds one connection at a time instead of many waiting on the lock.
-    const next = this.chain.then(run, run) as Promise<void>;
+    const next: Promise<void> = this.chain.then(run, run);
     this.chain = next.catch(() => undefined);
     return next;
   }
