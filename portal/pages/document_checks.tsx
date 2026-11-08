@@ -72,7 +72,7 @@ const FIELDS: [string, string][] = [
 ];
 
 /** A dollar amount box with "$" in front, in the USWDS input group. */
-const DollarField = ({
+function DollarField({
   label,
   hint,
   value,
@@ -82,24 +82,26 @@ const DollarField = ({
   hint: string;
   value: string;
   onChange: (v: string) => void;
-}) => (
-  <Field label={label} hint={hint}>
-    {a => (
-      <div className="usa-input-group">
-        <div className="usa-input-prefix" aria-hidden="true">
-          $
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      {a => (
+        <div className="usa-input-group">
+          <div className="usa-input-prefix" aria-hidden="true">
+            $
+          </div>
+          <input
+            {...a}
+            className="usa-input"
+            inputMode="decimal"
+            value={value}
+            onChange={e => onChange(e.target.value)}
+          />
         </div>
-        <input
-          {...a}
-          className="usa-input"
-          inputMode="decimal"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-        />
-      </div>
-    )}
-  </Field>
-);
+      )}
+    </Field>
+  );
+}
 
 interface Measurement {
   id: string;

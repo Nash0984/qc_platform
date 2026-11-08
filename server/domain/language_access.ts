@@ -10,6 +10,7 @@
  * Access: `language:manage` to change languages, wording, the reading limit, the word list and the interpreter lists; `letter:send`, `call:handle` or `language:manage` to record language choices and request interpreters; `call:handle` or `language:manage` to book one or change a request's step; `letter:send`, `letter:edit`, `letter:approve`, `call:handle` or `language:manage` to open the languages, wording, word list, request list and report. A household's choice, and any request tied to a case, also need case read on that case (mustReadCase, Policy.canReadCase): with a grade read to view, without one to record or change. So `letter:edit` alone (policy staff) sees no case's choice and only the requests with no case. The request list leaves out cases the person cannot read before its row limit, and each refusal is logged against the case.
  */
 import {randomUUID} from 'node:crypto';
+import {RE2JS} from 're2js';
 import {z} from 'zod';
 import {one, q} from '../db/client.js';
 import {
@@ -143,26 +144,11 @@ const RECORD = ['letter:send', 'call:handle', 'language:manage'];
 /** Who may book an interpreter or move a request to another step. */
 const BOOK = ['call:handle', 'language:manage'];
 
-const isWordChar = (c: string | undefined) => c !== undefined && /\w/.test(c);
-/** A word boundary at `at`, as \b reads one: a word character on one side only. */
-const boundary = (text: string, at: number) =>
-  isWordChar(text[at - 1]) !== isWordChar(text[at]);
-const sameLetter = (a: string, b: string) =>
-  a === b || a.toLowerCase() === b.toLowerCase();
-/** True when `term` appears in `text`, ignoring case, with a word boundary at both ends. A plain text search, so a term from the list is never read as an expression. */
-function hasWord(text: string, term: string): boolean {
-  for (let at = 0; at + term.length <= text.length; at++) {
-    let k = 0;
-    while (k < term.length && sameLetter(text[at + k], term[k])) k++;
-    if (
-      k === term.length &&
-      boundary(text, at) &&
-      boundary(text, at + term.length)
-    )
-      return true;
-  }
-  return false;
-}
+/** True when `term` appears in `text`, ignoring case, with a word boundary at both ends. RE2 (re2js) runs in linear time, and RE2JS.quote keeps a term from the list from being read as an expression. */
+const hasWord = (text: string, term: string): boolean =>
+  RE2JS.compile(`(?i)\\b${RE2JS.quote(term)}\\b`)
+    .matcher(text)
+    .find();
 
 /** The interpreter request columns a booking needs. */
 interface BookingRow {
