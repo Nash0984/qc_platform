@@ -12,6 +12,13 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Second Look: the approval records the scoring code digest
+
+- New column `second_look_evidence.code_sha256`, NOT NULL: the SHA-256 of the scoring code that scored the evidence. Graham O'Neill approved the name on 2026-11-08. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- Evidence prepare stores the running code's digest. Proposal, approval and each month run refuse evidence scored by other code (`list_changed`, 409) and say to prepare new evidence and approve again. A refused run records every case as unavailable with that reason.
+- The case page shows why a case was not scored in plain words that say what to do, in place of codes such as `bad_list` and `list_changed`.
+- GRD-08 and GRD-09 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 65 High, 5 Medium, 107 Low.
+
 ## 2026-11-08 Second Look: delivered lists carry a scoring code digest, and a refused run records unavailable scores
 
 - `settings/screening/giannella-snap-qc/MANIFEST.json` has a top-level `codeSha256`: the scoring code the delivered lists were last checked against. Load, proposal and approval refuse a delivered list when it is missing or differs from the running code. A change to `second_look_features.ts` or `second_look_rules.ts` now needs the new digest there, after `test/second_look_rules.independent.test.ts` passes.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the second-look service end to end on the real Delaware list: unavailable cases, flagged cases opening exactly one HG-2 task, reviewer-only decisions, the append-only prediction table, and proof the screen cannot touch QC sample selection.
+ * @file Tests the second-look service end to end on the real Delaware list: unavailable cases (and that the case page words every unavailable reason in plain words), flagged cases opening exactly one HG-2 task, reviewer-only decisions, the append-only prediction table, and proof the screen cannot touch QC sample selection.
  * @module second_look_service.test
  * @remarks
  * Data handled: synthetic test cases only; no real household data.
@@ -18,6 +18,7 @@ import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
 import {
   SecondLookService,
   loadSecondLookModel,
+  UNAVAILABLE_REASONS,
 } from '../server/domain/second_look_service.js';
 import type {Db} from '../server/db/client.js';
 
@@ -459,4 +460,17 @@ test('PROOF 2 (by running it): scoring every case, flagged or not, leaves the sa
     );
   }
   assert.deepEqual(await sampleSnapshot(e), before);
+});
+
+test('the case page words every unavailable reason in plain words, never the raw code', () => {
+  const src = readFileSync('portal/pages/second_look_case_panel.tsx', 'utf8');
+  const words = src.slice(src.indexOf('UNAVAILABLE_WORDS'));
+  for (const reason of UNAVAILABLE_REASONS)
+    assert.match(
+      words,
+      new RegExp(`\\n  ${reason}:\\s*'Not scored\\. `),
+      reason,
+    );
+  assert.match(src, /\{unavailableWords\(l\.unavailableReason\)\}/);
+  assert.doesNotMatch(src, /\{l\.unavailableReason\}/);
 });

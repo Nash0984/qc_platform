@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {
   appendFileSync,
   cpSync,
@@ -630,7 +630,7 @@ test('a delivered list whose recorded scoring code differs from the running code
   await assertRefusedRun(e, svc, agency, month, 'bad_list', ev);
 });
 
-test('evidence prepared by the service records the digest of the list it scored', async () => {
+test('evidence prepared by the service records the digest of the list it scored and of the scoring code running now', async () => {
   const {dir} = published();
   const e = await apiEnv();
   const agency = (
@@ -661,8 +661,104 @@ test('evidence prepared by the service records the digest of the list it scored'
       attestRandomSample: true,
     },
   );
+  const rec = await svc.get(out.id);
   assert.equal(
-    (await svc.get(out.id)).rulesSha256,
+    rec.rulesSha256,
     loadDeliveredList(dir, 'learned_test.csv').fileSha256,
   );
+  assert.equal(rec.codeSha256, runningCodeSha256());
+  // Evidence with no code digest cannot be stored at all.
+  await assert.rejects(
+    e.db.query(
+      "INSERT INTO second_look_evidence (id, agency_id, list_file, roles, rules_sha256, cases_sha256, n_cases, group_name, policy, backtest, prepared_by) VALUES ('no-code',$1,'learned_test.csv','core',$2,$2,1,'g','{}','{}','adm-6')",
+      [agency, rec.rulesSha256],
+    ),
+    /code_sha256/,
+  );
+});
+
+test('evidence scored by other scoring code is refused at proposal, at approval and at the next run, and the run records every case as unavailable with the reason (GRD-08, GRD-09)', async () => {
+  const e = await apiEnv();
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id;
+  const mk = async (id: string, role: string): Promise<Principal> => {
+    await e.db.query(
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
+      [id, agency, `${id}@example.test`, id],
+    );
+    await e.db.query(
+      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
+      [id, role],
+    );
+    return {
+      id,
+      kind: 'human',
+      roles: [role],
+      aal: 2,
+      office: null,
+      mfaAt: new Date(),
+    };
+  };
+  const admin = await mk('adm-4', 'system_admin'),
+    director = await mk('dir-4', 'qc_director');
+  const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
+  // Evidence that another version of the scoring code scored: the list bytes are the same, the code is not.
+  const ev = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
+    codeSha256: changedCodeSha256(),
+  });
+  const isCodeChanged = (end: string) => (err: DomainError) =>
+    err instanceof DomainError &&
+    err.code === 'list_changed' &&
+    err.status === 409 &&
+    err.message.includes('The scoring code changed after') &&
+    err.message.endsWith(end);
+  await assert.rejects(
+    settings.propose(admin, {
+      enabled: true,
+      listFile: FILE,
+      roles: 'core',
+      reason: 'Turn the delivered list on for the pilot',
+      evidenceId: ev,
+    }),
+    isCodeChanged(
+      'Prepare new evidence for the list as it is now, then propose the change',
+    ),
+  );
+  // A proposal that names it, as if the code changed after the proposal: refused at approval.
+  const proposal = randomUUID();
+  await e.db.query(
+    "INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,0,true,$3,'core','Turn the delivered list on for the pilot',$4,$5)",
+    [proposal, agency, FILE, admin.id, ev],
+  );
+  await assert.rejects(
+    settings.decide(director, proposal, {
+      approve: true,
+      note: 'Approved for the pilot',
+    }),
+    isCodeChanged(
+      'Reject this change. Prepare new evidence for the list as it is now, then propose the change again',
+    ),
+  );
+  assert.equal(await settings.current(), null);
+  // Settings approved on it, as if the code changed after approval: the next run is refused and records why.
+  await e.db.query(
+    "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,$3,'core','Turn the delivered list on for the pilot','active',$4,$5,now(),'Approved for the pilot',$6)",
+    [randomUUID(), agency, FILE, admin.id, director.id, ev],
+  );
+  const month = (
+    await e.db.query<{m: string}>(
+      'SELECT sample_month AS m FROM cases WHERE agency_id=$1 ORDER BY sample_month LIMIT 1',
+      [agency],
+    )
+  ).rows[0].m;
+  const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
+  await assert.rejects(
+    svc.runJob(month, 'job:second_look'),
+    isCodeChanged(
+      'Switch the extra check list off, prepare new evidence for the list with the code running now, then propose and approve the change again',
+    ),
+  );
+  await assertRefusedRun(e, svc, agency, month, 'list_changed', ev);
 });

@@ -26,21 +26,20 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
 | Liability and cost share              | 42    | 38  | 4   | 0   | 5    | 0      | 37  |
 | Arbitration and federal re-review     | 15    | 10  | 5   | 0   | 8    | 0      | 7   |
-| Error prediction guardrails           | 9     | 8   | 1   | 0   | 7    | 2      | 0   |
+| Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 63   | 7      | 107 |
+| Total                                 | 177   | 123 | 41  | 13  | 65   | 5      | 107 |
 
 ## P0 rules below High confidence
 
-73 P0 rules are below High. 5 are Medium and 68 are Low.
+71 P0 rules are below High. 3 are Medium and 68 are Low.
 
 - Case review and variance: REV-05, REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-22, REV-23, REV-26, REV-27, REV-28, REV-29.
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
 - Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
 - Arbitration and federal re-review: ARB-10, ARB-11, ARB-12, ARB-13, ARB-14.
-- Error prediction guardrails: GRD-08, GRD-09.
 - Consent and disclosure of income data: CON-01, CON-02, CON-03, CON-04, CON-05.
 
 ## Rule areas with no code
@@ -1439,24 +1438,22 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### GRD-08 Model approval binds the model version and the code digest
 
-- Priority P0. Confidence Medium.
+- Priority P0. Confidence High.
 - Given a model is approved, when it is approved, activated or loaded, then the approval records its version and the SHA-256 digest of its code, and each later step compares both against the approval. A step with no digest is refused.
 - Citation: OMB M-25-21; NIST AI 100-1; FNA "Use of Advanced Automation in SNAP" memo (2025-02-24).
 - Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`).
-- Code: the scoring code is the files in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts:340`), hashed in that order by `scoringCodeSha256` (`:350`). Publish writes it to the manifest as `learned[file].codeSha256` (`server/domain/second_look_publish.ts:82`, `:105`). The delivered Giannella lists carry it as the manifest's own `codeSha256` (`settings/screening/giannella-snap-qc/MANIFEST.json`). Load, proposal and approval compare it with the running code and refuse a missing or different digest, for learned and delivered lists alike (`checkCode`, `server/domain/second_look_rules.ts:384`, called at `:472`; `server/domain/second_look_settings.ts:225`, `:510`). The model version is the list's file digest. Evidence records it as `second_look_evidence.rules_sha256` (`server/db/schema.sql:1691`; `server/domain/second_look_evidence.ts:487`). Proposal and approval refuse a list whose digest differs (`server/domain/second_look_settings.ts:177`, `:258`, `:515`), and so does each month run (`server/domain/second_look_service.ts:932`).
-- Test: `test/second_look_learned_end_to_end.test.ts:213`, `:230`, `:286`, `:358`, `:545`, `:633`; `test/second_look_rules.test.ts:102`, `:113`.
-- Gap, why Medium: the approval records the list digest (through its evidence) but no code digest. The code digest is compared with the manifest, and the manifest with the running code. A list published again by new code with the same bytes, or a delivered manifest given the new digest, keeps its old approval with no new evidence. Closing it needs a code digest column on `second_look_evidence`, a new name the owner has not approved.
+- Code: the scoring code is the files in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts:340`), hashed in that order by `scoringCodeSha256` (`:350`). Publish writes it to the manifest as `learned[file].codeSha256` (`server/domain/second_look_publish.ts:82`, `:105`). The delivered Giannella lists carry it as the manifest's own `codeSha256` (`settings/screening/giannella-snap-qc/MANIFEST.json`). Load, proposal and approval refuse a list whose manifest digest is missing or differs from the running code (`checkCode`, `server/domain/second_look_rules.ts:384`, called at `:472`; `server/domain/second_look_settings.ts:235`, `:520`). The approval rests on evidence that records both the model version, the list's file digest (`second_look_evidence.rules_sha256`, `server/db/schema.sql:1699`), and the code digest (`second_look_evidence.code_sha256`, `:1701`), both NOT NULL. Evidence prepare stores the running code's digest (`server/domain/second_look_evidence.ts:486`, `:493`). Proposal and approval refuse evidence whose list digest or code digest differs (`checkScored`, `server/domain/second_look_settings.ts:181`, called at `:268`, `:525`), and so does each month run (`server/domain/second_look_service.ts:953`, `:963`).
+- Test: `test/second_look_learned_end_to_end.test.ts:213`, `:230`, `:286`, `:358` (list digest at proposal, approval and run), `:545`, `:633` (evidence records both digests; evidence with no code digest cannot be stored), `:680` (code digest at proposal, approval and run); `test/second_look_rules.test.ts:102`, `:113`.
 - Note: JAWN reference: `jawnarch` `origin/replit-current-2026-11-07`, `artifacts/jawn-quality-control/source/services/qcModelConfig.service.ts:183-186` at `e179302bb`. It skips the digest check when no digest is passed. The port requires the digest.
 
 ### GRD-09 A model whose version or digest differs is not loaded
 
-- Priority P0. Confidence Medium.
+- Priority P0. Confidence High.
 - Given an approved model, when its version or code digest at load differs from the approval, then the model is not loaded and its scores show as "unavailable" with the reason.
 - Citation: OMB M-25-21; NIST AI 100-1; FNA "Use of Advanced Automation in SNAP" memo (2025-02-24).
 - Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`).
-- Code: a learned or delivered list whose recorded scoring code digest differs from the running code is not loaded (`server/domain/second_look_rules.ts:384`, `:472`). A month run is refused with `bad_list` when the list does not load, and with `list_changed` when the list's digest is not the one its approval evidence scored (`server/domain/second_look_service.ts:892-942`). A refused run records every case of the month as `unavailable` with that code as `second_look_predictions.unavailable_reason`, under the approved digest, then reports the refusal (`refuse`, `:949-989`). The case page reads those rows (`history`, `GET /api/second-look/cases/:id`), and the run list counts them as unavailable.
-- Test: `test/second_look_learned_end_to_end.test.ts:230`, `:358` (`list_changed`), `:545` (`bad_list`, delivered list); `test/second_look_rules.test.ts:113`.
-- Gap, why Medium: the code digest is compared with the manifest, not with the approval (see GRD-08). A code change that comes with a new manifest digest loads under the old approval. The case page shows the reason code, not plain words (`portal/pages/second_look_case_panel.tsx:88`).
+- Code: a learned or delivered list whose manifest code digest differs from the running code is not loaded (`server/domain/second_look_rules.ts:384`, `:472`). A month run is refused with `bad_list` when the list does not load, and with `list_changed` when the list's digest or the running code's digest is not the one its approval evidence recorded (`server/domain/second_look_service.ts:913-973`). A refused run records every case of the month as `unavailable` with that code as `second_look_predictions.unavailable_reason`, under the approved digest, then reports the refusal (`refuse`, `:980-1020`). The case page reads those rows (`history`, `GET /api/second-look/cases/:id`) and shows each reason in plain words with what to do (`portal/pages/second_look_case_panel.tsx`, `UNAVAILABLE_WORDS`). The run list counts them as unavailable.
+- Test: `test/second_look_learned_end_to_end.test.ts:230`, `:358` (list digest, `list_changed`), `:545` (manifest code digest, `bad_list`), `:680` (approved code digest, `list_changed`); `test/second_look_rules.test.ts:113`; `test/second_look_service.test.ts:465` (every reason has plain words on the case page).
 - Note: Same JAWN reference as GRD-08. A load with no digest is refused.
 
 ## Consent and disclosure of income data (7 CFR 272.1(c); 26 CFR 301.7216-3; Rev. Proc. 2013-14)
