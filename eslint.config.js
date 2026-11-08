@@ -189,6 +189,8 @@ export default defineConfig([
       'settings/sources/raw/',
       'settings/screening/giannella-snap-qc/',
       'coverage/',
+      // Git worktrees that Claude Code agents make (git-ignored); each is a full second copy of the repo.
+      '.claude/worktrees/',
     ],
   },
   ...gts,
