@@ -58,7 +58,8 @@ const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => no(r.error);
+    r.onerror = () =>
+      no(r.error ?? new Error('The file could not be read. Choose it again.'));
     r.readAsDataURL(f);
   });
 /** The fields an agency's employer request can fill in, in plain words, with the placeholder each button adds to the text. */
@@ -71,7 +72,7 @@ const FIELDS: [string, string][] = [
 ];
 
 /** A dollar amount box with "$" in front, in the USWDS input group. */
-const DollarField = ({
+function DollarField({
   label,
   hint,
   value,
@@ -81,24 +82,29 @@ const DollarField = ({
   hint: string;
   value: string;
   onChange: (v: string) => void;
-}) => (
-  <Field label={label} hint={hint}>
-    {a => (
-      <div className="usa-input-group">
-        <div className="usa-input-prefix" aria-hidden="true">
-          $
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      {a => (
+        <div className="usa-input-group">
+          <div className="usa-input-prefix" aria-hidden="true">
+            $
+          </div>
+          {/* The three attributes Field gives, named one by one: Lizard 1.24.3 (Codacy) cannot read a JSX spread attribute and counts the rest of the file as this function. */}
+          <input
+            id={a.id}
+            aria-describedby={a['aria-describedby']}
+            aria-invalid={a['aria-invalid']}
+            className="usa-input"
+            inputMode="decimal"
+            value={value}
+            onChange={e => onChange(e.target.value)}
+          />
         </div>
-        <input
-          {...a}
-          className="usa-input"
-          inputMode="decimal"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-        />
-      </div>
-    )}
-  </Field>
-);
+      )}
+    </Field>
+  );
+}
 
 interface Measurement {
   id: string;

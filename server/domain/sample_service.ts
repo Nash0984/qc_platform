@@ -17,7 +17,7 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import type {QcRules} from './qc_rules.js';
-import type {OfficialRates, Published} from './official_rates.js';
+import type {OfficialRates} from './official_rates.js';
 import type {DataDictionaryService} from './data_dictionary.js';
 import {costShare} from './costshare.js';
 import {

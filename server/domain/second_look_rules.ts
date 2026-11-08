@@ -262,7 +262,7 @@ function parseRuleListText(
         precisionTrainLcb,
         dollarsPerFlagTrain,
         nFlaggedState,
-      } as SecondLookRule;
+      } satisfies SecondLookRule;
     })
     .sort((a, b) => a.rank - b.rank);
   if (requireEveryBand)

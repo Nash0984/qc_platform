@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import type {PGlite} from '@electric-sql/pglite';
 import {openLocalDb} from '../server/db/client.js';
 import {bindAgency, AgencyLoginError} from '../server/db/agency.js';
-import {createHash, createHmac} from 'node:crypto';
+import {createHash, createHmac, randomBytes} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
 import {createFirstAccount, usersInAgency} from '../scripts/create_admin.js';
 import {bootWorld} from './support.js';
@@ -217,7 +217,7 @@ test('db_login makes the SCRAM-SHA-256 verifier of RFC 7677, so the server can c
 });
 
 test('db_login makes a role with no superuser rights, stores only a verifier, and does nothing when the password is too short', async () => {
-  const password = 'test-only-password-for-a-new-login';
+  const password = randomBytes(24).toString('base64url');
   assert.equal(
     await makeLogin(db, {
       login: 'app_c',
