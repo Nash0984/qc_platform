@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
+ * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users and makes the first security manager only while the agency has none, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
  * @module agency_separation.test
  * @see S-22
  * @see docs/DATABASE.md
@@ -17,7 +17,8 @@ import {openLocalDb} from '../server/db/client.js';
 import {bindAgency, AgencyLoginError} from '../server/db/agency.js';
 import {createHash, createHmac} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
-import {usersInAgency} from '../scripts/create_admin.js';
+import {createFirstAccount, usersInAgency} from '../scripts/create_admin.js';
+import {bootWorld} from './support.js';
 import {fingerprint} from '../scripts/db_check.js';
 
 let db: PGlite;
@@ -284,4 +285,79 @@ test('db_check fingerprints the group grants, and a revoked grant shows as a dif
   } finally {
     await copy.close();
   }
+});
+
+test('create_admin makes an administrator and a security manager in either order, each only while nobody active holds the role, with a one-time password and a create_admin audit row (gate HG-14 needs someone to decide)', async () => {
+  for (const smFirst of [true, false]) {
+    const w = await bootWorld();
+    assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
+    const make = (securityManager: boolean, email: string) =>
+      createFirstAccount(w.cfg, w.auth, {email, name: email, securityManager});
+    const order = smFirst ? [true, false] : [false, true];
+    const made = [];
+    for (const sm of order) {
+      const r = await make(
+        sm,
+        `${sm ? 'first-sm' : 'first-admin'}@agency.example`,
+      );
+      assert.ok('password' in r, JSON.stringify(r));
+      made.push(r);
+      // A second run for the same role is refused while the first holder is active.
+      const again = await make(
+        sm,
+        `${sm ? 'second-sm' : 'second-admin'}@agency.example`,
+      );
+      assert.ok('refused' in again);
+      assert.match(again.refused, /already has 1 active/);
+    }
+    const sm = made[order.indexOf(true)] as {role: string};
+    const admin = made[order.indexOf(false)] as {role: string};
+    assert.equal(sm.role, w.auth.policy.gate('HG-14').requiredRole);
+    assert.ok(
+      w.cfg.roles[admin.role].permissions.includes('user:admin'),
+      'the administrator role comes from the settings',
+    );
+    const rows = (
+      await w.db.query<{email: string; must: boolean; roles: string}>(
+        `SELECT u.email, u.must_change_password AS must, string_agg(ur.role_id, ',') AS roles
+           FROM users u JOIN user_roles ur ON ur.user_id = u.id WHERE u.agency_id = $1 GROUP BY u.id ORDER BY u.email`,
+        [w.cfg.agencyId],
+      )
+    ).rows;
+    assert.deepEqual(
+      rows.map(r => [r.email, r.must, r.roles]),
+      [
+        ['first-admin@agency.example', true, admin.role],
+        ['first-sm@agency.example', true, sm.role],
+      ],
+    );
+    const via = (
+      await w.db.query<{detail: string}>(
+        "SELECT detail FROM audit_log WHERE action='user.create' AND outcome='success' ORDER BY seq",
+      )
+    ).rows.map(r => (JSON.parse(r.detail) as {via: string}).via);
+    assert.deepEqual(via, ['create_admin', 'create_admin']);
+  }
+});
+
+test('create_admin recovers an agency whose administrators and security managers were all turned off; two runs at once make one (gate HG-14)', async () => {
+  const w = await bootWorld();
+  const make = (securityManager: boolean, email: string) =>
+    createFirstAccount(w.cfg, w.auth, {email, name: email, securityManager});
+  assert.ok('password' in (await make(false, 'first-admin@agency.example')));
+  assert.ok('password' in (await make(true, 'first-sm@agency.example')));
+  // The inactivity sweep, or people leaving, turned every holder off.
+  await w.db.query("UPDATE users SET status='disabled' WHERE agency_id=$1", [
+    w.cfg.agencyId,
+  ]);
+  assert.ok('password' in (await make(false, 'new-admin@agency.example')));
+  // Two runs at the same moment: the advisory lock lets one count and create before the other counts.
+  const both = await Promise.all([
+    make(true, 'second-sm@agency.example'),
+    make(true, 'third-sm@agency.example'),
+  ]);
+  assert.deepEqual(
+    both.map(r => ('password' in r ? 'made' : 'refused')).sort(),
+    ['made', 'refused'],
+  );
 });

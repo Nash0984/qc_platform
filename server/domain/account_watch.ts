@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values: switches off accounts unused for 90 days after warning the person, and revokes service keys unused as long; tells the security role about account changes (AC-2(h)) and unusual use of privileged accounts (AC-2(12)); opens and records access reviews (AC-2(j)).
+ * @file Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values: switches off accounts unused for 90 days after warning the person, and revokes service keys unused as long; tells the security role about account changes (AC-2(h)) and unusual use of privileged accounts (AC-2(12)); opens and records access reviews (AC-2(j)). When the account turned off was the last active holder of gate HG-14's role, the notice says so and names the recovery step (npm run admin:create -- --security-manager).
  * @module domain/account_watch
  * @see NIST SP 800-53 Rev. 5 AC-2(3), AC-2(h), AC-2(j), AC-2(12); FedRAMP Rev. 5 Moderate baseline parameters; docs/ACCOUNT_MANAGEMENT.md
  * @remarks
@@ -363,6 +363,15 @@ export class AccountWatch {
 
   // ---------- AC-2(3)(d): inactivity ----------
 
+  /** Whether the account holds a role in accountManagement.privilegedRoles, which comes back on only through an approved role request (gate HG-14). */
+  private async holdsPrivileged(userId: string): Promise<boolean> {
+    return !!(await one(
+      this.db,
+      'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)',
+      [userId, this.am.privilegedRoles],
+    ));
+  }
+
   /** The inactivity clock never starts before the first run, so switching this on never switches off old accounts without warning first. */
   private async clockStart(now: Date): Promise<Date> {
     let start = await this.getState('inactivity_start');
@@ -398,7 +407,9 @@ export class AccountWatch {
           disabled++;
           await this.emailPerson(
             u.email,
-            `Your QC account was turned off because it was not used for ${limit} days. To use it again, ask your supervisor to have it turned back on.`,
+            (await this.holdsPrivileged(u.id))
+              ? `Your QC account was turned off because it was not used for ${limit} days. It has a privileged role, so to use it again an administrator sends a role request and ${this.auth.deciderWords()} approves it.`
+              : `Your QC account was turned off because it was not used for ${limit} days. To use it again, ask your supervisor to have it turned back on.`,
           );
         }
         continue;
@@ -708,7 +719,7 @@ export class AccountWatch {
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the State's sign-in system" : ''}.`,
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the agency's sign-in system" : ''}.${(d as {lastDecider?: boolean}).lastDecider ? ` Nobody active is ${this.auth.deciderWords()} now, so nobody can approve privileged role requests. Ask the team that runs the server to run npm run admin:create with the new person's email after --email, their full name after --name, and --security-manager (docs/AUTH_DESIGN.md, "The first security manager").` : ''}`,
           detail: {reason: d.reason ?? d.via ?? null},
         });
       if (
@@ -754,7 +765,7 @@ export class AccountWatch {
             subject: r.resource_id,
             at,
             key: `audit:${r.seq}`,
-            message: `${await this.nameOf(r.resource_id)}'s ${moved.join(', ')} changed in the State's sign-in system. Check that their access still fits the new job.`,
+            message: `${await this.nameOf(r.resource_id)}'s ${moved.join(', ')} changed in the agency's sign-in system. Check that their access still fits the new job.`,
             detail: {fields: moved},
           });
       }

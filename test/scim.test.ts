@@ -127,7 +127,7 @@ const oktaUser = (
   ...extra,
 });
 
-test('closed unless the State sets up SCIM, and a wrong token is refused with a SCIM error body', async () => {
+test('closed unless the agency sets up SCIM, and a wrong token is refused with a SCIM error body', async () => {
   const {call} = await world(c => {
     delete c.auth.scim;
   });
@@ -387,7 +387,7 @@ test('eligibility staff roles wait for the staff id; the same group gives the ro
   assert.deepEqual(await roles(u.id), ['iee_worker']);
 });
 
-test('a group change that would give a person two roles the State keeps apart is refused whole, and logged', async () => {
+test('a group change that would give a person two roles the agency keeps apart is refused whole, and logged', async () => {
   const {e, call, roles} = await world();
   const u = (
     await call(
@@ -436,6 +436,8 @@ test("the break-glass administrator, service accounts and other agencies' people
     name: 'Break-glass',
     password: 'Correct-Horse-Battery-Staple-42!',
     roles: ['system_admin'],
+    // Only the break-glass service makes this account (AuthService.refuseBreakGlassEmail).
+    twoPersonControl: true,
   });
   const bg = await call(
     'GET',
@@ -755,7 +757,7 @@ test('configuration: the SCIM provider must exist and cannot also create account
   c.auth.scim = {provider: 'nope', tokenEnv: 'SCIM_TOKEN'};
   assert.ok(
     validateInvariants(c).some(m =>
-      m.includes("not one of the State's sign-in providers"),
+      m.includes("not one of the agency's sign-in providers"),
     ),
   );
   c.auth.scim.provider = 'okta';
@@ -810,6 +812,8 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
     name: 'Break-glass',
     password: 'Correct-Horse-Battery-Staple-42!',
     roles: ['system_admin'],
+    // Only the break-glass service makes this account (AuthService.refuseBreakGlassEmail).
+    twoPersonControl: true,
   });
   await assert.rejects(
     () =>
@@ -861,7 +865,7 @@ test('a body that is not JSON gets a SCIM 400 invalidSyntax answer, under either
   }
 });
 
-test("a provider group that maps to a privileged role gives it at once, with no role request: the State's provider decides who is in the group (SEC-101(c))", async () => {
+test("a provider group that maps to a privileged role gives it at once, with no role request: the agency's provider decides who is in the group (SEC-101(c))", async () => {
   const {e, call, roles} = await world(c => {
     c.auth.idpRoleMapping.map['qcp-system_admin'] = ['system_admin'];
   });
@@ -885,4 +889,57 @@ test("a provider group that maps to a privileged role gives it at once, with no 
     ).rows[0].n,
     0,
   );
+});
+
+test("the provider turns off the agency's last active holder of gate HG-14's role like anyone else, and the audit row says lastDecider; with another holder active it does not (NIST 800-53 AC-2(3))", async () => {
+  const decider = loadStateConfig().humanGates.find(
+    g => g.id === 'HG-14',
+  )!.requiredRole;
+  const group = `qcp-${decider}`;
+  const {e, call, roles} = await world(c => {
+    Object.assign(c.auth.idpRoleMapping.map, {[group]: [decider]});
+  });
+  const make = async (email: string, sub: string) =>
+    (await call('POST', '/scim/v2/Users', oktaUser(email, sub))).json as {
+      id: string;
+    };
+  const a = await make('sm-a@okta.local', '00usma');
+  const b = await make('sm-b@okta.local', '00usmb');
+  assert.equal(
+    (
+      await call('POST', '/scim/v2/Groups', {
+        schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+        displayName: group,
+        members: [
+          {value: a.id, display: 'sm-a@okta.local'},
+          {value: b.id, display: 'sm-b@okta.local'},
+        ],
+      })
+    ).status,
+    201,
+  );
+  assert.deepEqual(await roles(a.id), [decider]);
+  // The demo's own holders are off, so these two are the only active ones.
+  await e.db.query(
+    "UPDATE users SET status='disabled' WHERE provisioned_by<>'scim' AND id IN (SELECT user_id FROM user_roles WHERE role_id=$1)",
+    [decider],
+  );
+  const off = (id: string) =>
+    call('PATCH', `/scim/v2/Users/${id}`, {
+      schemas: [PATCH],
+      Operations: [{op: 'replace', value: {active: false}}],
+    });
+  const marker = async (id: string) =>
+    (
+      await e.db.query<{detail: string}>(
+        "SELECT detail FROM audit_log WHERE action='user.disable' AND outcome='success' AND resource_id=$1",
+        [id],
+      )
+    ).rows.map(
+      r => (JSON.parse(r.detail) as {lastDecider?: boolean}).lastDecider,
+    );
+  assert.equal((await off(a.id)).status, 200);
+  assert.deepEqual(await marker(a.id), [undefined], 'another holder is active');
+  assert.equal((await off(b.id)).status, 200);
+  assert.deepEqual(await marker(b.id), [true], 'the last holder');
 });

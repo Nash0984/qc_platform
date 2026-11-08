@@ -1271,7 +1271,7 @@
       },
       "post": {
         "operationId": "admin.createUser",
-        "summary": "Create an account; a privileged role in it waits for a second administrator",
+        "summary": "Create an account; a privileged role in it waits for the role of gate HG-14",
         "tags": ["admin"],
         "responses": {
           "200": {
@@ -1297,7 +1297,7 @@
                       },
                       "required": ["id", "roles"],
                       "additionalProperties": false,
-                      "description": "Present when a privileged role waits for a second administrator."
+                      "description": "Present when a privileged role waits for the role of gate HG-14, or when a turned-off account waits to be turned back on."
                     }
                   },
                   "required": ["id"],
@@ -1315,7 +1315,7 @@
     "/api/admin/users/{id}/roles": {
       "post": {
         "operationId": "admin.setRoles",
-        "summary": "Replace an account's roles; a privileged role added here waits for a second administrator",
+        "summary": "Replace an account's roles; a privileged role added here, or kept on a turned-off account, waits for the role of gate HG-14",
         "tags": ["admin"],
         "parameters": [
           {
@@ -1349,7 +1349,7 @@
                       },
                       "required": ["id", "roles"],
                       "additionalProperties": false,
-                      "description": "Present when a privileged role waits for a second administrator."
+                      "description": "Present when a privileged role waits for the role of gate HG-14, or when a turned-off account waits to be turned back on."
                     }
                   },
                   "required": ["ok"],
@@ -1497,7 +1497,7 @@
     "/api/admin/role-grants": {
       "get": {
         "operationId": "admin.listRoleGrants",
-        "summary": "List the privileged role requests that wait for a second administrator",
+        "summary": "List the privileged role requests that wait for the role of gate HG-14",
         "tags": ["admin"],
         "responses": {
           "200": {
@@ -1554,7 +1554,7 @@
     "/api/admin/role-grants/{id}/decide": {
       "post": {
         "operationId": "admin.decideRoleGrant",
-        "summary": "Approve or refuse a privileged role request, as an administrator other than the requester and the person",
+        "summary": "Approve or refuse a privileged role request at gate HG-14, as a person other than the requester and the person; approval turns a turned-off account back on",
         "tags": ["admin"],
         "requestBody": {
           "required": true,
@@ -1579,7 +1579,7 @@
         },
         "parameters": [
           {
-            "schema": {"type": "string", "maxLength": 80},
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true,
