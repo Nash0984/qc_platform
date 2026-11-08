@@ -142,7 +142,10 @@ test('with nothing approved the screen is off, and neither a person nor the job 
   await assert.rejects(
     () => svc.runAs(director, MONTH),
     (x: {status?: number; code?: string; message?: string}) =>
-      x.status === 409 && x.code === 'second_look_off',
+      x.status === 409 &&
+      x.code === 'second_look_off' &&
+      x.message ===
+        'The extra check list is off. Settings must be approved and enabled before it can run',
   );
   await assert.rejects(
     () => svc.runJob(MONTH, 'job:second_look'),

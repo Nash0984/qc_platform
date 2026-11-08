@@ -2000,7 +2000,7 @@ export class CaseService {
     });
   }
 
-  /** A supervisor reopens a cleared case that is not yet released to FNA, with a reason. The case goes back to supervisory review and the next clearing freezes a new round.
+  /** A supervisor reopens a cleared case that is not yet sent to the Federal office, with a reason. The case goes back to supervisory review and the next clearing freezes a new round.
    *  It needs `case:reopen`, the HG-3 checks (a person, AAL2, a fresh second step) and SOD-8 (not the case's reviewer). A released case is reopened only by a Regional Office return.
    *  A draft upload file that holds the case is withdrawn, since its file text came from the old round. Every reopen and every refused reopen is audited with its reason. */
   async reopen(
@@ -2055,7 +2055,7 @@ export class CaseService {
     if (r.stage === this.marks.released)
       return refuse(
         'already_released',
-        'This case was released to FNA, so it cannot be reopened. Record the Regional Office return instead.',
+        'This case was sent to the Federal office, so it cannot be reopened. Record the Regional Office return instead.',
         409,
       );
     if (r.stage !== this.marks.cleared)

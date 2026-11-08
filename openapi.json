@@ -735,7 +735,7 @@
     "/api/cases/{id}/reopen": {
       "post": {
         "operationId": "cases.reopen",
-        "summary": "Reopen a cleared case that is not yet released to FNA and send it back to supervisory review",
+        "summary": "Reopen a cleared case that is not yet sent to the Federal office and send it back to supervisory review",
         "tags": ["cases"],
         "requestBody": {
           "required": true,
