@@ -104,7 +104,7 @@ export async function ingestPolicyChunks(
       await tx.query(
         `INSERT INTO policy_chunks (id, agency_id, source_id, citation, section, jurisdiction, passage_ids, text_sha256, embedding_model, embedding)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (id) DO UPDATE SET source_id=EXCLUDED.source_id, citation=EXCLUDED.citation, section=EXCLUDED.section,
+         ON CONFLICT (agency_id, id) DO UPDATE SET source_id=EXCLUDED.source_id, citation=EXCLUDED.citation, section=EXCLUDED.section,
            jurisdiction=EXCLUDED.jurisdiction, passage_ids=EXCLUDED.passage_ids, text_sha256=EXCLUDED.text_sha256,
            embedding_model=EXCLUDED.embedding_model, embedding=EXCLUDED.embedding, ingested_at=now()`,
         [
