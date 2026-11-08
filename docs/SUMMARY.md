@@ -33,6 +33,7 @@
 ## Compliance and ownership
 
 - [NIST SP 800-53 control map](NIST_800_53_MAP.md)
+- [Production controls design](PRODUCTION_CONTROLS_DESIGN.md)
 - [Ownership and licensing](OWNERSHIP_AND_LICENSING_277_18.md)
 - [Competitor parity](COMPETITOR_PARITY.md)
 - [Technical north star](NORTH_STAR_TECHNICAL.md)
