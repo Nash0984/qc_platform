@@ -1376,11 +1376,12 @@ CREATE TABLE IF NOT EXISTS sample_plans (
   fiscal_year integer NOT NULL CHECK (fiscal_year BETWEEN 2000 AND 2100),
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   avg_monthly_caseload integer NOT NULL CHECK (avg_monthly_caseload >= 0),
-  formula text NOT NULL CHECK (formula IN ('standard','reduced')),
-  required_annual integer NOT NULL,
+  formula text NOT NULL CHECK (formula IN ('standard','reduced','alternative')),   -- 'alternative': a design FNA approved under 7 CFR 275.11(b)(4)
+  required_annual integer NOT NULL,   -- from the 275.11(b) formula, or for an alternative design the size FNA approved (275.11(b)(4) gives no formula)
   rule_id text NOT NULL,
   rule_tier integer NOT NULL,
   reliability_statement boolean NOT NULL DEFAULT false,   -- the sampling-plan statement 275.11(a)(2)(iii)/(iv) that the reduced formulas require
+  fna_approval_ref text CHECK (fna_approval_ref IS NULL OR length(fna_approval_ref) BETWEEN 1 AND 200),   -- reference of the FNA approval of an alternative design (7 CFR 275.11(b)(4))
   set_by text NOT NULL,
   set_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (agency_id, fiscal_year, case_type)

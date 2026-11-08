@@ -4,7 +4,7 @@
 /**
  * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal with each case's stored disposition. Also draws analytics from completed reviews.
  * @module domain/cases
- * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
+ * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
  * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
@@ -637,6 +637,8 @@ export class CaseService {
       throw new DomainError('invalid_case', issues.join('; '), 422);
     }
     const listed = await this.checkSampleList(p, c);
+    // 7 CFR 275.11(c)(1): a case drawn again is reviewed again. Each review number is its own case; nothing here looks for or joins an earlier review of the same case number.
+    const reselection = this.qc.reselectionRule(c.sampleMonth);
     const id = await this.create(
       p,
       c,
@@ -664,7 +666,7 @@ export class CaseService {
       resourceType: 'case',
       resourceId: id,
       outcome: 'success',
-      detail: {reviewNo: c.reviewNo},
+      detail: {reviewNo: c.reviewNo, ruleId: reselection.ruleId},
     });
     return id;
   }
