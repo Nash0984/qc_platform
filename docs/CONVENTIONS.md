@@ -187,4 +187,4 @@ To set it up:
 4. In GitHub, open Settings, then Secrets and variables, then Actions, then Variables. Add the repository variable `QCP_RUNNER` with the value `qcp-ci`.
 5. Push a commit. The run shows whether the billing stop also blocks self-hosted jobs. If the jobs wait or fail to start, delete the variable to go back to hosted runners.
 
-The runner updates itself. The machine's runner user `qcp-ci` is in the docker group and has passwordless sudo, as GitHub's hosted runners do.
+The runner updates itself. The machine's runner user `qcp-ci` is in the docker group. Through sudo it may run only `apt-get` as root, set in `/etc/sudoers.d/qcp-ci` (mode 0440, checked with `visudo -cf`). On this runner the Chromium step in `verify.yml` asks Playwright for the missing system packages (`install-deps --dry-run`) and installs them with `sudo apt-get`. It does not use `--with-deps`, which runs `sudo -- sh -c`. Both the docker group and `apt-get` as root can still be used to gain full root on the machine, so the runner serves this private repository only.

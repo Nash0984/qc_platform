@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Sets up a self-hosted GitHub Actions runner for this repository on a fresh Ubuntu 24.04 virtual machine (ARM64 or x64), such as an Oracle Cloud Always Free Ampere A1 machine. It installs Docker Engine from Docker's apt repository, makes the runner user qcp-ci in the docker group with passwordless sudo, downloads the pinned runner release for the CPU type and checks its SHA-256, registers it unattended with the label qcp-ci, and installs and starts it as a systemd service with the runner's own svc.sh. Running it again skips what is done. Usage: sudo bash scripts/ci_runner_setup.sh <registration token>, or with the token in ACTIONS_RUNNER_INPUT_TOKEN (sudo --preserve-env=ACTIONS_RUNNER_INPUT_TOKEN).
+# @file Sets up a self-hosted GitHub Actions runner for this repository on a fresh Ubuntu 24.04 virtual machine (ARM64 or x64), such as an Oracle Cloud Always Free Ampere A1 machine. It installs Docker Engine from Docker's apt repository, makes the runner user qcp-ci in the docker group, allowed to run only apt-get as root through sudo, downloads the pinned runner release for the CPU type and checks its SHA-256, registers it unattended with the label qcp-ci, and installs and starts it as a systemd service with the runner's own svc.sh. Running it again skips what is done. Usage: sudo bash scripts/ci_runner_setup.sh <registration token>, or with the token in ACTIONS_RUNNER_INPUT_TOKEN (sudo --preserve-env=ACTIONS_RUNNER_INPUT_TOKEN).
 # @module scripts/ci_runner_setup
 # @remarks
 # Data handled: no personal data. The one-time runner registration token is passed to config.sh in an environment variable only; it is never written to a file, put on a command line or printed.
@@ -77,13 +77,19 @@ systemctl enable --now docker
 echo "== Runner user $RUNNER_USER"
 id -u "$RUNNER_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$RUNNER_USER"
 usermod -aG docker "$RUNNER_USER"
-# The docker group already grants root-level privileges (docs.docker.com/engine/install/linux-postinstall).
-# Passwordless sudo adds no more power and lets the workflow's Playwright step install Chromium's
-# system libraries (playwright-core install --with-deps calls sudo), as on GitHub's hosted runners.
+# sudo for the runner user is apt-get only, with no password (Graham O'Neill, 2026-11-08). The
+# workflow's self-hosted Chromium step installs the system packages Playwright lists with
+# sudo apt-get. Playwright's own --with-deps runs sudo -- sh -c, and a rule for sh is full root.
+# The drop-in is checked with visudo before it replaces the old one; an older full-sudo entry
+# from an earlier run of this script is overwritten.
 sudoers="/etc/sudoers.d/$RUNNER_USER"
-echo "$RUNNER_USER ALL=(ALL) NOPASSWD:ALL" >"$sudoers.new"
+apt_get="$(command -v apt-get)"
+echo "$RUNNER_USER ALL=(root) NOPASSWD: $apt_get" >"$sudoers.new"
 chmod 0440 "$sudoers.new"
-visudo -cqf "$sudoers.new" || fail "the sudoers entry for $RUNNER_USER did not pass visudo"
+visudo -cf "$sudoers.new" >/dev/null || {
+  rm -f "$sudoers.new"
+  fail "the sudoers entry for $RUNNER_USER did not pass visudo; nothing was changed"
+}
 mv "$sudoers.new" "$sudoers"
 home="$(getent passwd "$RUNNER_USER" | cut -d: -f6)"
 dir="$home/actions-runner"

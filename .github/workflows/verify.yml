@@ -98,7 +98,26 @@ jobs:
       # test/headers.test.ts runs reuse lint (scripts/check_headers.ts:69).
       - *python-tools
       - name: Chromium for the letter PDF tests
+        if: runner.environment == 'github-hosted'
         run: npx --no-install playwright-core install --with-deps chromium
+      # --with-deps runs sudo -- sh -c "apt-get ...", and the self-hosted runner user may run only
+      # apt-get as root (scripts/ci_runner_setup.sh). install-deps --dry-run lists the missing system
+      # packages from Playwright's own table, one per line, and exits non-zero when any are missing
+      # (playwright-core 1.64.1, install-deps --help). runner.environment is github-hosted or
+      # self-hosted (docs.github.com, "Contexts", read 2026-11-08).
+      - name: Chromium for the letter PDF tests (self-hosted runner)
+        if: runner.environment == 'self-hosted'
+        run: |
+          npx --no-install playwright-core install chromium
+          if ! out="$(npx --no-install playwright-core install-deps --dry-run chromium)"; then
+            mapfile -t missing < <(printf '%s\n' "$out" | sed -n 's/^  \([a-z0-9][a-z0-9.+-]*\)$/\1/p')
+            if [ "${#missing[@]}" -eq 0 ]; then
+              printf '%s\n' "$out"
+              exit 1
+            fi
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
       - name: npm run verify -- tests ${{ matrix.part }}/3
         run: npm run verify -- tests "${{ matrix.part }}/3" "coverage/part-${{ matrix.part }}.lcov"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
