@@ -25,6 +25,12 @@ How to read an entry:
 - Rebuild existing development databases: this change edits `role_grant_requests` in place in `server/db/schema.sql` (the pre-launch rule, `server/db/client.ts:31`), so a database built from main stops with `MigrationChangedError`. Delete the local PGlite folder (`./data`, or `QCP_DB_DIR`) and start again, or follow [Rebuild a database](DATABASE.md#rebuild-a-database-before-launch-only) for a hosted one.
 - The Security notices page lists waiting requests for the security manager, who approves or refuses with a reason. The Accounts page names the decider from the settings and sends the request for a turned-off privileged account. `/api/how-it-works` marks each role `privileged`.
 
+## 2026-11-07 CircleCI runs the merge gate beside GitHub Actions
+
+- `.circleci/config.yml` is back. It runs the same jobs as `.github/workflows/verify.yml`: `npm run verify -- checks`, 3 test parts on Postgres 18.6 with coverage, and the changed-line coverage check. Tool versions come from the same files (`.nvmrc`, `package.json` devEngines, `portal/package.json`, `requirements-dev.txt`). It compiled clean with the CircleCI connector's `validate_config`; orb `circleci/node` 7.2.1 is the newest release (read 2026-11-07).
+- A pull request merges when either service is green on its head commit and neither is red. GitHub stopped starting Actions jobs on 2026-11-07 for billing (run 42394381667); CircleCI's credits ran out on 2026-11-01. Each service posts its own check, so the one with minutes left records the result.
+- A Claude Code session runs the gate only when neither service can run, with the test parts one after another (`docs/CONVENTIONS.md`, "Running the tests"). PR #110, which made the session the only gate, is closed: the owner's rule of 2026-11-07 is to rely on outside tools.
+
 ## 2026-11-07 Fixes from a browser walk of the four staff flows
 
 - `PATCH /api/cases/:id` (`cases.update`) now answers `{ok: true, version}`: the case version after the change. The case screen runs its saves one at a time, each on the version the previous save returned. Before, leaving one narrative box and then switching tabs sent two saves on the same version; the server refused the second (409) and what was typed in it was lost.
