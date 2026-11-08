@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
  * @module domain/cases
  * @see Handbook 310 ss.130, 332, 621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -648,7 +648,21 @@ export class CaseService {
     how: 'normal' | 'skip' | 'return' | 'system' = 'normal',
     reason?: string,
   ) {
-    await this.db.query(
+    await this.eventIn(this.db, p, caseId, kind, from, to, how, reason);
+    await this.notify(caseId);
+  }
+  /** Writes one case event through `db` (a transaction when the caller holds one). The caller sends the change notice after it commits. */
+  private async eventIn(
+    db: Queryable,
+    p: Principal | null,
+    caseId: string,
+    kind: 'stage' | 'assignment',
+    from: string | null,
+    to: string,
+    how: 'normal' | 'skip' | 'return' | 'system' = 'normal',
+    reason?: string,
+  ) {
+    await db.query(
       'INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [
         this.cfg.agencyId,
@@ -661,7 +675,6 @@ export class CaseService {
         p?.id ?? 'system',
       ],
     );
-    await this.notify(caseId);
   }
   /** Case history: stage changes, assignments and Regional Office outcomes (kind "regional_office", to = the outcome), each with from, to, how, reason, who and when. */
   async events(p: Principal, id: string) {
@@ -689,11 +702,12 @@ export class CaseService {
     d: CaseData,
     set: Record<string, unknown> = {},
     version?: number,
+    db: Queryable = this.db,
   ): Promise<number> {
     const cols = Object.keys(set);
     const vals = Object.values(set);
     const sql = `UPDATE cases SET data=$1, version=version+1${cols.map((c, i) => `, ${c}=$${i + 3}`).join('')} WHERE id=$2${version !== undefined ? ` AND version=${version}` : ''} RETURNING version`;
-    const r = await q(this.db, sql, [JSON.stringify(d), id, ...vals]);
+    const r = await q(db, sql, [JSON.stringify(d), id, ...vals]);
     if (!r.length)
       throw new DomainError(
         'conflict',
@@ -1967,71 +1981,113 @@ export class CaseService {
       if (body.decision === 'cleared')
         s.data[a.field as 'narrE' | 'narrF'] = String(a.to);
     }
-    await this.db.query(
-      'INSERT INTO clearances (agency_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-      [
-        this.cfg.agencyId,
-        id,
-        r.reviewer_id,
-        p.id,
-        body.decision,
-        body.comment ?? '',
-        JSON.stringify(am),
-      ],
-    );
-    await this.db.query(
-      "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE case_id=$1 AND gate_id='HG-3' AND status='open'",
-      [id, body.decision, body.comment ?? '', p.id],
-    );
-    if (body.decision === 'returned') {
-      s.data.returnComment = body.comment;
-      this.hist(s.data, p, `Returned for reconsideration: ${body.comment}`);
-      await this.save(id, s.data, {stage: this.marks.determination});
-      await this.event(
-        p,
-        id,
-        'stage',
-        this.stageName(r.stage),
-        this.stageName(this.marks.determination),
-        'return',
-        body.comment,
-      );
-    } else {
-      this.hist(
-        s.data,
-        p,
-        `A supervisor cleared the case${am.length ? ` with ${am.length} recorded ${am.length === 1 ? 'amendment' : 'amendments'}` : ''}`,
-      );
-      // Freeze first: if the stage change then fails, the case stays awaiting supervisory review and a retry finds the same frozen result (inputs cannot change at this stage).
-      frozen = await this.freezeResult(p, r, s);
-      await this.save(id, s.data, {
-        stage: this.marks.cleared,
-        cleared_by: p.id,
-        cleared_at: new Date().toISOString(),
-      });
-      await this.event(
-        p,
-        id,
-        'stage',
-        this.stageName(r.stage),
-        this.stageName(this.marks.cleared),
-        'normal',
-        'A supervisor cleared the case',
-      );
+    // The rules in force can change after Determination, so clearing checks each recorded exclusion again, before anything is written.
+    if (body.decision === 'cleared') {
+      const open = this.exclusionItems(s).filter(i => !i.ok);
+      if (open.length) {
+        await this.audit.append({
+          actorId: p.id,
+          actorRoles: p.roles,
+          action: 'case.clearance',
+          resourceType: 'case',
+          resourceId: id,
+          outcome: 'deny',
+          detail: {
+            reason: 'exclusion_not_met',
+            items: open.map(i => i.text),
+          },
+        });
+        throw new DomainError(
+          'exclusion_not_met',
+          'Return the case to the reviewer: a recorded exclusion does not meet its test',
+          409,
+          open,
+        );
+      }
     }
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'case.clearance',
-      resourceType: 'case',
-      resourceId: id,
-      outcome: 'success',
-      detail: {
-        decision: body.decision,
-        amendments: am.length,
-        ...(frozen ? {frozen} : {}),
-      },
+    // One transaction: the clearance row, the HG-3 decision, the frozen result, the stage change, its event and the audit entry commit together or not at all.
+    const notify = await this.db.transaction(async tx => {
+      await tx.query(
+        'INSERT INTO clearances (agency_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [
+          this.cfg.agencyId,
+          id,
+          r.reviewer_id,
+          p.id,
+          body.decision,
+          body.comment ?? '',
+          JSON.stringify(am),
+        ],
+      );
+      await tx.query(
+        "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE case_id=$1 AND gate_id='HG-3' AND status='open'",
+        [id, body.decision, body.comment ?? '', p.id],
+      );
+      if (body.decision === 'returned') {
+        s.data.returnComment = body.comment;
+        this.hist(s.data, p, `Returned for reconsideration: ${body.comment}`);
+        await this.save(
+          id,
+          s.data,
+          {stage: this.marks.determination},
+          undefined,
+          tx,
+        );
+        await this.eventIn(
+          tx,
+          p,
+          id,
+          'stage',
+          this.stageName(r.stage),
+          this.stageName(this.marks.determination),
+          'return',
+          body.comment,
+        );
+      } else {
+        this.hist(
+          s.data,
+          p,
+          `A supervisor cleared the case${am.length ? ` with ${am.length} recorded ${am.length === 1 ? 'amendment' : 'amendments'}` : ''}`,
+        );
+        frozen = await this.freezeResult(p, r, s, tx);
+        await this.save(
+          id,
+          s.data,
+          {
+            stage: this.marks.cleared,
+            cleared_by: p.id,
+            cleared_at: new Date().toISOString(),
+          },
+          undefined,
+          tx,
+        );
+        await this.eventIn(
+          tx,
+          p,
+          id,
+          'stage',
+          this.stageName(r.stage),
+          this.stageName(this.marks.cleared),
+          'normal',
+          'A supervisor cleared the case',
+        );
+      }
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.clearance',
+        resourceType: 'case',
+        resourceId: id,
+        outcome: 'success',
+        detail: {
+          decision: body.decision,
+          amendments: am.length,
+          ...(frozen ? {frozen} : {}),
+        },
+      });
     });
+    notify();
+    await this.notify(id);
   }
 
   /** DE-2.5: moving a case more than one step forward, or back, is not done by the normal buttons. A permitted role does it with a reason. It can never move a case into or past supervisory review. */
@@ -2299,17 +2355,13 @@ export class CaseService {
 
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
-  private async freezeResult(p: Principal, r: CaseRow, s: CaseShape) {
-    // The rules in force can change after Determination, so clearing checks each recorded exclusion again.
-    const open = this.exclusionItems(s).filter(i => !i.ok);
-    if (open.length)
-      throw new DomainError(
-        'exclusion_not_met',
-        'Return the case to the reviewer: a recorded exclusion does not meet its test',
-        409,
-        open,
-      );
-    if (s.case_type === 'Negative') return this.freezeNegative(p, r, s);
+  private async freezeResult(
+    p: Principal,
+    r: CaseRow,
+    s: CaseShape,
+    db: Queryable,
+  ) {
+    if (s.case_type === 'Negative') return this.freezeNegative(p, r, s, db);
     const D = await this.decided(s);
     const V = D.result;
     this.requireTolerance(V, s.sample_month);
@@ -2334,8 +2386,8 @@ export class CaseService {
     const ruleSetHash = createHash('sha256')
       .update(stableJson(trace))
       .digest('hex');
-    const round = await this.frozenRound('case_results', r.id);
-    await this.db.query(
+    const round = await this.frozenRound('case_results', r.id, db);
+    await db.query(
       'INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
@@ -2361,13 +2413,18 @@ export class CaseService {
     };
   }
   /** A cleared negative case keeps the FNS-245 findings it was cleared with (Handbook 310 s.1370: findings cannot change once released). One row per round, as for active cases. */
-  private async freezeNegative(p: Principal, r: CaseRow, s: CaseShape) {
+  private async freezeNegative(
+    p: Principal,
+    r: CaseRow,
+    s: CaseShape,
+    db: Queryable,
+  ) {
     const nr = s.data.negativeReview ?? {};
     const complete = s.disposition === DISP_COMPLETE;
     const saveExcluded = this.saveExcluded(s);
     const inputHash = frozenInputHash(s, saveExcluded);
-    const round = await this.frozenRound('negative_case_results', r.id);
-    await this.db.query(
+    const round = await this.frozenRound('negative_case_results', r.id, db);
+    await db.query(
       'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
@@ -2395,15 +2452,16 @@ export class CaseService {
   private async frozenRound(
     table: keyof typeof LAST_FROZEN_SQL,
     caseId: string,
+    db: Queryable = this.db,
   ): Promise<number> {
     const last = await one<{round: number; frozen_at: Date}>(
-      this.db,
+      db,
       LAST_FROZEN_SQL[table],
       [caseId],
     );
     if (!last) return 1;
     const sentBack = await one(
-      this.db,
+      db,
       "SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2 UNION ALL SELECT 1 FROM case_events WHERE case_id=$1 AND kind='stage' AND how='reopen' AND at > $2 LIMIT 1",
       [caseId, last.frozen_at],
     );

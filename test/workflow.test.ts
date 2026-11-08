@@ -1566,6 +1566,38 @@ test('REV-12 to REV-21: a finding that records a variance exclusion is checked a
     0,
     'nothing is frozen',
   );
+  // Nothing else is written either: no clearance row, the HG-3 task still open, the case still in supervisory review, and the refusal audited.
+  assert.equal(
+    (await w.db.query('SELECT 1 FROM clearances WHERE case_id=$1', [id])).rows
+      .length,
+    0,
+  );
+  assert.deepEqual(
+    (
+      await w.db.query<{status: string}>(
+        "SELECT status FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-3'",
+        [id],
+      )
+    ).rows,
+    [{status: 'open'}],
+  );
+  assert.equal(
+    (await svc.get(rev1, id)).summary.stageName,
+    'Supervisory review',
+  );
+  const denied = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='case.clearance' AND resource_id=$1 AND outcome='deny'",
+      [id],
+    )
+  ).rows;
+  assert.equal(denied.length, 1);
+  assert.deepEqual(JSON.parse(denied[0].detail), {
+    reason: 'exclusion_not_met',
+    items: [
+      'Finding 1: the facts do not meet the exclusion in 7 CFR 275.12(d)(2)(v). Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error',
+    ],
+  });
 });
 
 /** Takes a seeded case to Determination as a negative case coded with `disposition`. */
