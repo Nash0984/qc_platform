@@ -533,13 +533,13 @@ describe('separation of duties', () => {
     ) as {humanGates: {id: string}[]; separationOfDuties: {id: string}[]};
     const last = (rows: {id: string}[]) =>
       Math.max(...rows.map(r => Number(r.id.split('-')[1])));
-    assert.match(
-      header,
-      new RegExp(`gates HG-1 to HG-${last(base.humanGates)} `),
+    assert.ok(
+      header.includes(`gates HG-1 to HG-${last(base.humanGates)} `),
+      'header names every human gate',
     );
-    assert.match(
-      header,
-      new RegExp(`rules SOD-1 to SOD-${last(base.separationOfDuties)} `),
+    assert.ok(
+      header.includes(`rules SOD-1 to SOD-${last(base.separationOfDuties)} `),
+      'header names every separation-of-duties rule',
     );
   });
 });
