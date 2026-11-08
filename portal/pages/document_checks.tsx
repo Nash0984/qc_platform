@@ -83,26 +83,25 @@ function DollarField({
   value: string;
   onChange: (v: string) => void;
 }) {
-  // A named render function in place of an inline arrow: Codacy's Lizard read the arrow form as running to the end of the file.
-  function box(a: Parameters<Parameters<typeof Field>[0]['children']>[0]) {
-    return (
-      <div className="usa-input-group">
-        <div className="usa-input-prefix" aria-hidden="true">
-          {'$'}
-        </div>
-        <input
-          {...a}
-          className="usa-input"
-          inputMode="decimal"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-        />
-      </div>
-    );
-  }
   return (
     <Field label={label} hint={hint}>
-      {box}
+      {a => (
+        <div className="usa-input-group">
+          <div className="usa-input-prefix" aria-hidden="true">
+            $
+          </div>
+          {/* The three attributes Field gives, named one by one: Lizard 1.24.3 (Codacy) cannot read a JSX spread attribute and counts the rest of the file as this function. */}
+          <input
+            id={a.id}
+            aria-describedby={a['aria-describedby']}
+            aria-invalid={a['aria-invalid']}
+            className="usa-input"
+            inputMode="decimal"
+            value={value}
+            onChange={e => onChange(e.target.value)}
+          />
+        </div>
+      )}
     </Field>
   );
 }
