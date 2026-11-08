@@ -40,6 +40,7 @@ import {
   CLIENT_C,
   DISP,
   DISP_COMPLETE,
+  DISP_INCOMPLETE,
   DISP_NOT_SUBJECT,
   dispositionCodes,
 } from './codes.js';
@@ -287,7 +288,10 @@ function dispositionItem(s: CaseShape): {ok: boolean; text: string} {
 }
 
 /** Handbook 310 s.1350.4: a negative case coded complete (FNS-245 item N code 1) carries its FNS-245 findings before it leaves Determination; codes 2 to 4 need no further entries. */
-function negativeItems(s: CaseShape): {ok: boolean; text: string}[] {
+function negativeItems(
+  s: CaseShape,
+  saveExcluded: boolean,
+): {ok: boolean; text: string}[] {
   if (s.disposition !== DISP_COMPLETE) return [];
   const problems = negativeReviewProblems(s.data.negativeReview);
   return problems.length
@@ -295,7 +299,7 @@ function negativeItems(s: CaseShape): {ok: boolean; text: string}[] {
     : [
         {
           ok: true,
-          text: `FNS-245 findings recorded: the action is ${negativeFinding(s.data.negativeReview!)}`,
+          text: `FNS-245 findings recorded: the action is ${negativeFinding(s.data.negativeReview!, saveExcluded)}`,
         },
       ];
 }
@@ -421,13 +425,16 @@ const LAST_FROZEN_SQL = {
 
 /** SHA-256 of what a case is cleared with: for an active case its two budgets, the Comparison II budget, the authorized allotment and the sample month; for a negative case its FNS-245 findings and the sample month.
  *  Clearing stores it (case_results.input_hash, negative_case_results.input_hash) and release recomputes it from the case as it is now (REP-18). */
-const frozenInputHash = (s: CaseShape): string => {
+const frozenInputHash = (s: CaseShape, saveExcluded = false): string => {
   if (s.case_type === 'Negative') {
     const nr = s.data.negativeReview ?? {};
     const findings = {
       disposition: s.disposition,
       ...(s.disposition === DISP_COMPLETE
-        ? {...nr, finding: negativeFinding(nr)}
+        ? {...nr, finding: negativeFinding(nr, saveExcluded)}
+        : {}),
+      ...(s.disposition === DISP_INCOMPLETE
+        ? {notCompleteReason: nr.notCompleteReason ?? null}
         : {}),
     };
     return createHash('sha256')
@@ -1224,20 +1231,54 @@ export class CaseService {
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
     items.push(dispositionItem(s));
-    if (s.case_type === 'Negative') items.push(...negativeItems(s));
+    if (s.case_type === 'Negative')
+      items.push(...negativeItems(s, this.saveExcluded(s)));
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
     items.push(...this.exclusionItems(s));
     return items;
   }
 
+  /** Whether the SAVE facts recorded on a negative case meet 7 CFR 275.13(c)(2). False when none are recorded. */
+  private saveExcluded(s: CaseShape): boolean {
+    const f = s.data.negativeReview?.saveExclusion;
+    return !!f && this.qc.negativeSaveExcluded(f, s.sample_month);
+  }
+
   /**
    * Exclusion checks. Active case: each variance exclusion a finding records must meet its 7 CFR 275.12(d)(2) test record, and a cause 8 finding (FNS-380-1 Item 14, "excluded from the error determination") must record the Federal source exclusion.
-   * Clearing runs the same checks again.
+   * Negative case: recorded SAVE facts must meet 7 CFR 275.13(c)(2), and FNS-245 item N code 3 needs one of the two reasons 7 CFR 275.13(e)(1) allows. Clearing runs the same checks again.
    */
   private exclusionItems(s: CaseShape): {ok: boolean; text: string}[] {
     const items: {ok: boolean; text: string}[] = [];
-    if (s.case_type === 'Negative') return items;
+    if (s.case_type === 'Negative') {
+      const nr = s.data.negativeReview ?? {};
+      if (nr.saveExclusion && !this.saveExcluded(s))
+        items.push({
+          ok: false,
+          text: 'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all five only when the case record shows each one, or remove the SAVE exclusion so the action is judged on items L and M',
+        });
+      if (s.disposition === DISP_INCOMPLETE && !nr.notCompleteReason)
+        items.push({
+          ok: false,
+          text: 'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and FNA approved that before (7 CFR 275.13(e)(1))',
+        });
+      if (
+        s.disposition === DISP_INCOMPLETE &&
+        nr.notCompleteReason &&
+        !this.qc.notCompleteAllowed(nr.notCompleteReason, s.sample_month)
+      )
+        items.push({
+          ok: false,
+          text: 'The rule record for 7 CFR 275.13(e)(1) does not allow this reason. Tell the agency administrator to check rule qc.negative.not_completed_no_late_reason',
+        });
+      if (s.disposition !== DISP_INCOMPLETE && nr.notCompleteReason)
+        items.push({
+          ok: false,
+          text: 'Remove the reason the review is not complete, or code the review 3 not complete (Form FNS-245 item N)',
+        });
+      return items;
+    }
     s.data.findings.forEach((f, i) => {
       const n = `Finding ${i + 1}`;
       if (
@@ -1446,8 +1487,13 @@ export class CaseService {
     if (!ok.success)
       throw new DomainError(
         'bad_value',
-        'A field has the wrong type or shape: ' +
-          ok.error.issues.map(i => i.path.join('.')).join(', '),
+        ok.error.issues.some(i => i.code === 'custom')
+          ? ok.error.issues
+              .filter(i => i.code === 'custom')
+              .map(i => i.message)
+              .join(' ')
+          : 'A field has the wrong type or shape: ' +
+              ok.error.issues.map(i => i.path.join('.')).join(', '),
         400,
       );
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
@@ -1554,7 +1600,10 @@ export class CaseService {
                     disposition: s.disposition,
                     negative:
                       s.disposition === DISP_COMPLETE
-                        ? negativeFinding(s.data.negativeReview!)
+                        ? negativeFinding(
+                            s.data.negativeReview!,
+                            this.saveExcluded(s),
+                          )
                         : null,
                   },
             ),
@@ -2315,22 +2364,26 @@ export class CaseService {
   private async freezeNegative(p: Principal, r: CaseRow, s: CaseShape) {
     const nr = s.data.negativeReview ?? {};
     const complete = s.disposition === DISP_COMPLETE;
-    const inputHash = frozenInputHash(s);
+    const saveExcluded = this.saveExcluded(s);
+    const inputHash = frozenInputHash(s, saveExcluded);
     const round = await this.frozenRound('negative_case_results', r.id);
     await this.db.query(
-      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (case_id, round) DO NOTHING',
+      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
         round,
         this.cfg.agencyId,
         s.disposition,
-        complete ? negativeFinding(nr) : null,
+        complete ? negativeFinding(nr, saveExcluded) : null,
         nr.actionType ?? null,
         nr.notice ?? null,
         nr.reason ?? null,
         nr.reasonValid ?? null,
         nr.expanded ?? null,
         nr.otherReason ?? null,
+        complete && nr.saveExclusion
+          ? JSON.stringify({facts: nr.saveExclusion, met: saveExcluded})
+          : null,
         inputHash,
         p.id,
       ],
@@ -2512,7 +2565,7 @@ export class CaseService {
       .filter(
         r =>
           (r.case_type === 'Negative' ? negative : active).get(r.id) !==
-          frozenInputHash(this.shape(r)),
+          frozenInputHash(this.shape(r), this.saveExcluded(this.shape(r))),
       )
       .sort((x, y) => x.review_no.localeCompare(y.review_no))
       .map(r => r.review_no);

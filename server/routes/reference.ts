@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Code lists (FNS-380-1 and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
+ * @file Code lists (FNS-380-1 and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the 7 CFR 275.13(c)(2) SAVE questions and the 7 CFR 275.13(e)(1) reasons a negative review is not complete, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
  * @module routes/reference
  * @remarks
  * Data handled: Settings and code lists only; no case or personal data.
@@ -24,6 +24,10 @@ import {
   NAT,
   OCC,
 } from '../domain/codes.js';
+import {
+  NOT_COMPLETE_REASONS,
+  SAVE_EXCLUSION_QUESTIONS,
+} from '../domain/negative_review.js';
 
 export function registerReferenceRoutes(h: Hub): void {
   const {app, d, qc, need} = h;
@@ -55,6 +59,8 @@ export function registerReferenceRoutes(h: Hub): void {
     EXCLUSIONS: qc.exclusionList(
       todayYmd(d.cfg.accountManagement.workHours.timeZone),
     ),
+    SAVE_EXCLUSION: SAVE_EXCLUSION_QUESTIONS,
+    NOT_COMPLETE_REASONS,
   }));
 
   app.get('/api/how-it-works', async req => {

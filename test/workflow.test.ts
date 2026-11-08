@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; and a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)).
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
  * @module workflow.test
- * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(e); FNS-245 item N
+ * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(c)(2), 275.13(e); FNS-245 item N
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
@@ -31,6 +31,7 @@ import type {Principal} from '../server/policy/permissions.js';
 import {roleName, rolesFor} from '../server/config.js';
 import {CaseService} from '../server/domain/cases.js';
 import type {Queryable} from '../server/db/client.js';
+import type {NegativeReview} from '../server/domain/negative_review.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -836,7 +837,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
         {negativeReview: {actionType: '1', notice: '1', reason: '34'}},
         g.summary.version,
       ),
-    /negativeReview\.reason/,
+    /^Error: Choose a code from Form FNS-245 item K\.$/,
   );
   await svc.update(
     rev1,
@@ -1564,5 +1565,188 @@ test('REV-12 to REV-21: a finding that records a variance exclusion is checked a
       .length,
     0,
     'nothing is frozen',
+  );
+});
+
+/** Takes a seeded case to Determination as a negative case coded with `disposition`. */
+async function negativeAt(
+  w: Awaited<ReturnType<typeof world>>,
+  rev: Principal,
+  id: string,
+  disposition: string,
+  negativeReview?: NegativeReview,
+) {
+  await workCaseToDetermination(w.svc, rev, id, null);
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [id]);
+  const g = await w.svc.get(rev, id);
+  await w.svc.update(
+    rev,
+    id,
+    {
+      findings: [],
+      disposition,
+      ...(negativeReview ? {negativeReview} : {}),
+    },
+    g.summary.version,
+  );
+  return w.svc.get(rev, id);
+}
+async function clearNegative(
+  w: Awaited<ReturnType<typeof world>>,
+  rev: Principal,
+  sup: Principal,
+  id: string,
+) {
+  let g = await w.svc.get(rev, id);
+  await w.svc.advance(rev, id, g.summary.version);
+  g = await w.svc.get(rev, id);
+  const words =
+    'The reviewer read the negative case record and recorded the result on Form FNS-245 with the facts the regulation asks for.';
+  await w.svc.update(
+    rev,
+    id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await w.svc.get(rev, id);
+  await w.svc.advance(rev, id, g.summary.version);
+  await w.svc.clearance(sup, id, {decision: 'cleared'});
+}
+
+test('REV-27: a negative action that rested on a wrong SAVE result counts as valid when all five SAVE facts are recorded, and clearing freezes the facts', async () => {
+  const w = await world();
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const facts = {
+    'v.neg_action_based_on_erroneous_save': true,
+    'v.save_properly_used': true,
+    'v.alien_name_provided': true,
+    'v.alien_status_provided': true,
+    'v.asvi_or_g845_provided': false,
+  };
+  const invalid = {
+    actionType: '1',
+    notice: '1',
+    reason: '11',
+    reasonValid: '2',
+    expanded: '3',
+  };
+  let g = await negativeAt(w, rev1, mine[0].id, DISP_COMPLETE, {
+    ...invalid,
+    saveExclusion: facts,
+  });
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all five only when the case record shows each one, or remove the SAVE exclusion so the action is judged on items L and M',
+    ],
+  );
+  const all = {...facts, 'v.asvi_or_g845_provided': true};
+  await w.svc.update(
+    rev1,
+    mine[0].id,
+    {negativeReview: {...invalid, saveExclusion: all}},
+    g.summary.version,
+  );
+  g = await w.svc.get(rev1, mine[0].id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  assert.ok(
+    g.gate.items.some(
+      i => i.ok && i.text === 'FNS-245 findings recorded: the action is valid',
+    ),
+  );
+  await clearNegative(w, rev1, sup, mine[0].id);
+  const frozen = (
+    await w.db.query<{finding: string; save_exclusion: string}>(
+      'SELECT finding, save_exclusion FROM negative_case_results WHERE case_id=$1',
+      [mine[0].id],
+    )
+  ).rows;
+  assert.equal(frozen.length, 1);
+  assert.equal(frozen[0].finding, 'valid');
+  assert.deepEqual(JSON.parse(frozen[0].save_exclusion), {
+    facts: all,
+    met: true,
+  });
+});
+
+test('REV-28: a negative case coded not complete needs one of the two reasons in 7 CFR 275.13(e)(1); "unable to process" is refused with what to do', async () => {
+  const w = await world();
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const id = mine[0].id;
+  let g = await negativeAt(w, rev1, id, DISP_INCOMPLETE);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and FNA approved that before (7 CFR 275.13(e)(1))',
+    ],
+  );
+  await assert.rejects(
+    () =>
+      w.svc.update(
+        rev1,
+        id,
+        {
+          negativeReview: {
+            notCompleteReason: 'unable_to_process',
+          } as unknown as NegativeReview,
+        },
+        g.summary.version,
+      ),
+    (e: {status?: number; message?: string}) =>
+      e.status === 400 &&
+      e.message ===
+        'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and FNA approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
+  );
+  await w.svc.update(
+    rev1,
+    id,
+    {negativeReview: {notCompleteReason: 'record_not_found'}},
+    g.summary.version,
+  );
+  g = await w.svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  // A reason belongs only to code 3.
+  await w.svc.update(rev1, id, {disposition: DISP_COMPLETE}, g.summary.version);
+  g = await w.svc.get(rev1, id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        !i.ok &&
+        i.text ===
+          'Remove the reason the review is not complete, or code the review 3 not complete (Form FNS-245 item N)',
+    ),
+  );
+  await w.svc.update(
+    rev1,
+    id,
+    {
+      disposition: DISP_INCOMPLETE,
+      negativeReview: {notCompleteReason: 'late_with_fna_approval'},
+    },
+    g.summary.version,
+  );
+  await clearNegative(w, rev1, sup, id);
+  assert.deepEqual(
+    (
+      await w.db.query(
+        'SELECT disposition, finding, save_exclusion FROM negative_case_results WHERE case_id=$1',
+        [id],
+      )
+    ).rows,
+    [{disposition: DISP_INCOMPLETE, finding: null, save_exclusion: null}],
   );
 });

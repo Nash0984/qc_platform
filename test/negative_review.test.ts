@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2 and the three outcomes of 7 CFR 275.13(c)(1) as stored, and that only FNS-245 codes can be saved.
+ * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2 and the three outcomes of 7 CFR 275.13(c)(1) as stored, the SAVE exclusion of 7 CFR 275.13(c)(2) and the two reasons 7 CFR 275.13(e)(1) allows for a review not complete, run on their rule records, and that only FNS-245 codes can be saved.
  * @module negative_review.test
- * @see FNS-245 items H to N; Handbook 310 s.1350, s.1360; 7 CFR 275.13(c)(1)
+ * @see FNS-245 items H to N; Handbook 310 s.1350, s.1360; 7 CFR 275.13(c)(1), (c)(2), (e)(1)
  * @remarks
  * Data handled: none - FNS-245 code values only.
  * Access: none - pure computation.
@@ -14,10 +14,23 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FNS245} from '../server/domain/codes.js';
 import {
+  NOT_COMPLETE_REASONS,
   NegativeReviewSchema,
+  SAVE_EXCLUSION_QUESTIONS,
   negativeFinding,
   negativeReviewProblems,
 } from '../server/domain/negative_review.js';
+import {QcRules} from '../server/domain/qc_rules.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {
+  documentText,
+  loadSourceManifest,
+  normalizeText,
+} from '../server/rules/sources.js';
+
+/** 7 CFR Part 275 as stored, tags removed and entities decoded, in the normal form the source check uses. */
+const part275 = () =>
+  documentText(loadSourceManifest().find(d => d.id === 'ecfr-7cfr-275')!);
 
 const source = (name: string) =>
   readFileSync(new URL(`../settings/sources/${name}`, import.meta.url), 'utf8')
@@ -154,4 +167,60 @@ test('only FNS-245 codes can be saved, and no other field', () => {
   assert.ok(!NegativeReviewSchema.safeParse({...valid, reason: '34'}).success);
   assert.ok(!NegativeReviewSchema.safeParse({...valid, notice: '3'}).success);
   assert.ok(!NegativeReviewSchema.safeParse({...valid, extra: '1'}).success);
+});
+
+test('REV-27: 7 CFR 275.13(c)(2) as stored: an action that rested on a wrong SAVE result with the three items supplied counts as valid, and only with all five facts', () => {
+  const cfr = part275();
+  for (const quote of [
+    "The reviewer shall exclude the variance only if the State agency properly used SAVE, and the State agency provides the reviewer with: (i) The alien's name; (ii) The alien's status; and (iii) Either the Alien Status Verification Index (ASVI) Query Verification Number or the INS Form G-845, as annotated by INS.",
+  ])
+    assert.ok(cfr.includes(normalizeText(quote)), quote);
+  const qc = new QcRules(seedRuleSet(), 'US');
+  const all = Object.fromEntries(
+    Object.keys(SAVE_EXCLUSION_QUESTIONS).map(k => [k, true]),
+  );
+  assert.equal(Object.keys(all).length, 5);
+  assert.equal(qc.negativeSaveExcluded(all, '2025-09'), true);
+  for (const k of Object.keys(all))
+    assert.equal(
+      qc.negativeSaveExcluded({...all, [k]: false}, '2025-09'),
+      false,
+      `without ${k}`,
+    );
+  const invalid = {...valid, reasonValid: '2', expanded: '3'};
+  assert.equal(negativeFinding(invalid), 'invalid');
+  assert.equal(negativeFinding(invalid, true), 'valid');
+  // A notice that broke the rules is its own variance, not the SAVE one, so it still makes the action invalid (Handbook 310 s.1350.2).
+  assert.equal(negativeFinding({...invalid, notice: '2'}, true), 'invalid');
+  assert.ok(
+    !NegativeReviewSchema.safeParse({...valid, saveExclusion: {other: true}})
+      .success,
+  );
+});
+
+test('REV-28: 7 CFR 275.13(e)(1) as stored: a negative case is not complete only when the record is not found, or late with prior FNA approval', () => {
+  assert.ok(
+    part275().includes(
+      normalizeText(
+        'Negative cases shall be reported as not completed if the reviewer, after all reasonable efforts, is unable to locate the case record. In no event, however, shall any negative case be reported as not completed solely because the State agency was unable to process the case review in time for it to be reported in accordance with the timeframes specified in § 275.21(b)(2), without prior FNS approval.',
+      ),
+    ),
+  );
+  const qc = new QcRules(seedRuleSet(), 'US');
+  assert.deepEqual(Object.keys(NOT_COMPLETE_REASONS), [
+    'record_not_found',
+    'late_with_fna_approval',
+  ]);
+  for (const reason of ['record_not_found', 'late_with_fna_approval'] as const)
+    assert.equal(qc.notCompleteAllowed(reason, '2025-09'), true, reason);
+  // FNS-245 item N code 3 also names a reviewer "unable to process the case", which the regulation does not allow.
+  assert.ok(instructions.includes('was unable to process the case'));
+  const r = NegativeReviewSchema.safeParse({
+    notCompleteReason: 'unable_to_process',
+  });
+  assert.ok(!r.success);
+  assert.match(
+    r.error.issues[0].message,
+    /^A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and FNA approved that before \(7 CFR 275\.13\(e\)\(1\)\)\. If the agency could not process the review, finish the review and code it complete\.$/,
+  );
 });
