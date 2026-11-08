@@ -90,8 +90,9 @@ Every list passes the same checks when it loads:
 - A file over the limits in `LIMITS` in `server/domain/second_look_rules.ts` is refused before parsing. The limits cover file size, rows, columns, field length and conditions per rule.
 - A list with no core rule in any band is refused.
 - A learned list also needs its model card digest (`cardSha256`) and its scoring code digest (`codeSha256`) in its `learned` manifest entry. The card must match its digest. The code digest must match the code the server runs. A list with either digest missing or different is refused, and the message says to publish the list again and approve it again.
+- A delivered list needs the manifest's own `codeSha256`: the scoring code the delivered lists were last checked against. It must match the code the server runs. A missing or different digest is refused, and the message says to check the delivered lists against the running code, record its digest in `MANIFEST.json`, prepare new evidence and approve the list again.
 
-The scoring code is the files named in `SCORING_CODE_FILES` in `server/domain/second_look_rules.ts`, in that order: the feature builder and the rule loader and screen. Its digest is the SHA-256 of their `sha256sum` lines, so `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root gives the same value. The publish step writes it. A change to either file means every learned list must be published again, then get new evidence and a new approval. The delivered lists have no `learned` entry, so their code digest is not checked.
+The scoring code is the files named in `SCORING_CODE_FILES` in `server/domain/second_look_rules.ts`, in that order: the feature builder and the rule loader and screen. Its digest is the SHA-256 of their `sha256sum` lines, so `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root gives the same value. The publish step writes it. A change to either file means every learned list must be published again, then get new evidence and a new approval. For the delivered lists, `test/second_look_rules.independent.test.ts` checks them against the changed code, then the new digest goes into `MANIFEST.json` as `codeSha256`. `test/second_look_rules.test.ts` fails until it does.
 
 The digest proves the file is the one on record. It does not prove who wrote the file.
 
@@ -110,6 +111,8 @@ A row holds:
 - the result: `flagged`, `not_flagged` or `unavailable`, and the reason when unavailable
 - the ranks of the rules that fired, the missing inputs, and the feature values
 - the provenance `unvalidated_prior`, and who or what ran the look
+
+A month run whose approved list does not load, or whose list file is not the one the approval scored, still writes one row for each case of the month. The result is `unavailable` and the reason is the refusal's code: `bad_list` (the list, its card or its scoring code digest does not match) or `list_changed` (the list was published again after its evidence). The row holds the digest the approval scored. The run row counts every case as unavailable, the work list is empty, and the audit entry has outcome `failure` with the reason. The person or job that started the run gets the refusal (409) with what to do.
 
 A database check keeps `unavailable` and its reason together. The audit entry holds the result, reason, model, version and digest. It does not hold the figures.
 

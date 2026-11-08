@@ -43,7 +43,9 @@ Every open work item for qc_platform: defects found outside the file being chang
   - [P6] `server/domain/account_watch.ts` (`transferred` notice): the text says "State's sign-in system". Only SCIM writes `user.update` today (checked 2026-10-30), so the text is right for now; the word "State" waits on the copy-standard question.
   - [P4] `server/config.ts:160`: typo "A agency".
   - [P6] "State" used as the general idea in copy: `gate.ts:10,198`, `routes/scim.ts:115`, `provisioning.ts:99,214,335`, `scim.ts:580,1019`, `federation.ts:299`, `service.ts:124,246,336`.
-  - [P3] `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
+  - [Closed 2026-11-08: both reads now filter `kind='qc'`] `server/domain/second_look_service.ts:242,464`: reads `cases` with no `kind='qc'` filter, so QA reviews can be scored and listed.
+  - [P3] `server/domain/second_look_evidence.ts` and `server/db/schema.sql` (`second_look_evidence`): the approval holds no scoring code digest, so a list published again by new code with the same bytes, or a delivered manifest given a new `codeSha256`, keeps its old approval. Needs a column name (for example `code_sha256`) approved by the owner. Keeps GRD-08 and GRD-09 at Medium. Found 2026-11-08.
+  - [P6] `portal/pages/second_look_case_panel.tsx:88`: shows `unavailableReason` as the raw code (`bad_list`, `list_changed`, `case_data_unreadable`). `docs/COPY_STANDARD.md` wants plain words that say what to do. Found 2026-11-08.
   - [P3] `second_look_service.ts:229`: `scoreSampledCase` has no caller outside tests, so no HG-2 suggestion opens.
   - [P3] `server/domain/second_look_features.ts:196-199`: `homeless` reads `ew.homeless` directly, coding unverified. No dollar-year adjustment of the 2026-dollar thresholds, and no guard on `unc_rawben_rel_max` for ineligible households.
   - [P3] `server/domain/labelled_cases.ts`: `loadLabelledCases` has no caller. The scoring job (`runJob`) and `POST /monitoring/check` have no timer.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests of the list, the card and the scoring code, load them through the same loader as delivered lists, refuse a tampered list or model card, or a list published by other scoring code, at load and at approval, refuse approval when the list was published again after its evidence was prepared, and score them with the evidence service and its promotion gates.
+ * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests of the list, the card and the scoring code, load them through the same loader as delivered lists, refuse a tampered list or model card, or a list published by other scoring code, at load and at approval, refuse approval when the list was published again after its evidence was prepared, refuse a delivered list checked against other scoring code at approval and at the next run, check that a refused run records every case of the month as unavailable with the reason, and score them with the evidence service and its promotion gates.
  * @module second_look_learned_end_to_end.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
@@ -458,8 +458,176 @@ test('a list published again with new bytes after its evidence was prepared is r
     (err: DomainError) =>
       err instanceof DomainError &&
       err.code === 'list_changed' &&
+      err.status === 409 &&
       err.message.includes('is not the file that was approved'),
   );
+  // The refused run still records every case of the month as unavailable, with the reason, under the digest the approval scored.
+  await assertRefusedRun(e, svc, agency, month, 'list_changed', evC);
+});
+
+/** Checks the newest run: every case of the month is unavailable with `reason`, under the approved digest; the case page and the run list show it; the audit says it failed. */
+async function assertRefusedRun(
+  e: Awaited<ReturnType<typeof apiEnv>>,
+  svc: SecondLookService,
+  agency: string,
+  month: string,
+  reason: 'bad_list' | 'list_changed',
+  evidenceId: string,
+) {
+  const approved = (
+    await e.db.query<{rules_sha256: string}>(
+      'SELECT rules_sha256 FROM second_look_evidence WHERE id=$1',
+      [evidenceId],
+    )
+  ).rows[0].rules_sha256;
+  const run = (
+    await e.db.query<{
+      id: string;
+      n_cases: number;
+      n_unavailable: number;
+      n_comparison: number;
+      list_sha256: string;
+    }>(
+      'SELECT id, n_cases, n_unavailable, n_comparison, list_sha256 FROM second_look_runs WHERE agency_id=$1 ORDER BY created_at DESC, id LIMIT 1',
+      [agency],
+    )
+  ).rows[0];
+  const nCases = Number(
+    (
+      await e.db.query<{n: string}>(
+        'SELECT count(*) AS n FROM cases WHERE agency_id=$1 AND sample_month=$2',
+        [agency, month],
+      )
+    ).rows[0].n,
+  );
+  assert.ok(nCases > 0);
+  assert.deepEqual(
+    [run.n_cases, run.n_unavailable, run.n_comparison, run.list_sha256],
+    [nCases, nCases, 0, approved],
+  );
+  const rows = (
+    await e.db.query<{
+      case_id: string;
+      result: string;
+      unavailable_reason: string;
+      list_sha256: string;
+    }>(
+      `SELECT case_id, result, unavailable_reason, list_sha256 FROM second_look_predictions
+       WHERE agency_id=$1 AND sample_month=$2 AND unavailable_reason=$3`,
+      [agency, month, reason],
+    )
+  ).rows;
+  assert.equal(rows.length, nCases);
+  assert.ok(
+    rows.every(r => r.result === 'unavailable' && r.list_sha256 === approved),
+  );
+  // The case page reads the same rows: the newest look at the case is unavailable with the reason.
+  const newest = (await svc.history(rows[0].case_id))[0];
+  assert.deepEqual(
+    [newest.result, newest.unavailableReason, newest.firedRanks],
+    ['unavailable', reason, []],
+  );
+  const audit = (
+    await e.db.query<{outcome: string; detail: unknown}>(
+      "SELECT outcome, detail FROM audit_log WHERE action='second_look.file_run' AND resource_id=$1",
+      [run.id],
+    )
+  ).rows[0];
+  const d = (
+    typeof audit.detail === 'string' ? JSON.parse(audit.detail) : audit.detail
+  ) as {reason?: string; unavailable?: number};
+  assert.deepEqual(
+    [audit.outcome, d.reason, d.unavailable],
+    ['failure', reason, nCases],
+  );
+}
+
+test('a delivered list whose recorded scoring code differs from the running code is refused at approval and at the next run, and the run records every case as unavailable with the reason (GRD-08, GRD-09)', async () => {
+  const e = await apiEnv();
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id;
+  const mk = async (id: string, role: string): Promise<Principal> => {
+    await e.db.query(
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
+      [id, agency, `${id}@example.test`, id],
+    );
+    await e.db.query(
+      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
+      [id, role],
+    );
+    return {
+      id,
+      kind: 'human',
+      roles: [role],
+      aal: 2,
+      office: null,
+      mfaAt: new Date(),
+    };
+  };
+  const admin = await mk('adm-5', 'system_admin'),
+    director = await mk('dir-5', 'qc_director');
+  const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
+  const dir = mkdtempSync(join(tmpdir(), 'delivered-'));
+  cpSync(SECOND_LOOK_DIR, dir, {recursive: true});
+  const setDeliveredCode = (sha: string) => {
+    const mp = join(dir, 'MANIFEST.json');
+    const m = JSON.parse(readFileSync(mp, 'utf8')) as Record<string, unknown>;
+    writeFileSync(mp, JSON.stringify({...m, codeSha256: sha}));
+  };
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit, dir);
+  const ev = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {dir});
+  const turnOn = () =>
+    settings.propose(admin, {
+      enabled: true,
+      listFile: FILE,
+      roles: 'core',
+      reason: 'Turn the delivered list on for the pilot',
+      evidenceId: ev,
+    });
+  const approve = (id: string) =>
+    settings.decide(director, id, {
+      approve: true,
+      note: 'Approved for the pilot',
+    });
+  const otherCode = changedCodeSha256();
+  const isOtherCode = (status: number) => (err: DomainError) =>
+    err instanceof DomainError &&
+    err.code === 'bad_list' &&
+    err.status === status &&
+    err.message.includes(
+      `"${FILE}" was checked against scoring code that differs from the code running now`,
+    );
+
+  // Changed between proposal and approval: refused at approval, and nothing goes live.
+  const first = await turnOn();
+  setDeliveredCode(otherCode);
+  await assert.rejects(approve(first.id), isOtherCode(400));
+  assert.equal(await settings.current(), null);
+
+  // Approved and run under the running code; changed after approval: the next run is refused and records why.
+  setDeliveredCode(runningCodeSha256());
+  const second = await turnOn();
+  assert.equal((await approve(second.id)).status, 'active');
+  const month = (
+    await e.db.query<{m: string}>(
+      'SELECT sample_month AS m FROM cases WHERE agency_id=$1 ORDER BY sample_month LIMIT 1',
+      [agency],
+    )
+  ).rows[0].m;
+  const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc, dir);
+  assert.equal((await svc.runJob(month, 'job:second_look')).budget, '05');
+  setDeliveredCode(otherCode);
+  await assert.rejects(
+    svc.runJob(month, 'job:second_look'),
+    (err: DomainError) =>
+      isOtherCode(409)(err) &&
+      err.message.startsWith(
+        `The rule list "${FILE}" cannot be used, so no case was scored:`,
+      ) &&
+      err.message.endsWith('Until then, switch the extra check list off'),
+  );
+  await assertRefusedRun(e, svc, agency, month, 'bad_list', ev);
 });
 
 test('evidence prepared by the service records the digest of the list it scored', async () => {
