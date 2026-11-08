@@ -27,6 +27,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - GitHub Actions runs it on each push (`.github/workflows/verify.yml`).
 - CircleCI runs the same jobs on each push (`.circleci/config.yml`).
 - Both use the same 5 jobs: checks, 3 test parts on Postgres 18.6, and changed-line coverage.
+- With the repository variable `QCP_RUNNER` set to `qcp-ci`, the GitHub Actions jobs run on the self-hosted runner that `scripts/ci_runner_setup.sh` sets up (`docs/CONVENTIONS.md`, "Self-hosted runner").
 - Each service posts its own check on the PR.
 - A green run from either service on the head commit passes the gate.
 - A red run from either service blocks the merge until it is fixed.
