@@ -28,6 +28,14 @@ import {
 import {solve} from '../rules/solve.js';
 import type {HolidayRules} from './deadlines.js';
 import {DomainError} from './errors.js';
+import {
+  addDays,
+  DATED_EXCLUSIONS,
+  EXCLUSIONS,
+  NEW_PROVISION_RULE,
+  newProvisionFacts,
+  type Exclusion,
+} from './findings.js';
 import type {Band} from './sampling.js';
 
 /** Reads the value an evaluation computed for `id`. Reads own properties only, so an id such as "constructor" gives undefined, never an Object.prototype value. */
@@ -84,6 +92,7 @@ export interface CorrectiveActionTest {
   belowNeedsPerson(thresholdRuleId: string): boolean;
 }
 
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
 /** HTTP statuses for a rule set that cannot answer (conflict) and for a request the rules refuse. */
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
@@ -461,6 +470,104 @@ export class QcRules {
       },
       belowNeedsPerson: id => BELOW_NEEDS_PERSON.has(id),
     };
+  }
+  /**
+   * Runs the test record of a 7 CFR 275.12(d)(2) variance exclusion on the facts a reviewer recorded. A yes-or-no fact left out counts as no.
+   * For the new-rule exclusion (vii), the window starts on the required date and ends `qc.variance_exclusion.new_provision_days` days later; a State that told the Regional Office in writing before an early start (the agency setting `earlyImplementation`) starts on its own date ((vii)(A)).
+   * For the two OBBB memos the window runs from the record's start date to its value, the end date FNA set; early start does not apply (both memos say so).
+   * `problem` says what to fix when a fact is missing or the record cannot be read.
+   */
+  exclusionTest(
+    ex: Exclusion,
+    sampleMonth: string,
+    earlyImplementation: {
+      provision: string;
+      date: string;
+      noticeDate: string;
+    }[],
+  ): {met: boolean; citation: string; title: string; problem?: string} {
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const questions = Object.hasOwn(EXCLUSIONS, ex.rule)
+      ? EXCLUSIONS[ex.rule]
+      : undefined;
+    if (!questions)
+      return {
+        met: false,
+        citation: '7 CFR 275.12(d)(2)',
+        title: ex.rule,
+        problem:
+          'This is not one of the variance exclusions in 7 CFR 275.12(d)(2). Choose one from the list',
+      };
+    const facts: Facts = {};
+    for (const q of questions) {
+      const v = Object.hasOwn(ex.facts, q.fact) ? ex.facts[q.fact] : undefined;
+      if (q.kind === 'yes_no') facts[q.fact] = v === true;
+      else if (
+        q.kind === 'date' &&
+        (typeof v !== 'string' || !YMD.test(v) || Number.isNaN(Date.parse(v)))
+      ) {
+        const rule = this.record(ex.rule, at);
+        return {
+          met: false,
+          citation: rule.source.citation,
+          title: rule.title,
+          problem: `Enter the date as year-month-day for "${q.label}"`,
+        };
+      }
+    }
+    const dated = DATED_EXCLUSIONS.includes(ex.rule);
+    const testId = dated ? NEW_PROVISION_RULE : ex.rule;
+    if (dated || ex.rule === NEW_PROVISION_RULE) {
+      const s = (k: string) => ex.facts[k] as string;
+      let start: string, end: string;
+      if (dated) {
+        const rule = this.record(ex.rule, at);
+        start = rule.effective.from;
+        end = this.valueAt<string>(ex.rule, at);
+      } else {
+        const required = s('v.required_implementation_date');
+        const early = earlyImplementation.find(
+          e =>
+            e.provision === s('v.provision') &&
+            e.date < required &&
+            e.noticeDate < e.date,
+        );
+        start = early ? early.date : required;
+        end = addDays(
+          start,
+          this.valueAt<number>('qc.variance_exclusion.new_provision_days', at),
+        );
+      }
+      const w = newProvisionFacts({
+        start,
+        end,
+        stateImplemented: s('v.state_implemented_date'),
+        action: s('v.action_date'),
+      });
+      facts['v.within_120_days_of_implementation_date'] = w.within;
+      facts['v.occurred_before_state_implemented'] = w.beforeState;
+    }
+    const rule = this.record(ex.rule, at);
+    const met =
+      this.engine(() =>
+        ownValue(
+          evaluate(
+            this.rules,
+            facts,
+            {rulesInForceOn: at, jurisdiction: this.jurisdiction},
+            [testId],
+          ).values,
+          testId,
+        ),
+      ) === true;
+    return {met, citation: rule.source.citation, title: rule.title};
+  }
+  /** The 7 CFR 275.12(d)(2) exclusions a reviewer may record, with each record's title and citation in force on a date, and the questions to answer. */
+  exclusionList(rulesInForceOn: string) {
+    return Object.entries(EXCLUSIONS).map(([rule, questions]) => {
+      const r = this.record(rule, rulesInForceOn);
+      return {rule, title: r.title, citation: r.source.citation, questions};
+    });
   }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
     return this.valueAt<number>(

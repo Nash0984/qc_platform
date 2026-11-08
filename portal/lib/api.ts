@@ -78,6 +78,17 @@ export interface Reference {
   processingDays: number;
   figures: {inForce: number; unchecked: number};
   cites: Record<string, string>;
+  /** The 7 CFR 275.12(d)(2) variance exclusions a finding may record: the rule record that holds each test, its title and citation, and the questions to answer. */
+  EXCLUSIONS: {
+    rule: string;
+    title: string;
+    citation: string;
+    questions: {
+      fact: string;
+      label: string;
+      kind: 'yes_no' | 'date' | 'text';
+    }[];
+  }[];
 }
 export const S: {
   csrf: string | null;

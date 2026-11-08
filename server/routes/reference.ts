@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Code lists (FNS-380-1 and FNS-245), the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
+ * @file Code lists (FNS-380-1 and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
  * @module routes/reference
  * @remarks
  * Data handled: Settings and code lists only; no case or personal data.
@@ -52,6 +52,9 @@ export function registerReferenceRoutes(h: Hub): void {
       todayYmd(d.cfg.accountManagement.workHours.timeZone),
     ),
     cites: CITES,
+    EXCLUSIONS: qc.exclusionList(
+      todayYmd(d.cfg.accountManagement.workHours.timeZone),
+    ),
   }));
 
   app.get('/api/how-it-works', async req => {

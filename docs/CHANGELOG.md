@@ -12,6 +12,15 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Case review: the 7 CFR 275.12(d)(2) variance exclusions are checked (REV-06, 07, 10, 12 to 21)
+
+- New finding field `exclusion`: the 7 CFR 275.12(d)(2) exclusion the reviewer applied to a variance (its rule record) and its facts. Graham O'Neill approved the name on 2026-11-08. The reviewer still builds Comparison II (Handbook 310 s.622.1). An excluded finding is recorded but does not count toward the threshold, the single-finding amount or the Item 8 match.
+- `QcRules.exclusionTest()` runs the exclusion's test record on the facts. A recorded exclusion that fails stops the case at Determination with a message that says what to do, and a supervisor's clearing checks it again and refuses (`exclusion_not_met`, 409). A cause 8 finding (FNS-380-1 Item 14, "excluded from the error determination") must record the Federal source exclusion.
+- 7 CFR 275.12(d)(2)(vii): the 120-day window starts on the required implementation date and ends `qc.variance_exclusion.new_provision_days` days later; a late State gets the time left and one after the window gets none. New agency setting `qcVarianceExclusion.earlyImplementation` (approved 2026-11-08) records a State's early start with its earlier written notice to the FNA Regional Office ((vii)(A)); the default is none. The two OBBB memos' exclusions run to the end date in their records, November 1, 2025.
+- Record `qc.variance_excl.expedited_postponed_verification` now also excludes the second month when the household applied after the 15th (Handbook 310 s.753.2, owner's decision 2026-11-08).
+- `/api/reference` sends `EXCLUSIONS`, and the finding dialog on the case page asks the exclusion and its questions.
+- REV-06, REV-07, REV-10 and REV-12 to REV-21 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 83 High, 4 Medium, 90 Low.
+
 ## 2026-11-08 Sources: the two OBBB implementation memos are stored
 
 - New stored copies `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt` (FNA memo of October 3, 2025, ABAWD exceptions) and `settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt` (FNA memo of October 31, 2025, noncitizen eligibility), each with its `settings/sources/manifest.json` entry (address, retrieved date, digest, note). Graham O'Neill approved both names on 2026-11-08.

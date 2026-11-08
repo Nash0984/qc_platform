@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that a jurisdiction is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, how configuration is merged and open decisions are listed, and that the settings check keeps gate HG-14 for privileged role grants and keeps account power in privileged roles.
+ * @file Tests that a jurisdiction is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, how configuration is merged and open decisions are listed, that the settings check keeps gate HG-14 for privileged role grants and keeps account power in privileged roles, and that the early start of the 120-day variance exclusion is off by default and needs written notice first (7 CFR 275.12(d)(2)(vii)(A)).
  * @module config.test
  * @see X-1.1/X-1.2
  * @remarks
@@ -202,5 +202,32 @@ test('the settings check keeps account power privileged: user:admin holders and 
     validateInvariants(both).some(x =>
       x.startsWith(`HG-14: required role ${decider} must not hold user:admin`),
     ),
+  );
+});
+
+test('REV-10: no early start for the 120-day variance exclusion by default; a State may list one with its earlier written notice, and a notice on or after the start is refused', () => {
+  assert.deepEqual(loadStateConfig('demo').qcVarianceExclusion, {
+    earlyImplementation: [],
+  });
+  const block = AgencyConfigSchema.shape.qcVarianceExclusion;
+  const entry = {
+    provision: '89 FR 12345',
+    date: '2025-06-01',
+    noticeDate: '2025-05-15',
+  };
+  assert.deepEqual(block.parse({earlyImplementation: [entry]}), {
+    earlyImplementation: [entry],
+  });
+  // 7 CFR 275.12(d)(2)(vii)(A): States "must notify the appropriate FNS Regional Office, in writing, prior to implementation".
+  for (const noticeDate of ['2025-06-01', '2025-06-02'])
+    assert.equal(
+      block.safeParse({earlyImplementation: [{...entry, noticeDate}]}).success,
+      false,
+      noticeDate,
+    );
+  assert.equal(
+    block.safeParse({earlyImplementation: [{...entry, date: '06/01/2025'}]})
+      .success,
+    false,
   );
 });
