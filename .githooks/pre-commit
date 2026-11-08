@@ -19,8 +19,8 @@ if [ -n "$missing" ]; then
   echo "install them with: npm run tools:python"
   exit 1
 fi
-npx tsx scripts/check_headers.ts || exit 1
-npx tsx scripts/check_scripts.ts || exit 1
+npm run --silent check:headers || exit 1
+npm run --silent check:scripts || exit 1
 npm run --silent check:links || exit 1
 npm run --silent check:api >/dev/null || {
   echo "openapi.json is out of date with the routes; run npm run api:spec"

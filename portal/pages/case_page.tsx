@@ -2040,7 +2040,7 @@ function FindingDialog({
             Save finding
           </Button>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            Close without saving
           </Button>
         </div>
       </DialogContent>

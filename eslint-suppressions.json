@@ -1583,14 +1583,6 @@
       "count": 1
     }
   },
-  "test/second_look_learned_end_to_end.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
   "test/second_look_routes.test.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
