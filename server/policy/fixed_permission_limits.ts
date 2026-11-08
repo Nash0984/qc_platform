@@ -40,7 +40,7 @@ const CASE_POWER = (p: string) =>
   p.startsWith('doc:write') ||
   p.startsWith('finding');
 
-/** Memo 17-01: a State may not restrict federal reviewer access. These stay, whatever a State prefers. */
+/** Memo 17-01: an agency may not restrict federal reviewer access. These stay, whatever an agency prefers. */
 export const FEDERAL_REVIEWER_MINIMUM = [
   'case:read:all',
   'analytics:read:state',
@@ -142,9 +142,9 @@ export function standingProblems(
         `${role} may not hold ${TRANSMITTED_READ}: only committee-type roles that see results after transmission can, and only to read`,
       );
   for (const p of FEDERAL_REVIEWER_MINIMUM)
-    if (after.fns_reviewer && !after.fns_reviewer.permissions.includes(p))
+    if (after.fna_reviewer && !after.fna_reviewer.permissions.includes(p))
       problems.push(
-        `fns_reviewer must keep ${p}: a State may not restrict federal reviewer access (Memo 17-01)`,
+        `fna_reviewer must keep ${p}: an agency may not restrict federal reviewer access (Memo 17-01)`,
       );
   for (const role of ['system_admin', 'security_auditor', 'security_manager']) {
     const bad = has(role, CASE_POWER);

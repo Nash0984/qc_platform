@@ -385,7 +385,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS rule_changes_one_open ON rule_changes (rule_ke
 CREATE TABLE IF NOT EXISTS policy_documents (
   id           TEXT PRIMARY KEY,
   agency_id    TEXT NOT NULL,
-  doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fns_memo','qc_policy_memo','regulation','handbook','other')),
+  doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fna_memo','qc_policy_memo','regulation','handbook','other')),
   identifier   TEXT NOT NULL,                 -- the issuer's own number, such as "AT 26-05" or "QC PM 25-04"
   title        TEXT NOT NULL,
   issuer       TEXT NOT NULL,
