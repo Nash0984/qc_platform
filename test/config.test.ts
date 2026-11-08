@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that a State is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, and how configuration is merged and open decisions are listed.
+ * @file Tests that a jurisdiction is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, how configuration is merged and open decisions are listed, and that the settings check keeps gate HG-14 for privileged role grants and keeps account power in privileged roles.
  * @module config.test
  * @see X-1.1/X-1.2
  * @remarks
@@ -51,7 +51,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   );
   assert.throws(
     () => loadStateConfig('../etc'),
-    /not a State folder name|Cannot load/,
+    /not a jurisdiction folder name|Cannot load/,
   );
   const d = mkdtempSync(join(tmpdir(), 'st-'));
   after(() => rmSync(d, {recursive: true, force: true}));
@@ -134,4 +134,55 @@ test('the agency time zone must be a zone name; an offset such as +05:00 is refu
   assert.equal(bad('America/New_York'), false);
   assert.equal(bad('America/Argentina/Buenos_Aires'), false);
   assert.equal(bad('UTC'), false);
+});
+
+test('a privileged role always needs a second person: the settings check refuses a policy without gate HG-14, or with HG-14 and no fresh second factor', () => {
+  const ok = loadStateConfig();
+  assert.deepEqual(
+    validateInvariants(ok).filter(x => x.includes('HG-14')),
+    [],
+  );
+  const none = loadStateConfig();
+  none.humanGates = none.humanGates.filter(g => g.id !== 'HG-14');
+  assert.ok(
+    validateInvariants(none).some(x => x.startsWith('gate HG-14 is missing')),
+  );
+  const noStepUp = loadStateConfig();
+  noStepUp.humanGates.find(g => g.id === 'HG-14')!.stepUp = false;
+  assert.ok(
+    validateInvariants(noStepUp).some(x => x.startsWith('HG-14: stepUp')),
+  );
+});
+
+test('the settings check keeps account power privileged: user:admin holders and the HG-13 and HG-14 deciders must be privileged roles, and the HG-14 decider must not hold user:admin', () => {
+  const ok = loadStateConfig();
+  const admins = Object.entries(ok.roles)
+    .filter(([, def]) => def.permissions.includes('user:admin'))
+    .map(([id]) => id);
+  const decider = ok.humanGates.find(g => g.id === 'HG-14')!.requiredRole;
+  const dropAdmin = loadStateConfig();
+  dropAdmin.accountManagement.privilegedRoles =
+    dropAdmin.accountManagement.privilegedRoles.filter(r => r !== admins[0]);
+  assert.ok(
+    validateInvariants(dropAdmin).some(x =>
+      x.includes(`must list ${admins[0]}, which holds user:admin`),
+    ),
+  );
+  const dropDecider = loadStateConfig();
+  dropDecider.accountManagement.privilegedRoles =
+    dropDecider.accountManagement.privilegedRoles.filter(r => r !== decider);
+  assert.ok(
+    validateInvariants(dropDecider).some(x =>
+      x.includes(`must list ${decider}, which decides HG-14`),
+    ),
+  );
+  const both = loadStateConfig();
+  new Map(Object.entries(both.roles))
+    .get(decider)!
+    .permissions.push('user:admin');
+  assert.ok(
+    validateInvariants(both).some(x =>
+      x.startsWith(`HG-14: required role ${decider} must not hold user:admin`),
+    ),
+  );
 });

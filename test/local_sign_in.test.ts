@@ -69,7 +69,7 @@ test('break_glass_only: staff are sent to the State sign-in, the break-glass adm
   const r = await login(e, 'reviewer1@demo.example', DEMO_PASSWORD);
   assert.equal(r.status, 403);
   assert.equal(r.json.code ?? r.json.error, 'local_signin_off');
-  assert.match(r.json.message, /State account/);
+  assert.match(r.json.message, /agency account/);
   await activeBreakGlass(e);
   assert.equal(
     (await login(e, BG, 'wrong-password-for-test')).status,

@@ -43,7 +43,7 @@ Not built:
 
 `settings/policy/base.json` defines 16 roles. Examples: `qc_reviewer`, `qc_supervisor`, `qc_director`, `policy_staff`, `fns_reviewer` (read and respond), `system_admin`, `security_auditor` (read only) and `service_adapter` (intake only). An agency can rename or add roles in its own settings.
 
-Permissions are data. They combine a role, an action and an office scope. The rules for human gates (HG-1 to HG-13) and separation of duties (SOD-1 to SOD-7) are in the permission checks, not in the web app. Gates that need a recent multi-factor sign-in (step-up) include supervisory review, transmittal approval, disputes and rule changes. The table in [Architecture](ARCHITECTURE.md) lists the gates.
+Permissions are data. They combine a role, an action and an office scope. The rules for human gates (HG-1 to HG-14) and separation of duties (SOD-1 to SOD-7) are in the permission checks, not in the web app. Gates that need a recent multi-factor sign-in (step-up) include supervisory review, transmittal approval, disputes and rule changes. The table in [Architecture](ARCHITECTURE.md) lists the gates.
 
 ## What is built
 
@@ -103,7 +103,7 @@ Not built: a back-test against QC outcomes with real data. The formula for PER s
 
 ## Human review
 
-Gates HG-1 to HG-13 are human-only. The server refuses a gate decision from an API key or from a machine draft. Machine drafts, such as translations and text suggestions, wait in a review queue until a named person signs.
+Gates HG-1 to HG-14 are human-only. The server refuses a gate decision from an API key or from a machine draft. Machine drafts, such as translations and text suggestions, wait in a review queue until a named person signs.
 
 ## Connections to other systems
 

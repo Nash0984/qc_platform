@@ -97,7 +97,7 @@
       "family": "AC",
       "title": "Separation of duties",
       "status": "implemented",
-      "how": "A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer.",
+      "how": "A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer; a privileged role an administrator gives by hand, or turning back on an account that has one, waits until a security manager who holds no administrator permission approves it (gate HG-14).",
       "evidence": [
         {
           "type": "code",
@@ -106,6 +106,14 @@
         {
           "type": "test",
           "ref": "test/workflow.test.ts"
+        },
+        {
+          "type": "code",
+          "ref": "server/auth/service.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/delaware.access.test.ts"
         }
       ]
     },
