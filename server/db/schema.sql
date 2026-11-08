@@ -2582,6 +2582,17 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_reporting') THEN CREATE ROLE qcp_reporting NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_audit_read') THEN CREATE ROLE qcp_audit_read NOLOGIN; END IF;
 END $$;
+-- A group role made earlier by someone else is only accepted with no extra rights (AC-6). A qcp_app with BYPASSRLS would skip every agency row policy.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT rolname FROM pg_roles
+    WHERE rolname IN ('qcp_app', 'qcp_reporting', 'qcp_audit_read')
+      AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+  LOOP
+    RAISE EXCEPTION 'Role % has more rights than a group role needs. Remove LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB and REPLICATION from it, then run the setup again.', r.rolname;
+  END LOOP;
+END $$;
 GRANT USAGE ON SCHEMA public TO qcp_app, qcp_reporting, qcp_audit_read;
 GRANT EXECUTE ON FUNCTION qcp_current_agency() TO qcp_app, qcp_reporting, qcp_audit_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO qcp_app;

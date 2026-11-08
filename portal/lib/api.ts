@@ -118,10 +118,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The HTTP methods the API answers. A fixed list lets the compiler catch a call that passes the address where the method goes. */
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 const inflight = new Map<string, Promise<unknown>>();
 /** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
 export function api<T = unknown>(
-  method: string,
+  method: ApiMethod,
   url: string,
   body?: unknown,
 ): Promise<T> {
@@ -136,7 +139,7 @@ export function api<T = unknown>(
   return p;
 }
 async function request<T>(
-  method: string,
+  method: ApiMethod,
   url: string,
   body?: unknown,
 ): Promise<T> {

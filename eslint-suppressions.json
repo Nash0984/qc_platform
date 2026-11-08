@@ -1481,11 +1481,6 @@
       "count": 7
     }
   },
-  "test/routes.guard.test.ts": {
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "test/rulechanges.test.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 6
