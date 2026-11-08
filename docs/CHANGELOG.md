@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Sources: the two OBBB implementation memos are stored
+
+- New stored copies `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt` (FNA memo of October 3, 2025, ABAWD exceptions) and `settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt` (FNA memo of October 31, 2025, noncitizen eligibility), each with its `settings/sources/manifest.json` entry (address, retrieved date, digest, note). Graham O'Neill approved both names on 2026-11-08.
+- usda.gov refused curl (HTTP 403), so no raw PDF is kept. The text was read with the Tavily extract connector on 2026-11-08, as for the advanced automation memo. The fna.usda.gov pages (updated November 04, 2026) link only to these usda.gov copies.
+- The four rule records that quote the memos (`snap.qc.obbb_abawd_misapplication_exclusion_end`, `snap.qc.obbb_alien_misapplication_exclusion_end`, `snap.abawd.age_under_exempt`, `snap.abawd.age_over_exempt`) now name the stored copies, and `test/sources.test.ts` finds each quoted passage in them.
+
 ## 2026-11-08 Negative cases: REV-26 and REV-29 proved
 
 - A test reads 7 CFR 275.13(c)(1) from the stored eCFR file and checks the three outcomes: valid from the case record, valid after a contact beyond the record, and invalid when the reason given is not verified.
