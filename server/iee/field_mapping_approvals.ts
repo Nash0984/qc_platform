@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The governed registry of each State's eligibility-system mapping: a system administrator proposes one, the State QC Director approves or rejects it (gate HG-11, step-up, never the proposer), the approved version with the highest number is the one in force, and a State with none approved has none.
+ * @file The governed registry of each State's eligibility-system mapping: an agency administrator proposes one, the State QC Director approves or rejects it (gate HG-11, step-up, never the proposer), the approved version with the highest number is the one in force, and a State with none approved has none.
  * @module iee/field_mapping_approvals
  * @see docs/IEE_ADAPTERS_DESIGN.md; HG-11; SOD-6
  * @remarks

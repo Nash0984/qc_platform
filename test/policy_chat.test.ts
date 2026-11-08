@@ -423,7 +423,7 @@ test('S-15: the administrator can switch the chat off with a reason; asking then
         false,
         'because I said so',
       ),
-    /system administrator/,
+    /agency administrator/,
   );
   await assert.rejects(
     async () => w.chat.setSwitch(await w.P('admin@demo.example'), false, 'no'),

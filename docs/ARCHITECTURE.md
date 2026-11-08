@@ -89,7 +89,7 @@ Every gate needs a person signed in with multi-factor sign-in. The system can su
 - SOD-3: the transmittal approver did not clear any case in the batch.
 - SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the extra check settings, an eligibility-system mapping and the help contacts.
 
-Role pairs in `roleExclusions` are checked when you assign roles. For example, a system administrator cannot also hold a reviewer role.
+Role pairs in `roleExclusions` are checked when you assign roles. For example, an agency administrator cannot also hold a reviewer role.
 
 ## Intake from the eligibility system
 

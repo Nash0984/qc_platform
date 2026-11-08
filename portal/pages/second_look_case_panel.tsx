@@ -53,9 +53,9 @@ const RESULT: Record<
  */
 const UNAVAILABLE_WORDS: Record<string, string> = {
   bad_list:
-    'Not scored. The rule list did not pass its safety check when the run started. Turn the list off, and ask the system administrator to fix the list, prepare new evidence and send it for approval again.',
+    'Not scored. The rule list did not pass its safety check when the run started. Turn the list off, and ask an agency administrator to fix the list, prepare new evidence and send it for approval again.',
   list_changed:
-    'Not scored. The rule list, or the code that scores it, changed after it was approved. Turn the list off, and ask the system administrator to prepare new evidence and send it for approval again.',
+    'Not scored. The rule list, or the code that scores it, changed after it was approved. Turn the list off, and ask an agency administrator to prepare new evidence and send it for approval again.',
   household_size_unavailable:
     'Not scored. The case record has no household size. Add it to the case, and the next run will score the case.',
   rule_inputs_unavailable:

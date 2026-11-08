@@ -692,7 +692,7 @@ test('X-6.5: IRS and SSA income cannot be entered or loaded while the setting is
   assert.equal(ld.json.rejects.length, 2);
   assert.equal(
     ld.json.rejects[0].reason,
-    'IRS or SSA data is blocked until the State confirms how it is handled',
+    'IRS or SSA data is blocked until the agency confirms how it is handled',
   );
   assert.equal(
     (

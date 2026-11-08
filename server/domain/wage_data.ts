@@ -129,7 +129,7 @@ export class WageDataService {
         rejects.push({
           row: i + 1,
           reason:
-            'IRS or SSA data is blocked until the State confirms how it is handled',
+            'IRS or SSA data is blocked until the agency confirms how it is handled',
         });
         continue;
       }
@@ -182,7 +182,7 @@ export class WageDataService {
     if (b.dataSource !== 'case' && !(await this.income.restrictedAllowed()))
       throw new DomainError(
         'restricted_off',
-        'IRS or SSA wage data cannot be entered until your State confirms how that data is handled. A State administrator turns this on under Document checks.',
+        'IRS or SSA wage data cannot be entered until your agency confirms how that data is handled. An agency administrator turns this on under Document checks.',
         409,
       );
     await this.upsert(caseId, b, 'reviewer', null, p.id);

@@ -7,7 +7,7 @@
  * @see X-4.4
  * @remarks
  * Data handled: synthetic invented households from the test generator; nothing real.
- * Access: the tests run as a system administrator who writes the schedule and a director who turns it on and runs it.
+ * Access: the tests run as an agency administrator who writes the schedule and a director who turns it on and runs it.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
