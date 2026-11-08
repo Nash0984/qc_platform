@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Four internal ids say FNA: role, help contact, policy document type and rule authority
+
+- Owner decision, 2026-11-08: the role `fns_reviewer` is now `fna_reviewer`, the help contact `fns_regional_office` is `fna_regional_office`, the policy document type `fns_memo` is `fna_memo`, and the rule authority `jurisdiction_set_fns_approved` is `jurisdiction_set_fna_approved`. The Keycloak demo group `qcp-fns_reviewer` is now `qcp-fna_reviewer`. The demo reviewer's office reads "FNA Regional Office"; its sign-in `fns@demo.example` is unchanged.
+- `server/db/schema.sql` changed in place (the pre-launch rule): the `doc_type` check on policy documents lists `fna_memo`. Rebuild existing development databases (docs/DATABASE.md, "Rebuild a database"). A database that still holds `fns_memo` or an account with the role `fns_reviewer` does not match the new code.
+- `validateInvariants` refuses a settings file that still uses `fns_reviewer` in `roles`, `roleExclusions` or `auth.idpRoleMapping`. The message names `fna_reviewer`. Role names built from ids now show "FNA" in capitals.
+- The `fixed_permission_limits.ts` message says "an agency may not restrict federal reviewer access" in place of "a State".
+- Unchanged on purpose: the rule id `qc.sample.alternative_design_requires_fns_approval`, the other `fns` ids (listed in `.handoff/backlog.md`), and every FNS citation.
+
 ## 2026-11-08 The agency is named FNA in the code and screens; FNS stays only in citations
 
 - Text, comments, API tag descriptions and two database messages now name the federal agency the Food and Nutrition Administration (FNA). The Phase 2 exit in the brief asks that `git grep -w FNS` return only citations and history.

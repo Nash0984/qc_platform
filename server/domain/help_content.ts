@@ -70,7 +70,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
       c('qc_director', 'State QC director'),
       c('policy_unit', 'Policy unit'),
       c('policy_unit_lead', 'Policy unit lead'),
-      c('fns_regional_office', 'FNA regional office'),
+      c('fna_regional_office', 'FNA regional office'),
       c('system_support', 'System support'),
       c('training_director', 'Training department director'),
       c('qa_liaison', 'QA liaison'),
@@ -97,7 +97,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
           'Coaching',
         ],
       ),
-      qc_director: r(['fns_regional_office', 'policy_unit'], true, [
+      qc_director: r(['fna_regional_office', 'policy_unit'], true, [
         'Payment error rate',
         'The Federal upload file',
         'Disputes',
@@ -135,7 +135,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
         'What an extra check means',
         'What to tell a caller',
       ]),
-      fns_reviewer: r(['qc_director', 'system_support'], false, [
+      fna_reviewer: r(['qc_director', 'system_support'], false, [
         'Case files',
         'Federal re-review',
         'Disputes',

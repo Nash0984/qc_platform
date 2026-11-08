@@ -101,8 +101,8 @@ export const DEMO_USERS = [
   {
     email: 'fns@demo.example',
     name: 'Federal Reviewer',
-    roles: ['fns_reviewer'],
-    office: 'FNS Regional Office',
+    roles: ['fna_reviewer'],
+    office: 'FNA Regional Office',
   },
   {
     email: 'admin@demo.example',
