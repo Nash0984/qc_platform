@@ -18,7 +18,7 @@ import type {Principal} from '../policy/permissions.js';
 
 /** What a person without user:admin is told when they try to change an account. */
 const NOT_ADMIN =
-  'A system administrator makes account changes. Ask one to make this change.';
+  'An agency administrator makes account changes. Ask one to make this change.';
 
 const idOf = (req: FastifyRequest) => (req.params as {id: string}).id;
 
@@ -399,7 +399,7 @@ async function viewConfig(h: Hub, req: FastifyRequest) {
     h,
     req,
     'config:read',
-    'Ask a system administrator for access to the settings.',
+    'Ask an agency administrator for access to the settings.',
   );
   const {auth: a, ...rest} = h.d.cfg;
   const pick = (x: {id: string; label: string}) => ({id: x.id, label: x.label});

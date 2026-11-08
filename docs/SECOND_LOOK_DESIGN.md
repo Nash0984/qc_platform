@@ -126,7 +126,7 @@ A database check keeps `unavailable` and its reason together. The audit entry ho
 | Work the list and record a decision              | QC supervisor. A QC reviewer works only the cases a supervisor gave them | A decision is never edited. A newer one replaces it in view         |
 | Give a case to a reviewer                        | QC supervisor                                                            | The reviewer reports to that supervisor                             |
 | Read run reports and see why each case is listed | QC director, policy staff, Federal reviewer                              | These people cannot decide or assign                                |
-| Prepare evidence and propose a settings change   | System administrator                                                     | A reason of at least 10 characters                                  |
+| Prepare evidence and propose a settings change   | Agency administrator                                                     | A reason of at least 10 characters                                  |
 | Approve or reject a settings change              | QC director                                                              | A second sign-in step, a note, and never the person who proposed it |
 | Turn the list off at once                        | One QC director                                                          | A second sign-in step and a reason. No second person                |
 
@@ -158,7 +158,7 @@ Each settings change is versioned and stays on record. The pages call a change "
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Proposed: System administrator proposes
+    [*] --> Proposed: Agency administrator proposes
     Proposed --> Active: QC director approves
     Proposed --> Rejected: QC director rejects
     Proposed --> Withdrawn: Proposer withdraws
@@ -171,13 +171,13 @@ Approval of a change is refused as stale if the active version moved after the p
 {% step %}
 ### Prepare the evidence
 
-The system administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It also keeps the SHA-256 of the list file it scored (`rules_sha256`) and of the scoring code that scored it (`code_sha256`). A proposal, an approval and each month run refuse the change (`list_changed`) when the list has other bytes now, because it was published again after the evidence was prepared, or when the code running now is not the code that scored the evidence. The message says to prepare new evidence and approve again. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
+The agency administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It also keeps the SHA-256 of the list file it scored (`rules_sha256`) and of the scoring code that scored it (`code_sha256`). A proposal, an approval and each month run refuse the change (`list_changed`) when the list has other bytes now, because it was published again after the evidence was prepared, or when the code running now is not the code that scored the evidence. The message says to prepare new evidence and approve again. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
 {% endstep %}
 
 {% step %}
 ### Propose the change
 
-The system administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list.
+The agency administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list.
 {% endstep %}
 
 {% step %}

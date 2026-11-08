@@ -966,7 +966,7 @@ Commit: `5656baf`.
 
 ## 2026-10-13 IEE mapping registry, jurisdiction parameters, connectors
 
-- Mapping registry (in the baseline schema): a system administrator proposes each agency's mapping, and the QC director approves it (new gate HG-11, step-up, SOD-6). An agency with none approved has none. A real extract loads only under the mapping approved for its agency.
+- Mapping registry (in the baseline schema): an agency administrator proposes each agency's mapping, and the QC director approves it (new gate HG-11, step-up, SOD-6). An agency with none approved has none. A real extract loads only under the mapping approved for its agency.
 - `src/iee/parameters.ts`: the utility standard comes from the platform's own jurisdiction rules for the jurisdiction and sample month (no new parameter store), never from the extract. It reads "unavailable" with the reason when no rule is in force.
 - `src/iee/connector.ts`: read-only connectors (upload, folder path, https GET, SFTP through a read-only client interface) with a timeout, a size limit, fail-closed settings, credential redaction and a circuit breaker. Failure-injection tests cover refused, 5xx, no body, slow start, stalled or oversize body, path escape, symlink, truncated and wrongly encoded files. No real SFTP client is bundled. Tests exercise the interface with doubles.
 - Still to build then: routes and screens for mappings, loads and extracts (with screenshots at four widths). The entry above builds them.

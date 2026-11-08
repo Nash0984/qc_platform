@@ -129,7 +129,7 @@ Open question for Graham: the case-read contract with the eligibility system (`j
 A jurisdiction edits its access settings from the product, never below the legal floor.
 
 - **The legal floor.** Federal reviewers cannot be blocked. The administrator holds no case access. Committee-type roles see nothing before transmission. A reviewer cannot clear their own case. The code is in `server/policy/fixed_permission_limits.ts`.
-- **Who signs off.** The system administrator proposes (`access:propose`). The QC director approves with a second-step check (gate HG-8). The security manager concurs with a second-step check (gate HG-9). Nobody signs off a change they proposed or approved. The security auditor never approves.
+- **Who signs off.** The agency administrator proposes (`access:propose`). The QC director approves with a second-step check (gate HG-8). The security manager concurs with a second-step check (gate HG-9). Nobody signs off a change they proposed or approved. The security auditor never approves.
 - **Rollback.** A rollback is a new proposal with the same sign-offs.
 - **What is stored.** The table `access_changes` holds one row per change. Each row is versioned, has an effective date, a reason, a legal or operational basis, and the three sign-offs.
 - **Audit.** A change and its audit entry save in one database transaction. If the audit entry cannot be saved, the change is refused. Refusals are audited too.

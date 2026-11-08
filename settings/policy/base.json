@@ -7,6 +7,7 @@
     "iee_worker": "Eligibility worker",
     "iee_supervisor": "Eligibility supervisor",
     "county_staff": "Local office lead",
+    "system_admin": "Agency administrator",
     "$note": "Agencies use different titles. Delaware RFI HSS-25-050: Program Compliance Specialist I/II. NYC HRA: QC Case Review Supervisor. Minnesota: QC Lead Worker. Retitle here without code changes."
   },
   "roleFunctions": {

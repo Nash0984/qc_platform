@@ -224,7 +224,7 @@ export class IncomeService {
     if (b.dataSource !== 'case' && !(await this.restrictedAllowed()))
       throw new DomainError(
         'restricted_off',
-        'Income from the IRS or SSA cannot be entered until your State confirms how that data is handled. A State administrator turns this on under Document checks.',
+        'Income from the IRS or SSA cannot be entered until your agency confirms how that data is handled. An agency administrator turns this on under Document checks.',
         409,
       );
     try {
@@ -499,7 +499,7 @@ export class IncomeService {
           flags.push({
             code: 'self_statement',
             reason:
-              'This income rests on the household’s own statement, which the State does not accept as verification.',
+              'This income rests on the household’s own statement, which the agency does not accept as verification.',
           });
       }
       const match = vs.find(

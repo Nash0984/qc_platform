@@ -48,7 +48,7 @@ export class CallCenterService extends CaseAccessService {
     if (!this.cfg.callCenter?.enabled)
       throw new DomainError(
         'CALLCENTER_DISABLED',
-        "Turn on the call center in this agency's settings first. A system administrator can do it.",
+        "Turn on the call center in this agency's settings first. An agency administrator can do it.",
         404,
       );
     if (!process.env.CALL_HASH_KEY)

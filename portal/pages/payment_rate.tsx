@@ -363,7 +363,7 @@ const tierText = (t: TierResult) =>
 /** Why no rate is shown: the months with no universe count, named, or no finished reviews at all. */
 const noRate = (missing: string[]) =>
   missing.length
-    ? `No rate is shown. ${missing.map(fmtM).join(', ')} ${missing.length === 1 ? 'has' : 'have'} finished reviews but no universe count (the number of active cases that month). Ask your system admin to load the count for ${missing.length === 1 ? 'that month' : 'those months'} with the sample frame. A rate built on a guessed count would look right and be wrong.`
+    ? `No rate is shown. ${missing.map(fmtM).join(', ')} ${missing.length === 1 ? 'has' : 'have'} finished reviews but no universe count (the number of active cases that month). Ask an agency administrator to load the count for ${missing.length === 1 ? 'that month' : 'those months'} with the sample frame. A rate built on a guessed count would look right and be wrong.`
     : 'No rate is shown. No finished reviews with benefits issued are on file for this year yet.';
 
 /** The jurisdiction's own weighted payment error rate beside the published jurisdiction and national rates, the review results, the cost-share tier, what-if scenarios and the sample plan. */
