@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Case review: an active case the agency issued nothing for is not subject to review
+
+- An active case coded complete (Form FNS-380-1 item 7 code 1) whose authorized allotment is $0 once restored or back benefits are left out cannot leave Determination. The check tells the reviewer to code it 2 not subject to review (Handbook 310 s.130, s.332).
+- REV-05, REV-22 and REV-23 in `analysis/qc_platform/BUSINESS_RULES.md` are High, with tests in `test/authorized_allotment.test.ts` and `test/workflow.test.ts`. Counts: 68 High, 4 Medium, 105 Low.
+- `analysis/qc_platform/MODERNIZATION_BRIEF.md` section 5 now points to the rule list in `BUSINESS_RULES.md` in place of its own stale copy.
+
 ## 2026-11-08 Second Look: the approval records the scoring code digest
 
 - New column `second_look_evidence.code_sha256`, NOT NULL: the SHA-256 of the scoring code that scored the evidence. Graham O'Neill approved the name on 2026-11-08. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
