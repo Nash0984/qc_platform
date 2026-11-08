@@ -24,7 +24,7 @@ On the 380 worksheet (Basic Program Requirements) and Handbook 310 section 811 (
 Reversed 2026-10-19: 110 removed from the error element list (FNS-380-1 lists elements from 111).
 
 ## Federal reviewer role audit (2026-10-12)
-fns_reviewer holds only case:read:all and analytics:read:state, so it cannot write. The readOnly flag is shown in the UI but not enforced in code; protection rests on the role having no write permissions. Duty text cites QC Policy Memo 17-01.
+fna_reviewer holds only case:read:all and analytics:read:state, so it cannot write. The readOnly flag is shown in the UI but not enforced in code; protection rests on the role having no write permissions. Duty text cites QC Policy Memo 17-01.
 ## Giannella trees
 Present for AZ, ME, MD, MO only (49 of 53 missing: Drive zip over the connector limit). Feature definitions not stated on the images; reuse permission for a white-label product not yet requested from the author.
 

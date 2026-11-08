@@ -94,7 +94,7 @@ export const roleName = (r: string): string => {
   if (typeof own === 'string' && own) return own;
   const t = r
     .split('_')
-    .map(w => (['qc', 'qa', 'fns', 'iee'].includes(w) ? w.toUpperCase() : w))
+    .map(w => (['qc', 'qa', 'fna', 'iee'].includes(w) ? w.toUpperCase() : w))
     .join(' ');
   return t ? t[0].toUpperCase() + t.slice(1) : r;
 };

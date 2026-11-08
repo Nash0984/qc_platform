@@ -100,7 +100,7 @@ function overrideProblems(r: RuleRecord, at: Place): string[] {
   if (!at.known || at.isRoot || !at.heldAbove(r.id)) return [];
   if (!r.authority)
     return [
-      'A rule that reuses the id of a rule above must say what authority lets it differ (option, demonstration, waiver, jurisdiction_only or jurisdiction_set_fns_approved)',
+      'A rule that reuses the id of a rule above must say what authority lets it differ (option, demonstration, waiver, jurisdiction_only or jurisdiction_set_fna_approved)',
     ];
   if (!OVERRIDE_AUTHORITIES.includes(r.authority))
     return [

@@ -266,7 +266,7 @@
         }
       ]
     },
-    "fns_reviewer": {
+    "fna_reviewer": {
       "kind": "human",
       "casework": false,
       "readOnly": true,
@@ -398,7 +398,7 @@
     ["iee_worker", "qc_director"],
     ["iee_worker", "policy_staff"],
     ["iee_worker", "county_staff"],
-    ["iee_worker", "fns_reviewer"],
+    ["iee_worker", "fna_reviewer"],
     ["iee_worker", "security_auditor"],
     ["iee_worker", "security_manager"],
     ["iee_worker", "system_admin"],
@@ -408,7 +408,7 @@
     ["iee_supervisor", "qc_director"],
     ["iee_supervisor", "policy_staff"],
     ["iee_supervisor", "county_staff"],
-    ["iee_supervisor", "fns_reviewer"],
+    ["iee_supervisor", "fna_reviewer"],
     ["iee_supervisor", "security_auditor"],
     ["iee_supervisor", "security_manager"],
     ["iee_supervisor", "system_admin"],
@@ -419,7 +419,7 @@
     ["call_center_staff", "qc_director"],
     ["call_center_staff", "policy_staff"],
     ["call_center_staff", "county_staff"],
-    ["call_center_staff", "fns_reviewer"],
+    ["call_center_staff", "fna_reviewer"],
     ["call_center_staff", "security_auditor"],
     ["call_center_staff", "security_manager"],
     ["call_center_staff", "system_admin"],
@@ -439,7 +439,7 @@
     ["qa_vendor", "qc_supervisor"],
     ["qa_vendor", "qc_director"],
     ["qa_vendor", "system_admin"],
-    ["qa_vendor", "fns_reviewer"],
+    ["qa_vendor", "fna_reviewer"],
     ["qa_vendor", "policy_staff"]
   ],
   "separationOfDuties": [

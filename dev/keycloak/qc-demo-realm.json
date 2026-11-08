@@ -101,7 +101,7 @@
       "name": "qcp-call_center_staff"
     },
     {
-      "name": "qcp-fns_reviewer"
+      "name": "qcp-fna_reviewer"
     },
     {
       "name": "qcp-system_admin"
@@ -230,7 +230,7 @@
           "temporary": false
         }
       ],
-      "groups": ["/qcp-fns_reviewer"]
+      "groups": ["/qcp-fna_reviewer"]
     },
     {
       "username": "admin@demo.example",
