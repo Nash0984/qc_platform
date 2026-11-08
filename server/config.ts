@@ -49,6 +49,8 @@ const HTTPS_ADDRESS = /^https:\/\/[^\s@]+$/;
  * https://regex101.com/?flavor=javascript&regex=%5E%5BA-Z%5D%5BA-Z0-9_%5D%2A%24&flags=gm&testString=SCIM_TOKEN%0Ascim_token%0A1TOKEN */
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 
+/** Bounds and default of `sampling.undersampleLimitPct`, in percent (7 CFR 275.11(c)(2); the agency sets what "excessive" is). */
+const UNDERSAMPLE_LIMIT = {min: 0, max: 50, default: 5} as const;
 const Duty = z.object({text: z.string(), source: z.string()});
 const Role = z.object({
   kind: z.enum(['human', 'service']),
@@ -400,10 +402,23 @@ export const AgencyConfigSchema = z.object({
         .optional(),
     })
     .prefault({}),
-  /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
+  /**
+   * Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded.
+   * `undersampleLimitPct`: how far, in percent of the plan's share for the months so far, the sample list may fall short
+   * before the plan read says the shortfall must be made up in the fiscal year (7 CFR 275.11(c)(2): "Excessive undersampling
+   * must be corrected during the annual review period"). Neither 7 CFR 275 nor Handbook 310 says what "excessive" is, so
+   * each agency sets it; the default of 5 was confirmed by the subject expert on 2026-11-08. 0 flags any shortfall.
+   */
   sampling: z
-    .object({requireSampleList: z.boolean().default(false)})
-    .optional(),
+    .object({
+      requireSampleList: z.boolean().default(false),
+      undersampleLimitPct: z
+        .number()
+        .min(UNDERSAMPLE_LIMIT.min)
+        .max(UNDERSAMPLE_LIMIT.max)
+        .default(UNDERSAMPLE_LIMIT.default),
+    })
+    .prefault({}),
   /** Flags shown to the worker on a case. `dormantEbtDays` is how many days without EBT use make an account dormant; with no value the dormant flag is off. */
   caseFlags: z
     .object({dormantEbtDays: z.number().int().min(1).max(3650).optional()})

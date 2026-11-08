@@ -12,6 +12,24 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Sampling: the plan read flags undersampling that must be made up in the fiscal year
+
+- SAM-14 in `analysis/qc_platform/BUSINESS_RULES.md` is High. Graham O'Neill confirmed the rule as subject expert on 2026-11-08.
+- Undersampling (7 CFR 275.11(c)(2): "Excessive undersampling must be corrected during the annual review period"). `GET /api/sample/plan` returns `drawnToDate`, the rows on the sample list for the year and type, and `undersampledBy`, the whole cases the list is short of the plan's share for October through the latest month with a list. While `qc.sample.undersampling_correction_required` is true and the shortfall is more than the agency's limit, `undersampleNotice` says how many cases to draw before the fiscal year ends; otherwise it is null.
+- New agency setting `sampling.undersampleLimitPct` in `server/config.ts`: percent of the plan's share, default 5, from 0 to 50. 7 CFR 275 and Handbook 310 do not say what "excessive" is, so each agency sets it. The `sampling` block now always exists, with its defaults, when a deployment file leaves it out.
+- The Sample plan panel on the payment error rate page shows the notice as a warning.
+- `BUSINESS_RULES.md` line references into `test/sampling.test.ts`, `server/domain/sample_service.ts` and `server/domain/qc_rules.ts` point at the current lines again; the SAM-12 to SAM-16 change had moved them.
+
+## 2026-11-08 Sampling: no substitution, a reselected case reviewed each time, and an alternative design with FNA approval
+
+- SAM-12, SAM-13 and SAM-16 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Graham O'Neill confirmed each rule and plan as subject expert on 2026-11-08.
+- No substitution (7 CFR 275.11(c)(1)). `POST /api/sample/list` reads `qc.sample.substitution_allowed` for the sample month. A file that puts another month, type or case number behind a loaded review number gets 409 `conflict`, cites the regulation, says nothing was loaded and says what to do. The audit entry names the rule.
+- A reselected case is reviewed each time (7 CFR 275.11(c)(1)). `POST /api/intake` reads `qc.sample.reselected_case_reviewed_each_time` and names it in the audit entry. Each review number on the list becomes its own review; nothing joins reviews by case number. A test loads one case number in two months, and one negative case twice in one month, and gets four reviews.
+- Alternative design (7 CFR 275.11(b)(4)). `PUT /api/sample/plan` takes formula `alternative`. While `qc.sample.alternative_design_requires_fns_approval` is true it needs `fnaApprovalRef` (1 to 200 characters), and it always needs `requiredAnnual`, the size FNA approved, because the regulation gives no formula. `GET /api/sample/plan` returns `fnaApprovalRef`. A rule record that says what the regulation forbids stops the work with a 409 `bad_value` that says how to fix it.
+- `server/db/schema.sql`: `sample_plans.formula` allows `alternative`, and `sample_plans.fna_approval_ref` is new. The schema changed in place (the pre-launch rule, `server/db/client.ts:31`), so rebuild existing development databases ([Rebuild a database](DATABASE.md#rebuild-a-database-before-launch-only)).
+- `BUSINESS_RULES.md` counts are recounted from the rule entries: the corrective action row and total had not counted CAP-07 to CAP-10 as High, and those four now name their test file.
+- `server/domain/sampling.ts` comments say "agency-computed" in place of "State-computed" (docs/COPY_STANDARD.md; Codacy review of PR #115).
+
 ## 2026-11-08 Four internal ids say FNA: role, help contact, policy document type and rule authority
 
 - Owner decision, 2026-11-08: the role `fns_reviewer` is now `fna_reviewer`, the help contact `fns_regional_office` is `fna_regional_office`, the policy document type `fns_memo` is `fna_memo`, and the rule authority `jurisdiction_set_fns_approved` is `jurisdiction_set_fna_approved`. The Keycloak demo group `qcp-fns_reviewer` is now `qcp-fna_reviewer`. The demo reviewer's office reads "FNA Regional Office"; its sign-in `fns@demo.example` is unchanged.
