@@ -41,6 +41,7 @@ const LABELS: Record<string, string> = {
   'case:read:state': 'Read cases from every office in the agency',
   'case:read:transmitted': 'Read cases after they go to the Federal office',
   'case:read:unit': "Read their unit's cases",
+  'case:reopen': 'Reopen a cleared case before it goes to FNA',
   'case:return': 'Return cases to the reviewer',
   'case:submit:assigned': 'Send their own cases for supervisory review',
   'case:work:assigned': 'Work cases assigned to them',

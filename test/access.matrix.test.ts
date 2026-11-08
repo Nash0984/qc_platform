@@ -77,7 +77,7 @@ async function world() {
     'the demo data gives both seeded reviewers a case',
   );
 
-  /** Who may read which cases, taken from the documents. DE-1.3: only the assigned reviewer, their supervisor and permitted roles. DE-8.1: the federal reviewer reads, statewide management reads. Auth design: the system administrator cannot read cases. */
+  /** Who may read which cases, taken from the documents. DE-1.3: only the assigned reviewer, their supervisor and permitted roles. DE-8.1: the federal reviewer reads, statewide management reads. Auth design: the agency administrator cannot read cases. */
   const sees: Record<string, string[]> = {
     'reviewer1@demo.example': own.r1,
     'reviewer2@demo.example': own.r2,

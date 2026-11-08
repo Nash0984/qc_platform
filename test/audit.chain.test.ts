@@ -52,6 +52,25 @@ test('a different State on the same database has its own chain', async () => {
   assert.equal((await x.verify()).ok, true);
   assert.equal((await y.verify()).ok, true);
 });
+test('a detail value left undefined is stored as valid JSON and the chain still checks', async () => {
+  const db = await openTestDb();
+  const a = new Audit(db, 'undefined-detail');
+  await a.append({
+    action: 'probe',
+    outcome: 'deny',
+    detail: {rule: undefined, list: [1, undefined], kept: 'yes'},
+  });
+  const [row] = await q<{detail: unknown}>(
+    db,
+    "SELECT detail::text AS detail FROM audit_log WHERE agency_id = 'undefined-detail'",
+  );
+  assert.deepEqual(JSON.parse(String(row.detail)), {
+    kept: 'yes',
+    list: [1, null],
+  });
+  assert.equal((await a.verify()).ok, true);
+});
+
 test('DE-6.2: a row altered outside the app is found, and so is a deleted or reordered link', async () => {
   const db = await openTestDb();
   const a = new Audit(db, 'tamper');

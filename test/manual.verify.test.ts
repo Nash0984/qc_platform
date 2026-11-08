@@ -7,7 +7,7 @@
  * @see X-19.1; X-19.2; X-19.4
  * @remarks
  * Data handled: synthetic test data only (an invented two-edition manual, demo-agency cases); the one real-text case reads public Handbook 310 and 7 CFR text from settings/sources.
- * Access: runs as policy staff (param:propose), a QC reviewer, a director and the system administrator.
+ * Access: runs as policy staff (param:propose), a QC reviewer, a director and the agency administrator.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

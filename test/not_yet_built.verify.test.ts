@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle, and the outbound.blocked audit row for each refused call) and X-21.3 (release package manifest) are built and run as plain tests.
+ * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle, and the outbound.blocked audit row for each refused call, written only by the app whose call it was) and X-21.3 (release package manifest) are built and run as plain tests.
  * @module not_yet_built.verify.test
  * @see X-19.12; X-19.13; X-19.14; X-21.1; X-21.3
  * @remarks
@@ -190,32 +190,37 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
   }
 });
 
-test('X-21.1: every refused outbound call writes an outbound.blocked audit row naming the host (NIST AU-2, AU-12)', async () => {
-  const {app, db} = await bootWorld();
+test('X-21.1: every refused outbound call writes an outbound.blocked audit row naming the host, in the app whose call it was (NIST AU-2, AU-12)', async () => {
+  const mine = await bootWorld();
+  // A second app in the same process, with its own settings and database: it must not audit the first app's refusals.
+  const other = await bootWorld();
   try {
     assert.throws(
-      () => checkOutbound('https://not-listed.example/x', []),
+      () =>
+        checkOutbound('https://not-listed.example/x', mine.cfg.outboundHosts),
       /may not call not-listed\.example/,
     );
+    // A call checked against a list no app built is refused and audited by no app.
+    assert.throws(() => checkOutbound('https://not-listed.example/y', []));
+    const blocked = (db: typeof mine.db) =>
+      db
+        .query<{outcome: string; resource_id: string}>(
+          "SELECT outcome, resource_id FROM audit_log WHERE action = 'outbound.blocked'",
+        )
+        .then(r => r.rows);
     // The audit append runs after the refusal; wait for the row.
     let rows: {outcome: string; resource_id: string}[] = [];
     for (let i = 0; i < 50 && !rows.length; i++) {
-      rows = (
-        await db.query<{outcome: string; resource_id: string}>(
-          "SELECT outcome, resource_id FROM audit_log WHERE action = 'outbound.blocked'",
-        )
-      ).rows;
+      rows = await blocked(mine.db);
       if (!rows.length) await new Promise(r => setTimeout(r, 20));
     }
-    // Other servers this file left open hold listeners too, so count only that each row names the host and is a denial.
-    assert.ok(rows.length >= 1, 'a refused call writes an audit row');
-    assert.ok(
-      rows.every(
-        r => r.outcome === 'deny' && r.resource_id === 'not-listed.example',
-      ),
-    );
+    assert.deepEqual(rows, [
+      {outcome: 'deny', resource_id: 'not-listed.example'},
+    ]);
+    assert.deepEqual(await blocked(other.db), []);
   } finally {
-    await app.close();
+    await mine.app.close();
+    await other.app.close();
   }
 });
 

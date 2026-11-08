@@ -7,7 +7,7 @@
  * @see docs/ROLE_MODEL.md; QC Policy Memo 16-02; QC Policy Memo 17-01; 7 CFR 277.18(m)
  * @remarks
  * Data handled: none - role and permission names only.
- * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
+ * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:reopen, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
 import {type AgencyConfig, rolesFor, validateInvariants} from '../config.js';
 
@@ -46,10 +46,11 @@ export const FEDERAL_REVIEWER_MINIMUM = [
   'analytics:read:state',
 ];
 
-/** SOD-1 and SOD-2 (Memo 16-02 bias rule): the person who reviewed a case does not clear or amend it, so the reviewer role never holds those powers. */
+/** SOD-1, SOD-2 and SOD-8 (Memo 16-02 bias rule): the person who reviewed a case does not clear, amend or reopen it, so the reviewer role never holds those powers. */
 const REVIEWER_NEVER = (p: string) =>
   p === 'case:clear' ||
   p === 'case:return' ||
+  p === 'case:reopen' ||
   p.startsWith('case:amend') ||
   p === 'case:assign' ||
   p.startsWith('transmit:') ||

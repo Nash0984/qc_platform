@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M), error findings, narratives, supervisory review (clear or return), and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M), error findings, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -12,7 +12,7 @@
  * @see QC PM 09-02
  * @remarks
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
- * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
+ * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; reopening a cleared, unreleased case needs case:reopen with step-up and a reason; the regional panel needs regional:record. The server enforces these.
  */
 import {
   allowedNatures,
@@ -602,6 +602,7 @@ export default function CasePage({
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
   const [am, setAm] = useState({field: '', text: '', reason: ''});
+  const [reopenWhy, setReopenWhy] = useState('');
   const [letter, setLetter] = useState<string | null>(null);
   const [ct, setCt] = useState({
     kind: 'Phone call',
@@ -624,6 +625,13 @@ export default function CasePage({
       'Write the reason for the change',
     ],
   ]);
+  const reopenChk = useCheck([
+    [
+      'reason',
+      reopenWhy.trim().length >= 5,
+      'Write at least 5 characters on why you are reopening this case',
+    ],
+  ]);
   // Each case gets its own browser tab title, so two open cases can be told apart.
   useEffect(() => {
     if (!C?.summary) return;
@@ -643,6 +651,8 @@ export default function CasePage({
     s.reviewerId === S.me!.user!.id &&
     s.stage < marks().supervisory_review;
   const canClear = has('case:clear') && s.stage === marks().supervisory_review;
+  // A released case is reopened only by a Regional Office return, so the button shows on a cleared case only.
+  const canReopen = has('case:reopen') && s.stage === marks().cleared;
   const clearedOn: string | undefined = [...(C.clearances ?? [])]
     .reverse()
     .find(c => c.decision === 'cleared')?.at;
@@ -728,6 +738,28 @@ export default function CasePage({
           : 'Case returned to the reviewer',
       );
       go('/review');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const reopen = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await stepUp(() =>
+        api<{withdrawn: string[]}>('POST', `/api/cases/${id}/reopen`, {
+          reason: reopenWhy,
+        }),
+      );
+      toast.success(
+        r.withdrawn.length
+          ? `Case reopened. The draft ${TERMS.uploadFile} that held it was withdrawn. Clear the case again, then make a new one.`
+          : `Case reopened. It is back in ${inSentence(supervisoryReviewStage())}.`,
+      );
+      setReopenWhy('');
+      await reload();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -903,7 +935,7 @@ export default function CasePage({
         </Panel>
       )}
 
-      {(canClear || C.clearances.length > 0) && (
+      {(canClear || canReopen || C.clearances.length > 0) && (
         <Panel
           className="mb-4"
           title={supervisoryReviewStage()}
@@ -987,6 +1019,34 @@ export default function CasePage({
                 </Button>
               </div>
             </div>
+          )}
+          {canReopen && (
+            <Form
+              className="mt-3"
+              check={reopenChk}
+              onSubmit={reopenChk.submit(() => void reopen())}
+            >
+              <Banner tone="warn">
+                Reopen this case if its cleared findings need another look
+                before it goes to the {TERMS.federal} (FNA). It goes back to{' '}
+                {inSentence(supervisoryReviewStage())}, and it must be cleared
+                again. The app asks for your {TERMS.secondStep} again. You
+                cannot reopen a case you reviewed yourself.
+              </Banner>
+              <AreaField
+                id={reopenChk.id('reason')}
+                label="Why are you reopening this case?"
+                hint="Write at least 5 characters. The reason is saved in the case history."
+                error={reopenChk.err('reason')}
+                value={reopenWhy}
+                onChange={e => setReopenWhy(e.target.value)}
+              />
+              <div>
+                <Button type="submit" variant="outline" disabled={busy}>
+                  Reopen the case
+                </Button>
+              </div>
+            </Form>
           )}
         </Panel>
       )}

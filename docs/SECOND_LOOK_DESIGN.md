@@ -89,6 +89,10 @@ Every list passes the same checks when it loads:
 - The file's SHA-256 digest (a fixed-length fingerprint of the file) must match the one in `MANIFEST.json`. A file that differs is refused.
 - A file over the limits in `LIMITS` in `server/domain/second_look_rules.ts` is refused before parsing. The limits cover file size, rows, columns, field length and conditions per rule.
 - A list with no core rule in any band is refused.
+- A learned list also needs its model card digest (`cardSha256`) and its scoring code digest (`codeSha256`) in its `learned` manifest entry. The card must match its digest. The code digest must match the code the server runs. A list with either digest missing or different is refused, and the message says to publish the list again and approve it again.
+- A delivered list needs the manifest's own `codeSha256`: the scoring code the delivered lists were last checked against. It must match the code the server runs. A missing or different digest is refused, and the message says to check the delivered lists against the running code, record its digest in `MANIFEST.json`, prepare new evidence and approve the list again.
+
+The scoring code is the files named in `SCORING_CODE_FILES` in `server/domain/second_look_rules.ts`, in that order: the feature builder and the rule loader and screen. Its digest is the SHA-256 of their `sha256sum` lines, so `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root gives the same value. The publish step writes it. A change to either file means every learned list must be published again, then get new evidence and a new approval. For the delivered lists, `test/second_look_rules.independent.test.ts` checks them against the changed code, then the new digest goes into `MANIFEST.json` as `codeSha256`. `test/second_look_rules.test.ts` fails until it does.
 
 The digest proves the file is the one on record. It does not prove who wrote the file.
 
@@ -108,6 +112,8 @@ A row holds:
 - the ranks of the rules that fired, the missing inputs, and the feature values
 - the provenance `unvalidated_prior`, and who or what ran the look
 
+A month run whose approved list does not load, or whose list file is not the one the approval scored, still writes one row for each case of the month. The result is `unavailable` and the reason is the refusal's code: `bad_list` (the list, its card or its scoring code digest does not match) or `list_changed` (the list was published again, or the scoring code changed, after its evidence). The row holds the digest the approval scored. The run row counts every case as unavailable, the work list is empty, and the audit entry has outcome `failure` with the reason. The person or job that started the run gets the refusal (409) with what to do. The case page shows each reason in plain words that say what to do, never the code.
+
 A database check keeps `unavailable` and its reason together. The audit entry holds the result, reason, model, version and digest. It does not hold the figures.
 
 ## Who does what
@@ -120,7 +126,7 @@ A database check keeps `unavailable` and its reason together. The audit entry ho
 | Work the list and record a decision              | QC supervisor. A QC reviewer works only the cases a supervisor gave them | A decision is never edited. A newer one replaces it in view         |
 | Give a case to a reviewer                        | QC supervisor                                                            | The reviewer reports to that supervisor                             |
 | Read run reports and see why each case is listed | QC director, policy staff, Federal reviewer                              | These people cannot decide or assign                                |
-| Prepare evidence and propose a settings change   | System administrator                                                     | A reason of at least 10 characters                                  |
+| Prepare evidence and propose a settings change   | Agency administrator                                                     | A reason of at least 10 characters                                  |
 | Approve or reject a settings change              | QC director                                                              | A second sign-in step, a note, and never the person who proposed it |
 | Turn the list off at once                        | One QC director                                                          | A second sign-in step and a reason. No second person                |
 
@@ -152,7 +158,7 @@ Each settings change is versioned and stays on record. The pages call a change "
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Proposed: System administrator proposes
+    [*] --> Proposed: Agency administrator proposes
     Proposed --> Active: QC director approves
     Proposed --> Rejected: QC director rejects
     Proposed --> Withdrawn: Proposer withdraws
@@ -165,13 +171,13 @@ Approval of a change is refused as stale if the active version moved after the p
 {% step %}
 ### Prepare the evidence
 
-The system administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
+The agency administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It also keeps the SHA-256 of the list file it scored (`rules_sha256`) and of the scoring code that scored it (`code_sha256`). A proposal, an approval and each month run refuse the change (`list_changed`) when the list has other bytes now, because it was published again after the evidence was prepared, or when the code running now is not the code that scored the evidence. The message says to prepare new evidence and approve again. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
 {% endstep %}
 
 {% step %}
 ### Propose the change
 
-The system administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list.
+The agency administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list.
 {% endstep %}
 
 {% step %}

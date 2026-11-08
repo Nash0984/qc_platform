@@ -151,7 +151,7 @@ export class DocumentService {
     }
     throw new DomainError(
       'scan_unavailable',
-      'The virus scanner did not answer, so the file was not saved. Try again in a few minutes. If it keeps happening, tell your system administrator.',
+      'The virus scanner did not answer, so the file was not saved. Try again in a few minutes. If it keeps happening, tell the platform team.',
       503,
     );
   }

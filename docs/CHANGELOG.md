@@ -12,6 +12,47 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Second Look: the approval records the scoring code digest
+
+- New column `second_look_evidence.code_sha256`, NOT NULL: the SHA-256 of the scoring code that scored the evidence. Graham O'Neill approved the name on 2026-11-08. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- Evidence prepare stores the running code's digest. Proposal, approval and each month run refuse evidence scored by other code (`list_changed`, 409) and say to prepare new evidence and approve again. A refused run records every case as unavailable with that reason.
+- The case page shows why a case was not scored in plain words that say what to do, in place of codes such as `bad_list` and `list_changed`.
+- GRD-08 and GRD-09 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 65 High, 5 Medium, 107 Low.
+
+## 2026-11-08 Second Look: delivered lists carry a scoring code digest, and a refused run records unavailable scores
+
+- `settings/screening/giannella-snap-qc/MANIFEST.json` has a top-level `codeSha256`: the scoring code the delivered lists were last checked against. Load, proposal and approval refuse a delivered list when it is missing or differs from the running code. A change to `second_look_features.ts` or `second_look_rules.ts` now needs the new digest there, after `test/second_look_rules.independent.test.ts` passes.
+- A month run that is refused because its list does not load (`bad_list`) or is not the file the approval scored (`list_changed`) writes one `unavailable` row per case with that code as the reason, a run row with every case unavailable, and an audit entry with outcome `failure`. Then it returns the refusal (409). A list that does not load was a 500 before.
+- GRD-08 and GRD-09 stay Medium: the approval holds no code digest, so a code change that comes with a new manifest digest keeps its old approval.
+
+## 2026-11-08 Second Look: the scoring code digest and the scored list digest are checked
+
+- Publish writes `codeSha256` into each learned list's manifest entry: the SHA-256 of the scoring code named in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts`), `second_look_features.ts` then `second_look_rules.ts`. Load, proposal and approval compare it with the running code. A missing or different digest is refused with what to do: publish the list again and approve it again. Owner decision 2026-11-08.
+- New column `second_look_evidence.rules_sha256`: the SHA-256 of the list file the evidence scored. Proposal, approval and each month run refuse a list with other bytes (`list_changed`). `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- GRD-08 and GRD-09 in `analysis/qc_platform/BUSINESS_RULES.md` are Medium, up from Low. They stay below High because the delivered lists carry no code digest and a refused run shows no "unavailable" scores. Counts: 63 High, 7 Medium, 107 Low.
+
+## 2026-11-08 A supervisor can reopen a cleared case before release
+
+- New `POST /api/cases/:id/reopen` (`cases.reopen`) sends a cleared case that is not yet released to FNA back to supervisory review. It needs the new permission `case:reopen`, a reason of at least 5 characters, a person at AAL2 with a fresh second step (the HG-3 checks), and someone other than the case reviewer (new rule SOD-8). Graham O'Neill approved the names on 2026-11-08.
+- `case:reopen` goes to `qc_supervisor`, the role that holds `case:clear`. The reviewer role can never hold it (`server/policy/fixed_permission_limits.ts`).
+- A released case is refused (409 `already_released`). It goes back only through the Regional Office return.
+- The trigger `cases_protect_findings` lets a cleared case past its lock only when the session value `qcp.case_reopen` names that case. Even then, the case can only move to supervisory review, with `cleared_by` and `cleared_at` emptied and its findings unchanged.
+- The next clearing freezes a new round in `case_results` or `negative_case_results`. `frozenRound` now counts a reopen like a Regional Office return, so rounds never collide.
+- A draft upload file that holds the case becomes `withdrawn`, because its file text came from the old round. The REP-18 refusal now says "Reopen each case, clear it again in supervisory review, then make a new Federal upload file."
+- Each reopen writes a `case_events` row with `how = 'reopen'` and an audit row `case.reopen`. Each refused reopen writes a `deny` audit row with the reason given.
+- The case page shows a Reopen button with a reason box on a cleared, unreleased case to holders of `case:reopen`.
+- `schema.sql` changed in place: `case_events.how` allows `reopen`, and `transmittals.status` allows `withdrawn`. Rebuild development databases.
+
+## 2026-11-08 Consents: use and disclose kept apart, with the wording agreed to saved on each consent
+
+- Owner decisions of 2026-11-08 (Graham O'Neill). `income_consents` gains `kind` (`use` or `disclose`; 26 CFR 301.7216-3(c)(1) needs separate consents for each), `purpose`, `recipient` (required for `disclose`, empty for `use`) and `wording`, the exact consent text the person agreed to, copied in when the consent is recorded. A consent must run out after the day it was given (database check and a 422 that says what to do); the same day was allowed before.
+- `income_settings` gains `consent_use_wording` and `consent_disclose_wording`. Empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1)(c) and 5.04(1)(a), read word for word at run time from `settings/sources/irs-rev-proc-2013-14.txt` after its digest is checked. `GET /api/income-settings` returns both fields and `consentWordingDefaults`; `PUT /api/income-settings` takes both. Document checks lets the agency set its own text and shows the IRS wording while a box is empty.
+- A request to an employer (draft and log) needs an active consent to disclose that has not run out. A consent to use gets 409 `no_consent` with what to do. The case panel asks for the kind, purpose and recipient, shows the wording that will be saved, and lists each consent's kind and purpose. The `employer.consent` audit entry names the kind.
+- A consent with no end date ends one year after the date given (Rev. Proc. 2013-14 section 5.04(1); 26 CFR 301.7216-3(b)(5)). The date is stored when the consent is recorded, so `income_consents.expires_on` is NOT NULL. Staff may still set an earlier date. The consent list always shows the end date.
+- A request is refused with 409 `no_consent` when the employer named on it is not the consent's recipient, compared ignoring case and extra spaces. The message says to record a consent to disclose that names that employer.
+- The "not turned on" error says "agency" in place of "State" (docs/COPY_STANDARD.md).
+- `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases ([Rebuild a database](DATABASE.md#rebuild-a-database-before-launch-only)).
+
 ## 2026-11-08 Business rules: duplicates merged, ended bonus rules removed, 10 rules added
 
 - `analysis/qc_platform/BUSINESS_RULES.md` lists 177 rules, down from 192: 123 P0, 41 P1, 13 P2; 63 High, 5 Medium, 109 Low. 73 P0 rules are below High (3 Medium, 70 Low). The counts are recounted from the rule cards.
@@ -925,7 +966,7 @@ Commit: `5656baf`.
 
 ## 2026-10-13 IEE mapping registry, jurisdiction parameters, connectors
 
-- Mapping registry (in the baseline schema): a system administrator proposes each agency's mapping, and the QC director approves it (new gate HG-11, step-up, SOD-6). An agency with none approved has none. A real extract loads only under the mapping approved for its agency.
+- Mapping registry (in the baseline schema): an agency administrator proposes each agency's mapping, and the QC director approves it (new gate HG-11, step-up, SOD-6). An agency with none approved has none. A real extract loads only under the mapping approved for its agency.
 - `src/iee/parameters.ts`: the utility standard comes from the platform's own jurisdiction rules for the jurisdiction and sample month (no new parameter store), never from the extract. It reads "unavailable" with the reason when no rule is in force.
 - `src/iee/connector.ts`: read-only connectors (upload, folder path, https GET, SFTP through a read-only client interface) with a timeout, a size limit, fail-closed settings, credential redaction and a circuit breaker. Failure-injection tests cover refused, 5xx, no body, slow start, stalled or oversize body, path escape, symlink, truncated and wrongly encoded files. No real SFTP client is bundled. Tests exercise the interface with doubles.
 - Still to build then: routes and screens for mappings, loads and extracts (with screenshots at four widths). The entry above builds them.
