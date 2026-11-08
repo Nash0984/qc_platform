@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
  * @module workflow.test
  * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
  * @remarks
@@ -1385,4 +1385,58 @@ test('REV-05: an active case the agency issued nothing for, once restored benefi
   );
   g = await svc.get(rev1, c.id);
   assert.ok(!g.gate.items.some(i => i.text === ask));
+});
+
+test('REV-29: a negative case dropped by the oversampling correction (item N code 4) or listed in error (code 2) needs no FNS-245 findings and is cleared with no valid or invalid result', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  // 7 CFR 275.13(e)(2): "(i) A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame."
+  // FNS-245 item N: "If Code 2 is entered in this item, no further entries are required on this schedule."
+  const codes = [DISP_NOT_SUBJECT, '4'];
+  for (const [i, code] of codes.entries()) {
+    const id = mine[i].id;
+    await workCaseToDetermination(svc, rev1, id, null);
+    await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [id]);
+    let g = await svc.get(rev1, id);
+    await svc.update(
+      rev1,
+      id,
+      {findings: [], disposition: code},
+      g.summary.version,
+    );
+    g = await svc.get(rev1, id);
+    assert.deepEqual(
+      g.gate.items.filter(x => !x.ok),
+      [],
+      `code ${code} asks for no FNS-245 item`,
+    );
+    assert.ok(!g.gate.items.some(x => x.text.startsWith('FNS-245 findings')));
+    await svc.advance(rev1, id, g.summary.version);
+    g = await svc.get(rev1, id);
+    const words =
+      'The reviewer found that this action was not subject to review and recorded the reason on Form FNS-245 item N.';
+    await svc.update(
+      rev1,
+      id,
+      {
+        narrE: words,
+        narrF: words,
+        docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      },
+      g.summary.version,
+    );
+    g = await svc.get(rev1, id);
+    await svc.advance(rev1, id, g.summary.version);
+    await svc.clearance(sup, id, {decision: 'cleared'});
+    const frozen = (
+      await w.db.query<{disposition: string; finding: string | null}>(
+        'SELECT disposition, finding FROM negative_case_results WHERE case_id=$1',
+        [id],
+      )
+    ).rows;
+    assert.deepEqual(frozen, [{disposition: code, finding: null}]);
+  }
 });
