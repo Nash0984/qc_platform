@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks a case's findings against the Handbook code tables and the computed variance, and classifies a cause as agency or client.
+ * @file Checks a case's findings against the Handbook code tables and the computed variance (an excluded variance does not count toward the Item 8 match), and classifies a cause as agency or client.
+ * Lists the 7 CFR 275.12(d)(2) variance exclusions a finding may record, with the questions each rule record needs, and works out the two date facts of the 120-day new-rule window ((d)(2)(vii)(A) to (E)).
  * @module domain/findings
- * @see FNS-380-1 Section 2 items 12-19; Handbook 310 Appendix C
+ * @see FNS-380-1 Section 2 items 12-19; Handbook 310 Appendix C; 7 CFR 275.12(d)(2); Handbook 310 s.750 to 757
  * @remarks
- * Data handled: finding codes, dollar amounts and an optional note; no direct identifiers.
+ * Data handled: finding codes, dollar amounts, an optional note, and the yes-or-no facts and dates of a recorded exclusion; no direct identifiers.
  * Access: none - pure computation.
  */
 import {
