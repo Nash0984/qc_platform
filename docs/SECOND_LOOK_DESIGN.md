@@ -112,7 +112,7 @@ A row holds:
 - the ranks of the rules that fired, the missing inputs, and the feature values
 - the provenance `unvalidated_prior`, and who or what ran the look
 
-A month run whose approved list does not load, or whose list file is not the one the approval scored, still writes one row for each case of the month. The result is `unavailable` and the reason is the refusal's code: `bad_list` (the list, its card or its scoring code digest does not match) or `list_changed` (the list was published again after its evidence). The row holds the digest the approval scored. The run row counts every case as unavailable, the work list is empty, and the audit entry has outcome `failure` with the reason. The person or job that started the run gets the refusal (409) with what to do.
+A month run whose approved list does not load, or whose list file is not the one the approval scored, still writes one row for each case of the month. The result is `unavailable` and the reason is the refusal's code: `bad_list` (the list, its card or its scoring code digest does not match) or `list_changed` (the list was published again, or the scoring code changed, after its evidence). The row holds the digest the approval scored. The run row counts every case as unavailable, the work list is empty, and the audit entry has outcome `failure` with the reason. The person or job that started the run gets the refusal (409) with what to do. The case page shows each reason in plain words that say what to do, never the code.
 
 A database check keeps `unavailable` and its reason together. The audit entry holds the result, reason, model, version and digest. It does not hold the figures.
 
@@ -171,7 +171,7 @@ Approval of a change is refused as stale if the active version moved after the p
 {% step %}
 ### Prepare the evidence
 
-The system administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It also keeps the SHA-256 of the list file it scored (`rules_sha256`). A proposal, an approval and each month run refuse the change (`list_changed`) when the list has other bytes now, because it was published again after the evidence was prepared. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
+The system administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It also keeps the SHA-256 of the list file it scored (`rules_sha256`) and of the scoring code that scored it (`code_sha256`). A proposal, an approval and each month run refuse the change (`list_changed`) when the list has other bytes now, because it was published again after the evidence was prepared, or when the code running now is not the code that scored the evidence. The message says to prepare new evidence and approve again. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
 {% endstep %}
 
 {% step %}

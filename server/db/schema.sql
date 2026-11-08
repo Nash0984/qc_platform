@@ -1697,6 +1697,8 @@ CREATE TABLE IF NOT EXISTS second_look_evidence (
   roles TEXT NOT NULL CHECK (roles IN ('core','core,buffer')),
   -- SHA-256 of the list file's bytes that were scored. Approval refuses when the published list no longer has this digest (GRD-08).
   rules_sha256 TEXT NOT NULL CHECK (rules_sha256 ~ '^[0-9a-f]{64}$'),
+  -- SHA-256 of the scoring code that scored it (SCORING_CODE_FILES in server/domain/second_look_rules.ts). Proposal, approval and each run refuse when the running code differs (GRD-08).
+  code_sha256 TEXT NOT NULL CHECK (code_sha256 ~ '^[0-9a-f]{64}$'),
   -- Digest of the labelled cases that were scored, so the same file can be recognised later without keeping it here.
   cases_sha256 TEXT NOT NULL CHECK (cases_sha256 ~ '^[0-9a-f]{64}$'),
   n_cases INTEGER NOT NULL CHECK (n_cases > 0),

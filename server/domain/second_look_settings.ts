@@ -6,7 +6,7 @@
  * @module domain/second_look_settings
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
  * @remarks
- * Turning the screen on, or changing a list that is already on, needs stored evidence (back-test, hold-out, fairness) that passes every promotion gate, checked when proposed and again at approval, with the approver a different person from both the proposer and the person who prepared the evidence. Turning the screen off needs no evidence. The chosen list and, for a learned list, its model card and scoring code are checked against the manifest digests and the running code when proposed and again at approval; a mismatch refuses the change and says to publish the list again. A change that names evidence is refused, at proposal and at approval, when the list's digest is not the one the evidence scored (`rules_sha256`).
+ * Turning the screen on, or changing a list that is already on, needs stored evidence (back-test, hold-out, fairness) that passes every promotion gate, checked when proposed and again at approval, with the approver a different person from both the proposer and the person who prepared the evidence. Turning the screen off needs no evidence. The chosen list and, for a learned list, its model card and scoring code are checked against the manifest digests and the running code when proposed and again at approval; a mismatch refuses the change and says to publish the list again. A change that names evidence is refused, at proposal and at approval, when the list's digest is not the one the evidence scored (`rules_sha256`), or the running scoring code is not the code that scored it (`code_sha256`).
  * Data handled: a list file name, rule roles, reasons and user ids; no case or personal data. Every step is audited.
  * Access: `second_look:configure` to propose or withdraw (the proposer only); `second_look:configure` or `second_look:read` to view; gate HG-10 to approve or reject.
  */
@@ -21,6 +21,7 @@ import {validateText as text} from './validation.js';
 import {
   loadDeliveredList,
   RuleListError,
+  runningCodeSha256,
   SECOND_LOOK_DIR,
   type RuleList,
 } from './second_look_rules.js';
@@ -173,12 +174,21 @@ export class SecondLookSettingsService {
     }
   }
 
-  /** Refuses evidence that scored other bytes than the list has now: the list was published again after the evidence was prepared. */
+  /**
+   * Refuses evidence that scored other bytes than the list has now (the list was published again after the evidence was prepared),
+   * or that was scored by other scoring code than the code running now (`code_sha256`). Both are `list_changed`: the approved model changed.
+   */
   private checkScored(ev: EvidenceRecord, list: RuleList, next: string): void {
     if (ev.rulesSha256 !== list.fileSha256)
       throw new DomainError(
         'list_changed',
         `The rule list ${JSON.stringify(ev.listFile)} was published again after this evidence was prepared, so the evidence does not describe it. ${next}`,
+        409,
+      );
+    if (ev.codeSha256 !== runningCodeSha256())
+      throw new DomainError(
+        'list_changed',
+        `The scoring code changed after this evidence for ${JSON.stringify(ev.listFile)} was prepared, so the evidence does not describe the code running now. ${next}`,
         409,
       );
   }

@@ -5,7 +5,7 @@
  * @file Runs the extra check list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/second_look_service
  * @remarks
- * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal.
+ * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), when the running scoring code is not the code that scored that evidence (`second_look_evidence.code_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal.
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
  * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
@@ -29,6 +29,7 @@ import {
   loadDeliveredList,
   indexRules,
   RuleListError,
+  runningCodeSha256,
   SECOND_LOOK_DIR,
   secondLookIndexed,
   type CaseSecondLook,
@@ -95,6 +96,26 @@ export type UnavailableReason =
   | 'calculation_failed'
   | 'case_data_unreadable'
   | RefusedReason;
+/** Every reason a look can record as unavailable, for code that must cover each one (the case page words them for staff). */
+export const UNAVAILABLE_REASONS = [
+  'household_size_unavailable',
+  'rule_inputs_unavailable',
+  'no_rules_for_band',
+  'case_type_not_modelled',
+  'program_not_modelled',
+  'calculation_failed',
+  'case_data_unreadable',
+  'bad_list',
+  'list_changed',
+] as const satisfies readonly UnavailableReason[];
+/** Fails to compile when a reason is added to UnavailableReason but not to UNAVAILABLE_REASONS. */
+const everyReasonListed: Exclude<
+  UnavailableReason,
+  (typeof UNAVAILABLE_REASONS)[number]
+> extends never
+  ? true
+  : never = true;
+void everyReasonListed;
 export type SecondLookResult = 'flagged' | 'not_flagged' | 'unavailable';
 export interface PredictionRow {
   id: string;
@@ -907,9 +928,9 @@ export class SecondLookService {
       );
     // The approval rests on evidence that scored one exact file. A list published again since then is not the approved list.
     const ev = cur.evidenceId
-      ? await one<{rules_sha256: string}>(
+      ? await one<{rules_sha256: string; code_sha256: string}>(
           this.db,
-          'SELECT rules_sha256 FROM second_look_evidence WHERE id=$1 AND agency_id=$2',
+          'SELECT rules_sha256, code_sha256 FROM second_look_evidence WHERE id=$1 AND agency_id=$2',
           [cur.evidenceId, this.cfg.agencyId],
         )
       : null;
@@ -937,6 +958,16 @@ export class SecondLookService {
         runBy,
         'list_changed',
         `The rule list ${name} is not the file that was approved: it was published again after its evidence was prepared. Switch the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again`,
+      );
+    // The approval also rests on the scoring code that scored the evidence. Other code running now is not the approved model.
+    if (ev?.code_sha256 !== runningCodeSha256())
+      return this.refuse(
+        sampleMonth,
+        cur,
+        approved,
+        runBy,
+        'list_changed',
+        `The scoring code changed after the evidence for ${name} was prepared, so the approval does not cover the code running now. Switch the extra check list off, prepare new evidence for the list with the code running now, then propose and approve the change again`,
       );
     return this.scoreFile(sampleMonth, model, runBy, cur.version);
   }
