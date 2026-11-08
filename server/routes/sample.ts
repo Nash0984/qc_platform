@@ -11,7 +11,7 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import type {SampleService} from '../domain/sample_service.js';
+import {FORMULAS, type SampleService} from '../domain/sample_service.js';
 
 const FY = z.object({
   fy: z.coerce.number().int().min(2000).max(2100),
@@ -38,12 +38,18 @@ const PlanRead = z.object({
   plan: z
     .object({
       avgMonthlyCaseload: z.number().int(),
-      formula: z.enum(['standard', 'reduced']),
+      formula: z.enum(FORMULAS),
       requiredAnnual: z.number().int(),
       monthlyTarget: z.number().int(),
       ruleId: z.string(),
       ruleTier: z.number(),
       reliabilityStatement: z.boolean(),
+      fnaApprovalRef: z
+        .string()
+        .nullable()
+        .describe(
+          'Reference of the FNA approval letter for an alternative design (7 CFR 275.11(b)(4)); null for the standard and reduced formulas.',
+        ),
     })
     .nullable(),
   months: z.array(

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the drawn-case list intake checks, fiscal-year months, and the weighted rate beside the figures FNS and FNA published.
+ * @file Tests sampling and the payment error rate: the sample-size formulas from stored rules, the alternative design with its FNA approval, the drawn-case list intake checks (no substitution, a reselected case reviewed each time), fiscal-year months, and the weighted rate beside the figures FNS and FNA published.
  * @module sampling.test
- * @see 7 CFR 275.11(b)
+ * @see 7 CFR 275.11(b), 275.11(b)(4), 275.11(c)(1)
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests use the seeded roles.
@@ -13,7 +13,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
 import {apiEnv, bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {seedDemo, synthCase} from '../tools/demo/seed.js';
+import {QcRules} from '../server/domain/qc_rules.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import {seedRuleSet} from '../server/rules/load.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {OfficialRates} from '../server/domain/official_rates.js';
 import {
@@ -554,5 +557,352 @@ test('sample routes: each reply passes the reply schema in the contract, and a s
     (await e.call(jar, 'GET', '/api/payment-error-rate?fy=1999')).status,
     400,
     'the rate route refuses a year outside 2000 to 2100 as well',
+  );
+});
+
+/** Reply bodies the new tests read, typed from the route schemas in server/routes/sample.ts. */
+interface ErrorBody {
+  error: string;
+  message: string;
+}
+interface PlanBody {
+  plan: {
+    formula: string;
+    requiredAnnual: number;
+    fnaApprovalRef: string | null;
+  } | null;
+  growth: {
+    largerSampleRequired: boolean;
+    requiredAtActual: number | null;
+  } | null;
+}
+const body = <T>(r: {json: unknown}): T => r.json as T;
+
+/** The intake body for one drawn record, as the eligibility-system adapter sends it. */
+const drawn = (
+  i: number,
+  over: {reviewNo: string; caseNumber: string; sampleMonth: string},
+  type: 'Active' | 'Negative' = 'Active',
+) => {
+  const c = synthCase(i, 7, over.sampleMonth);
+  return {...c, ...over, type};
+};
+
+test('no substitution (7 CFR 275.11(c)(1)): a reload that puts another case behind a review number gets 409 with the cite, and nothing in the file is loaded', async () => {
+  const e = await apiEnv(c => {
+    c.brand.jurisdictionId = 'DE';
+  });
+  const jar = await e.signin('director@demo.example');
+  const first = await e.call(jar, 'POST', '/api/sample/list', {
+    sampleMonth: '2026-01',
+    caseType: 'Active',
+    records: [{reviewNo: '820001', caseNumber: 'DE-820001'}],
+  });
+  assert.deepEqual(first.json, {added: 1, skipped: 0});
+  const swap = await e.call(jar, 'POST', '/api/sample/list', {
+    sampleMonth: '2026-01',
+    caseType: 'Active',
+    records: [
+      {reviewNo: '820002', caseNumber: 'DE-820002'},
+      {reviewNo: '820001', caseNumber: 'DE-SWAPPED'},
+    ],
+  });
+  assert.equal(swap.status, 409);
+  assert.equal(body<ErrorBody>(swap).error, 'conflict');
+  assert.match(body<ErrorBody>(swap).message, /7 CFR 275\.11\(c\)\(1\)/);
+  assert.match(
+    body<ErrorBody>(swap).message,
+    /substitutions are not acceptable/,
+  );
+  assert.match(
+    body<ErrorBody>(swap).message,
+    /Nothing in this file was loaded/,
+  );
+  assert.deepEqual(
+    await q<{review_no: string; case_number: string}>(
+      e.db,
+      'SELECT review_no, case_number FROM sample_list WHERE agency_id=$1 ORDER BY review_no',
+      [e.cfg.agencyId],
+    ),
+    [{review_no: '820001', case_number: 'DE-820001'}],
+    'the drawn case stays behind its review number, and the new row in the same file was not added',
+  );
+  const otherMonth = await e.call(jar, 'POST', '/api/sample/list', {
+    sampleMonth: '2026-02',
+    caseType: 'Active',
+    records: [{reviewNo: '820001', caseNumber: 'DE-820001'}],
+  });
+  assert.equal(otherMonth.status, 409, 'a review number cannot move month');
+  const loads = (await e.audit.recent(50)).filter(
+    x => x.action === 'sample.list.load',
+  );
+  assert.ok(
+    loads.some(
+      x =>
+        (JSON.parse(x.detail) as {ruleId?: string}).ruleId ===
+        'qc.sample.substitution_allowed',
+    ),
+    'the load names the rule it applied',
+  );
+});
+
+test('no substitution (7 CFR 275.11(c)(1)): the database refuses an UPDATE or DELETE of a sample list row', async () => {
+  const w = await world();
+  const dir = await w.P('director@demo.example');
+  await w.sample.loadList(dir, {
+    sampleMonth: '2026-01',
+    caseType: 'Active',
+    records: [{reviewNo: '830001', caseNumber: 'DE-830001'}],
+  });
+  for (const sql of [
+    "UPDATE sample_list SET case_number='DE-OTHER' WHERE review_no='830001'",
+    "UPDATE sample_list SET household_id='H-OTHER' WHERE review_no='830001'",
+    "UPDATE sample_list SET sample_month='2026-02' WHERE review_no='830001'",
+  ])
+    await assert.rejects(w.db.query(sql), /cannot be edited/, sql);
+  await assert.rejects(
+    w.db.query("DELETE FROM sample_list WHERE review_no='830001'"),
+    /cannot be deleted/,
+  );
+  assert.deepEqual(
+    await q(
+      w.db,
+      "SELECT case_number, sample_month, household_id FROM sample_list WHERE review_no='830001'",
+    ),
+    [{case_number: 'DE-830001', sample_month: '2026-01', household_id: null}],
+  );
+});
+
+test('reselected case (7 CFR 275.11(c)(1)): one case number drawn in two months, and twice in one month for negative actions, becomes one review per review number', async () => {
+  const e = await apiEnv(c => {
+    c.brand.jurisdictionId = 'DE';
+  });
+  const jar = await e.signin('director@demo.example');
+  const key = await e.auth.createApiKey(
+    e.seeded.adapterId,
+    'test',
+    e.seeded.ids['admin@demo.example'],
+  );
+  const bearer = {authorization: `Bearer ${key}`};
+  const load = (
+    sampleMonth: string,
+    caseType: 'Active' | 'Negative',
+    records: {reviewNo: string; caseNumber: string}[],
+  ) =>
+    e.call(jar, 'POST', '/api/sample/list', {sampleMonth, caseType, records});
+  assert.equal(
+    (
+      await load('2026-01', 'Active', [
+        {reviewNo: '840001', caseNumber: 'DE-SAME'},
+      ])
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await load('2026-04', 'Active', [
+        {reviewNo: '840002', caseNumber: 'DE-SAME'},
+      ])
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await load('2026-02', 'Negative', [
+        {reviewNo: '840101', caseNumber: 'DE-NEG'},
+        {reviewNo: '840102', caseNumber: 'DE-NEG'},
+      ])
+    ).status,
+    200,
+    'two separate negative actions on one case in one month are two rows',
+  );
+  const ids: string[] = [];
+  for (const [i, record] of [
+    drawn(1, {
+      reviewNo: '840001',
+      caseNumber: 'DE-SAME',
+      sampleMonth: '2026-01',
+    }),
+    drawn(2, {
+      reviewNo: '840002',
+      caseNumber: 'DE-SAME',
+      sampleMonth: '2026-04',
+    }),
+    drawn(
+      3,
+      {reviewNo: '840101', caseNumber: 'DE-NEG', sampleMonth: '2026-02'},
+      'Negative',
+    ),
+    drawn(
+      4,
+      {reviewNo: '840102', caseNumber: 'DE-NEG', sampleMonth: '2026-02'},
+      'Negative',
+    ),
+  ].entries()) {
+    const r = await e.call({}, 'POST', '/api/intake', record, bearer);
+    assert.equal(r.status, 200, `intake ${i}: ${JSON.stringify(r.json)}`);
+    ids.push(body<{id: string}>(r).id);
+  }
+  assert.equal(new Set(ids).size, 4, 'four selections, four reviews');
+  assert.deepEqual(
+    await q<{review_no: string; case_number: string; case_type: string}>(
+      e.db,
+      "SELECT review_no, case_number, case_type FROM cases WHERE agency_id=$1 AND case_number IN ('DE-SAME','DE-NEG') ORDER BY review_no",
+      [e.cfg.agencyId],
+    ),
+    [
+      {review_no: '840001', case_number: 'DE-SAME', case_type: 'Active'},
+      {review_no: '840002', case_number: 'DE-SAME', case_type: 'Active'},
+      {review_no: '840101', case_number: 'DE-NEG', case_type: 'Negative'},
+      {review_no: '840102', case_number: 'DE-NEG', case_type: 'Negative'},
+    ],
+  );
+  assert.equal(
+    (
+      await q<{n: number}>(
+        e.db,
+        "SELECT count(*)::int AS n FROM sample_list WHERE agency_id=$1 AND case_number IN ('DE-SAME','DE-NEG') AND case_id IS NOT NULL",
+        [e.cfg.agencyId],
+      )
+    )[0].n,
+    4,
+    'each list row is linked to its own review',
+  );
+  const intakes = (await e.audit.recent(50)).filter(
+    x => x.action === 'case.intake' && x.outcome === 'success',
+  );
+  assert.ok(
+    intakes.every(
+      x =>
+        (JSON.parse(x.detail) as {ruleId?: string}).ruleId ===
+        'qc.sample.reselected_case_reviewed_each_time',
+    ),
+  );
+});
+
+test('alternative design (7 CFR 275.11(b)(4)): refused without the FNA approval reference or the approved size; saved and read back with both', async () => {
+  const e = await apiEnv(c => {
+    c.brand.jurisdictionId = 'DE';
+  });
+  const jar = await e.signin('director@demo.example');
+  const base = {
+    fiscalYear: 2027,
+    caseType: 'Active',
+    avgMonthlyCaseload: 40000,
+  };
+  const put = (body: Record<string, unknown>) =>
+    e.call(jar, 'PUT', '/api/sample/plan', {...base, ...body});
+  const noRef = await put({formula: 'alternative', requiredAnnual: 900});
+  assert.equal(noRef.status, 422);
+  assert.match(body<ErrorBody>(noRef).message, /7 CFR 275\.11\(b\)\(4\)/);
+  assert.match(
+    body<ErrorBody>(noRef).message,
+    /Enter the reference of the FNA approval/,
+  );
+  const blankRef = await put({
+    formula: 'alternative',
+    requiredAnnual: 900,
+    fnaApprovalRef: '   ',
+  });
+  assert.equal(blankRef.status, 400, 'a blank reference is not a reference');
+  const longRef = await put({
+    formula: 'alternative',
+    requiredAnnual: 900,
+    fnaApprovalRef: 'x'.repeat(201),
+  });
+  assert.equal(longRef.status, 400, 'the reference is at most 200 characters');
+  const noSize = await put({
+    formula: 'alternative',
+    fnaApprovalRef: 'FNA-MARO-2026-14',
+  });
+  assert.equal(noSize.status, 422);
+  assert.match(
+    body<ErrorBody>(noSize).message,
+    /annual sample size FNA approved/,
+  );
+  const sizeOnStandard = await put({requiredAnnual: 900});
+  assert.equal(
+    sizeOnStandard.status,
+    422,
+    'the standard formula sets its own size',
+  );
+  assert.equal(
+    body<PlanBody>(await e.call(jar, 'GET', '/api/sample/plan?fy=2027')).plan,
+    null,
+    'nothing refused was saved',
+  );
+  const ok = await put({
+    formula: 'alternative',
+    requiredAnnual: 900,
+    fnaApprovalRef: ' FNA-MARO-2026-14 ',
+  });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, {
+    requiredAnnual: 900,
+    monthlyTarget: 75,
+    ruleId: 'qc.sample.alternative_design_requires_fns_approval',
+    ruleTier: 2,
+  });
+  const read = await e.call(jar, 'GET', '/api/sample/plan?fy=2027');
+  assert.equal(read.status, 200);
+  assert.equal(body<PlanBody>(read).plan?.formula, 'alternative');
+  assert.equal(body<PlanBody>(read).plan?.requiredAnnual, 900);
+  assert.equal(body<PlanBody>(read).plan?.fnaApprovalRef, 'FNA-MARO-2026-14');
+  // Growth over 20 percent has no formula to resize an approved design.
+  await e.call(jar, 'PUT', '/api/sample/frames', {
+    sampleMonth: '2026-10',
+    caseType: 'Active',
+    universeSize: 50000,
+  });
+  const grown = body<PlanBody>(
+    await e.call(jar, 'GET', '/api/sample/plan?fy=2027'),
+  );
+  assert.equal(grown.growth?.largerSampleRequired, true);
+  assert.equal(grown.growth?.requiredAtActual, null);
+  // Back to the standard formula: the reference is cleared.
+  assert.equal((await put({})).status, 200);
+  assert.equal(
+    body<PlanBody>(await e.call(jar, 'GET', '/api/sample/plan?fy=2027')).plan
+      ?.fnaApprovalRef,
+    null,
+  );
+});
+
+test('sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such', () => {
+  const edited = (id: string, value: boolean) =>
+    new QcRules(
+      new RuleSet(
+        seedRuleSet()
+          .all()
+          .map(r => (r.id === id ? {...r, value} : r)),
+      ),
+    );
+  assert.throws(
+    () =>
+      edited('qc.sample.substitution_allowed', true).substitutionRule(
+        '2026-01',
+      ),
+    (err: {code?: string; message?: string}) =>
+      err.code === 'bad_value' &&
+      (err.message ?? '').includes('7 CFR 275.11(c)(1)') &&
+      (err.message ?? '').includes('Set the record back to false'),
+  );
+  assert.throws(
+    () =>
+      edited(
+        'qc.sample.reselected_case_reviewed_each_time',
+        false,
+      ).reselectionRule('2026-01'),
+    (err: {code?: string; message?: string}) =>
+      err.code === 'bad_value' && (err.message ?? '').includes('back to true'),
+  );
+  const fed = new QcRules(seedRuleSet());
+  assert.equal(fed.alternativeDesignRule('2026-10-01').requiresApproval, true);
+  assert.equal(
+    edited(
+      'qc.sample.alternative_design_requires_fns_approval',
+      false,
+    ).alternativeDesignRule('2026-10-01').requiresApproval,
+    false,
   );
 });
