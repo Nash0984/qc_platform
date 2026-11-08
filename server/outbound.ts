@@ -7,7 +7,7 @@
  * @see X-21.1; S-8; X-20.3
  * @remarks
  * Data handled: none - addresses only; the request body passes through unread.
- * Access: none - pure helper; callers decide who may start a call.
+ * Access: none - callers decide who may start a call. A refused call is reported to the listeners the server registers, which write the outbound.blocked audit row.
  */
 import {z} from 'zod';
 import {DomainError} from './domain/errors.js';
@@ -45,13 +45,29 @@ export function hostAllowed(
   return hosts.some(h => h === host || h === name);
 }
 
-/** X-21.1: refuses an address whose host is not in the deployment's `outboundHosts`. */
+/** What a refused call reports: the host it tried, or null when the address was not a URL. */
+export interface OutboundRefusal {
+  host: string | null;
+}
+type RefusalListener = (r: OutboundRefusal) => void;
+const refusalListeners = new Set<RefusalListener>();
+/**
+ * Registers a listener told about every refused outbound call, so the server can audit it (NIST AU-2, AU-12, SC-7) without each of the callers carrying the audit log.
+ * Returns the function that removes it; the server removes its listener when it closes.
+ */
+export function onOutboundRefused(listener: RefusalListener): () => void {
+  refusalListeners.add(listener);
+  return () => refusalListeners.delete(listener);
+}
+
+/** X-21.1: refuses an address whose host is not in the deployment's `outboundHosts`, and tells the refusal listeners. */
 export function checkOutbound(
   url: string | URL,
   hosts: readonly string[],
 ): void {
   if (hostAllowed(url, hosts)) return;
   const u = hostOf(url);
+  for (const l of refusalListeners) l({host: u ? u.host : null});
   throw new DomainError(
     'OUTBOUND_HOST_BLOCKED',
     u

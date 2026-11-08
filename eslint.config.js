@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary AND Apache-2.0
 
 /**
- * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app. The web app's .tsx files also run React's hooks rules (eslint-plugin-react-hooks) and the accessibility rules of eslint-plugin-jsx-a11y-x, the ESLint 10 fork of eslint-plugin-jsx-a11y. The gts rules are copied from gts 7.0.0 (build/src/index.js, Apache-2.0, Google LLC), because gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06, and its ESLint 10 update (google/gts PR #959) is not released. Go back to `import gts from 'gts'` once a gts release supports ESLint 10.
+ * @file The code style rules for every TypeScript and JavaScript file: Google's gts rules, unchanged, run by ESLint with Prettier, for the server, tests, scripts and web app. The web app's .tsx files also run React's hooks rules (eslint-plugin-react-hooks) and the accessibility rules of eslint-plugin-jsx-a11y-x, the ESLint 10 fork of eslint-plugin-jsx-a11y, and ESLint's no-restricted-syntax rule fails the words docs/COPY_STANDARD.md bans from the web app's shown text. The gts rules are copied from gts 7.0.0 (build/src/index.js, Apache-2.0, Google LLC), because gts 7.0.0 declares ESLint 9, which reached end of life on 2026-08-06, and its ESLint 10 update (google/gts PR #959) is not released. Go back to `import gts from 'gts'` once a gts release supports ESLint 10.
  * @module eslint.config
- * @see https://github.com/google/gts (7.0.0); https://react.dev/reference/rules/rules-of-hooks; https://github.com/es-tooling/eslint-plugin-jsx-a11y-x (0.2.0); https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075; https://eslint.org/version-support/ (read 2026-10-31)
+ * @see https://github.com/google/gts (7.0.0); https://www.rfc-editor.org/rfc/rfc2606 (section 2, the .example top-level name); https://react.dev/reference/rules/rules-of-hooks; https://github.com/es-tooling/eslint-plugin-jsx-a11y-x (0.2.0); https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075; https://eslint.org/version-support/ (read 2026-10-31)
  * @remarks
  * Data handled: none; it reads code files only.
  * Access: run by a developer or the commit hook through npm run lint and npm run format; no credentials.
@@ -93,6 +93,81 @@ const gts = [
   },
 ];
 
+/**
+ * Words docs/COPY_STANDARD.md bans from text a person reads, each with the words to use. Each regular expression is matched against the web app's JSX text, string literals and template text, so a comment or a name in code never trips it. A rule is here only when a pattern decides it with no false hits; the rules that need a reader's judgment are listed in COPY_STANDARD.md "How we check". The selector syntax (esquery) cannot hold a "/" inside a pattern, so a slash is written \x2F.
+ */
+const bannedCopy = [
+  [
+    String.raw`\be\.g\.`,
+    '"e.g.": write "for example" (Copy standard, "Words to avoid").',
+  ],
+  [
+    String.raw`\bi\.e\.`,
+    '"i.e.": write "that is" (Copy standard, "Words to avoid").',
+  ],
+  [
+    String.raw`\betc\.`,
+    '"etc.": write "and so on" (Copy standard, "Words to avoid").',
+  ],
+  [
+    String.raw`\bvia\b`,
+    '"via": write "through" (Copy standard, "Words to avoid").',
+  ],
+  [
+    String.raw`\b(utiliz|utilis|leverag|facilitat|commenc|aforementioned|pursuant to|in the event that|with regard to)`,
+    'Jargon: write "use", "help", "start", "under", "if" or "about" (Copy standard, "Words to avoid").',
+  ],
+  [
+    String.raw`\bclick here\b`,
+    '"click here": write link text that says where the link goes (Copy standard, "Names and labels").',
+  ],
+  [
+    String.raw`\b(please note|it is important to)\b`,
+    'Put the point or the action first, with no "Please note" or "It is important to" (Copy standard, "Reading level and sentences").',
+  ],
+  [
+    String.raw`\bsecond factor\b`,
+    '"second factor": write "second sign-in step" (Copy standard, "Names decided").',
+  ],
+  [
+    String.raw`\bswitched off\b`,
+    '"switched off": write "turned off" (Copy standard, "Names decided").',
+  ],
+  [
+    String.raw`\b(multi-?)?tenant`,
+    '"tenant": write "agency" for the body that runs the platform or "jurisdiction" for a governing unit (Copy standard, the "State" open question).',
+  ],
+  [
+    String.raw`[\w.+-]+@[\w-]+(\.[\w-]+)*\.gov\b`,
+    'An example email address on a .gov domain belongs to a real agency: use a name under .example (RFC 2606), such as name@agency.example.',
+  ],
+];
+
+/** One selector for each kind of shown text, for each banned pattern. */
+const bannedCopySelectors = bannedCopy.flatMap(([pattern, message]) => [
+  {selector: `JSXText[value=/${pattern}/i]`, message},
+  {selector: `Literal[value=/${pattern}/i]`, message},
+  {selector: `TemplateElement[value.raw=/${pattern}/i]`, message},
+]);
+
+/** A web address on a .gov domain, other than the target of a link (href), which cites a real Federal or agency page. */
+const govUrl = String.raw`https?:\x2F\x2F([\w-]+\.)+gov\b`;
+const govUrlMessage =
+  'An example web address on a .gov domain belongs to a real agency: use a host under .example (RFC 2606). A real page you cite goes in a link (href).';
+bannedCopySelectors.push(
+  {selector: `JSXText[value=/${govUrl}/i]`, message: govUrlMessage},
+  {
+    selector: `:not(JSXAttribute[name.name="href"]) > Literal[value=/${govUrl}/i]`,
+    message: govUrlMessage,
+  },
+  {selector: `TemplateElement[value.raw=/${govUrl}/i]`, message: govUrlMessage},
+  {
+    selector: String.raw`JSXElement[openingElement.name.name="Button"] > JSXText[value=/^\s*(Submit|OK|Cancel)\s*$/i]`,
+    message:
+      'A button names its result: write "Save changes" or "Close without saving", not "Submit", "OK" or a bare "Cancel" (Copy standard, "Buttons and actions").',
+  },
+);
+
 export default defineConfig([
   {
     ignores: [
@@ -141,6 +216,12 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    // The copy standard's banned words in the web app's shown text. shadcn/ui (portal/components/ui/) keeps its authors' text (REUSE.toml).
+    files: ['portal/**/*.ts', 'portal/**/*.tsx'],
+    ignores: ['portal/components/ui/**'],
+    rules: {'no-restricted-syntax': ['error', ...bannedCopySelectors]},
   },
   {
     files: ['**/*.ts', '**/*.tsx'],

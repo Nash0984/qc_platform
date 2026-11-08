@@ -63,6 +63,7 @@ To add a script:
 2. Add a `package.json` script for it, named `area:action` (`db:check`, `perf:load`). Pass arguments after `--`, as in `npm run perf:check -- 80`.
 3. Delete a one-off job after it runs. Git history keeps it, and [the changelog](CHANGELOG.md) says what it did.
 4. Keep scripts written during analysis or a chat session out of the repo, unless they get a `package.json` script.
+5. Run a new `check:*` script from `scripts/verify.sh` with `npm run --silent check:<name>`. If the gate runs it another way (`check:api` runs as a test in `npm test`), list it in `NOT_IN_VERIFY` in `scripts/check_scripts.ts` with where it runs. `npm run check:scripts` fails on a `check:*` script that is in neither place, and on an entry the gate already runs.
 
 | Check                                                                                | Command                                 | Runs in                                                                                          |
 | ------------------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -90,7 +91,8 @@ TypeScript and JavaScript follow Google's style guide through [gts](https://gith
 ## Names
 
 - Name files and folders in snake_case with plain words, such as `access_settings.ts` or `policy_chat/`. Name a test file after the file it tests, then add `.test.ts`.
-- Get the owner's approval before you make any new or renamed file, folder, permission id, table or setting name.
+- Get the owner's approval before you make or rename a name a person reads: a file, folder, table, column, setting, permission id, audit action, route, `package.json` script, business rule prefix or source file. Ask while the work is under way, not later through the backlog. The owner decided this split on 2026-11-08.
+- Internal code names (functions, types, local constants, test names) follow these rules without asking.
 
 ## API contract
 

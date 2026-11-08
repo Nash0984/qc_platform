@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
  * @module workflow.test
  * @see HG-2; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
  * @remarks
@@ -589,6 +589,111 @@ test('findings of a case released to FNA cannot be changed (Handbook 310 section
     () => db.query('UPDATE cases SET stage=4 WHERE id=$1', [a.summary.id]),
     /cannot be changed/,
   );
+});
+
+/** Works a case at Determination as a negative case with complete, valid FNS-245 findings and moves it to supervisory review. */
+async function negativeToSupervisoryReview(
+  w: Awaited<ReturnType<typeof world>>,
+  rev: Principal,
+  caseId: string,
+) {
+  await workCaseToDetermination(w.svc, rev, caseId, null);
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [
+    caseId,
+  ]);
+  let g = await w.svc.get(rev, caseId);
+  await w.svc.update(
+    rev,
+    caseId,
+    {
+      findings: [],
+      disposition: DISP_COMPLETE,
+      negativeReview: {
+        actionType: '1',
+        notice: '1',
+        reason: '11',
+        reasonValid: '1',
+      },
+    },
+    g.summary.version,
+  );
+  g = await w.svc.get(rev, caseId);
+  await w.svc.advance(rev, caseId, g.summary.version);
+  g = await w.svc.get(rev, caseId);
+  const words =
+    'The reviewer read the case record and the notice, checked the reason the agency gave against the record, and recorded the result on Form FNS-245.';
+  await w.svc.update(
+    rev,
+    caseId,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await w.svc.get(rev, caseId);
+  await w.svc.advance(rev, caseId, g.summary.version);
+}
+
+test('REP-18: release recomputes each case hash; a case changed after clearing is refused by name, and the upload releases once the cases match their frozen round again', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id);
+  await svc.clearance(sup, a.summary.id, {decision: 'cleared'});
+  await negativeToSupervisoryReview(w, rev1, mine[1].id);
+  await svc.clearance(sup, mine[1].id, {decision: 'cleared'});
+  const n = await svc.get(sup, mine[1].id);
+  assert.equal(n.summary.stageName, 'Cleared');
+  const t = await svc.draftTransmittal(dir, 2026);
+  assert.equal(t.count, 1, 'the draft holds the active case only');
+  // Transmittals hold active cases only. The migration login adds the cleared negative case to the draft so the check covers both freeze tables.
+  await db.query(
+    'UPDATE transmittals SET case_ids = (case_ids::jsonb || to_jsonb($2::text))::text WHERE id=$1',
+    [t.id, n.summary.id],
+  );
+  const before = (
+    await db.query<{id: string; data: string}>(
+      'SELECT id, data FROM cases WHERE id = ANY($1::text[])',
+      [[a.summary.id, n.summary.id]],
+    )
+  ).rows;
+  // The cases trigger fixes item8, disposition and error amount of a cleared case, but not its data, so the migration login can still change the inputs.
+  await db.query(
+    "UPDATE cases SET data = jsonb_set(data::jsonb, '{ew,earned}', to_jsonb((data::jsonb->'ew'->>'earned')::numeric + 10000))::text WHERE id=$1",
+    [a.summary.id],
+  );
+  await db.query(
+    "UPDATE cases SET data = jsonb_set(data::jsonb, '{negativeReview,notice}', '\"2\"')::text WHERE id=$1",
+    [n.summary.id],
+  );
+  const named = [a.summary.reviewNo, n.summary.reviewNo].sort().join(', ');
+  await assert.rejects(
+    () => svc.approveTransmittal(dir, t.id),
+    (e: {code?: string; status?: number; message?: string}) =>
+      e.code === 'frozen_result_changed' &&
+      e.status === 409 &&
+      e.message ===
+        `These cases changed after they were cleared, so this upload was not approved: ${named}. Return each case, clear it again in supervisory review, then draft a new upload file.`,
+  );
+  assert.equal((await svc.get(dir, a.summary.id)).summary.stageName, 'Cleared');
+  assert.equal((await svc.getTransmittal(dir, t.id)).status, 'drafted');
+  for (const r of before)
+    await db.query('UPDATE cases SET data=$2 WHERE id=$1', [r.id, r.data]);
+  await svc.approveTransmittal(dir, t.id);
+  assert.equal(
+    (await svc.get(dir, a.summary.id)).summary.stageName,
+    'Transmitted',
+  );
+  assert.equal(
+    (await svc.get(dir, n.summary.id)).summary.stageName,
+    'Transmitted',
+  );
+  assert.equal((await w.audit.verify()).ok, true);
 });
 
 test('FNS-380-1 item 7: a reviewer records each disposition code on an active case, and an unknown code is refused in plain words', async () => {
