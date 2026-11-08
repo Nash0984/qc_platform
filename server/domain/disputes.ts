@@ -35,7 +35,7 @@ export const PACKET_ITEMS = [
   'State option information such as budgeting and reporting options',
   'All waivers that apply to the case, with approval, start and end dates',
   'Applicable State policies with implementation dates',
-  'Written policy interpretations from FNS, with the date each was given',
+  'Written policy interpretations from FNA, with the date each was given',
   'A clear record of every action the reviewer took',
   "Verification and documentation of every aspect of the household's circumstances",
   'Legible, complete copies of all case record material',

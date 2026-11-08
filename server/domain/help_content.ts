@@ -70,7 +70,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
       c('qc_director', 'State QC director'),
       c('policy_unit', 'Policy unit'),
       c('policy_unit_lead', 'Policy unit lead'),
-      c('fns_regional_office', 'FNS regional office'),
+      c('fns_regional_office', 'FNA regional office'),
       c('system_support', 'System support'),
       c('training_director', 'Training department director'),
       c('qa_liaison', 'QA liaison'),

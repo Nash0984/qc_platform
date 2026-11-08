@@ -127,7 +127,7 @@ export class Policy {
       };
     return undefined;
   }
-  /** Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office. */
+  /** Read-only, and only once results have gone to FNA (Memo 16-02). An office-scoped role sees only its own office. */
   private transmittedRead(p: Principal, c: CaseRef): Decision | undefined {
     if (!c.transmitted_at) return undefined;
     const inOffice =
