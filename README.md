@@ -21,7 +21,7 @@ npm run admin:create -- --email you@example.org --name "Your Name"   # while no 
 npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager   # while no active account holds the role that approves privileged roles (gate HG-14); either order
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
-npm run verify                   # every check and every test; run it before you open a pull request (`.github/workflows/verify.yml` also runs it on each push and sends coverage to Codacy)
+npm run verify                   # every check and every test; run it before you open a pull request (GitHub Actions and CircleCI also run it on each push; `docs/CONVENTIONS.md`, "Running the tests", says what counts for a merge)
 npm test                         # every test in test/; to run them on Postgres, set TEST_DATABASE_URL to a throwaway server where the login may create databases (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck
 ```
