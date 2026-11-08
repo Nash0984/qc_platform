@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 The tables belong to qcp_owner; the migration login takes it only by SET ROLE
+
+- New role `qcp_owner` owns every table and function. The migration login holds it `WITH INHERIT FALSE, SET TRUE` (PostgreSQL 16 and later), so a session on that login reads and changes nothing until `SET ROLE qcp_owner` (NIST AC-6). The migration runner does that for the schema files. Graham O'Neill approved the name on 2026-11-08.
+- The runner (`server/db/client.ts`) now makes `qcp_owner` and the group roles and revokes TEMPORARY on the database before the schema runs, since those need CREATEROLE or the database owner. It refuses a role with extra rights and a migration login that inherits `qcp_owner`.
+- `test/pg.contract.test.ts` installs the schema as an operator with no superuser rights and checks the owner and the missing default rights. Rebuild development databases.
+
 ## 2026-11-08 Database role check, safer error logs, and 409 for duplicates
 
 - `server/db/schema.sql` refuses to finish when `qcp_app`, `qcp_reporting` or `qcp_audit_read` already exists with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION (NIST AC-6). A `qcp_app` with BYPASSRLS would skip every agency row policy. The schema changed in place under the rule for work before launch, so rebuild development databases.

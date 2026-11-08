@@ -373,7 +373,7 @@ test('the schema refuses a group role made earlier with more rights than it need
     await pre.close();
     await assert.rejects(
       openLocalDb(dir),
-      /Role qcp_app has more rights than a group role needs/,
+      /Role qcp_app has more rights than it needs/,
     );
   } finally {
     rmSync(dir, {recursive: true, force: true});
