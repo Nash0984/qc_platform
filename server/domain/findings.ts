@@ -151,7 +151,7 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
   'qc.variance_excl.save_verification': [
     yn(
       'v.based_on_save_verification',
-      'The variance comes from a SAVE check of immigration papers',
+      'The variance comes from a check of immigration papers through the Systematic Alien Verification for Entitlements (SAVE) program',
     ),
     SAVE_USED,
     yn(
@@ -162,7 +162,7 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
   'qc.variance_excl.save_wait': [
     yn(
       'v.waiting_for_ins_response',
-      'The agency was waiting for an answer from SAVE',
+      'The agency was waiting for an answer from the Systematic Alien Verification for Entitlements (SAVE) program',
     ),
     SAVE_USED,
     yn(
@@ -183,7 +183,8 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
     },
     {
       fact: 'v.required_implementation_date',
-      label: 'Date the rule or FNA memo says the change must start',
+      label:
+        'Date the rule, or the memo from the Food and Nutrition Administration (FNA, formerly FNS), says the change must start',
       kind: 'date',
     },
     ...NEW_RULE_DATES,
@@ -191,14 +192,14 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
   'snap.qc.obbb_abawd_misapplication_exclusion_end': [
     yn(
       'v.from_new_provision',
-      'The variance comes from one of the 4 ABAWD changes in the FNA memo of October 3, 2025',
+      'The variance comes from one of the 4 ABAWD changes in the memo of October 3, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)',
     ),
     ...NEW_RULE_DATES,
   ],
   'snap.qc.obbb_alien_misapplication_exclusion_end': [
     yn(
       'v.from_new_provision',
-      'The variance comes from the noncitizen changes in the FNA memo of October 31, 2025',
+      'The variance comes from the noncitizen changes in the memo of October 31, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)',
     ),
     ...NEW_RULE_DATES,
   ],

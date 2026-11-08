@@ -1035,7 +1035,8 @@ export default function CasePage({
             >
               <Banner tone="warn">
                 Reopen this case if its cleared findings need another look
-                before it goes to the {TERMS.federal} (FNA). It goes back to{' '}
+                before it goes to the {TERMS.federal}, the Food and Nutrition
+                Administration (FNA, formerly FNS). It goes back to{' '}
                 {inSentence(supervisoryReviewStage())}, and it must be cleared
                 again. The app asks for your {TERMS.secondStep} again. You
                 cannot reopen a case you reviewed yourself.
@@ -2047,7 +2048,8 @@ function SaveExclusionForm({
   return (
     <fieldset className="mt-4 max-w-xl space-y-2">
       <legend className="text-sm font-semibold">
-        Wrong SAVE result (7 CFR 275.13(c)(2))
+        Wrong result from the Systematic Alien Verification for Entitlements
+        (SAVE) program (7 CFR 275.13(c)(2))
       </legend>
       <p className="text-sm text-muted-foreground">
         Use this only when the agency denied, suspended or ended benefits

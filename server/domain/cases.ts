@@ -1274,7 +1274,7 @@ export class CaseService {
       if (s.disposition === DISP_INCOMPLETE && !nr.notCompleteReason)
         items.push({
           ok: false,
-          text: 'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and FNA approved that before (7 CFR 275.13(e)(1))',
+          text: 'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1))',
         });
       if (
         s.disposition === DISP_INCOMPLETE &&
@@ -1283,7 +1283,7 @@ export class CaseService {
       )
         items.push({
           ok: false,
-          text: 'The rule record for 7 CFR 275.13(e)(1) does not allow this reason. Tell the agency administrator to check rule qc.negative.not_completed_no_late_reason',
+          text: 'The rules in force do not allow this reason for a review that is not complete (7 CFR 275.13(e)(1)). Ask the agency administrator to check the rule for negative cases that are not complete',
         });
       if (s.disposition !== DISP_INCOMPLETE && nr.notCompleteReason)
         items.push({

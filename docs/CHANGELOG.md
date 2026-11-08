@@ -17,6 +17,9 @@ How to read an entry:
 - Clearing is one transaction. A recorded exclusion that fails its test is checked before anything is written; the refusal is audited (outcome deny, with the failing items) and leaves no clearance row and the HG-3 task open.
 - Each variance exclusion test is checked part by part: making any one part fail leaves the variance in the error.
 - 7 CFR 275.12(d)(2)(vii): the 120-day exclusion ends once the case is due for recertification or acted on for another reason. New fact `v.recertified_or_acted_on_since` in record `qc.variance_excl.new_provision_120_days`, asked on the finding dialog for (vii) and both OBBB exclusions.
+- Exclusion dates must be real calendar days: 2025-02-30 is refused.
+- The cause excluded from the error determination is read from the FNS-380-1 code list, not written into the code.
+- Copy: the case page spells out Systematic Alien Verification for Entitlements (SAVE) and the Food and Nutrition Administration (FNA, formerly FNS) where the new questions and messages use them, and the message for a refused not-complete reason names no rule id.
 
 ## 2026-11-08 Negative cases: the SAVE exclusion and the reasons for not complete (REV-27, REV-28)
 
