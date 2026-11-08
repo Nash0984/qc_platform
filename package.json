@@ -60,7 +60,8 @@
     "analysis:topology": "python3 -I analysis/qc_platform/extract_topology.py .",
     "api:spec": "tsx scripts/api_spec.ts",
     "check:api": "tsx scripts/api_spec.ts --check",
-    "lint:api": "redocly lint openapi.json"
+    "lint:api": "redocly lint openapi.json",
+    "ci:runner-setup": "bash scripts/ci_runner_setup.sh"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",

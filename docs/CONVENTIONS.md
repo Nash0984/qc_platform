@@ -166,3 +166,25 @@ Know these facts about the templates and timing:
 - `npm run test:coverage` runs the tests under c8 (test files left out), which reads V8's coverage through the source maps tsx writes, so lines are TypeScript lines. A full `npm run verify` always runs it and writes `coverage/lcov.info`, then its `coverage-check` step runs diff-cover and fails when the lines a branch adds or changes, compared with `origin/main`, are under 90 percent covered. The gate is on changed lines because a project-wide number hides untested new code; 90 percent is the lower limit per change in the Google Testing Blog post "Code coverage best practices" (August 2020). It needs `diff-cover` (`pipx install diff-cover`) and no outside service or secret. `npm run verify -- tests 2/3 coverage/part-2.lcov` runs one part and writes its report there.
 - `test/pg.contract.test.ts` also runs against this server, in the database named in the URL.
 - `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.
+
+### Self-hosted runner
+
+GitHub does not bill self-hosted runner minutes ([GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read 2026-11-08). `scripts/ci_runner_setup.sh` turns one Ubuntu 24.04 machine into the runner for every `verify.yml` job. The repository variable `QCP_RUNNER` picks the runner: empty or unset runs the jobs on GitHub's `ubuntu-24.04`, and `qcp-ci` runs them on the machine with that label. One runner takes one job at a time, so the 5 jobs run one after another.
+
+To set it up:
+
+1. In Oracle Cloud, create an Always Free virtual machine: image Ubuntu 24.04, shape VM.Standard.A1.Flex (Ampere A1). Add your SSH key.
+2. In GitHub, open the repository's Settings, then Actions, then Runners, then New self-hosted runner. Copy the token from the `--token` line. It works for one hour.
+3. Copy the script to the machine and run it with the token:
+
+   ```sh
+   scp scripts/ci_runner_setup.sh ubuntu@<machine address>:
+   ssh ubuntu@<machine address> sudo bash ci_runner_setup.sh <token>
+   ```
+
+   It installs Docker and the runner, then starts the runner as a service. The runner shows as Idle on the Runners page. Running the script again skips the steps that are done.
+
+4. In GitHub, open Settings, then Secrets and variables, then Actions, then Variables. Add the repository variable `QCP_RUNNER` with the value `qcp-ci`.
+5. Push a commit. The run shows whether the billing stop also blocks self-hosted jobs. If the jobs wait or fail to start, delete the variable to go back to hosted runners.
+
+The runner updates itself. The machine's runner user `qcp-ci` is in the docker group and has passwordless sudo, as GitHub's hosted runners do.
