@@ -22,6 +22,7 @@ import {QcRules} from '../server/domain/qc_rules.js';
 import {seedRuleSet} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {
+  EXCLUDED_CAUSE,
   ELEMS,
   ELNAT,
   ELNAME,
@@ -926,6 +927,23 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       ).problem,
       'The rule for this exclusion is not in force for sample month 2025-06. Choose another exclusion, or remove it',
     );
+  });
+
+  test('the cause left out of the error is read from the code list and matches the stored FNS-380-1 Item 14 text', () => {
+    const fns380 = readFileSync(
+      new URL(
+        '../settings/sources/fns-380-1-with-instructions.txt',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const m =
+      /(\d+) - [^\n]*\n[^\n]*\(This variance is excluded from the error determination but must be recorded\.\)/.exec(
+        fns380,
+      );
+    assert.ok(m);
+    assert.equal(EXCLUDED_CAUSE, Number(m[1]));
+    assert.equal(EXCLUDED_CAUSE, 8);
   });
 
   test('an excluded variance is recorded but does not count: a lone counted finding must still match Item 8', () => {
