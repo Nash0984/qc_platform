@@ -12,6 +12,18 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 A supervisor can reopen a cleared case before release
+
+- New `POST /api/cases/:id/reopen` (`cases.reopen`) sends a cleared case that is not yet released to FNA back to supervisory review. It needs the new permission `case:reopen`, a reason of at least 5 characters, a person at AAL2 with a fresh second step (the HG-3 checks), and someone other than the case reviewer (new rule SOD-8). Graham O'Neill approved the names on 2026-11-08.
+- `case:reopen` goes to `qc_supervisor`, the role that holds `case:clear`. The reviewer role can never hold it (`server/policy/fixed_permission_limits.ts`).
+- A released case is refused (409 `already_released`). It goes back only through the Regional Office return.
+- The trigger `cases_protect_findings` lets a cleared case past its lock only when the session value `qcp.case_reopen` names that case. Even then, the case can only move to supervisory review, with `cleared_by` and `cleared_at` emptied and its findings unchanged.
+- The next clearing freezes a new round in `case_results` or `negative_case_results`. `frozenRound` now counts a reopen like a Regional Office return, so rounds never collide.
+- A draft upload file that holds the case becomes `withdrawn`, because its file text came from the old round. The REP-18 refusal now says "Reopen each case, clear it again in supervisory review, then draft a new upload file."
+- Each reopen writes a `case_events` row with `how = 'reopen'` and an audit row `case.reopen`. Each refused reopen writes a `deny` audit row with the reason given.
+- The case page shows a Reopen button with a reason box on a cleared, unreleased case to holders of `case:reopen`.
+- `schema.sql` changed in place: `case_events.how` allows `reopen`, and `transmittals.status` allows `withdrawn`. Rebuild development databases.
+
 ## 2026-11-08 Consents: use and disclose kept apart, with the wording agreed to saved on each consent
 
 - Owner decisions of 2026-11-08 (Graham O'Neill). `income_consents` gains `kind` (`use` or `disclose`; 26 CFR 301.7216-3(c)(1) needs separate consents for each), `purpose`, `recipient` (required for `disclose`, empty for `use`) and `wording`, the exact consent text the person agreed to, copied in when the consent is recorded. A consent must run out after the day it was given (database check and a 422 that says what to do); the same day was allowed before.
