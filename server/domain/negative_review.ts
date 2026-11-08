@@ -31,7 +31,7 @@ export const NOT_COMPLETE_REASONS = {
   record_not_found:
     'The case record could not be found after all reasonable efforts',
   late_with_fna_approval:
-    'The review is late, and FNA approved reporting it not complete before',
+    'The review is late, and the Food and Nutrition Administration (FNA, formerly FNS) approved reporting it not complete before',
 } as const;
 export type NotCompleteReason = keyof typeof NOT_COMPLETE_REASONS;
 
@@ -78,7 +78,7 @@ export const NegativeReviewSchema = z
         (v): v is NotCompleteReason => Object.hasOwn(NOT_COMPLETE_REASONS, v),
         {
           message:
-            'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and FNA approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
+            'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
         },
       )
       .optional(),

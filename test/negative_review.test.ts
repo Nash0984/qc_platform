@@ -221,6 +221,6 @@ test('REV-28: 7 CFR 275.13(e)(1) as stored: a negative case is not complete only
   assert.ok(!r.success);
   assert.match(
     r.error.issues[0].message,
-    /^A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and FNA approved that before \(7 CFR 275\.13\(e\)\(1\)\)\. If the agency could not process the review, finish the review and code it complete\.$/,
+    /^A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and the Food and Nutrition Administration \(FNA, formerly FNS\) approved that before \(7 CFR 275\.13\(e\)\(1\)\)\. If the agency could not process the review, finish the review and code it complete\.$/,
   );
 });

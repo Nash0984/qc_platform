@@ -1720,7 +1720,7 @@ test('REV-28: a negative case coded not complete needs one of the two reasons in
   assert.deepEqual(
     g.gate.items.filter(i => !i.ok).map(i => i.text),
     [
-      'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and FNA approved that before (7 CFR 275.13(e)(1))',
+      'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1))',
     ],
   );
   await assert.rejects(
@@ -1738,7 +1738,7 @@ test('REV-28: a negative case coded not complete needs one of the two reasons in
     (e: {status?: number; message?: string}) =>
       e.status === 400 &&
       e.message ===
-        'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and FNA approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
+        'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
   );
   await w.svc.update(
     rev1,
@@ -1751,6 +1751,20 @@ test('REV-28: a negative case coded not complete needs one of the two reasons in
     g.gate.items.filter(i => !i.ok),
     [],
   );
+  // When the rules in force refuse the reason, the message says what to do in plain words and names no rule id.
+  const allowed = w.svc.qc.notCompleteAllowed.bind(w.svc.qc);
+  w.svc.qc.notCompleteAllowed = () => false;
+  try {
+    const refused = (await w.svc.get(rev1, id)).gate.items
+      .filter(i => !i.ok)
+      .map(i => i.text);
+    assert.deepEqual(refused, [
+      'The rules in force do not allow this reason for a review that is not complete (7 CFR 275.13(e)(1)). Ask the agency administrator to check the rule for negative cases that are not complete',
+    ]);
+    assert.ok(!/qc\.|_/.test(refused[0]), 'no rule id in the message');
+  } finally {
+    w.svc.qc.notCompleteAllowed = allowed;
+  }
   // A reason belongs only to code 3.
   await w.svc.update(rev1, id, {disposition: DISP_COMPLETE}, g.summary.version);
   g = await w.svc.get(rev1, id);
