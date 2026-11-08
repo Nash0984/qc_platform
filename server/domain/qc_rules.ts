@@ -569,6 +569,65 @@ export class QcRules {
       return {rule, title: r.title, citation: r.source.citation, questions};
     });
   }
+  /**
+   * The 7 CFR 275.13(e)(1) test for reporting a negative case not complete, run on the reason the reviewer chose: the case record was not found after all reasonable efforts,
+   * or the review is late and FNA approved that before.
+   */
+  notCompleteAllowed(
+    reason: 'record_not_found' | 'late_with_fna_approval',
+    sampleMonth: string,
+  ): boolean {
+    const id = 'qc.negative.not_completed_no_late_reason';
+    const late = reason === 'late_with_fna_approval';
+    return (
+      this.engine(() =>
+        ownValue(
+          evaluate(
+            this.rules,
+            {
+              'v.record_not_located_after_reasonable_efforts': !late,
+              'v.late_only': late,
+              'v.fns_prior_approval': late,
+            },
+            {
+              rulesInForceOn: rulesInForceOnForSampleMonth(sampleMonth),
+              jurisdiction: this.jurisdiction,
+            },
+            [id],
+          ).values,
+          id,
+        ),
+      ) === true
+    );
+  }
+  /** The 7 CFR 275.13(c)(2) SAVE test on a negative case, run on the facts the reviewer recorded; a fact left out counts as no. */
+  negativeSaveExcluded(
+    facts: Record<string, boolean>,
+    sampleMonth: string,
+  ): boolean {
+    const id = 'qc.negative.save_variance_excluded';
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const rule = this.record(id, at);
+    const f: Facts = Object.fromEntries(
+      (rule.inputs ?? [])
+        .filter(i => i.startsWith('fact:'))
+        .map(i => i.slice(5))
+        .map(k => [k, Object.hasOwn(facts, k) && facts[k] === true]),
+    );
+    return (
+      this.engine(() =>
+        ownValue(
+          evaluate(
+            this.rules,
+            f,
+            {rulesInForceOn: at, jurisdiction: this.jurisdiction},
+            [id],
+          ).values,
+          id,
+        ),
+      ) === true
+    );
+  }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
     return this.valueAt<number>(
       'qc.sample.caseload_change_tolerance_pct',

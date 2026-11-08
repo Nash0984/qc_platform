@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M) with the SAVE facts of 7 CFR 275.13(c)(2), the reason a negative review is not complete (7 CFR 275.13(e)(1)), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -150,6 +150,11 @@ interface Finding {
   /** The 7 CFR 275.12(d)(2) exclusion that leaves this variance out of the error, and its facts. */
   exclusion?: {rule: string; facts: Record<string, boolean | string>};
 }
+/** The FNS-245 findings of a negative review: the item codes, the 7 CFR 275.13(c)(2) SAVE facts and the 7 CFR 275.13(e)(1) reason a review is not complete. */
+type NegReview = Record<string, unknown> & {
+  saveExclusion?: Record<string, boolean>;
+  notCompleteReason?: string;
+};
 interface CaseData {
   face: {
     head: string;
@@ -174,7 +179,7 @@ interface CaseData {
   narrF: string;
   compReviewed: boolean;
   negDone: boolean;
-  negativeReview?: Record<string, string | undefined>;
+  negativeReview?: NegReview;
   history: {at: string; by: string; byName?: string | null; text: string}[];
   returnComment?: string;
 }
@@ -1449,7 +1454,23 @@ export default function CasePage({
                 onPick={x => void patch({disposition: x})}
               />
               {s.disposition === '1' ? (
-                <NegativeReviewForm
+                <>
+                  <NegativeReviewForm
+                    value={C.data.negativeReview ?? {}}
+                    editable={editable}
+                    R={R}
+                    onChange={v => void patch({negativeReview: v})}
+                  />
+                  <SaveExclusionForm
+                    value={C.data.negativeReview ?? {}}
+                    editable={editable}
+                    R={R}
+                    onChange={v => void patch({negativeReview: v})}
+                  />
+                </>
+              ) : null}
+              {s.disposition === '3' ? (
+                <NotCompleteReasonPicker
                   value={C.data.negativeReview ?? {}}
                   editable={editable}
                   R={R}
@@ -1848,12 +1869,8 @@ export default function CasePage({
 }
 
 /** Sets one FNS-245 item and clears the items the new answer makes empty: item M when the reason is valid, item M(b) unless item M is code 2. */
-function pick(
-  value: Record<string, string | undefined>,
-  key: string,
-  code: string,
-) {
-  const next = {...value, [key]: code};
+function pick(value: NegReview, key: string, code: string) {
+  const next: NegReview = {...value, [key]: code};
   if (next.reasonValid !== '2') delete next.expanded;
   if (next.expanded !== '2') delete next.otherReason;
   return next;
@@ -1866,12 +1883,14 @@ function NegativeReviewForm({
   R,
   onChange,
 }: {
-  value: Record<string, string | undefined>;
+  value: NegReview;
   editable: boolean;
   R: Reference;
-  onChange: (v: Record<string, string | undefined>) => void;
+  onChange: (v: NegReview) => void;
 }) {
   const T = R.FNS245;
+  const code = (k: string) =>
+    typeof value[k] === 'string' ? value[k] : undefined;
   const fields: [string, string, Record<string, string>, boolean][] = [
     ['actionType', 'Action type (Form FNS-245 item H)', T.actionType, true],
     ['notice', 'Notice (Form FNS-245 item J)', T.notice, true],
@@ -1904,7 +1923,7 @@ function NegativeReviewForm({
             <Label htmlFor={`neg-${key}`}>{label}</Label>
             {editable ? (
               <Select
-                value={value[key] ?? ''}
+                value={code(key) ?? ''}
                 onValueChange={x => onChange(pick(value, key, x))}
               >
                 <SelectTrigger id={`neg-${key}`} aria-label={label}>
@@ -1920,8 +1939,8 @@ function NegativeReviewForm({
               </Select>
             ) : (
               <p id={`neg-${key}`} className="text-sm">
-                {value[key]
-                  ? `${value[key]} ${codes[value[key]]}`
+                {code(key)
+                  ? `${code(key)} ${codes[code(key)!]}`
                   : 'Not recorded yet'}
               </p>
             )}
@@ -2006,6 +2025,112 @@ function ExclusionFields({
           )}
         </fieldset>
       )}
+    </div>
+  );
+}
+
+/** 7 CFR 275.13(c)(2): the SAVE facts when the agency's action rested on a wrong SAVE result. With all five yes the action counts as valid; the reviewer can remove them. */
+function SaveExclusionForm({
+  value,
+  editable,
+  R,
+  onChange,
+}: {
+  value: NegReview;
+  editable: boolean;
+  R: Reference;
+  onChange: (v: NegReview) => void;
+}) {
+  const facts = value.saveExclusion ?? {};
+  const recorded = value.saveExclusion !== undefined;
+  if (!editable && !recorded) return null;
+  return (
+    <fieldset className="mt-4 max-w-xl space-y-2">
+      <legend className="text-sm font-semibold">
+        Wrong SAVE result (7 CFR 275.13(c)(2))
+      </legend>
+      <p className="text-sm text-muted-foreground">
+        Use this only when the agency denied, suspended or ended benefits
+        because of a wrong SAVE result. The action counts as valid only when all
+        five are yes.
+      </p>
+      {Object.entries(R.SAVE_EXCLUSION).map(([fact, label]) => (
+        <div key={fact} className="flex items-start gap-2">
+          <Checkbox
+            id={`save-${fact}`}
+            checked={facts[fact] === true}
+            disabled={!editable}
+            onCheckedChange={v =>
+              onChange({
+                ...value,
+                saveExclusion: {...facts, [fact]: v === true},
+              })
+            }
+          />
+          <Label htmlFor={`save-${fact}`} className="font-normal">
+            {label}
+          </Label>
+        </div>
+      ))}
+      {editable && recorded && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            const next = {...value};
+            delete next.saveExclusion;
+            onChange(next);
+          }}
+        >
+          Remove the SAVE facts
+        </Button>
+      )}
+    </fieldset>
+  );
+}
+
+/** 7 CFR 275.13(e)(1): the reason a negative review coded FNS-245 item N code 3 is not complete. Only two reasons are allowed. */
+function NotCompleteReasonPicker({
+  value,
+  editable,
+  R,
+  onChange,
+}: {
+  value: NegReview;
+  editable: boolean;
+  R: Reference;
+  onChange: (v: NegReview) => void;
+}) {
+  const label = 'Why the review is not complete (7 CFR 275.13(e)(1))';
+  const chosen = value.notCompleteReason;
+  return (
+    <div className="mt-3 max-w-xl space-y-1">
+      <Label htmlFor="not-complete-reason">{label}</Label>
+      {editable ? (
+        <Select
+          value={chosen ?? ''}
+          onValueChange={x => onChange({...value, notCompleteReason: x})}
+        >
+          <SelectTrigger id="not-complete-reason" aria-label={label}>
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(R.NOT_COMPLETE_REASONS).map(([k, t]) => (
+              <SelectItem key={k} value={k}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p id="not-complete-reason" className="text-sm">
+          {chosen ? R.NOT_COMPLETE_REASONS[chosen] : 'Not recorded yet'}
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        If the agency could not process the review, finish the review and code
+        it complete.
+      </p>
     </div>
   );
 }

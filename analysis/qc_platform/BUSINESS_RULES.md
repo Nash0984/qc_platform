@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Business rules: SNAP quality control
 
-This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 87 with code (High or Medium) and 90 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
+This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 89 with code (High or Medium) and 88 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
 
 Sources read: `settings/rules/snap-qc-sampling.json`, `snap-qc-procedure.json`, `snap-qc-liability.json` and the `qc.*` and `snap.param.tolerance` records in `snap.json`; the code that reads them in `server/domain/` and `server/rules/`; the phase 2 batch C notes (13 QC review rules mapped, 46 requirements with no code); and the JAWN files `jawnarch/artifacts/jawn-quality-control/source/engine/fns310PolicyRules.service.ts` and `jawnarch/artifacts/jawn-iee/source/quality-control/`. The eligibility, procedure and per-jurisdiction rule files (`snap-eligibility.json`, `snap-procedure.json`, `snap-state-*.json`) hold certification rules that QC reviewers apply; they are out of this list.
 
@@ -20,7 +20,7 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Group                                 | Rules | P0  | P1  | P2  | High | Medium | Low |
 | ------------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
 | Sampling                              | 19    | 12  | 7   | 0   | 14   | 0      | 5   |
-| Case review and variance              | 29    | 24  | 5   | 0   | 22   | 0      | 7   |
+| Case review and variance              | 29    | 24  | 5   | 0   | 24   | 0      | 5   |
 | Error findings and tolerance          | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
 | Reporting to FNA                      | 18    | 12  | 6   | 0   | 6    | 0      | 12  |
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
@@ -29,13 +29,12 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 83   | 4      | 90  |
+| Total                                 | 177   | 123 | 41  | 13  | 85   | 4      | 88  |
 
 ## P0 rules below High confidence
 
-53 P0 rules are below High. 2 are Medium and 51 are Low.
+51 P0 rules are below High. 2 are Medium and 49 are Low.
 
-- Case review and variance: REV-27, REV-28.
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
 - Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
@@ -44,7 +43,6 @@ Values are not repeated here. Each rule names the rule record that holds its val
 
 ## Rule areas with no code
 
-- Negative cases, 7 CFR 275.13 and the FNS-245 schedule: records exist; the case page says FNS-245 is not built.
 - Corrective action triggers, 7 CFR 275.16(b): the payment, negative and not-complete trigger records have no code. The plan workflow exists without them.
 - Liability, 7 CFR 275.23(b) to (j): the regressed rate, the completion adjustment, liability amount, good cause, appeals, reinvestment, at-risk payment and interest. All records, no code.
 - Cost share: the year-of-rate elections, the FY2029 and FY2030 delays and the Alaska rule.
@@ -476,21 +474,21 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-27 Negative case: variance excluded when the erroneous action rested on an erroneous SAVE alien-status verification and the State supplied the three items
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.save_variance_excluded` decides it. Source text: "The reviewer shall exclude the variance only if the State agency properly used SAVE"
-- Citation: 7 CFR 275.13(c)(2).
-- Source: record `qc.negative.save_variance_excluded` (`settings/rules/snap-qc-procedure.json:1680`).
-- Test: none.
-- Stopped 2026-11-08: FNS-245 has no item for this exclusion, so no code records it. Needs the owner's name for the FNS-245 findings field that holds the SAVE facts (proposed `saveExclusion` in `negativeReview`), and a decision on the result (recommended: the action counts as valid when the test record is true, with the facts frozen in `negative_case_results`, which needs a column name, proposed `save_exclusion`).
+- Priority P0. Confidence High.
+- Given a negative case coded complete with SAVE facts recorded (`negativeReview.saveExclusion`), when the test in `qc.negative.save_variance_excluded` is true, then the action counts as valid (unless item J shows a notice that broke the rules), and clearing freezes the facts and the result in `negative_case_results.save_exclusion`. Facts that fail the test stop the case with what to fix.
+- Citation: 7 CFR 275.13(c)(2): "The reviewer shall exclude the variance only if the State agency properly used SAVE, and the State agency provides the reviewer with: (i) The alien's name; (ii) The alien's status; and (iii) Either the Alien Status Verification Index (ASVI) Query Verification Number or the INS Form G-845, as annotated by INS."
+- Source: record `qc.negative.save_variance_excluded` (`settings/rules/snap-qc-procedure.json`); `server/domain/negative_review.ts` `SAVE_EXCLUSION_QUESTIONS`, `negativeFinding()`; `server/domain/qc_rules.ts` `negativeSaveExcluded()`; `server/domain/cases.ts` `exclusionItems()`, `freezeNegative()`.
+- Test: `test/negative_review.test.ts` "REV-27: 7 CFR 275.13(c)(2) as stored"; `test/workflow.test.ts` "REV-27: a negative action that rested on a wrong SAVE result counts as valid".
+- Decided 2026-11-08 (Graham O'Neill): the field `negativeReview.saveExclusion`, the column `negative_case_results.save_exclusion`, and the result (valid, facts frozen).
 
 ### REV-28 Negative case may be reported not completed only when the record cannot be located after all reasonable efforts (lateness alone is not a basis without FNA approval)
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.not_completed_no_late_reason` decides it. Source text: "Negative cases shall be reported as not completed if the reviewer, after all reasonable efforts, is unable to locate the case record."
-- Citation: 7 CFR 275.13(e)(1).
-- Source: record `qc.negative.not_completed_no_late_reason` (`settings/rules/snap-qc-procedure.json:1741`).
-- Test: none.
-- Stopped 2026-11-08: the platform accepts FNS-245 item N code 3 with no reason. Needs the owner's name for the reason field (proposed `notCompleteReason`, values record not found or late with prior FNA approval) and a decision: FNS-245 item N code 3 also allows a reviewer "unable to process the case", which 7 CFR 275.13(e)(1) does not (recommended: follow the regulation and accept only the two reasons).
+- Priority P0. Confidence High.
+- Given a negative case coded FNS-245 item N code 3, when it leaves Determination, then it needs `negativeReview.notCompleteReason`: the case record was not found after all reasonable efforts, or the review is late with prior FNA approval, and the test in `qc.negative.not_completed_no_late_reason` must accept it. Any other reason, such as "unable to process the case" (FNS-245 item N), is refused when saved, with a message that says to finish the review.
+- Citation: 7 CFR 275.13(e)(1): "Negative cases shall be reported as not completed if the reviewer, after all reasonable efforts, is unable to locate the case record. In no event, however, shall any negative case be reported as not completed solely because the State agency was unable to process the case review in time for it to be reported in accordance with the timeframes specified in § 275.21(b)(2), without prior FNS approval."
+- Source: record `qc.negative.not_completed_no_late_reason` (`settings/rules/snap-qc-procedure.json`); `server/domain/negative_review.ts` `NOT_COMPLETE_REASONS`; `server/domain/qc_rules.ts` `notCompleteAllowed()`; `server/domain/cases.ts` `exclusionItems()`.
+- Test: `test/negative_review.test.ts` "REV-28: 7 CFR 275.13(e)(1) as stored"; `test/workflow.test.ts` "REV-28: a negative case coded not complete needs one of the two reasons".
+- Decided 2026-11-08 (Graham O'Neill): the field `notCompleteReason` with its two values, and that only the two reasons in 7 CFR 275.13(e)(1) are accepted.
 
 ### REV-29 Negative case not subject to review: dropped by oversampling correction or listed incorrectly in the negative frame
 

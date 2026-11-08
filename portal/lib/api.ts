@@ -89,6 +89,10 @@ export interface Reference {
       kind: 'yes_no' | 'date' | 'text';
     }[];
   }[];
+  /** The 7 CFR 275.13(c)(2) SAVE questions for a negative case, by fact. */
+  SAVE_EXCLUSION: Record<string, string>;
+  /** The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete. */
+  NOT_COMPLETE_REASONS: Record<string, string>;
 }
 export const S: {
   csrf: string | null;

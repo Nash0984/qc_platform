@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Negative cases: the SAVE exclusion and the reasons for not complete (REV-27, REV-28)
+
+- New field `negativeReview.saveExclusion` and column `negative_case_results.save_exclusion` (approved 2026-11-08): the 7 CFR 275.13(c)(2) SAVE facts. When the test in `qc.negative.save_variance_excluded` is true, the action counts as valid (a notice that broke the rules still makes it invalid), and clearing freezes the facts and the result. Facts that fail the test stop the case with what to fix. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- New field `negativeReview.notCompleteReason` (approved 2026-11-08): a negative case coded FNS-245 item N code 3 needs one of the two reasons in 7 CFR 275.13(e)(1), the case record not found after all reasonable efforts or late with prior FNA approval. "Unable to process the case" is refused when saved, with a message that says to finish the review.
+- A case update refused by a field rule now returns that rule's plain message in place of the field path.
+- The case page asks the SAVE facts on a complete negative review and the reason on a review coded not complete.
+- REV-27 and REV-28 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 85 High, 4 Medium, 88 Low.
+
 ## 2026-11-08 Case review: the 7 CFR 275.12(d)(2) variance exclusions are checked (REV-06, 07, 10, 12 to 21)
 
 - New finding field `exclusion`: the 7 CFR 275.12(d)(2) exclusion the reviewer applied to a variance (its rule record) and its facts. Graham O'Neill approved the name on 2026-11-08. The reviewer still builds Comparison II (Handbook 310 s.622.1). An excluded finding is recorded but does not count toward the threshold, the single-finding amount or the Item 8 match.
