@@ -486,6 +486,28 @@ export class QcRules {
       noticeDate: string;
     }[],
   ): {met: boolean; citation: string; title: string; problem?: string} {
+    try {
+      return this.runExclusion(ex, sampleMonth, earlyImplementation);
+    } catch (e) {
+      // A record not in force for the sample month must not stop the case from opening; the check says what to do instead.
+      if (!(e instanceof DomainError)) throw e;
+      return {
+        met: false,
+        citation: '7 CFR 275.12(d)(2)',
+        title: ex.rule,
+        problem: `The rule for this exclusion is not in force for sample month ${sampleMonth}. Choose another exclusion, or remove it`,
+      };
+    }
+  }
+  private runExclusion(
+    ex: Exclusion,
+    sampleMonth: string,
+    earlyImplementation: {
+      provision: string;
+      date: string;
+      noticeDate: string;
+    }[],
+  ): {met: boolean; citation: string; title: string; problem?: string} {
     const at = rulesInForceOnForSampleMonth(sampleMonth);
     const questions = Object.hasOwn(EXCLUSIONS, ex.rule)
       ? EXCLUSIONS[ex.rule]
