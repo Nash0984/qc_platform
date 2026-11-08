@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
  * @module domain/cases
- * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
+ * @see Handbook 310 ss.130, 332, 621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
  * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks, row locks that make an upload approval and a reopen take turns, and an audit entry for each read and change (a reopen and an approval write theirs in the same transaction as the change); a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `case:reopen` with the HG-3 checks and SOD-8 to reopen a cleared case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
@@ -35,7 +35,14 @@ import {lineLabels, usd} from './lines.js';
 import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
-import {AGENCY_C, CLIENT_C, DISP_COMPLETE, dispositionCodes} from './codes.js';
+import {
+  AGENCY_C,
+  CLIENT_C,
+  DISP,
+  DISP_COMPLETE,
+  DISP_NOT_SUBJECT,
+  dispositionCodes,
+} from './codes.js';
 import {workerFlags} from './case_flags.js';
 import {
   NegativeReviewSchema,
@@ -1228,6 +1235,12 @@ export class CaseService {
           ? `Allotment the agency authorized for the sample month recorded (${usd(V.authorizedCents)})`
           : 'Record the allotment the agency authorized for the sample month, from the master issuance file, before the comparison can be used (7 CFR 275.10(a))',
     });
+    // Handbook 310 s.130: an active case was "issued a SNAP allotment for the sample month". s.332: a household eligible for zero benefits, or one that got only restored or back benefits, was listed in error.
+    if (s.disposition === DISP_COMPLETE && V.authorizedCents === 0)
+      items.push({
+        ok: false,
+        text: `The agency issued no benefits for the sample month once restored or back benefits are left out, so the household did not take part. Code the review ${DISP_NOT_SUBJECT} ${DISP[DISP_NOT_SUBJECT]} (Form FNS-380-1 item 7, Handbook 310 s.332)`,
+      });
     if (V.comparisonII === 'required')
       items.push({
         ok: false,

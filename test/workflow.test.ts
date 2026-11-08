@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
  * @module workflow.test
  * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
  * @remarks
@@ -21,6 +21,7 @@ import {
   DISP_CODES,
   DISP_COMPLETE,
   DISP_INCOMPLETE,
+  DISP_NOT_SUBJECT,
   DISP_WORDS,
   NEGATIVE_DISP,
   NEGATIVE_DISP_WORDS,
@@ -1339,4 +1340,49 @@ test('reopen: a change between the checks and the move is refused as a conflict,
   );
   assert.equal((await svc.get(sup, id)).summary.stageName, 'Cleared');
   assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('REV-05: an active case the agency issued nothing for, once restored benefits are left out, cannot be coded complete and is pointed to code 2 not subject to review', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
+  await workCaseToDetermination(svc, rev1, c.id);
+  let g = await svc.get(rev1, c.id);
+  // Handbook 310 s.332: households "that received restored benefits but were otherwise not participating" are listed in error.
+  await svc.update(
+    rev1,
+    c.id,
+    {authorized: {cents: 12_000, restoredCents: 12_000, source: 'reviewer'}},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  const ask = `The agency issued no benefits for the sample month once restored or back benefits are left out, so the household did not take part. Code the review ${DISP_NOT_SUBJECT} ${DISP[DISP_NOT_SUBJECT]} (Form FNS-380-1 item 7, Handbook 310 s.332)`;
+  assert.equal(g.variance!.authorizedCents, 0);
+  assert.ok(g.gate.items.some(i => !i.ok && i.text === ask));
+  await assert.rejects(
+    () => svc.advance(rev1, c.id, g.summary.version),
+    (e: {code?: string; extra?: {text: string}[]}) =>
+      e.code === 'gate_open' && (e.extra ?? []).some(i => i.text === ask),
+  );
+  await svc.update(
+    rev1,
+    c.id,
+    {disposition: DISP_NOT_SUBJECT},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  assert.ok(!g.gate.items.some(i => i.text === ask));
+  // Any amount issued for the month keeps the case under review.
+  await svc.update(
+    rev1,
+    c.id,
+    {
+      disposition: DISP_COMPLETE,
+      authorized: {cents: 12_000, restoredCents: 11_900, source: 'reviewer'},
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  assert.ok(!g.gate.items.some(i => i.text === ask));
 });

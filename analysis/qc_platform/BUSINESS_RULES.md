@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Business rules: SNAP quality control
 
-This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 70 with code (High or Medium) and 107 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
+This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 72 with code (High or Medium) and 105 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
 
 Sources read: `settings/rules/snap-qc-sampling.json`, `snap-qc-procedure.json`, `snap-qc-liability.json` and the `qc.*` and `snap.param.tolerance` records in `snap.json`; the code that reads them in `server/domain/` and `server/rules/`; the phase 2 batch C notes (13 QC review rules mapped, 46 requirements with no code); and the JAWN files `jawnarch/artifacts/jawn-quality-control/source/engine/fns310PolicyRules.service.ts` and `jawnarch/artifacts/jawn-iee/source/quality-control/`. The eligibility, procedure and per-jurisdiction rule files (`snap-eligibility.json`, `snap-procedure.json`, `snap-state-*.json`) hold certification rules that QC reviewers apply; they are out of this list.
 
@@ -20,7 +20,7 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Group                                 | Rules | P0  | P1  | P2  | High | Medium | Low |
 | ------------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
 | Sampling                              | 19    | 12  | 7   | 0   | 14   | 0      | 5   |
-| Case review and variance              | 29    | 24  | 5   | 0   | 4    | 1      | 24  |
+| Case review and variance              | 29    | 24  | 5   | 0   | 7    | 0      | 22  |
 | Error findings and tolerance          | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
 | Reporting to FNA                      | 18    | 12  | 6   | 0   | 6    | 0      | 12  |
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
@@ -29,13 +29,13 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 65   | 5      | 107 |
+| Total                                 | 177   | 123 | 41  | 13  | 68   | 4      | 105 |
 
 ## P0 rules below High confidence
 
-71 P0 rules are below High. 3 are Medium and 68 are Low.
+68 P0 rules are below High. 2 are Medium and 66 are Low.
 
-- Case review and variance: REV-05, REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-22, REV-23, REV-26, REV-27, REV-28, REV-29.
+- Case review and variance: REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-26, REV-27, REV-28, REV-29.
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
 - Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
@@ -78,7 +78,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - `server/domain/deadlines.ts:24` cites the October 2021 Handbook 310; `qc.disposition_days` and `qc.arbitration_days` cite the October 2026 edition.
 - `server/domain/costshare.ts:7` cites "H.R.1 section 10105"; the record cites 7 USC 2013(a)(2)(B) as added by P.L. 119-21. Use the statute cite.
 - The FNS-380-1 code list notes that its OMB approval expired 2026-09-30, with renewal noticed 2026-05-18 and not yet seen approved (`settings/data/fns-380-1-codes.json:2-8`).
-- Two characterization tests pin behavior the code calls unverified: `test/variance.test.ts:163-171` and `test/findings.test.ts:212-219`.
+- Characterization tests pin behavior the code calls unverified: `test/findings.test.ts:212-219`. The two in `test/variance.test.ts` were settled by REV-05 on 2026-11-08.
 - JAWN harvest, rejected: the element registry at `fns310PolicyRules.service.ts:62-195` contradicts FNS-380-1. JAWN puts shelter at element 311 and unearned income at 130; FNS-380-1 has 311 as wages and salaries and 130 as citizenship. Its flag classifier (`:233-250`) matches substrings of flag names.
 - JAWN harvest, rejected: `qcPredictionBase.ts:275-290` returns an error amount of 0 and probability of 0 beside status "unavailable", which breaks rule GRD-01. `hitl/unifiedRiskEngine.service.ts:240-252` labels missing evidence "critical" risk.
 - JAWN harvest, not carried: `cap/correctiveActionPlan.service.ts:1-15,158` opens a plan when a rolling 6-month internal rate reaches 6 percent. 7 CFR 275.16(b)(1) (`qc.cap.payment_error_trigger_pct`) uses the reported payment error rate. A rolling rate could be an early warning only.
@@ -284,14 +284,14 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: `server/domain/cases.ts:1034-1038`.
 - Test: `test/comparison2.test.ts:96`.
 
-### REV-05 Agency found ineligible, reviewer finds eligible
+### REV-05 Agency figures recompute to ineligible, reviewer finds eligible
 
-- Priority P0. Confidence Medium.
-- Given the agency side is ineligible and the reviewer side is eligible, when the variance is coded, then Item 8 is 3 and the amount is the reviewer allotment.
-- Citation: FNS-380-1 Item 8.
-- Source: `settings/rules/snap.json:2898`.
-- Test: `test/variance.test.ts:163`, `test/variance.test.ts:171` (marked CHARACTERIZATION, unverified rule).
-- Note: The tests pin current behavior and call the rule unverified. SME: can an active sampled case have an ineligible agency side, and how does Handbook 310 code it?
+- Priority P0. Confidence High.
+- Given an active case whose agency figures recompute to ineligible, when the reviewer finds the household eligible, then the case is measured against the allotment the agency issued: Item 8 is 3 (underissuance) when the reviewer's allotment is higher, and the error is the difference (Item 10). When the agency issued nothing once restored or back benefits are left out, the case cannot be coded complete and the reviewer is told to code it 2 not subject to review.
+- Citation: FNS-380-1 Items 8 to 10; Handbook 310 s.130 ("Active Case": "A household certified prior to or during the sample month and issued a SNAP allotment for the sample month"; "Underissuance": "The amount of SNAP benefits the household was authorized to receive which was less than what they were eligible to receive"), s.332 (households "that were eligible for zero benefits" and those "that received restored benefits but were otherwise not participating" are listed in error).
+- Source: `server/domain/calc.ts` `variance()` (the authorized amount sets the agency side); `server/domain/cases.ts` `varianceItems()` (the zero-issued check); record `qc.item8` (`settings/rules/snap.json:2898`).
+- Test: `test/authorized_allotment.test.ts` "REV-05: the agency figures recompute to ineligible"; `test/workflow.test.ts` "REV-05: an active case the agency issued nothing for".
+- Note: An active case always carries an issued allotment (s.130), so the agency side is never ineligible once the authorized amount is recorded. The two `test/variance.test.ts` tests without the authorized amount describe a result that is never cleared (REV-01).
 
 ### REV-06 QC variance exclusion for misapplied OBBB ABAWD changes ends
 
@@ -423,19 +423,19 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-22 Restored or retroactive benefits in the sample month are excluded from the eligibility and basis of issuance determination
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.review.restored_benefits_excluded`. Source text: "the portion of the allotment which is the restored or retroactive benefit shall be excluded from the determination of the household's eligibility and/or basis of issuance"
-- Citation: 7 CFR 275.12(e).
-- Source: record `qc.review.restored_benefits_excluded` (`settings/rules/snap-qc-procedure.json:1491`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a sample-month allotment that includes restored or retroactive benefits, when the variance is computed, then both comparisons and an ineligible case's error use the allotment net of that part.
+- Citation: 7 CFR 275.12(e): "the portion of the allotment which is the restored or retroactive benefit shall be excluded from the determination of the household's eligibility and/or basis of issuance".
+- Source: `server/domain/cases.ts` `authorizedNet()`; `server/domain/calc.ts` `variance()`; record `qc.review.restored_benefits_excluded` (`settings/rules/snap-qc-procedure.json:1491`, not read by code).
+- Test: `test/authorized_allotment.test.ts` "the restored or retroactive part of the sample-month allotment is left out" (3 tests: the net amount, a correct case, and an ineligible case whose error is the net $306).
 
 ### REV-23 A case with an ineligibility variance and basis of issuance variances is an eligibility error
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.review.eligibility_error_overrides_boi`. Source text: "Whenever a case contains a variance in an element which results in an ineligibility determination and there are also variances in elements which would cause a basis of ..."
-- Citation: 7 CFR 275.12(f)(1).
-- Source: record `qc.review.eligibility_error_overrides_boi` (`settings/rules/snap-qc-procedure.json:1526`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given QC finds a variance that makes the household ineligible and another that alone would be a basis of issuance error, when the variance is coded, then Item 8 is 4, the error is the whole allotment issued, and Item 71 is 5.
+- Citation: 7 CFR 275.12(f)(1): "Whenever a case contains a variance in an element which results in an ineligibility determination and there are also variances in elements which would cause a basis of issuance error, the case shall be treated as an eligibility error."
+- Source: record `qc.item8` (`settings/rules/snap.json:2898`), `qc.item71` (`settings/rules/snap.json:3366`); `server/domain/calc.ts` `variance()`; record `qc.review.eligibility_error_overrides_boi` (`settings/rules/snap-qc-procedure.json:1526`, not read by code).
+- Test: `test/authorized_allotment.test.ts` "REV-23: an ineligibility variance with basis of issuance variances is an eligibility error".
 
 ### REV-24 Household that does not answer a certified-mail reviewer letter within this many days of receipt is treated as refusing to cooperate
 

@@ -34,6 +34,8 @@ export const DISP = (
 export const DISP_CODES = Object.keys(DISP);
 /** Item 7 code 1: the review is complete (7 CFR 275.12(g)). */
 export const DISP_COMPLETE = '1';
+/** Item 7 code 2 and FNS-245 item N code 2: the case is not subject to review (7 CFR 275.12(g)(2), 275.13(e)(2)). */
+export const DISP_NOT_SUBJECT = '2';
 /** Item 7 code 3: the review is not complete (7 CFR 275.12(g)(1)). 7 CFR 275.16(b)(4) counts this code. */
 export const DISP_INCOMPLETE = '3';
 /** Codes in words, such as "1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected", for messages staff read. */
