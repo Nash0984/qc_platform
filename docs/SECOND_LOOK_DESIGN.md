@@ -89,6 +89,9 @@ Every list passes the same checks when it loads:
 - The file's SHA-256 digest (a fixed-length fingerprint of the file) must match the one in `MANIFEST.json`. A file that differs is refused.
 - A file over the limits in `LIMITS` in `server/domain/second_look_rules.ts` is refused before parsing. The limits cover file size, rows, columns, field length and conditions per rule.
 - A list with no core rule in any band is refused.
+- A learned list also needs its model card digest (`cardSha256`) and its scoring code digest (`codeSha256`) in its `learned` manifest entry. The card must match its digest. The code digest must match the code the server runs. A list with either digest missing or different is refused, and the message says to publish the list again and approve it again.
+
+The scoring code is the files named in `SCORING_CODE_FILES` in `server/domain/second_look_rules.ts`, in that order: the feature builder and the rule loader and screen. Its digest is the SHA-256 of their `sha256sum` lines, so `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root gives the same value. The publish step writes it. A change to either file means every learned list must be published again, then get new evidence and a new approval. The delivered lists have no `learned` entry, so their code digest is not checked.
 
 The digest proves the file is the one on record. It does not prove who wrote the file.
 
@@ -165,7 +168,7 @@ Approval of a change is refused as stale if the active version moved after the p
 {% step %}
 ### Prepare the evidence
 
-The system administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
+The system administrator uploads labelled past cases and confirms that every case came from the random QC sample. The server reads the cases in memory and keeps only a digest of the file, counts and rates. It also keeps the SHA-256 of the list file it scored (`rules_sha256`). A proposal, an approval and each month run refuse the change (`list_changed`) when the list has other bytes now, because it was published again after the evidence was prepared. It runs the back-test, the held-out latest year and the fairness report. Evidence older than `MAX_EVIDENCE_AGE_DAYS` in `server/domain/second_look_evidence.ts` is refused.
 {% endstep %}
 
 {% step %}

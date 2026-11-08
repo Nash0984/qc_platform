@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Business rules: SNAP quality control
 
-This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 68 with code (High or Medium) and 109 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
+This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 70 with code (High or Medium) and 107 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
 
 Sources read: `settings/rules/snap-qc-sampling.json`, `snap-qc-procedure.json`, `snap-qc-liability.json` and the `qc.*` and `snap.param.tolerance` records in `snap.json`; the code that reads them in `server/domain/` and `server/rules/`; the phase 2 batch C notes (13 QC review rules mapped, 46 requirements with no code); and the JAWN files `jawnarch/artifacts/jawn-quality-control/source/engine/fns310PolicyRules.service.ts` and `jawnarch/artifacts/jawn-iee/source/quality-control/`. The eligibility, procedure and per-jurisdiction rule files (`snap-eligibility.json`, `snap-procedure.json`, `snap-state-*.json`) hold certification rules that QC reviewers apply; they are out of this list.
 
@@ -26,14 +26,14 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
 | Liability and cost share              | 42    | 38  | 4   | 0   | 5    | 0      | 37  |
 | Arbitration and federal re-review     | 15    | 10  | 5   | 0   | 8    | 0      | 7   |
-| Error prediction guardrails           | 9     | 8   | 1   | 0   | 7    | 0      | 2   |
+| Error prediction guardrails           | 9     | 8   | 1   | 0   | 7    | 2      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 63   | 5      | 109 |
+| Total                                 | 177   | 123 | 41  | 13  | 63   | 7      | 107 |
 
 ## P0 rules below High confidence
 
-73 P0 rules lack a test. 3 are Medium and 70 are Low.
+73 P0 rules are below High. 5 are Medium and 68 are Low.
 
 - Case review and variance: REV-05, REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-22, REV-23, REV-26, REV-27, REV-28, REV-29.
 - Error findings and tolerance: ERR-07.
@@ -1439,21 +1439,25 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### GRD-08 Model approval binds the model version and the code digest
 
-- Priority P0. Confidence Low.
+- Priority P0. Confidence Medium.
 - Given a model is approved, when it is approved, activated or loaded, then the approval records its version and the SHA-256 digest of its code, and each later step compares both against the approval. A step with no digest is refused.
 - Citation: OMB M-25-21; NIST AI 100-1; FNA "Use of Advanced Automation in SNAP" memo (2025-02-24).
-- Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`). Today digests are written only at publish (`server/domain/second_look_publish.ts:20-21`, `:60`); nothing binds them to an approval.
-- Test: none.
-- Note: JAWN reference: `jawnarch` `origin/replit-current-2026-11-07`, `artifacts/jawn-quality-control/source/services/qcModelConfig.service.ts:183-186` at `e179302bb`. It skips the digest check when no digest is passed. The port must require the digest.
+- Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`).
+- Code: the scoring code is the files in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts:340`), hashed in that order by `scoringCodeSha256` (`:350`). Publish writes it to the manifest as `learned[file].codeSha256` (`server/domain/second_look_publish.ts:82`, `:105`). Load, proposal and approval compare it with the running code and refuse a missing or different digest (`checkCode`, `server/domain/second_look_rules.ts:380`, called at `:464`; `server/domain/second_look_settings.ts:225`, `:510`). The model version is the list's file digest. Evidence records it as `second_look_evidence.rules_sha256` (`server/db/schema.sql:1691`; `server/domain/second_look_evidence.ts:487`). Proposal and approval refuse a list whose digest differs (`server/domain/second_look_settings.ts:177`, `:258`, `:515`), and so does each month run (`server/domain/second_look_service.ts:872-886`).
+- Test: `test/second_look_learned_end_to_end.test.ts:213`, `:230`, `:286`, `:358`, `:465`.
+- Gap, why Medium: the delivered Giannella lists have no `learned` manifest entry, so their code digest is not checked. The settings row records no digest of its own; the list digest is bound through the evidence it names.
+- Note: JAWN reference: `jawnarch` `origin/replit-current-2026-11-07`, `artifacts/jawn-quality-control/source/services/qcModelConfig.service.ts:183-186` at `e179302bb`. It skips the digest check when no digest is passed. The port requires the digest.
 
 ### GRD-09 A model whose version or digest differs is not loaded
 
-- Priority P0. Confidence Low.
+- Priority P0. Confidence Medium.
 - Given an approved model, when its version or code digest at load differs from the approval, then the model is not loaded and its scores show as "unavailable" with the reason.
 - Citation: OMB M-25-21; NIST AI 100-1; FNA "Use of Advanced Automation in SNAP" memo (2025-02-24).
-- Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`). Today a rule list is checked only against its manifest digest (`server/domain/second_look_rules.ts:277-309`), not against an approval.
-- Test: none.
-- Note: Same JAWN reference as GRD-08. The port must refuse a load with no digest.
+- Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`).
+- Code: a learned list published by other scoring code is not loaded (`server/domain/second_look_rules.ts:380`, `:464`). A month run is refused with `list_changed` when the list's digest is not the one its approval evidence scored (`server/domain/second_look_service.ts:872-886`).
+- Test: `test/second_look_learned_end_to_end.test.ts:230`, `:358`.
+- Gap, why Medium: a refused run writes no scores, so no score shows as "unavailable"; the run's error carries the reason. The delivered lists carry no code digest (see GRD-08).
+- Note: Same JAWN reference as GRD-08. A load with no digest is refused.
 
 ## Consent and disclosure of income data (7 CFR 272.1(c); 26 CFR 301.7216-3; Rev. Proc. 2013-14)
 

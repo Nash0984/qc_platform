@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Second Look: the scoring code digest and the scored list digest are checked
+
+- Publish writes `codeSha256` into each learned list's manifest entry: the SHA-256 of the scoring code named in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts`), `second_look_features.ts` then `second_look_rules.ts`. Load, proposal and approval compare it with the running code. A missing or different digest is refused with what to do: publish the list again and approve it again. Owner decision 2026-11-08.
+- New column `second_look_evidence.rules_sha256`: the SHA-256 of the list file the evidence scored. Proposal, approval and each month run refuse a list with other bytes (`list_changed`). `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- GRD-08 and GRD-09 in `analysis/qc_platform/BUSINESS_RULES.md` are Medium, up from Low. They stay below High because the delivered lists carry no code digest and a refused run shows no "unavailable" scores. Counts: 63 High, 7 Medium, 107 Low.
+
 ## 2026-11-08 A supervisor can reopen a cleared case before release
 
 - New `POST /api/cases/:id/reopen` (`cases.reopen`) sends a cleared case that is not yet released to FNA back to supervisory review. It needs the new permission `case:reopen`, a reason of at least 5 characters, a person at AAL2 with a fresh second step (the HG-3 checks), and someone other than the case reviewer (new rule SOD-8). Graham O'Neill approved the names on 2026-11-08.

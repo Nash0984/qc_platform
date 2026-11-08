@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests, load them through the same loader as delivered lists, refuse a tampered list or model card at load and at approval, and score them with the evidence service and its promotion gates.
+ * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests of the list, the card and the scoring code, load them through the same loader as delivered lists, refuse a tampered list or model card, or a list published by other scoring code, at load and at approval, refuse approval when the list was published again after its evidence was prepared, and score them with the evidence service and its promotion gates.
  * @module second_look_learned_end_to_end.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
@@ -11,25 +11,42 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {
+  appendFileSync,
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {apiEnv} from './support.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
 import {DomainError} from '../server/domain/errors.js';
 import {publishLearned} from '../server/domain/second_look_publish.js';
+import {SecondLookService} from '../server/domain/second_look_service.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {
   loadDeliveredList,
   RuleListError,
+  runningCodeSha256,
+  SCORING_CODE_FILES,
+  scoringCodeSha256,
   SECOND_LOOK_DIR,
 } from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
-import {learnRules} from '../server/domain/second_look_train.js';
+import {
+  learnRules,
+  type TrainResult,
+} from '../server/domain/second_look_train.js';
+import {insertEvidence} from './second_look_evidence_fixture.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 function rng(seed: number) {
@@ -159,10 +176,13 @@ test('the evidence service scores a learned list and names every gate; a seeded 
 
 /** The parts of MANIFEST.json these tests read. */
 interface Manifest {
-  learned: Record<string, {claimAllowed?: boolean; cardSha256?: string}>;
+  learned: Record<
+    string,
+    {claimAllowed?: boolean; cardSha256?: string; codeSha256?: string}
+  >;
 }
 
-/** Publishes a seeded learned list into a new temporary folder and returns the folder and the card path. */
+/** Publishes a seeded learned list into a new temporary folder and returns the folder, the card path and what was trained. */
 function published() {
   const dir = mkdtempSync(join(tmpdir(), 'learned-'));
   const res = learnRules({
@@ -171,8 +191,63 @@ function published() {
     provenance: 'seeded',
   });
   publishLearned(dir, 'learned_test.csv', res);
-  return {dir, card: join(dir, 'cards', 'learned_test.card.json')};
+  return {dir, res, card: join(dir, 'cards', 'learned_test.card.json')};
 }
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+/** The digest of the scoring code with one change to its first file, made in a copy in a temporary folder, never in the real source. */
+function changedCodeSha256(): string {
+  const root = mkdtempSync(join(tmpdir(), 'code-'));
+  for (const f of SCORING_CODE_FILES) cpSync(join(ROOT, f), join(root, f));
+  appendFileSync(join(root, SCORING_CODE_FILES[0]), '\n// changed\n');
+  return scoringCodeSha256(root);
+}
+/** Writes a scoring code digest into the list's manifest entry, as if that code had published the list. */
+function setCodeSha256(dir: string, sha: string | undefined) {
+  const mp = join(dir, 'MANIFEST.json');
+  const m = JSON.parse(readFileSync(mp, 'utf8')) as Manifest;
+  m.learned['learned_test.csv'].codeSha256 = sha;
+  writeFileSync(mp, JSON.stringify(m));
+}
+
+test('publish records the scoring code digest in the sha256sum form, and a list from the running code loads', () => {
+  const {dir} = published();
+  const m = JSON.parse(
+    readFileSync(join(dir, 'MANIFEST.json'), 'utf8'),
+  ) as Manifest;
+  const lines = SCORING_CODE_FILES.map(
+    f =>
+      `${createHash('sha256')
+        .update(readFileSync(join(ROOT, f)))
+        .digest('hex')}  ${f}\n`,
+  ).join('');
+  const expected = createHash('sha256').update(lines).digest('hex');
+  assert.equal(m.learned['learned_test.csv'].codeSha256, expected);
+  assert.equal(runningCodeSha256(), expected);
+  assert.ok(loadDeliveredList(dir, 'learned_test.csv').rules.length >= 1);
+});
+
+test('a list published by changed scoring code, or with no code digest, is refused at load', () => {
+  const a = published();
+  setCodeSha256(a.dir, changedCodeSha256());
+  assert.throws(
+    () => loadDeliveredList(a.dir, 'learned_test.csv'),
+    (e: Error) =>
+      e instanceof RuleListError &&
+      e.message.includes(
+        '"learned_test.csv" was published by scoring code that differs from the code running now',
+      ) &&
+      e.message.endsWith(
+        'Publish "learned_test.csv" again with the code running now, prepare new evidence for it, then approve it again',
+      ),
+  );
+  const b = published();
+  setCodeSha256(b.dir, undefined);
+  assert.throws(
+    () => loadDeliveredList(b.dir, 'learned_test.csv'),
+    /names no scoring code digest/,
+  );
+});
 
 test('a model card edited after publishing is refused at load, also after a load was cached', () => {
   const {dir, card} = published();
@@ -208,7 +283,7 @@ test('a learned list whose manifest entry has no card digest, or whose card is g
   );
 });
 
-test('approval checks the list and its card again and says what to do when either changed after the proposal', async () => {
+test('approval checks the list, its card and its scoring code again and says what to do when one changed after the proposal', async () => {
   const e = await apiEnv();
   const agency = (
     await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
@@ -233,7 +308,7 @@ test('approval checks the list and its card again and says what to do when eithe
   };
   const admin = await mk('adm-8', 'system_admin'),
     director = await mk('dir-8', 'qc_director');
-  for (const edit of ['card', 'list'] as const) {
+  for (const edit of ['card', 'list', 'code'] as const) {
     const {dir, card} = published();
     const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit, dir);
     const {id} = await settings.propose(admin, {
@@ -242,9 +317,12 @@ test('approval checks the list and its card again and says what to do when eithe
       roles: 'core',
       reason: 'Name the learned list while the screen stays off',
     });
-    const path =
-      edit === 'card' ? card : join(dir, 'lists', 'learned_test.csv');
-    writeFileSync(path, readFileSync(path, 'utf8') + ' ');
+    if (edit === 'code') setCodeSha256(dir, changedCodeSha256());
+    else {
+      const path =
+        edit === 'card' ? card : join(dir, 'lists', 'learned_test.csv');
+      writeFileSync(path, readFileSync(path, 'utf8') + ' ');
+    }
     await assert.rejects(
       settings.decide(director, id, {
         approve: true,
@@ -254,7 +332,11 @@ test('approval checks the list and its card again and says what to do when eithe
         err instanceof DomainError &&
         err.code === 'bad_list' &&
         err.status === 400 &&
-        err.message.includes('does not match its manifest digest') &&
+        err.message.includes(
+          edit === 'code'
+            ? 'published by scoring code that differs from the code running now'
+            : 'does not match its manifest digest',
+        ) &&
         err.message.endsWith(
           'Reject this change. Publish the list again, prepare new evidence, then propose the change again',
         ),
@@ -262,4 +344,157 @@ test('approval checks the list and its card again and says what to do when eithe
     );
     assert.equal(await settings.current(), null, edit);
   }
+});
+
+/** The same rules with one changed count, so the published file has new bytes. */
+const changed = (r: TrainResult): TrainResult => ({
+  ...r,
+  list: {
+    ...r.list,
+    rules: r.list.rules.map(x => ({...x, nFlaggedState: x.nFlaggedState + 1})),
+  },
+});
+
+test('a list published again with new bytes after its evidence was prepared is refused at proposal, at approval and at the next run after approval; the unchanged list is approved and runs', async () => {
+  const e = await apiEnv();
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id;
+  const mk = async (id: string, role: string): Promise<Principal> => {
+    await e.db.query(
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
+      [id, agency, `${id}@example.test`, id],
+    );
+    await e.db.query(
+      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
+      [id, role],
+    );
+    return {
+      id,
+      kind: 'human',
+      roles: [role],
+      aal: 2,
+      office: null,
+      mfaAt: new Date(),
+    };
+  };
+  const admin = await mk('adm-7', 'system_admin'),
+    director = await mk('dir-7', 'qc_director');
+  const FILE = 'learned_test.csv';
+  const turnOn = (settings: SecondLookSettingsService, evidenceId: string) =>
+    settings.propose(admin, {
+      enabled: true,
+      listFile: FILE,
+      roles: 'core',
+      reason: 'Turn the learned list on for the pilot',
+      evidenceId,
+    });
+  const approve = (settings: SecondLookSettingsService, id: string) =>
+    settings.decide(director, id, {
+      approve: true,
+      note: 'Approved for the pilot',
+    });
+  const isChanged = (end: string) => (err: DomainError) =>
+    err instanceof DomainError &&
+    err.code === 'list_changed' &&
+    err.status === 409 &&
+    err.message.includes(
+      'was published again after this evidence was prepared',
+    ) &&
+    err.message.endsWith(end);
+
+  // Published again between evidence and approval: refused at approval, and nothing goes live.
+  const a = published();
+  const sa = new SecondLookSettingsService(e.db, e.cfg, e.audit, a.dir);
+  const evA = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
+    dir: a.dir,
+  });
+  const {id} = await turnOn(sa, evA);
+  const before = loadDeliveredList(a.dir, FILE).fileSha256;
+  publishLearned(a.dir, FILE, changed(a.res));
+  assert.notEqual(loadDeliveredList(a.dir, FILE).fileSha256, before);
+  await assert.rejects(
+    approve(sa, id),
+    isChanged(
+      'Reject this change. Prepare new evidence for the list as it is now, then propose the change again',
+    ),
+  );
+  assert.equal(await sa.current(), null);
+
+  // Published again between evidence and proposal: refused at proposal.
+  const b = published();
+  const sb = new SecondLookSettingsService(e.db, e.cfg, e.audit, b.dir);
+  const evB = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
+    dir: b.dir,
+  });
+  publishLearned(b.dir, FILE, changed(b.res));
+  await assert.rejects(
+    turnOn(sb, evB),
+    isChanged(
+      'Prepare new evidence for the list as it is now, then propose the change',
+    ),
+  );
+
+  // Unchanged list: proposed, approved and run. Published again after approval: the next run is refused.
+  const c = published();
+  const sc = new SecondLookSettingsService(e.db, e.cfg, e.audit, c.dir);
+  const evC = await insertEvidence(e.db, agency, FILE, 'core', admin.id, {
+    dir: c.dir,
+  });
+  const ok = await turnOn(sc, evC);
+  assert.equal((await approve(sc, ok.id)).status, 'active');
+  assert.equal((await sc.current())?.listFile, FILE);
+  const month = (
+    await e.db.query<{m: string}>(
+      'SELECT sample_month AS m FROM cases WHERE agency_id=$1 ORDER BY sample_month LIMIT 1',
+      [agency],
+    )
+  ).rows[0].m;
+  const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc, c.dir);
+  assert.equal((await svc.runJob(month, 'job:second_look')).budget, 'learned');
+  publishLearned(c.dir, FILE, changed(c.res));
+  await assert.rejects(
+    svc.runJob(month, 'job:second_look'),
+    (err: DomainError) =>
+      err instanceof DomainError &&
+      err.code === 'list_changed' &&
+      err.message.includes('is not the file that was approved'),
+  );
+});
+
+test('evidence prepared by the service records the digest of the list it scored', async () => {
+  const {dir} = published();
+  const e = await apiEnv();
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id;
+  await e.db.query(
+    "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-6',$1,'adm-6@example.test','adm-6','human','active')",
+    [agency],
+  );
+  await e.db.query(
+    "INSERT INTO user_roles (user_id, role_id) VALUES ('adm-6','system_admin')",
+  );
+  const svc = new SecondLookEvidenceService(e.db, e.cfg, e.audit, dir);
+  const out = await svc.prepare(
+    {
+      id: 'adm-6',
+      kind: 'human',
+      roles: ['system_admin'],
+      aal: 2,
+      office: null,
+      mfaAt: new Date(),
+    },
+    {
+      listFile: 'learned_test.csv',
+      roles: 'core',
+      cases: [...cases(M24, 300, 3), ...cases(M25, 300, 4)],
+      groupName: 'g',
+      attestRandomSample: true,
+    },
+  );
+  assert.equal(
+    (await svc.get(out.id)).rulesSha256,
+    loadDeliveredList(dir, 'learned_test.csv').fileSha256,
+  );
 });
