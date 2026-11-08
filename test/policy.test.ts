@@ -140,9 +140,9 @@ describe('canReadCase: who reads every case, and who reads none', () => {
       'case:read:state',
     );
   });
-  test('FNS reviewer reads all cases (case:read:all)', () =>
+  test('FNA reviewer reads all cases (case:read:all)', () =>
     assert.equal(
-      pol.canReadCase(h('f', ['fns_reviewer']), CASE({reviewer_id: 'x'})).rule,
+      pol.canReadCase(h('f', ['fna_reviewer']), CASE({reviewer_id: 'x'})).rule,
       'case:read:all',
     ));
   test('roles without case permissions never read cases: policy_staff, county_staff, system_admin, security_auditor', () => {
@@ -329,7 +329,7 @@ describe('human gates: role, kind, assurance, step-up', () => {
         'qc_supervisor',
         'qc_director',
         'system_admin',
-        'fns_reviewer',
+        'fna_reviewer',
         'policy_staff',
       ].filter(r => r !== role)) {
         const d = pol.canDecide(h('w', [wrong]), g, {now: NOW});
@@ -608,7 +608,7 @@ describe('service accounts never hold decision permissions', () => {
       ),
     );
   });
-  test('read-only roles (fns_reviewer) hold no write, decide or admin permissions', () => {
+  test('read-only roles (fna_reviewer) hold no write, decide or admin permissions', () => {
     for (const [name, r] of Object.entries(cfg.roles).filter(
       ([, r]) => r.readOnly,
     ))
@@ -634,7 +634,7 @@ describe('analytics scope and post-transmission-only roles', () => {
       qc_director: 'state',
       policy_staff: 'state',
       county_staff: 'office',
-      fns_reviewer: 'state',
+      fna_reviewer: 'state',
       system_admin: 'none',
       security_auditor: 'none',
       service_adapter: 'none',
@@ -696,7 +696,7 @@ describe('rolesAreCompatible', () => {
       'qc_director',
       'policy_staff',
       'county_staff',
-      'fns_reviewer',
+      'fna_reviewer',
       'security_auditor',
       'security_manager',
       'system_admin',
@@ -717,7 +717,7 @@ describe('rolesAreCompatible', () => {
         'qc_director',
         'policy_staff',
         'county_staff',
-        'fns_reviewer',
+        'fna_reviewer',
         'security_auditor',
         'security_manager',
         'system_admin',
