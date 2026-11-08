@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
  * @module workflow.test
- * @see HG-2; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
+ * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
@@ -25,9 +25,9 @@ import {
   NEGATIVE_DISP,
   NEGATIVE_DISP_WORDS,
 } from '../server/domain/codes.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
-import {roleName} from '../server/config.js';
+import {roleName, rolesFor} from '../server/config.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -678,7 +678,7 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
       e.code === 'frozen_result_changed' &&
       e.status === 409 &&
       e.message ===
-        `These cases changed after they were cleared, so this upload was not approved: ${named}. Return each case, clear it again in supervisory review, then draft a new upload file.`,
+        `These cases changed after they were cleared, so this upload was not approved: ${named}. Reopen each case, clear it again in supervisory review, then draft a new upload file.`,
   );
   assert.equal((await svc.get(dir, a.summary.id)).summary.stageName, 'Cleared');
   assert.equal((await svc.getTransmittal(dir, t.id)).status, 'drafted');
@@ -1026,4 +1026,184 @@ test("FNS-380-1 item 7: the upload file carries each case's stored disposition, 
   assert.ok(a.includes(`{380.D.Disposition}${DISP_COMPLETE}`));
   assert.ok(a.some(l => l.startsWith('{380.D.Finding}')));
   assertNotComplete(caseBlock(file, incomplete.summary.reviewNo));
+});
+
+/** The audit rows for case.reopen on one case, oldest first. */
+async function reopenAudit(w: Awaited<ReturnType<typeof world>>, id: string) {
+  return (
+    await w.db.query<{outcome: string; actor_id: string; detail: string}>(
+      "SELECT outcome, actor_id, detail FROM audit_log WHERE action='case.reopen' AND resource_id=$1 ORDER BY seq",
+      [id],
+    )
+  ).rows.map(r => ({
+    ...r,
+    detail: JSON.parse(r.detail) as {
+      refused?: string;
+      reason?: string;
+      rule?: string;
+    },
+  }));
+}
+/** The frozen rounds of an active case, lowest first. */
+async function frozenRounds(w: Awaited<ReturnType<typeof world>>, id: string) {
+  return (
+    await w.db.query<{round: number}>(
+      'SELECT round FROM case_results WHERE case_id=$1 ORDER BY round',
+      [id],
+    )
+  ).rows.map(x => Number(x.round));
+}
+const WHY = 'The shelter cost needs another look';
+
+test('reopen: a supervisor reopens a cleared case with a reason, it goes back to supervisory review, and the next clearing freezes round 2; no reason and a role without case:reopen are refused and audited', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id);
+  const id = a.summary.id;
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  for (const reason of [undefined, '  ', 'abc'])
+    await assert.rejects(
+      () => svc.reopen(sup, id, reason),
+      (e: {code?: string; status?: number}) =>
+        e.code === 'reason_required' && e.status === 400,
+    );
+  // The reviewer and the director hold no case:reopen.
+  for (const who of [rev1, dir])
+    await assert.rejects(
+      () => svc.reopen(who, id, WHY),
+      (e: {status?: number}) => e.status === 403,
+    );
+  // The second step is needed, as for clearing (HG-3).
+  const staleSup = await w.P('supervisor@demo.example', 2, false);
+  await assert.rejects(
+    () => svc.reopen(staleSup, id, WHY),
+    (e: {code?: string}) => e.code === 'step_up_required',
+  );
+  assert.equal((await svc.get(sup, id)).summary.stageName, 'Cleared');
+  const refused = await reopenAudit(w, id);
+  assert.equal(refused.length, 6);
+  assert.ok(refused.every(r => r.outcome === 'deny' && r.detail.refused));
+  assert.deepEqual(
+    refused.slice(3, 5).map(r => r.actor_id),
+    [rev1.id, dir.id],
+  );
+  const r = await svc.reopen(sup, id, WHY);
+  assert.deepEqual(r, {stage: 'Supervisory review', withdrawn: []});
+  assert.equal(
+    (await svc.get(sup, id)).summary.stageName,
+    'Supervisory review',
+  );
+  const last = (await svc.events(sup, id)).at(-1)!;
+  assert.deepEqual(
+    [last.kind, last.from, last.to, last.how, last.reason, last.by],
+    ['stage', 'Cleared', 'Supervisory review', 'reopen', WHY, sup.id],
+  );
+  const ok = (await reopenAudit(w, id)).at(-1)!;
+  assert.equal(ok.outcome, 'success');
+  assert.equal(ok.detail.reason, WHY);
+  // A reopened case is cleared again in supervisory review; the freeze writes round 2 and keeps round 1.
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  assert.deepEqual(await frozenRounds(w, id), [1, 2]);
+  assert.equal((await svc.get(sup, id)).summary.stageName, 'Cleared');
+  // The cleared-case lock still holds outside the reopen: the session value is set for one case inside one transaction.
+  await assert.rejects(
+    () =>
+      db.query('UPDATE cases SET stage=$2 WHERE id=$1', [id, a.summary.stage]),
+    /can only be released/,
+  );
+  assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('REP-18 with reopen: a case changed after clearing is refused at release, reopened, cleared again as round 2, and a new upload file releases', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id);
+  const id = a.summary.id;
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  const t = await svc.draftTransmittal(dir, 2026);
+  // The migration login changes the inputs of the cleared case: the trigger fixes its findings, not its data.
+  await db.query(
+    "UPDATE cases SET data = jsonb_set(data::jsonb, '{ew,earned}', to_jsonb((data::jsonb->'ew'->>'earned')::numeric + 10000))::text WHERE id=$1",
+    [id],
+  );
+  await assert.rejects(
+    () => svc.approveTransmittal(dir, t.id),
+    (e: {code?: string; message?: string}) =>
+      e.code === 'frozen_result_changed' &&
+      e.message ===
+        `These cases changed after they were cleared, so this upload was not approved: ${a.summary.reviewNo}. Reopen each case, clear it again in supervisory review, then draft a new upload file.`,
+  );
+  const r = await svc.reopen(
+    sup,
+    id,
+    'Earned income changed after clearing; check it again',
+  );
+  assert.deepEqual(r.withdrawn, [t.id]);
+  assert.equal((await svc.getTransmittal(dir, t.id)).status, 'withdrawn');
+  await assert.rejects(
+    () => svc.approveTransmittal(dir, t.id),
+    (e: {code?: string}) => e.code === 'wrong_state',
+  );
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  assert.deepEqual(await frozenRounds(w, id), [1, 2]);
+  const t2 = await svc.draftTransmittal(dir, 2026);
+  assert.equal(t2.count, 1);
+  await svc.approveTransmittal(dir, t2.id);
+  assert.equal((await svc.get(dir, id)).summary.stageName, 'Transmitted');
+  assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('reopen is refused for a case released to FNA and for the supervisor who reviewed the case (SOD-8), and both refusals are audited', async () => {
+  const w = await world();
+  const {svc, auth, seeded, cfg} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id);
+  await svc.clearance(sup, a.summary.id, {decision: 'cleared'});
+  const t = await svc.draftTransmittal(dir, 2026);
+  await svc.approveTransmittal(dir, t.id);
+  await assert.rejects(
+    () => svc.reopen(sup, a.summary.id, WHY),
+    (e: {code?: string; status?: number}) =>
+      e.code === 'already_released' && e.status === 409,
+  );
+  assert.equal(
+    (await svc.get(dir, a.summary.id)).summary.stageName,
+    'Transmitted',
+  );
+  // One person holds the reviewer and the supervisor roles and reviews a case. Another supervisor clears it. The person who reviewed it cannot reopen it.
+  const both = await auth.createUser({
+    email: 'reviewer-supervisor@demo.example',
+    name: 'Reviewer And Supervisor',
+    password: DEMO_PASSWORD,
+    roles: [rolesFor(cfg, 'reviewer')[0], rolesFor(cfg, 'supervisor')[0]],
+    office: 'State QC Unit',
+    supervisorId: seeded.ids['supervisor@demo.example'],
+  });
+  const bothP = await auth.principalOf(both, 2, new Date());
+  const b = mine[1].id;
+  await svc.assign(sup, b, both, 'Give the case to the second reviewer');
+  await workCase(w, bothP, b);
+  await svc.clearance(sup, b, {decision: 'cleared'});
+  const sod8 = cfg.separationOfDuties.find(x => x.action === 'case:reopen')!;
+  await assert.rejects(
+    () => svc.reopen(bothP, b, WHY),
+    (e: {status?: number; message?: string}) =>
+      e.status === 403 && e.message === sod8.text,
+  );
+  assert.equal((await svc.get(sup, b)).summary.stageName, 'Cleared');
+  assert.equal((await reopenAudit(w, a.summary.id)).at(-1)!.outcome, 'deny');
+  const own = (await reopenAudit(w, b)).at(-1)!;
+  assert.equal(own.outcome, 'deny');
+  assert.equal(own.detail.rule, sod8.id);
 });
