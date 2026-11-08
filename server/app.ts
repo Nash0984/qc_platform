@@ -6,11 +6,12 @@
  * @module app
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
- * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
+ * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, replaces a database error's message with "database error <code>" in the message and the stack (keeping the code, constraint and table names), and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
  * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
  */
 import Fastify, {LogController, type FastifyInstance} from 'fastify';
 import cookie from '@fastify/cookie';
+import pino from 'pino';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import {
@@ -167,11 +168,55 @@ const DB_ERROR_VALUE_FIELDS = [
   'queryOptions',
 ] as const;
 
+/** A Postgres SQLSTATE: five digits or upper-case letters (PostgreSQL 18 Appendix A). */
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+
+/** A database error from node-postgres or PGlite: both drivers throw pg-protocol's DatabaseError, which carries the SQLSTATE in `code` and the Postgres severity. The severity keeps out Node's own five-letter codes such as EPIPE. */
+type DbError = Error & {code: string};
+const field = (e: Error, k: string): unknown =>
+  (e as unknown as Record<string, unknown>)[k];
+const isDbError = (e: unknown): e is DbError => {
+  if (!(e instanceof Error)) return false;
+  const code = field(e, 'code');
+  return (
+    typeof code === 'string' &&
+    SQLSTATE.test(code) &&
+    typeof field(e, 'severity') === 'string'
+  );
+};
+
 /**
- * Pino options when logging is on. The log keeps a database error's message, code and stack and replaces every field in DB_ERROR_VALUE_FIELDS (AU-3, SI-11).
- * Pino's own redact option does this (pino 10 "redact"). pino-std-serializers 7 copies a cause only into the message and stack, so only `err.<field>` needs a path. Requests are not logged at all (see logController below).
+ * Pino's error serializer (pino.stdSerializers.err, pino-std-serializers 7) with every database error's message replaced by "database error <code>". Postgres puts row values in the message too (for example 22P02 "invalid input syntax for type integer: \"abc\""). The serializer copies the message of the error and of each cause into `message` and `stack`, the stack's first line included, so the original text is replaced in both. The code, constraint, table and other place names stay; DB_ERROR_VALUE_FIELDS are removed by `redact`. Other errors keep their message. Pino passes whatever is logged under `err`; a value that is not an error comes back unchanged.
+ */
+function logErr(err: Error): pino.SerializedError {
+  const out = pino.stdSerializers.err(err);
+  if (!(err instanceof Error) || typeof out !== 'object' || !out) return out;
+  for (
+    let e: unknown = err, n = 0;
+    e instanceof Error && n < 20;
+    e = e.cause, n++
+  ) {
+    if (!isDbError(e) || !e.message) continue;
+    const plain = `database error ${e.code}`;
+    if (typeof out.message === 'string')
+      out.message = out.message.split(e.message).join(plain);
+    if (typeof out.stack === 'string')
+      out.stack = out.stack.split(e.message).join(plain);
+  }
+  if (isDbError(err) && typeof out.stack === 'string') {
+    // The first line is "<name>: <message>"; a message the driver changed after the stack was taken would not match above.
+    const at = out.stack.indexOf('\n    at ');
+    out.stack = `${err.name}: database error ${err.code}${at === -1 ? '' : out.stack.slice(at)}`;
+  }
+  return out;
+}
+
+/**
+ * Pino options when logging is on. The log keeps a database error's code, constraint and table names and stack, replaces its message with "database error <code>" (logErr), and replaces every field in DB_ERROR_VALUE_FIELDS (AU-3, SI-11).
+ * Pino's own serializers and redact options do this (pino 10 "serializers" and "redact"). pino-std-serializers 7 copies a cause only into the message and stack, so only `err.<field>` needs a path. Requests are not logged at all (see logController below).
  */
 const LOGGER = {
+  serializers: {err: logErr},
   redact: {
     paths: DB_ERROR_VALUE_FIELDS.map(f => `err.${f}`),
     censor: '[removed]',
