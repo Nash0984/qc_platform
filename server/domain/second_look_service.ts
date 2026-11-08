@@ -936,7 +936,7 @@ export class SecondLookService {
         approved,
         runBy,
         'list_changed',
-        `The rule list ${name} is not the file that was approved: it was published again after its evidence was prepared. Switch the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again`,
+        `The rule list ${name} is not the file that was approved: it was published again after its evidence was prepared. Turn the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again.`,
       );
     return this.scoreFile(sampleMonth, model, runBy, cur.version);
   }

@@ -9,7 +9,7 @@
  * Data handled: the consenting person's name, the kind, purpose and recipient of each consent, consent dates and wording, employer names, request wording and amounts; nothing is kept in the browser. Nothing is sent from here.
  * Access: anyone who can open the case sees it; the buttons that record something need doc:verify. The server enforces both.
  */
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, errText, money, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
@@ -200,6 +200,8 @@ export function EmployerVerification({
   });
   const [open, setOpen] = useState<string | null>(null);
   const [wd, setWd] = useState<string | null>(null);
+  // The withdraw dialog opens from a list button, not a DialogTrigger, so focus goes back to that button by hand when the dialog closes (WCAG 2.2 2.4.3).
+  const wdFrom = useRef<HTMLButtonElement | null>(null);
   const [wdNote, setWdNote] = useState('');
   const [tryWd, setTryWd] = useState(false);
   const cChk = useCheck([
@@ -329,6 +331,7 @@ export function EmployerVerification({
         {!d.consents.length ? (
           <p className="text-sm text-muted-foreground">
             No consent is recorded for this case.
+            {can ? ' Record one with the form below.' : ''}
           </p>
         ) : (
           <ul className="divide-y text-sm">
@@ -339,7 +342,7 @@ export function EmployerVerification({
                   {x.kind === 'disclose'
                     ? `to disclose to ${x.recipient ?? ''}`
                     : 'to use'}
-                  , for: {x.purpose}. Given {x.givenOn}, runs out {x.expiresOn}
+                  . For: {x.purpose}. Given {x.givenOn}, runs out {x.expiresOn}.
                 </span>
                 <Chip tone={x.status === 'active' && !x.expired ? 'ok' : 'bad'}>
                   {x.status === 'withdrawn'
@@ -349,8 +352,19 @@ export function EmployerVerification({
                       : 'Active'}
                 </Chip>
                 {can && x.status === 'active' && (
-                  <Button variant="link" size="sm" onClick={() => setWd(x.id)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={e => {
+                      wdFrom.current = e.currentTarget;
+                      setWd(x.id);
+                    }}
+                  >
                     Withdraw this consent
+                    <span className="sr-only">
+                      {' '}
+                      from {x.personName}, given {x.givenOn}
+                    </span>
                   </Button>
                 )}
               </li>
@@ -359,7 +373,7 @@ export function EmployerVerification({
         )}
         {can && (
           <Form check={cChk} onSubmit={cChk.submit(consent)}>
-            <div className="mt-2 flex flex-wrap items-end gap-3">
+            <div className="mt-2 grid max-w-xl gap-3">
               <TextField
                 label="Person who agreed"
                 id={cChk.id('person')}
@@ -398,6 +412,7 @@ export function EmployerVerification({
               />
               <TextField
                 label="Date given"
+                hint="For example 2026-10-14"
                 id={cChk.id('given')}
                 error={cChk.err('given')}
                 value={c.givenOn}
@@ -446,11 +461,12 @@ export function EmployerVerification({
             </p>
           ) : !inc.data!.lines.length ? (
             <p className="text-sm text-muted-foreground">
-              Add an income line first.
+              Add an income line first, under Income and how it was verified on
+              this tab.
             </p>
           ) : (
             <Form check={rChk} onSubmit={rChk.submit(log)}>
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="grid max-w-xl gap-3">
                 <PickField
                   label="Income line"
                   id={rChk.id('income')}
@@ -488,6 +504,7 @@ export function EmployerVerification({
                 />
                 <TextField
                   label="Date sent"
+                  hint="For example 2026-10-14"
                   id={rChk.id('sent')}
                   error={rChk.err('sent')}
                   value={rq.sentOn}
@@ -586,6 +603,10 @@ export function EmployerVerification({
                       onClick={() => setOpen(r.id)}
                     >
                       Log the answer
+                      <span className="sr-only">
+                        {' '}
+                        from {r.employerName}, sent {r.sentOn}
+                      </span>
                     </Button>
                   ))}
               </li>
@@ -603,7 +624,14 @@ export function EmployerVerification({
           }
         }}
       >
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={e => {
+            if (wdFrom.current?.isConnected) {
+              e.preventDefault();
+              wdFrom.current.focus();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Withdraw this consent</DialogTitle>
             <DialogDescription>

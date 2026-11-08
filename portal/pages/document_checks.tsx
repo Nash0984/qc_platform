@@ -9,7 +9,7 @@
  * Data handled: sample files are read in the browser and sent once for measuring; only file names, hashes and results are kept. Income settings hold no personal data.
  * Access: doc:requirements:approve. The server enforces it.
  */
-import {useRef, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, errText} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
@@ -153,18 +153,22 @@ function ConsentWording({
   irs: string;
   onChange: (v: string) => void;
 }) {
+  const id = useId();
+  const empty = !value.trim();
   return (
     <div>
       <AreaField
+        id={id}
         label={label}
         optional
-        hint={`Your agency's own text. Leave it empty to use the IRS wording from Rev. Proc. 2013-14, section ${section}. The text is saved with each consent when it is recorded.`}
+        hint={`Your agency's own text. Leave it empty to use the IRS wording from IRS Revenue Procedure 2013-14, section ${section}. The text is saved with each consent when it is recorded.`}
         rows={6}
         value={value}
         onChange={e => onChange(e.target.value)}
+        aria-describedby={empty ? `${id}-h ${id}-irs` : `${id}-h`}
       />
-      {!value.trim() && (
-        <div className="mt-1">
+      {empty && (
+        <div className="mt-1" id={`${id}-irs`}>
           <p className="usa-hint">
             This box is empty, so this IRS wording is used:
           </p>

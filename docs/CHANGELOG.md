@@ -31,7 +31,7 @@ How to read an entry:
 - A released case is refused (409 `already_released`). It goes back only through the Regional Office return.
 - The trigger `cases_protect_findings` lets a cleared case past its lock only when the session value `qcp.case_reopen` names that case. Even then, the case can only move to supervisory review, with `cleared_by` and `cleared_at` emptied and its findings unchanged.
 - The next clearing freezes a new round in `case_results` or `negative_case_results`. `frozenRound` now counts a reopen like a Regional Office return, so rounds never collide.
-- A draft upload file that holds the case becomes `withdrawn`, because its file text came from the old round. The REP-18 refusal now says "Reopen each case, clear it again in supervisory review, then draft a new upload file."
+- A draft upload file that holds the case becomes `withdrawn`, because its file text came from the old round. The REP-18 refusal now says "Reopen each case, clear it again in supervisory review, then make a new Federal upload file."
 - Each reopen writes a `case_events` row with `how = 'reopen'` and an audit row `case.reopen`. Each refused reopen writes a `deny` audit row with the reason given.
 - The case page shows a Reopen button with a reason box on a cleared, unreleased case to holders of `case:reopen`.
 - `schema.sql` changed in place: `case_events.how` allows `reopen`, and `transmittals.status` allows `withdrawn`. Rebuild development databases.
