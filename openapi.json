@@ -5422,7 +5422,7 @@
                             },
                             "formula": {
                               "type": "string",
-                              "enum": ["standard", "reduced"]
+                              "enum": ["standard", "reduced", "alternative"]
                             },
                             "requiredAnnual": {
                               "type": "integer",
@@ -5436,7 +5436,11 @@
                             },
                             "ruleId": {"type": "string"},
                             "ruleTier": {"type": "number"},
-                            "reliabilityStatement": {"type": "boolean"}
+                            "reliabilityStatement": {"type": "boolean"},
+                            "fnaApprovalRef": {
+                              "description": "Reference of the FNA approval letter for an alternative design (7 CFR 275.11(b)(4)); null for the standard and reduced formulas.",
+                              "type": ["string", "null"]
+                            }
                           },
                           "required": [
                             "avgMonthlyCaseload",
@@ -5445,7 +5449,8 @@
                             "monthlyTarget",
                             "ruleId",
                             "ruleTier",
-                            "reliabilityStatement"
+                            "reliabilityStatement",
+                            "fnaApprovalRef"
                           ],
                           "additionalProperties": false
                         },

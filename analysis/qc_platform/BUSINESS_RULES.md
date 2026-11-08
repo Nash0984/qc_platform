@@ -19,26 +19,25 @@ Values are not repeated here. Each rule names the rule record that holds its val
 
 | Group                             | Rules | P0  | P1  | P2  | High | Medium | Low |
 | --------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
-| Sampling                          | 19    | 12  | 7   | 0   | 10   | 0      | 9   |
+| Sampling                          | 19    | 12  | 7   | 0   | 13   | 0      | 6   |
 | Case review and variance          | 29    | 24  | 5   | 0   | 4    | 1      | 24  |
 | Error findings and tolerance      | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
 | Reporting to FNA                  | 17    | 11  | 6   | 0   | 6    | 0      | 11  |
-| Corrective action                 | 17    | 4   | 11  | 2   | 4    | 1      | 12  |
+| Corrective action                 | 17    | 4   | 11  | 2   | 8    | 1      | 8   |
 | Liability and cost share          | 50    | 46  | 4   | 0   | 5    | 0      | 45  |
 | Arbitration and federal re-review | 15    | 10  | 5   | 0   | 8    | 0      | 7   |
 | Error prediction guardrails       | 7     | 6   | 1   | 0   | 7    | 0      | 0   |
 | Outside the requested groups      | 26    | 0   | 15  | 11  | 0    | 0      | 26  |
-| Total                             | 192   | 122 | 57  | 13  | 54   | 4      | 134 |
+| Total                             | 192   | 122 | 57  | 13  | 61   | 4      | 127 |
 
 ## P0 rules below High confidence
 
-81 P0 rules lack a test. 2 are Medium and 79 are Low.
+74 P0 rules lack a test. 2 are Medium and 72 are Low.
 
-- Sampling: SAM-12, SAM-13, SAM-14, SAM-16.
+- Sampling: SAM-14.
 - Case review and variance: REV-05, REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-22, REV-23, REV-26, REV-27, REV-28, REV-29.
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17.
-- Corrective action: CAP-07, CAP-08, CAP-09, CAP-10.
 - Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-11, LIA-12, LIA-13, LIA-14, LIA-15, LIA-16, LIA-17, LIA-18, LIA-19, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-37, LIA-38, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
 - Arbitration and federal re-review: ARB-10, ARB-11, ARB-12, ARB-13, ARB-14.
 
@@ -52,7 +51,7 @@ Values are not repeated here. Each rule names the rule record that holds its val
 - Federal re-review subsample, 7 CFR 275.3(d), and the bonus awards, 7 CFR 275.24.
 - Management evaluation, 7 CFR 275.5 to 275.9 and 275.20.
 - Reporting deadlines and record retention, 7 CFR 275.4 and 275.21(b) to (c), other than the disposition deadline.
-- Sampling plan rules other than the size formulas: monthly draws, no substitution, reselected cases reviewed each time, under-sampling correction, plan submission days.
+- Sampling plan rules other than the size formulas, no substitution, reselected cases and the alternative design: monthly draws, under-sampling correction, plan submission days.
 
 ## Programs in release 1 with no named QC rule source
 
@@ -184,19 +183,21 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### SAM-12 Whether a selected household may be replaced by another
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.substitution_allowed`. Source text: "Once a household has been identified for inclusion in the sample by a predesigned sampling procedure, substitutions are not acceptable."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given a review number already on the sample list, when a list is loaded that puts another month, type or case number behind it, then the whole file is refused (409 `conflict`) with a message that cites 7 CFR 275.11(c)(1), and nothing in the file is loaded. The database refuses any UPDATE of a drawn row's month, type, case number or identifiers, and any DELETE. The load reads `qc.sample.substitution_allowed` for the sample month and stops with what to fix if the record ever says true.
 - Citation: 7 CFR 275.11(c)(1).
-- Source: record `qc.sample.substitution_allowed` (`settings/rules/snap-qc-sampling.json:210`).
-- Test: none.
+- Source: `server/domain/sample_service.ts:172-200`; `server/domain/qc_rules.ts:294-337`; `server/db/schema.sql` (`sample_list_guard`); route `POST /api/sample/list`; record `qc.sample.substitution_allowed` (`settings/rules/snap-qc-sampling.json:210`).
+- Test: `test/sampling.test.ts:591` "no substitution (7 CFR 275.11(c)(1)): a reload that puts another case behind a review number gets 409 with the cite, and nothing in the file is loaded"; `test/sampling.test.ts:649` "no substitution (7 CFR 275.11(c)(1)): the database refuses an UPDATE or DELETE of a sample list row"; `test/sampling.test.ts:871` "sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08.
 
 ### SAM-13 Whether a household selected more than once is reviewed each time
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.reselected_case_reviewed_each_time`. Source text: "An active case must be reviewed each time it is selected for the sample."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given one case number on the sample list under two review numbers (two months, or two separate negative actions in one month), when the eligibility-system adapter sends each record to intake, then each review number becomes its own review, linked to its own list row. Nothing joins or skips a review by case number: the list key and the case key are both the review number. Intake reads `qc.sample.reselected_case_reviewed_each_time` for the sample month, names it in the audit entry, and stops with what to fix if the record ever says false.
 - Citation: 7 CFR 275.11(c)(1).
-- Source: record `qc.sample.reselected_case_reviewed_each_time` (`settings/rules/snap-qc-sampling.json:231`).
-- Test: none.
+- Source: `server/domain/cases.ts:639-641`; `server/domain/qc_rules.ts:303-337`; routes `POST /api/sample/list` and `POST /api/intake`; record `qc.sample.reselected_case_reviewed_each_time` (`settings/rules/snap-qc-sampling.json:231`); Kansas plan record `snap.state.ks.sample.reselected_case_reviewed_each_time` (floor: the federal record).
+- Test: `test/sampling.test.ts:676` "reselected case (7 CFR 275.11(c)(1)): one case number drawn in two months, and twice in one month for negative actions, becomes one review per review number"; `test/sampling.test.ts:871` "sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08.
 
 ### SAM-14 Whether excessive undersampling must be corrected within the annual review period
 
@@ -216,11 +217,12 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### SAM-16 Whether an alternative sample design needs FNA approval
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.alternative_design_requires_fns_approval`. Source text: "may use an alternative design with FNS approval."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given a plan with formula `alternative`, when it is saved, then it is refused (422) with a message naming 7 CFR 275.11(b)(4) unless it carries `fnaApprovalRef` (1 to 200 characters) while `qc.sample.alternative_design_requires_fns_approval` is true, and the annual sample size FNA approved (`requiredAnnual`). 275.11(b)(4) gives no formula, so the approved size is stored as `required_annual` and the plan names the approval record as its rule. The plan read returns `fnaApprovalRef`; growth over the 275.11(b)(3) allowance is flagged, with no resized sample, since only FNA sets an alternative design's size.
 - Citation: 7 CFR 275.11(b)(4).
-- Source: record `qc.sample.alternative_design_requires_fns_approval` (`settings/rules/snap-qc-sampling.json:315`).
-- Test: none.
+- Source: `server/domain/sample_service.ts:229-314`; `server/domain/qc_rules.ts:281-292`; `server/routes/sample.ts` (`sample.planSet`, `sample.planRead`); `sample_plans.fna_approval_ref` in `server/db/schema.sql`; record `qc.sample.alternative_design_requires_fns_approval` (`settings/rules/snap-qc-sampling.json:315`).
+- Test: `test/sampling.test.ts:783` "alternative design (7 CFR 275.11(b)(4)): refused without the FNA approval reference or the approved size; saved and read back with both"; `test/sampling.test.ts:871` "sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08.
 
 ### SAM-17 Days before implementation by which an initial sampling plan or a major change is submitted to FNA
 
@@ -781,7 +783,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.payment_error_trigger_pct`. Source text: "Result from a payment error rate of 6 percent or greater"
 - Citation: 7 CFR 275.16(b)(1).
 - Source: record `qc.cap.payment_error_trigger_pct` (`settings/rules/snap-qc-procedure.json:2569`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
 ### CAP-08 State corrective action required for deficiencies resulting from a negative case error rate at or above this percent
 
@@ -789,7 +791,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.negative_error_trigger_pct`. Source text: "including error rates of 1 percent or more in negative cases"
 - Citation: 7 CFR 275.16(b)(2).
 - Source: record `qc.cap.negative_error_trigger_pct` (`settings/rules/snap-qc-procedure.json:2604`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
 ### CAP-09 State corrective action required when this percent or more of the QC sample is coded not complete (applied separately to active and negative samples)
 
@@ -797,7 +799,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.not_complete_trigger_pct`. Source text: "Result from 5 percent or more of the State agency's QC sample being coded"
 - Citation: 7 CFR 275.16(b)(4).
 - Source: record `qc.cap.not_complete_trigger_pct` (`settings/rules/snap-qc-procedure.json:2639`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
 ### CAP-10 Deficiency needs State-level corrective action: payment error rate 6% or more, negative error rate 1% or more, or not-complete share 5% or more in either sample
 
@@ -805,7 +807,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given the facts the source names, when a review reaches this check, then the test in `qc.cap.state_level_action_required` decides it. Source text: "Deficiencies requiring action by the State agency or the combined efforts of the State agency and the project area(s)/management unit(s)"
 - Citation: 7 CFR 275.16(b).
 - Source: record `qc.cap.state_level_action_required` (`settings/rules/snap-qc-procedure.json:2674`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
 ### CAP-11 Semiannual corrective action plan update is received by FNA by this date each year (month-day)
 

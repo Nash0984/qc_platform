@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan, loads the sample list of drawn records, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
+ * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan (a formula, or an alternative design with the FNA approval reference), loads the sample list of drawn records and refuses a row that would replace a drawn household, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
  * @module domain/sample_service
- * @see 7 CFR 275.11(a)(2), 275.11(b); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
+ * @see 7 CFR 275.11(a)(2), 275.11(b), 275.11(b)(4), 275.11(c)(1); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
  * @remarks
  * Data handled: review numbers and case numbers on the sample list, universe counts and aggregate dollars; no names, SSN or addresses; every change is audited.
  * Access: `sample:manage` (a person) to set frames, plans and lists; `sample:manage` or statewide analytics access to read the plan; any person for the rate, but its facts need statewide access.
@@ -29,6 +29,11 @@ import {
 
 const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const TYPE = z.enum(['Active', 'Negative']);
+/** Sample designs: the two formulas of 7 CFR 275.11(b), and an alternative design under 275.11(b)(4). */
+export const FORMULAS = ['standard', 'reduced', 'alternative'] as const;
+type Formula = (typeof FORMULAS)[number];
+/** Longest FNA approval reference kept: a letter number or memo title, not the letter. */
+const APPROVAL_REF_MAX = 200;
 interface FactSource {
   paymentErrorFacts(p: Principal): Promise<
     {
@@ -163,6 +168,8 @@ export class SampleService {
         );
       seen.add(r.reviewNo);
     }
+    // 7 CFR 275.11(c)(1): read where a loaded row could replace a drawn household.
+    const noSubstitution = this.qc.substitutionRule(b.sampleMonth);
     const out = await this.db.transaction(async tx => {
       let added = 0,
         skipped = 0;
@@ -187,7 +194,7 @@ export class SampleService {
           }
           throw new DomainError(
             'conflict',
-            `Review number ${r.reviewNo} is already on the list for another month, type or case number`,
+            `Review number ${r.reviewNo} is already on the list for ${ex.sample_month}, ${ex.case_type}, case ${ex.case_number}. A household drawn for the sample cannot be replaced (${noSubstitution.citation}: "substitutions are not acceptable"). Nothing in this file was loaded. Remove that row from the file, or give a new draw its own review number, then load the file again.`,
             409,
           );
         }
@@ -208,16 +215,17 @@ export class SampleService {
       }
       return {added, skipped};
     });
-    await this.log(
-      p,
-      'sample.list.load',
-      `${b.sampleMonth}/${b.caseType}`,
-      out,
-    );
+    await this.log(p, 'sample.list.load', `${b.sampleMonth}/${b.caseType}`, {
+      ...out,
+      ruleId: noSubstitution.ruleId,
+    });
     return out;
   }
 
-  /** Sets the annual plan: the minimum sample size follows from the average monthly caseload and the rule in force for the year. */
+  /**
+   * Sets the annual plan. With the standard or reduced formula the minimum sample size follows from the average monthly caseload and the rule in force for the year.
+   * With an alternative design (7 CFR 275.11(b)(4)) the regulation gives no formula, so the plan takes the sample size FNA approved and, when the record says approval is needed, the approval's reference.
+   */
   async setPlan(p: Principal, input: unknown) {
     await this.manage(p, 'sample.plan.set');
     const b = z
@@ -225,8 +233,15 @@ export class SampleService {
         fiscalYear: z.number().int().min(2000).max(2100),
         caseType: TYPE,
         avgMonthlyCaseload: z.number().int().min(0).max(5_000_000),
-        formula: z.enum(['standard', 'reduced']).default('standard'),
+        formula: z.enum(FORMULAS).default('standard'),
         reliabilityStatement: z.boolean().default(false),
+        fnaApprovalRef: z
+          .string()
+          .trim()
+          .min(1)
+          .max(APPROVAL_REF_MAX)
+          .optional(),
+        requiredAnnual: z.number().int().min(1).max(5_000_000).optional(),
       })
       .strict()
       .parse(input);
@@ -236,15 +251,40 @@ export class SampleService {
         'The reduced formula needs the sampling-plan statement that the sample size will not be used to challenge error rates (7 CFR 275.11(a)(2)(iii) and (iv))',
         422,
       );
-    const rule = this.qc.sampleRule(
-      b.caseType,
-      b.formula,
-      `${b.fiscalYear - 1}-10-01`,
-    );
-    const required = requiredSample(rule.bands, b.avgMonthlyCaseload);
+    const rulesInForceOn = `${b.fiscalYear - 1}-10-01`;
+    let rule: {ruleId: string; tier: number};
+    let required: number;
+    if (b.formula === 'alternative') {
+      const alt = this.qc.alternativeDesignRule(rulesInForceOn);
+      if (alt.requiresApproval && !b.fnaApprovalRef)
+        throw new DomainError(
+          'invalid',
+          'An alternative sample design needs FNA approval (7 CFR 275.11(b)(4)). Enter the reference of the FNA approval letter, then save the plan again.',
+          422,
+        );
+      if (b.requiredAnnual === undefined)
+        throw new DomainError(
+          'invalid',
+          'An alternative sample design has no formula in 7 CFR 275.11(b)(4). Enter the annual sample size FNA approved, then save the plan again.',
+          422,
+        );
+      rule = alt;
+      required = b.requiredAnnual;
+    } else {
+      if (b.requiredAnnual !== undefined || b.fnaApprovalRef !== undefined)
+        throw new DomainError(
+          'invalid',
+          `The ${b.formula} formula sets the sample size from the caseload (7 CFR 275.11(b)), and needs no FNA approval. Leave out the sample size and the approval reference, or choose the alternative design.`,
+          422,
+        );
+      const sized = this.qc.sampleRule(b.caseType, b.formula, rulesInForceOn);
+      rule = sized;
+      required = requiredSample(sized.bands, b.avgMonthlyCaseload);
+    }
+    const ref = b.fnaApprovalRef ?? null;
     await this.db.query(
-      `INSERT INTO sample_plans (agency_id,fiscal_year,case_type,avg_monthly_caseload,formula,required_annual,rule_id,rule_tier,reliability_statement,set_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-      ON CONFLICT (agency_id,fiscal_year,case_type) DO UPDATE SET avg_monthly_caseload=$4, formula=$5, required_annual=$6, rule_id=$7, rule_tier=$8, reliability_statement=$9, set_by=$10, set_at=now()`,
+      `INSERT INTO sample_plans (agency_id,fiscal_year,case_type,avg_monthly_caseload,formula,required_annual,rule_id,rule_tier,reliability_statement,set_by,fna_approval_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ON CONFLICT (agency_id,fiscal_year,case_type) DO UPDATE SET avg_monthly_caseload=$4, formula=$5, required_annual=$6, rule_id=$7, rule_tier=$8, reliability_statement=$9, set_by=$10, fna_approval_ref=$11, set_at=now()`,
       [
         this.t,
         b.fiscalYear,
@@ -256,6 +296,7 @@ export class SampleService {
         rule.tier,
         b.reliabilityStatement,
         p.id,
+        ref,
       ],
     );
     await this.log(p, 'sample.plan.set', `FY${b.fiscalYear}/${b.caseType}`, {
@@ -291,11 +332,12 @@ export class SampleService {
       fiscal_year: number;
       case_type: 'Active' | 'Negative';
       avg_monthly_caseload: number;
-      formula: 'standard' | 'reduced';
+      formula: Formula;
       required_annual: number;
       rule_id: string;
       rule_tier: number;
       reliability_statement: boolean;
+      fna_approval_ref: string | null;
       set_by: string;
       set_at: Date;
     }>(
@@ -344,16 +386,18 @@ export class SampleService {
         actualAvg,
         pctOverEstimate: Math.round(over * 100) / 100,
         largerSampleRequired: larger,
-        requiredAtActual: larger
-          ? requiredSample(
-              this.qc.sampleRule(
-                caseType,
-                plan.formula,
-                `${fiscalYear - 1}-10-01`,
-              ).bands,
-              actualAvg,
-            )
-          : null,
+        // An alternative design has no formula to size the sample at the actual caseload; FNA approves its size.
+        requiredAtActual:
+          larger && plan.formula !== 'alternative'
+            ? requiredSample(
+                this.qc.sampleRule(
+                  caseType,
+                  plan.formula,
+                  `${fiscalYear - 1}-10-01`,
+                ).bands,
+                actualAvg,
+              )
+            : null,
       };
     }
     return {
@@ -368,6 +412,7 @@ export class SampleService {
             ruleId: plan.rule_id,
             ruleTier: plan.rule_tier,
             reliabilityStatement: plan.reliability_statement,
+            fnaApprovalRef: plan.fna_approval_ref,
           }
         : null,
       months: months.map(m => ({
