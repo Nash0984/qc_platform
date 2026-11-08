@@ -1381,13 +1381,22 @@
                 "fact": "v.occurred_before_state_implemented"
               }
             ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "v.recertified_or_acted_on_since"
+              }
+            ]
           }
         ]
       },
       "inputs": [
         "fact:v.from_new_provision",
         "fact:v.within_120_days_of_implementation_date",
-        "fact:v.occurred_before_state_implemented"
+        "fact:v.occurred_before_state_implemented",
+        "fact:v.recertified_or_acted_on_since"
       ],
       "effective": {
         "from": "2016-12-22"
@@ -1413,7 +1422,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the required date regardless. A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days."
+      "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the required date regardless. A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days. The exclusion lasts only \"until the case is required to be recertified or acted upon for some other reason\" (7 CFR 275.12(d)(2)(vii)); v.recertified_or_acted_on_since is yes when that happened before the sample month."
     },
     {
       "jurisdiction": "US",

@@ -798,12 +798,31 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     assert.equal(at('2025-10-03'), false);
   });
 
-  test('REV-19: (vii)(B) to (E) a late State gets only the time left, a State after the window gets none, and nothing before it put the change in effect is excluded', () => {
+  test('REV-19: (vii)(B) to (E) a late State gets only the time left, a State after the window gets none, nothing before it put the change in effect is excluded, and the exclusion ends once the case is recertified or acted on for another reason', () => {
     assert.equal(met(R7, vii('2025-07-20', '2025-08-01')), false, '(B)');
     assert.equal(met(R7, vii('2025-08-15', '2025-08-01')), true);
     assert.equal(met(R7, vii('2025-11-01', '2025-08-01')), true);
     assert.equal(met(R7, vii('2025-11-02', '2025-08-01')), false, '(D)');
     assert.equal(met(R7, vii('2025-11-03', '2025-11-02')), false, '(C)');
+    // "until the case is required to be recertified or acted upon for some other reason".
+    assert.equal(
+      met(R7, {...vii('2025-08-15'), 'v.recertified_or_acted_on_since': true}),
+      false,
+      'recertified or acted on since',
+    );
+    assert.equal(
+      met(R7, {...vii('2025-08-15'), 'v.recertified_or_acted_on_since': false}),
+      true,
+    );
+    assert.equal(
+      met('snap.qc.obbb_abawd_misapplication_exclusion_end', {
+        'v.from_new_provision': true,
+        'v.state_implemented_date': '2025-07-04',
+        'v.action_date': '2025-08-15',
+        'v.recertified_or_acted_on_since': true,
+      }),
+      false,
+    );
   });
 
   test('REV-10 and REV-19: (vii)(A) an early start counts only with the agency setting that records written notice to the Regional Office before it', () => {

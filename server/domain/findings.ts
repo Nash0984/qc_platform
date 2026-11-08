@@ -58,6 +58,10 @@ const SAVE_USED = yn(
   'The agency used SAVE the right way',
 );
 const NEW_RULE_DATES: ExclusionQuestion[] = [
+  yn(
+    'v.recertified_or_acted_on_since',
+    'Before the sample month, the case was due for recertification or the agency acted on it for another reason',
+  ),
   {
     fact: 'v.state_implemented_date',
     label:

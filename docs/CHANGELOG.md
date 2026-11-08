@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Case review: fixes from the independent review of the exclusion work
+
+- Clearing is one transaction. A recorded exclusion that fails its test is checked before anything is written; the refusal is audited (outcome deny, with the failing items) and leaves no clearance row and the HG-3 task open.
+- Each variance exclusion test is checked part by part: making any one part fail leaves the variance in the error.
+- 7 CFR 275.12(d)(2)(vii): the 120-day exclusion ends once the case is due for recertification or acted on for another reason. New fact `v.recertified_or_acted_on_since` in record `qc.variance_excl.new_provision_120_days`, asked on the finding dialog for (vii) and both OBBB exclusions.
+
 ## 2026-11-08 Negative cases: the SAVE exclusion and the reasons for not complete (REV-27, REV-28)
 
 - New field `negativeReview.saveExclusion` and column `negative_case_results.save_exclusion` (approved 2026-11-08): the 7 CFR 275.13(c)(2) SAVE facts. When the test in `qc.negative.save_variance_excluded` is true, the action counts as valid (a notice that broke the rules still makes it invalid), and clearing freezes the facts and the result. Facts that fail the test stop the case with what to fix. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
