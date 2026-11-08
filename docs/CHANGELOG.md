@@ -12,6 +12,102 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Second Look: the approval records the scoring code digest
+
+- New column `second_look_evidence.code_sha256`, NOT NULL: the SHA-256 of the scoring code that scored the evidence. Graham O'Neill approved the name on 2026-11-08. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- Evidence prepare stores the running code's digest. Proposal, approval and each month run refuse evidence scored by other code (`list_changed`, 409) and say to prepare new evidence and approve again. A refused run records every case as unavailable with that reason.
+- The case page shows why a case was not scored in plain words that say what to do, in place of codes such as `bad_list` and `list_changed`.
+- GRD-08 and GRD-09 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 65 High, 5 Medium, 107 Low.
+
+## 2026-11-08 Second Look: delivered lists carry a scoring code digest, and a refused run records unavailable scores
+
+- `settings/screening/giannella-snap-qc/MANIFEST.json` has a top-level `codeSha256`: the scoring code the delivered lists were last checked against. Load, proposal and approval refuse a delivered list when it is missing or differs from the running code. A change to `second_look_features.ts` or `second_look_rules.ts` now needs the new digest there, after `test/second_look_rules.independent.test.ts` passes.
+- A month run that is refused because its list does not load (`bad_list`) or is not the file the approval scored (`list_changed`) writes one `unavailable` row per case with that code as the reason, a run row with every case unavailable, and an audit entry with outcome `failure`. Then it returns the refusal (409). A list that does not load was a 500 before.
+- GRD-08 and GRD-09 stay Medium: the approval holds no code digest, so a code change that comes with a new manifest digest keeps its old approval.
+
+## 2026-11-08 Second Look: the scoring code digest and the scored list digest are checked
+
+- Publish writes `codeSha256` into each learned list's manifest entry: the SHA-256 of the scoring code named in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts`), `second_look_features.ts` then `second_look_rules.ts`. Load, proposal and approval compare it with the running code. A missing or different digest is refused with what to do: publish the list again and approve it again. Owner decision 2026-11-08.
+- New column `second_look_evidence.rules_sha256`: the SHA-256 of the list file the evidence scored. Proposal, approval and each month run refuse a list with other bytes (`list_changed`). `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- GRD-08 and GRD-09 in `analysis/qc_platform/BUSINESS_RULES.md` are Medium, up from Low. They stay below High because the delivered lists carry no code digest and a refused run shows no "unavailable" scores. Counts: 63 High, 7 Medium, 107 Low.
+
+## 2026-11-08 A supervisor can reopen a cleared case before release
+
+- New `POST /api/cases/:id/reopen` (`cases.reopen`) sends a cleared case that is not yet released to FNA back to supervisory review. It needs the new permission `case:reopen`, a reason of at least 5 characters, a person at AAL2 with a fresh second step (the HG-3 checks), and someone other than the case reviewer (new rule SOD-8). Graham O'Neill approved the names on 2026-11-08.
+- `case:reopen` goes to `qc_supervisor`, the role that holds `case:clear`. The reviewer role can never hold it (`server/policy/fixed_permission_limits.ts`).
+- A released case is refused (409 `already_released`). It goes back only through the Regional Office return.
+- The trigger `cases_protect_findings` lets a cleared case past its lock only when the session value `qcp.case_reopen` names that case. Even then, the case can only move to supervisory review, with `cleared_by` and `cleared_at` emptied and its findings unchanged.
+- The next clearing freezes a new round in `case_results` or `negative_case_results`. `frozenRound` now counts a reopen like a Regional Office return, so rounds never collide.
+- A draft upload file that holds the case becomes `withdrawn`, because its file text came from the old round. The REP-18 refusal now says "Reopen each case, clear it again in supervisory review, then make a new Federal upload file."
+- Each reopen writes a `case_events` row with `how = 'reopen'` and an audit row `case.reopen`. Each refused reopen writes a `deny` audit row with the reason given.
+- The case page shows a Reopen button with a reason box on a cleared, unreleased case to holders of `case:reopen`.
+- `schema.sql` changed in place: `case_events.how` allows `reopen`, and `transmittals.status` allows `withdrawn`. Rebuild development databases.
+
+## 2026-11-08 Consents: use and disclose kept apart, with the wording agreed to saved on each consent
+
+- Owner decisions of 2026-11-08 (Graham O'Neill). `income_consents` gains `kind` (`use` or `disclose`; 26 CFR 301.7216-3(c)(1) needs separate consents for each), `purpose`, `recipient` (required for `disclose`, empty for `use`) and `wording`, the exact consent text the person agreed to, copied in when the consent is recorded. A consent must run out after the day it was given (database check and a 422 that says what to do); the same day was allowed before.
+- `income_settings` gains `consent_use_wording` and `consent_disclose_wording`. Empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1)(c) and 5.04(1)(a), read word for word at run time from `settings/sources/irs-rev-proc-2013-14.txt` after its digest is checked. `GET /api/income-settings` returns both fields and `consentWordingDefaults`; `PUT /api/income-settings` takes both. Document checks lets the agency set its own text and shows the IRS wording while a box is empty.
+- A request to an employer (draft and log) needs an active consent to disclose that has not run out. A consent to use gets 409 `no_consent` with what to do. The case panel asks for the kind, purpose and recipient, shows the wording that will be saved, and lists each consent's kind and purpose. The `employer.consent` audit entry names the kind.
+- A consent with no end date ends one year after the date given (Rev. Proc. 2013-14 section 5.04(1); 26 CFR 301.7216-3(b)(5)). The date is stored when the consent is recorded, so `income_consents.expires_on` is NOT NULL. Staff may still set an earlier date. The consent list always shows the end date.
+- A request is refused with 409 `no_consent` when the employer named on it is not the consent's recipient, compared ignoring case and extra spaces. The message says to record a consent to disclose that names that employer.
+- The "not turned on" error says "agency" in place of "State" (docs/COPY_STANDARD.md).
+- `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases ([Rebuild a database](DATABASE.md#rebuild-a-database-before-launch-only)).
+
+## 2026-11-08 Business rules: duplicates merged, ended bonus rules removed, 10 rules added
+
+- `analysis/qc_platform/BUSINESS_RULES.md` lists 177 rules, down from 192: 123 P0, 41 P1, 13 P2; 63 High, 5 Medium, 109 Low. 73 P0 rules are below High (3 Medium, 70 Low). The counts are recounted from the rule cards.
+- Merged, each old id kept as a short card that names where it went: CAP-12 into CAP-11 (7 CFR 275.17(a) gives both dates in one sentence); LIA-11 and LIA-12 into LIA-26; LIA-13 and LIA-14 into LIA-27 (all four values are in 7 CFR 275.23(d)(2)); LIA-15 into LIA-31 and LIA-32 (its text is in 275.23(e)(1)(i), not 275.23(d)); LIA-19 into LIA-18; LIA-37 and LIA-38 into LIA-40.
+- CAP-10 stays its own rule. `qc.cap.state_level_action_required` checks six items, including 7 CFR 275.16(b)(3) and (b)(5), which CAP-07 to CAP-09 do not hold. Its title now names all six.
+- Two record gaps are noted on the cards. `qc.liability.established` never reads `snap.qc.liability.trigger_pct_of_national`; the 105 percent comparison is folded into the input `v.probability_over_trigger_pct` (LIA-26). `qc.goodcause.caseload_growth_considered` never reads `qc.goodcause.caseload_growth_excluded_final_months`; the three months is fixed in the input name `v.growth_in_final_three_months` (LIA-40).
+- Bonuses ended. P.L. 115-334 section 4013(d) limits the 7 U.S.C. 2025(d)(2) bonus payments to "through fiscal year 2017" and bars a fiscal year 2019 award for fiscal year 2018 (congress.gov and govinfo, read 2026-11-08). 7 CFR 275.24 is still in the eCFR, last amended 2016-12-22. On the owner's choice, OTH-12 to OTH-26 become one card, and the 15 `qc.bonus.*` records are removed from `settings/rules/snap-qc-liability.json`. No code or test read them.
+- New P0 rules: GRD-08 and GRD-09 (a model approval binds the model version and code digest; a model that differs is not loaded), CON-01 to CON-06 in the new group "Consent and disclosure of income data" (7 CFR 272.1(c); 26 CFR 301.7216-3; Rev. Proc. 2013-14 section 5.04), and REP-18 (release to FNA is refused when findings no longer match their frozen hash). All are Low except CON-05 (Medium) and CON-06 (High).
+
+## 2026-11-08 The tables belong to qcp_owner; the migration login takes it only by SET ROLE
+
+- New role `qcp_owner` owns every table and function. The migration login holds it `WITH INHERIT FALSE, SET TRUE` (PostgreSQL 16 and later), so a session on that login reads and changes nothing until `SET ROLE qcp_owner` (NIST AC-6). The migration runner does that for the schema files. Graham O'Neill approved the name on 2026-11-08.
+- The runner (`server/db/client.ts`) now makes `qcp_owner` and the group roles and revokes TEMPORARY on the database before the schema runs, since those need CREATEROLE or the database owner. It refuses a role with extra rights and a migration login that inherits `qcp_owner`.
+- `test/pg.contract.test.ts` installs the schema as an operator with no superuser rights and checks the owner and the missing default rights. Rebuild development databases.
+
+## 2026-11-08 Database role check, safer error logs, and 409 for duplicates
+
+- `server/db/schema.sql` refuses to finish when `qcp_app`, `qcp_reporting` or `qcp_audit_read` already exists with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION (NIST AC-6). A `qcp_app` with BYPASSRLS would skip every agency row policy. The schema changed in place under the rule for work before launch, so rebuild development databases.
+- Error logs keep each error's stack and remove the row values, query and parameters a Postgres error carries (pino `redact`, AU-3, SI-11). The gate's unexpected-fault path logs through the app logger in place of `console.error`.
+- A duplicate of a unique value (Postgres 23505) answers 409 `already_exists` with what to do (RFC 9110 15.5.10). The 500 message says to try again and to tell the platform team if it keeps failing.
+- The portal's `api()` takes only GET, POST, PUT, PATCH or DELETE. The add-user form's example address is `name@agency.example` (RFC 2606).
+
+## 2026-11-08 Sampling: the plan read flags undersampling that must be made up in the fiscal year
+
+- SAM-14 in `analysis/qc_platform/BUSINESS_RULES.md` is High. Graham O'Neill confirmed the rule as subject expert on 2026-11-08.
+- Undersampling (7 CFR 275.11(c)(2): "Excessive undersampling must be corrected during the annual review period"). `GET /api/sample/plan` returns `drawnToDate`, the rows on the sample list for the year and type, and `undersampledBy`, the whole cases the list is short of the plan's share for October through the latest month with a list. While `qc.sample.undersampling_correction_required` is true and the shortfall is more than the agency's limit, `undersampleNotice` says how many cases to draw before the fiscal year ends; otherwise it is null.
+- New agency setting `sampling.undersampleLimitPct` in `server/config.ts`: percent of the plan's share, default 5, from 0 to 50. 7 CFR 275 and Handbook 310 do not say what "excessive" is, so each agency sets it. The `sampling` block now always exists, with its defaults, when a deployment file leaves it out.
+- The Sample plan panel on the payment error rate page shows the notice as a warning.
+- `BUSINESS_RULES.md` line references into `test/sampling.test.ts`, `server/domain/sample_service.ts` and `server/domain/qc_rules.ts` point at the current lines again; the SAM-12 to SAM-16 change had moved them.
+
+## 2026-11-08 Sampling: no substitution, a reselected case reviewed each time, and an alternative design with FNA approval
+
+- SAM-12, SAM-13 and SAM-16 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Graham O'Neill confirmed each rule and plan as subject expert on 2026-11-08.
+- No substitution (7 CFR 275.11(c)(1)). `POST /api/sample/list` reads `qc.sample.substitution_allowed` for the sample month. A file that puts another month, type or case number behind a loaded review number gets 409 `conflict`, cites the regulation, says nothing was loaded and says what to do. The audit entry names the rule.
+- A reselected case is reviewed each time (7 CFR 275.11(c)(1)). `POST /api/intake` reads `qc.sample.reselected_case_reviewed_each_time` and names it in the audit entry. Each review number on the list becomes its own review; nothing joins reviews by case number. A test loads one case number in two months, and one negative case twice in one month, and gets four reviews.
+- Alternative design (7 CFR 275.11(b)(4)). `PUT /api/sample/plan` takes formula `alternative`. While `qc.sample.alternative_design_requires_fns_approval` is true it needs `fnaApprovalRef` (1 to 200 characters), and it always needs `requiredAnnual`, the size FNA approved, because the regulation gives no formula. `GET /api/sample/plan` returns `fnaApprovalRef`. A rule record that says what the regulation forbids stops the work with a 409 `bad_value` that says how to fix it.
+- `server/db/schema.sql`: `sample_plans.formula` allows `alternative`, and `sample_plans.fna_approval_ref` is new. The schema changed in place (the pre-launch rule, `server/db/client.ts:31`), so rebuild existing development databases ([Rebuild a database](DATABASE.md#rebuild-a-database-before-launch-only)).
+- `BUSINESS_RULES.md` counts are recounted from the rule entries: the corrective action row and total had not counted CAP-07 to CAP-10 as High, and those four now name their test file.
+- `server/domain/sampling.ts` comments say "agency-computed" in place of "State-computed" (docs/COPY_STANDARD.md; Codacy review of PR #115).
+
+## 2026-11-08 Four internal ids say FNA: role, help contact, policy document type and rule authority
+
+- Owner decision, 2026-11-08: the role `fns_reviewer` is now `fna_reviewer`, the help contact `fns_regional_office` is `fna_regional_office`, the policy document type `fns_memo` is `fna_memo`, and the rule authority `jurisdiction_set_fns_approved` is `jurisdiction_set_fna_approved`. The Keycloak demo group `qcp-fns_reviewer` is now `qcp-fna_reviewer`. The demo reviewer's office reads "FNA Regional Office"; its sign-in `fns@demo.example` is unchanged.
+- `server/db/schema.sql` changed in place (the pre-launch rule): the `doc_type` check on policy documents lists `fna_memo`. Rebuild existing development databases (docs/DATABASE.md, "Rebuild a database"). A database that still holds `fns_memo` or an account with the role `fns_reviewer` does not match the new code.
+- `validateInvariants` refuses a settings file that still uses `fns_reviewer` in `roles`, `roleExclusions` or `auth.idpRoleMapping`. The message names `fna_reviewer`. Role names built from ids now show "FNA" in capitals.
+- The `fixed_permission_limits.ts` message says "an agency may not restrict federal reviewer access" in place of "a State".
+- Unchanged on purpose: the rule id `qc.sample.alternative_design_requires_fns_approval`, the other `fns` ids (listed in `.handoff/backlog.md`), and every FNS citation.
+
+## 2026-11-08 The agency is named FNA in the code and screens; FNS stays only in citations
+
+- Text, comments, API tag descriptions and two database messages now name the federal agency the Food and Nutrition Administration (FNA). The Phase 2 exit in the brief asks that `git grep -w FNS` return only citations and history.
+- FNS stays where it names a document or quotes one: Forms FNS-380-1 and FNS-245, FNS memos, FNS Handbook 310, the FNS State Options Report, the published FNS tables and data, and 7 CFR text. 34 server and portal files still say FNS, all of that kind; before this change 42 files did, many naming the agency.
+- `server/db/schema.sql`: the two cleared-case messages say "released to FNA". The schema changed in place (the pre-launch rule), so rebuild existing development databases (docs/DATABASE.md, "Rebuild a database").
+- Comments in `server/domain/sample_service.ts` say "agency-computed" in place of "State-computed" (docs/COPY_STANDARD.md).
+
 ## 2026-11-07 A security manager decides privileged role requests (gate HG-14)
 
 - Gate HG-14 "Privileged role grant" is new in `settings/policy/base.json`: the security manager, a fresh second factor and a reason. `POST /api/admin/role-grants/:id/decide` now checks it with `Policy.canDecide`, and refuses a decider who holds `user:admin` (NIST SP 800-53 AC-5). Before, any second administrator decided.
@@ -39,6 +135,15 @@ How to read an entry:
 - The screen label "State figure" is now "Agency figure" (`portal/lib/terms.ts`, `docs/COPY_STANDARD.md`), and the case checklist says "the allotment the agency authorized".
 - The income chart on the Computation tab uses round axis steps, and says in a sentence that there is no income when gross income is $0 on both sides.
 - `npm run e2e:roles` (`scripts/role_sweep.py`) registers each role's passkey on Chromium's virtual authenticator, since every role needs one by default (`auth.mfa.appCodeRoles` is empty).
+
+## 2026-11-07 A negative QC case records its FNS-245 findings and can be cleared
+
+- `settings/data/fns-245-codes.json` adds FNS-245 items H (action type), J (notice), L (validity of the recorded reason) and M (expanded review), from `settings/sources/fns-245-with-instructions.txt`, and the recorded reason codes 1 to 33 and 99 from Handbook 310 (2026) s.1360 Figure 3. The 2006 instructions list only 1 to 30; the owner chose the newer handbook list (2026-11-07). `test/negative_review.test.ts` checks every code against the stored sources.
+- `server/domain/negative_review.ts` decides whether the sampled action was valid under Handbook 310 (2026) s.1350.2: invalid when the notice broke the rules (item J code 2) or the recorded reason is invalid, unless a review beyond the record found that reason correct (item M code 1). Item M code 2, valid for a reason the agency did not give, counts as invalid because the notice must match the reason (owner's decision, 2026-11-07).
+- A negative case coded complete (item N code 1) must carry items H, J, K and L, and M(b) with M code 2, before it leaves Determination. It has no benefit computation, so it skips the variance and tolerance checks. It moves through file assembly and supervisory review like an active case.
+- Clearing a negative case freezes its findings in the new table `negative_case_results` (disposition, valid or invalid, items H to M(b), input hash), which refuses any change or removal.
+- The case screen shows the FNS-245 findings form on a negative case coded complete; `GET /api/reference` adds `FNS245`.
+- Still not built: the negative transmittal (no stored SNAP-QCS layout for FNS-245) and a computed negative case error rate.
 
 ## 2026-11-07 Negative QC cases store their disposition from Form FNS-245
 
@@ -861,7 +966,7 @@ Commit: `5656baf`.
 
 ## 2026-10-13 IEE mapping registry, jurisdiction parameters, connectors
 
-- Mapping registry (in the baseline schema): a system administrator proposes each agency's mapping, and the QC director approves it (new gate HG-11, step-up, SOD-6). An agency with none approved has none. A real extract loads only under the mapping approved for its agency.
+- Mapping registry (in the baseline schema): an agency administrator proposes each agency's mapping, and the QC director approves it (new gate HG-11, step-up, SOD-6). An agency with none approved has none. A real extract loads only under the mapping approved for its agency.
 - `src/iee/parameters.ts`: the utility standard comes from the platform's own jurisdiction rules for the jurisdiction and sample month (no new parameter store), never from the extract. It reads "unavailable" with the reason when no rule is in force.
 - `src/iee/connector.ts`: read-only connectors (upload, folder path, https GET, SFTP through a read-only client interface) with a timeout, a size limit, fail-closed settings, credential redaction and a circuit breaker. Failure-injection tests cover refused, 5xx, no body, slow start, stalled or oversize body, path escape, symlink, truncated and wrongly encoded files. No real SFTP client is bundled. Tests exercise the interface with doubles.
 - Still to build then: routes and screens for mappings, loads and extracts (with screenshots at four widths). The entry above builds them.

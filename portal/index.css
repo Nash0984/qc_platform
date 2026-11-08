@@ -64,7 +64,8 @@
   --text-sm--line-height: 1.25rem;
   /* font-sans is Public Sans, the same stack the [class*='font-sans'] rule below sets. */
   --font-sans:
-    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+    'Public Sans Web', 'Helvetica Neue', 'Helvetica', 'Roboto', 'Arial',
+    sans-serif;
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
 
@@ -91,7 +92,7 @@
   :root {
     /* LAYER 1 - raw USWDS values. A state that re-brands the product changes only this layer, then every pair in
        docs/DESIGN_TOKENS.md is checked again. */
-    --uswds-white: #ffffff;
+    --uswds-white: #fff;
     --uswds-ink: #1b1b1b;
     --uswds-base-darker: #454545; /* muted text, 9.6:1 on white */
     --uswds-base-dark: #565c65; /* form field border, 6.7:1 on white */
@@ -379,6 +380,7 @@
   /* Public Sans (bundled with USWDS) for body, UI and headings; Roboto Mono for codes. Body text is 16px. */
   body {
     @apply bg-background text-foreground;
+
     font-family:
       'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
     font-size: 1rem;
@@ -444,11 +446,6 @@
     ):focus {
     outline-color: var(--color-focus);
   }
-  /* The page body takes focus after a skip link or a page change; it is not a control, so it shows no ring. */
-  #main:focus,
-  #main:focus-visible {
-    outline: none !important;
-  }
   /* Page changes cross-fade only the page body for 150 ms; the side menu stays put. */
   nav[aria-label='Main'] {
     view-transition-name: side-menu;
@@ -478,10 +475,9 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*) {
-      animation: none !important;
+    ::view-transition-old(page),
+    ::view-transition-new(page) {
+      animation: none;
     }
   }
   /* Tailwind's reset clears margins on "*", and the USWDS rule "h1 { margin: 0.67em 0 }" is more specific, so headings start with no margin only if this rule says so. */

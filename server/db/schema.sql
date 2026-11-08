@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 -- SPDX-License-Identifier: LicenseRef-Proprietary
 
--- @file Creates the whole database schema in one file, including the pgvector extension: users, sign-in and requests for privileged roles, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, policy text sections for meaning-based search, and operations records. Every statement is safe to run again.
+-- @file Creates the whole database schema in one file: users, sign-in and requests for privileged roles, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, policy text sections for meaning-based search, and operations records. Every statement is safe to run again.
 -- @module db/schema
 -- @see DE-2.1; DE-2.4; DE-6.2; DE-6.5; DE-6.7; DE-6.8; DE-10.1; X-19.12; X-19.13; X-19.14; S-11
 -- @remarks
@@ -222,7 +222,7 @@ CREATE TABLE IF NOT EXISTS transmittals (
   case_ids TEXT NOT NULL DEFAULT '[]',
   file_text TEXT NOT NULL,
   file_hash TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released')),
+  status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released','withdrawn')),  -- withdrawn: a case in the draft was reopened, so the file is out of date
   created_by TEXT NOT NULL REFERENCES users(id),
   approved_by TEXT REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -385,7 +385,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS rule_changes_one_open ON rule_changes (rule_ke
 CREATE TABLE IF NOT EXISTS policy_documents (
   id           TEXT PRIMARY KEY,
   agency_id    TEXT NOT NULL,
-  doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fns_memo','qc_policy_memo','regulation','handbook','other')),
+  doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fna_memo','qc_policy_memo','regulation','handbook','other')),
   identifier   TEXT NOT NULL,                 -- the issuer's own number, such as "AT 26-05" or "QC PM 25-04"
   title        TEXT NOT NULL,
   issuer       TEXT NOT NULL,
@@ -434,20 +434,52 @@ CREATE TRIGGER case_results_no_change BEFORE UPDATE OR DELETE ON case_results FO
 DROP TRIGGER IF EXISTS case_results_no_truncate ON case_results;
 CREATE TRIGGER case_results_no_truncate BEFORE TRUNCATE ON case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
 
--- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a case released to FNS, so only the release step can touch them
+-- ===== The FNS-245 findings a negative case was cleared with (Handbook 310 s.1350.4, s.1370). Frozen like case_results: no change, no removal.
+CREATE TABLE IF NOT EXISTS negative_case_results (
+  case_id      TEXT NOT NULL REFERENCES cases(id),
+  round        INTEGER NOT NULL DEFAULT 1,
+  agency_id    TEXT NOT NULL,
+  disposition  TEXT NOT NULL CHECK (disposition IN ('1','2','3','4')),  -- FNS-245 item N
+  finding      TEXT CHECK (finding IN ('valid','invalid')),             -- set when the review is complete (item N code 1)
+  action_type  TEXT,  -- item H
+  notice       TEXT,  -- item J
+  reason       TEXT,  -- item K
+  reason_valid TEXT,  -- item L
+  expanded     TEXT,  -- item M
+  other_reason TEXT,  -- item M(b)
+  input_hash   TEXT NOT NULL CHECK (input_hash ~ '^[0-9a-f]{64}$'),
+  frozen_by    TEXT NOT NULL,
+  frozen_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (case_id, round),
+  CHECK ((disposition = '1') = (finding IS NOT NULL))
+);
+DROP TRIGGER IF EXISTS negative_case_results_no_change ON negative_case_results;
+CREATE TRIGGER negative_case_results_no_change BEFORE UPDATE OR DELETE ON negative_case_results FOR EACH ROW EXECUTE FUNCTION case_results_immutable();
+DROP TRIGGER IF EXISTS negative_case_results_no_truncate ON negative_case_results;
+CREATE TRIGGER negative_case_results_no_truncate BEFORE TRUNCATE ON negative_case_results FOR EACH STATEMENT EXECUTE FUNCTION case_results_immutable();
+
+-- ===== Adds a trigger on cases that fixes the findings and disposition of a cleared case and of a released case (sent to the Federal office, FNA), so only the release step can touch them.
+-- Two paths set a session value for one case id: the Regional Office return (qcp.regional_return) and a supervisor's reopen (qcp.case_reopen).
+-- The reopen value lets a cleared case go back to supervisory review only: it clears cleared_by and cleared_at and leaves the findings as they are.
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE released integer := stage_mark('released'); cleared integer := stage_mark('cleared');
 BEGIN
   IF current_setting('qcp.regional_return', true) = OLD.id THEN RETURN NEW; END IF;
+  IF current_setting('qcp.case_reopen', true) = OLD.id AND OLD.stage = cleared AND NEW.stage = stage_mark('supervisory_review')
+      AND NEW.cleared_by IS NULL AND NEW.cleared_at IS NULL
+      AND NEW.item8 IS NOT DISTINCT FROM OLD.item8 AND NEW.disposition IS NOT DISTINCT FROM OLD.disposition
+      AND NEW.error_amount IS NOT DISTINCT FROM OLD.error_amount AND NEW.reviewer_id IS NOT DISTINCT FROM OLD.reviewer_id THEN
+    RETURN NEW;
+  END IF;
   IF OLD.stage = released AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition
       OR NEW.error_amount IS DISTINCT FROM OLD.error_amount OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id
       OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at) THEN
-    RAISE EXCEPTION 'findings of a case released to FNS cannot be changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'The findings of a case sent to the Federal office cannot be changed.' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD.stage = cleared AND (NEW.item8 IS DISTINCT FROM OLD.item8 OR NEW.disposition IS DISTINCT FROM OLD.disposition OR NEW.error_amount IS DISTINCT FROM OLD.error_amount
       OR NEW.reviewer_id IS DISTINCT FROM OLD.reviewer_id OR NEW.cleared_by IS DISTINCT FROM OLD.cleared_by OR NEW.cleared_at IS DISTINCT FROM OLD.cleared_at
       OR (NEW.stage IS DISTINCT FROM OLD.stage AND NEW.stage <> released)) THEN
-    RAISE EXCEPTION 'a cleared case can only be released to FNS, not changed' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A cleared case can only be sent to the Federal office. Its findings cannot be changed.' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
@@ -1088,7 +1120,7 @@ CREATE TABLE IF NOT EXISTS case_events (
   kind TEXT NOT NULL CHECK (kind IN ('stage','assignment')),
   from_value TEXT,
   to_value TEXT NOT NULL,
-  how TEXT NOT NULL DEFAULT 'normal' CHECK (how IN ('normal','skip','return','system')),
+  how TEXT NOT NULL DEFAULT 'normal' CHECK (how IN ('normal','skip','return','system','reopen')),  -- reopen: a supervisor sent a cleared case back to supervisory review
   reason TEXT,
   by_user TEXT NOT NULL,
   at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -1217,7 +1249,7 @@ CREATE TRIGGER policy_chat_feedback_no_change BEFORE UPDATE OR DELETE ON policy_
 -- Policy text cut into sections for the chat's meaning-based search (policyChat.search). One row per section of a stored source document:
 -- the keyword-search passages it covers and the agency's embedding of its text. Rows are rebuilt by npm run chunks:ingest when a source's
 -- text or the embedding model changes; the source documents in settings/sources stay the record.
-CREATE EXTENSION IF NOT EXISTS vector;
+-- The vector type comes from pgvector, which server/db/client.ts creates as the migration login before this file runs.
 CREATE TABLE IF NOT EXISTS policy_chunks (
   id              TEXT PRIMARY KEY,                 -- sec:<source id>#<n>
   agency_id       TEXT NOT NULL,
@@ -1396,11 +1428,12 @@ CREATE TABLE IF NOT EXISTS sample_plans (
   fiscal_year integer NOT NULL CHECK (fiscal_year BETWEEN 2000 AND 2100),
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   avg_monthly_caseload integer NOT NULL CHECK (avg_monthly_caseload >= 0),
-  formula text NOT NULL CHECK (formula IN ('standard','reduced')),
-  required_annual integer NOT NULL,
+  formula text NOT NULL CHECK (formula IN ('standard','reduced','alternative')),   -- 'alternative': a design FNA approved under 7 CFR 275.11(b)(4)
+  required_annual integer NOT NULL,   -- from the 275.11(b) formula, or for an alternative design the size FNA approved (275.11(b)(4) gives no formula)
   rule_id text NOT NULL,
   rule_tier integer NOT NULL,
   reliability_statement boolean NOT NULL DEFAULT false,   -- the sampling-plan statement 275.11(a)(2)(iii)/(iv) that the reduced formulas require
+  fna_approval_ref text CHECK (fna_approval_ref IS NULL OR length(fna_approval_ref) BETWEEN 1 AND 200),   -- reference of the FNA approval of an alternative design (7 CFR 275.11(b)(4))
   set_by text NOT NULL,
   set_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (agency_id, fiscal_year, case_type)
@@ -1682,6 +1715,10 @@ CREATE TABLE IF NOT EXISTS second_look_evidence (
   agency_id TEXT NOT NULL,
   list_file TEXT NOT NULL CHECK (list_file ~ '^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\.csv$'),
   roles TEXT NOT NULL CHECK (roles IN ('core','core,buffer')),
+  -- SHA-256 of the list file's bytes that were scored. Approval refuses when the published list no longer has this digest (GRD-08).
+  rules_sha256 TEXT NOT NULL CHECK (rules_sha256 ~ '^[0-9a-f]{64}$'),
+  -- SHA-256 of the scoring code that scored it (SCORING_CODE_FILES in server/domain/second_look_rules.ts). Proposal, approval and each run refuse when the running code differs (GRD-08).
+  code_sha256 TEXT NOT NULL CHECK (code_sha256 ~ '^[0-9a-f]{64}$'),
   -- Digest of the labelled cases that were scored, so the same file can be recognised later without keeping it here.
   cases_sha256 TEXT NOT NULL CHECK (cases_sha256 ~ '^[0-9a-f]{64}$'),
   n_cases INTEGER NOT NULL CHECK (n_cases > 0),
@@ -2257,9 +2294,12 @@ CREATE TABLE IF NOT EXISTS income_settings (
   self_attestation_allowed BOOLEAN NOT NULL DEFAULT true,
   default_window_days INT CHECK (default_window_days IS NULL OR default_window_days > 0),
   conflict_tolerance_cents INT NOT NULL DEFAULT 0 CHECK (conflict_tolerance_cents >= 0),
-  -- X-6.3: only where the State offers consent-based employer or payroll checks; the letter wording is the State's own and starts empty.
+  -- X-6.3: only where the agency offers consent-based employer or payroll checks; the letter wording is the agency's own and starts empty.
   consent_verification_offered BOOLEAN NOT NULL DEFAULT false,
   consent_letter_wording TEXT NOT NULL DEFAULT '',
+  -- The consent wording copied onto each consent to use and consent to disclose. Empty means the IRS mandatory statements of Rev. Proc. 2013-14 section 5.04(1)(c) and (a), read from settings/sources/irs-rev-proc-2013-14.txt.
+  consent_use_wording TEXT NOT NULL DEFAULT '',
+  consent_disclose_wording TEXT NOT NULL DEFAULT '',
   -- X-6.4: the State's dollar threshold; empty means no threshold has been set, so nothing is flagged.
   wage_threshold_cents INT CHECK (wage_threshold_cents IS NULL OR wage_threshold_cents >= 0),
   -- X-6.5: income from the IRS or SSA is blocked until the State confirms the section S-4 handling rules, with a reason.
@@ -2275,15 +2315,24 @@ CREATE TABLE IF NOT EXISTS income_consents (
   agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   person_name TEXT NOT NULL,
+  -- 26 CFR 301.7216-3(c)(1): a use and a disclosure need separate consents.
+  kind TEXT NOT NULL CHECK (kind IN ('use','disclose')),
+  purpose TEXT NOT NULL,
+  recipient TEXT,
+  -- The exact consent text the person agreed to, copied in when the consent is recorded.
+  wording TEXT NOT NULL,
   method TEXT NOT NULL CHECK (method IN ('written','verbal','electronic')),
   given_on DATE NOT NULL,
-  expires_on DATE,
+  -- Set when the consent is recorded: the date staff give, or one year after given_on (Rev. Proc. 2013-14 section 5.04(1); 26 CFR 301.7216-3(b)(5)).
+  expires_on DATE NOT NULL,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
   note TEXT,
   recorded_by TEXT NOT NULL,
   withdrawn_on DATE,
   withdrawn_by TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((kind = 'disclose' AND recipient IS NOT NULL AND btrim(recipient) <> '') OR (kind = 'use' AND recipient IS NULL)),
+  CHECK (expires_on IS NULL OR expires_on > given_on)
 );
 CREATE TABLE IF NOT EXISTS employer_requests (
   id TEXT PRIMARY KEY,
@@ -2557,7 +2606,7 @@ CREATE TABLE IF NOT EXISTS db_login_agency (
 CREATE OR REPLACE FUNCTION qcp_current_agency() RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
   $$ SELECT agency_id FROM public.db_login_agency WHERE role_name = session_user $$;
 REVOKE ALL ON FUNCTION qcp_current_agency() FROM PUBLIC;
-DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()); END $$;
+-- REVOKE TEMPORARY ON DATABASE runs in the migration runner (server/db/client.ts ROLES): only the database owner may change database rights, and this file runs as qcp_owner.
 
 -- The 19 tables that had no agency column get one, filled from the login.
 DO $$
@@ -2570,13 +2619,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- One group role per purpose. Logins are created per agency outside this file and made members of one group.
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_app') THEN CREATE ROLE qcp_app NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_reporting') THEN CREATE ROLE qcp_reporting NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_audit_read') THEN CREATE ROLE qcp_audit_read NOLOGIN; END IF;
-END $$;
+-- The group roles (qcp_app, qcp_reporting, qcp_audit_read) and the owner role are made by the migration runner before this file runs (server/db/client.ts ROLES), because only a login with CREATEROLE may create a role and this file runs as qcp_owner.
 GRANT USAGE ON SCHEMA public TO qcp_app, qcp_reporting, qcp_audit_read;
 GRANT EXECUTE ON FUNCTION qcp_current_agency() TO qcp_app, qcp_reporting, qcp_audit_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO qcp_app;

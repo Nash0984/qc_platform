@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case panel for consent-based employer or payroll verification: record consent, draft the request from the agency's wording, log that it was sent, and log the answer.
- * @see X-6.3
+ * @file Case panel for consent-based employer or payroll verification: record a consent to use or a consent to disclose, with its purpose, its recipient and the consent wording that is saved with it; draft the request from the agency's wording; log that it was sent; and log the answer. Only a consent to disclose can back a request to an employer.
+ * @see X-6.3; 26 CFR 301.7216-3; Rev. Proc. 2013-14 section 5.04(1)
  * @module components/app/income/employer_verification
  * @remarks
- * Data handled: the consenting person's name, consent dates, employer names, request wording and amounts; nothing is kept in the browser. Nothing is sent from here.
+ * Data handled: the consenting person's name, the kind, purpose and recipient of each consent, consent dates and wording, employer names, request wording and amounts; nothing is kept in the browser. Nothing is sent from here.
  * Access: anyone who can open the case sees it; the buttons that record something need doc:verify. The server enforces both.
  */
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, errText, money, todayYmd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
@@ -40,6 +40,14 @@ const METHODS = [
   {value: 'verbal', label: 'Spoken'},
   {value: 'electronic', label: 'Electronic'},
 ];
+type Kind = 'use' | 'disclose';
+const KINDS = [
+  {
+    value: 'disclose',
+    label: 'To disclose: give the information to someone else',
+  },
+  {value: 'use', label: 'To use: the agency uses the information itself'},
+];
 const CHANNELS = [
   {value: 'mail', label: 'Mail'},
   {value: 'email', label: 'Email'},
@@ -60,14 +68,19 @@ interface EmployerRequest {
 interface EmployerConsent {
   id: string;
   personName: string;
+  kind: Kind;
+  purpose: string;
+  recipient?: string | null;
   givenOn: string;
-  expiresOn?: string | null;
+  expiresOn: string;
   status: string;
   expired?: boolean;
 }
 interface EmployerData {
   offered: boolean;
   wordingSet?: boolean;
+  /** The consent wording saved with a new consent of each kind: the agency's own, or the IRS default. */
+  consentWording: Record<Kind, string>;
   consents: EmployerConsent[];
   requests: EmployerRequest[];
 }
@@ -170,6 +183,9 @@ export function EmployerVerification({
   const can = has('doc:verify');
   const [c, setC] = useState({
     personName: '',
+    kind: 'disclose' as Kind,
+    purpose: '',
+    recipient: '',
     method: 'written',
     givenOn: today(),
     expiresOn: '',
@@ -184,6 +200,8 @@ export function EmployerVerification({
   });
   const [open, setOpen] = useState<string | null>(null);
   const [wd, setWd] = useState<string | null>(null);
+  // The withdraw dialog opens from a list button, not a DialogTrigger, so focus goes back to that button by hand when the dialog closes (WCAG 2.2 2.4.3).
+  const wdFrom = useRef<HTMLButtonElement | null>(null);
   const [wdNote, setWdNote] = useState('');
   const [tryWd, setTryWd] = useState(false);
   const cChk = useCheck([
@@ -191,6 +209,16 @@ export function EmployerVerification({
       'person',
       c.personName.trim().length >= 2,
       'Write the name of the person who agreed',
+    ],
+    [
+      'purpose',
+      c.purpose.trim().length >= 3,
+      'Write what the information is for',
+    ],
+    [
+      'recipient',
+      c.kind === 'use' || c.recipient.trim().length >= 2,
+      'Write who will get the information',
     ],
     [
       'given',
@@ -224,16 +252,22 @@ export function EmployerVerification({
         agency administrator can turn it on under Document checks.
       </Empty>
     );
-  const live = d.consents.filter(x => x.status === 'active' && !x.expired);
+  // Only a consent to disclose lets the agency give information to an employer.
+  const live = d.consents.filter(
+    x => x.kind === 'disclose' && x.status === 'active' && !x.expired,
+  );
   const consent = async () => {
     try {
       await api('POST', `/api/cases/${caseId}/employer-verification/consents`, {
         personName: c.personName.trim(),
+        kind: c.kind,
+        purpose: c.purpose.trim(),
+        ...(c.kind === 'disclose' ? {recipient: c.recipient.trim()} : {}),
         method: c.method,
         givenOn: c.givenOn,
         ...(c.expiresOn ? {expiresOn: c.expiresOn} : {}),
       });
-      setC({...c, personName: '', expiresOn: ''});
+      setC({...c, personName: '', purpose: '', recipient: '', expiresOn: ''});
       toast.success('Consent recorded');
       void ev.reload();
     } catch (e) {
@@ -297,14 +331,18 @@ export function EmployerVerification({
         {!d.consents.length ? (
           <p className="text-sm text-muted-foreground">
             No consent is recorded for this case.
+            {can ? ' Record one with the form below.' : ''}
           </p>
         ) : (
           <ul className="divide-y text-sm">
             {d.consents.map(x => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 py-2">
                 <span>
-                  {x.personName}, given {x.givenOn}
-                  {x.expiresOn ? `, runs out ${x.expiresOn}` : ''}
+                  {x.personName},{' '}
+                  {x.kind === 'disclose'
+                    ? `to disclose to ${x.recipient ?? ''}`
+                    : 'to use'}
+                  . For: {x.purpose}. Given {x.givenOn}, runs out {x.expiresOn}.
                 </span>
                 <Chip tone={x.status === 'active' && !x.expired ? 'ok' : 'bad'}>
                   {x.status === 'withdrawn'
@@ -314,8 +352,19 @@ export function EmployerVerification({
                       : 'Active'}
                 </Chip>
                 {can && x.status === 'active' && (
-                  <Button variant="link" size="sm" onClick={() => setWd(x.id)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={e => {
+                      wdFrom.current = e.currentTarget;
+                      setWd(x.id);
+                    }}
+                  >
                     Withdraw this consent
+                    <span className="sr-only">
+                      {' '}
+                      from {x.personName}, given {x.givenOn}
+                    </span>
                   </Button>
                 )}
               </li>
@@ -324,7 +373,7 @@ export function EmployerVerification({
         )}
         {can && (
           <Form check={cChk} onSubmit={cChk.submit(consent)}>
-            <div className="mt-2 flex flex-wrap items-end gap-3">
+            <div className="mt-2 grid max-w-xl gap-3">
               <TextField
                 label="Person who agreed"
                 id={cChk.id('person')}
@@ -333,6 +382,29 @@ export function EmployerVerification({
                 onChange={e => setC({...c, personName: e.target.value})}
               />
               <PickField
+                label="Kind of consent"
+                value={c.kind}
+                onChange={v => setC({...c, kind: v as Kind})}
+                options={KINDS}
+              />
+              <TextField
+                label="What the information is for"
+                id={cChk.id('purpose')}
+                error={cChk.err('purpose')}
+                value={c.purpose}
+                onChange={e => setC({...c, purpose: e.target.value})}
+              />
+              {c.kind === 'disclose' && (
+                <TextField
+                  label="Who gets the information"
+                  hint="For example, the employer's name"
+                  id={cChk.id('recipient')}
+                  error={cChk.err('recipient')}
+                  value={c.recipient}
+                  onChange={e => setC({...c, recipient: e.target.value})}
+                />
+              )}
+              <PickField
                 label="How consent was given"
                 value={c.method}
                 onChange={v => setC({...c, method: v})}
@@ -340,6 +412,7 @@ export function EmployerVerification({
               />
               <TextField
                 label="Date given"
+                hint="For example 2026-10-14"
                 id={cChk.id('given')}
                 error={cChk.err('given')}
                 value={c.givenOn}
@@ -348,10 +421,29 @@ export function EmployerVerification({
               <TextField
                 label="Runs out on"
                 optional
-                hint="For example 2027-10-14"
+                hint="For example 2027-10-14. Leave it empty to end one year after the date given."
                 value={c.expiresOn}
                 onChange={e => setC({...c, expiresOn: e.target.value})}
               />
+            </div>
+            <section
+              aria-label="Wording the person agrees to"
+              className="usa-summary-box mt-2"
+            >
+              <div className="usa-summary-box__body">
+                <p className="usa-summary-box__heading">
+                  Wording the person agrees to
+                </p>
+                <p className="usa-summary-box__text whitespace-pre-wrap">
+                  {d.consentWording[c.kind]}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  This exact text is saved with the consent. Your agency can
+                  change it under Document checks.
+                </p>
+              </div>
+            </section>
+            <div className="mt-2 flex flex-wrap items-end gap-3">
               <Actions>
                 <Button type="submit">Record the consent</Button>
               </Actions>
@@ -364,15 +456,17 @@ export function EmployerVerification({
           <h3 className="font-semibold">Ask an employer</h3>
           {!live.length ? (
             <p className="text-sm text-muted-foreground">
-              Record a consent first. A request needs a consent that is active.
+              Record a consent to disclose first. A request needs an active
+              consent to disclose that names the employer.
             </p>
           ) : !inc.data!.lines.length ? (
             <p className="text-sm text-muted-foreground">
-              Add an income line first.
+              Add an income line first, under Income and how it was verified on
+              this tab.
             </p>
           ) : (
             <Form check={rChk} onSubmit={rChk.submit(log)}>
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="grid max-w-xl gap-3">
                 <PickField
                   label="Income line"
                   id={rChk.id('income')}
@@ -392,7 +486,7 @@ export function EmployerVerification({
                   onChange={v => setRq({...rq, consentId: v})}
                   options={live.map(x => ({
                     value: x.id,
-                    label: x.personName,
+                    label: `${x.personName}, to ${x.recipient ?? ''}`,
                   }))}
                 />
                 <TextField
@@ -410,6 +504,7 @@ export function EmployerVerification({
                 />
                 <TextField
                   label="Date sent"
+                  hint="For example 2026-10-14"
                   id={rChk.id('sent')}
                   error={rChk.err('sent')}
                   value={rq.sentOn}
@@ -508,6 +603,10 @@ export function EmployerVerification({
                       onClick={() => setOpen(r.id)}
                     >
                       Log the answer
+                      <span className="sr-only">
+                        {' '}
+                        from {r.employerName}, sent {r.sentOn}
+                      </span>
                     </Button>
                   ))}
               </li>
@@ -525,7 +624,14 @@ export function EmployerVerification({
           }
         }}
       >
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={e => {
+            if (wdFrom.current?.isConnected) {
+              e.preventDefault();
+              wdFrom.current.focus();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Withdraw this consent</DialogTitle>
             <DialogDescription>
@@ -553,7 +659,7 @@ export function EmployerVerification({
                 setWdNote('');
               }}
             >
-              Cancel
+              Close without saving
             </Button>
             <Button
               onClick={() =>

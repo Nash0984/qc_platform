@@ -7,7 +7,7 @@
  * @see docs/ROLE_MODEL.md; QC Policy Memo 16-02; QC Policy Memo 17-01; 7 CFR 277.18(m)
  * @remarks
  * Data handled: none - role and permission names only.
- * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
+ * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:reopen, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
 import {type AgencyConfig, rolesFor, validateInvariants} from '../config.js';
 
@@ -28,7 +28,7 @@ const GOVERNANCE = (p: string) =>
   p === 'config:admin';
 
 /** Permissions that work or decide a case, or release results. The administrator, the auditor and the security manager can never hold them. */
-/** The one case permission a committee-type role may be given: read-only, for cases already transmitted to FNS. */
+/** The one case permission a committee-type role may be given: read-only, for cases already transmitted to FNA. */
 export const TRANSMITTED_READ = 'case:read:transmitted';
 /** Permissions a State may add that no role holds in the shared policy (so they are not found by looking at the roles). */
 export const OPTIONAL_PERMISSIONS = [TRANSMITTED_READ];
@@ -40,16 +40,17 @@ const CASE_POWER = (p: string) =>
   p.startsWith('doc:write') ||
   p.startsWith('finding');
 
-/** Memo 17-01: a State may not restrict federal reviewer access. These stay, whatever a State prefers. */
+/** Memo 17-01: an agency may not restrict federal reviewer access. These stay, whatever an agency prefers. */
 export const FEDERAL_REVIEWER_MINIMUM = [
   'case:read:all',
   'analytics:read:state',
 ];
 
-/** SOD-1 and SOD-2 (Memo 16-02 bias rule): the person who reviewed a case does not clear or amend it, so the reviewer role never holds those powers. */
+/** SOD-1, SOD-2 and SOD-8 (Memo 16-02 bias rule): the person who reviewed a case does not clear, amend or reopen it, so the reviewer role never holds those powers. */
 const REVIEWER_NEVER = (p: string) =>
   p === 'case:clear' ||
   p === 'case:return' ||
+  p === 'case:reopen' ||
   p.startsWith('case:amend') ||
   p === 'case:assign' ||
   p.startsWith('transmit:') ||
@@ -142,9 +143,9 @@ export function standingProblems(
         `${role} may not hold ${TRANSMITTED_READ}: only committee-type roles that see results after transmission can, and only to read`,
       );
   for (const p of FEDERAL_REVIEWER_MINIMUM)
-    if (after.fns_reviewer && !after.fns_reviewer.permissions.includes(p))
+    if (after.fna_reviewer && !after.fna_reviewer.permissions.includes(p))
       problems.push(
-        `fns_reviewer must keep ${p}: a State may not restrict federal reviewer access (Memo 17-01)`,
+        `fna_reviewer must keep ${p}: an agency may not restrict federal reviewer access (Memo 17-01)`,
       );
   for (const role of ['system_admin', 'security_auditor', 'security_manager']) {
     const bad = has(role, CASE_POWER);
@@ -173,7 +174,7 @@ export function standingProblems(
       );
       if (bad.length)
         problems.push(
-          `${role} sees results only after transmission to FNS (Memo 16-02) and cannot hold ${bad.join(', ')}`,
+          `${role} sees results only after transmission to FNA (Memo 16-02) and cannot hold ${bad.join(', ')}`,
         );
     }
   }

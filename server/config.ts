@@ -49,6 +49,8 @@ const HTTPS_ADDRESS = /^https:\/\/[^\s@]+$/;
  * https://regex101.com/?flavor=javascript&regex=%5E%5BA-Z%5D%5BA-Z0-9_%5D%2A%24&flags=gm&testString=SCIM_TOKEN%0Ascim_token%0A1TOKEN */
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 
+/** Bounds and default of `sampling.undersampleLimitPct`, in percent (7 CFR 275.11(c)(2); the agency sets what "excessive" is). */
+const UNDERSAMPLE_LIMIT = {min: 0, max: 50, default: 5} as const;
 const Duty = z.object({text: z.string(), source: z.string()});
 const Role = z.object({
   kind: z.enum(['human', 'service']),
@@ -95,7 +97,7 @@ export function roleName(
   if (own) return own;
   const t = role
     .split('_')
-    .map(w => (['qc', 'qa', 'fns', 'iee'].includes(w) ? w.toUpperCase() : w))
+    .map(w => (['qc', 'qa', 'fna', 'iee'].includes(w) ? w.toUpperCase() : w))
     .join(' ');
   return t ? t[0].toUpperCase() + t.slice(1) : role;
 }
@@ -386,7 +388,7 @@ export const AgencyConfigSchema = z.object({
         .default(10_000_000),
       /** The most pixels (width times height) a picture may have before it is opened. It is passed to sharp's `limitInputPixels`, which reads only the header,
        *  so a small file that claims a huge size (a decompression bomb) is refused before it fills memory. An upload over it is refused with words that ask for a
-       *  lower-resolution scan. No FNS rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
+       *  lower-resolution scan. No FNA rule sets it. 100,000,000 pixels holds a letter-size page scanned at 1,000 dots per inch (8,500 by 11,000 is 93,500,000);
        *  the same page at 300 dots per inch is 2,550 by 3,300, or 8,415,000.
        *  The floor is 600 by 600 pixels, the smallest picture the checks call readable; the ceiling is sharp's own default (16,383 by 16,383). */
       maxImagePixels: z
@@ -397,7 +399,7 @@ export const AgencyConfigSchema = z.object({
         .default(100_000_000),
       /** The jurisdiction's ClamAV server. Every upload is sent there before it is saved; a file with a virus is refused, and so is every upload while the
        *  scanner cannot answer, so nothing unscanned is stored (OWASP File Upload Cheat Sheet, read 2026-11-01). `url` is tls://host:port (a TLS proxy in front of clamd) or
-       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNS rule sets it.
+       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNA rule sets it.
        *  `timeoutMs` is how long one scan may take; 30 seconds covers the largest upload `maxUploadBytes` allows. */
       virusScan: z
         .object({
@@ -419,10 +421,23 @@ export const AgencyConfigSchema = z.object({
         .optional(),
     })
     .prefault({}),
-  /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
+  /**
+   * Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded.
+   * `undersampleLimitPct`: how far, in percent of the plan's share for the months so far, the sample list may fall short
+   * before the plan read says the shortfall must be made up in the fiscal year (7 CFR 275.11(c)(2): "Excessive undersampling
+   * must be corrected during the annual review period"). Neither 7 CFR 275 nor Handbook 310 says what "excessive" is, so
+   * each agency sets it; the default of 5 was confirmed by the subject expert on 2026-11-08. 0 flags any shortfall.
+   */
   sampling: z
-    .object({requireSampleList: z.boolean().default(false)})
-    .optional(),
+    .object({
+      requireSampleList: z.boolean().default(false),
+      undersampleLimitPct: z
+        .number()
+        .min(UNDERSAMPLE_LIMIT.min)
+        .max(UNDERSAMPLE_LIMIT.max)
+        .default(UNDERSAMPLE_LIMIT.default),
+    })
+    .prefault({}),
   /** Flags shown to the worker on a case. `dormantEbtDays` is how many days without EBT use make an account dormant; with no value the dormant flag is off. */
   caseFlags: z
     .object({dormantEbtDays: z.number().int().min(1).max(3650).optional()})
@@ -435,7 +450,7 @@ export const AgencyConfigSchema = z.object({
     })
     .optional(),
   /**
-   * QC safeguards each agency may tune. Every default is the FNS-safe one, and every run that uses a value records it.
+   * QC safeguards each agency may tune. Every default is the FNA-safe one, and every run that uses a value records it.
    * `ruleZ`: how strict the lower bound is that a learned flag rule must clear (2.326 = 99 percent, the Better Government Lab
    * rule lists; never below 1.96). `sampleWallMonths`: with no value, every case ever in the QC sample is left out of flag lists and
    * pre-approval checks; a value leaves out cases sampled in that many recent months (at least 12, so open reviews, federal
@@ -551,9 +566,26 @@ export const AgencyConfigSchema = z.object({
 });
 export type AgencyConfig = z.infer<typeof AgencyConfigSchema>;
 
+/** Role ids that were renamed: old id to new id. A settings file that still uses an old id is refused (validateInvariants). */
+const RENAMED_ROLES: Readonly<Record<string, string>> = {
+  fns_reviewer: 'fna_reviewer',
+};
+
 /** Invariants that make "a human decides" a property of the configuration, not a convention. */
 export function validateInvariants(c: AgencyConfig): string[] {
   const errs: string[] = stageProblems(c);
+
+  // The agency is now the Food and Nutrition Administration (2026-11-08): refuse the old role id and name the new one.
+  for (const [oldId, newId] of Object.entries(RENAMED_ROLES)) {
+    const used =
+      Object.hasOwn(c.roles, oldId) ||
+      c.roleExclusions.some(pair => pair.includes(oldId)) ||
+      Object.values(c.auth.idpRoleMapping.map).some(m => m.includes(oldId));
+    if (used)
+      errs.push(
+        `The role ${oldId} is now named ${newId}. Rename it in your settings, then start again.`,
+      );
+  }
 
   {
     const am = c.accountManagement;

@@ -61,7 +61,8 @@
     "api:spec": "tsx scripts/api_spec.ts",
     "chunks:ingest": "tsx scripts/policy_chunks_ingest.ts",
     "check:api": "tsx scripts/api_spec.ts --check",
-    "lint:api": "redocly lint openapi.json"
+    "lint:api": "redocly lint openapi.json",
+    "ci:runner-setup": "bash scripts/ci_runner_setup.sh"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.15",
@@ -69,7 +70,7 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.2.1",
-    "@fastify/static": "^10.1.8",
+    "@fastify/static": "^10.1.10",
     "@fastify/swagger": "^9.9.2",
     "@fastify/swagger-ui": "^6.1.2",
     "@fastify/type-provider-zod": "^1.0.3",
@@ -83,8 +84,10 @@
     "pdf-lib": "^1.17.1",
     "pdfkit": "^0.20.2",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
     "playwright-core": "^1.64.1",
     "qrcode": "^1.5.4",
+    "re2js": "^2.9.0",
     "sharp": "^0.35.5",
     "zod": "^4.6.7"
   },

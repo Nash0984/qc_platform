@@ -324,7 +324,7 @@ async function provedOrDomainError(
     if (e instanceof SolverFailed)
       throw new DomainError(
         'solver_failed',
-        `${e.message}. Try again. If it happens again, tell your system administrator`,
+        `${e.message}. Try again. If it happens again, tell the platform team.`,
         503,
       );
     throw e;

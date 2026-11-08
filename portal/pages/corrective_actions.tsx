@@ -364,7 +364,7 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
             {MOVE[to]}
           </Button>
           <Button variant="outline" onClick={() => onClose(false)}>
-            Cancel
+            Close without saving
           </Button>
         </DialogFooter>
       </DialogContent>

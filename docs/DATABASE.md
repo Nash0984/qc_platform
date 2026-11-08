@@ -39,14 +39,17 @@ The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr
 
 Each login joins one group role. The roles follow least privilege (NIST SP 800-53 AC-6).
 
-| Group role       | What it can do                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `qcp_app`        | Read and write the agency's tables. It cannot change or delete the audit log (AU-9) or the login map. |
-| `qcp_reporting`  | Read the agency's tables except sign-in secrets. It cannot write.                                     |
-| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                            |
-| Migration login  | Run migrations and change anything.                                                                   |
+| Group role       | What it can do                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `qcp_app`        | Read and write the agency's tables. It cannot change or delete the audit log (AU-9) or the login map.   |
+| `qcp_reporting`  | Read the agency's tables except sign-in secrets. It cannot write.                                       |
+| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                              |
+| `qcp_owner`      | Owns every table and function. No login has its rights by default.                                      |
+| Migration login  | Holds `qcp_owner` `WITH INHERIT FALSE, SET TRUE`, so it changes tables only after `SET ROLE qcp_owner`. |
 
-`test/agency_separation.test.ts` holds 13 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes a system administrator (a role that holds `user:admin`, from the settings) only while no active account in the agency holds such a role. With `--security-manager` it makes a holder of the role that decides gate HG-14 (read from the settings) only while no active account in the agency holds it, so a privileged role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row with `via: create_admin`.
+The migration runner (`server/db/client.ts`) makes these roles before the schema runs, because only a login with CREATEROLE may make a role. It refuses a role made earlier with LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION, and a migration login that inherits `qcp_owner`. It runs the schema files as `qcp_owner`. A manual change to a table runs `SET ROLE qcp_owner` first. Roles are shared by every database on a Postgres server, so give each agency its own server (a Neon project, an RDS instance). `test/pg.contract.test.ts` installs the schema as an operator with CREATEROLE and CREATEDB but no superuser rights, as managed Postgres gives.
+
+`test/agency_separation.test.ts` holds 14 tests. They prove each grant with real logins and also cover `db_login`, `create_admin` and `db_check`. `create_admin` makes an agency administrator (a role that holds `user:admin`, from the settings) only while no active account in the agency holds such a role. With `--security-manager` it makes a holder of the role that decides gate HG-14 (read from the settings) only while no active account in the agency holds it, so a privileged role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Each prints a one-time password once, which the person changes at first sign-in, and writes a `user.create` audit row with `via: create_admin`.
 
 {% hint style="warning" %}
 The FedRAMP penetration test guidance (section 3.1.4) still asks for an agency-to-agency test on two live agencies before launch. No such test is in the repository.
@@ -91,7 +94,7 @@ Not built: that second database. Until it exists, each agency confirms its safeg
 
 - Before launch there is one file, `server/db/schema.sql`. Edit it in place and rebuild every database after a change.
 - After the first database holds data you must keep, freeze the baseline. Put each change in a new numbered file that runs once. Never edit an applied file. The list of files is `MIGRATIONS` in `server/db/client.ts`.
-- The schema creates the `vector` extension (pgvector) for the policy chat's meaning-based search. The extension is not trusted, so the migration login cannot create it. Before the first migration, the host's administrator runs `CREATE EXTENSION vector;` once in the agency's database (Neon, Supabase and Amazon RDS all offer pgvector). The schema's `CREATE EXTENSION IF NOT EXISTS vector` then finds it. The embedded database loads it from `@electric-sql/pglite-pgvector`.
+- The policy chat's meaning-based search needs the `vector` extension (pgvector). It is not a trusted extension, so the schema owner `qcp_owner` cannot create it. Before the schema files run, the server runs `CREATE EXTENSION IF NOT EXISTS vector` as the migration login. A superuser login creates it. Otherwise the host's administrator runs `CREATE EXTENSION vector;` once in the agency's database (Neon, Supabase and Amazon RDS all offer pgvector), and the server stops with that instruction until it is done. The embedded database loads it from `@electric-sql/pglite-pgvector`.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file changed after it ran, the server stops with a message that says to rebuild.
 - `npm run db:check` compares a hosted database with a fresh one built from the files. It compares columns, constraints, indexes, triggers, functions, views, sequences, policies, the row-level security flags and the grants to the three group roles. It also lists parts that exist only in the hosted database. It reads the catalog only, never rows.
 

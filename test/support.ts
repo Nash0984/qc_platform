@@ -495,12 +495,13 @@ export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
 ) {
   const {cfg, db, ...built} = await bootWorld(mut);
-  await seedDemo(db, cfg, built.auth, built.svc, 4);
+  const seeded = await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (
     jar: Jar,
     method: string,
     url: string,
     body?: unknown,
+    headers: Record<string, string> = {},
   ) => {
     const r = await built.app.inject({
       method: method as 'GET',
@@ -509,6 +510,7 @@ export async function apiEnv(
       headers: {
         ...(jar.cookie ? {cookie: jar.cookie} : {}),
         ...(jar.csrf && method !== 'GET' ? {'x-csrf-token': jar.csrf} : {}),
+        ...headers,
       },
     });
     const sc = r.headers['set-cookie'];
@@ -542,7 +544,7 @@ export async function apiEnv(
   /** Steps up a signed-in person with their passkey, for gates that need a fresh second factor. */
   const stepUp = async (email: string, jar: Jar) =>
     usePasskey(call, jar, passkeys.get(email)!, 'stepup');
-  return {...built, db, cfg, call, signin, stepUp, passkeys, origin};
+  return {...built, db, cfg, seeded, call, signin, stepUp, passkeys, origin};
 }
 
 /** The tables the given tables point to through foreign keys, as "table -> target" lines, read from the migrated database. Used to prove one feature's tables never depend on another's. */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Computes the minimum annual QC sample size from caseload bands and the State-computed weighted payment error rate by sample month. Also maps a sample month to its federal fiscal year.
+ * @file Computes the minimum annual QC sample size from caseload bands and the agency-computed weighted payment error rate by sample month. Also maps a sample month to its federal fiscal year.
  * @module domain/sampling
  * @see 7 CFR 275.11(b); 7 CFR 275.23(b)(2)
  * @remarks
@@ -87,8 +87,8 @@ export interface WeightedRate {
   completed: number;
 }
 
-/** State-computed payment error rate: each completed review stands for universe ÷ completed reviews in its month; the rate is weighted error dollars over weighted dollars issued.
- *  This is the rate before FNS's federal re-review regression adjustment (7 CFR 275.23(b)(2)); it is not the rate FNS publishes. */
+/** Agency-computed payment error rate: each completed review stands for universe ÷ completed reviews in its month; the rate is weighted error dollars over weighted dollars issued.
+ *  This is the rate before FNA's federal re-review regression adjustment (7 CFR 275.23(b)(2)); it is not the rate FNA publishes. */
 export function weightedRate(
   cases: RateCase[],
   universe: Record<string, number>,

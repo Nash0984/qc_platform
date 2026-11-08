@@ -346,7 +346,7 @@ export default function EligibilitySystem() {
           <b>Approved mappings:</b> none yet.
           {has('iee:configure')
             ? ` Propose one below. The ${roleName('qc_director')} approves it.`
-            : ` A system admin proposes one and the ${roleName('qc_director')} approves it.`}
+            : ` An agency administrator proposes one and the ${roleName('qc_director')} approves it.`}
         </p>
       ) : (
         <Panel
@@ -657,7 +657,7 @@ export default function EligibilitySystem() {
                           variant="outline"
                           onClick={() => setRc(null)}
                         >
-                          Cancel
+                          Close without saving
                         </Button>
                       </Actions>
                     </Form>

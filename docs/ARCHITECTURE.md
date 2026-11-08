@@ -82,14 +82,15 @@ Every gate needs a person signed in with multi-factor sign-in. The system can su
 
 ## Separation of duties
 
-`settings/policy/base.json` lists seven rules, SOD-1 to SOD-7.
+`settings/policy/base.json` lists eight rules, SOD-1 to SOD-8.
 
 - SOD-1: a supervisor cannot clear a case they reviewed.
 - SOD-2: someone other than the original reviewer makes an amendment during supervisory review, and the amendment is recorded.
 - SOD-3: the transmittal approver did not clear any case in the batch.
 - SOD-4 to SOD-7: the person who proposes a change cannot decide it. The changes are a rule value, the extra check settings, an eligibility-system mapping and the help contacts.
+- SOD-8: a supervisor cannot reopen a case they reviewed.
 
-Role pairs in `roleExclusions` are checked when you assign roles. For example, a system administrator cannot also hold a reviewer role.
+Role pairs in `roleExclusions` are checked when you assign roles. For example, an agency administrator cannot also hold a reviewer role.
 
 ## Intake from the eligibility system
 
@@ -98,6 +99,7 @@ The platform reads from the eligibility system. It never writes back.
 - `POST /api/intake` takes one case. `POST /api/intake/batch` takes a batch. Both need a key with the `intake:write` permission.
 - A review number must be six digits. It is unique within an agency, so a second copy of the same case is refused.
 - When the agency turns on `sampling.requireSampleList`, a case needs a sample list for its month and type.
+- `sampling.undersampleLimitPct` (default 5, from 0 to 50) is how far, in percent, the sample list may fall behind the plan's share for the months so far. Past it, the plan read says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)).
 - `server/iee/` loads extract files on a schedule, under a field mapping that a director approves (gate HG-11).
 
 Not built: serving the web app under a host system's path. Sign-in through the host's identity provider works today through OIDC and SAML.

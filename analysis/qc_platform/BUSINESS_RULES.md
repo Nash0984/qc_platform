@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Business rules: SNAP quality control
 
-This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 192 rules: 58 with code and 134 held only as rule records or source text.
+This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 70 with code (High or Medium) and 107 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
 
 Sources read: `settings/rules/snap-qc-sampling.json`, `snap-qc-procedure.json`, `snap-qc-liability.json` and the `qc.*` and `snap.param.tolerance` records in `snap.json`; the code that reads them in `server/domain/` and `server/rules/`; the phase 2 batch C notes (13 QC review rules mapped, 46 requirements with no code); and the JAWN files `jawnarch/artifacts/jawn-quality-control/source/engine/fns310PolicyRules.service.ts` and `jawnarch/artifacts/jawn-iee/source/quality-control/`. The eligibility, procedure and per-jurisdiction rule files (`snap-eligibility.json`, `snap-procedure.json`, `snap-state-*.json`) hold certification rules that QC reviewers apply; they are out of this list.
 
@@ -17,30 +17,30 @@ Values are not repeated here. Each rule names the rule record that holds its val
 
 ## Summary
 
-| Group                             | Rules | P0  | P1  | P2  | High | Medium | Low |
-| --------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
-| Sampling                          | 19    | 12  | 7   | 0   | 10   | 0      | 9   |
-| Case review and variance          | 29    | 24  | 5   | 0   | 4    | 1      | 24  |
-| Error findings and tolerance      | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
-| Reporting to FNA                  | 17    | 11  | 6   | 0   | 6    | 0      | 11  |
-| Corrective action                 | 17    | 4   | 11  | 2   | 4    | 1      | 12  |
-| Liability and cost share          | 50    | 46  | 4   | 0   | 5    | 0      | 45  |
-| Arbitration and federal re-review | 15    | 10  | 5   | 0   | 8    | 0      | 7   |
-| Error prediction guardrails       | 7     | 6   | 1   | 0   | 7    | 0      | 0   |
-| Outside the requested groups      | 26    | 0   | 15  | 11  | 0    | 0      | 26  |
-| Total                             | 192   | 122 | 57  | 13  | 54   | 4      | 134 |
+| Group                                 | Rules | P0  | P1  | P2  | High | Medium | Low |
+| ------------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
+| Sampling                              | 19    | 12  | 7   | 0   | 14   | 0      | 5   |
+| Case review and variance              | 29    | 24  | 5   | 0   | 4    | 1      | 24  |
+| Error findings and tolerance          | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
+| Reporting to FNA                      | 18    | 12  | 6   | 0   | 6    | 0      | 12  |
+| Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
+| Liability and cost share              | 42    | 38  | 4   | 0   | 5    | 0      | 37  |
+| Arbitration and federal re-review     | 15    | 10  | 5   | 0   | 8    | 0      | 7   |
+| Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
+| Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
+| Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
+| Total                                 | 177   | 123 | 41  | 13  | 65   | 5      | 107 |
 
 ## P0 rules below High confidence
 
-81 P0 rules lack a test. 2 are Medium and 79 are Low.
+71 P0 rules are below High. 3 are Medium and 68 are Low.
 
-- Sampling: SAM-12, SAM-13, SAM-14, SAM-16.
 - Case review and variance: REV-05, REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-22, REV-23, REV-26, REV-27, REV-28, REV-29.
 - Error findings and tolerance: ERR-07.
-- Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17.
-- Corrective action: CAP-07, CAP-08, CAP-09, CAP-10.
-- Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-11, LIA-12, LIA-13, LIA-14, LIA-15, LIA-16, LIA-17, LIA-18, LIA-19, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-37, LIA-38, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
+- Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
+- Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
 - Arbitration and federal re-review: ARB-10, ARB-11, ARB-12, ARB-13, ARB-14.
+- Consent and disclosure of income data: CON-01, CON-02, CON-03, CON-04, CON-05.
 
 ## Rule areas with no code
 
@@ -49,10 +49,10 @@ Values are not repeated here. Each rule names the rule record that holds its val
 - Corrective action triggers, 7 CFR 275.16(b): the payment, negative and not-complete trigger records have no code. The plan workflow exists without them.
 - Liability, 7 CFR 275.23(b) to (j): the regressed rate, the completion adjustment, liability amount, good cause, appeals, reinvestment, at-risk payment and interest. All records, no code.
 - Cost share: the year-of-rate elections, the FY2029 and FY2030 delays and the Alaska rule.
-- Federal re-review subsample, 7 CFR 275.3(d), and the bonus awards, 7 CFR 275.24.
+- Federal re-review subsample, 7 CFR 275.3(d). The bonus awards in 7 CFR 275.24 need no code: P.L. 115-334 section 4013(d) ended them after fiscal year 2017 (OTH-12 to OTH-26).
 - Management evaluation, 7 CFR 275.5 to 275.9 and 275.20.
 - Reporting deadlines and record retention, 7 CFR 275.4 and 275.21(b) to (c), other than the disposition deadline.
-- Sampling plan rules other than the size formulas: monthly draws, no substitution, reselected cases reviewed each time, under-sampling correction, plan submission days.
+- Sampling plan rules other than the size formulas, no substitution, reselected cases, the alternative design and the undersampling notice: monthly draws, plan submission days.
 
 ## Programs in release 1 with no named QC rule source
 
@@ -92,8 +92,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given an agency's average monthly reviewable active caseload for the fiscal year, when it sets its plan with the standard formula, then the minimum annual sample is the band value in `qc.sample.active.standard`: a fixed size, or base plus slope times (caseload minus offset), rounded up to a whole case.
 - Citation: 7 CFR 275.11(b).
-- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:239-244`; `server/domain/qc_rules.ts:157-173`; record `qc.sample.active.standard` (`settings/rules/snap-qc-sampling.json:8`), `qc.sample.active_min` (`settings/rules/snap-qc-procedure.json:262`).
-- Test: `test/sampling.test.ts:77`, `test/sampling.test.ts:179`.
+- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:282-284`; `server/domain/qc_rules.ts:164-180`; record `qc.sample.active.standard` (`settings/rules/snap-qc-sampling.json:8`), `qc.sample.active_min` (`settings/rules/snap-qc-procedure.json:262`).
+- Test: `test/sampling.test.ts:80`, `test/sampling.test.ts:182`.
 - Note: Code reads `qc.sample.active.standard`, evidence tier 2 (read from the stored eCFR text, not signed off). The tier 0 record `qc.sample.active_min` holds the same formula and is not read by code. Keep one.
 
 ### SAM-02 Minimum annual active-case sample size, reduced formula with reliability certification
@@ -101,8 +101,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given an agency's average monthly reviewable active caseload for the fiscal year, when it sets its plan with the reduced formula, then the minimum annual sample is the band value in `qc.sample.active.reduced`: a fixed size, or base plus slope times (caseload minus offset), rounded up to a whole case.
 - Citation: 7 CFR 275.11(b).
-- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:239-244`; `server/domain/qc_rules.ts:157-173`; record `qc.sample.active.reduced` (`settings/rules/snap-qc-sampling.json:48`), `qc.sample.active_min_certified` (`settings/rules/snap-qc-procedure.json:347`).
-- Test: `test/sampling.test.ts:77`, `test/sampling.test.ts:179`.
+- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:282-284`; `server/domain/qc_rules.ts:164-180`; record `qc.sample.active.reduced` (`settings/rules/snap-qc-sampling.json:48`), `qc.sample.active_min_certified` (`settings/rules/snap-qc-procedure.json:347`).
+- Test: `test/sampling.test.ts:80`, `test/sampling.test.ts:182`.
 - Note: Code reads `qc.sample.active.reduced`, evidence tier 2 (read from the stored eCFR text, not signed off). The tier 0 record `qc.sample.active_min_certified` holds the same formula and is not read by code. Keep one.
 
 ### SAM-03 Minimum annual negative-case sample size, standard formula
@@ -110,8 +110,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given an agency's average monthly reviewable negative caseload for the fiscal year, when it sets its plan with the standard formula, then the minimum annual sample is the band value in `qc.sample.negative.standard`: a fixed size, or base plus slope times (caseload minus offset), rounded up to a whole case.
 - Citation: 7 CFR 275.11(b).
-- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:239-244`; `server/domain/qc_rules.ts:157-173`; record `qc.sample.negative.standard` (`settings/rules/snap-qc-sampling.json:88`), `qc.sample.negative_min` (`settings/rules/snap-qc-procedure.json:432`).
-- Test: `test/sampling.test.ts:77`, `test/sampling.test.ts:179`.
+- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:282-284`; `server/domain/qc_rules.ts:164-180`; record `qc.sample.negative.standard` (`settings/rules/snap-qc-sampling.json:88`), `qc.sample.negative_min` (`settings/rules/snap-qc-procedure.json:432`).
+- Test: `test/sampling.test.ts:80`, `test/sampling.test.ts:182`.
 - Note: Code reads `qc.sample.negative.standard`, evidence tier 2 (read from the stored eCFR text, not signed off). The tier 0 record `qc.sample.negative_min` holds the same formula and is not read by code. Keep one.
 
 ### SAM-04 Minimum annual negative-case sample size, reduced formula with reliability certification
@@ -119,8 +119,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given an agency's average monthly reviewable negative caseload for the fiscal year, when it sets its plan with the reduced formula, then the minimum annual sample is the band value in `qc.sample.negative.reduced`: a fixed size, or base plus slope times (caseload minus offset), rounded up to a whole case.
 - Citation: 7 CFR 275.11(b).
-- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:239-244`; `server/domain/qc_rules.ts:157-173`; record `qc.sample.negative.reduced` (`settings/rules/snap-qc-sampling.json:128`), `qc.sample.negative_min_certified` (`settings/rules/snap-qc-procedure.json:517`).
-- Test: `test/sampling.test.ts:77`, `test/sampling.test.ts:179`.
+- Source: `server/domain/sampling.ts:49-66`; `server/domain/sample_service.ts:282-284`; `server/domain/qc_rules.ts:164-180`; record `qc.sample.negative.reduced` (`settings/rules/snap-qc-sampling.json:128`), `qc.sample.negative_min_certified` (`settings/rules/snap-qc-procedure.json:517`).
+- Test: `test/sampling.test.ts:80`, `test/sampling.test.ts:182`.
 - Note: Code reads `qc.sample.negative.reduced`, evidence tier 2 (read from the stored eCFR text, not signed off). The tier 0 record `qc.sample.negative_min_certified` holds the same formula and is not read by code. Keep one.
 
 ### SAM-05 Sample-size band table must be complete
@@ -129,15 +129,15 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a band table that does not start at 0, has a gap or overlap, or ends in a closed band, when a plan is computed, then the platform refuses the table and computes no sample size.
 - Citation: 7 CFR 275.11(b).
 - Source: `server/domain/sampling.ts:23-47`.
-- Test: `test/sampling.test.ts:112`.
+- Test: `test/sampling.test.ts:115`.
 
 ### SAM-06 Reduced formula needs the reliability statement
 
 - Priority P0. Confidence High.
 - Given an agency picks the reduced formula, when its sampling plan has no statement that the sample size will not be used to challenge error rates, then the plan is refused.
 - Citation: 7 CFR 275.11(a)(2)(iii)-(iv).
-- Source: `server/domain/sample_service.ts:233-238`; record `qc.sample.reduced_active_statement_required` (`settings/rules/snap-qc-sampling.json:294`).
-- Test: `test/sampling.test.ts:179`.
+- Source: `server/domain/sample_service.ts:250-255`; record `qc.sample.reduced_active_statement_required` (`settings/rules/snap-qc-sampling.json:294`).
+- Test: `test/sampling.test.ts:182`.
 - Note: The code holds this rule itself. It does not read the record.
 
 ### SAM-07 Caseload growth requires a larger sample
@@ -145,8 +145,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a plan estimate and the monthly sampling frames, when the actual average caseload exceeds the estimate by more than the percent in `qc.sample.caseload_change_tolerance_pct`, then a larger sample is required and the platform shows the size at the actual caseload.
 - Citation: 7 CFR 275.11(b)(3).
-- Source: `server/domain/sample_service.ts:325-356`; `server/domain/qc_rules.ts:174-179`; record `qc.sample.caseload_change_tolerance_pct` (`settings/rules/snap-qc-sampling.json:168`), `qc.sample.caseload_growth_tolerance_pct` (`settings/rules/snap-qc-procedure.json:602`).
-- Test: `test/sampling.test.ts:179`.
+- Source: `server/domain/sample_service.ts:375-408`; `server/domain/qc_rules.ts:181-186`; record `qc.sample.caseload_change_tolerance_pct` (`settings/rules/snap-qc-sampling.json:168`), `qc.sample.caseload_growth_tolerance_pct` (`settings/rules/snap-qc-procedure.json:602`).
+- Test: `test/sampling.test.ts:182`.
 - Note: Two records hold this rule. Code reads the tier 2 copy (`caseload_change_tolerance_pct`); the tier 0 copy (`caseload_growth_tolerance_pct`) is unread. Keep one.
 
 ### SAM-08 Only listed sample records are received, each once
@@ -154,16 +154,16 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given the agency setting `sampling.requireSampleList` is on, when a case arrives for a month, then it is refused if the month has no list, if the record is not on the list, or if the record was already received.
 - Citation: 7 CFR 275.11(c).
-- Source: `server/domain/cases.ts:810-855`; `server/domain/sample_service.ts:126-190`.
-- Test: `test/sampling.test.ts:284`, `test/sampling.test.ts:371`.
+- Source: `server/domain/cases.ts:810-855`; `server/domain/sample_service.ts:133-199`.
+- Test: `test/sampling.test.ts:287`, `test/sampling.test.ts:374`.
 
 ### SAM-09 Monthly sample target
 
 - Priority P1. Confidence High.
 - Given a required annual sample, when the plan is shown, then the monthly target is the annual figure divided by 12, rounded up.
 - Citation: 7 CFR 275.11(c).
-- Source: `server/domain/sample_service.ts:269`, `server/domain/sample_service.ts:367`.
-- Test: `test/sampling.test.ts:198`.
+- Source: `server/domain/sample_service.ts:312`, `server/domain/sample_service.ts:419`.
+- Test: `test/sampling.test.ts:201`.
 - Note: SME: the regulation requires monthly draws (`qc.sample.draws_per_year`). Does it require an even split?
 
 ### SAM-10 Federal fiscal year of a sample month
@@ -172,7 +172,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given sample month 2026-10, when its fiscal year is needed, then it is FY2027; months run October to September.
 - Citation: 31 U.S.C. 1102.
 - Source: `server/domain/sampling.ts:162-174`.
-- Test: `test/sampling.test.ts:160`.
+- Test: `test/sampling.test.ts:163`.
 
 ### SAM-11 Months in the annual review period in which a sample is drawn, separately for active and negative cases
 
@@ -184,27 +184,30 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### SAM-12 Whether a selected household may be replaced by another
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.substitution_allowed`. Source text: "Once a household has been identified for inclusion in the sample by a predesigned sampling procedure, substitutions are not acceptable."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given a review number already on the sample list, when a list is loaded that puts another month, type or case number behind it, then the whole file is refused (409 `conflict`) with a message that cites 7 CFR 275.11(c)(1), and nothing in the file is loaded. The database refuses any UPDATE of a drawn row's month, type, case number or identifiers, and any DELETE. The load reads `qc.sample.substitution_allowed` for the sample month and stops with what to fix if the record ever says true.
 - Citation: 7 CFR 275.11(c)(1).
-- Source: record `qc.sample.substitution_allowed` (`settings/rules/snap-qc-sampling.json:210`).
-- Test: none.
+- Source: `server/domain/sample_service.ts:174-202`; `server/domain/qc_rules.ts:296-352`; `server/db/schema.sql` (`sample_list_guard`); route `POST /api/sample/list`; record `qc.sample.substitution_allowed` (`settings/rules/snap-qc-sampling.json:210`).
+- Test: `test/sampling.test.ts:594` "no substitution (7 CFR 275.11(c)(1)): a reload that puts another case behind a review number gets 409 with the cite, and nothing in the file is loaded"; `test/sampling.test.ts:652` "no substitution (7 CFR 275.11(c)(1)): the database refuses an UPDATE or DELETE of a sample list row"; `test/sampling.test.ts:874` "sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08.
 
 ### SAM-13 Whether a household selected more than once is reviewed each time
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.reselected_case_reviewed_each_time`. Source text: "An active case must be reviewed each time it is selected for the sample."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given one case number on the sample list under two review numbers (two months, or two separate negative actions in one month), when the eligibility-system adapter sends each record to intake, then each review number becomes its own review, linked to its own list row. Nothing joins or skips a review by case number: the list key and the case key are both the review number. Intake reads `qc.sample.reselected_case_reviewed_each_time` for the sample month, names it in the audit entry, and stops with what to fix if the record ever says false.
 - Citation: 7 CFR 275.11(c)(1).
-- Source: record `qc.sample.reselected_case_reviewed_each_time` (`settings/rules/snap-qc-sampling.json:231`).
-- Test: none.
+- Source: `server/domain/cases.ts:639-641`; `server/domain/qc_rules.ts:305-352`; routes `POST /api/sample/list` and `POST /api/intake`; record `qc.sample.reselected_case_reviewed_each_time` (`settings/rules/snap-qc-sampling.json:231`); Kansas plan record `snap.state.ks.sample.reselected_case_reviewed_each_time` (floor: the federal record).
+- Test: `test/sampling.test.ts:679` "reselected case (7 CFR 275.11(c)(1)): one case number drawn in two months, and twice in one month for negative actions, becomes one review per review number"; `test/sampling.test.ts:874` "sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08.
 
 ### SAM-14 Whether excessive undersampling must be corrected within the annual review period
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.undersampling_correction_required`. Source text: "Excessive undersampling must be corrected during the annual review period."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given a plan for a fiscal year and case type, when the plan is read, then `drawnToDate` is the sample list rows loaded for that year and type, and `undersampledBy` is the plan's share for October through the latest month with a list (`required_annual` × months ÷ 12), rounded up to whole cases, less `drawnToDate`, never below 0. While `qc.sample.undersampling_correction_required` is true and `undersampledBy` is more than `sampling.undersampleLimitPct` percent of that share, `undersampleNotice` says how many cases to draw at random from the whole frame before the fiscal year ends and cites 7 CFR 275.11(c)(2); otherwise it is null. The plan screen on the payment error rate page shows the notice as a warning.
 - Citation: 7 CFR 275.11(c)(2).
-- Source: record `qc.sample.undersampling_correction_required` (`settings/rules/snap-qc-sampling.json:252`).
-- Test: none.
+- Source: `server/domain/sample_service.ts:369-374` and `:437-471`; `server/domain/qc_rules.ts:313-325`; `server/config.ts` (`sampling.undersampleLimitPct`); route `GET /api/sample/plan` (`sample.planRead`); `portal/pages/payment_rate.tsx` (Sample plan panel); record `qc.sample.undersampling_correction_required` (`settings/rules/snap-qc-sampling.json:252`).
+- Test: `test/sampling.test.ts:954` "undersampling (7 CFR 275.11(c)(2)): the plan read gives the cases drawn so far and the shortfall against the plan; past the 5 percent default it says how many cases to add before the fiscal year ends"; `test/sampling.test.ts:985` "undersampling (7 CFR 275.11(c)(2)): the agency setting sampling.undersampleLimitPct moves the line, a value outside 0 to 50 is refused, and a record that says false sends no notice".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08; the 5% limit is an agency setting (sampling.undersampleLimitPct), because 7 CFR 275 and Handbook 310 publish no limit.
 
 ### SAM-15 Whether correcting excessive oversampling is at the State agency option
 
@@ -216,11 +219,12 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### SAM-16 Whether an alternative sample design needs FNA approval
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.sample.alternative_design_requires_fns_approval`. Source text: "may use an alternative design with FNS approval."
+- Priority P0. Confidence High (raised 2026-11-08).
+- Given a plan with formula `alternative`, when it is saved, then it is refused (422) with a message naming 7 CFR 275.11(b)(4) unless it carries `fnaApprovalRef` (1 to 200 characters) while `qc.sample.alternative_design_requires_fns_approval` is true, and the annual sample size FNA approved (`requiredAnnual`). 275.11(b)(4) gives no formula, so the approved size is stored as `required_annual` and the plan names the approval record as its rule. The plan read returns `fnaApprovalRef`; growth over the 275.11(b)(3) allowance is flagged, with no resized sample, since only FNA sets an alternative design's size.
 - Citation: 7 CFR 275.11(b)(4).
-- Source: record `qc.sample.alternative_design_requires_fns_approval` (`settings/rules/snap-qc-sampling.json:315`).
-- Test: none.
+- Source: `server/domain/sample_service.ts:231-316`; `server/domain/qc_rules.ts:283-294`; `server/routes/sample.ts` (`sample.planSet`, `sample.planRead`); `sample_plans.fna_approval_ref` in `server/db/schema.sql`; record `qc.sample.alternative_design_requires_fns_approval` (`settings/rules/snap-qc-sampling.json:315`).
+- Test: `test/sampling.test.ts:786` "alternative design (7 CFR 275.11(b)(4)): refused without the FNA approval reference or the approved size; saved and read back with both"; `test/sampling.test.ts:874` "sampling rule records: a record that allows substitution or skips a reselected case is refused with what to fix; an alternative design record that needs no approval is read as such".
+- Note: SME: confirmed by Graham O'Neill 2026-11-08.
 
 ### SAM-17 Days before implementation by which an initial sampling plan or a major change is submitted to FNA
 
@@ -488,7 +492,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a sample month and the `snap.param.tolerance` record in force for its fiscal year, when a variance equals the tolerance exactly, then it does not count toward the error rate; one dollar more counts.
 - Citation: FNA QC policy memo for each fiscal year, cited in each record.
-- Source: `settings/rules/snap.json:855-966`, `settings/rules/snap.json:3652-4170`; `server/domain/qc_rules.ts:90-112`; `server/domain/calc.ts:226-260`; record `snap.param.tolerance` (`settings/rules/snap.json:855-4133`).
+- Source: `settings/rules/snap.json:855-966`, `settings/rules/snap.json:3652-4170`; `server/domain/qc_rules.ts:90-119`; `server/domain/calc.ts:226-260`; record `snap.param.tolerance` (`settings/rules/snap.json:855-4133`).
 - Test: `test/variance.test.ts:92-118`, `test/rules.hardening.test.ts:364`.
 - Note: The FY2027 record is tier 1; earlier years are tier 0.
 
@@ -497,7 +501,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a sample month with no tolerance record, when the reviewer records or freezes the result, then it is refused with code `tolerance_not_published`. An ineligible result (Item 8 = 4) still counts, because it needs no tolerance.
 - Citation: Handbook 310 s.1212.1.
-- Source: `server/domain/qc_rules.ts:90-112`; `server/domain/cases.ts:308-311`; `server/domain/calc.ts:249-260`, `server/domain/calc.ts:307-312`.
+- Source: `server/domain/qc_rules.ts:90-119`; `server/domain/cases.ts:308-311`; `server/domain/calc.ts:249-260`, `server/domain/calc.ts:307-312`.
 - Test: `test/variance.test.ts:282`, `test/variance.test.ts:289`, `test/rules.hardening.test.ts:364`.
 
 ### ERR-03 Item 8 code
@@ -563,7 +567,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a nature code listed in `qc.any_element_natures`, when it is used with any element, then it is accepted.
 - Citation: FNS-380-1 Item 13.
-- Source: `server/domain/findings.ts:57`; `server/domain/qc_rules.ts:113-115`; record `qc.any_element_natures` (`settings/rules/snap-qc-procedure.json:153`).
+- Source: `server/domain/findings.ts:57`; `server/domain/qc_rules.ts:120-122`; record `qc.any_element_natures` (`settings/rules/snap-qc-procedure.json:153`).
 - Test: `test/findings.test.ts:166`, `test/findings.test.ts:170`.
 
 ### ERR-11 Elements with no nature list
@@ -723,6 +727,14 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: record `qc.report.every_sampled_case_accounted` (`settings/rules/snap-qc-procedure.json:2523`).
 - Test: none.
 
+### REP-18 Release to FNA is refused when the findings no longer match their frozen hash
+
+- Priority P0. Confidence Low.
+- Given a supervisor clears a case, when its findings are frozen, then their SHA-256 is stored in `case_results.input_hash` (`server/db/schema.sql:423`), or in `negative_case_results.input_hash` for a negative case (`server/db/schema.sql:450`). When the case is released to FNA in a transmittal, the release is refused if the current findings no longer hash to the frozen value.
+- Citation: Handbook 310 s.623, s.1240.
+- Source: `server/domain/cases.ts:2038` and `server/domain/cases.ts:2086` compute the hash at freeze. Nothing compares it at release.
+- Test: none.
+
 ## Corrective action (7 CFR 275.16 to 275.19)
 
 ### CAP-01 Plan lifecycle
@@ -781,7 +793,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.payment_error_trigger_pct`. Source text: "Result from a payment error rate of 6 percent or greater"
 - Citation: 7 CFR 275.16(b)(1).
 - Source: record `qc.cap.payment_error_trigger_pct` (`settings/rules/snap-qc-procedure.json:2569`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
 ### CAP-08 State corrective action required for deficiencies resulting from a negative case error rate at or above this percent
 
@@ -789,7 +801,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.negative_error_trigger_pct`. Source text: "including error rates of 1 percent or more in negative cases"
 - Citation: 7 CFR 275.16(b)(2).
 - Source: record `qc.cap.negative_error_trigger_pct` (`settings/rules/snap-qc-procedure.json:2604`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
 ### CAP-09 State corrective action required when this percent or more of the QC sample is coded not complete (applied separately to active and negative samples)
 
@@ -797,31 +809,29 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.not_complete_trigger_pct`. Source text: "Result from 5 percent or more of the State agency's QC sample being coded"
 - Citation: 7 CFR 275.16(b)(4).
 - Source: record `qc.cap.not_complete_trigger_pct` (`settings/rules/snap-qc-procedure.json:2639`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
 
-### CAP-10 Deficiency needs State-level corrective action: payment error rate 6% or more, negative error rate 1% or more, or not-complete share 5% or more in either sample
+### CAP-10 Deficiency needs State-level corrective action: payment error rate 6% or more, negative error rate 1% or more, active not-complete share 5% or more, negative not-complete share 5% or more, underissuance or improper denial caused by State rules, or a deficiency found by FNA, GAO or an audit that is not isolated
 
 - Priority P0. Confidence High (raised 2026-11-01: `test/corrective_actions.verify.test.ts` checks it on the rule engine and on Z3).
-- Given the facts the source names, when a review reaches this check, then the test in `qc.cap.state_level_action_required` decides it. Source text: "Deficiencies requiring action by the State agency or the combined efforts of the State agency and the project area(s)/management unit(s)"
+- Given the facts the source names, when a review reaches this check, then the test in `qc.cap.state_level_action_required` decides it. It checks six items: the payment and negative error rates (CAP-07, CAP-08), the not-complete share in the active sample and in the negative sample (CAP-09), underissuances or improper denials caused by State rules (7 CFR 275.16(b)(5)), and deficiencies found by FNA reviews, GAO or USDA audits or major-change reports, except isolated cases (7 CFR 275.16(b)(3)). Source text: "Deficiencies requiring action by the State agency or the combined efforts of the State agency and the project area(s)/management unit(s)"
 - Citation: 7 CFR 275.16(b).
 - Source: record `qc.cap.state_level_action_required` (`settings/rules/snap-qc-procedure.json:2674`).
-- Test: none.
+- Test: `test/corrective_actions.verify.test.ts`.
+- Note: Kept as its own rule. CAP-07 to CAP-09 do not hold the 275.16(b)(3) and (b)(5) items.
 
-### CAP-11 Semiannual corrective action plan update is received by FNA by this date each year (month-day)
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.update_due_may`. Source text: "These semiannual updates shall be received by FNS by May 1st and November 1st respectively."
-- Citation: 7 CFR 275.17(a).
-- Source: record `qc.cap.update_due_may` (`settings/rules/snap-qc-procedure.json:2774`).
-- Test: none.
-
-### CAP-12 Semiannual corrective action plan update is received by FNA by this date each year (month-day)
+### CAP-11 Semiannual corrective action plan updates are received by FNA by May 1 and November 1 each year (month-day)
 
 - Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.cap.update_due_nov`. Source text: "These semiannual updates shall be received by FNS by May 1st and November 1st respectively."
+- Given a case, plan or fiscal year inside the records' effective dates, when the platform needs these dates, then it uses the values in `qc.cap.update_due_may` (05-01) and `qc.cap.update_due_nov` (11-01). Source text: "These semiannual updates shall be received by FNS by May 1st and November 1st respectively."
 - Citation: 7 CFR 275.17(a).
-- Source: record `qc.cap.update_due_nov` (`settings/rules/snap-qc-procedure.json:2809`).
+- Source: records `qc.cap.update_due_may` (`settings/rules/snap-qc-procedure.json:2774`) and `qc.cap.update_due_nov` (`settings/rules/snap-qc-procedure.json:2809`).
 - Test: none.
+- Note: Holds former CAP-12. One sentence in 7 CFR 275.17(a) gives both dates.
+
+### CAP-12 Merged into CAP-11
+
+- The November 1 date is in the same sentence of 7 CFR 275.17(a) as the May 1 date. CAP-11 holds both records.
 
 ### CAP-13 Semiannual update lists newly identified deficiencies, documentation of corrected deficiencies removed from the plan, and changes to planned actions
 
@@ -870,7 +880,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a payment error rate exactly at a tier lower bound in `snap.cost_share.tiers`, when the share is found, then the higher tier applies, and the State cost is benefit costs times the share percent, rounded to the cent.
 - Citation: 7 USC 2013(a)(2)(B)(i), added by P.L. 119-21 section 10105(a).
-- Source: `server/domain/costshare.ts:31-57`; `server/domain/qc_rules.ts:125-139`; `server/routes/analytics.ts:157-180`; `server/domain/sample_service.ts:404-416`; record `snap.cost_share.tiers` (`settings/rules/snap-qc-liability.json:205`).
+- Source: `server/domain/costshare.ts:31-57`; `server/domain/qc_rules.ts:132-146`; `server/routes/analytics.ts:157-180`; `server/domain/sample_service.ts:494-506`; record `snap.cost_share.tiers` (`settings/rules/snap-qc-liability.json:205`).
 - Test: `test/costshare.test.ts:16-40`, `test/cost_share.verify.test.ts:74`.
 
 ### LIA-02 No cost share before FY2028
@@ -878,7 +888,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a date before 2027-10-01, when tiers are asked for, then the platform answers `cost_share_not_in_effect` and names fiscal year 2028.
 - Citation: 7 USC 2013(a)(2)(B)(i).
-- Source: `server/domain/qc_rules.ts:126-139`.
+- Source: `server/domain/qc_rules.ts:133-146`.
 - Test: `test/costshare.test.ts:40`.
 
 ### LIA-03 Federal share of administrative costs
@@ -886,7 +896,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given FY2027 or later, when administrative cost scenarios are run, then the federal share is the value in `snap.admin.federal_share_pct` and the State pays the rest. An earlier date is refused.
 - Citation: 7 USC 2025(a), amended by P.L. 119-21 section 10106.
-- Source: `server/domain/qc_rules.ts:140-156`; `server/domain/cost_scenarios.ts:45-57`; record `snap.admin.federal_share_pct` (`settings/rules/snap-qc-liability.json:257`).
+- Source: `server/domain/qc_rules.ts:147-163`; `server/domain/cost_scenarios.ts:45-57`; record `snap.admin.federal_share_pct` (`settings/rules/snap-qc-liability.json:257`).
 - Test: `test/costshare.test.ts`, `test/cost_scenarios.verify.test.ts`.
 
 ### LIA-04 State-weighted payment error rate
@@ -894,8 +904,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given completed active reviews and each month's universe count, when the rate is computed, then each review stands for universe divided by completed reviews in its month. If any month with reviews has no frame, no rate is given.
 - Citation: 7 CFR 275.23(b)(2).
-- Source: `server/domain/sampling.ts:90-160`; `server/domain/sample_service.ts:385-440`.
-- Test: `test/sampling.test.ts:136`, `test/sampling.test.ts:380`.
+- Source: `server/domain/sampling.ts:90-160`; `server/domain/sample_service.ts:475-530`.
+- Test: `test/sampling.test.ts:139`, `test/sampling.test.ts:383`.
 - Note: This is the rate before the federal regression. The regressed rate (`qc.rate.*`) has no code.
 
 ### LIA-05 Published rates shown beside the computed rate
@@ -903,8 +913,8 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P1. Confidence High.
 - Given a fiscal year, when the rate screen is read, then the published agency and national rates for that year are shown with their source.
 - Citation: FNS and FNA published SNAP payment error rates.
-- Source: `settings/data/snap-state-error-rates.json`; `server/domain/sample_service.ts:402-404`.
-- Test: `test/sampling.test.ts:456`, `test/cost_share.verify.test.ts:97`.
+- Source: `settings/data/snap-state-error-rates.json`; `server/domain/sample_service.ts:492-494`.
+- Test: `test/sampling.test.ts:459`, `test/cost_share.verify.test.ts:97`.
 
 ### LIA-06 Which year's error rate sets the share
 
@@ -913,7 +923,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 USC 2013(a)(2)(B)(ii).
 - Source: `settings/sources/usc-7-2013.txt:88-91`; `server/domain/costshare.ts:13-15` (NOT MODELLED).
 - Test: none.
-- Note: No code. `server/domain/sample_service.ts:395-410` shows a tier beside the same-year rate. SME: should that screen label the fiscal year the tier applies to?
+- Note: No code. `server/domain/sample_service.ts:485-500` shows a tier beside the same-year rate. SME: should that screen label the fiscal year the tier applies to?
 
 ### LIA-07 Delayed start to FY2029
 
@@ -950,45 +960,25 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: record `qc.liability.at_risk_payment_days` (`settings/rules/snap-qc-procedure.json:812`).
 - Test: none.
 
-### LIA-11 QC liability: state error rate must exceed this percent of the national performance measure
+### LIA-11 Merged into LIA-26
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.liability.trigger_pct_of_national`. Source text: "exceeds 105 percent of the national performance measure"
-- Citation: 7 CFR 275.23(d).
-- Source: record `snap.qc.liability.trigger_pct_of_national` (`settings/rules/snap-qc-liability.json:8`).
-- Test: none.
+- The 105 percent trigger (`snap.qc.liability.trigger_pct_of_national`) is part of the liability test in 7 CFR 275.23(d)(2).
 
-### LIA-12 QC liability: consecutive fiscal years the trigger must hold
+### LIA-12 Merged into LIA-26
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.liability.consecutive_years`. Source text: "for the second or subsequent consecutive fiscal year"
-- Citation: 7 CFR 275.23(d).
-- Source: record `snap.qc.liability.consecutive_years` (`settings/rules/snap-qc-liability.json:54`).
-- Test: none.
+- The second-consecutive-year condition (`snap.qc.liability.consecutive_years`) is part of the liability test in 7 CFR 275.23(d)(2).
 
-### LIA-13 QC liability: error rate floor subtracted from the state rate
+### LIA-13 Merged into LIA-27
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.liability.base_error_rate_pct`. Source text: "the difference between the State agency's payment error rate and 6 percent"
-- Citation: 7 CFR 275.23(d).
-- Source: record `snap.qc.liability.base_error_rate_pct` (`settings/rules/snap-qc-liability.json:100`).
-- Test: none.
+- The 6 percent floor (`snap.qc.liability.base_error_rate_pct`) is part of the liability amount in 7 CFR 275.23(d)(2).
 
-### LIA-14 QC liability: multiplier on the excess error rate
+### LIA-14 Merged into LIA-27
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.liability.multiplier_pct`. Source text: "multiplied by 10 percent"
-- Citation: 7 CFR 275.23(d).
-- Source: record `snap.qc.liability.multiplier_pct` (`settings/rules/snap-qc-liability.json:135`).
-- Test: none.
+- The 10 percent multiplier (`snap.qc.liability.multiplier_pct`) is part of the liability amount in 7 CFR 275.23(d)(2).
 
-### LIA-15 QC liability: share FNA may require the state to invest in administration improvements, and share that may be held at risk
+### LIA-15 Merged into LIA-31 and LIA-32
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.liability.max_investment_pct`. Source text: "up to 50 percent of the liability"
-- Citation: 7 CFR 275.23(d).
-- Source: record `snap.qc.liability.max_investment_pct` (`settings/rules/snap-qc-liability.json:170`).
-- Test: none.
+- The 50 percent new-investment share is in 7 CFR 275.23(e)(1)(i); LIA-15 cited 275.23(d). LIA-32 holds the record; LIA-31 holds the at-risk share.
 
 ### LIA-16 Regressed average overissuance y1' = y1 + b1 (X1 - x1)
 
@@ -1009,18 +999,15 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 ### LIA-18 Error-rate adjustment applies when State completes less than this percent of its required sample
 
 - Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.rate.completion_adjust_threshold`. Source text: "Should a State agency fail to complete 98 percent of its required sample size, FNS shall adjust the State agency's regressed error rates"
+- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.rate.completion_adjust_threshold`, and the test in `qc.rate.completion_adjust_applies` applies the adjustment when the completion rate is below it. Source text: "Should a State agency fail to complete 98 percent of its required sample size, FNS shall adjust the State agency's regressed error rates"
 - Citation: 7 CFR 275.23(b)(2)(iii).
-- Source: record `qc.rate.completion_adjust_threshold` (`settings/rules/snap-qc-liability.json:426`).
+- Source: records `qc.rate.completion_adjust_threshold` (`settings/rules/snap-qc-liability.json:426`) and `qc.rate.completion_adjust_applies` (`settings/rules/snap-qc-liability.json:461`).
 - Test: none.
+- Note: Holds former LIA-19.
 
-### LIA-19 Completion adjustment applies: completion rate below 98 percent
+### LIA-19 Merged into LIA-18
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.rate.completion_adjust_applies` decides it. Source text: "Should a State agency fail to complete 98 percent of its required sample size"
-- Citation: 7 CFR 275.23(b)(2)(iii).
-- Source: record `qc.rate.completion_adjust_applies` (`settings/rules/snap-qc-liability.json:461`).
-- Test: none.
+- The test that the completion rate is below 98 percent reads the LIA-18 value (7 CFR 275.23(b)(2)(iii)).
 
 ### LIA-20 Adjusted regressed overpayment rate r1'' = r1' + 2(1 - C) S1 (r1'' = r1' if sample fully completed)
 
@@ -1073,18 +1060,20 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 ### LIA-26 Liability established: rate exceeds 105 percent of the national performance measure with 95 percent probability for the second or subsequent consecutive year
 
 - Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.liability.established` decides it. Source text: "for the second or subsequent consecutive fiscal year, a State agency's payment error rate exceeds 105 percent of the national performance measure"
+- Given the facts the source names, when a review reaches this check, then the test in `qc.liability.established` decides it. Its values: the 105 percent trigger in `snap.qc.liability.trigger_pct_of_national` and the second consecutive year in `snap.qc.liability.consecutive_years`. Source text: "for the second or subsequent consecutive fiscal year, a State agency's payment error rate exceeds 105 percent of the national performance measure"
 - Citation: 7 CFR 275.23(d)(2).
-- Source: record `qc.liability.established` (`settings/rules/snap-qc-liability.json:900`).
+- Source: records `qc.liability.established` (`settings/rules/snap-qc-liability.json:900`), `snap.qc.liability.trigger_pct_of_national` (`settings/rules/snap-qc-liability.json:8`) and `snap.qc.liability.consecutive_years` (`settings/rules/snap-qc-liability.json:54`).
 - Test: none.
+- Note: Holds former LIA-11 and LIA-12. `qc.liability.established` never reads `snap.qc.liability.trigger_pct_of_national`. The 105 percent comparison is folded into the input `v.probability_over_trigger_pct`.
 
 ### LIA-27 Liability amount = allotments issued in the second (or later) consecutive year x (State payment error rate - 6 percent) x 10 percent
 
 - Priority P0. Confidence Low.
-- Given the inputs the record names, when the figure is needed, then it is computed with the formula in `qc.liability.amount_cents`. Source text: "multiplied by the difference between the State agency's payment error rate and 6 percent; multiplied by 10 percent"
+- Given the inputs the record names, when the figure is needed, then it is computed with the formula in `qc.liability.amount_cents`, which reads the 6 percent floor in `snap.qc.liability.base_error_rate_pct` and the 10 percent multiplier in `snap.qc.liability.multiplier_pct`. Source text: "multiplied by the difference between the State agency's payment error rate and 6 percent; multiplied by 10 percent"
 - Citation: 7 CFR 275.23(d)(2).
-- Source: record `qc.liability.amount_cents` (`settings/rules/snap-qc-liability.json:967`).
+- Source: records `qc.liability.amount_cents` (`settings/rules/snap-qc-liability.json:967`), `snap.qc.liability.base_error_rate_pct` (`settings/rules/snap-qc-liability.json:100`) and `snap.qc.liability.multiplier_pct` (`settings/rules/snap-qc-liability.json:135`).
 - Test: none.
+- Note: Holds former LIA-13 and LIA-14.
 
 ### LIA-28 National performance measure = sum over States of (State error rate x State share of total national allotments issued)
 
@@ -1117,14 +1106,16 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Citation: 7 CFR 275.23(e)(1)(ii).
 - Source: record `qc.liability.at_risk_max_pct` (`settings/rules/snap-qc-liability.json:1192`).
 - Test: none.
+- Note: Holds the at-risk half of former LIA-15.
 
 ### LIA-32 New investment and at-risk percentages are each at most 50 percent of the liability
 
 - Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.liability.allocation_within_100` decides it. Source text: "Choose any combination of these options."
+- Given the facts the source names, when a review reaches this check, then the test in `qc.liability.allocation_within_100` decides it. It reads the new-investment maximum in `snap.qc.liability.max_investment_pct` ("Require the State agency to invest up to 50 percent of the liability", 7 CFR 275.23(e)(1)(i)) and the at-risk maximum in `qc.liability.at_risk_max_pct`. Source text: "Choose any combination of these options."
 - Citation: 7 CFR 275.23(e)(1).
-- Source: record `qc.liability.allocation_within_100` (`settings/rules/snap-qc-liability.json:1227`).
+- Source: records `qc.liability.allocation_within_100` (`settings/rules/snap-qc-liability.json:1227`) and `snap.qc.liability.max_investment_pct` (`settings/rules/snap-qc-liability.json:170`).
 - Test: none.
+- Note: Holds former LIA-15. The record `snap.qc.liability.max_investment_pct` cites 7 CFR 275.23(d); its text is in 275.23(e)(1)(i).
 
 ### LIA-33 Good cause relief: what the State must show
 
@@ -1158,21 +1149,13 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: record `qc.goodcause.prior_year_effects_excluded` (`settings/rules/snap-qc-liability.json:1454`).
 - Test: none.
 
-### LIA-37 Caseload growth below this percent is not considered under the fallback caseload-growth waiver
+### LIA-37 Merged into LIA-40
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.goodcause.caseload_growth_min_pct`. Source text: "caseload growth of less than 15% and/or occurring in the last three months of the subject fiscal year will not be considered"
-- Citation: 7 CFR 275.23(f)(3)(iv).
-- Source: record `qc.goodcause.caseload_growth_min_pct` (`settings/rules/snap-qc-liability.json:1508`).
-- Test: none.
+- The 15 percent minimum (`qc.goodcause.caseload_growth_min_pct`) is read by the LIA-40 test.
 
-### LIA-38 Caseload growth occurring in the last this many months of the subject fiscal year is not considered
+### LIA-38 Merged into LIA-40
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.goodcause.caseload_growth_excluded_final_months`. Source text: "occurring in the last three months of the subject fiscal year will not be considered"
-- Citation: 7 CFR 275.23(f)(3)(iv).
-- Source: record `qc.goodcause.caseload_growth_excluded_final_months` (`settings/rules/snap-qc-liability.json:1543`).
-- Test: none.
+- The last-three-months exclusion is in the same sentence of 7 CFR 275.23(f)(3)(iv) as LIA-40.
 
 ### LIA-39 Caseload growth base period: twelve consecutive months ending with March of the prior fiscal year
 
@@ -1185,10 +1168,11 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 ### LIA-40 Caseload growth is considered: growth is at least 15 percent and did not occur in the last three months of the fiscal year
 
 - Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.goodcause.caseload_growth_considered` decides it. Source text: "caseload growth of less than 15% and/or occurring in the last three months of the subject fiscal year will not be considered"
+- Given the facts the source names, when a review reaches this check, then the test in `qc.goodcause.caseload_growth_considered` decides it, reading the 15 percent minimum in `qc.goodcause.caseload_growth_min_pct`. Source text: "caseload growth of less than 15% and/or occurring in the last three months of the subject fiscal year will not be considered"
 - Citation: 7 CFR 275.23(f)(3)(iv).
-- Source: record `qc.goodcause.caseload_growth_considered` (`settings/rules/snap-qc-liability.json:1613`).
+- Source: records `qc.goodcause.caseload_growth_considered` (`settings/rules/snap-qc-liability.json:1613`), `qc.goodcause.caseload_growth_min_pct` (`settings/rules/snap-qc-liability.json:1508`) and `qc.goodcause.caseload_growth_excluded_final_months` (`settings/rules/snap-qc-liability.json:1543`).
 - Test: none.
+- Note: Holds former LIA-37 and LIA-38. The test never reads `qc.goodcause.caseload_growth_excluded_final_months`; the three months is fixed in the input name `v.growth_in_final_three_months`.
 
 ### LIA-41 Fallback caseload-growth waiver = (caseload growth percent / percent by which error rate exceeds national measure) x liability, capped at the liability
 
@@ -1277,7 +1261,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Priority P0. Confidence High.
 - Given a regional findings letter received on a date, when the window is computed, then day 1 is the next day and the window runs the days in `qc.arbitration_days`.
 - Citation: Handbook 310 s.1422.
-- Source: `server/domain/deadlines.ts:134-170`; `server/domain/disputes.ts:149-156`; `server/domain/qc_rules.ts:116-124`; record `qc.arbitration_days` (`settings/rules/snap-qc-procedure.json:43`).
+- Source: `server/domain/deadlines.ts:134-170`; `server/domain/disputes.ts:149-156`; `server/domain/qc_rules.ts:123-131`; record `qc.arbitration_days` (`settings/rules/snap-qc-procedure.json:43`).
 - Test: `test/deadlines.test.ts:51`, `test/deadlines.test.ts:56`, `test/disputes.test.ts:41`.
 - Note: `server/domain/deadlines.ts:24` says its notes come from the October 2021 Handbook; the record cites the October 2026 edition.
 
@@ -1452,7 +1436,79 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: `server/domain/error_rate_forecast.ts:36-42`, `server/domain/error_rate_forecast.ts:90-120`.
 - Test: `test/ml_modules.test.ts:49`.
 
-## Outside the requested groups: management evaluation (7 CFR 275.5 to 275.9, 275.20) and bonuses (7 CFR 275.24)
+### GRD-08 Model approval binds the model version and the code digest
+
+- Priority P0. Confidence High.
+- Given a model is approved, when it is approved, activated or loaded, then the approval records its version and the SHA-256 digest of its code, and each later step compares both against the approval. A step with no digest is refused.
+- Citation: OMB M-25-21; NIST AI 100-1; FNA "Use of Advanced Automation in SNAP" memo (2025-02-24).
+- Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`).
+- Code: the scoring code is the files in `SCORING_CODE_FILES` (`server/domain/second_look_rules.ts:340`), hashed in that order by `scoringCodeSha256` (`:350`). Publish writes it to the manifest as `learned[file].codeSha256` (`server/domain/second_look_publish.ts:82`, `:105`). The delivered Giannella lists carry it as the manifest's own `codeSha256` (`settings/screening/giannella-snap-qc/MANIFEST.json`). Load, proposal and approval refuse a list whose manifest digest is missing or differs from the running code (`checkCode`, `server/domain/second_look_rules.ts:384`, called at `:472`; `server/domain/second_look_settings.ts:235`, `:520`). The approval rests on evidence that records both the model version, the list's file digest (`second_look_evidence.rules_sha256`, `server/db/schema.sql:1699`), and the code digest (`second_look_evidence.code_sha256`, `:1701`), both NOT NULL. Evidence prepare stores the running code's digest (`server/domain/second_look_evidence.ts:486`, `:493`). Proposal and approval refuse evidence whose list digest or code digest differs (`checkScored`, `server/domain/second_look_settings.ts:181`, called at `:268`, `:525`), and so does each month run (`server/domain/second_look_service.ts:953`, `:963`).
+- Test: `test/second_look_learned_end_to_end.test.ts:213`, `:230`, `:286`, `:358` (list digest at proposal, approval and run), `:545`, `:633` (evidence records both digests; evidence with no code digest cannot be stored), `:680` (code digest at proposal, approval and run); `test/second_look_rules.test.ts:102`, `:113`.
+- Note: JAWN reference: `jawnarch` `origin/replit-current-2026-11-07`, `artifacts/jawn-quality-control/source/services/qcModelConfig.service.ts:183-186` at `e179302bb`. It skips the digest check when no digest is passed. The port requires the digest.
+
+### GRD-09 A model whose version or digest differs is not loaded
+
+- Priority P0. Confidence High.
+- Given an approved model, when its version or code digest at load differs from the approval, then the model is not loaded and its scores show as "unavailable" with the reason.
+- Citation: OMB M-25-21; NIST AI 100-1; FNA "Use of Advanced Automation in SNAP" memo (2025-02-24).
+- Source: `settings/sources/omb-m-25-21.txt`, `settings/sources/nist-ai-100-1.txt` and `settings/sources/fna-snap-advanced-automation-memo-2025-02-24.txt` (on branch `harvest-build`).
+- Code: a learned or delivered list whose manifest code digest differs from the running code is not loaded (`server/domain/second_look_rules.ts:384`, `:472`). A month run is refused with `bad_list` when the list does not load, and with `list_changed` when the list's digest or the running code's digest is not the one its approval evidence recorded (`server/domain/second_look_service.ts:913-973`). A refused run records every case of the month as `unavailable` with that code as `second_look_predictions.unavailable_reason`, under the approved digest, then reports the refusal (`refuse`, `:980-1020`). The case page reads those rows (`history`, `GET /api/second-look/cases/:id`) and shows each reason in plain words with what to do (`portal/pages/second_look_case_panel.tsx`, `UNAVAILABLE_WORDS`). The run list counts them as unavailable.
+- Test: `test/second_look_learned_end_to_end.test.ts:230`, `:358` (list digest, `list_changed`), `:545` (manifest code digest, `bad_list`), `:680` (approved code digest, `list_changed`); `test/second_look_rules.test.ts:113`; `test/second_look_service.test.ts:465` (every reason has plain words on the case page).
+- Note: Same JAWN reference as GRD-08. A load with no digest is refused.
+
+## Consent and disclosure of income data (7 CFR 272.1(c); 26 CFR 301.7216-3; Rev. Proc. 2013-14)
+
+The owner chose on 2026-11-08 to use the IRS use and disclosure wording for income consents. Consents are kept in the table `income_consents` (`server/db/schema.sql`). Its columns `purpose`, `recipient`, `kind` and `wording` do not exist yet.
+
+### CON-01 A consent is either a use or a disclosure, never both
+
+- Priority P0. Confidence Low.
+- Given a consent is recorded, when it is saved, then `income_consents.kind` is `use` or `disclose`, one per consent. One document cannot authorize both a use and a disclosure.
+- Citation: 26 CFR 301.7216-3(c)(1); Rev. Proc. 2013-14 section 5.04; 7 CFR 272.1(c).
+- Source: `settings/sources/irs-rev-proc-2013-14.txt` (on branch `harvest-build`); `settings/sources/ecfr-7cfr-272.txt`.
+- Test: none.
+
+### CON-02 A consent records its purpose and its recipient
+
+- Priority P0. Confidence Low.
+- Given a consent is recorded, when it is saved, then it is refused unless `income_consents.purpose` and `income_consents.recipient` are filled.
+- Citation: 26 CFR 301.7216-3(a)(3)(i)(B); Rev. Proc. 2013-14 section 5.04; 7 CFR 272.1(c).
+- Source: `settings/sources/irs-rev-proc-2013-14.txt` (on branch `harvest-build`); `settings/sources/ecfr-7cfr-272.txt`.
+- Test: none.
+
+### CON-03 A consent runs out after the day it was given
+
+- Priority P0. Confidence Low.
+- Given a consent with an end date, when it is saved, then `expires_on` must be after `given_on`.
+- Citation: Rev. Proc. 2013-14 section 5.04; 7 CFR 272.1(c).
+- Source: `settings/sources/irs-rev-proc-2013-14.txt` (on branch `harvest-build`). Today `server/domain/employer_verification.ts:241` refuses only an end date before the given date, so an end date equal to it is accepted.
+- Test: none.
+
+### CON-04 The exact wording shown is kept on the consent
+
+- Priority P0. Confidence Low.
+- Given a person gives consent, when it is saved, then the exact words shown to the person are stored in `income_consents.wording`.
+- Citation: Rev. Proc. 2013-14 section 5.04; 7 CFR 272.1(c).
+- Source: `settings/sources/irs-rev-proc-2013-14.txt` (on branch `harvest-build`).
+- Test: none.
+
+### CON-05 An employer request needs a consent that is in force
+
+- Priority P0. Confidence Medium.
+- Given a consent that was withdrawn or has run out, when a reviewer asks the employer for income, then the request is refused with 409 `no_consent`, and the message says to record a new consent.
+- Citation: 7 CFR 272.1(c).
+- Source: `server/domain/employer_verification.ts:139-150`.
+- Test: none.
+
+### CON-06 IRS or SSA income is blocked until the agency confirms its handling rules
+
+- Priority P0. Confidence High.
+- Given the agency has not confirmed how IRS and SSA data is handled, when anyone enters or loads income from the IRS or SSA, then it is refused with 409 `restricted_off`.
+- Citation: 7 CFR 272.1(c); 26 CFR 301.7216-3.
+- Source: `server/domain/income.ts:213`.
+- Test: `test/income.verify.test.ts:295`.
+
+## Outside the requested groups: management evaluation (7 CFR 275.5 to 275.9, 275.20) and the ended bonuses (7 CFR 275.24)
 
 ### OTH-01 State ME review schedule is due to the FNA regional office this many days before the next review year
 
@@ -1542,122 +1598,10 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: record `qc.me.worksheet_complete` (`settings/rules/snap-qc-procedure.json:3391`).
 - Test: none.
 
-### OTH-12 High performance bonus pool awarded per fiscal year
+### OTH-12 to OTH-26 High performance bonuses ended after fiscal year 2017
 
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.total_annual_cents`. Source text: "FNS will award bonuses totaling $48 million for each fiscal year"
-- Citation: 7 CFR 275.24(a)(1).
-- Source: record `qc.bonus.total_annual_cents` (`settings/rules/snap-qc-liability.json:2196`).
-- Test: none.
-
-### OTH-13 Base amount awarded to each identified winner in each category before the remainder is divided by caseload
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.base_award_cents`. Source text: "FNS will first award a base amount of $100,000 to each State agency that is an identified winner in each category"
-- Citation: 7 CFR 275.24(a)(5).
-- Source: record `qc.bonus.base_award_cents` (`settings/rules/snap-qc-liability.json:2231`).
-- Test: none.
-
-### OTH-14 Bonuses are awarded no later than this date in the fiscal year after the performance year (month-day)
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.award_by`. Source text: "FNS will award the bonuses no later than September 30th of the fiscal year following the performance measurement year"
-- Citation: 7 CFR 275.24(a)(2).
-- Source: record `qc.bonus.award_by` (`settings/rules/snap-qc-liability.json:2266`).
-- Test: none.
-
-### OTH-15 State is ineligible for a bonus in any year it has an excessive-payment-error liability established for that same year (the next best State takes the award)
-
-- Priority P1. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.bonus.ineligible_with_liability` decides it. Source text: "A State agency is not eligible for a bonus payment in any fiscal year for which it has a liability amount established as a result of an excessive payment error rate in ..."
-- Citation: 7 CFR 275.24(a)(3).
-- Source: record `qc.bonus.ineligible_with_liability` (`settings/rules/snap-qc-liability.json:2301`).
-- Test: none.
-
-### OTH-16 Payment accuracy: number of States with the lowest combined payment error rates that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.payment_accuracy_best_count`. Source text: "FNS will provide bonuses to the 7 States with the lowest combined payment error rates"
-- Citation: 7 CFR 275.24(b)(1)(i).
-- Source: record `qc.bonus.payment_accuracy_best_count` (`settings/rules/snap-qc-liability.json:2339`).
-- Test: none.
-
-### OTH-17 Payment accuracy: number of States with the largest percentage-point decrease in combined payment error rate that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.payment_accuracy_improved_count`. Source text: "FNS will provide bonuses to the 3 States with the largest percentage point decrease in their combined payment error rates"
-- Citation: 7 CFR 275.24(b)(1)(ii).
-- Source: record `qc.bonus.payment_accuracy_improved_count` (`settings/rules/snap-qc-liability.json:2374`).
-- Test: none.
-
-### OTH-18 Negative error rate: number of States with the lowest negative error rates that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.negative_best_count`. Source text: "FNS will provide bonuses to the 4 States with the lowest negative error rates"
-- Citation: 7 CFR 275.24(b)(2)(i).
-- Source: record `qc.bonus.negative_best_count` (`settings/rules/snap-qc-liability.json:2409`).
-- Test: none.
-
-### OTH-19 Negative error rate: number of most-improved States that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.negative_improved_count`. Source text: "FNS will provide bonuses to the 2 States with the largest percentage point decrease in their negative error rates"
-- Citation: 7 CFR 275.24(b)(2)(ii).
-- Source: record `qc.bonus.negative_improved_count` (`settings/rules/snap-qc-liability.json:2444`).
-- Test: none.
-
-### OTH-20 A State is not eligible for the improved negative-error-rate bonus if its rate is more than this percent above the national average
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.negative_improved_cap_pct_over_national`. Source text: "if the State's negative error rate for the fiscal year is more than 50 percent above the national average"
-- Citation: 7 CFR 275.24(b)(2)(ii).
-- Source: record `qc.bonus.negative_improved_cap_pct_over_national` (`settings/rules/snap-qc-liability.json:2479`).
-- Test: none.
-
-### OTH-21 Program access index: number of States with the highest PAI that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.pai_best_count`. Source text: "FNS will provide bonuses to the 4 States with the highest PAI"
-- Citation: 7 CFR 275.24(b)(3)(i).
-- Source: record `qc.bonus.pai_best_count` (`settings/rules/snap-qc-liability.json:2514`).
-- Test: none.
-
-### OTH-22 Program access index: number of most-improved States that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.pai_improved_count`. Source text: "FNS will provide bonuses to the 4 States with the most improved PAI"
-- Citation: 7 CFR 275.24(b)(3)(ii).
-- Source: record `qc.bonus.pai_improved_count` (`settings/rules/snap-qc-liability.json:2549`).
-- Test: none.
-
-### OTH-23 Application processing timeliness: number of States with the highest timely-processing percentage that receive bonuses
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.timeliness_count`. Source text: "FNS will divide $6 million among the 6 States with the highest percentage of timely processed applications"
-- Citation: 7 CFR 275.24(b)(4).
-- Source: record `qc.bonus.timeliness_count` (`settings/rules/snap-qc-liability.json:2584`).
-- Test: none.
-
-### OTH-24 Application counts as timely: opportunity to participate within 30 days
-
-- Priority P1. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.bonus.application_timely` decides it. Source text: "within thirty days for normal processing or 7 days for expedited processing"
-- Citation: 7 CFR 275.24(b)(4)(ii).
-- Source: record `qc.bonus.application_timely` (`settings/rules/snap-qc-liability.json:2619`).
-- Test: none.
-
-### OTH-25 Bonus money may be used only for SNAP-related expenses, never for household benefits or incentive payments, with a spending plan submitted to FNA
-
-- Priority P1. Confidence Low.
-- Given an item of this kind, when it is checked, then it is refused unless it holds what `qc.bonus.use_restriction` lists. Source text: "Bonus payments shall not be used for household benefits, including incentive payments."
-- Citation: 7 CFR 275.24(a)(8).
-- Source: record `qc.bonus.use_restriction` (`settings/rules/snap-qc-liability.json:2683`).
-- Test: none.
-
-### OTH-26 Bonus ties are decided at this decimal place; tied States are all added to the category and share the money
-
-- Priority P1. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.bonus.tie_rule`. Source text: "Where there is a tie to the fourth decimal point"
-- Citation: 7 CFR 275.24(a)(7).
-- Source: record `qc.bonus.tie_rule` (`settings/rules/snap-qc-liability.json:2741`).
-- Test: none.
+- Removed ids: OTH-12, OTH-13, OTH-14, OTH-15, OTH-16, OTH-17, OTH-18, OTH-19, OTH-20, OTH-21, OTH-22, OTH-23, OTH-24, OTH-25, OTH-26. Each named one `qc.bonus.*` record from 7 CFR 275.24.
+- P.L. 115-334 section 4013(d) limits the bonus payments in 7 U.S.C. 2025(d)(2) to "through fiscal year 2017" and adds 7 U.S.C. 2025(d)(6)(B): "The Secretary shall not award performance bonus payments to State agencies in fiscal year 2019 for fiscal year 2018 performance." Read 2026-11-08 at congress.gov (`PLAW-115publ334.htm`).
+- 7 U.S.C. 2025(d)(2) is headed "Fiscal years 2005 through 2017". Paragraph (d)(6) asks for new performance criteria from fiscal year 2018 and sets no bonus. Read 2026-11-08 at govinfo (`USCODE-2023-title7`, section 2025).
+- 7 CFR 275.24 is still in the eCFR (last amended 2016-12-22), but the statute ended the payments it describes.
+- The owner chose to remove repealed bonus rules. The 15 `qc.bonus.*` records are gone from `settings/rules/snap-qc-liability.json`.

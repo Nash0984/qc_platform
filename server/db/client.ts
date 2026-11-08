@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, runs the numbered SQL migrations under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
- * Access: none - the caller supplies the connection; it does not check roles.
+ * Access: the migration login makes qcp_owner and the group roles and holds qcp_owner only by SET ROLE (NIST AC-6); it refuses a role with extra rights. Otherwise the caller supplies the connection and it does not check roles.
  */
 import {PGlite} from '@electric-sql/pglite';
 import {vector} from '@electric-sql/pglite-pgvector';
@@ -38,7 +38,60 @@ export const migrationChecksum = (sql: string) =>
   createHash('sha256').update(sql).digest('hex');
 /** A short fingerprint of every schema file. A test database copied from a template is reused only while this value is unchanged. */
 export const schemaChecksum = (): string =>
-  migrationChecksum(MIGRATIONS.map(migrationSql).join('\n'));
+  migrationChecksum(
+    [ROLES, EXTENSIONS, ...MIGRATIONS.map(migrationSql)].join('\n'),
+  );
+/**
+ * Runs as the migration login before any schema file, because only a login with CREATEROLE may make a role.
+ * qcp_owner owns every table. The login holds it WITH INHERIT FALSE, SET TRUE (PostgreSQL 16 and later): it gets no table rights by default and takes them only by SET ROLE, which the runner does for the schema files (NIST AC-6).
+ * The group roles carry each login's purpose. A role made earlier by someone else is accepted only with no extra rights; a qcp_app with BYPASSRLS would skip every agency row policy.
+ */
+const ROLES = `
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_owner') THEN CREATE ROLE qcp_owner NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_app') THEN CREATE ROLE qcp_app NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_reporting') THEN CREATE ROLE qcp_reporting NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_audit_read') THEN CREATE ROLE qcp_audit_read NOLOGIN; END IF;
+END $$;
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT rolname FROM pg_roles
+    WHERE rolname IN ('qcp_owner', 'qcp_app', 'qcp_reporting', 'qcp_audit_read')
+      AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+  LOOP
+    RAISE EXCEPTION 'Role % has more rights than it needs. Remove LOGIN, SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB and REPLICATION from it, then run the setup again.', r.rolname;
+  END LOOP;
+END $$;
+DO $$
+DECLARE su boolean := (SELECT rolsuper FROM pg_roles WHERE rolname = current_user);
+BEGIN
+  IF su THEN RETURN; END IF; -- a superuser may SET ROLE to any role
+  IF NOT pg_has_role(current_user, 'qcp_owner', 'SET') THEN
+    EXECUTE format('GRANT qcp_owner TO %I WITH INHERIT FALSE, SET TRUE', current_user);
+  END IF;
+  IF pg_has_role(current_user, 'qcp_owner', 'USAGE') THEN
+    RAISE EXCEPTION 'Login % inherits the rights of qcp_owner, so it can change every table without SET ROLE. Grant it again with: GRANT qcp_owner TO % WITH INHERIT FALSE, SET TRUE', current_user, current_user;
+  END IF;
+END $$;
+GRANT USAGE, CREATE ON SCHEMA public TO qcp_owner;
+-- No login may make a temporary table: one named db_login_agency would let a login fake its agency.
+DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()); END $$;
+`;
+/**
+ * Runs as the migration login, before SET ROLE, because pgvector is not a trusted extension: qcp_owner may not create it.
+ * A superuser login (PGlite, the test server) creates it here; on a hosted database the host's administrator creates it once (docs/DATABASE.md).
+ * When it already exists, IF NOT EXISTS returns before any rights check, so a login without the right still starts.
+ */
+const EXTENSIONS = `
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS vector;
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE EXCEPTION 'The vector extension (pgvector) is not in database %, and login % may not add it. Ask the host administrator to run CREATE EXTENSION vector; in this database once, then start again.', current_database(), current_user;
+END $$;
+`;
 const TRACKING = [
   'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
   'ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT',
@@ -69,6 +122,17 @@ interface MigrationRunner {
  * A row recorded before checksums existed gets the current file's checksum, with a warning, because its original text is unknown.
  */
 async function migrate(c: MigrationRunner): Promise<void> {
+  await c.exec(ROLES);
+  await c.exec(EXTENSIONS);
+  await c.exec('SET ROLE qcp_owner');
+  try {
+    await runFiles(c);
+  } finally {
+    await c.exec('RESET ROLE');
+  }
+}
+/** Runs each schema file not run yet, as qcp_owner. */
+async function runFiles(c: MigrationRunner): Promise<void> {
   await c.exec(TRACKING);
   const done = new Map(
     (await c.query('SELECT name, checksum FROM schema_migrations')).rows.map(

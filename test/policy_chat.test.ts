@@ -17,6 +17,7 @@ import type {Section} from '../server/domain/policy_chat/sections.js';
 import type {Embedder} from '../server/domain/policy_chat/embedder.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {PolicyChatService} from '../server/domain/policy_chat/service.js';
+import {providerFor} from '../server/domain/policy_chat/provider.js';
 import type {
   ModelProvider,
   ComposeInput,
@@ -425,7 +426,7 @@ test('S-15: the administrator can switch the chat off with a reason; asking then
         false,
         'because I said so',
       ),
-    /system administrator/,
+    /agency administrator/,
   );
   await assert.rejects(
     async () => w.chat.setSwitch(await w.P('admin@demo.example'), false, 'no'),
@@ -879,4 +880,15 @@ test('meaning search: loading sections embeds only new or changed text, keeps th
     'sec:doc#1',
     'pgvector finds a stored embedding as its own nearest match',
   );
+});
+
+test('a provider name is looked up only among the registered providers, never among built-in object keys', () => {
+  assert.equal(
+    providerFor('placeholder').constructor.name,
+    'PlaceholderProvider',
+  );
+  for (const id of ['toString', 'constructor', '__proto__', 'hasOwnProperty'])
+    assert.throws(() => providerFor(id), {
+      message: `Unknown policy chat provider "${id}"`,
+    });
 });

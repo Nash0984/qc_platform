@@ -135,6 +135,9 @@ flowchart LR
 - Done so far:
   - Unit 1, the per-case FNS-380-1 disposition (PR #88, `feb0320`).
   - The FNS-245 instructions stored as a primary source with digests (PR #104, `1036526`). This unblocks the negative case dispositions (Item N codes 1 to 4).
+  - Negative cases store their FNS-245 item N disposition (PR #105).
+  - Sampling rules SAM-12, SAM-13, SAM-14 and SAM-16 at High confidence (PR #117, `f4543b0`).
+  - The agency is named FNA in code and screens; `git grep -w FNS` in `server/` and `portal/` now finds only citations (34 files of forms, memos, Handbook 310, published data and CFR text).
 - Entry: Phase 1 exit met (done); `HARVEST_PLAYBOOK.md` approved; an SME confirmation recorded in `BUSINESS_RULES.md` for each Low rule before its unit starts.
 - Exit: every SNAP P0 rule at High confidence in a refreshed `BUSINESS_RULES.md`; a test FNA upload passes; `git grep -w FNS` returns only citations and history.
 - Scale: L. Risk: high. Risks: money rules wrong in front of FNA (mitigation: Z3 proofs plus characterization tests from published FNA examples); the SNAP-QCS layout has no public spec (mitigation: the test upload is the oracle; Graham obtains the procedure).

@@ -571,7 +571,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 variant="outline"
                 onClick={() => setStarting(null)}
               >
-                Cancel
+                Close without saving
               </Button>
             </Actions>
           </Form>

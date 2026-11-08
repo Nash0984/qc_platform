@@ -45,15 +45,23 @@ const inWords = (codes: Record<string, string>) => {
 };
 /** The item 7 codes in words, for messages staff read. */
 export const DISP_WORDS = inWords(DISP);
-/** FNS-245 item N disposition codes for a negative case (7 CFR 275.13(e)), read from the FNS-245 code file (settings/sources/fns-245-with-instructions.txt, item N). */
-export const NEGATIVE_DISP = (
-  JSON.parse(
-    readFileSync(
-      new URL('../../settings/data/fns-245-codes.json', import.meta.url),
-      'utf8',
-    ),
-  ) as {disposition: Record<string, string>}
-).disposition;
+/** The FNS-245 code tables for a negative case review, read from settings/data/fns-245-codes.json: item N disposition, item H action type, item J notice, item K recorded reason (Handbook 310 s.1360 Figure 3), item L validity and item M expanded review. */
+export const FNS245 = JSON.parse(
+  readFileSync(
+    new URL('../../settings/data/fns-245-codes.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<
+  | 'disposition'
+  | 'actionType'
+  | 'notice'
+  | 'reason'
+  | 'reasonValidity'
+  | 'expandedReview',
+  Record<string, string>
+>;
+/** FNS-245 item N disposition codes for a negative case (7 CFR 275.13(e)). */
+export const NEGATIVE_DISP = FNS245.disposition;
 /** The item N codes in words, for messages staff read. */
 export const NEGATIVE_DISP_WORDS = inWords(NEGATIVE_DISP);
 /** The disposition codes, their words and the form item for a case type: FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case. Both forms use 1 for complete and 3 for not complete. */

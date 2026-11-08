@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, sent to SNAP-QCS by staff), results for the person's area (state, office, unit or own) with a cost-share calculator.
+ * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, sent to SNAP-QCS by staff; a draft is withdrawn when a case in it is reopened), results for the person's area (state, office, unit or own) with a cost-share calculator.
  * @module pages/manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
@@ -143,6 +143,7 @@ const thisFy = () => {
 const STATUS: Record<string, string> = {
   drafted: 'Waiting for approval',
   released: 'Approved',
+  withdrawn: 'Withdrawn because a case in it was reopened',
 };
 
 export function Transmit() {

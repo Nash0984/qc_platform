@@ -25,13 +25,18 @@ export interface AuditEntry {
 
 const GENESIS = '0'.repeat(64);
 
+/**
+ * Canonical JSON for hashing and storage: keys sorted, no spaces. Like JSON.stringify, a key whose value is undefined is left out and undefined inside an array becomes null, so the stored detail is always valid JSON.
+ */
 function canonical(v: unknown): string {
+  if (v === undefined) return 'null';
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
   if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
   const o = v as Record<string, unknown>;
   return (
     '{' +
     Object.keys(o)
+      .filter(k => o[k] !== undefined)
       .sort()
       .map(k => JSON.stringify(k) + ':' + canonical(o[k]))
       .join(',') +
@@ -147,7 +152,7 @@ export class Audit {
       notify();
     };
     // Appends from this process queue up, so a burst holds one connection at a time instead of many waiting on the lock.
-    const next = this.chain.then(run, run) as Promise<void>;
+    const next: Promise<void> = this.chain.then(run, run);
     this.chain = next.catch(() => undefined);
     return next;
   }

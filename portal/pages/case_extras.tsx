@@ -38,6 +38,7 @@ const HOW: Record<string, string> = {
   skip: 'Skipped ahead',
   return: 'Returned',
   system: 'Automatic',
+  reopen: 'Reopened',
 };
 /** A date and time in the reader's time zone, for example "Oct 16, 2026, 1:07 pm EDT". */
 export const fmtWhen = (iso: string) =>
@@ -414,7 +415,7 @@ export function ReassignDialog({
             Reassign
           </Button>
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            Close without saving
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -19,6 +19,7 @@
     "typescript-patterns-enforcer@synced": false,
     "handoff@synced": false,
     "session-handoff@synced": false,
-    "seat-handoff@synced": false
+    "seat-handoff@synced": false,
+    "github@synced": false
   }
 }
