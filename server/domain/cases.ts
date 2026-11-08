@@ -374,7 +374,7 @@ export class CaseService {
   private ctx(sampleMonth: string) {
     return this.qc.context(sampleMonth);
   }
-  /** A result that depends on a threshold FNS has not published cannot be recorded or frozen. */
+  /** A result that depends on a threshold FNA has not published cannot be recorded or frozen. */
   private requireTolerance(V: {over: boolean | null}, sampleMonth: string) {
     if (V.over === null) this.qc.toleranceCents(sampleMonth); // throws tolerance_not_published with the user-facing message
   }
@@ -2332,7 +2332,7 @@ export class CaseService {
 
   /** The dollar facts of one completed review, in cents: what was issued, and the error amount split into over- and underissuance.
    *  Item 10 stores the actual amount; it counts as error only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
-   *  `rated` is false when FNS has not published the tolerance for the sample month, so the review cannot be classed as error or not. */
+   *  `rated` is false when FNA has not published the tolerance for the sample month, so the review cannot be classed as error or not. */
   private reviewFacts(s: CaseShape): {
     allot: number;
     over: number;
@@ -2422,7 +2422,7 @@ export class CaseService {
   }
 
   // ---------- results about an eligibility worker's own cases, or a team's (IEE staff, after transmission only) ----------
-  /** Findings on cases already sent to FNS (Memo 16-02) for the signed-in eligibility worker's own cases, or for a supervisor's team.
+  /** Findings on cases already sent to FNA (Memo 16-02) for the signed-in eligibility worker's own cases, or for a supervisor's team.
    *  The team is the people the eligibility system names the supervisor as manager of (SCIM manager). It never shows who reviewed the case,
    *  and it never ranks or scores people: it lists cases and their findings only. */
   async staffFindings(p: Principal) {
@@ -2518,7 +2518,7 @@ export class CaseService {
     const use = rows
       .filter(r => {
         if ((post || opts?.releasedOnly) && r.stage !== this.marks.released)
-          return false; // QC results are not shared before transmission to FNS
+          return false; // QC results are not shared before transmission to FNA
         if (scope === 'office') return r.office === p.office;
         if (scope === 'self') return r.reviewer_id === p.id;
         if (scope === 'unit') return r.reviewer_supervisor_id === p.id; // reviewers who report to this supervisor

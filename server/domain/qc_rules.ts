@@ -204,7 +204,7 @@ export class QcRules {
       throw e;
     }
   }
-  /** The tolerance in force for a sample month, or null when FNS has not published one and none has been entered. */
+  /** The tolerance in force for a sample month, or null when FNA has not published one and none has been entered. */
   toleranceCentsOrNull(sampleMonth: string): number | null {
     try {
       return this.toleranceCents(sampleMonth);
