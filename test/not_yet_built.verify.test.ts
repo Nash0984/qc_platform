@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle) and X-21.3 (release package manifest) are built and run as plain tests.
+ * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle, and the outbound.blocked audit row for each refused call) and X-21.3 (release package manifest) are built and run as plain tests.
  * @module not_yet_built.verify.test
  * @see X-19.12; X-19.13; X-19.14; X-21.1; X-21.3
  * @remarks
@@ -11,14 +11,14 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {apiEnv} from './support.js';
+import {apiEnv, bootWorld} from './support.js';
 import {readFileSync, readdirSync} from 'node:fs';
 import {
   AgencyConfigSchema,
   loadStateConfig,
   validateInvariants,
 } from '../server/config.js';
-import {guardFetch} from '../server/outbound.js';
+import {checkOutbound, guardFetch} from '../server/outbound.js';
 import {
   bookInterpreter,
   registerInterpreterProvider,
@@ -187,6 +187,35 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
     assert.deepEqual(sent, [`https://${listed}/v1/messages`]);
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test('X-21.1: every refused outbound call writes an outbound.blocked audit row naming the host (NIST AU-2, AU-12)', async () => {
+  const {app, db} = await bootWorld();
+  try {
+    assert.throws(
+      () => checkOutbound('https://not-listed.example/x', []),
+      /may not call not-listed\.example/,
+    );
+    // The audit append runs after the refusal; wait for the row.
+    let rows: {outcome: string; resource_id: string}[] = [];
+    for (let i = 0; i < 50 && !rows.length; i++) {
+      rows = (
+        await db.query<{outcome: string; resource_id: string}>(
+          "SELECT outcome, resource_id FROM audit_log WHERE action = 'outbound.blocked'",
+        )
+      ).rows;
+      if (!rows.length) await new Promise(r => setTimeout(r, 20));
+    }
+    // Other servers this file left open hold listeners too, so count only that each row names the host and is a denial.
+    assert.ok(rows.length >= 1, 'a refused call writes an audit row');
+    assert.ok(
+      rows.every(
+        r => r.outcome === 'deny' && r.resource_id === 'not-listed.example',
+      ),
+    );
+  } finally {
+    await app.close();
   }
 });
 

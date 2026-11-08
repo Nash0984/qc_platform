@@ -139,7 +139,7 @@ import {registerHelpRoutes} from './routes/help.js';
 import {HelpContentService} from './domain/help_content.js';
 import {registerIeeRoutes} from './routes/iee.js';
 import {IeeScheduleService, scheduleEnvFromProcess} from './iee/schedule.js';
-import {guardFetch} from './outbound.js';
+import {guardFetch, onOutboundRefused} from './outbound.js';
 import {registerSecondLookRoutes} from './routes/second_look.js';
 import {registerPreApprovalRoutes} from './routes/pre_approval.js';
 import {registerCorrectiveActionRoutes} from './routes/corrective_actions.js';
@@ -192,6 +192,21 @@ async function createCoreServices(d: Deps) {
   // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
   app.addHook('onClose', closePdfBrowser);
   const audit = new Audit(d.db, d.cfg.agencyId);
+  // Every refused outbound call is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike.
+  const stopOutboundAudit = onOutboundRefused(({host}) => {
+    audit
+      .append({
+        action: 'outbound.blocked',
+        outcome: 'deny',
+        resourceType: 'host',
+        resourceId: host ?? 'not an address',
+      })
+      .catch(e => app.log.error({err: e}, 'outbound.blocked audit failed'));
+  });
+  app.addHook('onClose', (_instance, done) => {
+    stopOutboundAudit();
+    done();
+  });
   /** Today in the agency's time zone; every service that needs today's date gets this one. */
   const today = () => todayYmd(d.cfg.accountManagement.workHours.timeZone);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
