@@ -881,7 +881,7 @@ export class SecondLookService {
     if (ev?.rules_sha256 !== model.list.fileSha256)
       throw new DomainError(
         'list_changed',
-        `The rule list ${JSON.stringify(cur.listFile)} is not the file that was approved: it was published again after its evidence was prepared. Switch the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again`,
+        `The rule list ${JSON.stringify(cur.listFile)} is not the file that was approved: it was published again after its evidence was prepared. Turn the extra check list off, prepare new evidence for the list as it is now, then propose and approve the change again.`,
         409,
       );
     return this.scoreFile(sampleMonth, model, runBy, cur.version);

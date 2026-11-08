@@ -629,7 +629,7 @@ export default function CasePage({
     [
       'reason',
       reopenWhy.trim().length >= 5,
-      'Write why you are reopening this case',
+      'Write at least 5 characters on why you are reopening this case',
     ],
   ]);
   // Each case gets its own browser tab title, so two open cases can be told apart.
@@ -1028,13 +1028,15 @@ export default function CasePage({
             >
               <Banner tone="warn">
                 Reopen this case if its cleared findings need another look
-                before it goes to FNA. It goes back to{' '}
+                before it goes to the {TERMS.federal} (FNA). It goes back to{' '}
                 {inSentence(supervisoryReviewStage())}, and it must be cleared
-                again. You cannot reopen a case you reviewed yourself.
+                again. The app asks for your {TERMS.secondStep} again. You
+                cannot reopen a case you reviewed yourself.
               </Banner>
               <AreaField
                 id={reopenChk.id('reason')}
                 label="Why are you reopening this case?"
+                hint="Write at least 5 characters. The reason is saved in the case history."
                 error={reopenChk.err('reason')}
                 value={reopenWhy}
                 onChange={e => setReopenWhy(e.target.value)}
