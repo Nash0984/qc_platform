@@ -70,6 +70,8 @@ export interface Reference {
   DISP: Record<string, string>;
   /** FNS-245 item N disposition codes, for a negative case. */
   NEGATIVE_DISP: Record<string, string>;
+  /** FNS-245 code tables for a negative review: disposition, actionType (item H), notice (J), reason (K), reasonValidity (L), expandedReview (M). */
+  FNS245: Record<string, Record<string, string>>;
   stages: string[];
   dispositionDays: number;
   dueSoonDays: number;

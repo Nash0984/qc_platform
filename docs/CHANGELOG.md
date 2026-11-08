@@ -73,6 +73,15 @@ How to read an entry:
 - The income chart on the Computation tab uses round axis steps, and says in a sentence that there is no income when gross income is $0 on both sides.
 - `npm run e2e:roles` (`scripts/role_sweep.py`) registers each role's passkey on Chromium's virtual authenticator, since every role needs one by default (`auth.mfa.appCodeRoles` is empty).
 
+## 2026-11-07 A negative QC case records its FNS-245 findings and can be cleared
+
+- `settings/data/fns-245-codes.json` adds FNS-245 items H (action type), J (notice), L (validity of the recorded reason) and M (expanded review), from `settings/sources/fns-245-with-instructions.txt`, and the recorded reason codes 1 to 33 and 99 from Handbook 310 (2026) s.1360 Figure 3. The 2006 instructions list only 1 to 30; the owner chose the newer handbook list (2026-11-07). `test/negative_review.test.ts` checks every code against the stored sources.
+- `server/domain/negative_review.ts` decides whether the sampled action was valid under Handbook 310 (2026) s.1350.2: invalid when the notice broke the rules (item J code 2) or the recorded reason is invalid, unless a review beyond the record found that reason correct (item M code 1). Item M code 2, valid for a reason the agency did not give, counts as invalid because the notice must match the reason (owner's decision, 2026-11-07).
+- A negative case coded complete (item N code 1) must carry items H, J, K and L, and M(b) with M code 2, before it leaves Determination. It has no benefit computation, so it skips the variance and tolerance checks. It moves through file assembly and supervisory review like an active case.
+- Clearing a negative case freezes its findings in the new table `negative_case_results` (disposition, valid or invalid, items H to M(b), input hash), which refuses any change or removal.
+- The case screen shows the FNS-245 findings form on a negative case coded complete; `GET /api/reference` adds `FNS245`.
+- Still not built: the negative transmittal (no stored SNAP-QCS layout for FNS-245) and a computed negative case error rate.
+
 ## 2026-11-07 Negative QC cases store their disposition from Form FNS-245
 
 - `settings/data/fns-245-codes.json` holds the FNS-245 item N disposition codes, read from `settings/sources/fns-245-with-instructions.txt` (Handbook 310 Appendix D, OMB 0584-0034): 1 Review completed, 2 Not subject to Review/Listed in Error, 3 Incomplete/Review Not Processed, 4 Case deselected/correction for oversampling (7 CFR 275.13(e)). `test/findings.test.ts` reads the codes from the source text and checks the code file against them.

@@ -4,12 +4,74 @@
   "omb_control_number": "0584-0034",
   "file": "settings/sources/fns-245-with-instructions.txt",
   "retrieved": "2026-11-06",
-  "note": "Item N label of each code, as printed up to the first full stop. From the OMB package ICR 200607-0584-004; the form itself is revision 01/12."
+  "note": "Item N label of each code, as printed up to the first full stop. From the OMB package ICR 200607-0584-004; the form itself is revision 01/12.",
+  "items": {
+   "disposition": "Item N, settings/sources/fns-245-with-instructions.txt",
+   "actionType": "Item H, settings/sources/fns-245-with-instructions.txt",
+   "notice": "Item J, settings/sources/fns-245-with-instructions.txt",
+   "reasonValidity": "Item L, settings/sources/fns-245-with-instructions.txt",
+   "expandedReview": "Item M, settings/sources/fns-245-with-instructions.txt",
+   "reason": "Recorded reason codes 1 to 33 and 99, Handbook 310 (2026) s.1360 Figure 3, settings/sources/fna-handbook-310-2026.txt; newer than the 1 to 30 list in Item K of the 2006 instructions (owner's decision, 2026-11-07)"
+  }
  },
  "disposition": {
   "1": "Review completed",
   "2": "Not subject to Review/Listed in Error",
   "3": "Incomplete/Review Not Processed",
   "4": "Case deselected/correction for oversampling"
+ },
+ "actionType": {
+  "1": "Application Denied",
+  "2": "Terminated Case",
+  "3": "Suspended Case"
+ },
+ "notice": {
+  "1": "Compliance",
+  "2": "Non-compliance"
+ },
+ "reason": {
+  "1": "Resident of an institution not authorized by FNA",
+  "2": "Outside of project area or State",
+  "3": "Ineligible striker",
+  "4": "Ineligible non-citizen",
+  "5": "Ineligible student",
+  "6": "Ineligible boarder",
+  "7": "Missed scheduled interview(s)",
+  "8": "Failed to provide verification",
+  "9": "Refusal to cooperate",
+  "10": "Refusal to supply SSN",
+  "11": "Gross monthly income exceeds maximum allowance",
+  "12": "Net monthly income exceeds maximum allowance",
+  "13": "Exceeds resource standard",
+  "14": "Transfer of resources",
+  "15": "Failure to comply, without good cause, with work registration/job search requirements",
+  "16": "Voluntary quit",
+  "17": "Failure to submit/complete required report",
+  "18": "Voluntary withdrawal after certification",
+  "19": "Termination/denial due to TANF termination/denial",
+  "20": "Intentional program violation",
+  "21": "Termination/denial due to Program disqualification",
+  "22": "Termination/denial of household of able-bodied adult(s) whose time-limited period of SNAP eligibility has expired",
+  "23": "Failure to comply, without good cause, with SNAP work requirements",
+  "24": "Eligible for zero benefits",
+  "25": "Failure to access EBT benefits",
+  "26": "Loss of contact with household",
+  "27": "Applicant/household deceased",
+  "28": "Not eligible for separate household status",
+  "29": "Not eligible due to status as fleeing felon, parole violation, drug conviction etc.",
+  "30": "Reason for denial/termination/suspension not documented",
+  "31": "Household received benefits in another SNAP household for same time period",
+  "32": "Household received benefits in another state for the same time period",
+  "33": "Household received tribal commodities and is not eligible to receive SNAP benefits",
+  "99": "Other"
+ },
+ "reasonValidity": {
+  "1": "Valid",
+  "2": "Invalid"
+ },
+ "expandedReview": {
+  "1": "Valid based on recorded reason for negative action",
+  "2": "Valid based on reason other than the recorded reason for negative action",
+  "3": "Invalid"
  }
 }
