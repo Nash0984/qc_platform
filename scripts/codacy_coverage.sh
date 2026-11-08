@@ -36,6 +36,10 @@ if [ "$(uname -m)" = x86_64 ]; then
   chmod +x "$bin"
   reporter=("$bin")
 else
+  if ! command -v java >/dev/null; then
+    echo "Java is not installed. Install a Java runtime (scripts/ci_runner_setup.sh does this on the ARM64 runner), then run this again." >&2
+    exit 1
+  fi
   jar="$work/codacy-coverage-reporter.jar"
   curl -fsSL -o "$jar" "$base/codacy-coverage-reporter-assembly.jar"
   echo "${jar_sha512}  $jar" | sha512sum -c -
