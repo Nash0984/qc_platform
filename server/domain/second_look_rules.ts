@@ -15,10 +15,11 @@ import {
   fstatSync,
   openSync,
   readFileSync,
+  existsSync,
   readSync,
   statSync,
 } from 'node:fs';
-import {basename, join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
   FEATURE_NAMES,
@@ -341,13 +342,29 @@ export const SCORING_CODE_FILES = [
   'server/domain/second_look_features.ts',
   'server/domain/second_look_rules.ts',
 ] as const;
-const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/**
+ * The package root: the nearest folder at or above `from` that holds package.json. The scoring files are named from there, so the
+ * digest does not depend on how deep the running module sits (source run by tsx, or a compiled copy inside the package). A deployment
+ * that ships no package root, or no scoring source, is refused by scoringCodeSha256 with the missing file named.
+ */
+export function packageRoot(from: string | URL = import.meta.url): string {
+  let dir = dirname(fileURLToPath(from));
+  for (;;) {
+    if (existsSync(join(dir, 'package.json'))) return dir;
+    const up = dirname(dir);
+    if (up === dir)
+      throw new RuleListError(
+        'no package.json was found above the running code, so the scoring code cannot be found to check a rule list. Deploy the release package with its package.json and server folder',
+      );
+    dir = up;
+  }
+}
 
 /**
  * SHA-256 of the scoring code under `root`: the digest of the `sha256sum` lines (`<hex>  <path>`, one per file in SCORING_CODE_FILES order).
  * The same value as `sha256sum server/domain/second_look_features.ts server/domain/second_look_rules.ts | sha256sum` run from the repository root.
  */
-export function scoringCodeSha256(root: string = REPO_ROOT): string {
+export function scoringCodeSha256(root: string = packageRoot()): string {
   const lines = SCORING_CODE_FILES.map(f => {
     let bytes: Buffer;
     try {
