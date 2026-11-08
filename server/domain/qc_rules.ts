@@ -93,6 +93,11 @@ export interface CorrectiveActionTest {
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day as YYYY-MM-DD. Date.parse rolls 2025-02-30 over to March 2, so the day must also read back unchanged. */
+const isCalendarDate = (v: string): boolean =>
+  YMD.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().slice(0, 10) === v;
 /** HTTP statuses for a rule set that cannot answer (conflict) and for a request the rules refuse. */
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
@@ -526,7 +531,7 @@ export class QcRules {
       if (q.kind === 'yes_no') facts[q.fact] = v === true;
       else if (
         q.kind === 'date' &&
-        (typeof v !== 'string' || !YMD.test(v) || Number.isNaN(Date.parse(v)))
+        (typeof v !== 'string' || !isCalendarDate(v))
       ) {
         const rule = this.record(ex.rule, at);
         return {

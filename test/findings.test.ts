@@ -888,7 +888,7 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     }
   });
 
-  test('a missing or badly written date, or an unknown exclusion, says what to fix', () => {
+  test('a missing or badly written date, a day that does not exist, or an unknown exclusion, says what to fix', () => {
     const r = qc.exclusionTest(
       {rule: R7, facts: {...vii('2025-08-01'), 'v.action_date': '08/01/2025'}},
       MONTH,
@@ -899,6 +899,17 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
       r.problem ?? '',
       /^Enter the date as year-month-day for "Date of the action/,
     );
+    // A day that does not exist is refused, even though Date.parse accepts it.
+    for (const bad of ['2025-02-30', '2025-04-31', '2025-13-01'])
+      assert.match(
+        qc.exclusionTest(
+          {rule: R7, facts: {...vii('2025-08-01'), 'v.action_date': bad}},
+          MONTH,
+          [],
+        ).problem ?? '',
+        /^Enter the date as year-month-day/,
+        bad,
+      );
     assert.match(
       qc.exclusionTest({rule: 'qc.other', facts: {}}, MONTH, []).problem ?? '',
       /not one of the variance exclusions in 7 CFR 275\.12\(d\)\(2\)/,
