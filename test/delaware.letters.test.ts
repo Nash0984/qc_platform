@@ -167,7 +167,7 @@ test('letters: merged content is right, the due date skips weekends and state ho
   );
   // 14 Oct 2026 + 10 days = Saturday 24 Oct; Monday 26 Oct is a configured holiday; so Tuesday 27 Oct.
   assert.equal(prev.responseDue, '2026-10-27');
-  assert.match(prev.text, new RegExp(`Review ${cases[0].reviewNo} `));
+  assert.ok(prev.text.includes(`Review ${cases[0].reviewNo} `), prev.text);
   assert.match(prev.text, /Demo household|household,/);
   assert.match(prev.text, /October 2026|2026/);
   assert.match(prev.text, /call 555-0100/);

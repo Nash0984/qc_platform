@@ -51,7 +51,7 @@ describe('legal floor', () => {
   });
   test('federal reviewers cannot be restricted (Memo 17-01)', () =>
     assert.match(
-      why(floor([{role: 'fns_reviewer', add: [], remove: ['case:read:all']}])),
+      why(floor([{role: 'fna_reviewer', add: [], remove: ['case:read:all']}])),
       /federal reviewer access/,
     ));
   test('the administrator never gets case powers', () =>
@@ -127,7 +127,7 @@ describe('legal floor', () => {
           floor(
             [
               {
-                role: 'fns_reviewer',
+                role: 'fna_reviewer',
                 add: [],
                 remove: ['analytics:read:state'],
               },
@@ -262,7 +262,7 @@ test('a change below the floor is refused at proposal and audited', async () => 
     'POST',
     '/api/access/changes',
     body({
-      changes: [{role: 'fns_reviewer', add: [], remove: ['case:read:all']}],
+      changes: [{role: 'fna_reviewer', add: [], remove: ['case:read:all']}],
     }),
   );
   assert.equal(r.status, 422);

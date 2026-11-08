@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month. Reads the 7 CFR 275.16(b) corrective action test record, its items and its percent thresholds, and runs it one item at a time through the rule engine. Turns a missing, ambiguous or out-of-range rule, or an unknown jurisdiction, into a domain error that says what to fix. Also lists rules used below the minimum evidence tier as provisional.
+ * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month. Reads the sampling yes-or-no records (no substitution, reselected cases reviewed each time, FNA approval for an alternative design, undersampling made up within the fiscal year) and refuses a record that says what the regulation does not allow. Reads the 7 CFR 275.16(b) corrective action test record, its items and its percent thresholds, and runs it one item at a time through the rule engine. Turns a missing, ambiguous or out-of-range rule, or an unknown jurisdiction, into a domain error that says what to fix. Also lists rules used below the minimum evidence tier as provisional.
  * @module domain/qc_rules
- * @see 7 USC 2013(a)(2)(B); 7 CFR 275.16(b); rule ids qc.* and snap.param.*
+ * @see 7 USC 2013(a)(2)(B); 7 CFR 275.11(b)(4), 275.11(c)(1), 275.11(c)(2); 7 CFR 275.16(b); rule ids qc.* and snap.param.*
  * @remarks
  * Data handled: none - rule parameters only; no personal data.
  * Access: none - read-only lookups; callers enforce access.
@@ -88,6 +88,13 @@ export interface CorrectiveActionTest {
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
 export const CORRECTIVE_ACTION_TEST_RULE = 'qc.cap.state_level_action_required';
+/** Sampling records the sample service reads where they apply (7 CFR 275.11(b)(4) and (c)(1)). */
+const ALTERNATIVE_DESIGN_RULE =
+  'qc.sample.alternative_design_requires_fns_approval';
+const SUBSTITUTION_RULE = 'qc.sample.substitution_allowed';
+const RESELECTION_RULE = 'qc.sample.reselected_case_reviewed_each_time';
+/** 7 CFR 275.11(c)(2): excessive undersampling is corrected within the annual review period. */
+const UNDERSAMPLING_RULE = 'qc.sample.undersampling_correction_required';
 /**
  * 7 CFR 275.16(b)(2) covers "the causes of other errors/deficiencies detected through quality control, including error rates of 1 percent or more in negative cases".
  * A negative case error rate under the threshold does not clear the item, so a person checks it. No rule record field says this yet (.handoff/backlog.md).
@@ -204,7 +211,7 @@ export class QcRules {
       throw e;
     }
   }
-  /** The tolerance in force for a sample month, or null when FNS has not published one and none has been entered. */
+  /** The tolerance in force for a sample month, or null when FNA has not published one and none has been entered. */
   toleranceCentsOrNull(sampleMonth: string): number | null {
     try {
       return this.toleranceCents(sampleMonth);
@@ -271,6 +278,77 @@ export class QcRules {
       ruleId,
       tier: this.record(ruleId, rulesInForceOn).source.tier,
     };
+  }
+  /** The record behind an alternative sample design (7 CFR 275.11(b)(4)): whether the design needs FNA approval, with the record's id and tier for the plan. */
+  alternativeDesignRule(rulesInForceOn: string): {
+    requiresApproval: boolean;
+    ruleId: string;
+    tier: number;
+  } {
+    const ruleId = ALTERNATIVE_DESIGN_RULE;
+    return {
+      requiresApproval: this.yesNo(ruleId, rulesInForceOn),
+      ruleId,
+      tier: this.record(ruleId, rulesInForceOn).source.tier,
+    };
+  }
+  /** 7 CFR 275.11(c)(1): a household drawn for the sample is never replaced. The record must say false; the citation goes in the refusal a person sees. */
+  substitutionRule(sampleMonth: string): {ruleId: string; citation: string} {
+    return this.fixedYesNo(
+      SUBSTITUTION_RULE,
+      rulesInForceOnForSampleMonth(sampleMonth),
+      false,
+      'a sampled household is never replaced: the sample list keeps every row as loaded',
+    );
+  }
+  /** 7 CFR 275.11(c)(1): a case drawn again under a new review number is reviewed again. The record must say true. */
+  reselectionRule(sampleMonth: string): {ruleId: string; citation: string} {
+    return this.fixedYesNo(
+      RESELECTION_RULE,
+      rulesInForceOnForSampleMonth(sampleMonth),
+      true,
+      'each review number on the sample list becomes its own review, even when the case number was drawn before',
+    );
+  }
+  /** 7 CFR 275.11(c)(2): whether excessive undersampling must be made up within the fiscal year. Null when the record says false; else the record's id and the citation for the notice a person sees. */
+  undersamplingRule(
+    rulesInForceOn: string,
+  ): {ruleId: string; citation: string} | null {
+    const ruleId = UNDERSAMPLING_RULE;
+    if (!this.yesNo(ruleId, rulesInForceOn)) return null;
+    return {
+      ruleId,
+      citation: this.record(ruleId, rulesInForceOn).source.citation.split(
+        ',',
+      )[0],
+    };
+  }
+  /** A true-or-false parameter. A record of another kind is refused with what to fix. */
+  private yesNo(id: string, rulesInForceOn: string): boolean {
+    const v = this.valueAt<unknown>(id, rulesInForceOn);
+    if (typeof v !== 'boolean')
+      throw new DomainError(
+        'bad_value',
+        `Rule "${id}" must be true or false. Fix the record, then try again.`,
+        CONFLICT,
+      );
+    return v;
+  }
+  /** A true-or-false rule the platform is built to: the record must hold the value the regulation sets, or the work stops with what to fix. */
+  private fixedYesNo(
+    id: string,
+    rulesInForceOn: string,
+    expected: boolean,
+    builtTo: string,
+  ): {ruleId: string; citation: string} {
+    const rule = this.record(id, rulesInForceOn);
+    if (this.yesNo(id, rulesInForceOn) !== expected)
+      throw new DomainError(
+        'bad_value',
+        `Rule "${id}" from ${rule.jurisdiction} says ${String(!expected)}, but ${builtTo} (${rule.source.citation.split(',')[0]}). Set the record back to ${String(expected)}, then try again.`,
+        CONFLICT,
+      );
+    return {ruleId: id, citation: rule.source.citation.split(',')[0]};
   }
   /** A rule record in force for this jurisdiction on a date. */
   private record(id: string, rulesInForceOn: string): RuleRecord {

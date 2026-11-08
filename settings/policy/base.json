@@ -1,5 +1,5 @@
 {
-  "$comment": "Starting policy shared by every State: roles and their permissions, separation of duties, human-review gates, authentication policy, workflow, letters and notices. A State's policy file extends this and changes only what the State decides. Values marked as demonstration values are placeholders.",
+  "$comment": "Starting policy shared by every agency: roles and their permissions, separation of duties, human-review gates, authentication policy, workflow, letters and notices. An agency's policy file extends this and changes only what the agency decides. Values marked as demonstration values are placeholders.",
   "vocabulary": {
     "qc_reviewer": "QC reviewer",
     "qc_supervisor": "QC supervisor",
@@ -7,7 +7,7 @@
     "iee_worker": "Eligibility worker",
     "iee_supervisor": "Eligibility supervisor",
     "county_staff": "Local office lead",
-    "$note": "States use different titles. Delaware RFI HSS-25-050: Program Compliance Specialist I/II. NYC HRA: QC Case Review Supervisor. Minnesota: QC Lead Worker. Retitle here without code changes."
+    "$note": "Agencies use different titles. Delaware RFI HSS-25-050: Program Compliance Specialist I/II. NYC HRA: QC Case Review Supervisor. Minnesota: QC Lead Worker. Retitle here without code changes."
   },
   "roleFunctions": {
     "$note": "Which roles do each job. Retitle or add roles here, not in code.",
@@ -266,7 +266,7 @@
         }
       ]
     },
-    "fns_reviewer": {
+    "fna_reviewer": {
       "kind": "human",
       "casework": false,
       "readOnly": true,
@@ -398,7 +398,7 @@
     ["iee_worker", "qc_director"],
     ["iee_worker", "policy_staff"],
     ["iee_worker", "county_staff"],
-    ["iee_worker", "fns_reviewer"],
+    ["iee_worker", "fna_reviewer"],
     ["iee_worker", "security_auditor"],
     ["iee_worker", "security_manager"],
     ["iee_worker", "system_admin"],
@@ -408,7 +408,7 @@
     ["iee_supervisor", "qc_director"],
     ["iee_supervisor", "policy_staff"],
     ["iee_supervisor", "county_staff"],
-    ["iee_supervisor", "fns_reviewer"],
+    ["iee_supervisor", "fna_reviewer"],
     ["iee_supervisor", "security_auditor"],
     ["iee_supervisor", "security_manager"],
     ["iee_supervisor", "system_admin"],
@@ -419,7 +419,7 @@
     ["call_center_staff", "qc_director"],
     ["call_center_staff", "policy_staff"],
     ["call_center_staff", "county_staff"],
-    ["call_center_staff", "fns_reviewer"],
+    ["call_center_staff", "fna_reviewer"],
     ["call_center_staff", "security_auditor"],
     ["call_center_staff", "security_manager"],
     ["call_center_staff", "system_admin"],
@@ -439,7 +439,7 @@
     ["qa_vendor", "qc_supervisor"],
     ["qa_vendor", "qc_director"],
     ["qa_vendor", "system_admin"],
-    ["qa_vendor", "fns_reviewer"],
+    ["qa_vendor", "fna_reviewer"],
     ["qa_vendor", "policy_staff"]
   ],
   "separationOfDuties": [
@@ -563,7 +563,7 @@
     {
       "id": "HG-9",
       "name": "Access changes: concurrence",
-      "decides": "concur in or refuse an approved change to what a role may do, as the State's designated security manager",
+      "decides": "concur in or refuse an approved change to what a role may do, as the agency's designated security manager",
       "requiredRole": "security_manager",
       "stepUp": true,
       "reasonRequired": true,
@@ -581,7 +581,7 @@
     {
       "id": "HG-11",
       "name": "Eligibility-system mappings",
-      "decides": "approve or reject a State's mapping from its eligibility-system extract to the platform's case model",
+      "decides": "approve or reject an agency's mapping from its eligibility-system extract to the platform's case model",
       "requiredRole": "qc_director",
       "stepUp": true,
       "reasonRequired": true,
@@ -600,6 +600,15 @@
       "id": "HG-13",
       "name": "Sign-in reset",
       "decides": "reset another person's passkeys, security keys and authenticator app after a lost key, and end their sessions",
+      "requiredRole": "security_manager",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-14",
+      "name": "Privileged role grant",
+      "decides": "approve or refuse an administrator's request to give another person a privileged role, or to turn back on a turned-off account that has one",
       "requiredRole": "security_manager",
       "stepUp": true,
       "reasonRequired": true,
@@ -642,7 +651,7 @@
       "map": {}
     },
     "idpStaffRefClaim": "staff_id",
-    "$note": "Staff sign in through the State's identity provider (OIDC or SAML, IAL2/AAL2 federation), added here per state. localSignIn decides who may use a platform-held password: break_glass_only (default), off, or demo (test and training deployments only)."
+    "$note": "Staff sign in through the agency's identity provider (OIDC or SAML, IAL2/AAL2 federation), added here per agency. localSignIn decides who may use a platform-held password: break_glass_only (default), off, or demo (test and training deployments only)."
   },
   "workflow": {
     "stages": [
@@ -720,9 +729,14 @@
     "maxUploadBytes": 2000000
   },
   "accountManagement": {
-    "$note": "NIST 800-53 AC-2 with FedRAMP Moderate values: switch off after 90 days unused, warn 14 and 3 days before (AC-2(3)(d)); tell the security manager about account changes within 8 hours (AC-2(h)); review privileged access every 3 months and the rest every 12 (AC-2(j)); report unusual use of privileged accounts to the ISSO role (AC-2(12)). Each State sets its own time zone and work hours.",
+    "$note": "NIST 800-53 AC-2 with FedRAMP Moderate values: switch off after 90 days unused, warn 14 and 3 days before (AC-2(3)(d)); tell the security manager about account changes within 8 hours (AC-2(h)); review privileged access every 3 months and the rest every 12 (AC-2(j)); report unusual use of privileged accounts to the ISSO role (AC-2(12)). Each agency sets its own time zone and work hours.",
     "inactivity": {"disableAfterDays": 90, "warnDaysBefore": [14, 3]},
-    "privilegedRoles": ["system_admin", "security_manager", "security_auditor"],
+    "privilegedRoles": [
+      "system_admin",
+      "security_manager",
+      "security_auditor",
+      "qc_director"
+    ],
     "notifyRoles": ["security_manager"],
     "fallbackRoles": ["security_auditor"],
     "reviews": {

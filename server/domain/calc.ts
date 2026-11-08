@@ -296,7 +296,7 @@ export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   };
 }
 
-/** Rule id of the error tolerance threshold: the one input to `qc.counts` that FNS publishes each year and that may not exist yet. */
+/** Rule id of the error tolerance threshold: the one input to `qc.counts` that FNA publishes each year and that may not exist yet. */
 const TOLERANCE_ID = 'snap.param.tolerance';
 
 /**

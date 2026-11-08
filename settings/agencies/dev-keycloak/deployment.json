@@ -40,7 +40,7 @@
         "qcp-iee_worker": ["iee_worker"],
         "qcp-county_staff": ["county_staff"],
         "qcp-call_center_staff": ["call_center_staff"],
-        "qcp-fns_reviewer": ["fns_reviewer"],
+        "qcp-fna_reviewer": ["fna_reviewer"],
         "qcp-system_admin": ["system_admin"],
         "qcp-security_auditor": ["security_auditor"],
         "qcp-security_manager": ["security_manager"],

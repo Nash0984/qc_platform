@@ -30,6 +30,8 @@ const ACTIONS: Record<string, string> = {
   'user.change': 'Changed an account',
   'user.update': 'Updated an account',
   'user.roles': 'Changed roles',
+  'role_grant.request': 'Asked for a privileged role',
+  'role_grant.decide': 'Decided a privileged role request',
   'user.roles.withheld': 'Role change held back',
   'user.disable': 'Turned off an account',
   'user.enable': 'Turned on an account',

@@ -141,15 +141,15 @@ async function readPicture(
 
 /** Spread of grey values and the variance of the Laplacian: a low second number means few sharp edges. */
 function sharpness(
-  g: ArrayLike<number>,
+  g: ArrayLike<number> & Iterable<number>,
   w: number,
   h: number,
 ): {spread: number; lap: number} {
   let sum = 0,
     sq = 0;
-  for (let i = 0; i < g.length; i++) {
-    sum += g[i];
-    sq += g[i] * g[i];
+  for (const v of g) {
+    sum += v;
+    sq += v * v;
   }
   const mean = sum / g.length;
   const spread = Math.sqrt(Math.max(0, sq / g.length - mean * mean));

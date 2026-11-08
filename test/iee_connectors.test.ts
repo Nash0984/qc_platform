@@ -11,6 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {mkdtempSync, writeFileSync, symlinkSync, mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -269,16 +270,11 @@ test('sftp: reads through a read-only client; timeout, transport failure and ove
 });
 
 test('errors never carry credentials: userinfo, query strings, tokens and long opaque strings are removed', () => {
+  const opaque = randomBytes(24).toString('hex');
   const s = redact(
-    'GET https://bob:pw@host.example.test/x?token=abc123&k=1 failed, Bearer sk_live_abcdefghijklmnopqrstuvwxyz0123456789 password=hunter2',
+    `GET https://bob:pw@host.example.test/x?token=abc123&k=1 failed, Bearer tok_${opaque} password=hunter2`,
   );
-  for (const leak of [
-    'bob',
-    ':pw',
-    'abc123',
-    'hunter2',
-    'abcdefghijklmnopqrstuvwxyz0123456789',
-  ])
+  for (const leak of ['bob', ':pw', 'abc123', 'hunter2', opaque])
     assert.ok(!s.includes(leak), leak);
 });
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client for the JSON API: shared session state, CSRF header, the hourly State sign-in check, permission checks (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers.
+ * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers.
  * @module lib/api
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -90,15 +90,20 @@ export const S: {
   pub: null,
   ref: null,
 };
-/** A role's display name: the State's own word for it when it has one, otherwise the role code made readable ("system_admin" becomes "System admin", "qa_vendor" becomes "QA vendor"). Use this everywhere a role is shown. */
+/** A role's display name: the agency's own word for it when it has one, otherwise the role code made readable ("system_admin" becomes "System admin", "qa_vendor" becomes "QA vendor"). Use this everywhere a role is shown. */
 export const roleName = (r: string): string => {
   const own = S.pub?.vocabulary?.[r];
   if (typeof own === 'string' && own) return own;
   const t = r
     .split('_')
-    .map(w => (['qc', 'qa', 'fns', 'iee'].includes(w) ? w.toUpperCase() : w))
+    .map(w => (['qc', 'qa', 'fna', 'iee'].includes(w) ? w.toUpperCase() : w))
     .join(' ');
   return t ? t[0].toUpperCase() + t.slice(1) : r;
+};
+/** A role's display name for the middle of a sentence: "Security manager" becomes "security manager"; a name such as "QC director" stays. */
+export const roleWords = (r: string): string => {
+  const n = roleName(r);
+  return /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
 };
 
 export class ApiError extends Error {
@@ -150,7 +155,7 @@ async function request<T>(
   } catch {
     /* empty */
   }
-  // DE-7.4: the hourly check with the State's sign-in is due. The page stays as it is so the person can copy unsaved work first.
+  // DE-7.4: the hourly check with the agency's sign-in is due. The page stays as it is so the person can copy unsaved work first.
   if (res.status === 401 && j?.error === 'reauth_required')
     window.dispatchEvent(new Event('qc:reauth'));
   else if (
@@ -214,7 +219,7 @@ export async function saveFile(
   URL.revokeObjectURL(a.href);
 }
 
-/** The hourly check with the State's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from a State sign-in. */
+/** The hourly check with the agency's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from the agency's sign-in. */
 export interface Recheck {
   provider: string;
   label: string;
@@ -229,7 +234,7 @@ export const recheckSoon = () => {
   const r = recheck();
   return !!r && Date.now() >= Date.parse(r.earlyAt);
 };
-/** Goes to the State's sign-in and back to `path` (the current page by default). Returns false when this session has no State sign-in. */
+/** Goes to the agency's sign-in and back to `path` (the current page by default). Returns false when this session has no agency sign-in. */
 export function recheckTrip(path?: string): boolean {
   const r = recheck();
   if (!r) return false;
@@ -306,7 +311,7 @@ export const daysLeft = (iso: string) =>
   );
 
 /** Days-left window that counts as "due soon" across dashboards. */
-/** Days before the due date that screens call a case due soon, set by the State's configuration. */
+/** Days before the due date that screens call a case due soon, set by the agency's configuration. */
 export const dueSoonDays = (): number => S.ref!.dueSoonDays;
 export interface Case {
   id: string;

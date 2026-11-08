@@ -6,12 +6,14 @@
  * @module routes/documents
  * @remarks
  * Data handled: Uploaded case documents (up to about 14 MB each) can hold any personal data; they are passed to `DocumentService`, and this file does no sealing or redaction.
- * Access: enforced in `DocumentService` (for example doc:upload:assigned and doc:upload:unit for upload), not here.
+ * Access: enforced in `DocumentService` (for example doc:upload:assigned and doc:upload:unit for upload), `DocumentRequirementService` and `DocumentRetentionService`, not here.
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
 import type {DocumentService} from '../domain/documents/service.js';
+import type {DocumentRequirementService} from '../domain/documents/requirements.js';
+import type {DocumentRetentionService} from '../domain/documents/retention.js';
 import {DOC_TYPES, DOC_TYPE_LABEL} from '../domain/documents/reference.js';
 
 const p = (req: FastifyRequest) => req.params as {id: string};
@@ -22,6 +24,8 @@ export function registerDocumentRoutes(
   app: FastifyInstance,
   d: {
     svc: DocumentService;
+    requirements: DocumentRequirementService;
+    retention: DocumentRetentionService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
@@ -61,17 +65,21 @@ export function registerDocumentRoutes(
   );
 
   app.get('/api/document-requirements', async req =>
-    d.svc.listRequirements(await who(req)),
+    d.requirements.listRequirements(await who(req)),
   );
   app.post('/api/document-requirements', async req =>
-    d.svc.createRequirement(await who(req), req.body),
+    d.requirements.createRequirement(await who(req), req.body),
   );
   app.post('/api/document-requirements/:id/approve', async req => {
-    await d.svc.approveRequirement(await who(req), p(req).id, req.body);
+    await d.requirements.approveRequirement(
+      await who(req),
+      p(req).id,
+      req.body,
+    );
     return {ok: true};
   });
   app.post('/api/document-requirements/:id/retire', async req => {
-    await d.svc.retireRequirement(
+    await d.requirements.retireRequirement(
       await who(req),
       p(req).id,
       reason.parse(req.body).reason,
@@ -80,23 +88,23 @@ export function registerDocumentRoutes(
   });
 
   app.get('/api/verification-sources', async req =>
-    d.svc.listSources(await who(req)),
+    d.requirements.listSources(await who(req)),
   );
   app.post('/api/verification-sources/:id/basis', async req => {
-    await d.svc.checkSourceBasis(await who(req), p(req).id, req.body);
+    await d.requirements.checkSourceBasis(await who(req), p(req).id, req.body);
     return {ok: true};
   });
   app.post('/api/verification-sources/:id/readiness', async req => {
-    await d.svc.setReadiness(await who(req), p(req).id, req.body);
+    await d.requirements.setReadiness(await who(req), p(req).id, req.body);
     return {ok: true};
   });
 
   app.post('/api/documents/:id/retention', async req => {
-    await d.svc.setRetention(await who(req), p(req).id, req.body);
+    await d.retention.setRetention(await who(req), p(req).id, req.body);
     return {ok: true};
   });
   app.post('/api/documents/:id/hold', async req => {
-    await d.svc.placeHold(
+    await d.retention.placeHold(
       await who(req),
       p(req).id,
       reason.parse(req.body).reason,
@@ -104,7 +112,7 @@ export function registerDocumentRoutes(
     return {ok: true};
   });
   app.post('/api/documents/:id/hold/release', async req => {
-    await d.svc.releaseHold(
+    await d.retention.releaseHold(
       await who(req),
       p(req).id,
       reason.parse(req.body).reason,
@@ -112,10 +120,10 @@ export function registerDocumentRoutes(
     return {ok: true};
   });
   app.post('/api/document-retention/sweep', async req =>
-    d.svc.sweep(await who(req)),
+    d.retention.sweep(await who(req)),
   );
   app.post('/api/documents/:id/dispose', async req =>
-    d.svc.proposeDisposal(
+    d.retention.proposeDisposal(
       await who(req),
       p(req).id,
       reason.parse(req.body).reason,
@@ -126,9 +134,14 @@ export function registerDocumentRoutes(
       .object({approve: z.boolean(), note: z.string().max(300).optional()})
       .strict()
       .parse(req.body);
-    return d.svc.decideDisposal(await who(req), p(req).id, b.approve, b.note);
+    return d.retention.decideDisposal(
+      await who(req),
+      p(req).id,
+      b.approve,
+      b.note,
+    );
   });
   app.get('/api/document-disposals', async req =>
-    d.svc.disposalLog(await who(req)),
+    d.retention.disposalLog(await who(req)),
   );
 }

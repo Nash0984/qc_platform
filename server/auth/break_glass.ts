@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Local break-glass administrator: the account exists but is disabled, two other people approve a time-limited enablement, and every use is logged.
+ * @file Local break-glass administrator: the account is created turned off in one INSERT, two other people approve a time-limited enablement, and every use is logged.
  * @module auth/break_glass
  * @see DE-7.7 (docs/TEST_MAP.md)
  * @remarks
@@ -162,8 +162,9 @@ export class BreakGlassService {
       actorId: p.id,
       // Two other people approve each time the account is turned on, so the role needs no separate role request.
       twoPersonControl: true,
+      // Created turned off in the same INSERT: it is never an active privileged account before two other people approve a use.
+      disabled: true,
     });
-    await this.db.query("UPDATE users SET status='disabled' WHERE id=$1", [id]);
     await this.log(p, 'breakglass.provision', id);
     return {id};
   }

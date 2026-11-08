@@ -59,7 +59,8 @@ export function providerFor(
   id: string,
   extra: Record<string, () => ModelProvider> = {},
 ): ModelProvider {
-  const make = {...PROVIDERS, ...extra}[id];
+  const all = new Map(Object.entries({...PROVIDERS, ...extra}));
+  const make = all.get(id);
   if (!make) throw new Error(`Unknown policy chat provider "${id}"`);
   return make();
 }

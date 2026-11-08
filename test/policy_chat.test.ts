@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {PolicyChatService} from '../server/domain/policy_chat/service.js';
+import {providerFor} from '../server/domain/policy_chat/provider.js';
 import type {
   ModelProvider,
   ComposeInput,
@@ -789,4 +790,15 @@ test('X-19.12: an engine error is a refusal: no answer, no sources, no case valu
   );
   const t = await w.chat.thread(who, r.threadId);
   assert.equal(t.exchanges[0].passages.length, 0);
+});
+
+test('a provider name is looked up only among the registered providers, never among built-in object keys', () => {
+  assert.equal(
+    providerFor('placeholder').constructor.name,
+    'PlaceholderProvider',
+  );
+  for (const id of ['toString', 'constructor', '__proto__', 'hasOwnProperty'])
+    assert.throws(() => providerFor(id), {
+      message: `Unknown policy chat provider "${id}"`,
+    });
 });

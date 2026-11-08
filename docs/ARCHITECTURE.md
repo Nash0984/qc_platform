@@ -67,15 +67,16 @@ At intake the server sets the case due date. It adds the days from the rule `qc.
 
 A gate names who may decide, whether a recent multi-factor sign-in is needed (step-up) and whether the person must give a written reason. `settings/policy/base.json` lists the gates. This table groups them.
 
-| Gates         | Decision                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| HG-1 to HG-6  | Findings, model suggestions, supervisory review, intake exceptions, transmittal and disputes. |
-| HG-7          | A change to a rule value, source or verified status.                                          |
-| HG-8 and HG-9 | A change to what a role may do. The director approves. The security manager concurs.          |
-| HG-10         | The extra check list settings.                                                                |
-| HG-11         | An eligibility-system field mapping.                                                          |
-| HG-12         | The help contacts and help topics each role sees.                                             |
-| HG-13         | A sign-in reset after a lost passkey or security key. The security manager decides.           |
+| Gates         | Decision                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| HG-1 to HG-6  | Findings, model suggestions, supervisory review, intake exceptions, transmittal and disputes.              |
+| HG-7          | A change to a rule value, source or verified status.                                                       |
+| HG-8 and HG-9 | A change to what a role may do. The director approves. The security manager concurs.                       |
+| HG-10         | The extra check list settings.                                                                             |
+| HG-11         | An eligibility-system field mapping.                                                                       |
+| HG-12         | The help contacts and help topics each role sees.                                                          |
+| HG-13         | A sign-in reset after a lost passkey or security key. The security manager decides.                        |
+| HG-14         | A privileged role given by hand, or turning back on an account that has one. The security manager decides. |
 
 Every gate needs a person signed in with multi-factor sign-in. The system can suggest, but it cannot decide. `Policy.canDecide` in `server/policy/permissions.ts` enforces this. An API key cannot decide either.
 
@@ -90,10 +91,6 @@ Every gate needs a person signed in with multi-factor sign-in. The system can su
 
 Role pairs in `roleExclusions` are checked when you assign roles. For example, a system administrator cannot also hold a reviewer role.
 
-{% hint style="warning" %}
-The `@see` line in `server/policy/permissions.ts` (line 7) still says HG-1 to HG-11 and SOD-1 to SOD-6. The settings file lists HG-1 to HG-12 and SOD-1 to SOD-7.
-{% endhint %}
-
 ## Intake from the eligibility system
 
 The platform reads from the eligibility system. It never writes back.
@@ -101,6 +98,7 @@ The platform reads from the eligibility system. It never writes back.
 - `POST /api/intake` takes one case. `POST /api/intake/batch` takes a batch. Both need a key with the `intake:write` permission.
 - A review number must be six digits. It is unique within an agency, so a second copy of the same case is refused.
 - When the agency turns on `sampling.requireSampleList`, a case needs a sample list for its month and type.
+- `sampling.undersampleLimitPct` (default 5, from 0 to 50) is how far, in percent, the sample list may fall behind the plan's share for the months so far. Past it, the plan read says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)).
 - `server/iee/` loads extract files on a schedule, under a field mapping that a director approves (gate HG-11).
 
 Not built: serving the web app under a host system's path. Sign-in through the host's identity provider works today through OIDC and SAML.

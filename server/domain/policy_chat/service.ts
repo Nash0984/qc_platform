@@ -90,6 +90,73 @@ export type ChatEvent =
   | {type: 'answer'; answer: ChatAnswer};
 type CaseReader = Pick<CaseService, 'get'>;
 
+/** What one question carries through the steps of an answer. */
+interface Asked {
+  question: string;
+  caseId?: string;
+  earlier: string[];
+  rulesInForceOn: string;
+  computed: ComputedFact[];
+}
+/** The passages an answer rests on, as sent to the model and as shown with citations. */
+interface Found {
+  passages: Passage[];
+  shown: ChatAnswer['passages'];
+  notCoveredBySources: string[];
+}
+interface Worded {
+  answer: string | null;
+  mode: ChatAnswer['mode'];
+  modelRejected?: string;
+}
+type Variance = NonNullable<Awaited<ReturnType<CaseReader['get']>>['variance']>;
+
+const asPassage = (c: Chunk): Passage => ({
+  id: c.id,
+  label: `${c.label} - ${c.citation}`,
+  text: c.text.slice(0, CHUNK_LIMIT),
+});
+
+/** The six case figures the chat may quote, as dollar amounts and codes. */
+function caseFigures(
+  caseId: string,
+  V: Variance,
+  tol: number | null,
+): ComputedFact[] {
+  const counts = V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no';
+  return [
+    {
+      id: `case:${caseId}:allotA`,
+      label: 'Allotment the agency authorized for the sample month',
+      value:
+        V.authorizedCents === null || V.authorizedCents === undefined
+          ? 'not recorded yet'
+          : usd(V.authorizedCents),
+    },
+    {
+      id: `case:${caseId}:allotB`,
+      label: 'Allotment from the QC figures',
+      value: usd(V.b.allot),
+    },
+    {id: `case:${caseId}:amount`, label: 'Error amount', value: usd(V.amt)},
+    {
+      id: `case:${caseId}:tolerance`,
+      label: 'Error tolerance threshold',
+      value: tol === null ? 'not yet published by FNA' : usd(tol),
+    },
+    {
+      id: `case:${caseId}:counts`,
+      label: 'Counts toward the error rate',
+      value: counts,
+    },
+    {
+      id: `case:${caseId}:item8`,
+      label: 'FNS-380-1 Item 8 code',
+      value: String(V.item8),
+    },
+  ];
+}
+
 /**
  * Policy chat. The rules engine computes; stored rules and source text are retrieved and cited; a model, when one is configured, only words
  * the result and is checked before it is shown. Every exchange is kept unchangeable and tied to the audit chain and to the case it concerned.
@@ -195,129 +262,124 @@ export class PolicyChatService {
     emit?: (e: ChatEvent) => void,
   ): Promise<ChatAnswer> {
     const b = AskSchema.parse(input);
+    await this.mayAsk(p);
+    const question = b.question.replace(SSN, '[number removed]');
+    const thread = await this.threadContext(p, b.threadId);
+    const caseId = thread.caseId ?? b.caseId;
+    const facts = caseId ? await this.caseFacts(p, caseId) : undefined;
+    const asked: Asked = {
+      question,
+      caseId,
+      earlier: thread.earlier,
+      rulesInForceOn: facts?.rulesInForceOn ?? b.rulesInForceOn ?? this.today(),
+      computed: facts?.computed ?? [],
+    };
+    const found = await this.material(asked, facts?.traceRuleIds ?? []);
+    emit?.({type: 'sources', passages: found.shown, computed: asked.computed});
+    const worded = await this.word(asked, found);
+    const refused = worded.mode === 'no_answer';
+    const kept = await this.keep(p, b.threadId, asked, found, worded);
+    const result: ChatAnswer = {
+      id: kept.id,
+      threadId: kept.threadId,
+      mode: worded.mode,
+      answer: worded.answer,
+      passages: refused ? [] : found.shown,
+      computed: refused ? [] : asked.computed,
+      notCoveredBySources: found.notCoveredBySources,
+      auditHead: kept.head,
+      provider: this.provider.id,
+      modelRejected: worded.modelRejected,
+    };
+    emit?.({type: 'answer', answer: result});
+    return result;
+  }
+
+  /** Only a person may ask, and only while the chat is on; a refusal while it is off is audited. */
+  private async mayAsk(p: Principal): Promise<void> {
     if (p.kind !== 'human')
       throw new DomainError(
         'forbidden',
         'Only people can use the policy chat',
         403,
       );
-    const st = await this.status();
-    if (!st.enabled) {
-      await this.audit.append({
-        actorId: p.id,
-        actorRoles: p.roles,
-        action: 'policy_chat.ask',
-        resourceType: 'policy_chat',
-        outcome: 'deny',
-        detail: {reason: 'switched off'},
-      });
-      throw new DomainError('disabled', 'The policy chat is turned off', 503);
-    }
-    const question = b.question.replace(SSN, '[number removed]');
-    let caseId = b.caseId;
-    let earlier: string[] = [];
-    if (b.threadId) {
-      const t = await one<{
-        id: string;
-        user_id: string;
-        case_id: string | null;
-      }>(
+    if ((await this.status()).enabled) return;
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'policy_chat.ask',
+      resourceType: 'policy_chat',
+      outcome: 'deny',
+      detail: {reason: 'switched off'},
+    });
+    throw new DomainError('disabled', 'The policy chat is turned off', 503);
+  }
+
+  /** A follow-up: the conversation's case and its last four questions, oldest first. Only the person who started it may continue it. */
+  private async threadContext(
+    p: Principal,
+    threadId: string | undefined,
+  ): Promise<{caseId?: string; earlier: string[]}> {
+    if (!threadId) return {earlier: []};
+    const t = await one<{
+      id: string;
+      user_id: string;
+      case_id: string | null;
+    }>(
+      this.db,
+      'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2',
+      [threadId, this.cfg.agencyId],
+    );
+    if (!t || t.user_id !== p.id)
+      throw new DomainError('not_found', 'Conversation not found', 404);
+    const earlier = (
+      await q<{question: string}>(
         this.db,
-        'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2',
-        [b.threadId, this.cfg.agencyId],
-      );
-      if (!t || t.user_id !== p.id)
-        throw new DomainError('not_found', 'Conversation not found', 404);
-      caseId = t.case_id ?? caseId;
-      earlier = (
-        await q<{question: string}>(
-          this.db,
-          'SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4',
-          [b.threadId],
-        )
+        'SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4',
+        [threadId],
       )
-        .map(r => r.question)
-        .reverse();
-    }
-    let rulesInForceOn = b.rulesInForceOn ?? this.today();
-    let computed: ComputedFact[] = [];
-    let traceRuleIds: string[] = [];
+    )
+      .map(r => r.question)
+      .reverse();
+    return {caseId: t.case_id ?? undefined, earlier};
+  }
 
-    if (caseId) {
-      const c = await this.cases.get(p, caseId); // enforces who may read this case, and audits the read
-      rulesInForceOn = `${c.summary.sampleMonth}-01`;
-      const V = c.variance;
-      if (V) {
-        const tol: number | null = c.toleranceCents;
-        computed = [
-          {
-            id: `case:${caseId}:allotA`,
-            label: 'Allotment the agency authorized for the sample month',
-            value:
-              V.authorizedCents === null || V.authorizedCents === undefined
-                ? 'not recorded yet'
-                : usd(V.authorizedCents),
-          },
-          {
-            id: `case:${caseId}:allotB`,
-            label: 'Allotment from the QC figures',
-            value: usd(V.b.allot),
-          },
-          {
-            id: `case:${caseId}:amount`,
-            label: 'Error amount',
-            value: usd(V.amt),
-          },
-          {
-            id: `case:${caseId}:tolerance`,
-            label: 'Error tolerance threshold',
-            value: tol === null ? 'not yet published by FNA' : usd(tol),
-          },
-          {
-            id: `case:${caseId}:counts`,
-            label: 'Counts toward the error rate',
-            value:
-              V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no',
-          },
-          {
-            id: `case:${caseId}:item8`,
-            label: 'FNS-380-1 Item 8 code',
-            value: String(V.item8),
-          },
-        ];
-        traceRuleIds = [
-          ...new Set<string>((V.trace ?? []).map(t => t.id)),
-        ].slice(0, 8);
-      }
-    }
+  /** The case's sample month and the figures the rules engine computed for it, with up to 8 rules from its trace. */
+  private async caseFacts(p: Principal, caseId: string) {
+    const c = await this.cases.get(p, caseId); // enforces who may read this case, and audits the read
+    const V = c.variance;
+    return {
+      rulesInForceOn: `${c.summary.sampleMonth}-01`,
+      computed: V ? caseFigures(caseId, V, c.toleranceCents) : [],
+      traceRuleIds: V
+        ? [...new Set<string>((V.trace ?? []).map(t => t.id))].slice(0, 8)
+        : [],
+    };
+  }
 
+  /** The passages an answer may rest on (trace rules first, then retrieved rules and manual pages), how each is cited, and the parts of the question nothing covers. */
+  private async material(asked: Asked, traceRuleIds: string[]): Promise<Found> {
+    const {question, rulesInForceOn} = asked;
+    const jurisdiction = this.cfg.brand.jurisdictionId;
+    const max = this.cfg.policyChat?.maxPassages ?? 6;
     const rules = await this.rules();
     const forced: Passage[] = ruleChunks(
       rules.filter(r => traceRuleIds.includes(r.id)),
       rulesInForceOn,
-      this.cfg.brand.jurisdictionId,
-    ).map(c => ({
-      id: c.id,
-      label: `${c.label} - ${c.citation}`,
-      text: c.text.slice(0, CHUNK_LIMIT),
-    }));
+      jurisdiction,
+    ).map(asPassage);
     const found = retrieve(
       question,
       rules,
       rulesInForceOn,
-      this.cfg.brand.jurisdictionId,
-      this.cfg.policyChat?.maxPassages ?? 6,
-      earlier.slice(-1).join(' '),
+      jurisdiction,
+      max,
+      asked.earlier.slice(-1).join(' '),
     );
-    const max = this.cfg.policyChat?.maxPassages ?? 6;
     const manualHits: Chunk[] = this.manual
       ? await this.manual.chunksFor(question, Math.ceil(max / 2))
       : [];
-    const fromManual: Passage[] = manualHits.map(c => ({
-      id: c.id,
-      label: `${c.label} - ${c.citation}`,
-      text: c.text.slice(0, CHUNK_LIMIT),
-    }));
+    const fromManual = manualHits.map(asPassage);
     const passages = [
       ...forced,
       ...[...found, ...fromManual].filter(
@@ -326,7 +388,6 @@ export class PolicyChatService {
           all.findIndex(y => y.id === f.id) === i,
       ),
     ].slice(0, max + forced.length + fromManual.length);
-
     const shown = passages.map(x => ({
       ...x,
       ...(x.id.startsWith('manual:')
@@ -336,51 +397,89 @@ export class PolicyChatService {
           }
         : citationFor(x.id, rules)),
     }));
+    const notCoveredBySources = await this.uncovered(question, rules, asked);
+    return {passages, shown, notCoveredBySources};
+  }
+
+  /** X-19.12: the parts of the question no rule, source or manual passage covers. */
+  private uncovered(
+    question: string,
+    rules: RuleRecord[],
+    asked: Asked,
+  ): Promise<string[]> {
+    const jurisdiction = this.cfg.brand.jurisdictionId;
+    const max = this.cfg.policyChat?.maxPassages ?? 6;
     const manualMax = Math.max(1, Math.ceil(max / 2));
-    const notCoveredBySources = await uncoveredParts(question, async part => [
-      ...ruleIndex(rules, rulesInForceOn, this.cfg.brand.jurisdictionId)
+    return uncoveredParts(question, async part => [
+      ...ruleIndex(rules, asked.rulesInForceOn, jurisdiction)
         .search(part, max)
         .map(h => h.chunk),
       ...sources()
         .search(part, max * 8)
-        .filter(h => visibleTo(h.chunk, this.cfg.brand.jurisdictionId))
+        .filter(h => visibleTo(h.chunk, jurisdiction))
         .slice(0, max)
         .map(h => h.chunk),
       ...(this.manual ? await this.manual.chunksFor(part, manualMax) : []),
     ]);
-    emit?.({type: 'sources', passages: shown, computed});
-    let answer: string | null = null;
-    let mode: ChatAnswer['mode'] = 'retrieval_only';
-    let modelRejected: string | undefined;
+  }
 
-    if (this.provider.configured() && passages.length + computed.length > 0) {
-      const input = {
-        question,
-        rulesInForceOn,
-        passages,
-        computed,
-        earlier,
-        notCoveredBySources,
+  /** Has the configured model word the answer, and checks its output. With no model, or nothing to rest on, the answer is the sources alone. */
+  private async word(asked: Asked, found: Found): Promise<Worded> {
+    const {passages, notCoveredBySources} = found;
+    if (
+      !this.provider.configured() ||
+      passages.length + asked.computed.length === 0
+    )
+      return {answer: null, mode: 'retrieval_only'};
+    const input = {
+      question: asked.question,
+      rulesInForceOn: asked.rulesInForceOn,
+      passages,
+      computed: asked.computed,
+      earlier: asked.earlier,
+      notCoveredBySources,
+    };
+    try {
+      const out = await this.provider.compose(input);
+      const problem = checkModelOutput(out, input);
+      return problem
+        ? {answer: null, mode: 'retrieval_only', modelRejected: problem}
+        : {answer: out.text, mode: 'model'};
+    } catch (e) {
+      // X-19.12: an engine error is a refusal. The sources alone are a weaker answer, so none are shown in its place.
+      return {
+        answer: null,
+        mode: 'no_answer',
+        modelRejected: `provider error: ${String((e as {message?: unknown} | null)?.message ?? e).slice(0, 160)}`,
       };
-      try {
-        const out = await this.provider.compose(input);
-        const problem = checkModelOutput(out, input);
-        if (problem) modelRejected = problem;
-        else {
-          answer = out.text;
-          mode = 'model';
-        }
-      } catch (e) {
-        // X-19.12: an engine error is a refusal. The sources alone are a weaker answer, so none are shown in its place.
-        modelRejected = `provider error: ${String((e as {message?: unknown} | null)?.message ?? e).slice(0, 160)}`;
-        mode = 'no_answer';
-      }
     }
-    const refused = mode === 'no_answer';
+  }
 
+  /** X-19.14: the State's period, counted from the day asked. With no period set, no date, so the sweep never removes the exchange. */
+  private keepUntil(): string | null {
+    const keepDays = this.cfg.policyChat?.keepDays;
+    if (keepDays === undefined) return null;
+    return new Date(
+      Date.parse(`${this.today()}T00:00:00Z`) + keepDays * 86_400_000,
+    )
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  /** Stores the exchange (and a new conversation for a first question), tied to the current audit head, and audits it. */
+  private async keep(
+    p: Principal,
+    threadIdIn: string | undefined,
+    asked: Asked,
+    found: Found,
+    worded: Worded,
+  ): Promise<{id: string; threadId: string; head: string}> {
+    const {question, caseId, rulesInForceOn, computed} = asked;
+    const {passages, notCoveredBySources} = found;
+    const {answer, mode, modelRejected} = worded;
     const id = randomUUID();
-    const threadId = b.threadId ?? randomUUID();
-    if (!b.threadId)
+    const threadId = threadIdIn ?? randomUUID();
+    if (!threadIdIn)
       await this.db.query(
         'INSERT INTO policy_chat_threads (id,agency_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)',
         [
@@ -400,16 +499,6 @@ export class PolicyChatService {
         )
       )?.hash ?? '0'.repeat(64);
     const computedJson = JSON.stringify(computed);
-    const keepDays = this.cfg.policyChat?.keepDays;
-    // X-19.14: the State's period, counted from the day asked. With no period set, no date, so the sweep never removes the exchange.
-    const keepUntil =
-      keepDays === undefined
-        ? null
-        : new Date(
-            Date.parse(`${this.today()}T00:00:00Z`) + keepDays * 86_400_000,
-          )
-            .toISOString()
-            .slice(0, 10);
     // The row keeps what reached the engine, even on a refusal, so a reviewer can rebuild the exchange.
     await this.db.query(
       `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,not_covered_by_sources,keep_until)
@@ -431,7 +520,7 @@ export class PolicyChatService {
         head,
         threadId,
         JSON.stringify(notCoveredBySources),
-        keepUntil,
+        this.keepUntil(),
       ],
     );
     await this.audit.append({
@@ -450,23 +539,10 @@ export class PolicyChatService {
         computedHash: sha(computedJson),
         modelRejected: modelRejected ?? null,
         notCoveredBySources,
-        keepDays: keepDays ?? null,
+        keepDays: this.cfg.policyChat?.keepDays ?? null,
       },
     });
-    const result: ChatAnswer = {
-      id,
-      threadId,
-      mode,
-      answer,
-      passages: refused ? [] : shown,
-      computed: refused ? [] : computed,
-      notCoveredBySources,
-      auditHead: head,
-      provider: this.provider.id,
-      modelRejected,
-    };
-    emit?.({type: 'answer', answer: result});
-    return result;
+    return {id, threadId, head};
   }
 
   /** X-10.1: the person's decision on an answer. Added, never changed; the newest decision is the current one. Only the person who asked can decide. */
