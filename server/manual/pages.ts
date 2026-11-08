@@ -201,7 +201,16 @@ export function splitDocument(
     }
     return out;
   }
-  const lines = raw.split('\n');
+  // RE2's \s is [\t\n\f\r ] and its . matches \r, where JavaScript's \s also takes no-break and other Unicode spaces.
+  // Lines are split on CRLF too and Unicode spaces become plain spaces, so a heading reads the same under both engines.
+  const lines = raw
+    .split(/\r?\n/)
+    .map(l =>
+      l.replace(
+        /[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff\v\f]/g,
+        ' ',
+      ),
+    );
   const re = RE2JS.compile(profile.pattern);
   const hasTitle = Object.hasOwn(re.namedGroups(), 'title');
   let start = 0;
@@ -293,6 +302,8 @@ const isDigit = (c: string | undefined) =>
 
 /** True when `section` appears in `citation` with no digit, or digit and dot, just before it and no digit, or dot and digit, just after it. A plain text search, so a section number is never read as an expression. */
 function namesSection(citation: string, section: string): boolean {
+  // An empty section is found at every position and never fails the digit checks, so it names nothing.
+  if (section === '') return false;
   for (
     let at = citation.indexOf(section);
     at !== -1;

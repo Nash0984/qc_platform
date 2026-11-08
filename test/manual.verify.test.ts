@@ -315,6 +315,24 @@ test('a heading pattern runs in linear time: a pattern that backtracks still spl
   ]);
 });
 
+test('a heading after a no-break space or on a CRLF line splits the same as a plain one, and an empty section names no rule', () => {
+  const pages = splitDocument(
+    'doc',
+    '621.3\u00a0Income\r\nbody one\r\n622 Next\r\nbody two',
+    HEADING,
+  );
+  assert.deepEqual(
+    pages.map(p => [p.section, p.title]),
+    [
+      ['621.3', 'Income'],
+      ['622', 'Next'],
+    ],
+  );
+  const started = performance.now();
+  assert.deepEqual(citedPages('7 CFR 273', [{...pages[0], section: ''}]), []);
+  assert.ok(performance.now() - started < 1000, 'the search ends');
+});
+
 test('an XML profile names its title element the same way as its page element: a name with expression characters is refused', () => {
   const xml = {mode: 'xml', element: 'DIV8', sectionAttr: 'N'} as const;
   assert.deepEqual(profileProblems({...xml, titleElement: 'HEAD'}), []);
