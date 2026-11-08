@@ -112,6 +112,9 @@ test('a completed negative review lists each FNS-245 item it still lacks', () =>
       'Record the other reason the action was valid for (Form FNS-245 item M(b))',
     ],
   );
+  // FNS-245 item M: "Go to Item N if an expanded review was not done", so a blank item M with item L code 2 is complete and the action is invalid.
+  assert.deepEqual(negativeReviewProblems({...valid, reasonValid: '2'}), []);
+  assert.equal(negativeFinding({...valid, reasonValid: '2'}), 'invalid');
   assert.deepEqual(negativeReviewProblems({...valid, otherReason: '8'}), [
     'Leave item M(b) empty unless item M is code 2',
   ]);
