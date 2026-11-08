@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file whose SHA-256 differs from the manifest, and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
+ * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file, or a learned list's model card, whose SHA-256 differs from the manifest, and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
  * @module domain/second_look_rules
  * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/UPSTREAM_LISTS_README.md; 7 CFR 275.11
  * @remarks
@@ -306,7 +306,7 @@ export function loadRuleList(
     sha !== expectedSha256.toLowerCase()
   )
     throw new RuleListError(
-      `rule list ${basename(path)} does not match its manifest digest`,
+      `rule list ${basename(path)} does not match its manifest digest. Restore the file from its delivery, or publish the list again, before it is used`,
     );
   let text: string;
   try {
@@ -319,7 +319,7 @@ export function loadRuleList(
 
 const loaded = new Map<
   string,
-  {sig: string; manifestSig: string; list: RuleList}
+  {sig: string; manifestSig: string; cardPath?: string; list: RuleList}
 >();
 const fileSig = (path: string) => {
   try {
@@ -330,10 +330,47 @@ const fileSig = (path: string) => {
   }
 };
 
+/** The card file name and digest that second_look_publish.ts writes for a learned list. */
+const CARD_FILE = /^learned_[a-z0-9_]{1,60}\.card\.json$/;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * Checks a learned list's model card against the digest its manifest entry records, so a card edited after publishing (provenance, claim, training counts) is refused like an edited list.
+ * Returns the card path, whose file signature then joins the cache key.
+ */
+function checkCard(dir: string, file: string, entry: unknown): string {
+  const e = (entry ?? {}) as {cardFile?: unknown; cardSha256?: unknown};
+  const redo = `Publish ${q(file)} again, which writes the list, its card and the manifest together, then prepare new evidence for it`;
+  if (
+    typeof e.cardFile !== 'string' ||
+    !CARD_FILE.test(e.cardFile) ||
+    typeof e.cardSha256 !== 'string' ||
+    !SHA256_HEX.test(e.cardSha256)
+  )
+    throw new RuleListError(
+      `the manifest entry for ${q(file)} names no model card digest. ${redo}`,
+    );
+  const cardPath = join(dir, 'cards', e.cardFile);
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(cardPath);
+  } catch {
+    throw new RuleListError(
+      `the model card of ${q(file)} cannot be read. ${redo}`,
+    );
+  }
+  if (createHash('sha256').update(bytes).digest('hex') !== e.cardSha256)
+    throw new RuleListError(
+      `the model card of ${q(file)} does not match its manifest digest. ${redo}`,
+    );
+  return cardPath;
+}
+
 /**
  * Loads a list by file name from a directory whose MANIFEST.json records the trusted digests.
- * A list already read and checked is reused only while the file and the manifest are byte-for-byte the same files
- * (same inode, size and modification time); any change reads and checks the digest again.
+ * A learned list's model card is checked against its recorded digest too (checkCard).
+ * A list already read and checked is reused only while the file, its card and the manifest are byte-for-byte the same files
+ * (same inode, size and modification time); any change reads and checks the digests again.
  */
 export function loadDeliveredList(dir: string, file: string): RuleList {
   if (basename(file) !== file)
@@ -341,10 +378,15 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   const manifestPath = join(dir, 'MANIFEST.json'),
     listPath = join(dir, 'lists', file);
   const key = `${manifestPath}|${file}`;
-  const sig = fileSig(listPath),
+  const listSig = fileSig(listPath),
     manifestSig = fileSig(manifestPath);
   const hit = loaded.get(key);
-  if (hit && hit.sig === sig && hit.manifestSig === manifestSig)
+  // The card path comes from the manifest, so it is the same path while the manifest is unchanged.
+  if (
+    hit &&
+    hit.manifestSig === manifestSig &&
+    hit.sig === listSig + (hit.cardPath ? `|${fileSig(hit.cardPath)}` : '')
+  )
     return hit.list;
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
     sha256?: Record<string, string>;
@@ -358,8 +400,12 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   // A learned list may cover only some household bands; a band with no rule then reports "no rules for band" instead of refusing the whole list.
   const learned =
     manifest.learned !== undefined && Object.hasOwn(manifest.learned, file);
+  const cardPath = learned
+    ? checkCard(dir, file, manifest.learned![file])
+    : undefined;
+  const sig = listSig + (cardPath ? `|${fileSig(cardPath)}` : '');
   const list = loadRuleList(listPath, sha, {requireEveryBand: !learned});
-  loaded.set(key, {sig, manifestSig, list});
+  loaded.set(key, {sig, manifestSig, cardPath, list});
   return list;
 }
 
