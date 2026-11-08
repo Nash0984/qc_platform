@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests of the list, the card and the scoring code, load them through the same loader as delivered lists, refuse a tampered list or model card, or a list published by other scoring code, at load and at approval, refuse approval when the list was published again after its evidence was prepared, refuse a delivered list checked against other scoring code at approval and at the next run, check that a refused run records every case of the month as unavailable with the reason, and score them with the evidence service and its promotion gates.
+ * @file Tests the learning path end to end on seeded labels: learn rules, publish them with digests of the list, the card and the scoring code, load them through the same loader as delivered lists, refuse a tampered list or model card, or a list published by other scoring code, at load and at approval, refuse approval when the list was published again after its evidence was prepared, refuse a delivered list checked against other scoring code at approval and at the next run, check that a refused run records every case of the month as unavailable with the reason and that a refused run for a month with no cases is still audited, and score them with the evidence service and its promotion gates.
  * @module second_look_learned_end_to_end.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
@@ -463,6 +463,36 @@ test('a list published again with new bytes after its evidence was prepared is r
   );
   // The refused run still records every case of the month as unavailable, with the reason, under the digest the approval scored.
   await assertRefusedRun(e, svc, agency, month, 'list_changed', evC);
+  // A refused run for a month with no cases writes no prediction and no run, but its failure is still on the audit chain (AU-12).
+  const empty = '2099-01';
+  const runsBefore = await e.db.query('SELECT id FROM second_look_runs');
+  await assert.rejects(
+    svc.runJob(empty, 'job:second_look'),
+    (err: DomainError) => err.code === 'list_changed' && err.status === 409,
+  );
+  assert.equal(
+    (await e.db.query('SELECT id FROM second_look_runs')).rows.length,
+    runsBefore.rows.length,
+  );
+  const failed = (
+    await e.db.query<{outcome: string; actor_id: string; detail: unknown}>(
+      "SELECT outcome, actor_id, detail FROM audit_log WHERE action='second_look.file_run' ORDER BY seq DESC LIMIT 1",
+    )
+  ).rows[0];
+  const fd = (
+    typeof failed.detail === 'string'
+      ? JSON.parse(failed.detail)
+      : failed.detail
+  ) as {
+    reason: string;
+    month: string;
+    cases: number;
+  };
+  assert.deepEqual(
+    [failed.outcome, failed.actor_id, fd.reason, fd.month, fd.cases],
+    ['failure', 'job:second_look', 'list_changed', empty, 0],
+  );
+  assert.equal((await e.audit.verify()).ok, true);
 });
 
 /** Checks the newest run: every case of the month is unavailable with `reason`, under the approved digest; the case page and the run list show it; the audit says it failed. */
