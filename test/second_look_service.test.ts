@@ -465,12 +465,12 @@ test('PROOF 2 (by running it): scoring every case, flagged or not, leaves the sa
 test('the case page words every unavailable reason in plain words, never the raw code', () => {
   const src = readFileSync('portal/pages/second_look_case_panel.tsx', 'utf8');
   const words = src.slice(src.indexOf('UNAVAILABLE_WORDS'));
-  for (const reason of UNAVAILABLE_REASONS)
-    assert.match(
-      words,
-      new RegExp(`\\n  ${reason}:\\s*'Not scored\\. `),
-      reason,
-    );
+  for (const reason of UNAVAILABLE_REASONS) {
+    const at = words.indexOf(`\n  ${reason}:`);
+    assert.ok(at >= 0, `${reason} has words on the page`);
+    const text = words.slice(at + reason.length + 4).trimStart();
+    assert.ok(text.startsWith("'Not scored. "), reason);
+  }
   assert.match(src, /\{unavailableWords\(l\.unavailableReason\)\}/);
   assert.doesNotMatch(src, /\{l\.unavailableReason\}/);
 });
