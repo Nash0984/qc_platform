@@ -7,7 +7,7 @@
  * @see X-6.3; 26 CFR 301.7216-3; Rev. Proc. 2013-14 section 5.04(1) (settings/sources/irs-rev-proc-2013-14.txt)
  * @remarks
  * Data handled: the consenting person's name, the kind of consent (use or disclose), its purpose and recipient, how and when it was given and runs out, the consent wording agreed to, the employer's name, the request wording, and the amount the employer gave. Kept by case id as plain text; protection is case checks, the audit log and the database.
- * Access: case visibility to read; `doc:verify` as a person to record anything. Works only while the agency has turned on consent-based verification. A request to an employer needs an active consent to disclose that has not run out. Denials are audited.
+ * Access: case visibility to read; `doc:verify` as a person to record anything. Works only while the agency has turned on consent-based verification. A consent with no end date given ends one year after the date given. A request to an employer needs an active consent to disclose that has not run out and that names that employer. Denials are audited.
  */
 import {createHash, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -68,7 +68,7 @@ interface ConsentRow {
   wording: string;
   method: 'written' | 'verbal' | 'electronic';
   given_on: Date;
-  expires_on: Date | null;
+  expires_on: Date;
   status: 'active' | 'withdrawn';
   note: string | null;
   recorded_by: string;
@@ -76,6 +76,11 @@ interface ConsentRow {
   withdrawn_by: string | null;
   created_at: Date;
 }
+/** Names compared ignoring case and extra spaces. */
+const sameName = (a: string, b: string) => {
+  const n = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  return n(a) === n(b);
+};
 
 const Ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Consent = z
@@ -190,8 +195,12 @@ export class EmployerVerificationService {
         409,
       );
   }
-  /** An employer request needs a consent to disclose that is active and has not run out (26 CFR 301.7216-3(c)(1): a consent to use does not allow a disclosure). */
-  private async activeConsent(caseId: string, consentId: string) {
+  /** An employer request needs a consent to disclose that is active, has not run out and names that employer (26 CFR 301.7216-3(c)(1): a consent to use does not allow a disclosure). */
+  private async activeConsent(
+    caseId: string,
+    consentId: string,
+    employerName: string,
+  ) {
     const c = await one<ConsentRow>(
       this.db,
       'SELECT * FROM income_consents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
@@ -205,7 +214,7 @@ export class EmployerVerificationService {
         'That consent was withdrawn. Record a new consent before asking the employer.',
         409,
       );
-    if (c.expires_on && ymd(c.expires_on) < this.today())
+    if (ymd(c.expires_on) < this.today())
       throw new DomainError(
         'no_consent',
         'That consent has run out. Record a new consent before asking the employer.',
@@ -215,6 +224,12 @@ export class EmployerVerificationService {
       throw new DomainError(
         'no_consent',
         'That consent only lets the agency use the information. Asking an employer gives information out, so record a consent to disclose that names the employer, then choose it here.',
+        409,
+      );
+    if (!sameName(c.recipient ?? '', employerName))
+      throw new DomainError(
+        'no_consent',
+        `That consent lets the agency give information to ${c.recipient ?? ''}, not to ${employerName.trim()}. Record a consent to disclose that names ${employerName.trim()}, then choose it here.`,
         409,
       );
     return c;
@@ -264,9 +279,9 @@ export class EmployerVerificationService {
         wording: c.wording,
         method: c.method,
         givenOn: ymd(c.given_on),
-        expiresOn: c.expires_on ? ymd(c.expires_on) : null,
+        expiresOn: ymd(c.expires_on),
         status: c.status,
-        expired: !!c.expires_on && ymd(c.expires_on) < this.today(),
+        expired: ymd(c.expires_on) < this.today(),
         note: c.note,
         withdrawnOn: c.withdrawn_on ? ymd(c.withdrawn_on) : null,
       })),
@@ -318,10 +333,11 @@ export class EmployerVerificationService {
         422,
       );
     // The wording the person agreed to is copied onto the record, so a later change to the setting does not change it.
+    // With no end date given, the consent ends one year after the date given (Rev. Proc. 2013-14 s.5.04(1); 26 CFR 301.7216-3(b)(5)); Postgres date + interval '1 year' gives the date one year on (29 February goes to 28 February).
     const wording = this.consentWording(await this.settings())[b.kind];
     const id = randomUUID();
     await this.db.query(
-      'INSERT INTO income_consents (id,agency_id,case_id,person_name,kind,purpose,recipient,wording,method,given_on,expires_on,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+      "INSERT INTO income_consents (id,agency_id,case_id,person_name,kind,purpose,recipient,wording,method,given_on,expires_on,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,COALESCE($11::date, ($10::date + interval '1 year')::date),$12,$13)",
       [
         id,
         this.t,
@@ -390,7 +406,7 @@ export class EmployerVerificationService {
         'Enter the employer request wording under Document checks first. No wording is built in.',
         409,
       );
-    const c = await this.activeConsent(caseId, b.consentId);
+    const c = await this.activeConsent(caseId, b.consentId, b.employerName);
     const line = await one<{label: string}>(
       this.db,
       'SELECT label FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3',
@@ -420,7 +436,7 @@ export class EmployerVerificationService {
     await this.need(p, caseId, 'employer.request', true);
     await this.offered();
     const b = Request.parse(input);
-    await this.activeConsent(caseId, b.consentId);
+    await this.activeConsent(caseId, b.consentId, b.employerName);
     if (
       !(await one<{x: number}>(
         this.db,

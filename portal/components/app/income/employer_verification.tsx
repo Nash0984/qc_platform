@@ -72,7 +72,7 @@ interface EmployerConsent {
   purpose: string;
   recipient?: string | null;
   givenOn: string;
-  expiresOn?: string | null;
+  expiresOn: string;
   status: string;
   expired?: boolean;
 }
@@ -339,8 +339,7 @@ export function EmployerVerification({
                   {x.kind === 'disclose'
                     ? `to disclose to ${x.recipient ?? ''}`
                     : 'to use'}
-                  , for: {x.purpose}. Given {x.givenOn}
-                  {x.expiresOn ? `, runs out ${x.expiresOn}` : ''}
+                  , for: {x.purpose}. Given {x.givenOn}, runs out {x.expiresOn}
                 </span>
                 <Chip tone={x.status === 'active' && !x.expired ? 'ok' : 'bad'}>
                   {x.status === 'withdrawn'
@@ -407,7 +406,7 @@ export function EmployerVerification({
               <TextField
                 label="Runs out on"
                 optional
-                hint="For example 2027-10-14"
+                hint="For example 2027-10-14. Leave it empty to end one year after the date given."
                 value={c.expiresOn}
                 onChange={e => setC({...c, expiresOn: e.target.value})}
               />
@@ -443,7 +442,7 @@ export function EmployerVerification({
           {!live.length ? (
             <p className="text-sm text-muted-foreground">
               Record a consent to disclose first. A request needs an active
-              consent to disclose that names who gets the information.
+              consent to disclose that names the employer.
             </p>
           ) : !inc.data!.lines.length ? (
             <p className="text-sm text-muted-foreground">

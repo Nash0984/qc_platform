@@ -2291,7 +2291,8 @@ CREATE TABLE IF NOT EXISTS income_consents (
   wording TEXT NOT NULL,
   method TEXT NOT NULL CHECK (method IN ('written','verbal','electronic')),
   given_on DATE NOT NULL,
-  expires_on DATE,
+  -- Set when the consent is recorded: the date staff give, or one year after given_on (Rev. Proc. 2013-14 section 5.04(1); 26 CFR 301.7216-3(b)(5)).
+  expires_on DATE NOT NULL,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
   note TEXT,
   recorded_by TEXT NOT NULL,
