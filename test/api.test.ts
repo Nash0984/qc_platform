@@ -622,3 +622,38 @@ test('a supervisor return needs a comment that says what to reconsider, and the 
   );
   assert.equal(back?.returnComment, comment);
 });
+
+test('a case cleared after its due date stays listed with how many days late, and the supervisor who cleared it is named', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  const sup = await e.signin('supervisor@demo.example');
+  interface Row {
+    id: string;
+    due: string;
+    clearedDaysLate?: number | null;
+    clearedByName?: string | null;
+  }
+  const [first, second] = (await e.call(rev, 'GET', '/api/cases'))
+    .json as Row[];
+  const supId = (
+    await e.db.query<{id: string; display_name: string}>(
+      'SELECT id, display_name FROM users WHERE email=$1',
+      ['supervisor@demo.example'],
+    )
+  ).rows[0];
+  const cleared = stageMarks(e.cfg).cleared;
+  // Cleared 3 days after the due date, and a second case cleared on the day it was due.
+  await e.db.query(
+    "UPDATE cases SET stage=$2, cleared_by=$3, cleared_at=(due_date + 3) + time '12:00' WHERE id=$1",
+    [first.id, cleared, supId.id],
+  );
+  await e.db.query(
+    "UPDATE cases SET stage=$2, cleared_by=$3, cleared_at=due_date + time '12:00' WHERE id=$1",
+    [second.id, cleared, supId.id],
+  );
+  const rows = (await e.call(sup, 'GET', '/api/cases')).json as Row[];
+  const late = rows.find(x => x.id === first.id);
+  assert.equal(late?.clearedDaysLate, 3);
+  assert.equal(late?.clearedByName, supId.display_name);
+  assert.equal(rows.find(x => x.id === second.id)?.clearedDaysLate, 0);
+});

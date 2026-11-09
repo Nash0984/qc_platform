@@ -32,7 +32,7 @@ import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
-import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
+import {daysLate, disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C, DISP_COMPLETE, dispositionCodes} from './codes.js';
@@ -409,6 +409,8 @@ interface CaseTableRow {
 type CaseRow = CaseTableRow & {
   reviewer_supervisor_id: string | null;
   reviewer_grade: string | null;
+  /** The display name of the supervisor who cleared the case. */
+  cleared_by_name: string | null;
 };
 /** A case row with the stored JSON parsed and the dates as plain days. */
 type CaseShape = Omit<CaseTableRow, 'data' | 'due_date' | 'assigned_date'> & {
@@ -433,7 +435,7 @@ interface FrozenResult {
   frozen_at: Date;
 }
 const CASE_WITH_SUPERVISOR =
-  'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id';
+  'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade, cu.display_name AS cleared_by_name FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id LEFT JOIN users cu ON cu.id = c.cleared_by';
 
 /** Passed by callers that only read, so a grade read (DQ-1) counts for them. */
 const REVIEW = {review: true} as const;
@@ -1081,6 +1083,18 @@ export class CaseService {
       item8: s.item8,
       errorAmount: s.error_amount === null ? null : Number(s.error_amount),
       clearedBy: s.cleared_by,
+      clearedByName: r.cleared_by_name,
+      // When the case was cleared and how many days after its due date, so a case finished late still shows as late.
+      clearedAt: s.cleared_at,
+      clearedDaysLate: s.cleared_at
+        ? daysLate(
+            todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              s.cleared_at,
+            ),
+            s.due_date,
+          )
+        : null,
       disposition: s.disposition,
       // A supervisor's return comment, while the case is back with the reviewer.
       returnComment:
