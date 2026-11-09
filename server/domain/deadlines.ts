@@ -21,7 +21,7 @@
  *
  * INTERPRETATION (the Handbook does not say): the weekend/holiday extension is applied to the last day AFTER the late-disposition reduction.
  * NOTE: the Handbook's own example in s.1422 gives August 3 as the disposition deadline for an April sample month; 115 days after April 30 is August 23.
- * That example is not used here. The edition supplied is October 2021 with Change 1 (2-3-22); the current edition was not checked for changes.
+ * That example is not used here. Checked against FNA Handbook 310, last updated October 2026 (QC PM 26-06; settings/sources/fna-handbook-310-2026.txt): ss.1410, 1420, 1422, 1423 and 1433 say what this note cites, and the s.1422 example still gives August 3.
  */
 const DAY = 864e5;
 
