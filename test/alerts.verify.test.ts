@@ -126,3 +126,74 @@ test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after t
   ]);
   assert.equal(esc[0].status, 'escalated');
 });
+
+test("arbitration: the State QC director is told before a dispute's request is due, once, and not after the request is in", async () => {
+  const w = await world();
+  const admin = await w.P('admin@demo.example');
+  const c = (
+    await rows(
+      w,
+      'SELECT id, review_no, agency_id FROM cases ORDER BY id LIMIT 1',
+    )
+  )[0] as {id: string; review_no: string; agency_id: string};
+  const disputeId = 'dispute-arb-1';
+  await w.db.query(
+    "INSERT INTO disputes (id, agency_id, case_id, status, letter_received, finding, disposed_on, last_day, created_by) VALUES ($1,$2,$3,'Informal resolution','2026-10-21','Regional finding upheld','2026-10-21','2026-11-10',$4)",
+    [disputeId, c.agency_id, c.id, admin.id],
+  );
+  await w.alerts.createRule(admin, {
+    name: 'Arbitration request due within 5 days',
+    trigger: 'dispute_arbitration_due',
+    threshold: 5,
+    recipients: ['decider'],
+    channels: ['in_app'],
+  });
+  const directors = (
+    await rows(
+      w,
+      "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.status='active' AND ur.role_id='qc_director'",
+    )
+  ).map(r => (r as {id: string}).id);
+  assert.ok(directors.length > 0, 'the demo has an active State QC director');
+
+  const early = await w.alerts.evaluate(new Date('2026-11-03T12:00:00Z'));
+  assert.equal(early.created, 0, '7 days out is outside the 5-day threshold');
+
+  const due = await w.alerts.evaluate(new Date('2026-11-05T12:00:00Z'));
+  assert.equal(due.created, directors.length);
+  const flagged = (await rows(
+    w,
+    "SELECT subject_kind, case_id, recipient_id, message, status FROM alerts WHERE subject_kind='dispute'",
+  )) as {
+    subject_kind: string;
+    case_id: string;
+    recipient_id: string;
+    message: string;
+    status: string;
+  }[];
+  assert.deepEqual(
+    flagged.map(f => f.recipient_id).sort(),
+    [...directors].sort(),
+  );
+  assert.equal(flagged[0].case_id, disputeId);
+  assert.equal(
+    flagged[0].message,
+    `The last day to request arbitration for case ${c.review_no} is in 5 day(s).`,
+  );
+  assert.equal(
+    (await w.alerts.evaluate(new Date('2026-11-05T13:00:00Z'))).created,
+    0,
+    'the same dispute is not flagged twice',
+  );
+
+  await w.db.query(
+    "UPDATE disputes SET status='Arbitration requested', request_date='2026-11-05', request_basis='postmark' WHERE id=$1",
+    [disputeId],
+  );
+  await w.alerts.evaluate(new Date('2026-11-06T12:00:00Z'));
+  const open = await rows(
+    w,
+    "SELECT count(*)::int AS n FROM alerts WHERE subject_kind='dispute' AND resolved_at IS NULL",
+  );
+  assert.equal((open[0] as {n: number}).n, 0, 'a request in stops the alerts');
+});

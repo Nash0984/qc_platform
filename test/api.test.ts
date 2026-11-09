@@ -121,6 +121,34 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
   );
 });
 
+test('the local agency code (380.A.LAC) is set on a case by the person who works it; a code that is not three digits is refused', async () => {
+  const e = await apiEnv();
+  const jar = await e.signin('reviewer1@demo.example');
+  const row = (
+    await e.db.query<{id: string}>(
+      "SELECT c.id FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1 AND u.email='reviewer1@demo.example' ORDER BY c.id LIMIT 1",
+      [e.cfg.agencyId],
+    )
+  ).rows[0];
+  const bad = await e.call(jar, 'PATCH', `/api/cases/${row.id}`, {
+    version: 0,
+    localAgencyCode: '47',
+  });
+  assert.equal(bad.status, 400);
+  const ok = await e.call(jar, 'PATCH', `/api/cases/${row.id}`, {
+    version: 0,
+    localAgencyCode: '047',
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  const [{local_agency_code}] = (
+    await e.db.query<{local_agency_code: string}>(
+      'SELECT local_agency_code FROM cases WHERE id=$1',
+      [row.id],
+    )
+  ).rows;
+  assert.equal(local_agency_code, '047');
+});
+
 test('API keys: adapter can ingest but not read; reviewer sees only own cases; admin sees no cases but can manage users; auditor verifies chain', async () => {
   const e = await env();
   const key = await e.auth.createApiKey(
@@ -885,6 +913,59 @@ test('the Federal upload file names the reviewer and supervisor by staff referen
   );
 });
 
+test('the Federal upload file takes {380.A.LAC} from each case local agency code, refuses a case without one by review number, and never derives it from the office name', async () => {
+  const e = await env();
+  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
+  const rev = await P('reviewer1@demo.example');
+  const caseRow = (await e.svc.list(rev)).find(c => c.stage === 0)!;
+  await workCase(e.svc, rev, caseRow.id);
+  await e.svc.clearance(await P('supervisor@demo.example'), caseRow.id, {
+    decision: 'cleared',
+  });
+  const dir = await e.signin('director@demo.example');
+  const reviewNo = (
+    await e.db.query<{review_no: string}>(
+      'SELECT review_no FROM cases WHERE id=$1',
+      [caseRow.id],
+    )
+  ).rows[0].review_no;
+  await e.db.query('UPDATE cases SET local_agency_code=NULL WHERE id=$1', [
+    caseRow.id,
+  ]);
+  const refused = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(refused.status, 409);
+  const why = refused.json as {error: string; message: string};
+  assert.equal(why.error, 'no_local_agency_code');
+  assert.ok(
+    why.message.includes(reviewNo),
+    'the refusal names the review number',
+  );
+  await e.db.query('UPDATE cases SET local_agency_code=$2 WHERE id=$1', [
+    caseRow.id,
+    '047',
+  ]);
+  const made = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const file = (
+    (
+      await e.call(
+        dir,
+        'GET',
+        `/api/transmittals/${(made.json as {id: string}).id}`,
+      )
+    ).json as {file: string}
+  ).file;
+  assert.ok(file.includes('{380.A.LAC}047'), 'the file carries the case code');
+  assert.ok(
+    !file.includes('{380.A.LAC}000'),
+    'the code is not derived from the office name, which has no digits',
+  );
+});
+
 test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 item 7) stores no item 8 or item 10 and is not counted', async () => {
   const e = await env();
   const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
@@ -1000,7 +1081,7 @@ test('sending a case to supervisory review on an old version is refused and leav
   assert.equal(after.rows.length, 1);
 });
 
-test('an initial-month case cannot leave Determination: proration from the application date is not computed yet, and the check says so in plain words', async () => {
+test('an initial-month case cannot leave Determination until the application day is entered, then the proration item is met', async () => {
   const e = await env();
   const rev = await e.auth.principalOf(
     e.seeded.ids['reviewer1@demo.example'],
@@ -1029,11 +1110,20 @@ test('an initial-month case cannot leave Determination: proration from the appli
   });
   assert.equal(saved.status, 200, JSON.stringify(saved.json));
   g = (await e.call(jar, 'GET', url)).json as Rec;
-  const item = g.gate.items.find(i => i.text.includes('initial month'));
+  let item = g.gate.items.find(i => i.text.includes('prorated'));
   assert.equal(item?.ok, false);
-  assert.match(item.text, /prorated from the date of application/);
+  assert.match(item.text, /enter the day of the month the household applied/);
   const leave = await e.call(jar, 'POST', `${url}/advance`, {
     version: g.summary.version,
   });
   assert.equal(leave.status, 409);
+  const day = await e.call(jar, 'PATCH', url, {
+    version: g.summary.version,
+    patch: {sq: {...g.data.sq, initial: true, applicationDay: 16}},
+  });
+  assert.equal(day.status, 200, JSON.stringify(day.json));
+  g = (await e.call(jar, 'GET', url)).json as Rec;
+  item = g.gate.items.find(i => i.text.includes('prorated'));
+  assert.equal(item?.ok, true);
+  assert.match(item.text, /prorated from day 16/);
 });

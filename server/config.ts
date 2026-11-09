@@ -115,6 +115,25 @@ export function roleSql(
     .join(',');
 }
 
+/** A language code: a primary tag of two or three letters, then an optional subtag, such as "en", "es" or "pt-BR". */
+const LANGUAGE_CODE = /^[a-z]{2,3}(-[A-Za-z]{2,8})?$/;
+/** The words a household message uses in one language. `caseLabel` opens the message ("Case C-1: ..."), `callLabel` comes before the contact number, and `stopLine` ends an SMS. */
+const MessageWords = z
+  .object({
+    caseLabel: z.string().trim().min(1).max(20),
+    callLabel: z.string().trim().min(1).max(20),
+    stopLine: z.string().trim().min(1).max(80),
+  })
+  .strict();
+/** The English text. Its words equal the text the platform sent before the setting existed. */
+const ENGLISH_MESSAGE_TEXT = {
+  en: {
+    caseLabel: 'Case',
+    callLabel: 'Call',
+    stopLine: 'Reply STOP to opt out.',
+  },
+};
+
 export const AgencyConfigSchema = z.object({
   agencyId: z.string(),
   brand: z.object({
@@ -306,6 +325,14 @@ export const AgencyConfigSchema = z.object({
           }),
         )
         .default([]),
+      /** The words of a household message for SMS, email and voice, keyed by language code (the household's `contact_preferences.language`). A language with no entry gets the "en" words and an audit row names it. "en" is required. */
+      messageText: z
+        .record(z.string().regex(LANGUAGE_CODE), MessageWords)
+        .default(ENGLISH_MESSAGE_TEXT)
+        .refine(
+          m => 'en' in m,
+          'Add an "en" entry: English is the text sent when a language has none.',
+        ),
     })
     .optional(),
   letters: z

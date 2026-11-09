@@ -19,6 +19,7 @@ npx playwright-core install chromium   # once per server, and again after a play
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # while no active account is an administrator
 npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager   # while no active account holds the role that approves privileged roles (gate HG-14); either order
+npm run db:migrate               # hosted database in production only: runs the schema files with DATABASE_URL_DIRECT (the migration login); the server then only checks them (docs/DATABASE.md)
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
 npm run verify                   # every check and every test; run it before you open a pull request (GitHub Actions and CircleCI also run it on each push; `docs/CONVENTIONS.md`, "Running the tests", says what counts for a merge)
