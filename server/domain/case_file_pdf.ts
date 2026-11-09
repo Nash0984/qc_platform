@@ -75,7 +75,9 @@ export function renderCaseFile(m: CaseFileModel): Promise<Buffer> {
     });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('end', () => {
+      resolve(Buffer.concat(chunks));
+    });
     doc.on('error', reject);
     const H = (t: string) => {
       doc

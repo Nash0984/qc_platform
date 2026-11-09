@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M) with the SAVE facts of 7 CFR 275.13(c)(2), the reason a negative review is not complete (7 CFR 275.13(e)(1)), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart, utility-standard check and the disposition of the review (Form FNS-380-1 item 7 for an active case, Form FNS-245 item N for a negative case), the FNS-245 findings of a completed negative review (items H to M) with the SAVE facts of 7 CFR 275.13(c)(2), the reason a negative review is not complete (7 CFR 275.13(e)(1)), error findings with the 7 CFR 275.12(d)(2) variance exclusion each may record, the household's language and interpreter need, narratives, supervisory review (clear or return), reopening a cleared case that is not yet released, and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -28,6 +28,7 @@ import {
   S,
   api,
   has,
+  hasAny,
   money,
   fmtD,
   fmtM,
@@ -76,6 +77,7 @@ import {
 } from '@/components/ui/select';
 import {cn} from '@/lib/utils';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
+import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
 import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
 import {CaseDocuments} from '@/components/app/case_documents';
@@ -1128,6 +1130,13 @@ export default function CasePage({
             </Panel>
           </div>
           <PeoplePanel id={id} />
+          {hasAny(
+            'language:manage',
+            'letter:send',
+            'letter:edit',
+            'letter:approve',
+            'call:handle',
+          ) && <LanguagePanel id={id} />}
           <SecondLookCasePanel id={id} />
           <CaseHistory
             key={`${s.stage}:${s.version}`}

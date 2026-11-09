@@ -78,7 +78,8 @@ Rules for using the parts:
 - **Borders.** Decoration uses gray-cool-20 `#c6cace`. Control edges use base-dark `#565c65`.
 - **Brand color.** The menu color is `brand.accent` in an agency's settings. `server/config.ts` accepts only a USWDS system color from `settings/design/uswds-system-colors.json`.
 - **Radios.** A radio is 20px with a 2px edge and no shadow (`portal/components/ui/radio_group.tsx`).
-- **Close buttons.** The dialog and sheet close buttons are 44px targets. Buttons have a minimum height of 44px.
+- **Close buttons.** The dialog and sheet close buttons are 44px targets. Buttons have a minimum height of 44px: `portal/index.css` sets it on `.usa-button` (all but `usa-button--unstyled`, which reads as a link), on pagination buttons and links, and `portal/components/ui/toggle.tsx` on every toggle size.
+- **Field widths.** A width class on a form field (`w-*`, `max-w-*`, except `w-full`) sizes the box only. The label and hint keep a readable line, up to `max-w-xl` (36rem), so a short date box no longer squeezes its hint into a 12rem column (`splitWidth` in `portal/components/app/form.tsx`).
 - **Tables.** On a phone each row stacks into a block (`usa-table--stacked` in `portal/components/ui/table.tsx`).
 
 ## Known defects

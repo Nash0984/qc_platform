@@ -145,7 +145,7 @@ export class SecurityReviewService {
     );
     const incidents = await this.ops.incidents(p);
     const chain = await this.audit.verify();
-    const roles = await q<{role: unknown; people: number}>(
+    const roles = await q<{role: string; people: number}>(
       this.db,
       "SELECT ur.role_id AS role, count(*)::int AS people FROM user_roles ur JOIN users u ON u.id = ur.user_id WHERE u.agency_id=$1 AND u.status='active' GROUP BY ur.role_id ORDER BY ur.role_id",
       [this.cfg.agencyId],

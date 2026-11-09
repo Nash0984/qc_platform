@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers.
+ * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, saving a file the server builds or text the page holds, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
  * @module lib/api
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -230,12 +230,21 @@ export async function saveFile(
     /filename="([^"]+)"/.exec(
       res.headers.get('content-disposition') ?? '',
     )?.[1] ?? fallbackName;
+  saveBlob(await res.blob(), name);
+}
+
+/** Hands the browser a file to save under the given name. */
+function saveBlob(b: Blob, name: string): void {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(await res.blob());
+  a.href = URL.createObjectURL(b);
   a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** Saves text the page already holds (a CSV report, the Federal upload file) as a file. */
+export const saveText = (text: string, name: string, type = 'text/plain') =>
+  saveBlob(new Blob([text], {type}), name);
 
 /** The hourly check with the agency's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from the agency's sign-in. */
 export interface Recheck {
@@ -473,6 +482,32 @@ const buf2b = (b: ArrayBuffer) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
+/**
+ * Turns an error from the browser's passkey call (navigator.credentials, Web Authentication Level 3, DOMException names) into words staff can act on.
+ * The browser's own text, such as "This is an invalid domain.", names no next step (docs/COPY_STANDARD.md: errors say what to do).
+ */
+export function passkeyProblem(e: unknown): Error {
+  const name = e instanceof Error ? e.name : '';
+  if (name === 'NotAllowedError' || name === 'AbortError')
+    return new Error(
+      'The passkey or security key step was cancelled or took too long. Try again.',
+    );
+  if (name === 'InvalidStateError')
+    return new Error(
+      'This passkey or security key is already set up for your account. Use it to sign in, or choose a different one.',
+    );
+  if (name === 'SecurityError')
+    return new Error(
+      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask your technical team.',
+    );
+  if (name === 'NotSupportedError')
+    return new Error(
+      'This browser cannot use passkeys or security keys. Use a current version of Chrome, Edge, Firefox or Safari.',
+    );
+  return new Error(
+    'The passkey or security key step did not work. Try again. If it keeps failing, ask your technical team.',
+  );
+}
 export async function passkeyRegister(label: string) {
   const o = await api<{
     challenge: string | ArrayBuffer;
@@ -482,9 +517,11 @@ export async function passkeyRegister(label: string) {
   o.challenge = b2b(o.challenge as string);
   o.user.id = b2b(o.user.id as string);
   (o.excludeCredentials ?? []).forEach(c => (c.id = b2b(c.id as string)));
-  const c = (await navigator.credentials.create({
-    publicKey: o as unknown as PublicKeyCredentialCreationOptions,
-  })) as PublicKeyCredential & {response: AuthenticatorAttestationResponse};
+  const c = (await navigator.credentials
+    .create({publicKey: o as unknown as PublicKeyCredentialCreationOptions})
+    .catch((e: unknown) => {
+      throw passkeyProblem(e);
+    })) as PublicKeyCredential & {response: AuthenticatorAttestationResponse};
   const r = {
     id: c.id,
     rawId: buf2b(c.rawId),
@@ -508,9 +545,11 @@ export async function passkeyAuth(purpose: 'login' | 'stepup') {
   }>('POST', '/api/auth/webauthn/auth/options', {});
   o.challenge = b2b(o.challenge as string);
   (o.allowCredentials ?? []).forEach(c => (c.id = b2b(c.id as string)));
-  const c = (await navigator.credentials.get({
-    publicKey: o as unknown as PublicKeyCredentialRequestOptions,
-  })) as PublicKeyCredential & {response: AuthenticatorAssertionResponse};
+  const c = (await navigator.credentials
+    .get({publicKey: o as unknown as PublicKeyCredentialRequestOptions})
+    .catch((e: unknown) => {
+      throw passkeyProblem(e);
+    })) as PublicKeyCredential & {response: AuthenticatorAssertionResponse};
   const r = {
     id: c.id,
     rawId: buf2b(c.rawId),

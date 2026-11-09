@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 -- SPDX-License-Identifier: LicenseRef-Proprietary
 
--- @file Creates the whole database schema in one file: users, sign-in and requests for privileged roles, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, and operations records. Every statement is safe to run again.
+-- @file Creates the whole database schema in one file: users, sign-in and requests for privileged roles, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, policy text sections for meaning-based search, and operations records. Every statement is safe to run again.
 -- @module db/schema
 -- @see DE-2.1; DE-2.4; DE-6.2; DE-6.5; DE-6.7; DE-6.8; DE-10.1; X-19.12; X-19.13; X-19.14; S-11
 -- @remarks
@@ -1247,6 +1247,27 @@ CREATE TABLE IF NOT EXISTS policy_chat_feedback (
 CREATE INDEX IF NOT EXISTS policy_chat_feedback_ex ON policy_chat_feedback (exchange_id, created_at);
 DROP TRIGGER IF EXISTS policy_chat_feedback_no_change ON policy_chat_feedback;
 CREATE TRIGGER policy_chat_feedback_no_change BEFORE UPDATE OR DELETE ON policy_chat_feedback FOR EACH ROW EXECUTE FUNCTION policy_chat_immutable();
+-- Policy text cut into sections for the chat's meaning-based search (policyChat.search). One row per section of a stored source document:
+-- the keyword-search passages it covers and the agency's embedding of its text. Rows are rebuilt by npm run chunks:ingest when a source's
+-- text or the embedding model changes; the source documents in settings/sources stay the record.
+-- The vector type comes from pgvector, which server/db/client.ts creates as the migration login before this file runs.
+CREATE TABLE IF NOT EXISTS policy_chunks (
+  id              TEXT NOT NULL,                    -- sec:<source id>#<n>, unique within one agency
+  agency_id       TEXT NOT NULL,
+  source_id       TEXT NOT NULL,                    -- the id in settings/sources/manifest.json
+  citation        TEXT NOT NULL,
+  section         TEXT,                             -- the heading the section starts at, such as "§ 275.11 sampling"
+  jurisdiction    TEXT,                             -- two-letter code for one jurisdiction's document; null for federal material
+  passage_ids     TEXT[] NOT NULL,                  -- the keyword-search passages (src:<source id>#<n>) the section covers
+  text_sha256     TEXT NOT NULL,
+  embedding_model TEXT NOT NULL,
+  embedding       vector(1024) NOT NULL,            -- the one place the size is set; npm run chunks:ingest reads it and refuses a model that makes another
+  ingested_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (agency_id, id)
+);
+CREATE INDEX IF NOT EXISTS policy_chunks_source ON policy_chunks (agency_id, source_id);
+-- HNSW needs no training rows, so it can be built on an empty table (pgvector 0.8 README, read 2026-11-06); m and ef_construction stay at pgvector's defaults.
+CREATE INDEX IF NOT EXISTS policy_chunks_embedding ON policy_chunks USING hnsw (embedding vector_cosine_ops);
 
 -- ===== Creates case document storage: content-hashed versions, a data-driven requirement catalog, a verification checklist, electronic verification
 CREATE TABLE IF NOT EXISTS document_requirements (

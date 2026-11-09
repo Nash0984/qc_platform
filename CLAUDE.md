@@ -18,16 +18,17 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - Every per-jurisdiction behavior is a setting in `server/config.ts` with a default that meets the federal program rules (for the Supplemental Nutrition Assistance Program, the Food and Nutrition Administration rules in Title 7 of the Code of Federal Regulations).
 - Find a defect in a file you are already changing? Fix it in the same change. Defects anywhere else go in `.handoff/backlog.md` with the file and line.
 - Measure with the tools' own output, such as `node --test` durations or `npm run verify`. Throwaway timing or test scripts stay out of the repo.
-- No ADR files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.
+- No ADR (architecture decision record) files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.
 - JAWN (`jawnarch`, owner's own code) may be copied in. Bring only the parts that work, cut the broken parts, then fix each piece to this repo's conventions: names approved, headers, tests (equivalence tests for any behavior carried over), and an outside standard checked. Name the JAWN source file and commit in the commit message.
 
 ## Git
 
 - The merge gate is `npm run verify` on the pull request's head commit.
-- GitHub Actions runs it on each push (`.github/workflows/verify.yml`).
+- GitHub Actions runs it only when started by hand (`.github/workflows/verify.yml`, `workflow_dispatch`). Pushes do not start it.
 - CircleCI runs the same jobs on each push (`.circleci/config.yml`).
 - Both use the same 5 jobs: checks, 3 test parts on Postgres 18.6, and changed-line coverage.
-- Each service posts its own check on the PR.
+- With the repository variable `QCP_RUNNER` set to `qcp-ci`, the GitHub Actions jobs run on the self-hosted runner that `scripts/ci_runner_setup.sh` sets up (`docs/CONVENTIONS.md`, "Self-hosted runner").
+- Each service posts its own check on the PR when it runs.
 - A green run from either service on the head commit passes the gate.
 - A red run from either service blocks the merge until it is fixed.
 - A run the service could not start (billing, credits) counts as no result.
@@ -48,7 +49,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## File top matter
 
-- Every source file starts with the top matter described in `docs/CONVENTIONS.md` (REUSE license lines, then `@file`, `@module`, `@see`, `@remarks` with `Data handled:` and `Access:`).
+- Every source file starts with the top matter described in `docs/CONVENTIONS.md` (REUSE license lines, then `@file`, `@module`, `@see`, `@remarks` with `Data handled:` and `Access:`). REUSE is the reuse.software licensing standard.
 - When you create a file, run `npm run headers:fix -- <file>`, then replace each `TODO` with what the file really does, based on its code.
 - When you change what a file does, or which permissions or personal data it touches, update its header in the same change.
 - Never invent an `@see`; leave it out if there is no real reference.

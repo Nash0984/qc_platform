@@ -14,7 +14,7 @@
   },
   "portal/components/app/auth.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 8
+      "count": 5
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
@@ -35,7 +35,7 @@
   },
   "portal/components/app/case_documents.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 6
+      "count": 4
     }
   },
   "portal/components/app/documents/document_checklist.tsx": {
@@ -50,9 +50,6 @@
   },
   "portal/components/app/documents/document_upload.tsx": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     }
   },
@@ -73,17 +70,12 @@
   },
   "portal/components/app/iee_schedules.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 3
     }
   },
   "portal/components/app/income/employer_verification.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 5
-    }
-  },
-  "portal/components/app/income/wage_data.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
+      "count": 2
     }
   },
   "portal/components/app/interpreter_lists.tsx": {
@@ -147,12 +139,12 @@
   },
   "portal/pages/access_settings.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 5
+      "count": 4
     }
   },
   "portal/pages/admin.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 5
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -166,25 +158,22 @@
   },
   "portal/pages/alerts.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 9
+      "count": 8
     }
   },
   "portal/pages/board.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
   "portal/pages/break_glass.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 2
     }
   },
   "portal/pages/call_center.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -199,14 +188,9 @@
       "count": 1
     }
   },
-  "portal/pages/case_extras.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "portal/pages/case_page.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 16
+      "count": 13
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -232,16 +216,13 @@
     }
   },
   "portal/pages/corrective_actions.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
   "portal/pages/disputes.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 7
+      "count": 6
     }
   },
   "portal/pages/document_checks.tsx": {
@@ -249,7 +230,7 @@
       "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 2
     }
   },
   "portal/pages/eligibility_system.tsx": {
@@ -257,7 +238,7 @@
       "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 9
+      "count": 7
     }
   },
   "portal/pages/hearings.tsx": {
@@ -265,22 +246,22 @@
       "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 15
+      "count": 8
     }
   },
   "portal/pages/language_access.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 14
+      "count": 8
     }
   },
   "portal/pages/letters.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 11
+      "count": 4
     }
   },
   "portal/pages/manage.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
@@ -304,12 +285,7 @@
   },
   "portal/pages/ops.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 7
-    }
-  },
-  "portal/pages/payment_rate.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
+      "count": 3
     }
   },
   "portal/pages/people.tsx": {
@@ -333,33 +309,25 @@
   },
   "portal/pages/pre_approval_checks.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "portal/pages/qa_audits.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 5
+      "count": 3
     }
   },
   "portal/pages/qa_flagged.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "portal/pages/qa_follow_up.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    }
-  },
-  "portal/pages/qa_reviews.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 4
+      "count": 1
     }
   },
   "portal/pages/rules/change_form.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     }
@@ -369,20 +337,15 @@
       "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
   },
-  "portal/pages/rules/try_it.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "portal/pages/second_look_list.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 12
+      "count": 8
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
@@ -400,7 +363,7 @@
   },
   "portal/pages/training_hub.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 7
+      "count": 6
     }
   },
   "scripts/backfill_snippet_hashes.ts": {
@@ -636,9 +599,6 @@
   "server/domain/labelled_cases.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
     }
   },
   "server/domain/letters.ts": {
@@ -731,7 +691,7 @@
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 2
+      "count": 1
     }
   },
   "server/domain/qa_sampling.ts": {
@@ -771,11 +731,6 @@
       "count": 1
     }
   },
-  "server/domain/second_look_elements.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/domain/second_look_publish.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -794,21 +749,8 @@
       "count": 1
     }
   },
-  "server/domain/second_look_settings.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "server/domain/second_look_train.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/domain/security_review.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
@@ -916,9 +858,6 @@
     }
   },
   "server/routes/gate.ts": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },

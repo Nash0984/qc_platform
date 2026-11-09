@@ -87,7 +87,7 @@ const toChange = (
   roles: r.roles,
   reason: r.reason,
   evidenceId: r.evidence_id ?? null,
-  emergency: r.emergency === true,
+  emergency: r.emergency,
   status: r.status,
   proposedBy: r.proposed_by,
   proposedByName: r.proposed_by_name ?? null,
@@ -385,7 +385,7 @@ export class SecondLookSettingsService {
           [this.cfg.agencyId],
         )
       ).rows[0];
-      if (!cur || !cur.enabled)
+      if (!cur?.enabled)
         throw new DomainError(
           'already_off',
           'The extra check list is already off',

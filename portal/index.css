@@ -490,6 +490,12 @@
   select {
     background-color: var(--color-surface);
   }
+  /* Buttons are at least 44px tall (docs/DESIGN_TOKENS.md, "Close buttons"). USWDS padding makes an outline button 39px and a pagination button or Previous and Next link 40px; an unstyled button reads as a link and keeps its text height. */
+  .usa-button:not(.usa-button--unstyled),
+  .usa-pagination__button,
+  .usa-pagination__link {
+    min-height: 2.75rem;
+  }
   /* Tailwind's reset gives buttons the arrow cursor; the pointer shows staff that a button can be pressed. */
   button:not(:disabled),
   [role='button']:not(:disabled) {

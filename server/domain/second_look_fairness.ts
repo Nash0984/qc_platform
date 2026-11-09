@@ -173,7 +173,10 @@ export function fairnessReport(
   const acc = new Map<string, Acc>();
   let nUngrouped = 0;
   for (const c of cases) {
-    const raw = c.groups?.[groupName];
+    const raw =
+      c.groups && Object.hasOwn(c.groups, groupName)
+        ? c.groups[groupName]
+        : undefined;
     if (raw === undefined || raw === null || raw === '') nUngrouped += 1;
     const g = raw === undefined || raw === null || raw === '' ? UNGROUPED : raw;
     const a = acc.get(g) ?? empty();

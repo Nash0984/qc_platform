@@ -1,15 +1,17 @@
 name: verify
 
-# Runs npm run verify on every push, split the way scripts/verify.sh allows: one job runs every
+# Runs npm run verify when started by hand, split the way scripts/verify.sh allows: one job runs every
 # step but the tests, three jobs each run one part of the tests on Postgres with coverage, and a
 # last job merges the three coverage reports for the changed-line check and sends them to Codacy.
 # One job running all the tests on the embedded database took 1509 s against its 1550 s limit
 # (run 42199429661) and went over on run 42251947907; one part on Postgres with coverage took at
 # most 445 s against its 560 s limit (CircleCI, 2026-10-27, scripts/verify.sh).
-# Push only: a pull request's head is a push too, and Codacy needs coverage for each branch head
-# and for the main commit it branched from.
+# Started by hand only (Actions tab, "Run workflow", or the API), owner decision 2026-11-09: GitHub
+# Actions has not started a job since the billing stop of 2026-11-07, and a push-triggered run that
+# never starts only adds red checks to each pull request. Run it by hand on a branch, for example on
+# the self-hosted runner (QCP_RUNNER, scripts/ci_runner_setup.sh).
 on:
-  push:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,15 +21,14 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Codacy coverage reporter release and the SHA-512 Codacy publishes for its Linux build
-  # (codacy-coverage-reporter-linux.SHA512SUM, release 14.1.3, read 2026-11-06).
-  CODACY_REPORTER_VERSION: 14.1.3
-  CODACY_REPORTER_SHA512: 73a6c93fc5db509fd0423d6e545759c3f61d8360ee12054e32a9277daab6add0da6c6639248f6ed6c0042366440293ebc0b6144325aef52c5d3d4b230d65eb17
-
 jobs:
   checks:
-    runs-on: ubuntu-24.04
+    # Repository variable QCP_RUNNER empty or unset: GitHub's hosted ubuntu-24.04 runner. Set to a
+    # runner label (qcp-ci, scripts/ci_runner_setup.sh): the self-hosted runner with that label.
+    # An unset variable reads as an empty string; runs-on may use the vars context; case() returns
+    # the value after the first true predicate, else the last value; fromJSON turns the label list
+    # into the array runs-on takes (docs.github.com, "Contexts" and "Expressions", read 2026-11-08).
+    runs-on: &runner ${{ case(vars.QCP_RUNNER != '', fromJSON(format('["self-hosted","{0}"]', vars.QCP_RUNNER)), 'ubuntu-24.04') }}
     timeout-minutes: 20
     steps:
       - &checkout
@@ -60,17 +61,19 @@ jobs:
         run: npm run verify -- checks
 
   tests:
-    runs-on: ubuntu-24.04
+    runs-on: *runner
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
     # Postgres 18 matches docs/DATABASE.md; the tests use it through TEST_DATABASE_URL
-    # (docs/CONVENTIONS.md, "Running the tests"). Same image and digest the CircleCI jobs used.
+    # (docs/CONVENTIONS.md, "Running the tests"). Same image and digest the CircleCI jobs use:
+    # the pgvector project's image, Postgres 18.6 with the vector extension the schema creates
+    # (hub.docker.com/r/pgvector/pgvector, tag 0.8.7-pg18-bookworm, read 2026-11-07).
     services:
       postgres:
-        image: postgres:18.6@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+        image: pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -90,7 +93,26 @@ jobs:
       # test/headers.test.ts runs reuse lint (scripts/check_headers.ts:69).
       - *python-tools
       - name: Chromium for the letter PDF tests
+        if: runner.environment == 'github-hosted'
         run: npx --no-install playwright-core install --with-deps chromium
+      # --with-deps runs sudo -- sh -c "apt-get ...", and the self-hosted runner user may run only
+      # apt-get as root (scripts/ci_runner_setup.sh). install-deps --dry-run lists the missing system
+      # packages from Playwright's own table, one per line, and exits non-zero when any are missing
+      # (playwright-core 1.64.1, install-deps --help). runner.environment is github-hosted or
+      # self-hosted (docs.github.com, "Contexts", read 2026-11-08).
+      - name: Chromium for the letter PDF tests (self-hosted runner)
+        if: runner.environment == 'self-hosted'
+        run: |
+          npx --no-install playwright-core install chromium
+          if ! out="$(npx --no-install playwright-core install-deps --dry-run chromium)"; then
+            mapfile -t missing < <(printf '%s\n' "$out" | sed -n 's/^  \([a-z0-9][a-z0-9.+-]*\)$/\1/p')
+            if [ "${#missing[@]}" -eq 0 ]; then
+              printf '%s\n' "$out"
+              exit 1
+            fi
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
       - name: npm run verify -- tests ${{ matrix.part }}/3
         run: npm run verify -- tests "${{ matrix.part }}/3" "coverage/part-${{ matrix.part }}.lcov"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -102,7 +124,7 @@ jobs:
 
   coverage:
     needs: tests
-    runs-on: ubuntu-24.04
+    runs-on: *runner
     timeout-minutes: 10
     steps:
       - *checkout
@@ -115,25 +137,14 @@ jobs:
           pattern: coverage-part-*
           path: coverage
           merge-multiple: true
+      # Codacy gets the coverage before the changed-line check runs, so its pull request gate has the
+      # numbers even when that check fails. The secret is set only on this step: a job-level secret
+      # would reach the package install scripts. The script exits 0 when the secret is not set.
+      - name: Send coverage to Codacy
+        env:
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        run: npm run --silent ci:codacy-coverage -- coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov
       # A line counts as covered when any part covers it. 90 percent of the lines this branch adds or
       # changes, compared with origin/main, must be covered (scripts/verify.sh, coverage-check).
       - name: Changed-line coverage
         run: .venv/bin/diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov --compare-branch=origin/main --fail-under=90
-      # A step's own env cannot gate its if, and a job-level secret would reach the
-      # package install scripts, so one step reports whether the secret is set.
-      - name: Codacy token present
-        id: codacy
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-        run: echo "set=$([ -n "$CODACY_PROJECT_TOKEN" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
-      - name: Send coverage to Codacy
-        # Skipped when the repository has no CODACY_PROJECT_TOKEN secret.
-        if: ${{ steps.codacy.outputs.set == 'yes' }}
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-        run: |
-          bin="$RUNNER_TEMP/codacy-coverage-reporter"
-          curl -fsSL -o "$bin" "https://github.com/codacy/codacy-coverage-reporter/releases/download/${CODACY_REPORTER_VERSION}/codacy-coverage-reporter-linux"
-          echo "${CODACY_REPORTER_SHA512}  $bin" | sha512sum -c -
-          chmod +x "$bin"
-          "$bin" report -r coverage/part-1.lcov -r coverage/part-2.lcov -r coverage/part-3.lcov
