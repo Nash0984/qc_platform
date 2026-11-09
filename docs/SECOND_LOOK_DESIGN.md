@@ -243,7 +243,16 @@ The fairness report compares groups the agency names, such as household size. It
 
 For each group the report gives the false-flag rate first. That is the share of error-free households pulled for extra review. It then gives recall, precision and the share unavailable. Fisher's exact test compares each group with the rest. The Holm method corrects for the number of tests. A difference counts only when it is at least `MIN_DIFFERENCE_DEFAULT`.
 
-The approver reads the report. The report never blocks a go-live and never changes a rule. Race, ethnicity and disability are never inputs. Two features describe household makeup: an elderly or disabled member, and children. The code does not yet record why an agency keeps them as inputs. See [Open questions for Graham](#open-questions-for-graham).
+The approver reads the report. The report never blocks a go-live and never changes a rule. Race and ethnicity are never inputs. Disability is an input: it is part of `elderly_disabled_i`.
+
+Four inputs describe who is in the household. They can stand in for protected traits such as age, disability and family status, so they are protected proxies:
+
+- `elderly_disabled_i`: an elderly or disabled member
+- `children_i`: children in the household
+- `married`: a married couple in the household
+- `percent_abawd`: the share of members who are able-bodied adults without dependents
+
+Each one is also a fairness group on every labelled case from the agency's own reviews, named after the input. The values are yes or no, and none, some or all for `percent_abawd`. A case with no value for the input is shown and not compared. Household size and office are groups too. The code does not yet record why an agency keeps these four as inputs. See [Open questions for Graham](#open-questions-for-graham).
 
 ## Monthly accuracy check
 
