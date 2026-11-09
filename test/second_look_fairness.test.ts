@@ -104,6 +104,17 @@ test('Holm correction adjusts for the number of tests run and skips untested slo
   assert.deepEqual(holmAdjust([0.2]), [0.2]);
 });
 
+test('a group name such as constructor or __proto__ reads only recorded groups, so every case is ungrouped', () => {
+  const cases = [...many(40, 'A', 10, 5), ...many(40, 'B', 10, 5)];
+  for (const name of ['constructor', '__proto__', 'toString']) {
+    const r = fairnessReport(cases, idx, name);
+    assert.equal(r.nUngrouped, cases.length, name);
+    assert.equal(r.rows.length, 1, name);
+    assert.equal(typeof r.rows[0].group, 'string', name);
+    assert.equal(r.comparable, false, name);
+  }
+});
+
 test('a small group is insufficient_data and is not compared; one group is not comparable', () => {
   const cases = [...many(100, 'A', 20, 10), ...many(10, 'B', 9, 9)];
   const r = fairnessReport(cases, idx, 'g');

@@ -63,7 +63,7 @@ const factValue = (
   field: string,
 ): number | null => {
   const f = c?.[field];
-  return f && f.ok ? Number(f.value) : null;
+  return f?.ok ? Number(f.value) : null;
 };
 
 export class QaFlagService {

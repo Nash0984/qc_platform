@@ -88,7 +88,7 @@ export function learnElementRules(o: {
 }): ElementModel {
   const missing = FEATURE_NAMES.filter(n => {
     const f = o.train[0]?.features[n];
-    return !f || !f.ok;
+    return !f?.ok;
   }) as string[];
   const results: ElementResult[] = [];
   const lists: Record<string, RuleList> = {};

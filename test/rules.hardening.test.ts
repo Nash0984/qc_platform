@@ -303,6 +303,11 @@ test('lint: malformed expression trees are reported before evaluation', async ()
   assert.ok(
     exprProblems({op: 'pow', args: [1, 2]})[0].includes('Unknown operator'),
   );
+  for (const op of ['constructor', '__proto__', 'toString'])
+    assert.ok(
+      exprProblems({op, args: [1, 2]})[0]?.includes('Unknown operator'),
+      op,
+    );
   assert.ok(exprProblems({op: 'if', args: [true, 1]})[0].includes('3 operand'));
   assert.ok(
     exprProblems({op: 'pct', of: 1, rate: 1, mode: 'round'})[0].includes(

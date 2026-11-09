@@ -158,6 +158,23 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
       }),
     (x: {status?: number}) => x.status === 400,
   );
+  // An inherited name is not a role either.
+  for (const name of ['constructor', 'toString'])
+    await assert.rejects(
+      () =>
+        svc.propose(admin, {
+          body: {
+            ...base,
+            roles: {
+              ...base.roles,
+              [name]: {contacts: [], policyChat: false, topics: []},
+            },
+          },
+          reason: 'Adding a role named after an inherited name',
+        }),
+      (x: {status?: number; message?: string}) =>
+        x.status === 400 && x.message === `There is no role called ${name}`,
+    );
   await assert.rejects(
     () =>
       svc.propose(admin, {
