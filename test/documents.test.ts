@@ -613,7 +613,7 @@ test('an upload over the old 14 MB body still reaches the size check when the ag
   });
   const jar = await e.signin('reviewer1@demo.example');
   const {rows} = await e.db.query<{id: string}>(
-    'SELECT id FROM cases WHERE agency_id=$1 AND reviewer_id IS NOT NULL ORDER BY id LIMIT 1',
+    "SELECT c.id FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1 AND u.email='reviewer1@demo.example' ORDER BY c.id LIMIT 1",
     [e.cfg.agencyId],
   );
   const send = (bytes: number) =>
