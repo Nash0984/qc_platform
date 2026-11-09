@@ -162,7 +162,7 @@ test('a completed negative review lists each FNS-245 item it still lacks', () =>
   ]);
 });
 
-test('FNS-245 item M(b): "00" (not applicable) goes with item M codes 1 and 3, and code 2 needs a reason code', () => {
+test('FNS-245 item M(b): "00" (not applicable) is entered with item M codes 1 and 3, and code 2 needs a reason code', () => {
   const mb = readFileSync(
     new URL(
       '../settings/sources/fns-245-with-instructions.txt',
@@ -180,13 +180,17 @@ test('FNS-245 item M(b): "00" (not applicable) goes with item M codes 1 and 3, a
     const r = {...invalid, expanded, otherReason: '00'};
     assert.ok(NegativeReviewSchema.safeParse(r).success, expanded);
     assert.deepEqual(negativeReviewProblems(r), [], expanded);
+    const ask = [
+      `Enter 00 (not applicable) in item M(b) when item M is code ${expanded}`,
+    ];
     assert.deepEqual(
       negativeReviewProblems({...r, otherReason: '8'}),
-      [
-        `Enter 00 (not applicable) in item M(b), or leave it empty, when item M is code ${expanded}`,
-      ],
+      ask,
       expanded,
     );
+    // The instructions say to enter it, so an empty item M(b) is not complete.
+    const {otherReason: _none, ...blank} = r;
+    assert.deepEqual(negativeReviewProblems(blank), ask, expanded);
   }
   assert.deepEqual(
     negativeReviewProblems({...invalid, expanded: '2', otherReason: '00'}),

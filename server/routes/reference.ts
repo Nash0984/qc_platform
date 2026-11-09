@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Code lists (FNS-380-1 and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the 7 CFR 275.13(c)(2) SAVE questions and the 7 CFR 275.13(e)(1) reasons a negative review is not complete, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
+ * @file Code lists (FNS-380-1 and FNS-245), the 7 CFR 275.12(d)(2) variance exclusions with their questions, the item M(b) codes with "00" (not applicable), the 7 CFR 275.13(c)(2) SAVE questions and the 7 CFR 275.13(e)(1) reasons a negative review is not complete, the plain "how it works" summary of roles (with whether each is privileged, accountManagement.privilegedRoles), and the human-review gates.
  * @module routes/reference
  * @remarks
  * Data handled: Settings and code lists only; no case or personal data.
@@ -27,6 +27,7 @@ import {
 } from '../domain/codes.js';
 import {
   NOT_COMPLETE_REASONS,
+  OTHER_REASON_CODES,
   SAVE_EXCLUSION_QUESTIONS,
 } from '../domain/negative_review.js';
 
@@ -102,7 +103,8 @@ export function registerReferenceRoutes(h: Hub): void {
       FIND,
       DISP,
       NEGATIVE_DISP,
-      FNS245,
+      // Item M(b) takes "00" as well as the item K reason codes.
+      FNS245: {...FNS245, otherReason: OTHER_REASON_CODES},
       stages: d.cfg.workflow.stages,
       dispositionDays: qc.dispositionDays(
         todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),

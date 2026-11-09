@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (asks the reviewer to accept the computation sheet again when the excluded variances change after Comparison II is entered, Handbook 310 s.622, and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews. An excluded variance (7 CFR 275.12(d)(2)) is left out of the record preview's Section 2 (except a cause 8 variance, which must be recorded), of the eligibility worker's findings and of the error counts by element and cause; clearing freezes each recorded exclusion's rules in the trace and its result, window and early-start setting entry in the audit entry, and the input hash covers the findings.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (asks the reviewer to accept the computation sheet again when the excluded variances change after Comparison II is entered, Handbook 310 s.622, and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews. An excluded variance (7 CFR 275.12(d)(2)) is left out of the record preview's Section 2 (except a cause 8 variance, which must be recorded), of the eligibility worker's findings and of the error counts by element and cause; clearing freezes each recorded exclusion's rules in the trace and its result, window and early-start setting entry in the audit entry, and the input hash covers the findings (release still accepts a result frozen before that in its old form, since the two forms cannot match each other); a finding with the Federal source exclusion must be coded cause 8.
  * @module domain/cases
  * @see Handbook 310 ss.130, 332, 621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -437,7 +437,12 @@ const frozenInputHash = (s: CaseShape, saveExcluded = false): string => {
       .update(stableJson({findings, month: s.sample_month}))
       .digest('hex');
   }
-  return createHash('sha256')
+  return activeInputHash(s, true);
+};
+
+/** The active-case input hash. `withFindings` false is the form clearing stored before the hash covered the findings (commit 73bbca2). */
+const activeInputHash = (s: CaseShape, withFindings: boolean): string =>
+  createHash('sha256')
     .update(
       stableJson({
         ew: s.data.ew,
@@ -445,12 +450,23 @@ const frozenInputHash = (s: CaseShape, saveExcluded = false): string => {
         cmp2: s.data.cmp2 ?? null,
         authorized: s.data.authorized ?? null,
         // The findings and the facts of each recorded exclusion decide which variances count (7 CFR 275.12(d)(2)).
-        findings: s.data.findings,
+        ...(withFindings ? {findings: s.data.findings} : {}),
         month: s.sample_month,
       }),
     )
     .digest('hex');
-};
+
+/**
+ * Whether a stored input hash still matches the case. The two active-case forms hash different inputs, so a stored digest equals the current form only if it was
+ * made in that form: a result frozen before the hash covered the findings is checked as it was then, and one frozen after must also match its findings.
+ */
+const frozenMatches = (
+  stored: string | undefined,
+  s: CaseShape,
+  saveExcluded: boolean,
+): boolean =>
+  stored === frozenInputHash(s, saveExcluded) ||
+  (s.case_type === 'Active' && stored === activeInputHash(s, false));
 
 export class CaseService {
   readonly policy: Policy;
@@ -1301,6 +1317,15 @@ export class CaseService {
           ok: false,
           text: `${n}: cause ${EXCLUDED_CAUSE} is left out of the error. Record the Federal source exclusion with its facts (7 CFR 275.12(d)(2)(v)), or choose another cause`,
         });
+      // FNS-380-1 Item 14: a variance from correctly processed Federal source facts is coded cause 8, which "must be recorded".
+      if (
+        f.exclusion?.rule === FEDERAL_SOURCE_RULE &&
+        f.cause !== EXCLUDED_CAUSE
+      )
+        items.push({
+          ok: false,
+          text: `${n}: a variance left out under the Federal source exclusion is coded cause ${EXCLUDED_CAUSE} (Form FNS-380-1 item 14). Choose cause ${EXCLUDED_CAUSE}, or remove the exclusion`,
+        });
       if (!f.exclusion) return;
       const t = this.qc.exclusionTest(
         f.exclusion,
@@ -1854,7 +1879,12 @@ export class CaseService {
         item71_allotment_test: V ? V.item71 : null,
         // Section 2 holds the variances that count (Handbook 310 s.181.2), and a cause 8 variance, which FNS-380-1 Item 14 says "must be recorded".
         findings: s.data.findings
-          .filter(f => !f.exclusion || f.cause === EXCLUDED_CAUSE)
+          .filter(
+            f =>
+              !f.exclusion ||
+              f.cause === EXCLUDED_CAUSE ||
+              f.exclusion.rule === FEDERAL_SOURCE_RULE,
+          )
           .map((f: Finding) => ({
             item12_element: f.elem,
             item13_nature: f.nature,
@@ -2697,8 +2727,11 @@ export class CaseService {
     return rows
       .filter(
         r =>
-          (r.case_type === 'Negative' ? negative : active).get(r.id) !==
-          frozenInputHash(this.shape(r), this.saveExcluded(this.shape(r))),
+          !frozenMatches(
+            (r.case_type === 'Negative' ? negative : active).get(r.id),
+            this.shape(r),
+            this.saveExcluded(this.shape(r)),
+          ),
       )
       .sort((x, y) => x.review_no.localeCompare(y.review_no))
       .map(r => r.review_no);

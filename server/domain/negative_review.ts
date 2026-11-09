@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), item M(b) "00" with item M codes 1 and 3, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
+ * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), item M(b) "00" (not applicable), required with item M codes 1 and 3, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
  * @module domain/negative_review
  * @see FNS-245 items H to N; 7 CFR 275.13; Handbook 310 s.1350, s.1360
  * @remarks
@@ -48,7 +48,12 @@ export const SAVE_EXCLUSION_QUESTIONS: Record<string, string> = {
 };
 
 /** The item M(b) entry for "not applicable", which the FNS-245 instructions ask for with item M codes 1 and 3. */
-const NOT_APPLICABLE = '00';
+export const NOT_APPLICABLE = '00';
+/** The codes item M(b) takes: "00" with item M codes 1 and 3, a reason code from item K with code 2. */
+export const OTHER_REASON_CODES: Record<string, string> = {
+  [NOT_APPLICABLE]: 'Not applicable',
+  ...FNS245.reason,
+};
 
 const code = (table: Record<string, string>, item: string) =>
   z
@@ -67,7 +72,7 @@ export const NegativeReviewSchema = z
     reasonValid: code(FNS245.reasonValidity, 'item L'),
     expanded: code(FNS245.expandedReview, 'item M'),
     // Item M(b) takes "00" (not applicable) with item M code 1 or 3 (FNS-245 instructions, item M).
-    otherReason: code({...FNS245.reason, [NOT_APPLICABLE]: ''}, 'item M(b)'),
+    otherReason: code(OTHER_REASON_CODES, 'item M(b)'),
     saveExclusion: z
       .record(
         z.string().refine(k => Object.hasOwn(SAVE_EXCLUSION_QUESTIONS, k), {
@@ -114,12 +119,12 @@ export function negativeReviewProblems(
       'Record the other reason the action was valid for (Form FNS-245 item M(b))',
     );
   if (
+    r.reasonValid !== '1' &&
     (r.expanded === '1' || r.expanded === '3') &&
-    r.otherReason &&
     r.otherReason !== NOT_APPLICABLE
   )
     out.push(
-      `Enter ${NOT_APPLICABLE} (not applicable) in item M(b), or leave it empty, when item M is code ${r.expanded}`,
+      `Enter ${NOT_APPLICABLE} (not applicable) in item M(b) when item M is code ${r.expanded}`,
     );
   if (!r.expanded && r.otherReason)
     out.push('Leave item M(b) empty when item M is empty');

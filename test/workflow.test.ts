@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); an excluded variance frozen with its test and left out of Section 2 and the error counts; two supervisory decisions on one case taking turns; the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18), which covers the findings and still checks a result frozen before it did; reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the Federal source exclusion coded cause 8 and kept in Section 2; the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); an excluded variance frozen with its test and left out of Section 2 and the error counts; two supervisory decisions on one case taking turns; the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
  * @module workflow.test
  * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(c)(2), 275.13(e); FNS-245 item N
  * @remarks
@@ -10,6 +10,7 @@
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
  */
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
 import {
@@ -698,6 +699,151 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
     'Transmitted',
   );
   assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('REP-18: the frozen hash covers the findings, and a result frozen before it did is still checked as it was then', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const [a, b] = [mine[0].id, mine[1].id];
+  for (const id of [a, b]) {
+    await workCase(w, rev1, id);
+    await svc.clearance(sup, id, {decision: 'cleared'});
+  }
+  // Case b as clearing stored it before the hash covered the findings: SHA-256 of the sorted JSON of the two budgets, Comparison II, the authorized allotment and the month.
+  const sorted = (v: unknown): string =>
+    JSON.stringify(v, (_k, x: unknown) =>
+      x && typeof x === 'object' && !Array.isArray(x)
+        ? Object.fromEntries(
+            Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1)),
+          )
+        : x,
+    );
+  const row = (
+    await db.query<{data: string; sample_month: string}>(
+      'SELECT data, sample_month FROM cases WHERE id=$1',
+      [b],
+    )
+  ).rows[0];
+  const d = JSON.parse(row.data) as Record<string, unknown>;
+  const legacy = createHash('sha256')
+    .update(
+      sorted({
+        ew: d.ew,
+        sq: d.sq,
+        cmp2: d.cmp2 ?? null,
+        authorized: d.authorized ?? null,
+        month: row.sample_month,
+      }),
+    )
+    .digest('hex');
+  await db.query(
+    'INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) SELECT case_id, round + 1, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, $2, rule_trace, rule_set_hash, frozen_by FROM case_results WHERE case_id=$1',
+    [b, legacy],
+  );
+  const t = await svc.draftTransmittal(dir, 2026);
+  assert.equal(t.count, 2);
+  // A finding changed after clearing: the hash of case a no longer matches, so release refuses it by name. Case b, frozen the old way, is not named.
+  const before = (
+    await db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [a])
+  ).rows[0].data;
+  const changed = JSON.parse(before) as {
+    findings: {note?: string}[];
+    ew: {earned: number};
+  };
+  changed.findings = [
+    {
+      ...(changed.findings[0] ?? {
+        elem: 311,
+        nature: 38,
+        cause: 1,
+        finding: 2,
+        amount: 100,
+        discovery: 4,
+        verified: 4,
+        occurrence: 2,
+      }),
+      note: 'Changed after clearing',
+    },
+  ];
+  await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+    a,
+    JSON.stringify(changed),
+  ]);
+  const reviewNo = (await svc.get(dir, a)).summary.reviewNo;
+  await assert.rejects(
+    () => svc.approveTransmittal(dir, t.id),
+    (e: {code?: string; message?: string}) =>
+      e.code === 'frozen_result_changed' &&
+      (e.message ?? '').includes(`: ${reviewNo}. Reopen`),
+  );
+  await db.query('UPDATE cases SET data=$2 WHERE id=$1', [a, before]);
+  await svc.approveTransmittal(dir, t.id);
+  for (const id of [a, b])
+    assert.equal((await svc.get(dir, id)).summary.stageName, 'Transmitted');
+});
+
+test('FNS-380-1 Item 14: the Federal source exclusion is coded cause 8, and Section 2 keeps it', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  let id = '';
+  for (const c of mine) {
+    await workCaseToDetermination(svc, rev1, c.id);
+    if ((await svc.get(rev1, c.id)).variance?.over === false) {
+      id = c.id;
+      break;
+    }
+  }
+  assert.ok(id);
+  const finding = {
+    elem: 311,
+    nature: 38,
+    cause: 1,
+    finding: 2 as const,
+    amount: 4000,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+    exclusion: {
+      rule: 'qc.variance_excl.federal_source_info',
+      facts: {
+        'v.info_from_appropriate_federal_source': true,
+        'v.correctly_processed_timely': true,
+      },
+    },
+  };
+  let g = await svc.get(rev1, id);
+  await svc.update(rev1, id, {findings: [finding]}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Finding 1: a variance left out under the Federal source exclusion is coded cause 8 (Form FNS-380-1 item 14). Choose cause 8, or remove the exclusion',
+    ],
+  );
+  // Section 2 still records it, whatever cause it carries.
+  assert.deepEqual(
+    (await svc.recordPreview(rev1, id)).record.findings.map(
+      f => f.item14_cause,
+    ),
+    [1],
+  );
+  await svc.update(
+    rev1,
+    id,
+    {findings: [{...finding, cause: 8}]},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
 });
 
 test('FNS-380-1 item 7: a reviewer records each disposition code on an active case, and an unknown code is refused in plain words', async () => {
@@ -1978,6 +2124,7 @@ test('REV-27: a negative action that rested on a wrong SAVE result counts as val
     reason: '11',
     reasonValid: '2',
     expanded: '3',
+    otherReason: '00',
   };
   let g = await negativeAt(w, rev1, mine[0].id, DISP_COMPLETE, {
     ...invalid,
