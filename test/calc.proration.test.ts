@@ -27,15 +27,15 @@ describe('initial-month proration (7 CFR 273.10(a)(1)(ii))', () => {
     assert.equal(daysInSampleMonth('2028-02-01'), 29);
   });
 
-  test('$291 full allotment, application on day 16 of a 30-day month: 15 of 30 days, so $145.50', () => {
-    assert.equal(prorateInitialMonth(29100, 16, 30, MIN), 14550);
+  test('$291 full allotment, application on day 16 of a 30-day month: 15 of 30 days is $145.50, rounded down to $145', () => {
+    assert.equal(prorateInitialMonth(29100, 16, 30, MIN), 14500);
   });
 
   test('application on day 1 gives the full month back', () => {
     assert.equal(prorateInitialMonth(29100, 1, 30, MIN), 29100);
   });
 
-  test('application on the last day gives one thirtieth: $291 / 30 = $9.70, under $10, so nothing is issued', () => {
+  test('application on the last day gives one thirtieth: $291 / 30 = $9.70, rounded down to $9, under $10, so nothing is issued', () => {
     assert.equal(prorateInitialMonth(29100, 30, 30, MIN), 0);
   });
 
@@ -44,9 +44,10 @@ describe('initial-month proration (7 CFR 273.10(a)(1)(ii))', () => {
     assert.equal(prorateInitialMonth(1998, 16, 30, MIN), 0);
   });
 
-  test('rounding to the nearest cent, halves up: 100 cents for 2 of 3 days is 66.67, so 67; 10000 cents for 2 of 3 days is 6666.67, so 6667', () => {
-    assert.equal(prorateInitialMonth(100, 2, 3, 0), 67);
-    assert.equal(prorateInitialMonth(10000, 2, 3, 0), 6667);
+  test('a result that ends in cents is rounded down to the whole dollar (7 CFR 273.10(a)(1)(iii)(C)): $100 for 2 of 3 days is $66.67, so $66; $1 for 2 of 3 days is 67 cents, so $0', () => {
+    assert.equal(prorateInitialMonth(10000, 2, 3, 0), 6600);
+    assert.equal(prorateInitialMonth(100, 2, 3, 0), 0);
+    assert.equal(prorateInitialMonth(29999, 29, 30, 0), 1900);
   });
 
   test('an application day after the last day of the month is refused', () => {
