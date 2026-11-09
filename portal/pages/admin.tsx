@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, send that role's request to turn back on a turned-off account that has a privileged role, turn off with a confirmation and a reason, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, turn an account off or back on with a confirmation and a reason (one with a privileged role comes back on through a request to the role of gate HG-14), issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -162,8 +162,9 @@ export function Users() {
   const [newRole, setNewRole] = useState('');
   const [newGrade, setNewGrade] = useState('');
   const [key, setKey] = useState('');
-  const [offFor, setOffFor] = useState<AdminUser | null>(null);
-  const [offWhy, setOffWhy] = useState('');
+  /** The account being turned off (on: false) or back on (on: true), and the reason the audit log keeps. */
+  const [sw, setSw] = useState<{who: AdminUser; on: boolean} | null>(null);
+  const [swWhy, setSwWhy] = useState('');
   const [q, setQ] = useState('');
   const [onlyNo, setOnlyNo] = useState(false);
   const chk = useCheck([
@@ -177,11 +178,11 @@ export function Users() {
     ['pw', nu.password.length > 0, 'Enter a temporary password'],
   ]);
   // The server keeps the reason on the audit row and asks for 3 to 500 characters.
-  const offChk = useCheck([
+  const swChk = useCheck([
     [
       'why',
-      offWhy.trim().length >= 3 && offWhy.trim().length <= 500,
-      'Enter why you are turning off this account, in 3 to 500 characters.',
+      swWhy.trim().length >= 3 && swWhy.trim().length <= 500,
+      `Enter why you are turning ${sw?.on ? 'on' : 'off'} this account, in 3 to 500 characters.`,
     ],
   ]);
   if (u.loading || h.loading) return <Loading />;
@@ -273,19 +274,32 @@ export function Users() {
       toast.error((e as Error).message);
     }
   };
-  /** Puts the turn-off dialog away and forgets its reason and errors, so the next account starts with an empty field. */
-  const closeOff = () => {
-    setOffFor(null);
-    setOffWhy('');
-    offChk.reset();
+  /** Puts the turn-off or turn-on dialog away and forgets its reason and errors, so the next account starts with an empty field. */
+  const closeSw = () => {
+    setSw(null);
+    setSwWhy('');
+    swChk.reset();
   };
-  const turnOff = async () => {
+  /** Turning back on an account with a privileged role is a role request for the decider, so it opens the role dialog. */
+  const askOn = (x: AdminUser) => {
+    const r = x.roles.find(privileged);
+    if (!r) return setSw({who: x, on: true});
+    setRoleFor(x);
+    setNewRole(r);
+    setNewGrade(x.grade ?? '');
+  };
+  const switchAccount = async () => {
+    const {who, on} = sw!;
     try {
-      await api('POST', `/api/admin/users/${offFor!.id}/disable`, {
-        reason: offWhy.trim(),
-      });
-      toast.success(`${offFor!.display_name}'s account is turned off`);
-      closeOff();
+      await api(
+        'POST',
+        `/api/admin/users/${who.id}/${on ? 'enable' : 'disable'}`,
+        {reason: swWhy.trim()},
+      );
+      toast.success(
+        `${who.display_name}'s account is turned ${on ? 'on' : 'off'}`,
+      );
+      closeSw();
       void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
@@ -417,9 +431,22 @@ export function Users() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setOffFor(x)}
+                              onClick={() => setSw({who: x, on: false})}
                             >
                               Turn off
+                              <span className="usa-sr-only">
+                                {' '}
+                                {x.display_name}'s account
+                              </span>
+                            </Button>
+                          )}
+                          {x.status === 'disabled' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => askOn(x)}
+                            >
+                              Turn on
                               <span className="usa-sr-only">
                                 {' '}
                                 {x.display_name}'s account
@@ -506,32 +533,36 @@ export function Users() {
           </Form>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!offFor} onOpenChange={o => !o && closeOff()}>
+      <Dialog open={!!sw} onOpenChange={o => !o && closeSw()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Turn off {offFor?.display_name}'s account?
+              Turn {sw?.on ? 'on' : 'off'} {sw?.who.display_name}'s account?
             </DialogTitle>
             <DialogDescription>
-              {offFor?.display_name} is signed out now and cannot sign in until
-              an administrator turns the account back on.
+              {sw?.on
+                ? `${sw.who.display_name} can sign in again.`
+                : `${sw?.who.display_name} is signed out now and cannot sign in until an administrator turns the account back on.`}
             </DialogDescription>
           </DialogHeader>
-          <Form check={offChk} onSubmit={offChk.submit(turnOff)}>
+          <Form check={swChk} onSubmit={swChk.submit(switchAccount)}>
             <TextField
-              id={offChk.id('why')}
-              error={offChk.err('why')}
-              label="Why are you turning off this account?"
+              id={swChk.id('why')}
+              error={swChk.err('why')}
+              label={`Why are you turning ${sw?.on ? 'on' : 'off'} this account?`}
               hint="The audit log keeps this reason."
-              value={offWhy}
-              onChange={e => setOffWhy(e.target.value)}
+              value={swWhy}
+              onChange={e => setSwWhy(e.target.value)}
             />
             <Actions>
-              <Button type="submit" variant="destructive">
-                Turn off account
+              <Button
+                type="submit"
+                variant={sw?.on ? 'default' : 'destructive'}
+              >
+                Turn {sw?.on ? 'on' : 'off'} account
               </Button>
-              <Button type="button" variant="ghost" onClick={closeOff}>
-                Keep account on
+              <Button type="button" variant="ghost" onClick={closeSw}>
+                {sw?.on ? 'Keep account off' : 'Keep account on'}
               </Button>
             </Actions>
           </Form>

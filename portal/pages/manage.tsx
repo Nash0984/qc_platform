@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, sent to SNAP-QCS by staff; a draft is withdrawn when a case in it is reopened), results for the person's area (state, office, unit or own) with a cost-share calculator.
+ * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, saved once approved and sent to SNAP-QCS by staff; a draft is withdrawn when a case in it is reopened), results for the person's area (state, office, unit or own) with a cost-share calculator.
  * @module pages/manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
@@ -12,7 +12,13 @@
  * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash. Reviewer error counts are deliberately not shown.
  * Access: Unit: coaching:read:unit. Transmit: transmit:create, with step-up to approve. Results: analytics:read:state, :office or :unit. Corrective actions: ca:read, and ca:write to add.
  */
-import {Form, PickField, TextField, useCheck} from '@/components/app/form';
+import {
+  Actions,
+  Form,
+  PickField,
+  TextField,
+  useCheck,
+} from '@/components/app/form';
 import {useState} from 'react';
 import {
   S,
@@ -21,6 +27,7 @@ import {
   cite,
   fmtM,
   marks,
+  saveText,
   type Analytics,
   type Case,
   todayYmd,
@@ -158,7 +165,13 @@ export function Transmit() {
   >('/api/transmittals');
   const stepUp = useStepUp();
   const [fy, setFy] = useState(String(thisFy()));
-  const [file, setFile] = useState<{hash: string; file: string} | null>(null);
+  /** The file open in the View file dialog, with the name it saves under and whether it is approved. */
+  const [file, setFile] = useState<{
+    hash: string;
+    file: string;
+    name: string;
+    approved: boolean;
+  } | null>(null);
   const [fail, setFail] = useState('');
   const [busy, setBusy] = useState(false);
   const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
@@ -204,7 +217,10 @@ export function Transmit() {
             Approve the file. You confirm your sign-in again first. Its cases
             move to the {stages[marks().released] ?? 'last'} stage.
           </li>
-          <li>Send the approved file to SNAP-QCS yourself.</li>
+          <li>
+            Open the approved file with View file, select Save the file, and
+            send it to SNAP-QCS yourself.
+          </li>
         </ol>
       </Panel>
       {fail && (
@@ -250,12 +266,15 @@ export function Transmit() {
                 variant="outline"
                 onClick={async () => {
                   try {
-                    setFile(
-                      await api<{hash: string; file: string}>(
-                        'GET',
-                        `/api/transmittals/${t.id}`,
-                      ),
+                    const f = await api<{hash: string; file: string}>(
+                      'GET',
+                      `/api/transmittals/${t.id}`,
                     );
+                    setFile({
+                      ...f,
+                      name: `snap-qcs-upload-fy${t.fiscal_year}-${t.case_type.toLowerCase()}.txt`,
+                      approved: t.status === 'released',
+                    });
                   } catch (e) {
                     toast.error((e as Error).message);
                   }
@@ -298,7 +317,9 @@ export function Transmit() {
           <DialogHeader>
             <DialogTitle className="serif">Federal upload file</DialogTitle>
             <DialogDescription>
-              Check the rows before you approve the file.
+              {file?.approved
+                ? 'This file is approved. Save it, then send it to SNAP-QCS.'
+                : 'Check the rows before you approve the file. You can save it after it is approved.'}
             </DialogDescription>
           </DialogHeader>
           <div className="mono text-xs text-muted-foreground">
@@ -312,6 +333,13 @@ export function Transmit() {
           >
             {file?.file}
           </pre>
+          {file?.approved && (
+            <Actions>
+              <Button onClick={() => saveText(file.file, file.name)}>
+                Save the file
+              </Button>
+            </Actions>
+          )}
         </DialogContent>
       </Dialog>
     </>

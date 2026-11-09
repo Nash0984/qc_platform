@@ -41,12 +41,14 @@ export function Field({
   const hid = hint ? `${id}-h` : undefined;
   const eid = error ? `${id}-e` : undefined;
   const d = [hid, eid].filter(Boolean).join(' ') || undefined;
+  const {width, rest} = splitWidth(className);
   return (
     <div
       className={cn(
         'usa-form-group margin-top-0 min-w-0',
         error && 'usa-form-group--error',
-        className,
+        rest,
+        width && 'max-w-xl',
       )}
     >
       <label
@@ -68,13 +70,32 @@ export function Field({
           Error: {error}
         </span>
       )}
-      {children({
-        id,
-        'aria-describedby': d,
-        'aria-invalid': error ? true : undefined,
-      })}
+      {width ? (
+        <div className={width}>
+          {children({
+            id,
+            'aria-describedby': d,
+            'aria-invalid': error ? true : undefined,
+          })}
+        </div>
+      ) : (
+        children({
+          id,
+          'aria-describedby': d,
+          'aria-invalid': error ? true : undefined,
+        })
+      )}
     </div>
   );
+}
+/** Splits a field's classes into its width classes (w-*, max-w-*) and the rest. The width sizes the control only, so a short box such as a date keeps its label and hint at a readable line length (up to max-w-xl, 36rem, the widest field width in use). */
+export function splitWidth(className?: string) {
+  const parts = (className ?? '').split(/\s+/).filter(Boolean);
+  const isWidth = (c: string) => /^(max-)?w-/.test(c) && c !== 'w-full';
+  return {
+    width: parts.filter(isWidth).join(' '),
+    rest: parts.filter(c => !isWidth(c)).join(' '),
+  };
 }
 /** The error summary: shown at the top of a form after a failed submit, takes focus, and links each line to its field. Give each Field the same id you pass here. */
 export function ErrorSummary({
@@ -258,13 +279,14 @@ export function useCheck(rules: [string, unknown, string][]) {
     errors,
     id,
     err: (k: string) => errors.find(e => e.id === id(k))?.message,
-    submit: (fn: () => void) => () => {
+    /** Wraps the form's action. An async action is started and left to report its own errors (a toast or a banner). */
+    submit: (fn: () => void | Promise<void>) => () => {
       if (bad.length) {
         setTried(true);
         return;
       }
       setTried(false);
-      fn();
+      void fn();
     },
     reset: () => setTried(false),
   };

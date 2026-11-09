@@ -138,6 +138,8 @@
         "ops:read",
         "case:move_stage",
         "regional:record",
+        "ca:read",
+        "ca:write",
         "access:approve",
         "access:read",
         "breakglass:approve",

@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
-import {fmtM, money} from '@/lib/api';
+import {fmtM, money, saveText} from '@/lib/api';
 import {Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {TextField} from '@/components/app/form';
 import {
@@ -58,13 +58,12 @@ export function ReviewResults() {
     `/api/reports/review-results${q ? `?${q}` : ''}`,
     [q],
   );
-  const save = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data!.csv], {type: 'text/csv'}));
-    a.download = `state-review-results${from ? `-from-${from}` : ''}${to ? `-to-${to}` : ''}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const save = () =>
+    saveText(
+      data!.csv,
+      `state-review-results${from ? `-from-${from}` : ''}${to ? `-to-${to}` : ''}.csv`,
+      'text/csv',
+    );
   return (
     <Panel
       title="Agency review results by month and county office"
