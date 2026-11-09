@@ -202,21 +202,21 @@
         "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
         "governing": [
           {
-            "identity": "fns-obbb-abawd-exceptions-memo",
+            "identity": "fna-snap-obbb-abawd-exceptions-memo-2025-10-03",
             "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "retrievedAt": "2026-11-08",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule"
+            "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule",
+            "sha256": "sha256:76be3ef5148bca0ced113e1bb3d96d5ef928840de97ce45ea63f70b33510e427"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Read through a fetch summary, not a stored copy. Scope detail (which action dates qualify, late-implementing States) should be confirmed from the memo text. Not wired into variance calculation. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
     },
     {
       "jurisdiction": "US",
@@ -239,21 +239,21 @@
         "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf",
         "governing": [
           {
-            "identity": "fns-obbb-alien-eligibility-memo",
+            "identity": "fna-snap-obbb-alien-eligibility-memo-2025-10-31",
             "citation": "FNS SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Implementation Memorandum (2025-10-31)",
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf",
-            "readOnline": true,
-            "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "retrievedAt": "2026-11-08",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The FNS implementation memo states the end of the quality control exclusion period recorded in this rule"
+            "roleExplanation": "The FNS implementation memo states the end of the quality control exclusion period recorded in this rule",
+            "sha256": "sha256:ffbe500f544fe1a55b83c999b1ac0f073b2cdf88464dae25eff4e903818f854f"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Read through a fetch summary, not a stored copy. Not wired into variance calculation. Confirm the end date against the memo text. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
+      "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
     },
     {
       "jurisdiction": "US",
@@ -908,7 +908,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Not applied by the variance calculation yet; flagged in ledger."
+      "notes": "The variance exclusion check reads it: the window for qc.variance_excl.new_provision_120_days ends this many days after the required implementation date, or after the State's early start date when the agency setting qcVarianceExclusion.earlyImplementation records the State's written notice to the FNA Regional Office before it started (7 CFR 275.12(d)(2)(vii)(A) and (D))."
     },
     {
       "jurisdiction": "US",
@@ -1004,13 +1004,29 @@
       "status": "active",
       "id": "qc.variance_excl.expedited_postponed_verification",
       "kind": "test",
-      "title": "Variance excluded: expedited case with postponed verification, in the first month of participation",
+      "title": "Variance excluded: expedited case with postponed verification, in the first month of participation (or the second month when the household applied after the 15th)",
       "unit": "bool",
       "expr": {
         "op": "and",
         "args": [
           {
-            "fact": "v.expedited_first_month"
+            "op": "or",
+            "args": [
+              {
+                "fact": "v.expedited_first_month"
+              },
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "fact": "v.expedited_second_month"
+                  },
+                  {
+                    "fact": "v.applied_after_15th"
+                  }
+                ]
+              }
+            ]
           },
           {
             "fact": "v.from_postponed_verification"
@@ -1027,6 +1043,8 @@
       },
       "inputs": [
         "fact:v.expedited_first_month",
+        "fact:v.expedited_second_month",
+        "fact:v.applied_after_15th",
         "fact:v.from_postponed_verification",
         "fact:v.is_residency_or_boi_or_identity_or_expedited_income_error"
       ],
@@ -1049,12 +1067,23 @@
             "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
+          },
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17) s.753.2",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "graham.oneill@gmail.com, decided 2026-11-08 to follow s.753.2 for a household that applied after the 15th",
+            "role": "defines_procedure",
+            "roleExplanation": "Handbook 310 s.753.2 extends the exclusion to the second month's issuance when the household applied after the 15th and was entitled to expedited service and waived verification for both months"
           }
         ],
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included."
+      "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included. 7 CFR 275.12(d)(2)(ii) limits the exclusion to the first month; Handbook 310 s.753.2 also applies it to the second month when the household applied after the 15th and got waived verification for both months. The owner decided on 2026-11-08 to follow s.753.2 for that case only."
     },
     {
       "jurisdiction": "US",
@@ -1352,13 +1381,22 @@
                 "fact": "v.occurred_before_state_implemented"
               }
             ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "v.recertified_or_acted_on_since"
+              }
+            ]
           }
         ]
       },
       "inputs": [
         "fact:v.from_new_provision",
         "fact:v.within_120_days_of_implementation_date",
-        "fact:v.occurred_before_state_implemented"
+        "fact:v.occurred_before_state_implemented",
+        "fact:v.recertified_or_acted_on_since"
       ],
       "effective": {
         "from": "2016-12-22"
@@ -1384,7 +1422,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the required date regardless. A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days."
+      "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the start: the required date, or the earlier State date when (vii)(A) applies ((vii)(A), (D)). A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days. The exclusion lasts only \"until the case is required to be recertified or acted upon for some other reason\" (7 CFR 275.12(d)(2)(vii)); v.recertified_or_acted_on_since is yes when that happened before the sample month."
     },
     {
       "jurisdiction": "US",

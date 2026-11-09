@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file; and the FNS-245 item N disposition of a negative case, including the Determination check that asks for it.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18), which covers the findings and still checks a result frozen before it did; reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the Federal source exclusion coded cause 8 and kept in Section 2; the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); an excluded variance frozen with its test and left out of Section 2 and the error counts; two supervisory decisions on one case taking turns; the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
  * @module workflow.test
- * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(g); FNS-380-1 item 7; 7 CFR 275.13(e); FNS-245 item N
+ * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(c)(2), 275.13(e); FNS-245 item N
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
  */
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
 import {
@@ -21,6 +22,7 @@ import {
   DISP_CODES,
   DISP_COMPLETE,
   DISP_INCOMPLETE,
+  DISP_NOT_SUBJECT,
   DISP_WORDS,
   NEGATIVE_DISP,
   NEGATIVE_DISP_WORDS,
@@ -30,6 +32,7 @@ import type {Principal} from '../server/policy/permissions.js';
 import {roleName, rolesFor} from '../server/config.js';
 import {CaseService} from '../server/domain/cases.js';
 import type {Queryable} from '../server/db/client.js';
+import type {NegativeReview} from '../server/domain/negative_review.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -698,6 +701,151 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
   assert.equal((await w.audit.verify()).ok, true);
 });
 
+test('REP-18: the frozen hash covers the findings, and a result frozen before it did is still checked as it was then', async () => {
+  const w = await world();
+  const {svc, db} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const [a, b] = [mine[0].id, mine[1].id];
+  for (const id of [a, b]) {
+    await workCase(w, rev1, id);
+    await svc.clearance(sup, id, {decision: 'cleared'});
+  }
+  // Case b as clearing stored it before the hash covered the findings: SHA-256 of the sorted JSON of the two budgets, Comparison II, the authorized allotment and the month.
+  const sorted = (v: unknown): string =>
+    JSON.stringify(v, (_k, x: unknown) =>
+      x && typeof x === 'object' && !Array.isArray(x)
+        ? Object.fromEntries(
+            Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1)),
+          )
+        : x,
+    );
+  const row = (
+    await db.query<{data: string; sample_month: string}>(
+      'SELECT data, sample_month FROM cases WHERE id=$1',
+      [b],
+    )
+  ).rows[0];
+  const d = JSON.parse(row.data) as Record<string, unknown>;
+  const legacy = createHash('sha256')
+    .update(
+      sorted({
+        ew: d.ew,
+        sq: d.sq,
+        cmp2: d.cmp2 ?? null,
+        authorized: d.authorized ?? null,
+        month: row.sample_month,
+      }),
+    )
+    .digest('hex');
+  await db.query(
+    'INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) SELECT case_id, round + 1, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, $2, rule_trace, rule_set_hash, frozen_by FROM case_results WHERE case_id=$1',
+    [b, legacy],
+  );
+  const t = await svc.draftTransmittal(dir, 2026);
+  assert.equal(t.count, 2);
+  // A finding changed after clearing: the hash of case a no longer matches, so release refuses it by name. Case b, frozen the old way, is not named.
+  const before = (
+    await db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [a])
+  ).rows[0].data;
+  const changed = JSON.parse(before) as {
+    findings: {note?: string}[];
+    ew: {earned: number};
+  };
+  changed.findings = [
+    {
+      ...(changed.findings[0] ?? {
+        elem: 311,
+        nature: 38,
+        cause: 1,
+        finding: 2,
+        amount: 100,
+        discovery: 4,
+        verified: 4,
+        occurrence: 2,
+      }),
+      note: 'Changed after clearing',
+    },
+  ];
+  await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+    a,
+    JSON.stringify(changed),
+  ]);
+  const reviewNo = (await svc.get(dir, a)).summary.reviewNo;
+  await assert.rejects(
+    () => svc.approveTransmittal(dir, t.id),
+    (e: {code?: string; message?: string}) =>
+      e.code === 'frozen_result_changed' &&
+      (e.message ?? '').includes(`: ${reviewNo}. Reopen`),
+  );
+  await db.query('UPDATE cases SET data=$2 WHERE id=$1', [a, before]);
+  await svc.approveTransmittal(dir, t.id);
+  for (const id of [a, b])
+    assert.equal((await svc.get(dir, id)).summary.stageName, 'Transmitted');
+});
+
+test('FNS-380-1 Item 14: the Federal source exclusion is coded cause 8, and Section 2 keeps it', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  let id = '';
+  for (const c of mine) {
+    await workCaseToDetermination(svc, rev1, c.id);
+    if ((await svc.get(rev1, c.id)).variance?.over === false) {
+      id = c.id;
+      break;
+    }
+  }
+  assert.ok(id);
+  const finding = {
+    elem: 311,
+    nature: 38,
+    cause: 1,
+    finding: 2 as const,
+    amount: 4000,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+    exclusion: {
+      rule: 'qc.variance_excl.federal_source_info',
+      facts: {
+        'v.info_from_appropriate_federal_source': true,
+        'v.correctly_processed_timely': true,
+      },
+    },
+  };
+  let g = await svc.get(rev1, id);
+  await svc.update(rev1, id, {findings: [finding]}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Finding 1: a variance left out under the Federal source exclusion is coded cause 8 (Form FNS-380-1 item 14). Choose cause 8, or remove the exclusion',
+    ],
+  );
+  // Section 2 still records it, whatever cause it carries.
+  assert.deepEqual(
+    (await svc.recordPreview(rev1, id)).record.findings.map(
+      f => f.item14_cause,
+    ),
+    [1],
+  );
+  await svc.update(
+    rev1,
+    id,
+    {findings: [{...finding, cause: 8}]},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+});
+
 test('FNS-380-1 item 7: a reviewer records each disposition code on an active case, and an unknown code is refused in plain words', async () => {
   const w = await world();
   const {svc} = w;
@@ -835,7 +983,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
         {negativeReview: {actionType: '1', notice: '1', reason: '34'}},
         g.summary.version,
       ),
-    /negativeReview\.reason/,
+    /^Error: Choose a code from Form FNS-245 item K\.$/,
   );
   await svc.update(
     rev1,
@@ -1339,4 +1487,770 @@ test('reopen: a change between the checks and the move is refused as a conflict,
   );
   assert.equal((await svc.get(sup, id)).summary.stageName, 'Cleared');
   assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('REV-05: an active case the agency issued nothing for, once restored benefits are left out, cannot be coded complete and is pointed to code 2 not subject to review', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find(x => x.reviewerId === rev1.id)!;
+  await workCaseToDetermination(svc, rev1, c.id);
+  let g = await svc.get(rev1, c.id);
+  // Handbook 310 s.332: households "that received restored benefits but were otherwise not participating" are listed in error.
+  await svc.update(
+    rev1,
+    c.id,
+    {authorized: {cents: 12_000, restoredCents: 12_000, source: 'reviewer'}},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  const ask = `The agency issued no benefits for the sample month once restored or back benefits are left out, so the household did not take part. Code the review ${DISP_NOT_SUBJECT} ${DISP[DISP_NOT_SUBJECT]} (Form FNS-380-1 item 7, Handbook 310 s.332)`;
+  assert.equal(g.variance!.authorizedCents, 0);
+  assert.ok(g.gate.items.some(i => !i.ok && i.text === ask));
+  await assert.rejects(
+    () => svc.advance(rev1, c.id, g.summary.version),
+    (e: {code?: string; extra?: {text: string}[]}) =>
+      e.code === 'gate_open' && (e.extra ?? []).some(i => i.text === ask),
+  );
+  await svc.update(
+    rev1,
+    c.id,
+    {disposition: DISP_NOT_SUBJECT},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  assert.ok(!g.gate.items.some(i => i.text === ask));
+  // Any amount issued for the month keeps the case under review.
+  await svc.update(
+    rev1,
+    c.id,
+    {
+      disposition: DISP_COMPLETE,
+      authorized: {cents: 12_000, restoredCents: 11_900, source: 'reviewer'},
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, c.id);
+  assert.ok(!g.gate.items.some(i => i.text === ask));
+});
+
+test('REV-29: a negative case dropped by the oversampling correction (item N code 4) or listed in error (code 2) needs no FNS-245 findings and is cleared with no valid or invalid result', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  // 7 CFR 275.13(e)(2): "(i) A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame."
+  // FNS-245 item N: "If Code 2 is entered in this item, no further entries are required on this schedule."
+  const codes = [DISP_NOT_SUBJECT, '4'];
+  for (const [i, code] of codes.entries()) {
+    const id = mine[i].id;
+    await workCaseToDetermination(svc, rev1, id, null);
+    await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [id]);
+    let g = await svc.get(rev1, id);
+    await svc.update(
+      rev1,
+      id,
+      {findings: [], disposition: code},
+      g.summary.version,
+    );
+    g = await svc.get(rev1, id);
+    assert.deepEqual(
+      g.gate.items.filter(x => !x.ok),
+      [],
+      `code ${code} asks for no FNS-245 item`,
+    );
+    assert.ok(!g.gate.items.some(x => x.text.startsWith('FNS-245 findings')));
+    await svc.advance(rev1, id, g.summary.version);
+    g = await svc.get(rev1, id);
+    const words =
+      'The reviewer found that this action was not subject to review and recorded the reason on Form FNS-245 item N.';
+    await svc.update(
+      rev1,
+      id,
+      {
+        narrE: words,
+        narrF: words,
+        docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      },
+      g.summary.version,
+    );
+    g = await svc.get(rev1, id);
+    await svc.advance(rev1, id, g.summary.version);
+    await svc.clearance(sup, id, {decision: 'cleared'});
+    const frozen = (
+      await w.db.query<{disposition: string; finding: string | null}>(
+        'SELECT disposition, finding FROM negative_case_results WHERE case_id=$1',
+        [id],
+      )
+    ).rows;
+    assert.deepEqual(frozen, [{disposition: code, finding: null}]);
+  }
+});
+
+test('REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record; one that fails stops the case at Determination and at clearing', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  let id = '';
+  for (const c of mine) {
+    await workCaseToDetermination(svc, rev1, c.id);
+    if ((await svc.get(rev1, c.id)).variance?.over === false) {
+      id = c.id;
+      break;
+    }
+  }
+  assert.ok(id, 'a case with no error above the threshold');
+  // FNS-380-1 Item 14 cause 8: "This variance is excluded from the error determination but must be recorded."
+  const federal = {
+    elem: 311,
+    nature: 38,
+    cause: 8,
+    finding: 2 as const,
+    amount: 4000,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+  };
+  const facts = {
+    'v.info_from_appropriate_federal_source': true,
+    'v.correctly_processed_timely': false,
+  };
+  let g = await svc.get(rev1, id);
+  await svc.update(rev1, id, {findings: [federal]}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Findings recorded but the computed variance is below the threshold',
+      'Finding 1: cause 8 is left out of the error. Record the Federal source exclusion with its facts (7 CFR 275.12(d)(2)(v)), or choose another cause',
+    ],
+  );
+  await svc.update(
+    rev1,
+    id,
+    {
+      findings: [
+        {
+          ...federal,
+          exclusion: {rule: 'qc.variance_excl.federal_source_info', facts},
+        },
+      ],
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Finding 1: the facts do not meet the exclusion in 7 CFR 275.12(d)(2)(v). Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error',
+    ],
+  );
+  await assert.rejects(
+    () => svc.advance(rev1, id, g.summary.version),
+    (e: {code?: string}) => e.code === 'gate_open',
+  );
+  const met = {
+    ...federal,
+    exclusion: {
+      rule: 'qc.variance_excl.federal_source_info',
+      facts: {...facts, 'v.correctly_processed_timely': true},
+    },
+  };
+  await svc.update(rev1, id, {findings: [met]}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+    'an excluded variance is recorded and does not count toward the threshold',
+  );
+  await svc.advance(rev1, id, g.summary.version);
+  g = await svc.get(rev1, id);
+  const words =
+    'The reviewer recorded the Federal source variance and left it out of the error because the agency acted correctly on current Federal match facts.';
+  await svc.update(
+    rev1,
+    id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  await svc.advance(rev1, id, g.summary.version);
+  assert.equal(
+    (await svc.get(rev1, id)).summary.stageName,
+    'Supervisory review',
+  );
+  // The facts change after Determination (here written straight to the row): clearing checks the exclusion again and refuses.
+  const row = (
+    await w.db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [id])
+  ).rows[0];
+  const data = JSON.parse(row.data) as {
+    findings: {exclusion: {facts: Record<string, boolean>}}[];
+  };
+  data.findings[0].exclusion.facts['v.correctly_processed_timely'] = false;
+  await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+    id,
+    JSON.stringify(data),
+  ]);
+  await assert.rejects(
+    () => svc.clearance(sup, id, {decision: 'cleared'}),
+    (e: {code?: string; status?: number; message?: string}) =>
+      e.code === 'exclusion_not_met' &&
+      e.status === 409 &&
+      e.message ===
+        'Return the case to the reviewer: a recorded exclusion does not meet its test',
+  );
+  assert.equal(
+    (await w.db.query('SELECT 1 FROM case_results WHERE case_id=$1', [id])).rows
+      .length,
+    0,
+    'nothing is frozen',
+  );
+  // Nothing else is written either: no clearance row, the HG-3 task still open, the case still in supervisory review, and the refusal audited.
+  assert.equal(
+    (await w.db.query('SELECT 1 FROM clearances WHERE case_id=$1', [id])).rows
+      .length,
+    0,
+  );
+  assert.deepEqual(
+    (
+      await w.db.query<{status: string}>(
+        "SELECT status FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-3'",
+        [id],
+      )
+    ).rows,
+    [{status: 'open'}],
+  );
+  assert.equal(
+    (await svc.get(rev1, id)).summary.stageName,
+    'Supervisory review',
+  );
+  const denied = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='case.clearance' AND resource_id=$1 AND outcome='deny'",
+      [id],
+    )
+  ).rows;
+  assert.equal(denied.length, 1);
+  assert.deepEqual(JSON.parse(denied[0].detail), {
+    reason: 'exclusion_not_met',
+    items: [
+      'Finding 1: the facts do not meet the exclusion in 7 CFR 275.12(d)(2)(v). Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error',
+    ],
+  });
+});
+
+test('Handbook 310 s.622: over the threshold, changing which variances are excluded asks the reviewer to accept the computation sheet again, so Comparison II is rebuilt', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const id = (await svc.list(rev1)).find(c => c.reviewerId === rev1.id)!.id;
+  await workCaseToDetermination(svc, rev1, id);
+  let g = await svc.get(rev1, id);
+  // The agency authorized $100 more than the reviewer's figures: Comparison I is over the threshold, so Comparison II is entered.
+  await svc.update(
+    rev1,
+    id,
+    {
+      authorized: {
+        cents: g.variance!.b.allot + 10_000,
+        restoredCents: 0,
+        source: 'reviewer',
+      },
+      cmp2: g.data.sq,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const V = g.variance!;
+  assert.equal(V.over, true);
+  await svc.update(
+    rev1,
+    id,
+    {
+      findings: [
+        {
+          elem: 311,
+          nature: 38,
+          cause: 1,
+          finding: V.item8 as 2 | 3 | 4,
+          amount: V.amt,
+          discovery: 4,
+          verified: 4,
+          occurrence: 2,
+        },
+      ],
+      compReviewed: true,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.equal(g.variance!.comparisonII, 'done');
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  const counted = g.data.findings[0];
+  // A second variance the reviewer leaves out (7 CFR 275.12(d)(2)(iii)): Comparison II leaves it out too, so the error stays on the first finding.
+  const excluded = {
+    ...counted,
+    cause: 1,
+    amount: 5000,
+    exclusion: {
+      rule: 'qc.variance_excl.unreported_not_required',
+      facts: {
+        'v.change_after_certification': true,
+        'v.was_reported': false,
+        'v.required_to_be_reported_by_review_date': false,
+      },
+    },
+  };
+  await svc.update(
+    rev1,
+    id,
+    {findings: [counted, excluded]},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const sheet = 'Computation sheet reviewed and accepted by the reviewer';
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [sheet],
+    'adding an exclusion after Comparison II asks for the sheet again',
+  );
+  assert.equal(g.data.compReviewed, false);
+  await svc.update(rev1, id, {compReviewed: true}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  // The reviewer removes the exclusion. The variance now counts, but Comparison II still leaves it out, so the case would clear short. The sheet must be accepted again.
+  const {exclusion: _dropped, ...nowCounted} = excluded;
+  await svc.update(
+    rev1,
+    id,
+    {findings: [counted, nowCounted]},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [sheet],
+  );
+  await assert.rejects(
+    () => svc.advance(rev1, id, g.summary.version),
+    (e: {code?: string; extra?: {text: string}[]}) =>
+      e.code === 'gate_open' && (e.extra ?? []).some(i => i.text === sheet),
+  );
+  assert.ok(
+    g.data.history.some(
+      (h: {text: string}) =>
+        h.text ===
+        'The excluded variances changed, so the computation sheet must be accepted again. Check that Comparison II leaves out only the excluded variances (Handbook 310 s.622)',
+    ),
+  );
+  // A change that keeps the same variances excluded keeps the acceptance.
+  await svc.update(rev1, id, {compReviewed: true}, g.summary.version);
+  g = await svc.get(rev1, id);
+  await svc.update(
+    rev1,
+    id,
+    {findings: [{...counted, note: 'Checked again'}, nowCounted]},
+    g.summary.version,
+  );
+  assert.equal((await svc.get(rev1, id)).data.compReviewed, true);
+});
+
+test('an excluded variance is frozen with its test and left out of the error: the audit entry holds its result, the trace its rules, and Section 2 and the error counts only the counted variance', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const id = (await svc.list(rev1)).find(c => c.reviewerId === rev1.id)!.id;
+  await workCaseToDetermination(svc, rev1, id);
+  let g = await svc.get(rev1, id);
+  await svc.update(
+    rev1,
+    id,
+    {
+      authorized: {
+        cents: g.variance!.b.allot + 10_000,
+        restoredCents: 0,
+        source: 'reviewer',
+      },
+      cmp2: g.data.sq,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const V = g.variance!;
+  assert.equal(V.over, true);
+  const counted = {
+    elem: 311,
+    nature: 38,
+    cause: 1,
+    finding: V.item8 as 2 | 3 | 4,
+    amount: V.amt,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+  };
+  const rule = 'qc.variance_excl.unreported_not_required';
+  await svc.update(
+    rev1,
+    id,
+    {
+      findings: [
+        counted,
+        {
+          ...counted,
+          elem: 363,
+          nature: 52,
+          amount: 5000,
+          exclusion: {
+            rule,
+            facts: {
+              'v.change_after_certification': true,
+              'v.was_reported': false,
+              'v.required_to_be_reported_by_review_date': false,
+            },
+          },
+        },
+      ],
+      compReviewed: true,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  // FNS-380-1 Section 2 holds only the variance that counts (Handbook 310 s.181.2).
+  const preview = await svc.recordPreview(rev1, id);
+  assert.deepEqual(
+    preview.record.findings.map(f => f.item12_element),
+    [311],
+  );
+  await svc.advance(rev1, id, g.summary.version);
+  g = await svc.get(rev1, id);
+  const words =
+    'The reviewer recorded the shelter variance and left it out of the error because the household did not have to report the change.';
+  await svc.update(
+    rev1,
+    id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const before = (await svc.analytics(sup)) as {
+    byElem: Record<string, {n: number}>;
+  };
+  await svc.advance(rev1, id, g.summary.version);
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  const after = (await svc.analytics(sup)) as {
+    byElem: Record<string, {n: number}>;
+  };
+  assert.equal(
+    after.byElem['363']?.n ?? 0,
+    before.byElem['363']?.n ?? 0,
+    'the excluded shelter variance is not an error',
+  );
+  assert.equal(after.byElem['311'].n, (before.byElem['311']?.n ?? 0) + 1);
+  const audit = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='case.clearance' AND resource_id=$1 AND outcome='success'",
+      [id],
+    )
+  ).rows;
+  assert.deepEqual(
+    (JSON.parse(audit[0].detail) as {frozen: {exclusions: unknown}}).frozen
+      .exclusions,
+    [
+      {
+        finding: 2,
+        rule,
+        citation: svc.qc
+          .exclusionList(`${g.summary.sampleMonth}-01`, [])
+          .find(x => x.rule === rule)!.citation,
+        met: true,
+      },
+    ],
+  );
+  const fr = (
+    await w.db.query<{rule_trace: string}>(
+      'SELECT rule_trace FROM case_results WHERE case_id=$1',
+      [id],
+    )
+  ).rows[0];
+  assert.ok(
+    (JSON.parse(fr.rule_trace) as {id: string; value: unknown}[]).some(
+      t => t.id === rule && t.value === true,
+    ),
+  );
+});
+
+test('two supervisory decisions on one case take turns: the second is refused as a conflict and writes nothing, whichever order they start in', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const decide = {
+    cleared: (id: string) => svc.clearance(sup, id, {decision: 'cleared'}),
+    returned: (id: string) =>
+      svc.clearance(sup, id, {
+        decision: 'returned',
+        comment: 'Check the shelter figures again',
+      }),
+  };
+  const orders: (keyof typeof decide)[][] = [
+    ['cleared', 'cleared'],
+    ['returned', 'cleared'],
+    ['cleared', 'returned'],
+  ];
+  for (const [i, order] of orders.entries()) {
+    const id = mine[i].id;
+    await workCase(w, rev1, id);
+    assert.equal(
+      (await svc.get(rev1, id)).summary.stageName,
+      'Supervisory review',
+    );
+    const out = await Promise.allSettled(order.map(d => decide[d](id)));
+    const won = out.findIndex(o => o.status === 'fulfilled');
+    assert.equal(
+      out.filter(o => o.status === 'fulfilled').length,
+      1,
+      order.join(' then '),
+    );
+    const lost = out.find(
+      (o): o is PromiseRejectedResult => o.status === 'rejected',
+    )!;
+    assert.equal((lost.reason as {code?: string}).code, 'conflict');
+    const rows = async (sql: string) =>
+      (await w.db.query(sql, [id])).rows.length;
+    assert.equal(
+      await rows('SELECT 1 FROM clearances WHERE case_id=$1'),
+      1,
+      'one clearance row',
+    );
+    const cleared = order[won] === 'cleared';
+    assert.equal(
+      await rows('SELECT 1 FROM case_results WHERE case_id=$1'),
+      cleared ? 1 : 0,
+    );
+    assert.equal(
+      (await svc.get(rev1, id)).summary.stageName,
+      cleared ? 'Cleared' : 'Determination',
+    );
+  }
+});
+
+/** Takes a seeded case to Determination as a negative case coded with `disposition`. */
+async function negativeAt(
+  w: Awaited<ReturnType<typeof world>>,
+  rev: Principal,
+  id: string,
+  disposition: string,
+  negativeReview?: NegativeReview,
+) {
+  await workCaseToDetermination(w.svc, rev, id, null);
+  await w.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [id]);
+  const g = await w.svc.get(rev, id);
+  await w.svc.update(
+    rev,
+    id,
+    {
+      findings: [],
+      disposition,
+      ...(negativeReview ? {negativeReview} : {}),
+    },
+    g.summary.version,
+  );
+  return w.svc.get(rev, id);
+}
+async function clearNegative(
+  w: Awaited<ReturnType<typeof world>>,
+  rev: Principal,
+  sup: Principal,
+  id: string,
+) {
+  let g = await w.svc.get(rev, id);
+  await w.svc.advance(rev, id, g.summary.version);
+  g = await w.svc.get(rev, id);
+  const words =
+    'The reviewer read the negative case record and recorded the result on Form FNS-245 with the facts the regulation asks for.';
+  await w.svc.update(
+    rev,
+    id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await w.svc.get(rev, id);
+  await w.svc.advance(rev, id, g.summary.version);
+  await w.svc.clearance(sup, id, {decision: 'cleared'});
+}
+
+test('REV-27: a negative action that rested on a wrong SAVE result counts as valid when all five SAVE facts are recorded, and clearing freezes the facts', async () => {
+  const w = await world();
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const facts = {
+    'v.neg_action_based_on_erroneous_save': true,
+    'v.save_properly_used': true,
+    'v.alien_name_provided': true,
+    'v.alien_status_provided': true,
+    'v.asvi_or_g845_provided': false,
+  };
+  const invalid = {
+    actionType: '1',
+    notice: '1',
+    reason: '11',
+    reasonValid: '2',
+    expanded: '3',
+    otherReason: '00',
+  };
+  let g = await negativeAt(w, rev1, mine[0].id, DISP_COMPLETE, {
+    ...invalid,
+    saveExclusion: facts,
+  });
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all of them only when the case record shows each one. Or remove the SAVE exclusion, so the action is judged on items L and M',
+    ],
+  );
+  const all = {...facts, 'v.asvi_or_g845_provided': true};
+  await w.svc.update(
+    rev1,
+    mine[0].id,
+    {negativeReview: {...invalid, saveExclusion: all}},
+    g.summary.version,
+  );
+  g = await w.svc.get(rev1, mine[0].id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  assert.ok(
+    g.gate.items.some(
+      i => i.ok && i.text === 'FNS-245 findings recorded: the action is valid',
+    ),
+  );
+  await clearNegative(w, rev1, sup, mine[0].id);
+  const frozen = (
+    await w.db.query<{finding: string; save_exclusion: string}>(
+      'SELECT finding, save_exclusion FROM negative_case_results WHERE case_id=$1',
+      [mine[0].id],
+    )
+  ).rows;
+  assert.equal(frozen.length, 1);
+  assert.equal(frozen[0].finding, 'valid');
+  assert.deepEqual(JSON.parse(frozen[0].save_exclusion), {
+    facts: all,
+    met: true,
+  });
+});
+
+test('REV-28: a negative case coded not complete needs one of the two reasons in 7 CFR 275.13(e)(1); "unable to process" is refused with what to do', async () => {
+  const w = await world();
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const id = mine[0].id;
+  let g = await negativeAt(w, rev1, id, DISP_INCOMPLETE);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [
+      'Record why the review is not complete (7 CFR 275.13(e)(1)). One reason is that the case record could not be found after all reasonable efforts. The other is that the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before',
+    ],
+  );
+  await assert.rejects(
+    () =>
+      w.svc.update(
+        rev1,
+        id,
+        {
+          negativeReview: {
+            notCompleteReason: 'unable_to_process',
+          } as unknown as NegativeReview,
+        },
+        g.summary.version,
+      ),
+    (e: {status?: number; message?: string}) =>
+      e.status === 400 &&
+      e.message ===
+        'A negative case is reported not complete for only two reasons (7 CFR 275.13(e)(1)). One is that the case record cannot be found after all reasonable efforts. The other is that the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before. If the agency could not process the review, finish the review and code it complete.',
+  );
+  await w.svc.update(
+    rev1,
+    id,
+    {negativeReview: {notCompleteReason: 'record_not_found'}},
+    g.summary.version,
+  );
+  g = await w.svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  // When the rules in force refuse the reason, the message says what to do in plain words and names no rule id.
+  const allowed = w.svc.qc.notCompleteAllowed.bind(w.svc.qc);
+  w.svc.qc.notCompleteAllowed = () => false;
+  try {
+    const refused = (await w.svc.get(rev1, id)).gate.items
+      .filter(i => !i.ok)
+      .map(i => i.text);
+    assert.deepEqual(refused, [
+      'The rules in force do not allow this reason for a review that is not complete (7 CFR 275.13(e)(1)). Ask the agency administrator to check the rule for negative cases that are not complete',
+    ]);
+    assert.ok(!/qc\.|_/.test(refused[0]), 'no rule id in the message');
+  } finally {
+    w.svc.qc.notCompleteAllowed = allowed;
+  }
+  // A reason belongs only to code 3.
+  await w.svc.update(rev1, id, {disposition: DISP_COMPLETE}, g.summary.version);
+  g = await w.svc.get(rev1, id);
+  assert.ok(
+    g.gate.items.some(
+      i =>
+        !i.ok &&
+        i.text ===
+          'Remove the reason the review is not complete, or code the review 3 not complete (Form FNS-245 item N)',
+    ),
+  );
+  await w.svc.update(
+    rev1,
+    id,
+    {
+      disposition: DISP_INCOMPLETE,
+      negativeReview: {notCompleteReason: 'late_with_fna_approval'},
+    },
+    g.summary.version,
+  );
+  await clearNegative(w, rev1, sup, id);
+  assert.deepEqual(
+    (
+      await w.db.query(
+        'SELECT disposition, finding, save_exclusion FROM negative_case_results WHERE case_id=$1',
+        [id],
+      )
+    ).rows,
+    [{disposition: DISP_INCOMPLETE, finding: null, save_exclusion: null}],
+  );
 });

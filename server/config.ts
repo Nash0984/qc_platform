@@ -464,6 +464,33 @@ export const AgencyConfigSchema = z.object({
     })
     .default({ruleZ: 2.326, errorLabel: 'fns'}),
   /**
+   * 7 CFR 275.12(d)(2)(vii)(A): when a regulation lets a State start a change before the required date, the 120-day variance exclusion may start on the State's own date,
+   * but only if the State told its FNA Regional Office in writing before it started. Each entry names the rule or law change (`provision`, as the reviewer names it on the
+   * exclusion), the State's start date (`date`, the date of its written statewide notice to workers, (vii)(E)) and the date of its written notice to the Regional Office
+   * (`noticeDate`). The default is none: every window starts on the required date, as the regulation says absent such notice.
+   */
+  qcVarianceExclusion: z
+    .object({
+      earlyImplementation: z
+        .array(
+          z
+            .object({
+              provision: z.string().trim().min(1).max(200),
+              date: z.iso.date(),
+              noticeDate: z.iso.date(),
+            })
+            .strict()
+            .refine(e => e.noticeDate < e.date, {
+              message:
+                'The written notice to the FNA Regional Office must come before the early start date (7 CFR 275.12(d)(2)(vii)(A))',
+            }),
+        )
+        .max(100)
+        .default([]),
+    })
+    .strict()
+    .default({earlyImplementation: []}),
+  /**
    * The published API contract. `public`: anyone may read the OpenAPI file at /api/openapi.json and the reference page at
    * /api/docs, as the GSA API Standards ask ("Provide Public Documentation", "Provide An OpenAPI Specification File"). The
    * contract lists routes only; every route still needs sign-in. An agency may set it to false to serve neither; both addresses then ask for sign-in like any unknown address.
