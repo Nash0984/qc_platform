@@ -205,13 +205,31 @@ test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline
     summary: 'Necesitamos sus papeles para la revision {{review_no}}.',
     body: 'Estimado {{household_head}}, envie sus talones de pago antes del {{response_due}}. Llame al {{contact_number}} si necesita ayuda.',
   });
-  const made = await w.letters.generate(w.r1, {
+  // No written language is recorded, so English is the household's choice; Spanish needs a reason.
+  const noReason = await w.letters.generate(w.r1, {
     items: [
       {caseId: w.cases[0].id, kind: 'verification_request', language: 'es'},
     ],
     sentOn: LETTER_DAY,
   });
+  assert.equal(noReason.letterIds.length, 0);
+  assert.match(noReason.skipped[0].reason, /Say why this letter is in es/);
+  const made = await w.letters.generate(w.r1, {
+    items: [
+      {
+        caseId: w.cases[0].id,
+        kind: 'verification_request',
+        language: 'es',
+        languageReason: 'The household asked by phone for Spanish.',
+      },
+    ],
+    sentOn: LETTER_DAY,
+  });
   assert.equal(made.letterIds.length, 1);
+  const logged = await w.db.query<{detail: string}>(
+    "SELECT detail::text AS detail FROM audit_log WHERE action='letter.generate' ORDER BY seq DESC LIMIT 1",
+  );
+  assert.match(logged.rows[0].detail, /asked by phone for Spanish/);
   const text: string = (
     await w.db.query<{rendered: string}>(
       'SELECT rendered FROM letters WHERE id=$1',
@@ -749,4 +767,26 @@ test('the PDF browser gets only the environment it needs: no data key, token or 
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
   }
+});
+
+test('with no approved template the refusal names who writes it and who approves it, from the roles that hold those permissions', async () => {
+  const w = await world();
+  await w.setAddress(w.cases[0].id, ADDR_OK);
+  const run = await w.letters.generate(w.r1, {
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+    sentOn: LETTER_DAY,
+  });
+  assert.equal(run.letterIds.length, 0);
+  const writer = w.letters.policy.roleNamesHolding('letter:edit')!;
+  const approver = w.letters.policy.roleNamesHolding('letter:approve')!;
+  assert.ok(
+    run.skipped[0].reason.includes(`Someone with the ${writer} role writes it`),
+    run.skipped[0].reason,
+  );
+  assert.ok(
+    run.skipped[0].reason.includes(
+      `a different person with the ${approver} role approves it`,
+    ),
+    run.skipped[0].reason,
+  );
 });

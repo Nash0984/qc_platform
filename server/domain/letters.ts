@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases (dated today or later; a notice of a cut needs its effective date and the benefit before the change), batches that refuse a letter on a case the person cannot read or a letter whose date has passed, print and mail-house files that leave out cases the person cannot read and log each read, a saved check record and delivered language for each letter, a contact record entry for each letter, a tagged PDF of each letter saved when its print batch is made (and a joined PDF of the whole batch for printing), returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
+ * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases (in the household's recorded written language unless staff give a reason, which is logged; dated today or later; a notice of a cut needs its effective date and the benefit before the change), batches that refuse a letter on a case the person cannot read or a letter whose date has passed, print and mail-house files that leave out cases the person cannot read and log each read, a saved check record and delivered language for each letter, a contact record entry for each letter, a tagged PDF of each letter saved when its print batch is made (and a joined PDF of the whole batch for printing), returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
  * @module domain/letters
  * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6; X-11.1; X-13.1; X-13.2; X-13.3
  * @remarks
@@ -569,9 +569,15 @@ export class LetterService {
         .row(language)
         .then(r => r.label)
         .catch(() => language);
+      const role = (perm: string) => {
+        const who = this.policy.roleNamesHolding(perm);
+        return who
+          ? `with the ${who} role`
+          : "with a role the agency's administrator sets up";
+      };
       throw new DomainError(
         'NO_APPROVED_TEMPLATE',
-        `There is no approved ${kind.replace(/_/g, ' ')} letter in ${name} yet. Write it on the Letters page, Templates tab, and have a supervisor approve it.`,
+        `There is no approved ${kind.replace(/_/g, ' ')} letter in ${name} yet, so it cannot be prepared. Someone ${role('letter:edit')} writes it on the Letters page, Templates tab. Then a different person ${role('letter:approve')} approves it.`,
         409,
       );
     }
@@ -622,6 +628,7 @@ export class LetterService {
         caseId: string;
         kind: Kind;
         language?: string;
+        languageReason?: string;
         effectiveDate?: string;
         priorBenefit?: number;
       }[];
@@ -659,6 +666,12 @@ export class LetterService {
         check: 'moved' | 'undeliverable';
         address: string;
         suggestedAddress: string | null;
+      }[] = [],
+      overrides: {
+        caseId: string;
+        recorded: string | null;
+        chosen: string;
+        reason: string;
       }[] = [];
     for (const it of input.items) {
       try {
@@ -666,6 +679,27 @@ export class LetterService {
         if (!c.data.face.address) {
           skipped.push({caseId: it.caseId, reason: 'no mailing address'});
           continue;
+        }
+        // The household's recorded written language wins. Staff may choose another only with a reason, which goes in the audit log.
+        const recorded = it.language
+          ? await this.lang
+              .languageFor(c.id)
+              .then(r => r.language)
+              .catch(() => null)
+          : null;
+        if (it.language && it.language !== recorded) {
+          if ((it.languageReason?.trim().length ?? 0) < 5)
+            throw new DomainError(
+              'language_reason',
+              `This household's letters are set to ${recorded ?? 'a language that is turned off'}. Say why this letter is in ${it.language}, or keep the household's choice.`,
+              400,
+            );
+          overrides.push({
+            caseId: c.id,
+            recorded,
+            chosen: it.language,
+            reason: it.languageReason!.trim(),
+          });
         }
         const want =
           it.language ?? (await this.lang.languageFor(c.id)).language;
@@ -760,6 +794,7 @@ export class LetterService {
       made: made.length,
       skipped: skipped.length,
       held: held.length,
+      ...(overrides.length ? {languageOverrides: overrides} : {}),
     });
     return {letterIds: made, skipped, held};
   }

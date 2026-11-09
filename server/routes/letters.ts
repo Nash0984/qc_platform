@@ -72,6 +72,7 @@ export function registerLetterRoutes(
               caseId: z.string(),
               kind: z.enum(KINDS),
               language: z.string().max(10).optional(),
+              languageReason: z.string().max(300).optional(),
               effectiveDate: z.string().optional(),
               priorBenefit: z.number().optional(),
             }),
