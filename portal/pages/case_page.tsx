@@ -553,25 +553,122 @@ function Waterfall({V}: {V: Variance}) {
   );
 }
 
+/** The case record preview as /api/cases/:id/record sends it. Money is whole dollars, as the record holds it. */
+interface RecordData {
+  review_no: string;
+  case_number: string;
+  sample_month: string;
+  review_type: string;
+  item8_finding: number | null;
+  item10_error_amount: number;
+  qc_allotment: number | null;
+  item9_allotment_under_review: number | null;
+  ew_recomputed_allotment: number | null;
+  item71_allotment_test: number | null;
+  findings: Record<string, number>[];
+  due_by: string;
+  cleared_by: string | null;
+  cleared_by_name: string | null;
+  transmitted_at: string | null;
+}
+/** Whole dollars as the record holds them. */
+const dollars = (n: number | null) =>
+  n === null ? 'Not recorded' : money(n * 100);
+/** The record's finding items, by FNS-380-1 item number. */
+const RECORD_FINDING_ITEMS: [string, string][] = [
+  ['item12_element', 'Item 12, element'],
+  ['item13_nature', 'Item 13, nature'],
+  ['item14_cause', 'Item 14, cause'],
+  ['item15_finding', 'Item 15, finding'],
+  ['item16_amount', 'Item 16, amount'],
+  ['item17_discovery', 'Item 17, discovery'],
+  ['item18_verified', 'Item 18, verified'],
+  ['item19_occurrence', 'Item 19, occurrence'],
+];
+
 function RecordPreview({id}: {id: string}) {
-  const {data, error, loading} = useApi<{record: unknown}>(
+  const {data, error, loading} = useApi<{record: RecordData}>(
     `/api/cases/${id}/record`,
   );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const r = data?.record;
+  if (!r) return <Loading />;
+  const rows: [string, string][] = [
+    ['Review number', r.review_no],
+    ['Case number', r.case_number],
+    ['Sample month', fmtM(r.sample_month)],
+    ['Case type', r.review_type],
+    [
+      'Item 8, finding',
+      r.item8_finding === null
+        ? 'Not recorded'
+        : `${r.item8_finding} ${r.item8_finding === 1 ? 'Correct' : (FIND[r.item8_finding] ?? '')}`.trim(),
+    ],
+    ['Item 9, allotment under review', dollars(r.item9_allotment_under_review)],
+    ['Item 10, error amount', dollars(r.item10_error_amount)],
+    [`${TERMS.qcFigure} allotment`, dollars(r.qc_allotment)],
+    [
+      `${TERMS.stateFigure} allotment, worked again by QC`,
+      dollars(r.ew_recomputed_allotment),
+    ],
+    [
+      'Allotment test (item 71)',
+      r.item71_allotment_test === null
+        ? 'Not needed'
+        : String(r.item71_allotment_test),
+    ],
+    ['Due', fmtLong(r.due_by)],
+    [
+      'Cleared by',
+      r.cleared_by ? (r.cleared_by_name ?? 'A supervisor') : 'Not cleared yet',
+    ],
+    [
+      'Sent to the Federal office',
+      r.transmitted_at ? fmtLong(r.transmitted_at) : 'Not sent yet',
+    ],
+  ];
   return (
     <Panel
       title="Case record preview"
       hint="Preview only. Nothing is sent from this page."
     >
-      <pre
-        tabIndex={0}
-        role="region"
-        aria-label="Scrollable text"
-        className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs"
-      >
-        {JSON.stringify(data?.record, null, 2)}
-      </pre>
+      <dl className="grid grid-cols-[minmax(12rem,auto)_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {r.findings.length > 0 ? (
+        <div className="mt-3 overflow-x-auto">
+          <Table aria-label="Findings in the case record">
+            <TableHeader>
+              <TableRow>
+                {RECORD_FINDING_ITEMS.map(([k, l]) => (
+                  <TableHead key={k}>{l}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.findings.map((f, i) => (
+                <TableRow key={i}>
+                  {RECORD_FINDING_ITEMS.map(([k]) => (
+                    <TableCell key={k} className="mono">
+                      {k === 'item16_amount' ? dollars(f[k]) : f[k]}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">
+          No findings are in the record.
+        </p>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
         The FNS-380-1 record layout is not verified. Household characteristics,
         members and income sections are not filled in. Item 8, item 10 and items

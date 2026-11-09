@@ -656,4 +656,7 @@ test('a case cleared after its due date stays listed with how many days late, an
   assert.equal(late?.clearedDaysLate, 3);
   assert.equal(late?.clearedByName, supId.display_name);
   assert.equal(rows.find(x => x.id === second.id)?.clearedDaysLate, 0);
+  const rec = (await e.call(sup, 'GET', `/api/cases/${first.id}/record`))
+    .json as {record: {cleared_by_name: string | null}};
+  assert.equal(rec.record.cleared_by_name, supId.display_name);
 });
