@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Prepares and keeps the evidence a second-look rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, and re-checks the promotion gates at approval with the approver in place.
+ * @file Prepares and keeps the evidence a second-look rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, re-checks the promotion gates at approval with the approver in place, and finds the newest passing evidence for a published list that is applied without its own settings change (element lists before approval).
  * @module domain/second_look_evidence
  * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
  * @remarks
@@ -580,6 +580,33 @@ export class SecondLookEvidenceService {
         409,
       );
     return e;
+  }
+
+  /**
+   * The newest evidence for this list file and roles that scored these exact bytes with the scoring code running now, is not too old, and passes every promotion gate; null when there is none.
+   * Used where a published list is applied with no settings change of its own (element lists before approval).
+   */
+  async passing(
+    listFile: string,
+    roles: RuleRoles,
+    rulesSha256: string,
+    now = new Date(),
+  ): Promise<EvidenceRecord | null> {
+    const r = await one<{id: string}>(
+      this.db,
+      'SELECT id FROM second_look_evidence WHERE agency_id=$1 AND list_file=$2 AND roles=$3 AND rules_sha256=$4 AND code_sha256=$5 AND prepared_at > $6 ORDER BY prepared_at DESC, id DESC LIMIT 1',
+      [
+        this.cfg.agencyId,
+        listFile,
+        roles,
+        rulesSha256,
+        runningCodeSha256(),
+        new Date(now.getTime() - MAX_EVIDENCE_AGE_DAYS * 86_400_000),
+      ],
+    );
+    if (!r) return null;
+    const e = await this.get(r.id);
+    return this.check(e, 'pending-approver', false).pass ? e : null;
   }
 
   /** Runs every promotion gate on stored evidence with the given approver. When a live list is being replaced the health gate applies whatever the stored policy said. */

@@ -43,6 +43,8 @@ The learner builds one rule list for each FNS-380-1 element code that has enough
 ### Name the extract
 
 The agency sets `preApproval.enabled` and `preApproval.sourceLabel` in `server/config.ts`. The label names the extract that lists pending cases. With either setting missing, no run happens.
+
+A run also needs the extra check list settings to be on (approved at gate HG-10). An emergency off stops every run and hides the flags already shown. Each element list is used only when stored evidence for that list passes every promotion gate. The evidence must have scored the list's current file with the running scoring code in the last 180 days. A list without it is left out.
 {% endstep %}
 
 {% step %}
