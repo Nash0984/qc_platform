@@ -174,9 +174,9 @@ export class Policy {
    */
   /** The agency's names for the roles that hold a permission, for the middle of a sentence and joined with "or" ("QC supervisor or state QC director"), or null when no role holds it. */
   roleNamesHolding(perm: string): string | null {
-    const names = Object.keys(this.cfg.roles)
-      .filter(r => this.cfg.roles[r]?.permissions.includes(perm))
-      .map(r => roleName(this.cfg, r))
+    const names = Object.entries(this.cfg.roles)
+      .filter(([, d]) => d.permissions.includes(perm))
+      .map(([r]) => roleName(this.cfg, r))
       // Mid-sentence words: "Policy staff" becomes "policy staff"; "QC supervisor" stays.
       .map(n => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n));
     if (!names.length) return null;
@@ -340,7 +340,7 @@ export class Policy {
     if (kinds.size > 1)
       return 'One account cannot have both a role for people and a role for service accounts. Choose roles of one kind, then save again.';
     for (const r of roles)
-      if (!this.cfg.roles[r])
+      if (!Object.hasOwn(this.cfg.roles, r))
         return `${name(r)} is not a role in this agency. Choose a role from the list, then save again.`;
     return null;
   }
