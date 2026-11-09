@@ -256,7 +256,7 @@ Each one is also a fairness group on every labelled case from the agency's own r
 
 ## Monthly accuracy check
 
-The accuracy check compares the share of reviewed flagged cases that needed a correction with the precision the approval evidence stated. A person starts the check from the Settings tab. It raises an alert when a month falls short.
+The accuracy check compares two figures that use the same measure. The approval evidence states the back-test precision: the share of flagged cases with a QC error. The check counts the same share on real cases: the flagged cases on work lists whose final QC result is an error. A supervisor's recheck decision does not change it. Only closed reviews count, and only cases scored by the exact file the evidence scored (same name and digest). The health gate uses the same figure. A person starts the check from the Settings tab. It raises an alert when a month falls short.
 
 A month with fewer than `THIN_REVIEWED` reviewed cases is labelled thin and never judged. The check uses the levels thin, ok, warning and alert, defined in `server/domain/model_monitoring.ts`.
 

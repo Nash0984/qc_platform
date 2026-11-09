@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Prepares and keeps the evidence a second-look rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, re-checks the promotion gates at approval with the approver in place, and finds the newest passing evidence for a published list that is applied without its own settings change (element lists before approval).
+ * @file Prepares and keeps the evidence a second-look rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, re-checks the promotion gates at approval with the approver in place, and finds the newest passing evidence for a published list that is applied without its own settings change (element lists before approval), and measures a list on real cases the same way the back-test does (share of flagged cases whose final QC result is an error).
  * @module domain/second_look_evidence
  * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
  * @remarks
@@ -36,6 +36,8 @@ import {
   type FeatureSet,
 } from './second_look_features.js';
 import {isElementCode} from './second_look_elements.js';
+import {CLOSED_REVIEW_SQL, qcError} from './labelled_cases.js';
+import {QcRules} from './qc_rules.js';
 import {
   indexRules,
   loadDeliveredList,
@@ -310,37 +312,76 @@ export function warningSummary(
   return out;
 }
 
+/** One sample month of the list's flagged cases with a final QC result: how many, and how many of them had a QC error. */
+export interface FlaggedMonth {
+  month: string;
+  judged: number;
+  errors: number;
+}
+
 /**
- * How the list now in force is doing on real cases: among flagged cases a person reviewed, the share that needed a correction.
- * Counts the newest decision per case across every run made under the list's file. Null precision when nothing has been reviewed.
+ * How one exact list (file name and digest) does on real cases, measured the way the back-test measures precision: among the cases it flagged
+ * onto a work list, the share whose final QC result is an error (qcError, the agency's label rule). Only closed reviews count (CLOSED_REVIEW_SQL),
+ * each case once, in its sample month. A case without a final result yet, or whose month has no published tolerance, is not counted.
  */
-export async function productionHealth(
+export async function flaggedQcErrors(
   db: Db,
-  agencyId: string,
+  cfg: AgencyConfig,
   listFile: string,
-): Promise<{labelled: number; rollingPrecision: number | null}> {
+  listSha256: string,
+): Promise<FlaggedMonth[]> {
   const rows = await q<{
-    disposition:
-      'reviewed_no_issue' | 'reviewed_corrected' | 'not_reviewed' | null;
+    month: string;
+    item8: number;
+    error_amount_cents: string | number;
   }>(
     db,
     `
-    SELECT (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-    FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.agency_id=$1 AND r.list_file=$2 AND w.arm='flagged'`,
-    [agencyId, listFile],
+    SELECT DISTINCT ON (c.id) c.sample_month AS month, res.item8, res.error_amount_cents
+    FROM second_look_worklist w
+      JOIN second_look_runs r ON r.id=w.run_id AND r.agency_id=w.agency_id
+      JOIN cases c ON c.id=w.case_id AND c.agency_id=w.agency_id
+      JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) res ON true
+    WHERE w.agency_id=$1 AND r.list_file=$2 AND r.list_sha256=$3 AND w.arm='flagged'
+      AND ${CLOSED_REVIEW_SQL}
+    ORDER BY c.id`,
+    [cfg.agencyId, listFile, listSha256],
   );
-  const reviewed = rows.filter(
-    r =>
-      r.disposition === 'reviewed_no_issue' ||
-      r.disposition === 'reviewed_corrected',
+  if (!rows.length) return [];
+  const qc = await QcRules.fromDb(
+    db,
+    cfg.brand.jurisdictionId,
+    cfg.solverTimeoutMs,
   );
-  const corrected = reviewed.filter(
-    r => r.disposition === 'reviewed_corrected',
-  ).length;
-  return {
-    labelled: reviewed.length,
-    rollingPrecision: reviewed.length ? corrected / reviewed.length : null,
-  };
+  const rule = cfg.qcSafeguards?.errorLabel ?? 'fns';
+  const by = new Map<string, FlaggedMonth>();
+  for (const x of rows) {
+    const err = qcError(
+      Number(x.item8),
+      Number(x.error_amount_cents),
+      qc.toleranceCentsOrNull(x.month),
+      rule,
+    );
+    if (err === 'no_tolerance') continue;
+    const m = by.get(x.month) ?? {month: x.month, judged: 0, errors: 0};
+    m.judged++;
+    if (err) m.errors++;
+    by.set(x.month, m);
+  }
+  return [...by.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
+}
+
+/** The list's record on real cases over every month (flaggedQcErrors): cases judged and the share with a QC error. Null precision when none is judged yet. */
+export async function productionHealth(
+  db: Db,
+  cfg: AgencyConfig,
+  listFile: string,
+  listSha256: string,
+): Promise<{labelled: number; rollingPrecision: number | null}> {
+  const months = await flaggedQcErrors(db, cfg, listFile, listSha256);
+  const judged = months.reduce((a, m) => a + m.judged, 0);
+  const errors = months.reduce((a, m) => a + m.errors, 0);
+  return {labelled: judged, rollingPrecision: judged ? errors / judged : null};
 }
 
 export class SecondLookEvidenceService {
@@ -428,11 +469,13 @@ export class SecondLookEvidenceService {
     ).current();
     if (live?.enabled) {
       // A list is in force: its record on real reviewed cases is computed here, never taken from the caller.
-      health = await productionHealth(
-        this.db,
-        this.cfg.agencyId,
-        live.listFile,
-      );
+      // Measured on the exact file the live approval's evidence scored, so a list published again starts a new record.
+      const liveSha = live.evidenceId
+        ? (await this.get(live.evidenceId)).rulesSha256
+        : null;
+      health = liveSha
+        ? await productionHealth(this.db, this.cfg, live.listFile, liveSha)
+        : {labelled: 0, rollingPrecision: null};
     } else if (input.health) {
       const h = input.health;
       if (
