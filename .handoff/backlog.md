@@ -19,6 +19,7 @@ Every open work item for qc_platform: defects found outside the file being chang
 - [P4] SEC-010 `server/auth/service.ts` near line 922: API keys have no expiry.
 - [P4] SEC-012 `scripts/scan_secrets.ts:36-39`: the file list skips `.htm`. The allow pattern skips any line holding example, placeholder, changeme, demo or dummy.
 - [P4] SBOMs lack supplier and hashes (CISA 2026 Minimum Elements).
+- [P4] `server/iee/mapping.ts:132`, `:144`, `:149`, `:155-157`, `:173`: each reads a row by a column name from the mapping (`r[m.caseKeyCol]`, `r[rule.col]` and the rest). Rows are plain objects, so a mapping column missing from the file layout, such as `constructor`, reads an inherited function and `.trim()` throws. Fix: check each mapping column against the layout's columns in `mappingSchema`, or read with `Object.hasOwn`. Found 2026-11-08.
 - [Closed 2026-11-02: lock holds zod 4.6.7 and ip-address 10.7.5] `package-lock.json`: `npm audit --omit=dev` (2026-10-30) reported `zod` below 4.6.6 (high, GHSA-mrhx-c7xc-m3w5) and `ip-address` (moderate, GHSA-rxp7-6hxx-x8q5).
 
 ## Docs and copy

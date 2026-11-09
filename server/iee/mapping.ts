@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Maps extract rows into canonical cases using a declarative per-State mapping: money needs a declared unit, an unmapped code is unavailable with a reason, duplicates and orphans are rejected, and the case number is replaced by a keyed digest.
+ * @file Maps extract rows into canonical cases using a declarative per-State mapping: money needs a declared unit, an unmapped code is unavailable with a reason, duplicates and orphans are rejected, the case number is replaced by a keyed digest, and a mapping may fill only the fact fields of the canonical case.
  * @module iee/mapping
  * @see docs/IEE_ADAPTERS_DESIGN.md
  * @remarks
@@ -12,6 +12,7 @@
 import {z} from 'zod';
 import {createHmac} from 'node:crypto';
 import {
+  MAPPABLE_CASE_FIELDS,
   caseSchema,
   emptyCase,
   has,
@@ -73,7 +74,14 @@ export const mappingSchema = z.object({
   memberSeqCol: z.string(),
   /** Optional: the column that names the eligibility worker, used to draw pre-sample QA reviews per worker. */
   workerCol: z.string().optional(),
-  case: z.record(z.string(), colRule),
+  /** Case fields to fill, each a fact of the canonical case. zod 4 leaves a "__proto__" key out of the parsed record. */
+  case: z.record(
+    z.string().refine(k => MAPPABLE_CASE_FIELDS.has(k), {
+      message:
+        'Each case field must be a fact of the canonical case (server/iee/canonical.ts). Remove or rename the others.',
+    }),
+    colRule,
+  ),
   member: z.record(z.string(), colRule),
 });
 export type Mapping = z.infer<typeof mappingSchema>;
@@ -136,6 +144,8 @@ export function mapExtract(
     const worker = m.workerCol ? r[m.workerCol]?.trim() : '';
     if (worker) c.workerRef = worker.slice(0, 80);
     for (const [field, rule] of Object.entries(m.case)) {
+      if (!MAPPABLE_CASE_FIELDS.has(field))
+        throw new Error(`case field ${field} is not a canonical case fact`);
       fields[field] = convert(r[rule.col], rule);
       c.provenance[field] = rule.prov;
     }
