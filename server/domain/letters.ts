@@ -74,6 +74,8 @@ const csv = (s: string | null) =>
 /** "verification request" becomes "Verification request". */
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The household head's name from the case, for the address block of a printed letter. */
+const HEAD_SQL = "c.data::jsonb->'face'->>'head' AS head";
 /** The columns policy.canReadCase needs, selected next to a letter. */
 const CASE_ACCESS =
   'c.id AS case_id, c.reviewer_id, c.office, c.stage, c.cleared_by, u.supervisor_id AS reviewer_supervisor_id';
@@ -840,9 +842,10 @@ export class LetterService {
       stage: number;
       cleared_by: string | null;
       reviewer_supervisor_id: string | null;
+      head: string | null;
     }>(
       this.db,
-      `SELECT l.*, ${CASE_ACCESS} FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id WHERE l.agency_id=$1 AND l.id = ANY($2) AND l.status='generated'`,
+      `SELECT l.*, ${HEAD_SQL}, ${CASE_ACCESS} FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id WHERE l.agency_id=$1 AND l.id = ANY($2) AND l.status='generated'`,
       [this.cfg.agencyId, letterIds],
     );
     if (rows.length !== letterIds.length)
@@ -924,6 +927,8 @@ export class LetterService {
       kind: string;
       language: string;
       address: string | null;
+      head: string | null;
+      sent_on: Date | string;
       rendered: string;
     },
     rtl: Set<string>,
@@ -933,7 +938,9 @@ export class LetterService {
       language: r.language,
       rtl: rtl.has(r.language),
       returnAddress: this.settings().letters.returnAddress,
+      name: r.head,
       address: r.address,
+      date: letterDate(ymd(r.sent_on), r.language),
       rendered: r.rendered,
     };
   }
@@ -958,9 +965,11 @@ export class LetterService {
       stage: number;
       cleared_by: string | null;
       reviewer_supervisor_id: string | null;
+      head: string | null;
+      sent_on: Date;
     }>(
       this.db,
-      `SELECT l.kind, l.language, l.address, l.rendered, ${CASE_ACCESS}
+      `SELECT l.kind, l.language, l.address, l.rendered, l.sent_on, ${HEAD_SQL}, ${CASE_ACCESS}
          FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
         WHERE l.id=$1 AND l.agency_id=$2`,
       [letterId, this.cfg.agencyId],
@@ -1058,9 +1067,10 @@ export class LetterService {
       stage: number;
       cleared_by: string | null;
       reviewer_supervisor_id: string | null;
+      head: string | null;
     }>(
       this.db,
-      `SELECT l.*, c.review_no, ${CASE_ACCESS} FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at`,
+      `SELECT l.*, c.review_no, ${HEAD_SQL}, ${CASE_ACCESS} FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at`,
       [batchId, this.cfg.agencyId],
     );
     // The same case check as the batch PDF: a letter on a case this person cannot read is left out.
