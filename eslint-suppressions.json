@@ -168,7 +168,7 @@
   },
   "portal/pages/break_glass.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "portal/pages/call_center.tsx": {

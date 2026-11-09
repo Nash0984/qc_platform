@@ -5,8 +5,8 @@
  * @file Emergency access: says which roles may ask and approve (from the settings), sets up the emergency account first when it is missing, then requests it with a reason, approves requests (two other people) and switches the account off.
  * @module pages/break_glass
  * @remarks
- * Data handled: Free-text emergency reasons and the emergency account password. The password is typed, sent to the server and never kept in the browser.
- * Access: Open the page with breakglass:request, breakglass:approve or audit:read. Request needs breakglass:request, approve needs breakglass:approve with step-up, setup needs user:admin with step-up.
+ * Data handled: Free-text emergency and approval reasons and the emergency account password. The password is typed, sent to the server and never kept in the browser.
+ * Access: Open the page with breakglass:request, breakglass:approve or audit:read. Request needs breakglass:request, approve needs breakglass:approve with a reason and step-up, setup needs user:admin with step-up.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -78,6 +78,16 @@ export default function BreakGlass() {
   const stepUp = useStepUp();
   const [why, setWhy] = useState('');
   const [pw, setPw] = useState('');
+  /** The request being approved and the reason the audit log keeps (10 to 500 characters). */
+  const [approving, setApproving] = useState<string | null>(null);
+  const [okWhy, setOkWhy] = useState('');
+  const okChk = useCheck([
+    [
+      'okWhy',
+      okWhy.trim().length >= 10 && okWhy.trim().length <= 500,
+      'Enter why you are approving this emergency access, in 10 to 500 characters',
+    ],
+  ]);
   const ask = useCheck([
     [
       'why',
@@ -103,9 +113,14 @@ export default function BreakGlass() {
   const approve = async (id: string) => {
     try {
       await stepUp(() =>
-        api('POST', `/api/break-glass/requests/${id}/approve`, {}),
+        api('POST', `/api/break-glass/requests/${id}/approve`, {
+          reason: okWhy.trim(),
+        }),
       );
-      toast.success('Approved');
+      toast.success('Approved. The audit log keeps your reason.');
+      setApproving(null);
+      setOkWhy('');
+      okChk.reset();
       void reload();
     } catch (e) {
       err(e);
@@ -236,16 +251,45 @@ export default function BreakGlass() {
                   Asked {fmtD(r.createdAt)} · {r.approvals} of 2 approvals
                   {r.expiresAt ? ` · switches off ${fmtD(r.expiresAt)}` : ''}
                 </div>
+                {approving === r.id && (
+                  <Form
+                    className="mt-2"
+                    check={okChk}
+                    onSubmit={okChk.submit(() => approve(r.id))}
+                  >
+                    <AreaField
+                      id={okChk.id('okWhy')}
+                      error={okChk.err('okWhy')}
+                      label="Why are you approving this request?"
+                      hint="10 to 500 characters. The audit log keeps it. You confirm it is you with your passkey or security key next."
+                      rows={2}
+                      value={okWhy}
+                      onChange={e => setOkWhy(e.target.value)}
+                    />
+                    <Actions>
+                      <Button type="submit">Approve emergency access</Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setApproving(null)}
+                      >
+                        Decide later
+                      </Button>
+                    </Actions>
+                  </Form>
+                )}
                 <div className="mt-2 flex gap-2">
-                  {r.status === 'pending' && has('breakglass:approve') && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => approve(r.id)}
-                    >
-                      Approve
-                    </Button>
-                  )}
+                  {r.status === 'pending' &&
+                    has('breakglass:approve') &&
+                    approving !== r.id && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setApproving(r.id)}
+                      >
+                        Approve
+                      </Button>
+                    )}
                   {r.status === 'enabled' &&
                     (has('breakglass:approve') ||
                       has('breakglass:request')) && (
