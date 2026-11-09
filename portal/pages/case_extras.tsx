@@ -2,22 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Parts of the case page: one case history that merges stage and assignment moves with the work log, the Regional Office outcome panel, the household's language and interpreter need, and the dialog that asks for a reason when a case is reassigned.
+ * @file Parts of the case page: one case history that merges stage and assignment moves with the work log, the Regional Office outcome panel, and the dialog that asks for a reason when a case is reassigned.
  * @module pages/case_extras
  * @remarks
- * Data handled: Reviewer names, change reasons, work log lines, Regional Office notes and letter dates, and the household's spoken and written language and interpreter need; no household identifiers.
- * Access: History: whoever can open the case. Language: staff who may open the language pages see it; letter:send, call:handle or language:manage change it. Recording an outcome needs regional:record on a released case. The reassign dialog is gated by its caller (case:assign on the Cases page).
+ * Data handled: Reviewer names, change reasons, work log lines, and Regional Office notes and letter dates; no household identifiers.
+ * Access: History: whoever can open the case. Recording an outcome needs regional:record on a released case. The reassign dialog is gated by its caller (case:assign on the Cases page).
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {
-  api,
-  has,
-  hasAny,
-  fmtD,
-  type Languages,
-  type Reference,
-} from '@/lib/api';
+import {api, has, fmtD, type Reference} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -32,7 +25,6 @@ import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
 import {
   Actions,
   AreaField,
-  CheckRow,
   ErrorSummary,
   Form,
   PickField,
@@ -428,152 +420,5 @@ export function ReassignDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** A household's language choice as /api/language-access/cases/:id/preference sends it; an empty object when none is recorded. */
-interface LanguageChoice {
-  spokenLanguage?: string | null;
-  writtenLanguage?: string | null;
-  needsInterpreter?: boolean;
-  source?: string;
-  updatedAt?: string;
-}
-/** Where the language choice came from, in the words staff use. */
-const FROM: Record<string, string> = {
-  self_reported: 'The household told us',
-  state_system: "The State's eligibility system",
-  worker_entered: 'A worker entered it',
-};
-
-/**
- * The household's spoken and written language and whether they need an interpreter (X-13.1).
- * Letters set to "Household's choice" use the written language; with none recorded they go in English.
- * Shown to staff who may open the language pages; changed by staff who send letters, take calls or manage languages (the server checks both).
- */
-export function LanguagePanel({id}: {id: string}) {
-  const P = useApi<LanguageChoice>(
-    `/api/language-access/cases/${id}/preference`,
-  );
-  const L = useApi<Languages>('/api/language-access/languages');
-  const [f, setF] = useState<LanguageChoice | null>(null);
-  const [busy, setBusy] = useState(false);
-  const chk = useCheck([
-    ['from', !!f?.source, 'Choose where this language choice came from'],
-  ]);
-  const can = hasAny('letter:send', 'call:handle', 'language:manage');
-  const langs = L.data?.languages ?? [];
-  const name = (c?: string | null) =>
-    c ? (langs.find(x => x.code === c)?.label ?? c) : 'Not recorded';
-  const opts = langs.map(x => ({value: x.code, label: x.label}));
-  const cur = P.data ?? {};
-  const close = () => {
-    setF(null);
-    chk.reset();
-  };
-  const save = async () => {
-    setBusy(true);
-    try {
-      await api('PUT', `/api/language-access/cases/${id}/preference`, {
-        spokenLanguage: f!.spokenLanguage ? f!.spokenLanguage : null,
-        writtenLanguage: f!.writtenLanguage ? f!.writtenLanguage : null,
-        needsInterpreter: !!f!.needsInterpreter,
-        source: f!.source,
-      });
-      toast.success('Language saved');
-      close();
-      void P.reload();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-    setBusy(false);
-  };
-  if (P.error || L.error) return null;
-  return (
-    <Panel title="Language">
-      {f ? (
-        <Form check={chk} onSubmit={chk.submit(save)}>
-          <PickField
-            label="Language the household speaks"
-            optional
-            placeholder="Not recorded"
-            className="max-w-md"
-            value={f.spokenLanguage ?? ''}
-            onChange={v => setF({...f, spokenLanguage: v})}
-            options={opts}
-          />
-          <PickField
-            label="Language for letters"
-            hint="Letters set to “Household's choice” use this language. With none, letters go in English. A language missing from the list is added under Language access."
-            optional
-            placeholder="Not recorded"
-            className="max-w-md"
-            value={f.writtenLanguage ?? ''}
-            onChange={v => setF({...f, writtenLanguage: v})}
-            options={opts}
-          />
-          <CheckRow
-            label="The household needs an interpreter"
-            checked={!!f.needsInterpreter}
-            onChange={v => setF({...f, needsInterpreter: v})}
-          />
-          <PickField
-            id={chk.id('from')}
-            error={chk.err('from')}
-            label="Where this came from"
-            className="max-w-md"
-            value={f.source ?? ''}
-            onChange={v => setF({...f, source: v})}
-            options={Object.entries(FROM).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-          />
-          <Actions>
-            <Button type="submit" disabled={busy}>
-              Save language
-            </Button>
-            <Button type="button" variant="ghost" onClick={close}>
-              Close without saving
-            </Button>
-          </Actions>
-        </Form>
-      ) : (
-        <>
-          <dl className="grid grid-cols-[12rem_1fr] gap-y-1 text-sm">
-            <dt className="text-muted-foreground">Speaks</dt>
-            <dd>{name(cur.spokenLanguage)}</dd>
-            <dt className="text-muted-foreground">Letters in</dt>
-            <dd>
-              {cur.writtenLanguage
-                ? name(cur.writtenLanguage)
-                : 'English (no choice recorded)'}
-            </dd>
-            <dt className="text-muted-foreground">Interpreter</dt>
-            <dd>{cur.needsInterpreter ? 'Needed' : 'Not needed'}</dd>
-            {cur.source && (
-              <>
-                <dt className="text-muted-foreground">Where this came from</dt>
-                <dd>
-                  {FROM[cur.source] ?? cur.source}
-                  {cur.updatedAt && `, ${fmtD(cur.updatedAt)}`}
-                </dd>
-              </>
-            )}
-          </dl>
-          {can && (
-            <div className="mt-3">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setF({...cur})}
-              >
-                {cur.source ? 'Change language' : 'Record language'}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </Panel>
   );
 }

@@ -76,7 +76,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {cn} from '@/lib/utils';
-import {CaseHistory, LanguagePanel, RegionalPanel} from '@/pages/case_extras';
+import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
+import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
 import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
 import {CaseDocuments} from '@/components/app/case_documents';
