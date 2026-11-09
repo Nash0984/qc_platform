@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review.
+ * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review; each case carries fairness groups for household size, office and the four household-makeup inputs.
  * @module domain/labelled_cases
  * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
- * Data handled: certified household figures (income, expenses, size) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the extra check work list only to leave flagged cases out. Labels are aggregate inputs to training only.
+ * Data handled: certified household figures (income, expenses, size), yes/no household facts used as fairness groups (elderly or disabled member, children, married couple, ABAWD share) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the extra check work list only to leave flagged cases out. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; it is used by tools and services that hold the second_look:configure permission.
  */
 import type {Db} from '../db/client.js';
@@ -15,7 +15,11 @@ import {calc} from './calc.js';
 import type {QcRules} from './qc_rules.js';
 import {authorizedNet, type CaseData} from './cases.js';
 import {DomainError} from './errors.js';
-import {secondLookFeatures, type CertFacts} from './second_look_features.js';
+import {
+  secondLookFeatures,
+  type CertFacts,
+  type FeatureSet,
+} from './second_look_features.js';
 import type {LabelledCase} from './second_look_backtest.js';
 import {caseSchema} from '../iee/canonical.js';
 import {toCertFacts} from '../iee/case_for_recompute.js';
@@ -48,6 +52,23 @@ export interface LabelledSet {
 }
 
 const band = (hh: number) => (hh >= 4 ? '4+' : String(hh));
+
+/**
+ * Fairness groups for the four inputs that describe who is in the household and stand in for protected traits (docs/SECOND_LOOK_DESIGN.md, Fairness):
+ * an elderly or disabled member, children, a married couple, and the share of members who are ABAWDs. Each group is named after its input.
+ * A case whose input is unavailable gets no value for that group, so it is shown and never compared.
+ */
+export function proxyGroups(f: FeatureSet): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const n of ['elderly_disabled_i', 'children_i', 'married'] as const) {
+    const v = f[n];
+    if (v.ok) out[n] = v.value ? 'yes' : 'no';
+  }
+  const a = f.percent_abawd;
+  if (a.ok)
+    out.percent_abawd = a.value === 0 ? 'none' : a.value >= 1 ? 'all' : 'some';
+  return out;
+}
 
 /**
  * The certified facts the platform holds for a case: the eligibility system record when it was loaded, and the authorized allotment
@@ -110,7 +131,11 @@ export function labelReview(
     features,
     error,
     errorDollars: error ? Math.round(Math.abs(r.errorAmountCents) / 100) : 0,
-    groups: {household: band(ew.hh), office: r.office},
+    groups: {
+      household: band(ew.hh),
+      office: r.office,
+      ...proxyGroups(features),
+    },
     ...(elements?.length ? {elements} : {}),
   };
 }
