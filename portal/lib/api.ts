@@ -28,6 +28,14 @@ export interface Me {
   permissions?: string[];
   pages?: PageView[];
   stepUpValid?: boolean;
+  /** The person signed in with a password an administrator set and must choose their own first. */
+  mustChangePassword?: boolean;
+  /** The agency's password rules (auth.password), sent while the person must choose a password. */
+  passwordRules?: PasswordRules;
+}
+export interface PasswordRules {
+  minLength: number;
+  denyCommon: boolean;
 }
 /** What /api/config/public sends before sign-in. */
 interface PublicConfig {

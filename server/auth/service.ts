@@ -27,6 +27,11 @@ import {
 } from './crypto.js';
 import {checkTotp, newTotp, qrDataUrl} from './totp.js';
 
+/** What a person is told when they must set their own password before anything else. The gate (routes/gate.ts) sends the same words. */
+export const PASSWORD_FIRST_MESSAGE =
+  'Set your own password first. Then finish signing in.';
+const PASSWORD_FIRST = () =>
+  new AuthError('password_change_required', PASSWORD_FIRST_MESSAGE, 403);
 /** Turns a turned-off account back on. Its inactivity clock starts again, so it is not switched off again at once. */
 const TURN_ON_SQL =
   "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id";
@@ -1457,7 +1462,99 @@ export class AuthService {
       outcome: 'success',
       detail: {next: stage},
     });
-    return {...s, stage, keyOnly: await this.keyOnly(u.id)};
+    return {
+      ...s,
+      stage,
+      keyOnly: await this.keyOnly(u.id),
+      mustChangePassword: !!u.must_change_password,
+    };
+  }
+
+  /**
+   * The person sets their own password. Needed before anything else after signing in with a password an administrator set (must_change_password),
+   * and open to any fully signed-in person with a platform password. The current password is checked and counts toward the lockout; the new one
+   * meets auth.password, differs from the current one, and is hashed with hashPassword. The flag clears, the person's other sessions end, and
+   * auth.password.change is audited (NIST SP 800-63B-4 sec. 3.1.1.2).
+   */
+  async changePassword(
+    s: SessionInfo,
+    current: string,
+    next: string,
+  ): Promise<{stage: SessionInfo['stage']}> {
+    const u = await one<{
+      email: string;
+      kind: 'human' | 'service';
+      password_hash: string | null;
+      must_change_password: boolean;
+    }>(
+      this.db,
+      'SELECT email, kind, password_hash, must_change_password FROM users WHERE id=$1 AND agency_id=$2',
+      [s.userId, this.cfg.agencyId],
+    );
+    if (u?.kind !== 'human' || !u.password_hash)
+      throw new AuthError(
+        'no_password',
+        "Your account has no password here. You sign in through your agency's sign-in.",
+        400,
+      );
+    if (!u.must_change_password && s.stage !== 'full')
+      throw new AuthError(
+        'mfa_required',
+        'Finish your second sign-in step first',
+        403,
+      );
+    const iterations = this.cfg.auth.password.pbkdf2Iterations;
+    if (!(await verifyPassword(current, u.password_hash, iterations))) {
+      const lock = await this.recordFailedAttempt(s.userId);
+      await this.audit.append({
+        actorId: s.userId,
+        action: 'auth.password.change',
+        outcome: 'failure',
+        detail: {why: 'current password wrong', locked: !!lock},
+      });
+      throw new AuthError(
+        'bad_password',
+        'Your current password is not right. Enter the password you signed in with.',
+        401,
+      );
+    }
+    const issues = checkPasswordPolicy(
+      next,
+      u.email,
+      this.cfg.auth.password.minLength,
+      this.cfg.auth.password.denyCommon,
+    );
+    if (next === current)
+      issues.push('Choose a password that is different from your current one');
+    if (issues.length) {
+      await this.audit.append({
+        actorId: s.userId,
+        action: 'auth.password.change',
+        outcome: 'deny',
+        detail: {why: 'weak password', rules: issues.length},
+      });
+      throw new AuthError('weak_password', `${issues.join('. ')}.`, 400);
+    }
+    const hash = await hashPassword(next, iterations);
+    const notify = await this.db.transaction(async tx => {
+      await tx.query(
+        'UPDATE users SET password_hash=$2, must_change_password=false, failed_attempts=0, locked_until=NULL, updated_at=now() WHERE id=$1',
+        [s.userId, hash],
+      );
+      // Other sessions end; this one goes on to its second sign-in step (NIST SP 800-63B-4 sec. 4.2).
+      await tx.query(
+        'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id_hash<>$2 AND revoked_at IS NULL',
+        [s.userId, s.idHash],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: s.userId,
+        action: 'auth.password.change',
+        outcome: 'success',
+        detail: {firstSignIn: u.must_change_password, scheme: 'pbkdf2-sha512'},
+      });
+    });
+    notify();
+    return {stage: s.stage};
   }
 
   /**
@@ -1741,6 +1838,8 @@ export class AuthService {
           display_name: string;
           office: string | null;
           status: 'active' | 'disabled' | 'pending';
+          /** The person signed in with a password an administrator set and must choose their own before anything else. */
+          must_change_password: boolean;
         };
       })
     | null
@@ -1823,9 +1922,10 @@ export class AuthService {
       display_name: string;
       office: string | null;
       status: 'active' | 'disabled' | 'pending';
+      must_change_password: boolean;
     }>(
       this.db,
-      'SELECT id, email, display_name, office, status FROM users WHERE id=$1',
+      'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1',
       [s.user_id],
     );
     if (!user || user.status !== 'active') return null;
@@ -2005,11 +2105,14 @@ export class AuthService {
     });
   }
 
+  /** Makes the session fully signed in. Refused while the person must still set their own password, so a password an administrator set never reaches case data. */
   async promote(idHash: string, aal: number) {
-    await this.db.query(
-      "UPDATE sessions SET stage='full', aal=$2, mfa_at=now() WHERE id_hash=$1",
+    const r = await this.db.query(
+      `UPDATE sessions SET stage='full', aal=$2, mfa_at=now() WHERE id_hash=$1
+         AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = sessions.user_id AND u.must_change_password)`,
       [idHash, aal],
     );
+    if (!r.affectedRows) throw PASSWORD_FIRST();
   }
 
   /**
