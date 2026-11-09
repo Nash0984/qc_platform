@@ -212,8 +212,16 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
   const stale = (await e.call(sup, 'GET', '/api/auth/me')).json;
   assert.equal(stale.stepUpValid, false);
   const cases = (await e.call(rev, 'GET', '/api/cases')).json;
-  // push a case to supervisory review directly in the database for brevity
-  await e.db.query('UPDATE cases SET stage=4 WHERE id=$1', [cases[0].id]);
+  // Work the case to supervisory review: clearing checks every earlier step again.
+  await workCase(
+    e.svc,
+    await e.auth.principalOf(
+      e.seeded.ids['reviewer1@demo.example'],
+      2,
+      new Date(),
+    ),
+    (cases as {id: string}[])[0].id,
+  );
   const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',
   });
@@ -711,4 +719,78 @@ test('the Federal upload file names the reviewer and supervisor by staff referen
     trailer.includes(`$${e.cfg.brand.jurisdictionName}$`),
     'the trailer names the jurisdiction from settings',
   );
+});
+
+test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 item 7) stores no item 8 or item 10 and is not counted', async () => {
+  const e = await env();
+  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
+  const rev = await P('reviewer1@demo.example');
+  const open = (await e.svc.list(rev)).filter(
+    c => c.stage === 0 && c.type === 'Active',
+  );
+  assert.ok(open.length >= 2, 'reviewer1 has two active cases not begun');
+  const [done, notDone] = open;
+  await workCase(e.svc, rev, done.id, true, '1');
+  await workCase(e.svc, rev, notDone.id, true, '2');
+  const stored = async (id: string) =>
+    (
+      await e.db.query<{item8: number | null; error_amount: string | null}>(
+        'SELECT item8, error_amount FROM cases WHERE id=$1',
+        [id],
+      )
+    ).rows[0];
+  assert.notEqual((await stored(done.id)).item8, null);
+  assert.deepEqual(await stored(notDone.id), {item8: null, error_amount: null});
+  const sup = await e.signin('supervisor@demo.example');
+  const a = (await e.call(sup, 'GET', '/api/analytics')).json as {
+    cases: number;
+  };
+  assert.equal(a.cases, 1, 'only the complete review is counted');
+});
+
+test('a case moved past Determination by hand cannot be cleared: the earlier stage checks run again before the result is frozen', async () => {
+  const e = await env();
+  const rev = await e.auth.principalOf(
+    e.seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const sup = await e.signin('supervisor@demo.example');
+  const c = (await e.svc.list(rev)).find(
+    x => x.stage === 0 && x.type === 'Active',
+  )!;
+  const marks = stageMarks(e.cfg);
+  const moved = await e.call(sup, 'POST', `/api/cases/${c.id}/move-stage`, {
+    toStage: marks.file_assembly,
+    reason: 'Moved forward to test the checks',
+    version: c.version,
+  });
+  assert.equal(moved.status, 200, JSON.stringify(moved.json));
+  let g = await e.svc.get(rev, c.id);
+  const words = 'The reviewer wrote the case and worksheet narratives.';
+  await e.svc.update(
+    rev,
+    c.id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
+    },
+    g.summary.version,
+  );
+  g = await e.svc.get(rev, c.id);
+  await e.svc.advance(rev, c.id, g.summary.version);
+  const r = await e.call(sup, 'POST', `/api/cases/${c.id}/clearance`, {
+    decision: 'cleared',
+  });
+  assert.equal(r.status, 409);
+  const why = r.json as {error: string; message: string};
+  assert.equal(why.error, 'gate_open');
+  assert.match(why.message, /earlier steps are finished/);
+  assert.match(why.message, /Computation sheet reviewed and accepted/);
+  const frozen = await e.db.query(
+    'SELECT 1 FROM case_results WHERE case_id=$1',
+    [c.id],
+  );
+  assert.equal(frozen.rows.length, 0, 'nothing is frozen');
 });

@@ -105,11 +105,11 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
     'SELECT id FROM cases ORDER BY review_no LIMIT 3',
   );
   await db.query(
-    'UPDATE cases SET stage=4, item8=2, error_amount=10000 WHERE id=$1',
+    'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=10000 WHERE id=$1',
     [rows[0].id],
   );
   await db.query(
-    'UPDATE cases SET stage=4, item8=2, error_amount=1300 WHERE id=$1',
+    'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=1300 WHERE id=$1',
     [rows[1].id],
   );
   await db.query(
@@ -254,7 +254,7 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
   );
   for (const r of rows)
     await db.query(
-      'UPDATE cases SET stage=4, item8=2, error_amount=0 WHERE id=$1',
+      'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=0 WHERE id=$1',
       [r.id],
     );
   assert.equal((await svc.analytics(sup1)).cases, 2);

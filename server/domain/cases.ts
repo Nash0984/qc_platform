@@ -1582,9 +1582,13 @@ export class CaseService {
       );
     const set: Record<string, unknown> & {stage: number} = {stage: next};
     if (kindAt(this.marks, next) === 'supervisory_review') {
-      if (V) {
+      // FNS-380-1 item 7: only a complete review (disposition 1) carries item 8 and item 10; codes 2 to 4 carry neither.
+      if (V && s.disposition === DISP_COMPLETE) {
         set.item8 = V.item8;
         set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
+      } else if (V) {
+        set.item8 = null;
+        set.error_amount = null;
       }
       if (this.cfg.workflow.supervisoryReview.enabled) {
         await this.db.query(
@@ -2298,12 +2302,30 @@ export class CaseService {
     return out;
   }
 
+  /** A case moved forward by hand (moveStage) skips the checks of the stages it passed. Before a result is frozen, the field investigation, Determination and file assembly checks run again on the case as it is. */
+  private requireEarlierSteps(s: CaseShape, V: Variance | null) {
+    const open = (['field_work', 'determination', 'file_assembly'] as const)
+      .flatMap(k => this.gate({...s, stage: this.marks[k]}, V).items)
+      .filter(i => !i.ok);
+    if (open.length)
+      throw new DomainError(
+        'gate_open',
+        `This case cannot be cleared until the earlier steps are finished: ${open.map(i => i.text).join('; ')}. Return it to the reviewer.`,
+        409,
+        open,
+      );
+  }
+
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: CaseRow, s: CaseShape) {
-    if (s.case_type === 'Negative') return this.freezeNegative(p, r, s);
+    if (s.case_type === 'Negative') {
+      this.requireEarlierSteps(s, null);
+      return this.freezeNegative(p, r, s);
+    }
     const D = await this.decided(s);
     const V = D.result;
+    this.requireEarlierSteps(s, V);
     this.requireTolerance(V, s.sample_month);
     if (V.authorizedCents === null)
       throw new DomainError(
@@ -2789,10 +2811,12 @@ export class CaseService {
     const amt = Number(s.error_amount ?? 0);
     const tol = this.qc.toleranceCentsOrNull(s.sample_month);
     const err = Number(s.item8) === 4 || (tol !== null && amt > tol) ? amt : 0;
+    // The split follows the stored item 8 (3 is underissuance), the result the case was sent on, not a recomputation.
+    const under = Number(s.item8) === 3;
     return {
       allot: V.aAllot,
-      over: V.code === 3 ? 0 : err,
-      under: V.code === 3 ? err : 0,
+      over: under ? 0 : err,
+      under: under ? err : 0,
       rated: !(tol === null && Number(s.item8) !== 4),
     };
   }
@@ -2811,8 +2835,8 @@ export class CaseService {
   > {
     const rows = await q<CaseRow>(
       this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2`,
-      [this.cfg.agencyId, this.marks.released],
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2 AND c.disposition=$3`,
+      [this.cfg.agencyId, this.marks.released, DISP_COMPLETE],
     );
     const by = new Map<
       string,
@@ -2852,8 +2876,8 @@ export class CaseService {
     const post = this.policy.postTransmissionOnly(p);
     const rows = await q<CaseRow>(
       this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`,
-      [this.cfg.agencyId, this.marks.supervisory_review],
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2 AND c.disposition=$3`,
+      [this.cfg.agencyId, this.marks.supervisory_review, DISP_COMPLETE],
     );
     return rows
       .filter(r => !post || r.stage === this.marks.released)
@@ -2957,8 +2981,8 @@ export class CaseService {
     const post = this.policy.postTransmissionOnly(p);
     const rows = await q<CaseRow>(
       this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`,
-      [this.cfg.agencyId, this.marks.supervisory_review],
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2 AND c.disposition=$3`,
+      [this.cfg.agencyId, this.marks.supervisory_review, DISP_COMPLETE],
     );
     const use = rows
       .filter(r => {
