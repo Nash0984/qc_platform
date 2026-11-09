@@ -828,7 +828,7 @@ export class SecondLookService {
           'SELECT disposition FROM second_look_dispositions WHERE run_id=$1 AND prediction_id=$2 ORDER BY decided_at DESC, id DESC LIMIT 1',
           [runId, predictionId],
         )
-      ).rows[0];
+      ).rows.at(0);
       if (prev && REVIEWED.has(prev.disposition))
         throw new DomainError(
           'already_reviewed',

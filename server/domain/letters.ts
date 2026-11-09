@@ -700,7 +700,7 @@ export class LetterService {
             caseId: c.id,
             recorded,
             chosen: it.language,
-            reason: it.languageReason!.trim(),
+            reason: (it.languageReason ?? '').trim(),
           });
         }
         const want =

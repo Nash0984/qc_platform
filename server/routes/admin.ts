@@ -438,9 +438,9 @@ async function viewAudit(h: Hub, req: FastifyRequest) {
   // What each entry is about, in words: the person's name for an account, the review number for a case. Read at view time, never written into the log.
   const ofType = (t: string) => [
     ...new Set(
-      rows
-        .filter(r => r.resource_type === t && r.resource_id)
-        .map(r => r.resource_id!),
+      rows.flatMap(r =>
+        r.resource_type === t && r.resource_id ? [r.resource_id] : [],
+      ),
     ),
   ];
   const people = ofType('user');

@@ -60,10 +60,12 @@ const band = (hh: number) => (hh >= 4 ? '4+' : String(hh));
  */
 export function proxyGroups(f: FeatureSet): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const n of ['elderly_disabled_i', 'children_i', 'married'] as const) {
-    const v = f[n];
-    if (v.ok) out[n] = v.value ? 'yes' : 'no';
-  }
+  const yesNo: [string, FeatureSet['married']][] = [
+    ['elderly_disabled_i', f.elderly_disabled_i],
+    ['children_i', f.children_i],
+    ['married', f.married],
+  ];
+  for (const [n, v] of yesNo) if (v.ok) out[n] = v.value ? 'yes' : 'no';
   const a = f.percent_abawd;
   if (a.ok)
     out.percent_abawd = a.value === 0 ? 'none' : a.value >= 1 ? 'all' : 'some';
