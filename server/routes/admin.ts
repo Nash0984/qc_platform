@@ -5,7 +5,7 @@
  * @file Administration routes: accounts, roles, the list and decision of privileged role requests, service keys, the sign-in reset after a lost passkey or security key, the configuration view, and the audit log and its check.
  * @module routes/admin
  * @remarks
- * Data handled: Account details (names, emails, roles, reviewer grades), role requests with the decider's reason, and the audit log, shown with the name of the person behind each entry. No case data.
+ * Data handled: Account details (names, emails, roles, reviewer grades), role requests with the decider's reason, and the audit log, shown with the name of the person behind each entry and what it is about (a person's name, or a case's review number). No other case data.
  * Access: user:admin for accounts and roles. A privileged role an administrator gives here waits for the role of gate HG-14 (security manager), who does not hold user:admin, is neither the requester nor the person, and confirmed a second factor recently (checked in AuthService.decideRoleGrant); the decision needs a reason of 3 to 500 characters. The list of waiting requests needs user:admin or HG-14's role. A turned-off account with a privileged role is not turned back on here; the administrator sends a role request for it (the roles route), and approval turns it on. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {FastifyRequest} from 'fastify';
@@ -177,7 +177,11 @@ const RoleGrant = z.object({
   id: z.string(),
   userId: z.string().describe('The account the roles are for.'),
   userName: z.string(),
-  roles: z.array(z.string()).describe('The privileged roles asked for.'),
+  roles: z
+    .array(z.string())
+    .describe(
+      'The full role set the person gets on approval, which replaces their roles now.',
+    ),
   requestedBy: z.string().describe('The administrator who asked.'),
   requestedByName: z.string(),
   requestedAt: z.string().describe('When the request was made (ISO 8601).'),
@@ -216,7 +220,7 @@ const decideGrantSchema = {
         .enum(['approve', 'refuse'])
         .optional()
         .describe(
-          'approve adds the roles; refuse leaves the account as it is.',
+          'approve replaces the roles with the set asked for; refuse leaves the account as it is.',
         ),
       // No length limit here: the handler checks 3 to 500 characters after sign-in and says what to enter.
       reason: z
@@ -431,10 +435,42 @@ async function viewAudit(h: Hub, req: FastifyRequest) {
       )
     : [];
   const byId = new Map(names.map(n => [n.id, n.display_name]));
+  // What each entry is about, in words: the person's name for an account, the review number for a case. Read at view time, never written into the log.
+  const ofType = (t: string) => [
+    ...new Set(
+      rows
+        .filter(r => r.resource_type === t && r.resource_id)
+        .map(r => r.resource_id!),
+    ),
+  ];
+  const people = ofType('user');
+  const cases = ofType('case');
+  const about = new Map<string, string>([
+    ...(people.length
+      ? await q<{id: string; display_name: string}>(
+          h.d.db,
+          'SELECT id, display_name FROM users WHERE agency_id=$1 AND id = ANY($2)',
+          [h.d.cfg.agencyId, people],
+        )
+      : []
+    ).map(n => [`user:${n.id}`, n.display_name] as [string, string]),
+    ...(cases.length
+      ? await q<{id: string; review_no: string}>(
+          h.d.db,
+          'SELECT id, review_no FROM cases WHERE agency_id=$1 AND id = ANY($2)',
+          [h.d.cfg.agencyId, cases],
+        )
+      : []
+    ).map(c => [`case:${c.id}`, `Review ${c.review_no}`] as [string, string]),
+  ]);
   return {
     rows: rows.map(r => ({
       ...r,
       actor_name: r.actor_id ? (byId.get(r.actor_id) ?? null) : null,
+      resource_name:
+        r.resource_type && r.resource_id
+          ? (about.get(`${r.resource_type}:${r.resource_id}`) ?? null)
+          : null,
     })),
   };
 }

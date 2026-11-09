@@ -196,6 +196,53 @@
         }
       }
     },
+    "/api/auth/password": {
+      "post": {
+        "operationId": "auth.changePassword",
+        "summary": "Set your own password: needed first after signing in with a password an administrator set",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {"type": "string"},
+                  "newPassword": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "stage": {
+                      "type": "string",
+                      "enum": ["pending", "enroll", "full"]
+                    }
+                  },
+                  "required": ["ok", "stage"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/auth/me": {
       "get": {
         "tags": ["auth"],
@@ -1580,7 +1627,7 @@
                       "roles": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "The privileged roles asked for."
+                        "description": "The full role set the person gets on approval, which replaces their roles now."
                       },
                       "requestedBy": {
                         "type": "string",
@@ -1626,7 +1673,7 @@
                 "type": "object",
                 "properties": {
                   "decision": {
-                    "description": "approve adds the roles; refuse leaves the account as it is.",
+                    "description": "approve replaces the roles with the set asked for; refuse leaves the account as it is.",
                     "type": "string",
                     "enum": ["approve", "refuse"]
                   },

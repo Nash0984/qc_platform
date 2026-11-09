@@ -11,13 +11,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  apiEnv,
   bootWorld,
   BASE_URL,
   enrollPasskey,
   usePasskey,
   type SoftPasskey,
 } from './support.js';
-import {loadStateConfig} from '../server/config.js';
+import {loadStateConfig, roleName} from '../server/config.js';
+import {actionName, detailFields} from '../portal/pages/audit_labels.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 
 interface Jar {
@@ -494,4 +496,54 @@ test('Saving a case returns its new version, so two saves in a row both land; a 
   assert.equal(after.summary.version, (second.json as Saved).version);
   assert.equal(after.data.narrE, 'Interviewed the household by phone.');
   assert.equal(after.data.narrF, 'Computation matches the agency figure.');
+});
+
+test('the audit log names what each entry is about, and a passkey registration is not called an authenticator app (walkthrough F15, F16)', async () => {
+  const e = await apiEnv();
+  const adm = await e.signin('admin@demo.example');
+  const target = (
+    (await e.call(adm, 'GET', '/api/admin/users')).json as {
+      id: string;
+      email: string;
+      display_name: string;
+    }[]
+  ).find(u => u.email === 'reviewer1@demo.example')!;
+  assert.equal(
+    (
+      await e.call(adm, 'POST', `/api/admin/users/${target.id}/disable`, {
+        reason: 'Left the unit',
+      })
+    ).status,
+    200,
+  );
+  const aud = await e.signin('auditor@demo.example');
+  const rows = (
+    (await e.call(aud, 'GET', '/api/audit')).json as {
+      rows: {action: string; resource_name: string | null; detail: string}[];
+    }
+  ).rows;
+  const off = rows.find(r => r.action === 'user.disable')!;
+  assert.equal(off.resource_name, target.display_name);
+  // signin() registers a passkey, logged with method webauthn.
+  const enroll = rows.find(
+    r => r.action === 'auth.mfa.enroll' && r.detail.includes('webauthn'),
+  )!;
+  assert.equal(
+    actionName(enroll.action, enroll.detail),
+    'Registered a passkey or security key',
+  );
+  assert.equal(
+    actionName('auth.mfa.enroll', '{"method":"totp"}'),
+    'Set up an authenticator app',
+  );
+  const role = e.cfg.accountManagement.privilegedRoles[0];
+  assert.deepEqual(
+    detailFields(JSON.stringify({decision: 'approve', roles: [role]}), r =>
+      roleName(e.cfg, r),
+    ),
+    [
+      {label: 'Decision', value: 'Approved'},
+      {label: 'Roles', value: roleName(e.cfg, role)},
+    ],
+  );
 });

@@ -105,7 +105,7 @@ for (const state of STATES)
       ])
         assert.match(
           pol.rolesAreCompatible([a, b]) ?? '',
-          /cannot be held by the same person/,
+          /^One person cannot hold both .+ Choose one of the two roles/,
           `${a}+${b}`,
         );
     });
