@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle, and the outbound.blocked audit row for each refused call, written only by the app whose call it was) and X-21.3 (release package manifest) are built and run as plain tests.
+ * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle, the outbound.blocked audit row for each refused call, written only by the app whose call it was, and an interpreter service that times out leaving the request unavailable) and X-21.3 (release package manifest) are built and run as plain tests.
  * @module not_yet_built.verify.test
  * @see X-19.12; X-19.13; X-19.14; X-21.1; X-21.3
  * @remarks
@@ -188,6 +188,30 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('X-21.1: an interpreter service that does not answer within timeoutMs leaves the request unavailable', async () => {
+  registerInterpreterProvider({
+    name: 'x21-silent-vendor',
+    book: () => new Promise(() => undefined),
+  });
+  const started = Date.now();
+  const r = await bookInterpreter(
+    {
+      language: 'es',
+      serviceType: 'phone',
+      context: 'interview',
+      neededOn: null,
+    },
+    {
+      provider: 'x21-silent-vendor',
+      production: false,
+      outboundHosts: [],
+      timeoutMs: 20,
+    },
+  );
+  assert.deepEqual(r, {result: 'unavailable', provider: 'x21-silent-vendor'});
+  assert.ok(Date.now() - started < 5_000, 'the timeout ends the wait');
 });
 
 test('X-21.1: every refused outbound call writes an outbound.blocked audit row naming the host, in the app whose call it was (NIST AU-2, AU-12)', async () => {

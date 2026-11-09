@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the hourly check with the State's sign-in (DE-7.4): a session from a provider is refused once its check is due, a trip back to the same provider keeps it (same second factor, same end time, new token), and a refusal, another person or a planted return ends it.
+ * @file Tests the hourly check with the State's sign-in (DE-7.4): a session from a provider is refused once its check is due, a trip back to the same provider keeps it (same second factor, same end time, new token), and a refusal, another person or a planted return ends it. An open event stream sends a ping every 25 seconds while its session holds and closes on the first check after the session ends.
  * @module idp_recheck.test
  * @see DE-7.4; NIST AC-2(13); RFC 9700 sec. 4.7.1; OWASP Session Management Cheat Sheet
  * @remarks
  * Data handled: invented test accounts and a throwaway signing key; no real data.
  * Access: none - a stand-in OpenID provider runs on a local port; the platform runs in an in-memory test database.
  */
-import {test, after} from 'node:test';
+import {test, after, mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer, type Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
@@ -498,4 +498,43 @@ test('an escaped address is checked like the plain one, and open event streams s
     403,
     'CSRF and the check apply on escaped addresses too',
   );
+});
+
+test('an open event stream pings every 25 seconds while the session holds, and closes on the next check after it ends (DE-7.4)', async () => {
+  const e = await apiEnv();
+  const jar = await e.signin('reviewer1@demo.example');
+  const userId = (
+    await e.db.query<{id: string}>(
+      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
+    )
+  ).rows[0].id;
+  const flush = async () => {
+    for (let i = 0; i < 20; i++)
+      await new Promise(resolve => setImmediate(resolve));
+  };
+  mock.timers.enable({apis: ['setInterval']});
+  try {
+    const open = e.app.inject({
+      method: 'GET',
+      url: '/api/board/stream',
+      headers: {cookie: jar.cookie ?? ''},
+    });
+    await flush();
+    mock.timers.tick(25_000);
+    await flush();
+    await e.auth.revokeSessions(userId);
+    mock.timers.tick(25_000);
+    await flush();
+    const r = await open;
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.headers['content-type'], 'text/event-stream');
+    assert.equal(
+      r.payload.split(': ping').length - 1,
+      1,
+      'one ping while the session held, none after it ended',
+    );
+    assert.ok(r.payload.startsWith(': connected'));
+  } finally {
+    mock.timers.reset();
+  }
 });
