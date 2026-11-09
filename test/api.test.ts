@@ -18,6 +18,7 @@ import {
   type SoftPasskey,
 } from './support.js';
 import {loadStateConfig} from '../server/config.js';
+import {stageMarks} from '../server/domain/stages.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 
 interface Jar {
@@ -591,4 +592,33 @@ test('QC figures start as copies of the agency figure: no result, no acceptance 
     c.gate.items.find(i => i.text.includes('QC figures entered'))?.ok,
     true,
   );
+});
+
+test('a supervisor return needs a comment that says what to reconsider, and the reviewer sees the comment on the returned case', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  const sup = await e.signin('supervisor@demo.example');
+  interface Row {
+    id: string;
+    reviewerId?: string;
+    returnComment?: string | null;
+  }
+  const mine = ((await e.call(rev, 'GET', '/api/cases')).json as Row[])[0];
+  await e.db.query('UPDATE cases SET stage=$2 WHERE id=$1', [
+    mine.id,
+    stageMarks(e.cfg).supervisory_review,
+  ]);
+  const url = `/api/cases/${mine.id}/clearance`;
+  const bare = await e.call(sup, 'POST', url, {decision: 'returned'});
+  assert.equal(bare.status, 400);
+  const why = bare.json as {error: string; message: string};
+  assert.equal(why.error, 'comment_required');
+  assert.match(why.message, /^Enter a comment/);
+  const comment = 'Check the wage stub dates against the sample month.';
+  const ok = await e.call(sup, 'POST', url, {decision: 'returned', comment});
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  const back = ((await e.call(rev, 'GET', '/api/cases')).json as Row[]).find(
+    x => x.id === mine.id,
+  );
+  assert.equal(back?.returnComment, comment);
 });

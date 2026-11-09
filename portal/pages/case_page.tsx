@@ -21,7 +21,13 @@ import {
   itemsToChoose,
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
-import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
+import {
+  TextField,
+  AreaField,
+  ErrorSummary,
+  Form,
+  useCheck,
+} from '@/components/app/form';
 import {useEffect, useRef, useState} from 'react';
 import {Textarea} from '@/components/ui/textarea';
 import {
@@ -605,6 +611,8 @@ export default function CasePage({
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
+  /** The server's refusal of a return with no comment, shown at the comment box. */
+  const [commentErr, setCommentErr] = useState<string | undefined>();
   const [am, setAm] = useState({field: '', text: '', reason: ''});
   const [reopenWhy, setReopenWhy] = useState('');
   const [letter, setLetter] = useState<string | null>(null);
@@ -747,7 +755,9 @@ export default function CasePage({
       );
       go('/review');
     } catch (e) {
-      toast.error((e as Error).message);
+      if ((e as ApiError).code === 'comment_required')
+        setCommentErr((e as ApiError).message);
+      else toast.error((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -966,10 +976,23 @@ export default function CasePage({
                 one you use to sign in. You cannot clear a case you reviewed
                 yourself.
               </Banner>
+              <ErrorSummary
+                errors={[
+                  ...(commentErr
+                    ? [{id: `clear-comment-${id}`, message: commentErr}]
+                    : []),
+                  ...amChk.errors,
+                ]}
+              />
               <AreaField
+                id={`clear-comment-${id}`}
                 label="Comment (required if returning)"
+                error={commentErr}
                 value={comment}
-                onChange={e => setComment(e.target.value)}
+                onChange={e => {
+                  setComment(e.target.value);
+                  setCommentErr(undefined);
+                }}
               />
               <details>
                 <summary className="cursor-pointer text-sm">

@@ -1082,6 +1082,11 @@ export class CaseService {
       errorAmount: s.error_amount === null ? null : Number(s.error_amount),
       clearedBy: s.cleared_by,
       disposition: s.disposition,
+      // A supervisor's return comment, while the case is back with the reviewer.
+      returnComment:
+        s.stage < this.marks.supervisory_review
+          ? (s.data.returnComment ?? null)
+          : null,
       version: s.version,
     };
   }
@@ -1924,7 +1929,7 @@ export class CaseService {
     )
       throw new DomainError(
         'comment_required',
-        'Explain what must be reconsidered',
+        'Enter a comment that says what the reviewer must reconsider.',
         400,
       );
     if (am.length) {
