@@ -59,13 +59,15 @@
     "format:check": "prettier --check . && eslint .",
     "analysis:topology": "python3 -I analysis/qc_platform/extract_topology.py .",
     "api:spec": "tsx scripts/api_spec.ts",
+    "chunks:ingest": "tsx scripts/policy_chunks_ingest.ts",
     "check:api": "tsx scripts/api_spec.ts --check",
     "lint:api": "redocly lint openapi.json",
     "ci:runner-setup": "bash scripts/ci_runner_setup.sh",
     "ci:codacy-coverage": "bash scripts/codacy_coverage.sh"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.5.14",
+    "@electric-sql/pglite": "^0.5.15",
+    "@electric-sql/pglite-pgvector": "^0.0.16",
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^11.2.1",

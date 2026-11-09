@@ -12,6 +12,21 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-08 Policy chat meaning search, part 1: pgvector, sections, embedder and loader
+
+- New table `policy_chunks`, keyed by `(agency_id, id)`: one row per section of policy text, with a `vector(1024)` embedding and an HNSW cosine index. The embedded database loads pgvector through `@electric-sql/pglite-pgvector` 0.0.16; CI and the session gate run `pgvector/pgvector:0.8.7-pg18-bookworm` (Postgres 18.6) at a pinned digest. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- The migration login creates the pgvector extension before it switches to `qcp_owner`. A login without that right, or pgvector in a schema other than `public`, stops start-up with the command the administrator must run.
+- `server/domain/policy_chat/sections.ts` cuts the 15,118 stored passages into 2,165 sections at regulation headings. `embedder.ts` calls any server that speaks the OpenAI embeddings API, in batches of 32, through `guardFetch`.
+- `npm run chunks:ingest` embeds only text with no stored match, keeps unchanged sections and changes nothing when a source file cannot be read.
+- Search stays off: `policyChat.search.enabled` defaults to false. Part 2 blends the results into `retrieve()`.
+
+## 2026-11-08 Codacy gets coverage from both CI services, and its pull request gate checks it
+
+- `scripts/codacy_coverage.sh` (`npm run ci:codacy-coverage`) downloads Codacy coverage reporter 14.1.3, checks its SHA-512 and sends the three lcov parts. GitHub Actions and CircleCI both run it before the changed-line check. It does nothing until the owner adds `CODACY_PROJECT_TOKEN` to both services.
+- Codacy's pull request gate fails on any new issue at Info or above and on changed-line coverage under 90 percent, set on Codacy through its API.
+- `eslint.config.js` ignores `.claude/worktrees/`, where the commit hook's ESLint ran out of memory.
+- Commits: `19cce8f`, `c114113`, merged as `c26437e`.
+
 ## 2026-11-08 Second Look: the approval records the scoring code digest
 
 - New column `second_look_evidence.code_sha256`, NOT NULL: the SHA-256 of the scoring code that scored the evidence. Graham O'Neill approved the name on 2026-11-08. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks that a hosted database has exactly the schema the code expects: it builds a fresh embedded database from the schema files, fingerprints both (columns, constraints, indexes, triggers, functions, views, sequences, row-level security policies, which tables have row-level security turned on and forced, and the grants to the qcp_app, qcp_reporting and qcp_audit_read group roles), and prints any part that differs or exists on only one side. Exits 1 on a difference.
+ * @file Checks that a hosted database has exactly the schema the code expects: it builds a fresh embedded database from the schema files, fingerprints both (columns, constraints, indexes, triggers, functions (not those an extension such as pgvector installs, whose version the host sets), views, sequences, row-level security policies, which tables have row-level security turned on and forced, and the grants to the qcp_app, qcp_reporting and qcp_audit_read group roles), and prints any part that differs or exists on only one side. Exits 1 on a difference.
  * @module scripts/db_check
  * @see docs/DATABASE.md
  * @remarks
@@ -17,14 +17,14 @@ import {
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-/** One hash and count per kind of schema object in the public schema. NOT NULL rows of pg_constraint are left out because Postgres versions record them differently; the column list already carries nullability. Policies, the row-security flags and the group-role grants are what keep agencies apart (docs/DATABASE.md), so a change to any of them shows as a difference. */
+/** One hash and count per kind of schema object in the public schema. NOT NULL rows of pg_constraint are left out because Postgres versions record them differently; the column list already carries nullability. Functions an extension installs (pgvector's) are left out: they belong to the extension's version, and pg_get_functiondef cannot print its aggregates. Policies, the row-security flags and the group-role grants are what keep agencies apart (docs/DATABASE.md), so a change to any of them shows as a difference. */
 export const FINGERPRINT = `
 SELECT kind, md5(string_agg(item, E'\\n' ORDER BY item)) AS hash, count(*)::int AS n FROM (
   SELECT 'columns' kind, table_name||'.'||column_name||':'||data_type||':'||is_nullable||':'||coalesce(column_default,'') item FROM information_schema.columns WHERE table_schema='public'
   UNION ALL SELECT 'constraints', conrelid::regclass::text||':'||conname||':'||pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace='public'::regnamespace AND contype<>'n'
   UNION ALL SELECT 'indexes', indexname||':'||indexdef FROM pg_indexes WHERE schemaname='public'
   UNION ALL SELECT 'triggers', t.tgrelid::regclass::text||':'||t.tgname||':'||pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace='public'::regnamespace
-  UNION ALL SELECT 'functions', p.proname||':'||md5(pg_get_functiondef(p.oid)) FROM pg_proc p WHERE p.pronamespace='public'::regnamespace
+  UNION ALL SELECT 'functions', p.proname||':'||md5(pg_get_functiondef(p.oid)) FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.prokind<>'a' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')
   UNION ALL SELECT 'views', viewname||':'||md5(definition) FROM pg_views WHERE schemaname='public'
   UNION ALL SELECT 'sequences', sequence_name||':'||data_type||':'||increment FROM information_schema.sequences WHERE sequence_schema='public'
   UNION ALL SELECT 'policies', tablename||':'||policyname||':'||permissive||':'||array_to_string(roles,',')||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies WHERE schemaname='public'
