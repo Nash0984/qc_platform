@@ -128,6 +128,8 @@ async function world(mut?: (c: AgencyConfig) => void) {
     audit,
   };
 }
+/** Letters cannot be dated before today, so these tests use a fixed future day. */
+const LETTER_DAY = '2037-10-14';
 const ADDR_OK = '100 Test Street, Testville, DE 19999';
 /** A refusal of case access: 403 with the forbidden code. */
 const forbidden = (e: {code?: string; status?: number}) =>
@@ -142,7 +144,7 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
   );
   const made = await w.letters.generate(w.r1, {
     items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
-    sentOn: '2026-10-14',
+    sentOn: LETTER_DAY,
   });
   assert.equal(made.letterIds.length, 1);
   const l = (
@@ -164,7 +166,7 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
   );
   assert.match(
     l.rendered,
-    /by (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 2026\./,
+    /by (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 2037\./,
     'the answer-by date reads as month, day and year',
   );
   const chk = (
@@ -207,7 +209,7 @@ test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline
     items: [
       {caseId: w.cases[0].id, kind: 'verification_request', language: 'es'},
     ],
-    sentOn: '2026-10-14',
+    sentOn: LETTER_DAY,
   });
   assert.equal(made.letterIds.length, 1);
   const text: string = (
@@ -218,7 +220,7 @@ test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline
   ).rows[0].rendered;
   assert.match(
     text,
-    /antes del \d{1,2} de [a-z]+ de 2026\./,
+    /antes del \d{1,2} de [a-z]+ de 2037\./,
     'a Spanish letter writes its dates in Spanish',
   );
   const iHear = text.indexOf('Su derecho a una audiencia\nES hearing text');
@@ -245,7 +247,7 @@ test('X-13.3: a moved address is flagged with the corrected one, and the letter 
   );
   const run = await w.letters.generate(w.r1, {
     items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
-    sentOn: '2026-10-14',
+    sentOn: LETTER_DAY,
   });
   assert.equal(run.letterIds.length, 1);
   assert.equal(run.held.length, 1);
@@ -273,7 +275,7 @@ test('X-13.3: an undeliverable address holds the letter until a person keeps or 
   await w.setAddress(w.cases[0].id, `${ADDR_OK} [UNDELIVERABLE]`);
   const run = await w.letters.generate(w.r1, {
     items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
-    sentOn: '2026-10-14',
+    sentOn: LETTER_DAY,
   });
   assert.equal(run.held.length, 1);
   assert.equal(run.held[0].check, 'undeliverable');
@@ -309,7 +311,7 @@ test('X-13.3: a forced outage of the address check still allows the mailing, and
       {caseId: w.cases[0].id, kind: 'verification_request'},
       {caseId: w.cases[1].id, kind: 'verification_request'},
     ],
-    sentOn: '2026-10-14',
+    sentOn: LETTER_DAY,
   });
   assert.equal(run.letterIds.length, 2);
   assert.equal(run.held.length, 0, 'an outage and an ok address hold nothing');
@@ -323,6 +325,80 @@ test('X-13.3: a forced outage of the address check still allows the mailing, and
     3,
     'both letters mailed',
   );
+});
+
+test('a batch and its print and mail-house files follow case access: a person who cannot read a case gets none of its letters, and each read is logged (CWE-639)', async () => {
+  const w = await world();
+  await w.approve();
+  await w.setAddress(w.cases[0].id, ADDR_OK);
+  await w.setAddress(w.cases[1].id, ADDR_OK);
+  const r2 = await w.P('reviewer2@demo.example');
+  const run = await w.letters.generate(w.r1, {
+    items: [
+      {caseId: w.cases[0].id, kind: 'verification_request'},
+      {caseId: w.cases[1].id, kind: 'verification_request'},
+    ],
+    sentOn: LETTER_DAY,
+  });
+  assert.equal(run.letterIds.length, 2);
+  await assert.rejects(
+    () => w.letters.createBatch(r2, run.letterIds),
+    forbidden,
+  );
+  const contacts = await w.db.query<{n: number}>(
+    "SELECT count(*)::int AS n FROM contacts WHERE kind='Letter sent'",
+  );
+  assert.equal(contacts.rows[0].n, 0, 'a refused batch writes no contact');
+  const batch = await w.letters.createBatch(w.r1, run.letterIds);
+  await assert.rejects(
+    () => w.letters.files(r2, batch.batchId),
+    (e: {status?: number}) => e.status === 404,
+  );
+  const reads = await w.db.query<{n: number}>(
+    "SELECT count(*)::int AS n FROM audit_log WHERE action='letter.files' AND resource_id=$1 AND outcome='success'",
+    [batch.batchId],
+  );
+  assert.equal(reads.rows[0].n, 1, 'the files read is logged');
+});
+
+test('a letter cannot be dated before today, a letter left unmailed past its date must be prepared again, and a notice of a cut needs its effective date and earlier amount (7 CFR 273.13(a), 273.15(k)(1))', async () => {
+  const w = await world();
+  await w.approve();
+  await w.setAddress(w.cases[0].id, ADDR_OK);
+  await assert.rejects(
+    () =>
+      w.letters.generate(w.r1, {
+        items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+        sentOn: '2026-01-02',
+      }),
+    (e: {status?: number; message: string}) =>
+      e.status === 400 && e.message.includes('cannot be dated before today'),
+  );
+  const made = await w.letters.generate(w.r1, {
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+  });
+  assert.equal(made.letterIds.length, 1);
+  // The letter waited (for an address decision, say) and the mailing day passed.
+  await w.db.query(
+    "UPDATE letters SET sent_on = sent_on - interval '3 days' WHERE id=$1",
+    [made.letterIds[0]],
+  );
+  await assert.rejects(
+    () => w.letters.createBatch(w.r1, made.letterIds),
+    (e: {code?: string}) => e.code === 'stale_date',
+  );
+  const cut = await w.letters.generate(w.r1, {
+    items: [
+      {
+        caseId: w.cases[0].id,
+        kind: 'adverse_action',
+        effectiveDate: '2037-11-30',
+      },
+    ],
+    sentOn: LETTER_DAY,
+  });
+  assert.equal(cut.letterIds.length, 0);
+  assert.match(cut.skipped[0].reason, /monthly benefit before the change/);
 });
 
 test('X-13.5: a booked interpreter appears on the contact log with language, service, place, date and reference', async () => {
@@ -353,6 +429,32 @@ test('X-13.5: a booked interpreter appears on the contact log with language, ser
   const req = (await w.lang.requests(w.r1)).find(r => r.id === out.id)!;
   assert.equal(req.status, 'confirmed');
   assert.equal(req.language, 'es');
+});
+
+test('an interpreter request takes the review number staff know and keeps the case id; an unknown number is refused with what to check', async () => {
+  const w = await world();
+  const c = w.cases[0] as {id: string; reviewNo: string};
+  const out = await w.lang.createRequest(w.r1, {
+    caseId: c.reviewNo,
+    language: 'es',
+    serviceType: 'phone',
+    context: 'interview',
+  });
+  const row = await w.db.query<{case_id: string}>(
+    'SELECT case_id FROM interpreter_requests WHERE id=$1',
+    [out.id],
+  );
+  assert.equal(row.rows[0].case_id, c.id);
+  await assert.rejects(
+    w.lang.createRequest(w.r1, {
+      caseId: '999999',
+      language: 'es',
+      serviceType: 'phone',
+      context: 'interview',
+    }),
+    (e: {status?: number; message: string}) =>
+      e.status === 404 && e.message.includes('review number or case number'),
+  );
 });
 
 test("language choices and interpreter requests follow the case's own access: other staff are refused and logged, and the list leaves out their cases (F3, CWE-639)", async () => {

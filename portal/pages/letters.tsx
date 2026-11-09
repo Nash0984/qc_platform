@@ -183,6 +183,11 @@ function Send({go}: {go?: (to: string) => void}) {
       kind !== 'adverse_action' || !!eff,
       'Enter the date the change takes effect',
     ],
+    [
+      'prior',
+      kind !== 'adverse_action' || prior !== '',
+      'Enter the monthly benefit before the change',
+    ],
   ]);
   if (cases.loading) return <Loading />;
   if (cases.error) return <ErrorBox e={cases.error} />;
@@ -213,7 +218,7 @@ function Send({go}: {go?: (to: string) => void}) {
     ...(adverse
       ? {
           effectiveDate: eff,
-          ...(prior ? {priorBenefit: Number(prior)} : {}),
+          priorBenefit: Number(prior),
         }
       : {}),
   }));
@@ -323,7 +328,8 @@ function Send({go}: {go?: (to: string) => void}) {
                 onChange={e => setEff(e.target.value)}
               />
               <TextField
-                optional
+                id={many.id('prior')}
+                error={many.err('prior')}
                 className="max-w-48"
                 label="Monthly benefit before the change"
                 type="number"
