@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, claims each due message before sending it so overlapping runs send it once, sends through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
+ * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, claims each due message before sending it so overlapping runs send it once, sends through the configured provider with retry and a circuit breaker, writes each message in the household's language when the State has written its words, and honours inbound STOP replies. Every decision is audited.
  * @module domain/notify/service
  * @see DE-5; DE-5.1; DE-5.3; DE-5.6
  * @remarks
@@ -226,12 +226,31 @@ export class NotificationService {
         'The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.',
         409,
       );
-    const body = buildMessage({
-      caseRef: b.caseRef,
-      action: b.action,
-      contactNumber: n.contactNumber,
-      channel: b.channel,
-    });
+    const built = buildMessage(
+      {
+        caseRef: b.caseRef,
+        action: b.action,
+        contactNumber: n.contactNumber,
+        channel: b.channel,
+      },
+      n.messageText,
+      pref.language,
+    );
+    const body = built.body;
+    if (built.fallback)
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'notify.language_fallback',
+        resourceType: 'notification',
+        resourceId: undefined,
+        outcome: 'success',
+        detail: {
+          caseRef: b.caseRef,
+          channel: b.channel,
+          ...built.fallback,
+        },
+      });
     const want = b.sendAfter ? new Date(b.sendAfter) : new Date();
     const qs = pref.quiet_start ?? n.quietHours.start,
       qe = pref.quiet_end ?? n.quietHours.end;
@@ -318,12 +337,31 @@ export class NotificationService {
             const at = new Date(`${l.due}T14:00:00Z`);
             at.setUTCDate(at.getUTCDate() - d);
             if (at.toISOString().slice(0, 10) < today) continue; // a point already passed is skipped, never sent late
-            const body = buildMessage({
-              caseRef: l.case_number,
-              action: r.action,
-              contactNumber: n.contactNumber,
-              channel: pref.channel,
-            });
+            const built = buildMessage(
+              {
+                caseRef: l.case_number,
+                action: r.action,
+                contactNumber: n.contactNumber,
+                channel: pref.channel,
+              },
+              n.messageText,
+              pref.language,
+            );
+            const body = built.body;
+            if (built.fallback)
+              await this.audit.append({
+                actorId: 'system',
+                actorRoles: ['service'],
+                action: 'notify.language_fallback',
+                resourceType: 'notification',
+                resourceId: undefined,
+                outcome: 'success',
+                detail: {
+                  caseRef: l.case_number,
+                  channel: pref.channel,
+                  ...built.fallback,
+                },
+              });
             const sendAt =
               pref.channel === 'mail'
                 ? at
