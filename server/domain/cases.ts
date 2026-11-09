@@ -1278,6 +1278,12 @@ export class CaseService {
         ok: d.compReviewed,
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
+      // 7 CFR 273.10(a)(1)(ii) and Handbook 310 s.130: an initial month is prorated from the date of application. The computation does not prorate yet, so a full month would be compared with a prorated amount.
+      if (d.ew.initial || d.sq.initial)
+        items.push({
+          ok: false,
+          text: 'This is an initial month. Its benefit must be prorated from the date of application (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130), and the platform does not prorate yet, so this case cannot be finished here. Tell the agency administrator',
+        });
     }
     items.push(dispositionItem(s));
     if (s.case_type === 'Negative') items.push(...negativeItems(s));
