@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns merged letter text into tagged US Letter PDFs with a shared headless Chromium (playwright-core), joins PDFs into one file (pdf-lib), and fingerprints a PDF with SHA-256. Also holds the HTML for one letter, shared with the mail-house print file.
+ * @file Turns merged letter text into tagged US Letter PDFs with a shared headless Chromium (playwright-core), joins PDFs into one file (pdf-lib), and fingerprints a PDF with SHA-256. Also holds the HTML for one letter (return address, letter date, household head name and mailing address, then the text), shared with the mail-house print file.
  * @module domain/letters_pdf
  * @remarks
  * Data handled: Letter text, household head name and mailing address pass through memory to the browser and back as PDF bytes; nothing is written to disk. The browser gets only the environment it needs to run (no secrets), JavaScript is off, each page is offline and every request for anything but the page's own content is aborted.
@@ -32,7 +32,11 @@ export interface LetterPage {
   language: string;
   rtl: boolean;
   returnAddress: string;
+  /** The household head's name, printed above the mailing address. */
+  name: string | null;
   address: string | null;
+  /** The letter's date, written out in its language ("November 17, 2026"). */
+  date: string;
   rendered: string;
 }
 
@@ -46,7 +50,7 @@ export const esc = (s: string): string =>
 
 /** One letter as a block of HTML. The mail-house print file and the PDF share it, so the two cannot differ. */
 export function letterBlockHtml(l: LetterPage): string {
-  return `<div class="l" lang="${esc(l.language)}" dir="${l.rtl ? 'rtl' : 'ltr'}"><div>${esc(l.returnAddress)}</div><br><div>${esc(l.address ?? '')}</div><br>${esc(l.rendered)}</div>`;
+  return `<div class="l" lang="${esc(l.language)}" dir="${l.rtl ? 'rtl' : 'ltr'}"><div>${esc(l.returnAddress)}</div><br><div>${esc(l.date)}</div><br><div>${esc(l.name ?? '')}</div><div>${esc(l.address ?? '')}</div><br>${esc(l.rendered)}</div>`;
 }
 
 /** Fonts that cover the scripts of the agency's languages. The server needs them installed (Noto Sans, Noto Sans CJK, Noto Naskh Arabic). */

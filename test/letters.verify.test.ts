@@ -345,7 +345,7 @@ test('X-13.3: a forced outage of the address check still allows the mailing, and
   );
 });
 
-test('a batch and its print and mail-house files follow case access: a person who cannot read a case gets none of its letters, and each read is logged (CWE-639)', async () => {
+test('a batch and its print and mail-house files follow case access, and the address block has the head name and the date: a person who cannot read a case gets none of its letters, and each read is logged (CWE-639)', async () => {
   const w = await world();
   await w.approve();
   await w.setAddress(w.cases[0].id, ADDR_OK);
@@ -368,6 +368,14 @@ test('a batch and its print and mail-house files follow case access: a person wh
   );
   assert.equal(contacts.rows[0].n, 0, 'a refused batch writes no contact');
   const batch = await w.letters.createBatch(w.r1, run.letterIds);
+  // The address block names the household head and carries the letter's date.
+  const head = (w.cases[0] as {head: string}).head;
+  assert.ok(
+    batch.printHtml.includes(
+      `<div>October 14, 2037</div><br><div>${head}</div><div>${ADDR_OK}</div>`,
+    ),
+    batch.printHtml.slice(0, 600),
+  );
   await assert.rejects(
     () => w.letters.files(r2, batch.batchId),
     (e: {status?: number}) => e.status === 404,
