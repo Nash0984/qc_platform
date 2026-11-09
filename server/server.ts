@@ -57,7 +57,8 @@ if (!process.env.DATABASE_URL)
   mkdirSync(process.env.QCP_DB_DIR ?? 'data/pgdata', {recursive: true});
 // Production checks the schema and never migrates: `npm run db:migrate` runs the migrations at deploy (docs/DATABASE.md).
 const db = await openDbFromEnv(process.env, {
-  production: cfg.environment === 'production',
+  production:
+    cfg.environment === 'production' || process.env.NODE_ENV === 'production',
 });
 try {
   await bindAgency(db, cfg.agencyId, {

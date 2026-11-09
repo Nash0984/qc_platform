@@ -29,6 +29,7 @@ async function people(env: Env) {
 /** The fields these tests read from an API reply. */
 interface Reply {
   id: string;
+  error?: string;
   message: string;
   aidPending: string;
   frozenBenefit: number | null;
@@ -596,6 +597,45 @@ test('hearings: an agency delay moves the hearing date but not the final-action 
   const r = await moveHearing(env, p, 'agency');
   assert.equal(r.after.scheduledFor, '2026-10-25');
   assert.equal(r.after.finalActionDue, r.before.finalActionDue);
+});
+
+test('hearings: an agency delay that would carry the hearing past its final-action date is refused (7 CFR 273.15(c)(4))', async () => {
+  const env = await apiEnv();
+  const p = await people(env);
+  const h = await request(env, p.sup, 'agency-past-final', PRIOR_BENEFIT);
+  const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
+    date: '2026-10-20',
+    officer: 'Test Officer',
+  });
+  assert.equal(s.status, OK, JSON.stringify(s.json));
+  // Set the final-action date to the scheduled day, so any later date for an agency delay passes it.
+  await env.db.query(
+    'UPDATE hearings SET final_action_due=scheduled_for WHERE id=$1',
+    [h.id],
+  );
+  const asked = await call(
+    env,
+    p.sup,
+    'POST',
+    `/api/hearings/${h.id}/continuances`,
+    {
+      reason: 'The hearing needs to move to a later date.',
+      askedBy: 'agency',
+    },
+  );
+  assert.equal(asked.status, OK, JSON.stringify(asked.json));
+  const refused = await call(
+    env,
+    p.dir,
+    'POST',
+    `/api/hearing-continuances/${asked.json.id}/decide`,
+    {
+      grant: true,
+      newDate: '2026-10-25',
+    },
+  );
+  assert.equal(refused.status, 409, JSON.stringify(refused.json));
+  assert.equal(refused.json.error, 'past_final_action');
 });
 
 test('hearings: a continuance request must say who asked, household or agency', async () => {

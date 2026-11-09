@@ -1637,6 +1637,33 @@ export class CaseService {
     });
   }
 
+  /** The local agency code the Federal upload file needs for this case (FNS-380 item 380.A.LAC): three digits, as the agency gives it. Written by a person who may work the case. */
+  async setLocalAgencyCode(p: Principal, id: string, code: string) {
+    if (!/^\d{3}$/.test(code))
+      throw new DomainError(
+        'bad_local_agency_code',
+        'Enter the three-digit local agency code the State gives this office.',
+        400,
+      );
+    const r = await this.row(id);
+    const dec = this.policy.canWorkCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'case.update', id, dec.reason);
+    await this.db.query(
+      'UPDATE cases SET local_agency_code=$2 WHERE id=$1 AND agency_id=$3',
+      [id, code, this.cfg.agencyId],
+    );
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'case.update',
+      resourceType: 'case',
+      resourceId: id,
+      outcome: 'success',
+      detail: {field: 'localAgencyCode'},
+    });
+    return {ok: true as const};
+  }
+
   async update(
     p: Principal,
     id: string,

@@ -164,7 +164,7 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
     recordRef: '',
     lang: '',
     note: '',
-    askedBy: 'household',
+    askedBy: '',
     outcome: 'upheld',
     findings: '',
     conclusions: '',

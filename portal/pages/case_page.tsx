@@ -686,6 +686,51 @@ function RecordPreview({id}: {id: string}) {
   );
 }
 
+/** The three-digit local agency code the State gives this office. The Federal upload file needs it for every case (FNS-380 item 380.A.LAC). Saved by a person who may work the case; the server checks that. */
+function LocalAgencyCodeField({id}: {id: string}) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const chk = useCheck([
+    [
+      'code',
+      /^\d{3}$/.test(code),
+      'Enter the three-digit local agency code the State gives this office.',
+    ],
+  ]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api('PATCH', `/api/cases/${id}`, {
+        version: 0,
+        localAgencyCode: code,
+      });
+      toast.success('Local agency code saved');
+      setCode('');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <Form check={chk} onSubmit={chk.submit(save)} className="mt-3">
+      <TextField
+        id={chk.id('code')}
+        error={chk.err('code')}
+        label="Local agency code"
+        hint="Three digits, as the State gives this office. The Federal upload file needs it."
+        className="max-w-xs"
+        inputMode="numeric"
+        maxLength={3}
+        value={code}
+        onChange={e => setCode(e.target.value)}
+      />
+      <Button type="submit" disabled={busy} variant="outline">
+        Save local agency code
+      </Button>
+    </Form>
+  );
+}
+
 export default function CasePage({
   id,
   go,
@@ -1280,6 +1325,7 @@ export default function CasePage({
                 <dt className="text-muted-foreground">Address</dt>
                 <dd>{C.data.face.address ?? 'Not on file'}</dd>
               </dl>
+              <LocalAgencyCodeField id={id} />
             </Panel>
           </div>
           <PeoplePanel id={id} />
