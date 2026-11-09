@@ -168,7 +168,7 @@
   },
   "portal/pages/break_glass.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "portal/pages/call_center.tsx": {
@@ -246,7 +246,7 @@
       "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 8
+      "count": 7
     }
   },
   "portal/pages/language_access.tsx": {
@@ -978,7 +978,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 36
+      "count": 35
     }
   },
   "test/api_contract.test.ts": {
@@ -1133,14 +1133,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 16
-    }
-  },
-  "test/hearings.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 8
     }
   },
   "test/help_content.test.ts": {

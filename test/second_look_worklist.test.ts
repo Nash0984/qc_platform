@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the whole-file extra check list: scoring a month, the supervisor's work list with its blind random comparison group, recorded decisions, the run report, and proof that none of it touches QC sample selection.
+ * @file Tests the whole-file extra check list: scoring a month, the supervisor's work list with its blind random comparison group, recorded decisions (only a reviewed one unblinds, and it is final), work refused after an emergency off, the run report, and proof that none of it touches QC sample selection.
  * @module second_look_worklist.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
@@ -37,6 +37,7 @@ import {
   secondLookCase,
 } from '../server/domain/second_look_rules.js';
 import type {Principal} from '../server/policy/permissions.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import type {Db} from '../server/db/client.js';
 import type {FeatureSet} from '../server/domain/second_look_features.js';
 
@@ -785,4 +786,91 @@ test('PROOF 2 (by running it): scoring a whole month and working its list leaves
     );
   await svc.scoreFile(MONTH, everyone(), 'job:second_look');
   assert.deepEqual(await snapshot(e), before);
+});
+
+test('blinding: "not reviewed" reveals nothing, and a reviewed decision is final, so the arm cannot be seen and then answered around', async () => {
+  const {svc, supervisor} = await world();
+  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
+  const [a, b] = await svc.workList(supervisor, run.id);
+  const skipped = await svc.recordDisposition(
+    supervisor,
+    run.id,
+    a.predictionId,
+    'not_reviewed',
+    'Reviewer on leave this week',
+  );
+  assert.equal(skipped.arm, undefined, 'not reviewed shows no arm');
+  assert.equal(skipped.firedRanks, undefined, 'and no rule numbers');
+  const looked = await svc.recordDisposition(
+    supervisor,
+    run.id,
+    a.predictionId,
+    'reviewed_no_issue',
+  );
+  assert.ok(looked.arm, 'a reviewed decision shows why the case is listed');
+  for (const d of ['not_reviewed', 'reviewed_corrected'] as const)
+    await assert.rejects(
+      () =>
+        svc.recordDisposition(
+          supervisor,
+          run.id,
+          a.predictionId,
+          d,
+          'Changed my mind after seeing it',
+        ),
+      (x: {status?: number; code?: string}) =>
+        x.status === 409 && x.code === 'already_reviewed',
+    );
+  const other = (await svc.workList(supervisor, run.id)).find(
+    x => x.predictionId === b.predictionId,
+  )!;
+  assert.equal(other.arm, undefined, 'other cases stay hidden');
+});
+
+test('after an emergency off, the people working a list made under the settings are refused; analytics readers still see it', async () => {
+  const w = await world();
+  const {e, svc, supervisor, director} = w;
+  await withReviewers(w);
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id;
+  await e.db.query(
+    "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('dir-1',$1,'dir-1@example.test','dir-1','human','active')",
+    [agency],
+  );
+  await e.db.query(
+    "INSERT INTO user_roles (user_id, role_id) VALUES ('dir-1','qc_director')",
+  );
+  await e.db.query(
+    "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note) VALUES ($1,$2,1,0,true,'x_budget05.csv','core','Turn the screen on for the pilot','active','sup-2','dir-1',now(),'Approved for the pilot')",
+    [randomUUID(), agency],
+  );
+  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look', 1);
+  const [first] = await svc.workList(supervisor, run.id);
+  await new SecondLookSettingsService(e.db, e.cfg, e.audit).emergencyOff(
+    {...director, mfaAt: new Date()},
+    'Fault found in the extract; stop now',
+  );
+  const off = (x: {status?: number; code?: string}) =>
+    x.status === 409 && x.code === 'second_look_off';
+  await assert.rejects(() => svc.workList(supervisor, run.id), off);
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        supervisor,
+        run.id,
+        first.predictionId,
+        'reviewed_no_issue',
+      ),
+    off,
+  );
+  await assert.rejects(
+    () => svc.assign(supervisor, run.id, first.predictionId, 'rev-a'),
+    off,
+  );
+  assert.equal(
+    (await svc.workList(director, run.id)).length,
+    20,
+    'analytics readers can still read the list',
+  );
 });

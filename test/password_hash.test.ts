@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests password hashing: new hashes use PBKDF2-HMAC-SHA-512 with a random salt, wrong passwords and damaged hashes are refused, an earlier scrypt hash still signs in and is replaced at that sign-in, and a raised iteration count is applied the same way. Also tests sealing: a sealed value opens with its full 16-byte tag, and a value whose tag is cut short is refused on every Node version.
+ * @file Tests password hashing: new hashes use PBKDF2-HMAC-SHA-512 with a random salt, wrong passwords and damaged hashes are refused, an earlier scrypt hash still signs in and is replaced at that sign-in, and a raised iteration count is applied the same way. Also tests sealing: a sealed value opens with its full 16-byte tag, and a value whose tag is cut short is refused on every Node version. Also tests that the generated developer key is refused in production.
  * @module password_hash.test
  * @see S-5 (FIPS 140 validated modules); NIST SP 800-63B-4 sec. 3.1.1.2; NIST SP 800-132
  * @remarks
@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import {randomBytes, scryptSync} from 'node:crypto';
 import {
   hashPassword,
+  loadDataKey,
   needsRehash,
   open,
   seal,
@@ -133,4 +134,42 @@ test('a sealed value opens with its full tag, and a value whose tag is cut short
     ct,
   ].join('.');
   assert.throws(() => open(key, cut));
+});
+
+test('the generated developer key is refused when NODE_ENV or the State environment is production', t => {
+  const saved = {
+    QCP_DATA_KEY: process.env.QCP_DATA_KEY,
+    QCP_ALLOW_DEV_KEY: process.env.QCP_ALLOW_DEV_KEY,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  t.after(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  delete process.env.QCP_DATA_KEY;
+  process.env.QCP_ALLOW_DEV_KEY = '1';
+  process.env.NODE_ENV = 'production';
+  assert.throws(
+    () => loadDataKey('test'),
+    /Set QCP_DATA_KEY and remove QCP_ALLOW_DEV_KEY/,
+  );
+  delete process.env.NODE_ENV;
+  assert.throws(
+    () => loadDataKey('production'),
+    /Set QCP_DATA_KEY and remove QCP_ALLOW_DEV_KEY/,
+  );
+  assert.equal(
+    loadDataKey('training').length,
+    32,
+    'a training copy may still use it',
+  );
+  process.env.QCP_DATA_KEY = 'ab'.repeat(32);
+  process.env.NODE_ENV = 'production';
+  assert.equal(
+    loadDataKey('production').toString('hex'),
+    'ab'.repeat(32),
+    'a production server with QCP_DATA_KEY starts',
+  );
 });

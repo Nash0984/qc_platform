@@ -67,13 +67,13 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
     const d = JSON.parse(rows[i].data);
     d.findings = findings;
     await w.db.query(
-      'UPDATE cases SET stage=4, item8=2, error_amount=$2, data=$3 WHERE id=$1',
+      'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=$2, data=$3 WHERE id=$1',
       [rows[i].id, amt, JSON.stringify(d)],
     );
   }
   // One completed review with no error, one still open, one completed Negative review: none of these may add error dollars.
   await w.db.query(
-    'UPDATE cases SET stage=4, item8=1, error_amount=0 WHERE id=$1',
+    'UPDATE cases SET disposition=1::text, stage=4, item8=1, error_amount=0 WHERE id=$1',
     [rows[3].id],
   );
   await w.db.query(

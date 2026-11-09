@@ -633,7 +633,7 @@ async function negativeToSupervisoryReview(
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );
@@ -1020,7 +1020,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );
@@ -1151,12 +1151,15 @@ test("FNS-380-1 item 7: the upload file carries each case's stored disposition, 
   const missing = await workCase(w, rev1, mine[2].id);
   for (const c of [complete, incomplete, missing])
     assert.equal(c.summary.stageName, 'Supervisory review');
-  // Not possible through the service: the disposition is lost before clearance, as an old record might be.
+  for (const c of [complete, incomplete, missing])
+    await svc.clearance(sup, c.summary.id, {decision: 'cleared'});
+  // Not possible through the service: the disposition is lost after clearance, as an old record might be. Clearing refuses a case with none,
+  // and the cleared-case lock refuses the change, so the test lifts the lock for this one write.
+  await w.db.query('ALTER TABLE cases DISABLE TRIGGER cases_protect_findings');
   await w.db.query('UPDATE cases SET disposition=NULL WHERE id=$1', [
     missing.summary.id,
   ]);
-  for (const c of [complete, incomplete, missing])
-    await svc.clearance(sup, c.summary.id, {decision: 'cleared'});
+  await w.db.query('ALTER TABLE cases ENABLE TRIGGER cases_protect_findings');
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
     (e: {code?: string; status?: number; message?: string}) =>
@@ -1571,7 +1574,7 @@ test('REV-29: a negative case dropped by the oversampling correction (item N cod
       {
         narrE: words,
         narrF: words,
-        docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+        docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
       },
       g.summary.version,
     );
@@ -1676,7 +1679,7 @@ test('REV-12 to REV-21: a finding that records a variance exclusion is checked a
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );
@@ -1949,7 +1952,7 @@ test('an excluded variance is frozen with its test and left out of the error: th
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );
@@ -2097,7 +2100,7 @@ async function clearNegative(
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );

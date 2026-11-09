@@ -2,15 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sign-in screens: the agency sign-in buttons and the message when a return from the agency's sign-in fails, email and password, passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
+ * @file Sign-in screens, which send one sign-in step at a time: the agency sign-in buttons and the message when a return from the agency's sign-in fails, email and password, setting your own password first when an agency administrator set the one you signed in with (with the agency's password rules), passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
  * @module components/app/auth
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Collects email, password and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
+ * Data handled: Collects email, password, a new password typed twice and a 6-digit code, and shows the authenticator QR code and secret once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
 import {useEffect, useEffectEvent, useState, type ReactNode} from 'react';
-import {api, S, passkeyAuth, passkeyRegister, type Me} from '@/lib/api';
+import {
+  api,
+  S,
+  passkeyAuth,
+  passkeyRegister,
+  type Me,
+  type PasswordRules,
+} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
 import {KeyRound, ShieldCheck} from 'lucide-react';
@@ -41,7 +48,7 @@ function signinMessage(): string {
   return SIGNIN_FAILED[code] ?? SIGNIN_FAILED.failed;
 }
 
-type Stage = 'signin' | 'enroll' | 'verify';
+type Stage = 'signin' | 'password' | 'enroll' | 'verify';
 const Frame = ({children}: {children: ReactNode}) => (
   <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
     <aside className="relative hidden flex-col justify-between overflow-hidden bg-rail p-10 text-rail-fg lg:flex">
@@ -84,20 +91,37 @@ export function Auth({onDone}: {onDone: () => void}) {
   );
   // Every account uses a passkey or security key unless the agency lets all of its roles use app codes (auth.mfa.appCodeRoles).
   const [keyOnly, setKeyOnly] = useState(false);
-  const go = (st: string, ko = false) => {
+  /** Set while the person must choose their own password (an administrator set the one they signed in with); the agency's rules from the server. */
+  const [rules, setRules] = useState<PasswordRules | null>(null);
+  const [cur, setCur] = useState('');
+  const [npw, setNpw] = useState('');
+  const [npw2, setNpw2] = useState('');
+  const go = (st: string, ko = false, mustChange?: PasswordRules | null) => {
     setKeyOnly(ko);
+    if (mustChange) {
+      setRules(mustChange);
+      setStage('password');
+      return;
+    }
     if (st === 'full') onDone();
     else if (st === 'enroll') {
       if (ko) setStage('enroll');
       else void startEnroll();
     } else setStage('verify');
   };
+  // One sign-in step at a time: a second click on Sign in, a code button or a passkey button while one is sending is ignored.
+  // Each click is its own browser event, and React re-renders between them, so the second click sees busy.
+  const [busy, setBusy] = useState(false);
   const wrap = async (f: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
     setErr('');
     try {
       await f();
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -118,7 +142,12 @@ export function Auth({onDone}: {onDone: () => void}) {
   }
   // Read on mount only; the event reads the newest `go` (React 19.2 useEffectEvent).
   const onMe = useEffectEvent((me: Me) => {
-    if (me.authenticated) go(me.stage!, !!me.keyOnly);
+    if (me.authenticated)
+      go(
+        me.stage!,
+        !!me.keyOnly,
+        me.mustChangePassword ? (me.passwordRules ?? null) : null,
+      );
   });
   useEffect(() => {
     (async () => {
@@ -131,6 +160,16 @@ export function Auth({onDone}: {onDone: () => void}) {
   const chkIn = useCheck([
     ['em', /.+@.+/.test(em.trim()), 'Enter your email address'],
     ['pw', pw.length > 0, 'Enter your password'],
+  ]);
+  const minLen = rules?.minLength ?? 0;
+  const chkPw = useCheck([
+    ['cur', cur.length > 0, 'Enter the password you signed in with'],
+    [
+      'npw',
+      npw.length >= minLen,
+      `Enter a new password of at least ${minLen} characters`,
+    ],
+    ['npw2', npw2 === npw, 'Enter the same new password twice'],
   ]);
   const chkOtp = useCheck([
     [
@@ -189,12 +228,19 @@ export function Auth({onDone}: {onDone: () => void}) {
               csrf: string;
               stage: string;
               keyOnly?: boolean;
+              mustChangePassword?: boolean;
+              passwordRules?: PasswordRules;
             }>('POST', '/api/auth/login', {
               email: em.trim(),
               password: pw,
             });
             S.csrf = r.csrf;
-            go(r.stage, !!r.keyOnly);
+            if (r.mustChangePassword) setCur(pw);
+            go(
+              r.stage,
+              !!r.keyOnly,
+              r.mustChangePassword ? (r.passwordRules ?? null) : null,
+            );
           }),
         )}
       >
@@ -219,7 +265,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           autoComplete="current-password"
         />
         <Actions>
-          <Button className="w-full" type="submit">
+          <Button className="w-full" type="submit" aria-disabled={busy}>
             Sign in
           </Button>
         </Actions>
@@ -229,7 +275,7 @@ export function Auth({onDone}: {onDone: () => void}) {
       <div className="usa-alert usa-alert--warning usa-alert--slim">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
-            Your agency's sign-in is not set up yet. Ask your system
+            Your agency's sign-in is not set up yet. Ask your agency
             administrator.
           </p>
         </div>
@@ -292,10 +338,89 @@ export function Auth({onDone}: {onDone: () => void}) {
       </Frame>
     );
   }
+  if (stage === 'password')
+    return (
+      <Frame>
+        <h1 className="text-2xl font-semibold">Set your own password</h1>
+        <p className="mt-1 mb-4 text-muted-foreground">
+          An administrator set the password you signed in with. Choose your own
+          before you go on. Then you set up your second sign-in step.
+        </p>
+        <ul className="mb-4 list-disc pl-5 text-sm">
+          <li>Use at least {minLen} characters.</li>
+          {rules?.denyCommon && <li>Do not use common words or patterns.</li>}
+          <li>Do not use the name in your email address.</li>
+          <li>Do not reuse the password an administrator gave you.</li>
+        </ul>
+        <Form
+          check={chkPw}
+          onSubmit={chkPw.submit(() =>
+            wrap(async () => {
+              const r = await api<{stage: string}>(
+                'POST',
+                '/api/auth/password',
+                {currentPassword: cur, newPassword: npw},
+              );
+              setCur('');
+              setNpw('');
+              setNpw2('');
+              setRules(null);
+              go(r.stage, keyOnly);
+            }),
+          )}
+        >
+          {Err()}
+          <TextField
+            label="Password you signed in with"
+            id={chkPw.id('cur')}
+            error={chkPw.err('cur')}
+            type="password"
+            value={cur}
+            onChange={e => setCur(e.target.value)}
+            autoComplete="current-password"
+          />
+          <TextField
+            label="New password"
+            id={chkPw.id('npw')}
+            error={chkPw.err('npw')}
+            type="password"
+            value={npw}
+            onChange={e => setNpw(e.target.value)}
+            autoComplete="new-password"
+          />
+          <TextField
+            label="New password again"
+            id={chkPw.id('npw2')}
+            error={chkPw.err('npw2')}
+            type="password"
+            value={npw2}
+            onChange={e => setNpw2(e.target.value)}
+            autoComplete="new-password"
+          />
+          <Actions>
+            <Button className="w-full" type="submit">
+              Save my password
+            </Button>
+          </Actions>
+        </Form>
+        <Button
+          variant="link"
+          className="mt-2"
+          onClick={() => {
+            void api('POST', '/api/auth/logout', {}).finally(() =>
+              setStage('signin'),
+            );
+          }}
+        >
+          Sign out and go back
+        </Button>
+      </Frame>
+    );
   const passkeyEnroll = (
     <Button
       variant={keyOnly ? 'default' : 'outline'}
       className="mt-2 w-full"
+      aria-disabled={busy}
       onClick={() =>
         wrap(async () => {
           await passkeyRegister('Passkey');
@@ -366,7 +491,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           {Err()}
           {enroll && Otp()}
           <Actions>
-            <Button className="w-full" type="submit">
+            <Button className="w-full" type="submit" aria-disabled={busy}>
               Confirm code
             </Button>
           </Actions>
@@ -388,6 +513,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         {Err()}
         <Button
           className="mt-2 w-full"
+          aria-disabled={busy}
           onClick={() =>
             wrap(async () => {
               await passkeyAuth('login');
@@ -429,7 +555,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         {Err()}
         {Otp()}
         <Actions>
-          <Button className="w-full" type="submit">
+          <Button className="w-full" type="submit" aria-disabled={busy}>
             Verify code
           </Button>
         </Actions>
@@ -437,6 +563,7 @@ export function Auth({onDone}: {onDone: () => void}) {
       <Button
         variant="outline"
         className="mt-2 w-full"
+        aria-disabled={busy}
         onClick={() =>
           wrap(async () => {
             await passkeyAuth('login');

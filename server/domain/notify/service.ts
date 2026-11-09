@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, sends due messages through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
+ * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, claims each due message before sending it so overlapping runs send it once, sends through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
  * @module domain/notify/service
  * @see DE-5; DE-5.1; DE-5.3; DE-5.6
  * @remarks
@@ -92,12 +92,20 @@ export class NotificationService {
     return n;
   }
 
+  /** A refusal that names who can do the task: the agency's roles that hold the permission, or the agency administrator when none does. */
+  private askFor(task: string, perm: string): string {
+    const who = this.policy.roleNamesHolding(perm);
+    return who
+      ? `You do not have permission to ${task}. Ask someone with the ${who} role to do it.`
+      : `You do not have permission to ${task}. Ask your agency administrator.`;
+  }
+
   async grantConsent(p: Principal, input: unknown): Promise<void> {
     if (p.kind !== 'human' || !this.policy.has(p, 'notify:manage'))
       return this.deny(
         p,
         'notify.consent.grant',
-        'no permission to record consent',
+        this.askFor('record contact permission', 'notify:manage'),
       );
     const b = ConsentSchema.parse(input);
     await this.db.query(
@@ -188,7 +196,7 @@ export class NotificationService {
       return this.deny(
         p,
         'notify.schedule',
-        'no permission to schedule notifications',
+        this.askFor('schedule messages', 'notify:manage'),
       );
     const n = this.settings();
     const b = ScheduleSchema.parse(input);
@@ -215,7 +223,7 @@ export class NotificationService {
     if (!pref || pref.consent !== 'granted')
       throw new DomainError(
         'NO_CONSENT',
-        'The client has not consented to this channel.',
+        'The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.',
         409,
       );
     const body = buildMessage({
@@ -391,8 +399,18 @@ export class NotificationService {
       sent_at: Date | null;
     }>(
       this.db,
-      "SELECT * FROM notification_messages WHERE agency_id=$1 AND status='scheduled' AND next_attempt_at <= $2 ORDER BY next_attempt_at LIMIT 100",
-      [this.cfg.agencyId, now.toISOString()],
+      // Claim the due rows in one statement: their next_attempt_at moves one retry wait ahead, so a second run (another
+      // server, or this server's next tick while a slow run is still sending) skips them. SKIP LOCKED lets two servers
+      // claim different rows at once. A server that stops mid-send leaves the row scheduled; it is retried after the wait.
+      `UPDATE notification_messages SET next_attempt_at=$3 WHERE id IN (
+         SELECT id FROM notification_messages WHERE agency_id=$1 AND status='scheduled' AND next_attempt_at <= $2
+         ORDER BY next_attempt_at LIMIT 100 FOR UPDATE SKIP LOCKED)
+       RETURNING *`,
+      [
+        this.cfg.agencyId,
+        now.toISOString(),
+        new Date(now.getTime() + n.retryMinutes[0] * 60_000).toISOString(),
+      ],
     );
     for (const m of due) {
       const pref = await one<{
@@ -439,6 +457,13 @@ export class NotificationService {
           continue;
         }
       }
+      // Renew this row's claim just before sending; if another run took it after the batch claim ran out, skip it.
+      const lease = new Date(Date.now() + n.retryMinutes[0] * 60_000);
+      const mine = await this.db.query(
+        "UPDATE notification_messages SET next_attempt_at=$3 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
+        [m.id, m.next_attempt_at, lease.toISOString()],
+      );
+      if (!mine.affectedRows) continue;
       try {
         const r = await provider.send({
           to: pref.address,
@@ -447,8 +472,8 @@ export class NotificationService {
           channel: m.channel,
         });
         await this.db.query(
-          "UPDATE notification_messages SET status='sent', sent_at=now(), attempts=attempts+1, provider_ref=$2 WHERE id=$1",
-          [m.id, r.providerRef],
+          "UPDATE notification_messages SET status='sent', sent_at=now(), attempts=attempts+1, provider_ref=$2 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$3",
+          [m.id, r.providerRef, lease.toISOString()],
         );
         this.consecutiveFailures = 0;
         out.sent++;
@@ -502,7 +527,11 @@ export class NotificationService {
         this.policy.has(p, 'notify:manage') || this.policy.has(p, 'notify:read')
       )
     )
-      return this.deny(p, 'notify.list', 'no permission to view notifications');
+      return this.deny(
+        p,
+        'notify.list',
+        this.askFor('view messages', 'notify:read'),
+      );
     return q(
       this.db,
       'SELECT id, case_ref AS "caseRef", channel, template, milestone, status, attempts, send_after AS "sendAfter", sent_at AS "sentAt", block_reason AS "blockReason" FROM notification_messages WHERE agency_id=$1 AND ($2::text IS NULL OR case_ref=$2) ORDER BY created_at DESC LIMIT 200',

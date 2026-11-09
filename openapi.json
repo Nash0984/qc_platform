@@ -196,6 +196,53 @@
         }
       }
     },
+    "/api/auth/password": {
+      "post": {
+        "operationId": "auth.changePassword",
+        "summary": "Set your own password: needed first after signing in with a password an administrator set",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {"type": "string"},
+                  "newPassword": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"type": "boolean", "enum": [true]},
+                    "stage": {
+                      "type": "string",
+                      "enum": ["pending", "enroll", "full"]
+                    }
+                  },
+                  "required": ["ok", "stage"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/auth/me": {
       "get": {
         "tags": ["auth"],
@@ -1370,6 +1417,17 @@
     "/api/break-glass/requests/{id}/approve": {
       "post": {
         "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"reason": {"type": "string"}}
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {"type": "string"},
@@ -1803,7 +1861,7 @@
                       "roles": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "The privileged roles asked for."
+                        "description": "The full role set the person gets on approval, which replaces their roles now."
                       },
                       "requestedBy": {
                         "type": "string",
@@ -1849,7 +1907,7 @@
                 "type": "object",
                 "properties": {
                   "decision": {
-                    "description": "approve adds the roles; refuse leaves the account as it is.",
+                    "description": "approve replaces the roles with the set asked for; refuse leaves the account as it is.",
                     "type": "string",
                     "enum": ["approve", "refuse"]
                   },
@@ -5800,6 +5858,22 @@
                     "undersampleNotice": {
                       "description": "Says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)) when the shortfall is more than the agency's sampling.undersampleLimitPct percent of that share; null otherwise.",
                       "type": ["string", "null"]
+                    },
+                    "reviewsInThisYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "QC reviews of this case type with a sample month in this fiscal year."
+                    },
+                    "notOnSampleList": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Of those reviews, the ones whose review number is not on the loaded sample list, so they are not counted as drawn."
+                    },
+                    "offListNotice": {
+                      "description": "Says how many of the year's reviews are not on the sample list and to load the list for those months; null when every review is on it.",
+                      "type": ["string", "null"]
                     }
                   },
                   "required": [
@@ -5810,7 +5884,10 @@
                     "growth",
                     "drawnToDate",
                     "undersampledBy",
-                    "undersampleNotice"
+                    "undersampleNotice",
+                    "reviewsInThisYear",
+                    "notOnSampleList",
+                    "offListNotice"
                   ],
                   "additionalProperties": false
                 }

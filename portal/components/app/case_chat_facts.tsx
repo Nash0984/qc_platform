@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case page panel where the reviewer proposes, confirms or rejects facts from the case chat before they reach the case record.
+ * @file The case page panel where the reviewer proposes, confirms or rejects facts from the case chat before they reach the case record. Each fact shows its plain name, and money facts are typed and shown in dollars.
  * @module components/app/case_chat_facts
  * @remarks
  * Data handled: household and member eligibility facts and the reviewer's own words about the case; nothing is kept in the browser.
@@ -13,7 +13,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api} from '@/lib/api';
+import {api, money} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -71,14 +71,32 @@ export default function CaseChatFacts({
   onApplied: () => void;
 }) {
   const list = useApi<ChatFact[]>(`/api/cases/${caseId}/chat-facts`, [caseId]);
-  const cat = useApi<{scope: string; key: string; label: string}[]>(
-    '/api/chat-facts/catalogue',
-  );
+  const cat = useApi<
+    {scope: string; key: string; label: string; money: boolean}[]
+  >('/api/chat-facts/catalogue');
   const [kind, setKind] = useState('household');
   const [key, setKey] = useState('');
   const [member, setMember] = useState('');
   const [value, setValue] = useState('');
   const [said, setSaid] = useState('');
+  const facts = cat.data ?? [];
+  const about = (k?: string | null) => facts.find(x => x.key === k);
+  const isMoney = !!about(key)?.money;
+  /** A money fact is typed in dollars and stored in whole cents. */
+  const typed = (): boolean | number | string => {
+    const v = parse(value);
+    return isMoney && typeof v === 'number' ? Math.round(v * 100) : v;
+  };
+  const shown = (f: ChatFact) => {
+    const v: unknown = JSON.parse(f.value);
+    return about(f.factKey)?.money && typeof v === 'number'
+      ? money(v)
+      : typeof v === 'boolean'
+        ? v
+          ? 'Yes'
+          : 'No'
+        : String(v);
+  };
   const options = (cat.data ?? [])
     .filter(k => k.scope === kind)
     .map(k => ({value: k.key, label: k.label}));
@@ -89,7 +107,7 @@ export default function CaseChatFacts({
         kind,
         factKey: kind === 'note' ? '' : key,
         memberId: kind === 'member' ? member : undefined,
-        value: kind === 'household' || kind === 'member' ? parse(value) : value,
+        value: kind === 'household' || kind === 'member' ? typed() : value,
         statement: said,
       });
       setValue('');
@@ -158,9 +176,11 @@ export default function CaseChatFacts({
               kind === 'contact' || kind === 'note' ? 'What to record' : 'Value'
             }
             hint={
-              kind === 'household' || kind === 'member'
-                ? 'Type yes or no, a number, or words. Money is in cents.'
-                : undefined
+              isMoney
+                ? 'Enter dollars and cents, such as 250.50.'
+                : kind === 'household' || kind === 'member'
+                  ? 'Type yes or no, a number, or words.'
+                  : undefined
             }
             value={value}
             onChange={e => setValue(e.target.value)}
@@ -193,10 +213,10 @@ export default function CaseChatFacts({
           {list.data.map(f => (
             <li key={f.id} className="border-b pb-2">
               <b>
-                {f.factKey || 'Note'}
+                {about(f.factKey)?.label ?? (f.factKey || 'Note')}
                 {f.memberId ? ` (${f.memberId})` : ''}:
               </b>{' '}
-              {String(JSON.parse(f.value))}{' '}
+              {shown(f)}{' '}
               <Chip
                 tone={
                   f.status === 'confirmed'

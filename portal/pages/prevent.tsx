@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Timeliness screen: counts of open cases past due, due soon and on track, then each group as a list of linked cases (on track folded by default).
+ * @file Timeliness screen: counts of open cases past due, due soon and on track, and of cases finished late, then each group as a list of linked cases (on track folded by default). A finished case shows the day it was cleared and how many days late.
  * @module pages/prevent
  * @remarks
  * Data handled: Household head names and review numbers.
@@ -41,6 +41,10 @@ export function Timeliness({go}: {go: (t: string) => void}) {
     late: open.filter(isLate),
     soon: open.filter(isDueSoon),
     ok: open.filter(c => daysLeft(c.due) > dueSoonDays()),
+    // Cleared after the due date: the case is no longer open, but it was late.
+    finishedLate: (data ?? [])
+      .filter(c => !isOpen(c) && (c.clearedDaysLate ?? 0) > 0)
+      .sort((a, b) => a.due.localeCompare(b.due)),
   };
   const rowsOf = (rows: Case[], tone: 'bad' | 'warn' | 'ok') => {
     // The stage is shown only when the cases in a group are not all at the same stage.
@@ -48,7 +52,7 @@ export function Timeliness({go}: {go: (t: string) => void}) {
     return (
       <ul className="divide-y">
         {rows.map(c => {
-          const d = daysLeft(c.due);
+          const d = c.clearedAt ? -(c.clearedDaysLate ?? 0) : daysLeft(c.due);
           return (
             <li
               key={c.id}
@@ -67,6 +71,7 @@ export function Timeliness({go}: {go: (t: string) => void}) {
                 </a>
                 <div className="text-sm text-muted-foreground">
                   Review {c.reviewNo} · due {fmtD(c.due)}
+                  {c.clearedAt ? ` · cleared ${fmtD(c.clearedAt)}` : ''}
                   {mixed ? ` · ${c.stageName}` : ''}
                 </div>
               </div>
@@ -101,7 +106,7 @@ export function Timeliness({go}: {go: (t: string) => void}) {
       <Panel className="mb-4">
         <ul
           className="flex flex-wrap gap-x-6 gap-y-2 text-base"
-          aria-label="Open cases by due date"
+          aria-label="Cases by due date"
         >
           <li>
             <b>{b.late.length}</b> past due
@@ -111,6 +116,9 @@ export function Timeliness({go}: {go: (t: string) => void}) {
           </li>
           <li>
             <b>{b.ok.length}</b> on track
+          </li>
+          <li>
+            <b>{b.finishedLate.length}</b> finished late
           </li>
         </ul>
       </Panel>
@@ -125,6 +133,12 @@ export function Timeliness({go}: {go: (t: string) => void}) {
         rows: b.soon,
         tone: 'warn',
         empty: `No open case is due in the next ${plural(dueSoonDays(), 'day')}.`,
+      })}
+      {group({
+        t: 'Finished late',
+        rows: b.finishedLate,
+        tone: 'bad',
+        empty: 'No case was cleared after its due date.',
       })}
       <Panel title={`On track (${b.ok.length})`} className="mb-4">
         {b.ok.length === 0 ? (

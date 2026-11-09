@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, saving a file the server builds or text the page holds, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
+ * @file Client for the JSON API: shared session state, CSRF header, the 401 events (sign-in check due, signed out) every request raises, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, saving a file the server builds or text the page holds, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
  * @module lib/api
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -28,6 +28,14 @@ export interface Me {
   permissions?: string[];
   pages?: PageView[];
   stepUpValid?: boolean;
+  /** The person signed in with a password an administrator set and must choose their own first. */
+  mustChangePassword?: boolean;
+  /** The agency's password rules (auth.password), sent while the person must choose a password. */
+  passwordRules?: PasswordRules;
+}
+export interface PasswordRules {
+  minLength: number;
+  denyCommon: boolean;
 }
 /** What /api/config/public sends before sign-in. */
 interface PublicConfig {
@@ -156,6 +164,22 @@ export function api<T = unknown>(
   inflight.set(url, p);
   return p;
 }
+/** Tells the app when a 401 means the sign-in check is due (qc:reauth) or the session ended (qc:signed-out). Every request that does not go through api() calls this too, so a 401 is handled the same way everywhere. */
+export function announceSignIn(
+  status: number,
+  error: string | undefined,
+  url: string,
+): void {
+  // DE-7.4: the hourly check with the agency's sign-in is due. The page stays as it is so the person can copy unsaved work first.
+  if (status === 401 && error === 'reauth_required')
+    window.dispatchEvent(new Event('qc:reauth'));
+  else if (
+    status === 401 &&
+    error !== 'step_up_required' &&
+    !url.startsWith('/api/auth/')
+  )
+    window.dispatchEvent(new Event('qc:signed-out'));
+}
 async function request<T>(
   method: ApiMethod,
   url: string,
@@ -176,15 +200,7 @@ async function request<T>(
   } catch {
     /* empty */
   }
-  // DE-7.4: the hourly check with the agency's sign-in is due. The page stays as it is so the person can copy unsaved work first.
-  if (res.status === 401 && j?.error === 'reauth_required')
-    window.dispatchEvent(new Event('qc:reauth'));
-  else if (
-    res.status === 401 &&
-    j?.error !== 'step_up_required' &&
-    !url.startsWith('/api/auth/')
-  )
-    window.dispatchEvent(new Event('qc:signed-out'));
+  announceSignIn(res.status, j?.error, url);
   if (!res.ok)
     throw new ApiError(
       j?.message || noMessage(res.status),
@@ -353,6 +369,11 @@ export interface Case {
   due: string;
   reviewerId?: string;
   sampleMonth?: string;
+  /** The supervisor's comment when the case was returned to the reviewer; null once it is sent back. */
+  returnComment?: string | null;
+  /** When a supervisor cleared the case, and how many days after its due date (0 when on time). */
+  clearedAt?: string | null;
+  clearedDaysLate?: number | null;
 }
 /** The language list from /api/language-access/languages. */
 export interface Languages {
@@ -501,14 +522,14 @@ export function passkeyProblem(e: unknown): Error {
     );
   if (name === 'SecurityError')
     return new Error(
-      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask your technical team.',
+      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask the platform team.',
     );
   if (name === 'NotSupportedError')
     return new Error(
       'This browser cannot use passkeys or security keys. Use a current version of Chrome, Edge, Firefox or Safari.',
     );
   return new Error(
-    'The passkey or security key step did not work. Try again. If it keeps failing, ask your technical team.',
+    'The passkey or security key step did not work. Try again. If it keeps failing, ask the platform team.',
   );
 }
 export async function passkeyRegister(label: string) {

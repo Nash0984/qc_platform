@@ -315,3 +315,37 @@ test('the packet checklist follows Handbook s.1421', async () => {
     'unknown items are ignored',
   );
 });
+
+test('a decision with no choice is refused with the choices, and the supervisor is told which role requests arbitration', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor@demo.example');
+  const dir = await w.P('director@demo.example');
+  const id = await w.ds.open(sup, w.caseId, {
+    letterReceived: past(5),
+    finding: 'Region disagrees',
+    disposedOn: '2025-08-01',
+  });
+  const seen = await w.ds.get(sup, id);
+  assert.equal(
+    seen.whoRequests,
+    w.ds.policy.roleNamesHolding('arbitration:request'),
+  );
+  assert.ok(seen.whoRequests, 'a demo role holds arbitration:request');
+  await w.ds.requestArbitration(dir, id, {
+    requestDate: past(2),
+    basis: 'postmark',
+    regionCopiedOn: past(2),
+    reason: 'Disagree with finding',
+  });
+  await assert.rejects(
+    () =>
+      w.ds.recordDecision(dir, id, {
+        decision: '',
+        decisionDate: past(0),
+        note: 'No choice made',
+      }),
+    (e: {code?: string; message: string}) =>
+      e.code === 'bad_decision' &&
+      e.message.startsWith("Choose the arbitrator's decision"),
+  );
+});

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fair hearings: record a notice, take a hearing request, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the deadlines (day counts) the agency uses.
+ * @file Fair hearings: record a notice by review number or case number, take a hearing request dated the day it was received, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the deadlines (day counts) the agency uses.
  * @module pages/hearings
  * @remarks
  * Data handled: Case ids, review numbers, notice and hearing dates, officer names, decision text and the held benefit amount. All go to the server; nothing is kept in the browser.
@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD} from '@/lib/api';
+import {api, has, fmtD, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -318,8 +318,18 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
       )}
       {manage && h.status === 'scheduled' && (
         <div className="mt-2 space-y-3">
+          {h.scheduledFor && todayYmd() < h.scheduledFor.slice(0, 10) && (
+            <p>
+              You can mark the hearing held on or after {d10(h.scheduledFor)}.
+            </p>
+          )}
           <Form
             check={heldChk}
+            className={
+              h.scheduledFor && todayYmd() < h.scheduledFor.slice(0, 10)
+                ? 'hidden'
+                : undefined
+            }
             onSubmit={heldChk.submit(
               act(
                 () =>
@@ -563,9 +573,20 @@ function Notices() {
     effectiveDate: '',
     priorBenefit: '',
   });
+  const adverse = f.kind === 'adverse_action';
   const chk = useCheck([
-    ['case', !!f.caseId.trim(), 'Enter the case id'],
+    ['case', !!f.caseId.trim(), 'Enter the review number'],
     ['date', !!f.noticeDate, 'Enter the notice date'],
+    [
+      'eff',
+      !adverse || !!f.effectiveDate,
+      'Enter the date the change takes effect',
+    ],
+    [
+      'prior',
+      !adverse || f.priorBenefit !== '',
+      'Enter the monthly benefit before the change',
+    ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
@@ -584,15 +605,15 @@ function Notices() {
       err(e);
     }
   };
-  const ask = async (anchorId: string) => {
+  const ask = async (anchorId: string, requestedOn: string) => {
     try {
-      const r = await api<{aidPending: string}>('POST', '/api/hearings', {
-        anchorId,
-      });
+      const r = await api<{aidPending: string; finalActionDue: string}>(
+        'POST',
+        '/api/hearings',
+        {anchorId, requestedOn},
+      );
       toast.success(
-        r.aidPending === 'active'
-          ? 'Request taken. The benefit is held.'
-          : 'Request taken.',
+        `Request taken. The decision is due ${d10(r.finalActionDue)}.${r.aidPending === 'active' ? ' The benefit is held.' : ''}`,
       );
       void reload();
     } catch (e) {
@@ -626,13 +647,10 @@ function Notices() {
                   <Chip tone="ok">Hearing requested</Chip>
                 ) : (
                   has('hearing:manage') && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => ask(n.id)}
-                    >
-                      Take a hearing request
-                    </Button>
+                    <TakeRequest
+                      noticeDate={String(n.noticeDate).slice(0, 10)}
+                      onTake={on => ask(n.id, on)}
+                    />
                   )
                 )}
               </li>
@@ -647,7 +665,8 @@ function Notices() {
               id={chk.id('case')}
               error={chk.err('case')}
               className="max-w-sm"
-              label="Case id"
+              label="Review number"
+              hint="Or the agency's case number."
               value={f.caseId}
               onChange={e => setF({...f, caseId: e.target.value})}
             />
@@ -676,7 +695,9 @@ function Notices() {
               onChange={e => setF({...f, noticeDate: e.target.value})}
             />
             <TextField
-              optional
+              id={chk.id('eff')}
+              error={chk.err('eff')}
+              optional={!adverse}
               className="max-w-48"
               label="Change takes effect on"
               type="date"
@@ -684,7 +705,9 @@ function Notices() {
               onChange={e => setF({...f, effectiveDate: e.target.value})}
             />
             <TextField
-              optional
+              id={chk.id('prior')}
+              error={chk.err('prior')}
+              optional={!adverse}
               className="max-w-48"
               label="Monthly benefit before the change"
               type="number"
@@ -699,6 +722,45 @@ function Notices() {
         </Panel>
       )}
     </>
+  );
+}
+
+/** Takes a hearing request for one notice, dated the day it was received. A mailed or late-entered request keeps its real date, so the decision clock and the benefit hold count from it. */
+function TakeRequest({
+  noticeDate,
+  onTake,
+}: {
+  noticeDate: string;
+  onTake: (requestedOn: string) => Promise<void>;
+}) {
+  const [on, setOn] = useState(todayYmd());
+  const chk = useCheck([
+    [
+      'on',
+      !!on && on <= todayYmd() && on >= noticeDate,
+      'Enter a date from the notice date to today',
+    ],
+  ]);
+  return (
+    <Form check={chk} onSubmit={chk.submit(() => onTake(on))}>
+      <TextField
+        id={chk.id('on')}
+        error={chk.err('on')}
+        className="max-w-48"
+        label="Date the request was received"
+        hint="For a mailed request, the day it arrived."
+        type="date"
+        min={noticeDate}
+        max={todayYmd()}
+        value={on}
+        onChange={e => setOn(e.target.value)}
+      />
+      <Actions>
+        <Button type="submit" variant="outline" size="sm">
+          Take a hearing request
+        </Button>
+      </Actions>
+    </Form>
   );
 }
 

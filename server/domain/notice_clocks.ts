@@ -29,7 +29,8 @@ const SettingsInput = z
     advanceNoticeDays: z.number().int().min(0).max(90),
     finalActionDays: z.number().int().min(1).max(365),
     complianceDays: z.number().int().min(1).max(365),
-    maxContinuances: z.number().int().min(0).max(20),
+    // 7 CFR 273.15(c)(4): a household is entitled to at least one postponement, so a State cannot set 0.
+    maxContinuances: z.number().int().min(1).max(20),
   })
   .strict();
 export const AnchorInput = z
@@ -102,7 +103,7 @@ export class NoticeClockService {
     )
       throw new DomainError(
         'forbidden',
-        'no permission to view notice settings',
+        'You do not have permission to view notice settings. Ask your agency administrator.',
         403,
       );
     return this.clocks();
@@ -120,7 +121,7 @@ export class NoticeClockService {
       });
       throw new DomainError(
         'forbidden',
-        'no permission to change notice settings',
+        'You do not have permission to change notice settings. Ask your agency administrator.',
         403,
       );
     }

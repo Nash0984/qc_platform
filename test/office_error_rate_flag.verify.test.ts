@@ -29,7 +29,7 @@ async function world() {
   // item8=4 (ineligible) makes the whole error amount count; item8=2 with no amount is a clean review.
   const set = (id: string, office: string, item8: number, amount: number) =>
     db.query(
-      "UPDATE cases SET sample_month='2026-05', office=$2, item8=$3, error_amount=$4, case_type='Active', stage=$5 WHERE id=$1",
+      "UPDATE cases SET disposition='1', sample_month='2026-05', office=$2, item8=$3, error_amount=$4, case_type='Active', stage=$5 WHERE id=$1",
       [id, office, item8, amount, released],
     );
   await set(ids[0], 'Summit County', 4, 5000);

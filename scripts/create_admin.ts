@@ -129,7 +129,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       db,
       cfg,
       new Audit(db, cfg.agencyId),
-      loadDataKey(),
+      loadDataKey(cfg.environment),
     );
     const r = await createFirstAccount(cfg, auth, {
       email,

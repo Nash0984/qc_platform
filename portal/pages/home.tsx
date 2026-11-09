@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's open, due-soon, late and awaiting-review counts, the next cases due.
+ * @file Landing page: the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due, and for the role that decides gate HG-14 (from the settings) the privileged role requests that wait.
  * @module pages/home
  * @remarks
- * Data handled: The user's first name and household head names in the due-next list.
- * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear. Start-here links show only pages the server lists for this person.
+ * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.
+ * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
  */
 import {
   dueSoonDays,
@@ -36,6 +36,8 @@ import {
   CaseRow,
 } from '@/components/app/bits';
 import {canCases} from '@/components/app/shell';
+import {useEffect, useState} from 'react';
+import {deadlineNotes, type Note} from '@/pages/notifications';
 
 export default function Home({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
@@ -45,6 +47,29 @@ export default function Home({go}: {go: (t: string) => void}) {
   const canRules = hasAny('config:read', 'param:propose');
   const changes = useApi<unknown[]>(
     canRules ? '/api/rule-changes?status=proposed' : null,
+  );
+  const seesDeadlines = hasAny(
+    'hearing:manage',
+    'hearing:decide',
+    'dispute:decide',
+    'dispute:respond',
+  );
+  const [deadlines, setDeadlines] = useState<Note[]>([]);
+  useEffect(() => {
+    if (!seesDeadlines) return;
+    deadlineNotes()
+      .then(setDeadlines)
+      .catch(() => setDeadlines([]));
+  }, [seesDeadlines]);
+  // Privileged role requests wait for the required role of gate HG-14, read from the settings.
+  const how = useApi<{gates: {id: string; requiredRole: string}[]}>(
+    has('access:notices') ? '/api/how-it-works' : null,
+  );
+  const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
+  const grants = useApi<unknown[]>(
+    decider && S.me?.user?.roles.includes(decider)
+      ? '/api/admin/role-grants'
+      : null,
   );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
@@ -63,6 +88,14 @@ export default function Home({go}: {go: (t: string) => void}) {
     label: string;
     to: string;
   } | null {
+    const back = mine.find(c => c.returnComment);
+    if (has('case:work:assigned') && back)
+      return {
+        text: `A supervisor returned ${back.head} to you`,
+        why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${inSentence(supervisoryReviewStage())} again.`,
+        label: 'Open the case',
+        to: `/case/${back.id}`,
+      };
     if (has('case:work:assigned') && mine[0]) {
       const d = daysLeft(mine[0].due);
       return {
@@ -72,6 +105,14 @@ export default function Home({go}: {go: (t: string) => void}) {
         to: `/case/${mine[0].id}`,
       };
     }
+    const asks = grants.data?.length ?? 0;
+    if (asks)
+      return {
+        text: `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
+        why: 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
+        label: 'Open security notices',
+        to: '/security-notices',
+      };
     if (has('case:clear') && waiting)
       return {
         text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(supervisoryReviewStage())}`,
@@ -208,6 +249,46 @@ export default function Home({go}: {go: (t: string) => void}) {
         </div>
       )}
       <div className="grid gap-4">
+        {seesDeadlines && (
+          <Panel
+            title="Hearing and arbitration deadlines"
+            hint={`Late ones and ones due within ${plural(dueSoonDays(), 'day')}.`}
+          >
+            {deadlines.length === 0 ? (
+              <Empty>
+                No hearing decision, hearing order or arbitration request is due
+                within {plural(dueSoonDays(), 'day')}.
+              </Empty>
+            ) : (
+              <ul className="divide-y">
+                {[...deadlines]
+                  .sort((a, b) => a.when.localeCompare(b.when))
+                  .map(n => (
+                    <li
+                      key={n.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium">{n.title}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {n.body}
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => go(n.to)}
+                      >
+                        {n.to === '/hearings'
+                          ? 'Open fair hearings'
+                          : 'Open disputes'}
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </Panel>
+        )}
         {canCases() && (
           <Panel
             title="Due next"
