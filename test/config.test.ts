@@ -18,6 +18,7 @@ import {
   AgencyConfigSchema,
   loadStateConfig,
   mergeConfig,
+  roleName,
   validateInvariants,
 } from '../server/config.js';
 
@@ -107,6 +108,17 @@ test('open decisions are read from the configuration: Delaware lists what it has
   assert.ok(
     openDecisions(de).find(d => d.key === 'identity_provider')!.blocksGoLive,
   );
+  // Emergency access names the roles from the settings and links once, to the Emergency access page (walkthrough F14).
+  const bg = openDecisions(de).find(d => d.key === 'break_glass')!;
+  const holders = (perm: string) =>
+    Object.entries(de.roles)
+      .filter(([, r]) => r.permissions.includes(perm))
+      .map(([id]) => roleName(de, id));
+  for (const n of holders('breakglass:approve'))
+    assert.ok(bg.who.includes(n), n);
+  for (const n of holders('user:admin')) assert.ok(bg.how.includes(n), n);
+  assert.equal(bg.page, 'emergency');
+  assert.doesNotMatch(bg.how, /configuration/i);
 });
 
 test('the API contract is public by default, a State can turn it off, and a non-yes-or-no value is refused', () => {
