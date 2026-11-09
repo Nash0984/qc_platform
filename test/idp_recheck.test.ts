@@ -508,8 +508,30 @@ test('an open event stream pings every 25 seconds while the session holds, and c
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].id;
-  const flush = async () => {
-    for (let i = 0; i < 20; i++)
+  // Each 25-second check calls auth.sessionStillValid; the test waits for those calls to settle, so a slow database cannot race it.
+  const checks: Promise<unknown>[] = [];
+  const realCheck = e.auth.sessionStillValid.bind(e.auth);
+  mock.method(e.auth, 'sessionStillValid', (hash: string) => {
+    const p = realCheck(hash);
+    checks.push(p);
+    return p;
+  });
+  // The stream subscribes to the board right after it sets its 25-second timer, so a subscription means the timer exists.
+  let subscribed: () => void = () => undefined;
+  const opened = new Promise<void>(resolve => (subscribed = resolve));
+  const realSubscribe = e.svc.subscribe.bind(e.svc);
+  mock.method(
+    e.svc,
+    'subscribe',
+    (...args: Parameters<typeof e.svc.subscribe>) => {
+      const off = realSubscribe(...args);
+      subscribed();
+      return off;
+    },
+  );
+  const settle = async () => {
+    await Promise.allSettled(checks);
+    for (let i = 0; i < 5; i++)
       await new Promise(resolve => setImmediate(resolve));
   };
   mock.timers.enable({apis: ['setInterval']});
@@ -519,12 +541,12 @@ test('an open event stream pings every 25 seconds while the session holds, and c
       url: '/api/board/stream',
       headers: {cookie: jar.cookie ?? ''},
     });
-    await flush();
+    await opened;
     mock.timers.tick(25_000);
-    await flush();
+    await settle();
     await e.auth.revokeSessions(userId);
     mock.timers.tick(25_000);
-    await flush();
+    await settle();
     const r = await open;
     assert.equal(r.statusCode, 200);
     assert.equal(r.headers['content-type'], 'text/event-stream');
@@ -536,5 +558,6 @@ test('an open event stream pings every 25 seconds while the session holds, and c
     assert.ok(r.payload.startsWith(': connected'));
   } finally {
     mock.timers.reset();
+    mock.restoreAll();
   }
 });
