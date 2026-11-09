@@ -192,12 +192,12 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
     if (c.groups !== undefined) {
       if (!c.groups || typeof c.groups !== 'object' || Array.isArray(c.groups))
         bad(`${at}: groups must be an object`);
-      groups = {};
-      for (const [k, v] of Object.entries(c.groups)) {
+      const pairs = Object.entries(c.groups);
+      for (const [k, v] of pairs)
         if (typeof v !== 'string' || v.length > 60 || k.length > 60)
           bad(`${at}: group values must be short text`);
-        groups[k] = v;
-      }
+      // Object.fromEntries defines each key as the object's own value, so a key such as "__proto__" stays plain data.
+      groups = Object.fromEntries(pairs);
     }
     let elements: string[] | undefined;
     if (c.elements !== undefined) {
@@ -231,7 +231,7 @@ function featureAuc(
   const pts: {v: number; e: boolean}[] = [];
   for (const c of cases) {
     const f = c.features[name as keyof FeatureSet];
-    if (f?.ok === true) pts.push({v: f.value, e: c.error});
+    if (f?.ok) pts.push({v: f.value, e: c.error});
   }
   const pos = pts.filter(x => x.e).length;
   const neg = pts.length - pos;

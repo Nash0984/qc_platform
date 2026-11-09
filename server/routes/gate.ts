@@ -300,9 +300,13 @@ export async function installGate(
       off();
       res.end();
     };
-    const beat = setInterval(async () => {
-      if (!(await live().catch(() => false))) return end();
-      if (!closed) res.write(': ping\n\n');
+    const beat = setInterval(() => {
+      void live()
+        .catch(() => false)
+        .then(ok => {
+          if (!ok) end();
+          else if (!closed) res.write(': ping\n\n');
+        });
     }, 25_000);
     const cap = sess?.recheckDueAt
       ? setTimeout(end, Math.max(0, sess.recheckDueAt.getTime() - Date.now()))

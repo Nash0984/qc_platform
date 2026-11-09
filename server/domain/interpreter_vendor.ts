@@ -81,10 +81,9 @@ export async function bookInterpreter(
     const r = await Promise.race([
       p.book(req, {fetch: guardFetch(cfg.outboundHosts)}),
       new Promise<never>((_, no) => {
-        timer = setTimeout(
-          () => no(new Error('timeout')),
-          cfg.timeoutMs ?? 10000,
-        );
+        timer = setTimeout(() => {
+          no(new Error('timeout'));
+        }, cfg.timeoutMs ?? 10000);
       }),
     ]);
     return {...r, provider: p.name};
