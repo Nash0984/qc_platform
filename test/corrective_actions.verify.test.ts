@@ -7,7 +7,7 @@
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
  * Data handled: synthetic test data only (made-up plan titles and users).
- * Access: runs as a policy staff user (ca:write), a second policy staff user for approval, and a QC reviewer owner.
+ * Access: runs as a policy staff user (ca:write), a second policy staff user and a State QC director for approval, and a QC reviewer owner.
  */
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,6 +70,7 @@ async function world() {
   const authorId = await mk('author@t.example', ['policy_staff']);
   const approverId = await mk('approver@t.example', ['policy_staff']);
   const adminId = await mk('admin@t.example', ['system_admin']);
+  const directorId = await mk('director@t.example', ['qc_director']);
   const P = (id: string) => auth.principalOf(id, 2, new Date());
   return {
     cfg,
@@ -89,6 +90,7 @@ async function world() {
     sup: await P(supId),
     owner: await P(ownerId),
     admin: await P(adminId),
+    director: await P(directorId),
   };
 }
 const ymd = (n: number) => agencyDay(n);
@@ -243,6 +245,27 @@ test('X-18.2: due-soon and overdue alerts reach the owner and supervisor; far-of
     (await w.alerts.evaluate(new Date())).created,
     0,
     'a second run adds no repeats',
+  );
+});
+
+test('X-18.1: the State QC director approves a plan one policy staff member wrote, and cannot approve a plan they wrote', async () => {
+  const w = await world();
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    ownerUserId: w.owner.id,
+  });
+  await w.ca.move(w.author, id, 'submitted', undefined, ymd(30));
+  assert.deepEqual(await w.ca.move(w.director, id, 'approved'), {
+    status: 'approved',
+  });
+  const own = await w.ca.create(w.director, {
+    title: 'Director plan',
+    ownerUserId: w.owner.id,
+  });
+  await w.ca.move(w.director, own.id, 'submitted', undefined, ymd(30));
+  await assert.rejects(
+    w.ca.move(w.director, own.id, 'approved'),
+    /someone else must approve/,
   );
 });
 
