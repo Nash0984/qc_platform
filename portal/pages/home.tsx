@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's open, due-soon, late and awaiting-review counts, the next cases due.
+ * @file Landing page: the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, the next cases due.
  * @module pages/home
  * @remarks
- * Data handled: The user's first name and household head names in the due-next list.
+ * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.
  * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear. Start-here links show only pages the server lists for this person.
  */
 import {
@@ -63,6 +63,14 @@ export default function Home({go}: {go: (t: string) => void}) {
     label: string;
     to: string;
   } | null {
+    const back = mine.find(c => c.returnComment);
+    if (has('case:work:assigned') && back)
+      return {
+        text: `A supervisor returned ${back.head} to you`,
+        why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${inSentence(supervisoryReviewStage())} again.`,
+        label: 'Open the case',
+        to: `/case/${back.id}`,
+      };
     if (has('case:work:assigned') && mine[0]) {
       const d = daysLeft(mine[0].due);
       return {

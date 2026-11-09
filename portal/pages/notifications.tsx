@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the user's notification list from live cases and the decision queue, with read marks and filters.
+ * @file Builds the user's notification list from live cases (late, due soon, waiting for supervisory review, returned by a supervisor with the comment) and the decision queue, with read marks and filters.
  * @module pages/notifications
  * @remarks
- * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
+ * Data handled: Household head names, review numbers and a supervisor's return comment inside notice text. Read marks (ids only) are kept in browser local storage per user.
  * Access: Any signed-in user; notices are built only when the user has a case read permission, and supervisory review notices need case:clear.
  */
 import {useEffect, useMemo, useState} from 'react';
@@ -79,6 +79,15 @@ export async function loadNotes(): Promise<Note[]> {
         kind: 'alert',
         title: `Due within ${plural(dueSoonDays(), 'day')}`,
         body: `${c.head} (${c.reviewNo}) is due ${fmtLong(c.due)}, at stage ${c.stageName}.`,
+        when: c.due,
+        to: `/case/${c.id}`,
+      });
+    if (c.returnComment && c.reviewerId === S.me?.user?.id)
+      out.push({
+        id: `ret:${c.id}`,
+        kind: 'action',
+        title: 'Returned by a supervisor',
+        body: `A supervisor returned ${c.head} (${c.reviewNo}) to you. The supervisor wrote: "${c.returnComment}"`,
         when: c.due,
         to: `/case/${c.id}`,
       });
