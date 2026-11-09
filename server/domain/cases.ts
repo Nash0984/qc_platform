@@ -21,6 +21,7 @@ import {
   variance,
   calcFacts,
   CALC_TARGETS,
+  daysInSampleMonth,
   decide,
   EngineMismatch,
   type Decided,
@@ -51,6 +52,7 @@ import {
   negativeFinding,
   negativeReviewProblems,
   type NegativeReview,
+  variancePairProblems,
 } from './negative_review.js';
 import {
   buildUpload,
@@ -147,6 +149,7 @@ const INPUTS_SCHEMA = z.object({
   homeless: z.boolean(),
   homelessActual: z.boolean().optional(),
   initial: z.boolean().optional(),
+  applicationDay: z.number().int().min(1).max(31).optional(),
   elig: eligibilitySchema.optional(),
   /** Facts that decide which utility standard applies (7 CFR 273.9(d)(6)); read by the utility check. */
   uf: z
@@ -328,7 +331,10 @@ function negativeItems(
   saveExcluded: boolean,
 ): {ok: boolean; text: string}[] {
   if (s.disposition !== DISP_COMPLETE) return [];
-  const problems = negativeReviewProblems(s.data.negativeReview);
+  const problems = [
+    ...negativeReviewProblems(s.data.negativeReview),
+    ...variancePairProblems(s.data.negativeReview?.variances),
+  ];
   return problems.length
     ? problems.map(text => ({ok: false, text}))
     : [
@@ -403,6 +409,7 @@ interface CaseTableRow {
   case_type: 'Active' | 'Negative';
   sample_month: string;
   office: string;
+  local_agency_code: string | null;
   stage: number;
   reviewer_id: string | null;
   ew_ref: string | null;
@@ -790,6 +797,7 @@ export class CaseService {
       type: 'Active' | 'Negative';
       sampleMonth: string;
       office: string;
+      localAgencyCode?: string | null;
       ewRef?: string | null;
       face: CaseData['face'];
       ew: Inputs;
@@ -929,6 +937,7 @@ export class CaseService {
       type: 'Active' | 'Negative';
       sampleMonth: string;
       office: string;
+      localAgencyCode?: string | null;
       ewRef?: string | null;
       face: CaseData['face'];
       ew: Inputs;
@@ -1016,7 +1025,7 @@ export class CaseService {
         : null;
     try {
       await this.db.query(
-        'INSERT INTO cases (id, agency_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13)',
+        'INSERT INTO cases (id, agency_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind, local_agency_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13,$14)',
         [
           id,
           this.cfg.agencyId,
@@ -1031,6 +1040,7 @@ export class CaseService {
           JSON.stringify(d),
           c.ewRef ?? null,
           kind,
+          c.localAgencyCode ?? null,
         ],
       );
     } catch (e) {
@@ -1333,12 +1343,26 @@ export class CaseService {
         ok: d.compReviewed,
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
-      // 7 CFR 273.10(a)(1)(ii) and Handbook 310 s.130: an initial month is prorated from the date of application. The computation does not prorate yet, so a full month would be compared with a prorated amount.
-      if (d.ew.initial || d.sq.initial)
-        items.push({
-          ok: false,
-          text: 'This is an initial month. Its benefit must be prorated from the date of application (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130), and the platform does not prorate yet, so this case cannot be finished here. Tell the agency administrator',
-        });
+      // 7 CFR 273.10(a)(1)(ii) and Handbook 310 s.130: an initial month is prorated from the application day to the end of the month.
+      if (d.ew.initial || d.sq.initial) {
+        const dim = daysInSampleMonth(`${s.sample_month}-01`);
+        for (const [side, inp] of [
+          ['Eligibility worker', d.ew],
+          ['State QC', d.sq],
+        ] as const)
+          if (inp.initial) {
+            const day = inp.applicationDay;
+            items.push({
+              ok: day !== undefined && day <= dim,
+              text:
+                day === undefined
+                  ? `${side} figures: enter the day of the month the household applied. The initial month is prorated from that day (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130)`
+                  : day > dim
+                    ? `${side} figures: the application day ${day} is after the last day of ${s.sample_month} (${dim} days)`
+                    : `Initial month: the benefit is prorated from day ${day} to the end of the month (${dim - day + 1} of ${dim} days)`,
+            });
+          }
+      }
     }
     items.push(dispositionItem(s));
     if (s.case_type === 'Negative')
@@ -2692,7 +2716,7 @@ export class CaseService {
     const inputHash = frozenInputHash(s, saveExcluded);
     const round = await this.frozenRound('negative_case_results', r.id, db);
     await db.query(
-      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (case_id, round) DO NOTHING',
+      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, variances, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
         round,
@@ -2708,6 +2732,7 @@ export class CaseService {
         complete && nr.saveExclusion
           ? JSON.stringify({facts: nr.saveExclusion, met: saveExcluded})
           : null,
+        complete && nr.variances?.length ? JSON.stringify(nr.variances) : null,
         inputHash,
         p.id,
       ],
@@ -2758,6 +2783,14 @@ export class CaseService {
         `These cases have no disposition recorded: ${undisposed.join(', ')}. Record the disposition (Form FNS-380-1 item 7) on each case, then make the upload file again.`,
         409,
       );
+    // 380.A.LAC is the local agency code. It is never derived from the office name: a case without one stops the file.
+    const noCode = rows.filter(r => !r.local_agency_code).map(r => r.review_no);
+    if (noCode.length)
+      throw new DomainError(
+        'no_local_agency_code',
+        `These cases have no local agency code: ${noCode.join(', ')}. Give each case its three-digit local agency code, then make the upload file again.`,
+        409,
+      );
     const ref = await this.staffRefs(rows);
     return rows.map(r => {
       const s = this.shape(r);
@@ -2766,7 +2799,7 @@ export class CaseService {
       return {
         reviewNo: s.review_no,
         caseNumber: s.case_number,
-        lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3),
+        lac: r.local_agency_code ?? '',
         sampleMonth: `${m}${y}`,
         reviewer: ref.get(s.reviewer_id ?? '') ?? '',
         supervisor: ref.get(s.cleared_by ?? '') ?? '',

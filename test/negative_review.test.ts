@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2 and the three outcomes of 7 CFR 275.13(c)(1) as stored, the SAVE exclusion of 7 CFR 275.13(c)(2) and the two reasons 7 CFR 275.13(e)(1) allows for a review not complete, run on their rule records, and that only FNS-245 codes can be saved.
+ * @file Tests the FNS-245 findings of a negative case review: the item H, J, L and M codes against the stored instructions, the variances of items O and P (when they are required, and the natures each element takes), the item K reason codes against Handbook 310 (2026) Figure 3, the items a completed review still lacks, the valid or invalid finding under s.1350.2 and the three outcomes of 7 CFR 275.13(c)(1) as stored, the SAVE exclusion of 7 CFR 275.13(c)(2) and the two reasons 7 CFR 275.13(e)(1) allows for a review not complete, run on their rule records, and that only FNS-245 codes can be saved.
  * @module negative_review.test
- * @see FNS-245 items H to N; Handbook 310 s.1350, s.1360; 7 CFR 275.13(c)(1), (c)(2), (e)(1)
+ * @see FNS-245 items H to P; Handbook 310 s.1350, s.1360; 7 CFR 275.13(c)(1), (c)(2), (e)(1)
  * @remarks
  * Data handled: none - FNS-245 code values only.
  * Access: none - pure computation.
@@ -19,6 +19,8 @@ import {
   SAVE_EXCLUSION_QUESTIONS,
   negativeFinding,
   negativeReviewProblems,
+  variancePairProblems,
+  variancesRequired,
 } from '../server/domain/negative_review.js';
 import {QcRules} from '../server/domain/qc_rules.js';
 import {seedRuleSet} from '../server/rules/load.js';
@@ -154,8 +156,18 @@ test('a completed negative review lists each FNS-245 item it still lacks', () =>
       'Record the other reason the action was valid for (Form FNS-245 item M(b))',
     ],
   );
-  // FNS-245 item M: "Go to Item N if an expanded review was not done", so a blank item M with item L code 2 is complete and the action is invalid.
-  assert.deepEqual(negativeReviewProblems({...valid, reasonValid: '2'}), []);
+  // FNS-245 item M: "Go to Item N if an expanded review was not done", so a blank item M with item L code 2 is complete and the action is invalid. Items O and P are then required (owner's rule, 2026-11-09).
+  assert.deepEqual(negativeReviewProblems({...valid, reasonValid: '2'}), [
+    'Record each variance: its element (Form FNS-245 item O) and its nature (item P). Items O and P are required here',
+  ]);
+  assert.deepEqual(
+    negativeReviewProblems({
+      ...valid,
+      reasonValid: '2',
+      variances: [{element: '111', nature: '1'}],
+    }),
+    [],
+  );
   assert.equal(negativeFinding({...valid, reasonValid: '2'}), 'invalid');
   assert.deepEqual(negativeReviewProblems({...valid, otherReason: '8'}), [
     'Leave item M(b) empty when item M is empty',
@@ -177,7 +189,13 @@ test('FNS-245 item M(b): "00" (not applicable) is entered with item M codes 1 an
   );
   const invalid = {...valid, reasonValid: '2'};
   for (const expanded of ['1', '3']) {
-    const r = {...invalid, expanded, otherReason: '00'};
+    const r = {
+      ...invalid,
+      expanded,
+      otherReason: '00',
+      // Item M code 3 is an invalid expanded review, which needs items O and P (Form FNS-245 Section IV).
+      ...(expanded === '3' ? {variances: [{element: '111', nature: '1'}]} : {}),
+    };
     assert.ok(NegativeReviewSchema.safeParse(r).success, expanded);
     assert.deepEqual(negativeReviewProblems(r), [], expanded);
     const ask = [
@@ -263,5 +281,85 @@ test('REV-28: 7 CFR 275.13(e)(1) as stored: a negative case is not complete only
   assert.match(
     r.error.issues[0].message,
     /^A negative case is reported not complete for only two reasons \(7 CFR 275\.13\(e\)\(1\)\)\. One is that the case record cannot be found after all reasonable efforts\. The other is that the review is late and the Food and Nutrition Administration \(FNA, formerly FNS\) approved that before\. If the agency could not process the review, finish the review and code it complete\.$/,
+  );
+});
+
+test('FNS-245 items O and P: required when item L is code 2 and item M is not completed, or when item M is code 3, and not otherwise', () => {
+  assert.equal(variancesRequired({...valid, reasonValid: '2'}), true);
+  assert.equal(
+    variancesRequired({...valid, reasonValid: '2', expanded: '3'}),
+    true,
+  );
+  assert.equal(
+    variancesRequired({
+      ...valid,
+      reasonValid: '2',
+      expanded: '1',
+      otherReason: '00',
+    }),
+    false,
+    'item M code 1 with L code 2 is a review beyond the record that found the reason correct',
+  );
+  assert.equal(variancesRequired({...valid, reasonValid: '1'}), false);
+  assert.equal(
+    variancesRequired({
+      ...valid,
+      reasonValid: '1',
+      expanded: '3',
+      otherReason: '00',
+    }),
+    true,
+    'item M code 3 needs items O and P whatever item L says',
+  );
+  assert.deepEqual(
+    negativeReviewProblems({
+      ...valid,
+      reasonValid: '2',
+      expanded: '3',
+      otherReason: '00',
+    }),
+    [
+      'Record each variance: its element (Form FNS-245 item O) and its nature (item P). Items O and P are required here',
+    ],
+  );
+});
+
+test('FNS-245 items O and P: each nature must belong to its element, or be one every element takes (98 and 99)', () => {
+  assert.deepEqual(variancePairProblems([{element: '111', nature: '1'}]), []);
+  assert.deepEqual(variancePairProblems([{element: '111', nature: '98'}]), []);
+  assert.deepEqual(variancePairProblems([{element: '111', nature: '18'}]), [
+    'Variance 1: nature 18 is not valid for element 111 (Form FNS-245 item P)',
+  ]);
+  assert.deepEqual(variancePairProblems(undefined), []);
+});
+
+test('FNS-245 items O and P: up to three variances, each with an element from the FNS-380 list and a nature code, and no other field', () => {
+  const v = (element: string, nature: string) => ({element, nature});
+  assert.ok(
+    NegativeReviewSchema.safeParse({
+      ...valid,
+      variances: [v('111', '1'), v('140', '98'), v('111', '2')],
+    }).success,
+  );
+  assert.ok(
+    !NegativeReviewSchema.safeParse({
+      ...valid,
+      variances: [v('111', '1'), v('140', '98'), v('111', '2'), v('111', '1')],
+    }).success,
+    'a fourth variance is refused',
+  );
+  assert.ok(
+    !NegativeReviewSchema.safeParse({...valid, variances: [v('999', '1')]})
+      .success,
+  );
+  assert.ok(
+    !NegativeReviewSchema.safeParse({...valid, variances: [v('111', '999')]})
+      .success,
+  );
+  assert.ok(
+    !NegativeReviewSchema.safeParse({
+      ...valid,
+      variances: [{element: '111', nature: '1', x: 1}],
+    }).success,
   );
 });

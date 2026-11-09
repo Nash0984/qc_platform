@@ -2128,6 +2128,7 @@ test('REV-27: a negative action that rested on a wrong SAVE result counts as val
     reasonValid: '2',
     expanded: '3',
     otherReason: '00',
+    variances: [{element: '111', nature: '1'}],
   };
   let g = await negativeAt(w, rev1, mine[0].id, DISP_COMPLETE, {
     ...invalid,
@@ -2169,6 +2170,49 @@ test('REV-27: a negative action that rested on a wrong SAVE result counts as val
     facts: all,
     met: true,
   });
+});
+
+test('FNS-245 items O and P: a negative action with item L code 2 and item M not completed needs its variances, and clearing freezes them with the case', async () => {
+  const w = await world();
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const invalid = {
+    actionType: '1',
+    notice: '1',
+    reason: '11',
+    reasonValid: '2',
+  };
+  let g = await negativeAt(w, rev1, mine[0].id, DISP_COMPLETE, invalid);
+  assert.ok(
+    g.gate.items.some(i => !i.ok && i.text.startsWith('Record each variance')),
+    'the variances are asked for before the case can leave',
+  );
+  const variances = [
+    {element: '111', nature: '1'},
+    {element: '140', nature: '98'},
+  ];
+  await w.svc.update(
+    rev1,
+    mine[0].id,
+    {negativeReview: {...invalid, variances}},
+    g.summary.version,
+  );
+  g = await w.svc.get(rev1, mine[0].id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  await clearNegative(w, rev1, sup, mine[0].id);
+  const frozen = (
+    await w.db.query<{variances: string | null; finding: string}>(
+      'SELECT variances, finding FROM negative_case_results WHERE case_id=$1',
+      [mine[0].id],
+    )
+  ).rows;
+  assert.equal(frozen.length, 1);
+  assert.equal(frozen[0].finding, 'invalid');
+  assert.deepEqual(JSON.parse(frozen[0].variances!), variances);
 });
 
 test('REV-28: a negative case coded not complete needs one of the two reasons in 7 CFR 275.13(e)(1); "unable to process" is refused with what to do', async () => {
