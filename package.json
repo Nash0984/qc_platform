@@ -38,6 +38,7 @@
     "keycloak:start": "docker compose -f dev/keycloak/compose.yml up",
     "dev:keycloak": "QCP_STATE=dev-keycloak QCP_DB_DIR=data/keycloak-pgdata QCP_ALLOW_DEV_KEY=1 KEYCLOAK_CLIENT_SECRET=example-dev-only-qc-platform-client-secret tsx server/server.ts",
     "db:check": "tsx scripts/db_check.ts",
+    "db:migrate": "tsx scripts/db_migrate.ts",
     "db:login": "tsx scripts/db_login.ts",
     "admin:first": "bash scripts/first_admin.sh",
     "check:scripts": "tsx scripts/check_scripts.ts",
