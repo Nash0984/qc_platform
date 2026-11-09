@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The hourly check with the State's sign-in: a notice from 10 minutes before it is due with a "Check now" button, and a dialog when the server has started refusing requests until the check is done.
+ * @file The hourly check with the State's sign-in: a notice from 10 minutes before it is due with a "Check now" button, announced to screen readers through a status region, and a dialog when the server has started refusing requests until the check is done.
  * @module components/app/recheck_sign_in
  * @see DE-7.4; docs/AUTH_DESIGN.md
  * @remarks
@@ -62,26 +62,33 @@ export function RecheckSignIn() {
   if (!r) return null;
   return (
     <>
-      {recheckSoon() && (
-        <section aria-label="Sign-in check" className="mb-6">
-          <div className="usa-alert usa-alert--warning usa-alert--slim">
-            <div className="usa-alert__body flex flex-wrap items-center justify-between gap-3">
-              <p className="usa-alert__text">
-                Once an hour, {r.label} checks that your account is still
-                active.{' '}
-                {now >= Date.parse(r.dueAt)
-                  ? 'The check is due now.'
-                  : `The next check is at ${time(r.dueAt)}.`}{' '}
-                Save your work, then select Check now. It takes a few seconds
-                and brings you back here.
-              </p>
-              <Button variant="outline" size="sm" onClick={() => recheckTrip()}>
-                Check now
-              </Button>
+      {/* WCAG 2.2.1 and 4.1.3: the status region is always on the page, so a screen reader announces the notice when it appears and again when the check falls due. */}
+      <div role="status">
+        {recheckSoon() && (
+          <section aria-label="Sign-in check" className="mb-6">
+            <div className="usa-alert usa-alert--warning usa-alert--slim">
+              <div className="usa-alert__body flex flex-wrap items-center justify-between gap-3">
+                <p className="usa-alert__text">
+                  Once an hour, {r.label} checks that your account is still
+                  active.{' '}
+                  {now >= Date.parse(r.dueAt)
+                    ? 'The check is due now.'
+                    : `The next check is at ${time(r.dueAt)}.`}{' '}
+                  Save your work, then select Check now. It takes a few seconds
+                  and brings you back here.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => recheckTrip()}
+                >
+                  Check now
+                </Button>
+              </div>
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        )}
+      </div>
       <Dialog open={blocked} onOpenChange={setBlocked}>
         <DialogContent>
           <DialogHeader>

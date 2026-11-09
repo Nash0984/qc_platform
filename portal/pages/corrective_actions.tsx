@@ -71,7 +71,7 @@ const STATUS: Record<string, string> = {
   withdrawn: 'Withdrawn',
 };
 const MOVE: Record<string, string> = {
-  submitted: 'Submit for approval',
+  submitted: 'Send for approval',
   approved: 'Approve',
   draft: 'Return to draft',
   in_progress: 'Start work',

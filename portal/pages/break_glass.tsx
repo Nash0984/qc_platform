@@ -176,8 +176,8 @@ export default function BreakGlass() {
       {setupPanel}
       {s?.configured && !ready && !has('user:admin') && (
         <Banner tone="info">
-          The emergency account has not been created yet. An administrator
-          creates it on this page first.
+          The emergency account has not been created yet. An agency
+          administrator creates it on this page first.
         </Banner>
       )}
       {has('breakglass:request') && ready && s?.configured !== false && (
