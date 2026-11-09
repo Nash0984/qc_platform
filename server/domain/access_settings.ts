@@ -508,22 +508,32 @@ export class AccessSettingsService {
       "SELECT id FROM access_changes WHERE agency_id=$1 AND status='scheduled' AND effective_at <= now()",
       [this.cfg.agencyId],
     );
-    for (const d of due) {
-      const notify = await this.db.transaction(async tx => {
+    if (due.length > 0) {
+      const notifiers = await this.db.transaction(async tx => {
+        const ids = due.map(d => d.id);
         await tx.query(
-          "UPDATE access_changes SET status='active', activated_at=now() WHERE id=$1",
-          [d.id],
+          "UPDATE access_changes SET status='active', activated_at=now() WHERE id = ANY($1)",
+          [ids],
         );
-        return this.audit.appendIn(tx, {
-          actorId: null,
-          action: 'access.activate',
-          resourceType: 'access_change',
-          resourceId: d.id,
-          outcome: 'success',
-          detail: {by: 'schedule'},
-        });
+
+        const cbs = [];
+        for (const d of due) {
+          const cb = await this.audit.appendIn(tx, {
+            actorId: null,
+            action: 'access.activate',
+            resourceType: 'access_change',
+            resourceId: d.id,
+            outcome: 'success',
+            detail: {by: 'schedule'},
+          });
+          cbs.push(cb);
+        }
+        return cbs;
       });
-      notify();
+
+      for (const cb of notifiers) {
+        cb();
+      }
     }
     if (due.length) await this.recompute();
     return due.length;
