@@ -2,14 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Policy chat screen: a threaded conversation with follow-up questions, the sources appearing first and the answer after, numbered citations that open the quoted source beside the chat, an optional case in view, the parts of a question no source covers, a refusal with nothing shown when the answer service fails, and a recorded decision on each answer.
+ * @file Policy chat screen: a threaded conversation with follow-up questions, the sources appearing first and the answer after, numbered citations that open the quoted source beside the chat, an optional case in view, the parts of a question no source covers, a refusal with nothing shown when the answer service fails, a failed turn when the answer stream stops early, the shared sign-in handling when the session ends, and a recorded decision on each answer.
  * @module pages/policy_chat
  * @remarks
  * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
  * Access: Any signed-in user; case questions need access to the case; the administrator can turn the feature off.
  */
 import {useEffect, useRef, useState} from 'react';
-import {api, S, fmtD, type Case} from '@/lib/api';
+import {
+  announceSignIn,
+  api,
+  ApiError,
+  errText,
+  S,
+  fmtD,
+  type Case,
+} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {PageHead, Banner, Chip, Loading} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
@@ -93,7 +101,8 @@ async function askStream(
   body: object,
   on: (event: string, data: StreamData) => void,
 ): Promise<void> {
-  const res = await fetch('/api/policy-chat/ask-stream', {
+  const url = '/api/policy-chat/ask-stream';
+  const res = await fetch(url, {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
@@ -103,14 +112,17 @@ async function askStream(
     body: JSON.stringify(body),
   });
   if (!res.ok || !res.body) {
-    let j: {message?: string} | null = null;
+    let j: {message?: string; error?: string} | null = null;
     try {
       j = await res.json();
     } catch {
       /* empty */
     }
-    throw new Error(
+    announceSignIn(res.status, j?.error, url);
+    throw new ApiError(
       j?.message || 'The policy chat did not answer. Try again in a minute.',
+      res.status,
+      j?.error,
     );
   }
   const reader = res.body.getReader();
@@ -339,10 +351,13 @@ export default function PolicyChat() {
     setQ('');
     setBusy(true);
     setTurns(all => [...all, {key, question, state: 'waiting'}]);
+    // The stream ends with an answer or a problem. One that closes before either (a dropped connection) is a failed turn, not one left "writing" forever.
+    let ended = false;
     try {
       await askStream(
         {question, ...(threadId ? {threadId} : caseId ? {caseId} : {})},
         (event, d) => {
+          if (event === 'answer' || event === 'problem') ended = true;
           if (event === 'sources')
             patch(key, {
               state: 'sources',
@@ -367,8 +382,20 @@ export default function PolicyChat() {
             patch(key, {state: 'failed', problem: d.message});
         },
       );
+      if (!ended)
+        patch(key, {
+          state: 'failed',
+          problem:
+            'The answer stopped before it was finished. Ask the question again.',
+        });
     } catch (e) {
-      patch(key, {state: 'failed', problem: (e as Error).message});
+      patch(key, {
+        state: 'failed',
+        problem:
+          e instanceof TypeError
+            ? 'The question did not reach the server. Check your connection and ask again.'
+            : errText(e),
+      });
     }
     setBusy(false);
     box.current?.focus();
@@ -446,7 +473,7 @@ export default function PolicyChat() {
       {off && (
         <div className="mb-4">
           <Banner tone="warn">
-            The policy chat is turned off by an administrator.
+            The policy chat is turned off by an agency administrator.
           </Banner>
         </div>
       )}
