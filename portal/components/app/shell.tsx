@@ -315,7 +315,7 @@ export function Shell({
       >
         My account
       </a>
-      <HelpButton className="usa-button usa-button--unstyled margin-top-1 text-left" />
+      <HelpButton className="usa-button usa-button--unstyled margin-top-1 text-left text-sm" />
       <div className="mt-2 flex gap-2">
         <button
           type="button"

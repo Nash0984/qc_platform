@@ -14,9 +14,10 @@ const toggleVariants = cva(
           'border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground',
       },
       size: {
-        default: 'h-9 px-2 min-w-9',
-        sm: 'h-8 px-2 min-w-8',
-        lg: 'h-10 px-3 min-w-10',
+        // Every size is at least 44px tall and wide, the button minimum in docs/DESIGN_TOKENS.md.
+        default: 'h-11 px-3 min-w-11',
+        sm: 'h-11 px-2 min-w-11',
+        lg: 'h-12 px-4 min-w-12',
       },
     },
     defaultVariants: {
