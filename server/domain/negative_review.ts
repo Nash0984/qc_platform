@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), item M(b) "00" (not applicable), required with item M codes 1 and 3, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
+ * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the up to three variances of items O and P (required when item L is code 2 and item M is not completed, or item M is code 3), the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), item M(b) "00" (not applicable), required with item M codes 1 and 3, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
  * @module domain/negative_review
- * @see FNS-245 items H to N; 7 CFR 275.13; Handbook 310 s.1350, s.1360
+ * @see FNS-245 items H to P; 7 CFR 275.13; Handbook 310 s.1350, s.1360
  * @remarks
  * Data handled: none - FNS-245 code values only, no household data.
  * Access: none - pure computation.
@@ -24,7 +24,18 @@ export interface NegativeReview {
   saveExclusion?: Record<string, boolean>;
   /** 7 CFR 275.13(e)(1): why a review coded FNS-245 item N code 3 is not complete. Only these two reasons are allowed. */
   notCompleteReason?: NotCompleteReason;
+  /** FNS-245 items O and P: up to three variances, each an FNS-380 element number and a nature code of that element (or a nature every element takes). */
+  variances?: NegativeVariance[];
 }
+
+/** One variance: item O (element) and item P (nature), paired by position. */
+export interface NegativeVariance {
+  element: string;
+  nature: string;
+}
+
+/** Most variances a negative review records (Form FNS-245 Section IV: "The reviewer can list up to 3 variances"). */
+export const MAX_NEGATIVE_VARIANCES = 3;
 
 /** The two reasons 7 CFR 275.13(e)(1) allows for a negative case reported not complete. */
 export const NOT_COMPLETE_REASONS = {
@@ -81,6 +92,34 @@ export const NegativeReviewSchema = z
         z.boolean(),
       )
       .optional(),
+    variances: z
+      .array(
+        z
+          .object({
+            element: z
+              .string()
+              .refine(e => Object.hasOwn(FNS245.variance.element, e), {
+                message: 'Choose an element number from Form FNS-245 item O.',
+              }),
+            nature: z
+              .string()
+              .refine(
+                n =>
+                  Object.hasOwn(FNS245.variance.anyElement, n) ||
+                  Object.values(FNS245.variance.element).some(el =>
+                    Object.hasOwn(el.natures, n),
+                  ),
+                {
+                  message: 'Choose a nature code from Form FNS-245 item P.',
+                },
+              ),
+          })
+          .strict(),
+      )
+      .max(MAX_NEGATIVE_VARIANCES, {
+        message: 'Record up to three variances (Form FNS-245 items O and P).',
+      })
+      .optional(),
     notCompleteReason: z
       .string()
       .refine(
@@ -93,6 +132,29 @@ export const NegativeReviewSchema = z
       .optional(),
   })
   .strict();
+
+/**
+ * Items O and P are required when item L is code 2 and item M is not completed, or when item M is code 3 (Form FNS-245 Section IV,
+ * settings/sources/fns-245-with-instructions.txt). At their option States may complete them in other cases.
+ */
+export function variancesRequired(nr: NegativeReview): boolean {
+  return (nr.reasonValid === '2' && !nr.expanded) || nr.expanded === '3';
+}
+
+/** Each variance's nature must be a nature item P takes under its element, or one that every element takes (98 and 99). */
+export function variancePairProblems(
+  variances: NegativeVariance[] | undefined,
+): string[] {
+  return (variances ?? []).flatMap((v, i) => {
+    const own = FNS245.variance.element[v.element]?.natures ?? {};
+    return Object.hasOwn(own, v.nature) ||
+      Object.hasOwn(FNS245.variance.anyElement, v.nature)
+      ? []
+      : [
+          `Variance ${i + 1}: nature ${v.nature} is not valid for element ${v.element} (Form FNS-245 item P)`,
+        ];
+  });
+}
 
 /** FNS-245 items a completed negative review must carry before it leaves Determination, in plain words for the reviewer (Handbook 310 s.1350.4). An empty list means the findings are complete. */
 export function negativeReviewProblems(
@@ -128,6 +190,10 @@ export function negativeReviewProblems(
     );
   if (!r.expanded && r.otherReason)
     out.push('Leave item M(b) empty when item M is empty');
+  if (variancesRequired(r) && !r.variances?.length)
+    out.push(
+      'Record each variance: its element (Form FNS-245 item O) and its nature (item P). Items O and P are required here',
+    );
   return out;
 }
 

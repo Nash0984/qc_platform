@@ -449,6 +449,7 @@ CREATE TABLE IF NOT EXISTS negative_case_results (
   expanded     TEXT,  -- item M
   other_reason TEXT,  -- item M(b)
   save_exclusion TEXT,  -- 7 CFR 275.13(c)(2): the SAVE facts and the test result, JSON, when the reviewer recorded them on a complete review
+  variances    TEXT,  -- FNS-245 items O and P: JSON list of {element, nature}, up to 3; null when none
   input_hash   TEXT NOT NULL CHECK (input_hash ~ '^[0-9a-f]{64}$'),
   frozen_by    TEXT NOT NULL,
   frozen_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
