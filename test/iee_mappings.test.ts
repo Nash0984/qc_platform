@@ -91,6 +91,28 @@ test('a State with no approved mapping has none; the registry never falls back t
   assert.equal(await reg.active('PA'), null);
 });
 
+test('an approved mapping that no longer passes the mapping check is refused with what to do, not a raw parse error', async () => {
+  const {e, reg, approve} = await world();
+  await approve('DE');
+  // A stored mapping from before a rule tightened. The table is append-only, so the test lifts that guard to stand in for a code change.
+  await e.db.query('ALTER TABLE iee_mappings DISABLE TRIGGER USER');
+  await e.db.query(
+    "UPDATE iee_mappings SET mapping=$1 WHERE state_code='DE' AND status='active'",
+    [JSON.stringify({not: 'a mapping'})],
+  );
+  await e.db.query('ALTER TABLE iee_mappings ENABLE TRIGGER USER');
+  await assert.rejects(
+    reg.active('DE'),
+    (x: {code?: string; status?: number; message?: string}) =>
+      x.code === 'bad_mapping' &&
+      x.status === 409 &&
+      (x.message ?? '').includes(
+        'version 1) no longer passes the mapping check',
+      ) &&
+      (x.message ?? '').includes('Propose a corrected mapping'),
+  );
+});
+
 test('only an agency administrator proposes; only the QC director decides, with a fresh second factor, and never their own proposal', async () => {
   const {reg, admin, dir, dir2, stale, rev} = await world();
   await assert.rejects(

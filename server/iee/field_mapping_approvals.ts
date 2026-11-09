@@ -135,13 +135,20 @@ export class MappingRegistry {
       "SELECT * FROM iee_mappings WHERE agency_id=$1 AND state_code=$2 AND status='active' ORDER BY version DESC LIMIT 1",
       [this.cfg.agencyId, stateCode],
     );
-    return r
-      ? {
-          version: r.version!,
-          mapping: mappingSchema.parse(JSON.parse(r.mapping)),
-          sha256: r.mapping_sha256,
-        }
-      : null;
+    if (!r) return null;
+    // A mapping approved before a rule tightened can fail today's check; say which version and what to do, instead of a raw parse error.
+    const parsed = mappingSchema.safeParse(JSON.parse(r.mapping));
+    if (!parsed.success)
+      throw new DomainError(
+        'bad_mapping',
+        `The approved field mapping for ${stateCode} (version ${r.version}) no longer passes the mapping check: ${parsed.error.issues[0]?.message ?? 'unknown problem'}. Propose a corrected mapping and have it approved, then load the extract again.`,
+        409,
+      );
+    return {
+      version: r.version!,
+      mapping: parsed.data,
+      sha256: r.mapping_sha256,
+    };
   }
 
   async propose(
