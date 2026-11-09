@@ -492,7 +492,17 @@ export class HearingService {
           `A hearing can be moved at most ${maxDays} days. Choose a date on or before ${said(addDays(ymd(h.scheduled_for), maxDays))}.`,
           409,
         );
-      // An agency delay moves the hearing only. The final-action date moves for a household postponement alone.
+      // An agency delay moves the hearing only, and cannot carry it past the final-action date (7 CFR 273.15(c)(4)).
+      if (
+        k.asked_by !== 'household' &&
+        diffDays(b.newDate, ymd(h.final_action_due)) > 0
+      )
+        throw new DomainError(
+          'past_final_action',
+          `An agency delay cannot move this hearing past ${said(ymd(h.final_action_due))}, the final action date. Choose a date on or before that day, or ask the household for a postponement.`,
+          409,
+        );
+      // The final-action date moves for a household postponement alone.
       const finalDue =
         k.asked_by === 'household'
           ? addDays(ymd(h.final_action_due), shift)

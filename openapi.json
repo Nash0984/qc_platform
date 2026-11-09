@@ -740,6 +740,11 @@
                       }
                     },
                     "additionalProperties": {}
+                  },
+                  "localAgencyCode": {
+                    "description": "The three-digit local agency code of the case (FNS-380 item 380.A.LAC), as the State gives it. Sent alone, it changes only this code.",
+                    "type": "string",
+                    "pattern": "^\\d{3}$"
                   }
                 }
               }

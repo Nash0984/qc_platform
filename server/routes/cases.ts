@@ -238,6 +238,13 @@ export function registerCaseRoutes(h: Hub): void {
               .describe(
                 'The fields to save. Required. Unknown fields and wrong values are refused with a message that names them.',
               ),
+            localAgencyCode: z
+              .string()
+              .regex(/^\d{3}$/)
+              .optional()
+              .describe(
+                'The three-digit local agency code of the case (FNS-380 item 380.A.LAC), as the State gives it. Sent alone, it changes only this code.',
+              ),
           })
           .optional(),
         response: {
@@ -257,13 +264,25 @@ export function registerCaseRoutes(h: Hub): void {
       const b = z
         .object({
           version: z.number().int().nonnegative(),
-          patch: z.record(z.string(), z.any()),
+          patch: z.record(z.string(), z.any()).optional(),
+          localAgencyCode: z
+            .string()
+            .regex(/^\d{3}$/)
+            .optional(),
         })
         .parse(req.body);
+      if (b.localAgencyCode !== undefined && !b.patch) {
+        await svc.setLocalAgencyCode(
+          await principalOf(req),
+          (req.params as {id: string}).id,
+          b.localAgencyCode,
+        );
+        return {ok: true as const, version: b.version};
+      }
       const version = await svc.update(
         await principalOf(req),
         (req.params as {id: string}).id,
-        b.patch,
+        b.patch ?? {},
         b.version,
       );
       return {ok: true as const, version};
