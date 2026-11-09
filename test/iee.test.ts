@@ -228,6 +228,70 @@ test('readers: a bad header or wrong trailer refuses the whole file; a bad row i
   );
 });
 
+test('readers: a column named constructor or __proto__ reads only the row, never an inherited value', () => {
+  const j = readJsonLines('{"a":1}\n', {
+    columns: ['a', 'constructor', '__proto__', 'toString'],
+  });
+  assert.equal(j.rows[0].a, '1');
+  for (const c of ['constructor', '__proto__', 'toString'])
+    assert.equal(Object.getOwnPropertyDescriptor(j.rows[0], c)?.value, '', c);
+});
+
+test('a mapping may fill only canonical case facts: caseKey, members, provenance and inherited names are refused', () => {
+  const raw = JSON.parse(
+    readFileSync(
+      new URL('../settings/iee/composite-test.json', import.meta.url),
+      'utf8',
+    ),
+  ) as {case: Record<string, unknown>};
+  const rule = Object.values(raw.case)[0];
+  for (const field of [
+    'caseKey',
+    'members',
+    'provenance',
+    'constructor',
+    '__proto__',
+  ]) {
+    const bad = JSON.parse(JSON.stringify(raw)) as typeof raw;
+    Object.defineProperty(bad.case, field, {
+      value: rule,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    const parsed = mappingSchema.safeParse(bad);
+    if (field === '__proto__') {
+      // zod 4 leaves the key out: the parsed mapping has no such field and a plain prototype.
+      assert.ok(parsed.success);
+      assert.equal(Object.hasOwn(parsed.data.case, field), false);
+      assert.equal(Object.getPrototypeOf(parsed.data.case), Object.prototype);
+    } else assert.equal(parsed.success, false, field);
+    const forced = {
+      ...mapping,
+      case: Object.defineProperty({...mapping.case}, field, {
+        value: mapping.case[Object.keys(mapping.case)[0]],
+        enumerable: true,
+      }),
+    };
+    assert.throws(
+      () =>
+        mapExtract(
+          forced,
+          {
+            cases: readDelimited(generate('p', 1).cases, {
+              delimiter: '|',
+              columns: CASE_COLUMNS,
+            }).rows,
+            members: [],
+          },
+          KEY,
+        ),
+      /not a canonical case fact/,
+      field,
+    );
+  }
+});
+
 test('the same case can arrive by delimited or fixed-width transport and map the same', () => {
   const a = readDelimited('K|N\nA1|7\n', {
     delimiter: '|',

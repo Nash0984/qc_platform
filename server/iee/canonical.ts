@@ -80,6 +80,12 @@ export const caseSchema = z.object({
   provenance: z.record(z.string(), z.enum(['S', 'J', 'R'])).default({}),
 });
 export type CanonicalCase = z.infer<typeof caseSchema>;
+/** The case fields an extract mapping may fill: each caseSchema field that holds a fact. Read from caseSchema, so a new fact field needs no second list; caseKey, members, provenance and the other fields are never mappable. */
+export const MAPPABLE_CASE_FIELDS: ReadonlySet<string> = new Set(
+  Object.entries(caseSchema.shape)
+    .filter(([, s]) => s.safeParse(unavailable).success)
+    .map(([k]) => k),
+);
 export type Member = z.infer<typeof memberSchema>;
 
 /** A case with every fact unavailable; mappers fill what the source supplied. */
