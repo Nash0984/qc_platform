@@ -630,7 +630,7 @@ async function negativeToSupervisoryReview(
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );
@@ -872,7 +872,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );

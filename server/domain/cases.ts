@@ -67,6 +67,8 @@ export interface CaseData {
   };
   ew: Inputs;
   sq: Inputs;
+  /** The QC figures that still hold the agency figure copied in at intake. The reviewer enters or confirms each one; until then the case shows no result, cannot accept the computation and cannot leave Determination. Left out on older cases and negative cases. */
+  sqCopied?: QcFigureKey[];
   /** The allotment the State authorized for the sample month, from the master issuance file (7 CFR 275.10(a); Handbook 310 s.231-232): the full amount before any recoupment,
    *  claim collection or returned benefits, with `restoredCents` the restored or retroactive part included in it, which QC excludes (7 CFR 275.12(e)). Whole cents. */
   authorized?: {
@@ -100,6 +102,23 @@ export interface CaseData {
   history: {at: string; by: string; text: string}[];
   returnComment?: string;
 }
+
+/** The QC figures the reviewer must enter or confirm, with the label the computation table shows. */
+const QC_FIGURE_LABEL = {
+  hh: 'Household size',
+  earned: 'Gross earned income',
+  unearned: 'Gross unearned income',
+  medical: 'Medical expenses',
+  depcare: 'Dependent care',
+  child: 'Child support paid',
+  rent: 'Rent or mortgage',
+  util: 'Utilities',
+  ed: 'Elderly or disabled member',
+  cat: 'Categorically eligible',
+  homeless: 'Homeless',
+} as const;
+type QcFigureKey = keyof typeof QC_FIGURE_LABEL;
+const QC_FIGURE_KEYS = Object.keys(QC_FIGURE_LABEL) as QcFigureKey[];
 
 /** Whole cents. */
 const cents = z.number().int().nonnegative();
@@ -175,6 +194,9 @@ const PATCH_SCHEMA = z
     negDone: z.boolean(),
     negativeReview: NegativeReviewSchema,
     sq: INPUTS_SCHEMA,
+    sqCopied: z.array(
+      z.enum(QC_FIGURE_KEYS as [QcFigureKey, ...QcFigureKey[]]),
+    ),
     cmp2: INPUTS_SCHEMA,
     authorized: z
       .object({
@@ -203,6 +225,7 @@ const WORK_FIELDS = [
   'negDone',
   'negativeReview',
   'sq',
+  'sqCopied',
   'cmp2',
   'authorized',
 ] as const;
@@ -219,6 +242,7 @@ const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
   negDone: 'negative case check',
   negativeReview: 'negative review findings',
   sq: 'QC figures',
+  sqCopied: 'confirmed QC figures',
   cmp2: 'Comparison II figures',
   authorized: 'authorized allotment',
 };
@@ -251,6 +275,27 @@ function checkTasksUnchanged(
     );
 }
 
+/** The QC figures still copied after a save. A figure the save changes counts as entered; a figure the save drops from `sqCopied` counts as confirmed. A figure once entered or confirmed cannot be marked copied again. */
+function copiedAfter(
+  cur: CaseData,
+  next: {sq?: Inputs; sqCopied?: QcFigureKey[]},
+): QcFigureKey[] {
+  const before = cur.sqCopied ?? [];
+  if (next.sqCopied?.some(k => !before.includes(k)))
+    throw new DomainError(
+      'bad_value',
+      'A QC figure you entered or confirmed cannot be marked as copied again. Change the figure instead.',
+      400,
+    );
+  const kept = next.sqCopied ?? before;
+  const sq = next.sq;
+  return sq ? kept.filter(k => sq[k] === cur.sq[k]) : kept;
+}
+
+/** The plain list of copied QC figures, for messages. */
+const copiedWords = (keys: QcFigureKey[]) =>
+  keys.map(k => QC_FIGURE_LABEL[k]).join(', ');
+
 /** 7 CFR 275.12(g) and 275.13(e): each sampled case is coded complete, not complete or not subject to review, on Form FNS-380-1 (item 7) for an active case and on Form FNS-245 (item N) for a negative case. */
 function dispositionItem(s: CaseShape): {ok: boolean; text: string} {
   const d = dispositionCodes(s.case_type);
@@ -279,17 +324,20 @@ function negativeItems(s: CaseShape): {ok: boolean; text: string}[] {
       ];
 }
 
-/** File assembly stage checks: both narratives written and no verification document marked Missing. */
+/** File assembly stage checks: both narratives written and no verification document marked Missing. A document marked Requested is not counted as filed. */
 function fileAssemblyItems(d: CaseData): {ok: boolean; text: string}[] {
   const miss = d.docs.filter(x => x.st === 'Missing').length;
+  const asked = d.docs.filter(x => x.st === 'Requested').length;
   return [
     {ok: wc(d.narrE) > 0, text: 'Case narrative written'},
     {ok: wc(d.narrF) > 0, text: 'Worksheet narrative written'},
     {
       ok: miss === 0,
       text: miss
-        ? `${miss} verification document(s) marked Missing`
-        : 'Verification documents filed by element number',
+        ? `Mark each verification item Filed or Requested: ${miss} still marked Missing`
+        : asked
+          ? `Verification items checked: ${d.docs.length - asked} filed, ${asked} requested and not yet received`
+          : 'Verification documents filed by element number',
     },
   ];
 }
@@ -840,6 +888,7 @@ export class CaseService {
       face: c.face,
       ew: c.ew,
       sq: {...c.ew},
+      ...(c.type === 'Active' ? {sqCopied: [...QC_FIGURE_KEYS]} : {}),
       ...(c.authorized
         ? {
             authorized: {
@@ -1197,13 +1246,23 @@ export class CaseService {
   ): {ok: boolean; text: string}[] {
     const d: CaseData = s.data;
     const items: {ok: boolean; text: string}[] = [];
-    if (s.case_type === 'Active')
+    const copied = d.sqCopied ?? [];
+    if (s.case_type === 'Active') {
+      items.push({
+        ok: copied.length === 0,
+        text: copied.length
+          ? `Enter or confirm each QC figure on the Computation tab. Still the agency figure: ${copiedWords(copied)}`
+          : 'QC figures entered or confirmed by the reviewer',
+      });
       items.push({
         ok: d.compReviewed,
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
+    }
     items.push(dispositionItem(s));
     if (s.case_type === 'Negative') items.push(...negativeItems(s));
+    // Until every QC figure is entered or confirmed there is no result to check.
+    if (copied.length) return items;
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
     return items;
@@ -1387,6 +1446,17 @@ export class CaseService {
         400,
       );
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
+    if (ok.data.docs) await this.checkFiledDocs(id, s.data, ok.data.docs);
+    if (s.data.sqCopied || ok.data.sqCopied) {
+      const copied = copiedAfter(s.data, ok.data);
+      ok.data.sqCopied = copied;
+      if (ok.data.compReviewed && copied.length)
+        throw new DomainError(
+          'qc_figures_copied',
+          `Enter or confirm each QC figure before you accept the computation. Still the agency figure: ${copiedWords(copied)}.`,
+          400,
+        );
+    }
     // Each changed field's value before and after goes on the audit chain, so a finding, income line or allotment can be rebuilt from it alone.
     const changes: FieldChange[] = Object.entries(ok.data).map(
       ([field, to]) => ({
@@ -1420,6 +1490,30 @@ export class CaseService {
             },
     });
     return saved;
+  }
+  /** A verification item can be marked Filed only when a document is on the case, so the case record holds what the reviewer verified. */
+  private async checkFiledDocs(
+    id: string,
+    cur: CaseData,
+    next: CaseData['docs'],
+  ) {
+    const newly = next.filter(
+      d =>
+        d.st === 'Filed' &&
+        cur.docs.find(x => x.elem === d.elem)?.st !== 'Filed',
+    );
+    if (!newly.length) return;
+    const held = await one<{n: number}>(
+      this.db,
+      "SELECT count(*)::int AS n FROM case_documents WHERE case_id=$1 AND agency_id=$2 AND state NOT IN ('rejected','superseded','disposed')",
+      [id, this.cfg.agencyId],
+    );
+    if (!held?.n)
+      throw new DomainError(
+        'document_needed',
+        `Add the document on the Documents and income tab first, then mark ${newly.map(d => d.label).join(', ')} as Filed.`,
+        400,
+      );
   }
   /** A disposition is one of the codes for the case type: FNS-380-1 item 7 on an active case (7 CFR 275.12(g)), FNS-245 item N on a negative case (7 CFR 275.13(e)). */
   private checkDisposition(r: CaseTableRow, code: unknown) {

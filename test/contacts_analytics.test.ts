@@ -315,12 +315,15 @@ test('case history: saving work names the fields in plain words, never the store
   await svc.update(
     rev1,
     mine.id,
-    {compReviewed: true, narrE: 'Words'},
+    {sqCopied: [], compReviewed: true, narrE: 'Words'},
     g.summary.version,
   );
   const after = await svc.get(rev1, mine.id);
   const line = after.data.history.at(-1)!.text;
-  assert.equal(line, 'Updated computation review, case narrative');
+  assert.equal(
+    line,
+    'Updated confirmed QC figures, computation review, case narrative',
+  );
   const who = (
     await w.db.query<{display_name: string}>(
       'SELECT display_name FROM users WHERE id=$1',
