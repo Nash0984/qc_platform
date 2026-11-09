@@ -70,30 +70,66 @@ def _datetime_columns(df: pd.DataFrame) -> list[str]:
     ]
 
 
+def _tie_safe_cut(sorted_values, position):
+    """Return the cut nearest to ``position`` that does not split a run of equal times.
+
+    A cut is valid between two rows whose times differ. Rows with the same time stay
+    in one split, so one timestamp never lands in both validation and test.
+    """
+    change = np.flatnonzero(sorted_values[1:] != sorted_values[:-1]) + 1
+    if change.size == 0:
+        raise ValueError(
+            "time_col has one distinct value, so a time split cannot separate the rows"
+        )
+    at = np.searchsorted(change, position)
+    options = change[max(at - 1, 0) : at + 1]
+    return int(options[np.argmin(np.abs(options - position))])
+
+
 def _time_indices(df, time_col, n_train, n_val):
+    missing = int(df[time_col].isna().sum())
+    if missing:
+        raise ValueError(
+            f"time_col {time_col!r} has {missing} missing value(s): fill or drop them "
+            "before splitting, so no row is placed by an empty time"
+        )
     order = df.sort_values(time_col, kind="mergesort").index.to_numpy()
+    sorted_values = df[time_col].to_numpy()[order]
+    cut_train = _tie_safe_cut(sorted_values, n_train)
+    cut_val = (
+        cut_train
+        if n_val == 0
+        else _tie_safe_cut(sorted_values, n_train + n_val)
+    )
+    if n_val and cut_val == cut_train:
+        raise ValueError(
+            f"time_col {time_col!r} has too few distinct times for a validation split "
+            "of this size; lower val_size or pass a finer time column"
+        )
     return (
-        order[:n_train],
-        order[n_train : n_train + n_val],
-        order[n_train + n_val :],
+        order[:cut_train],
+        order[cut_train:cut_val],
+        order[cut_val:],
     )
 
 
 def _group_indices(df, group_col, n_test, n_val, rng):
-    groups = df[group_col].unique()
-    rng.shuffle(groups)
-    counts = df[group_col].value_counts()
-    test_groups, val_groups, seen = set(), set(), 0
-    for group in groups:
+    # A missing group is a group of its own: factorize keeps NaN as one code.
+    codes, uniques = pd.factorize(df[group_col], use_na_sentinel=False)
+    counts = np.bincount(codes, minlength=len(uniques))
+    order = np.arange(len(uniques))
+    rng.shuffle(order)
+    test_codes, val_codes, seen = set(), set(), 0
+    for code in order:
         if seen < n_test:
-            test_groups.add(group)
+            test_codes.add(int(code))
         elif seen < n_test + n_val:
-            val_groups.add(group)
+            val_codes.add(int(code))
         else:
             break
-        seen += int(counts[group])
-    in_test = df[group_col].isin(test_groups).to_numpy()
-    in_val = df[group_col].isin(val_groups).to_numpy()
+        seen += int(counts[code])
+    in_test = np.isin(codes, sorted(test_codes))
+    in_val = np.isin(codes, sorted(val_codes))
     return (
         np.flatnonzero(~in_test & ~in_val),
         np.flatnonzero(in_val),
@@ -137,6 +173,10 @@ def split(
         )
     if target not in df.columns:
         raise KeyError(f"target column {target!r} not in frame")
+    if time_col is not None and group_col is not None:
+        raise ValueError(
+            "pass time_col or group_col, not both: a time split cannot keep groups whole"
+        )
     if time_col is None and (dt_cols := _datetime_columns(df)):
         raise TemporalSplitRequired(
             f"datetime column(s) {dt_cols} present: pass time_col=... so the split is chronological"
@@ -201,7 +241,7 @@ class TestSetTampered(LeakageError):
     """The frame handed to final_test() is not the one frozen at split time."""
 
 
-_NEGATED = re.compile(r"\b(?:not|pending|awaiting|todo)\b", re.I)
+_NEGATED = re.compile(r"\b(?:no|none|not|never|pending|awaiting|todo)\b", re.I)
 
 
 def _override_allows(pipeline_md: Path, what: str) -> bool:
