@@ -153,7 +153,7 @@ Found by read-only discovery for `docs/agent_engineering.md`. None checked by ru
 ## Whole-application review of 2026-11-09 (items that need an owner decision or a new name)
 
 - [P2] `.circleci/config.yml`: `CODACY_PROJECT_TOKEN` is a project environment variable, so CircleCI gives it to every step, including `npm ci` and `pnpm install`. Move it into a CircleCI context attached only to the `coverage` job. Needs the owner to create the context in CircleCI and approve its name.
-- [P2] `server/db/client.ts:295`: every server start runs `migrate()` over `DATABASE_URL_DIRECT` (the migration login, `docs/DATABASE.md:20`), so each server process holds a login that can `SET ROLE qcp_owner`. Move migration to a deploy-time script and have production only check the checksum. Needs an approved script name (proposed: `db:migrate`).
+- [Closed 2026-11-09: `db:migrate` approved by Graham O'Neill; production now only checks the schema, and `npm run db:migrate` migrates, on branch build/names-sl] [P2] `server/db/client.ts:295`: every server start runs `migrate()` over `DATABASE_URL_DIRECT` (the migration login, `docs/DATABASE.md:20`), so each server process holds a login that can `SET ROLE qcp_owner`. Move migration to a deploy-time script and have production only check the checksum. Needs an approved script name (proposed: `db:migrate`).
 - [P3] `scripts/ci_runner_setup.sh:79` and `:87`: the apt-get-only sudo rule and `docker` group membership both give a job root, and the runner is persistent. Register the runner with `--ephemeral` on a fresh VM, or bake the Playwright packages into the image and drop sudo and docker. Changes the owner's runner, so it waits for the owner.
 
 ## Security passes of 2026-11-01

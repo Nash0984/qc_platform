@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Extra checks before approval: while the extra check list settings approved at gate HG-10 are on, runs each published per-element rule list that has passing evidence over the extract of cases still waiting for approval, keeps one flag per case and FNS 380-1 element, shows the note to the people who work, support or answer calls about those cases, and records what the worker did about each flag.
+ * @file Extra checks before approval: while the extra check list settings approved at gate HG-10 are on, runs each published per-element rule list whose own approved setting is on and that has passing evidence over the extract of cases still waiting for approval, keeps one flag per case and FNS 380-1 element, shows the note to the people who work, support or answer calls about those cases, and records what the worker did about each flag.
  * @module domain/pre_approval
  * @see docs/PRE_APPROVAL_CHECKS.md; 7 CFR 273.2; docs/M-25-21_DETERMINATION.md
  * @remarks
@@ -445,21 +445,37 @@ export class PreApprovalService {
     return cur?.enabled === true;
   }
 
-  /** The element lists with evidence that passes every promotion gate for the bytes and scoring code in use now. */
+  /**
+   * The element lists this run may use: each one's own approved setting is on, names this file, and rests on evidence for these exact bytes,
+   * and that evidence passes every promotion gate for the scoring code in use now.
+   */
   private async withEvidence(
     lists: DeliveredElementList[],
     now: Date,
   ): Promise<DeliveredElementList[]> {
-    const ev = new SecondLookSettingsService(
+    const settings = new SecondLookSettingsService(
       this.db,
       this.cfg,
       this.audit,
       this.dir,
-    ).evidence;
+    );
     const out: DeliveredElementList[] = [];
-    for (const l of lists)
-      if (await ev.passing(l.file, 'core,buffer', l.list.fileSha256, now))
+    for (const l of lists) {
+      const active = await settings.current(l.code);
+      if (!active?.enabled || active.listFile !== l.file || !active.evidenceId)
+        continue;
+      const approved = await settings.evidence.get(active.evidenceId);
+      if (approved.rulesSha256 !== l.list.fileSha256) continue;
+      if (
+        await settings.evidence.passing(
+          l.file,
+          'core,buffer',
+          l.list.fileSha256,
+          now,
+        )
+      )
         out.push(l);
+    }
     return out;
   }
 
