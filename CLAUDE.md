@@ -24,11 +24,11 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 ## Git
 
 - The merge gate is `npm run verify` on the pull request's head commit.
-- GitHub Actions runs it on each push (`.github/workflows/verify.yml`).
+- GitHub Actions runs it only when started by hand (`.github/workflows/verify.yml`, `workflow_dispatch`). Pushes do not start it.
 - CircleCI runs the same jobs on each push (`.circleci/config.yml`).
 - Both use the same 5 jobs: checks, 3 test parts on Postgres 18.6, and changed-line coverage.
 - With the repository variable `QCP_RUNNER` set to `qcp-ci`, the GitHub Actions jobs run on the self-hosted runner that `scripts/ci_runner_setup.sh` sets up (`docs/CONVENTIONS.md`, "Self-hosted runner").
-- Each service posts its own check on the PR.
+- Each service posts its own check on the PR when it runs.
 - A green run from either service on the head commit passes the gate.
 - A red run from either service blocks the merge until it is fixed.
 - A run the service could not start (billing, credits) counts as no result.

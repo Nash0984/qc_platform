@@ -1,15 +1,17 @@
 name: verify
 
-# Runs npm run verify on every push, split the way scripts/verify.sh allows: one job runs every
+# Runs npm run verify when started by hand, split the way scripts/verify.sh allows: one job runs every
 # step but the tests, three jobs each run one part of the tests on Postgres with coverage, and a
 # last job merges the three coverage reports for the changed-line check and sends them to Codacy.
 # One job running all the tests on the embedded database took 1509 s against its 1550 s limit
 # (run 42199429661) and went over on run 42251947907; one part on Postgres with coverage took at
 # most 445 s against its 560 s limit (CircleCI, 2026-10-27, scripts/verify.sh).
-# Push only: a pull request's head is a push too, and Codacy needs coverage for each branch head
-# and for the main commit it branched from.
+# Started by hand only (Actions tab, "Run workflow", or the API), owner decision 2026-11-09: GitHub
+# Actions has not started a job since the billing stop of 2026-11-07, and a push-triggered run that
+# never starts only adds red checks to each pull request. Run it by hand on a branch, for example on
+# the self-hosted runner (QCP_RUNNER, scripts/ci_runner_setup.sh).
 on:
-  push:
+  workflow_dispatch:
 
 permissions:
   contents: read
