@@ -15,7 +15,7 @@ import {randomBytes} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {startSecurityExport} from '../server/audit/siem.js';
-import type {AgencyConfig} from '../server/config.js';
+import {roleName, type AgencyConfig} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
 import {createFirstAccount} from '../scripts/create_admin.js';
 
@@ -1009,6 +1009,15 @@ test('the security manager refuses: the roles do not apply, and the request keep
   assert.equal(decided.length, 1);
   assert.equal(decided[0].detail.decision, 'refuse');
   assert.equal(decided[0].detail.reason, row.reason);
+  // The administrator who asked is told (walkthrough F6).
+  const told = (
+    await w.e.db.query<{message: string}>(
+      "SELECT message FROM account_notices WHERE user_id=$1 AND kind='role_request_decided'",
+      [w.adminId],
+    )
+  ).rows;
+  assert.equal(told.length, 1);
+  assert.match(told[0].message, /refused your role request for New Admin/);
 });
 
 test('a role that is not privileged applies at once when an administrator makes an account, as before (SEC-101(c), gate HG-14)', async () => {
@@ -1108,6 +1117,15 @@ test('Change role replaces the role: a privileged role that conflicts with the o
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.deepEqual(ok.json.roles, [to]);
   assert.deepEqual(await w.rolesOf(pid), [to], 'one role, the one asked for');
+  // The administrator who sent the request is told the outcome (walkthrough F6).
+  const me = (await w.send(w.admin, 'GET', '/api/auth/me')).json as unknown as {
+    notices: {kind: string; message: string}[];
+  };
+  const told = me.notices.find(n => n.kind === 'role_request_decided');
+  assert.ok(told, 'the requester has a notice');
+  assert.match(told.message, /approved your role request/);
+  assert.ok(told.message.includes(roleName(w.e.cfg, to)));
+  assert.ok(told.message.includes('Moves to the new duty'));
 });
 
 test('turning a privileged account back on with all its roles keeps every role after approval (walkthrough F9)', async () => {

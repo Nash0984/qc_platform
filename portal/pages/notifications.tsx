@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the user's notification list from live cases and the decision queue, with read marks and filters.
+ * @file Builds the user's notification list from notices about their own account (such as a role request decision), live cases and the decision queue, with read marks and filters.
  * @module pages/notifications
  * @remarks
  * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
@@ -54,7 +54,18 @@ const readSet = (): Set<string> => {
 
 /** Notifications are derived from live case and decision-queue state; nothing here is stored except the per-viewer read marks. */
 export async function loadNotes(): Promise<Note[]> {
-  const out: Note[] = [];
+  // Notices about the person's own account, such as the decision on a role request they sent.
+  const out: Note[] = (S.me?.notices ?? []).map(n => ({
+    id: `acct:${n.id}`,
+    kind: 'alert' as const,
+    title:
+      n.kind === 'role_request_decided'
+        ? 'Role request decided'
+        : 'About your account',
+    body: n.message,
+    when: n.createdAt,
+    to: n.kind === 'role_request_decided' ? '/accounts' : '/',
+  }));
   if (!hasAny('case:read:assigned', 'case:read:unit', 'case:read:all'))
     return out;
   const cases = await api<Case[]>('GET', '/api/cases');

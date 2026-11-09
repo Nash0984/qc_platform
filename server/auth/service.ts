@@ -769,6 +769,11 @@ export class AuthService {
             detail: {request: id, decision, reason, roles, gate: 'HG-14'},
           }),
         );
+        await this.tellRequester(tx, r.requested_by, r.user_id, p.id, {
+          decision,
+          roles,
+          reason,
+        });
         return () => told.forEach(f => f());
       });
     } catch (e) {
@@ -800,6 +805,35 @@ export class AuthService {
       await this.lockDeciders(tx);
       if (await this.isLastDecider(userId, tx)) throw this.lastDeciderError();
     }
+  }
+
+  /** Tells the administrator who sent a role request how it was decided, in the decision's transaction. They see it on their next page load (account_notices kind role_request_decided). */
+  private async tellRequester(
+    tx: Queryable,
+    requester: string,
+    userId: string,
+    deciderId: string,
+    d: {decision: 'approve' | 'refuse'; roles: string[]; reason: string},
+  ) {
+    const name = async (id: string) =>
+      (
+        await one<{display_name: string}>(
+          tx,
+          'SELECT display_name FROM users WHERE id=$1',
+          [id],
+        )
+      )?.display_name ?? 'the person';
+    const who = await name(deciderId);
+    const person = await name(userId);
+    const roles = d.roles.map(r => roleName(this.cfg, r)).join(', ');
+    const message =
+      d.decision === 'approve'
+        ? `${who} approved your role request for ${person}. Their roles are now: ${roles}. Reason: ${d.reason}`
+        : `${who} refused your role request for ${person} (${roles}). Their roles did not change. Reason: ${d.reason}`;
+    await tx.query(
+      "INSERT INTO account_notices (id, agency_id, user_id, kind, message) VALUES ($1,$2,$3,'role_request_decided',$4)",
+      [randomUUID(), this.cfg.agencyId, requester, message],
+    );
   }
 
   /** What the decider is told about a request for the break-glass account, which changes only through its own two-approver flow (CWE-863). */
@@ -1211,7 +1245,8 @@ export class AuthService {
         | 'account_disabled'
         | 'account_enabled'
         | 'inactivity_warning'
-        | 'sign_in_reset';
+        | 'sign_in_reset'
+        | 'role_request_decided';
       message: string;
       createdAt: Date;
     }>(
