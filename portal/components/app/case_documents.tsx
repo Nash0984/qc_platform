@@ -207,7 +207,9 @@ function VerifyForm({
           onChange={e => setF({...f, note: e.target.value})}
         />
         <Actions>
-          <Button type="submit">Record the verification</Button>
+          <Button type="submit" aria-disabled={chk.busy}>
+            Record the verification
+          </Button>
         </Actions>
       </Form>
     </div>
@@ -410,7 +412,9 @@ function Income({id, docs}: {id: string; docs: CaseDocument[]}) {
                 value={n.amount}
                 onChange={e => setN({...n, amount: e.target.value})}
               />
-              <Button type="submit">Add the income line</Button>
+              <Button type="submit" aria-disabled={addChk.busy}>
+                Add the income line
+              </Button>
               <Button type="button" variant="outline" onClick={imp}>
                 Read income from the extract
               </Button>
