@@ -234,4 +234,15 @@ test('policyChat.search: off by default; an agency can turn it on; a wrong size,
     validateInvariants(withSearch(on, [])).join(' '),
     /add the host of https:\/\/embed\.agency\.example\/v1 to outboundHosts/,
   );
+  // The key goes to this server, so plain http and an address carrying a user or password are refused; a server on the same machine may use http.
+  for (const baseUrl of [
+    'http://embed.agency.example/v1',
+    'https://user:pw@embed.agency.example/v1',
+  ])
+    assert.throws(() => withSearch({...on, baseUrl}), /plain https address/);
+  assert.equal(
+    withSearch({...on, baseUrl: 'http://localhost:8080/v1'}, ['localhost'])
+      .policyChat?.search?.baseUrl,
+    'http://localhost:8080/v1',
+  );
 });
