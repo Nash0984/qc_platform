@@ -71,6 +71,7 @@ async function world() {
   const approverId = await mk('approver@t.example', ['policy_staff']);
   const adminId = await mk('admin@t.example', ['system_admin']);
   const directorId = await mk('director@t.example', ['qc_director']);
+  const countyId = await mk('county@t.example', ['county_staff']);
   const P = (id: string) => auth.principalOf(id, 2, new Date());
   return {
     cfg,
@@ -91,6 +92,7 @@ async function world() {
     owner: await P(ownerId),
     admin: await P(adminId),
     director: await P(directorId),
+    county: await P(countyId),
   };
 }
 const ymd = (n: number) => agencyDay(n);
@@ -1053,6 +1055,44 @@ test('a plan from a finding links to its case by review number, and the list sho
   ).find(r => r.id === id);
   assert.equal(listed?.caseId, c.id);
   assert.equal(listed?.reviewNo, c.review_no);
+});
+
+test('a reader without ca:write sees the case link only when the case is in their own office', async () => {
+  const w = await world();
+  await seedCases(w, 2026, [null]);
+  const c = (
+    await w.db.query<{id: string; review_no: string; office: string}>(
+      'SELECT id, review_no, office FROM cases WHERE agency_id=$1',
+      [w.cfg.agencyId],
+    )
+  ).rows[0];
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    office: w.county.office ?? undefined,
+    reviewNo: c.review_no,
+  });
+  interface Row {
+    id: string;
+    caseId: string | null;
+    reviewNo: string | null;
+  }
+  const seenBy = async () =>
+    ((await w.ca.list(w.county)) as Row[]).find(r => r.id === id);
+  await w.db.query('UPDATE cases SET office=$2 WHERE id=$1', [
+    c.id,
+    'Another Office',
+  ]);
+  const other = await seenBy();
+  assert.ok(other, 'the plan is in the reader office, so it is listed');
+  assert.equal(other.caseId, null);
+  assert.equal(other.reviewNo, null);
+  await w.db.query('UPDATE cases SET office=$2 WHERE id=$1', [
+    c.id,
+    w.county.office,
+  ]);
+  const same = await seenBy();
+  assert.equal(same?.caseId, c.id);
+  assert.equal(same?.reviewNo, c.review_no);
 });
 
 test('a plan with no review number has no case link', async () => {

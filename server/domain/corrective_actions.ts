@@ -7,7 +7,7 @@
  * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N
  * @remarks
  * Data handled: plan title, office, element, owner and notes, and the review number of the case a plan answers (a case key, with no client name or benefit); no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates, and counts the active and negative cases of the year by their disposition code without reading any case record.
- * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
+ * Access: `ca:read` to list (without `ca:write`, only the user's own office, and the case link only for a case in that office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -571,13 +571,20 @@ export class CorrectiveActionService {
         )
       )?.d ?? DUE_SOON_DAYS;
     const rows = await q<
-      PlanRow & {owner_name: string | null; review_no: string | null}
+      PlanRow & {
+        owner_name: string | null;
+        review_no: string | null;
+        case_office: string | null;
+      }
     >(
       this.db,
-      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name, k.review_no AS review_no FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id LEFT JOIN cases k ON k.id=c.case_id
+      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name, k.review_no AS review_no, k.office AS case_office FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id LEFT JOIN cases k ON k.id=c.case_id
       WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`,
       all ? [this.cfg.agencyId] : [this.cfg.agencyId, p.office],
     );
+    // A plan can answer a case in another office. A person who reads only their own office's plans sees the case link only when the case is in that office.
+    const sees = (r: {case_office: string | null}) =>
+      all || (r.case_office !== null && r.case_office === p.office);
     return rows.map(r => ({
       id: r.id,
       title: r.title,
@@ -589,8 +596,8 @@ export class CorrectiveActionService {
       due: r.due_text,
       status: r.status,
       trainingModuleId: r.training_module_id,
-      caseId: r.case_id,
-      reviewNo: r.review_no,
+      caseId: sees(r) ? r.case_id : null,
+      reviewNo: sees(r) ? r.review_no : null,
       closedAt: r.closed_at,
       createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
