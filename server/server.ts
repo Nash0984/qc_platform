@@ -66,7 +66,13 @@ try {
 }
 const added = await seedRules(db);
 if (added) console.log(`Seeded ${added} rule records into the database`);
-const key = loadDataKey();
+let key: Buffer;
+try {
+  key = loadDataKey(cfg.environment);
+} catch (e) {
+  console.error(`Refusing to start: ${(e as Error).message}`);
+  process.exit(1);
+}
 await syncWorkflowMarks(db, cfg);
 
 const userCount = (
