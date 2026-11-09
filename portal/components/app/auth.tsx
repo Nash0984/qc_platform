@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sign-in screens: the agency sign-in buttons and the message when a return from the agency's sign-in fails, email and password, passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
+ * @file Sign-in screens, which send one sign-in step at a time: the agency sign-in buttons and the message when a return from the agency's sign-in fails, email and password, passkey or security key registration and use, and the authenticator app code for the roles the agency allows it. A person who lost their key is told to ask their security manager for a sign-in reset.
  * @module components/app/auth
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -92,12 +92,19 @@ export function Auth({onDone}: {onDone: () => void}) {
       else void startEnroll();
     } else setStage('verify');
   };
+  // One sign-in step at a time: a second click on Sign in, a code button or a passkey button while one is sending is ignored.
+  // Each click is its own browser event, and React re-renders between them, so the second click sees busy.
+  const [busy, setBusy] = useState(false);
   const wrap = async (f: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
     setErr('');
     try {
       await f();
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -219,7 +226,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           autoComplete="current-password"
         />
         <Actions>
-          <Button className="w-full" type="submit">
+          <Button className="w-full" type="submit" aria-disabled={busy}>
             Sign in
           </Button>
         </Actions>
@@ -229,7 +236,7 @@ export function Auth({onDone}: {onDone: () => void}) {
       <div className="usa-alert usa-alert--warning usa-alert--slim">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
-            Your agency's sign-in is not set up yet. Ask your system
+            Your agency's sign-in is not set up yet. Ask your agency
             administrator.
           </p>
         </div>
@@ -296,6 +303,7 @@ export function Auth({onDone}: {onDone: () => void}) {
     <Button
       variant={keyOnly ? 'default' : 'outline'}
       className="mt-2 w-full"
+      aria-disabled={busy}
       onClick={() =>
         wrap(async () => {
           await passkeyRegister('Passkey');
@@ -366,7 +374,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           {Err()}
           {enroll && Otp()}
           <Actions>
-            <Button className="w-full" type="submit">
+            <Button className="w-full" type="submit" aria-disabled={busy}>
               Confirm code
             </Button>
           </Actions>
@@ -388,6 +396,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         {Err()}
         <Button
           className="mt-2 w-full"
+          aria-disabled={busy}
           onClick={() =>
             wrap(async () => {
               await passkeyAuth('login');
@@ -429,7 +438,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         {Err()}
         {Otp()}
         <Actions>
-          <Button className="w-full" type="submit">
+          <Button className="w-full" type="submit" aria-disabled={busy}>
             Verify code
           </Button>
         </Actions>
@@ -437,6 +446,7 @@ export function Auth({onDone}: {onDone: () => void}) {
       <Button
         variant="outline"
         className="mt-2 w-full"
+        aria-disabled={busy}
         onClick={() =>
           wrap(async () => {
             await passkeyAuth('login');

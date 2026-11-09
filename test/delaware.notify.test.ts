@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Application tests for Delaware's client reminders: consent per channel, STOP reply, quiet hours, content limits, delivery status with retries, and provider chosen by configuration.
+ * @file Application tests for Delaware's client reminders: consent per channel, STOP reply, quiet hours, content limits, delivery status with retries, provider chosen by configuration, and each message sent once when send runs overlap.
  * @module delaware.notify.test
  * @see DE-5.2 to DE-5.6
  * @remarks
@@ -15,6 +15,7 @@ import {createHmac, randomBytes} from 'node:crypto';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {NotificationService} from '../server/domain/notify/service.js';
+import {startBackground} from '../server/background.js';
 import {
   ConsoleProvider,
   registerProvider,
@@ -53,7 +54,14 @@ async function world(provider = 'console') {
   );
   console_.sent.length = 0;
   flaky.calls = 0;
-  return {n: new NotificationService(db, cfg, audit), admin, reviewer, db};
+  return {
+    n: new NotificationService(db, cfg, audit),
+    admin,
+    reviewer,
+    db,
+    cfg,
+    audit,
+  };
 }
 const consent = (over: Record<string, unknown> = {}) => ({
   caseRef: '260001',
@@ -239,4 +247,84 @@ test('reminders: an unknown or missing provider fails closed', async () => {
     w.n.dispatchDue(new Date('2026-10-14T15:01:00Z')),
     /not registered/,
   );
+});
+
+test('reminders: two send runs at the same time (two servers, or a slow run and the next tick) send each message once', async () => {
+  const w = await world();
+  await w.n.grantConsent(w.admin, consent());
+  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  await w.n.schedule(
+    w.admin,
+    sched({milestone: 'interview-3d', sendAfter: '2026-10-14T15:00:00Z'}),
+  );
+  const other = new NotificationService(w.db, w.cfg, w.audit);
+  const now = new Date('2026-10-14T15:01:00Z');
+  const [a, b] = await Promise.all([
+    w.n.dispatchDue(now),
+    other.dispatchDue(now),
+  ]);
+  assert.equal(a.sent + b.sent, 2, 'two messages, two sends in all');
+  assert.equal(
+    console_.sent.length,
+    2,
+    'the provider was called once per message',
+  );
+  assert.equal(
+    (await w.n.dispatchDue(new Date('2026-10-14T16:00:00Z'))).sent,
+    0,
+    'a later run finds nothing left to send',
+  );
+});
+
+test('reminders: the send timer skips its tick while the last send run is still going', async t => {
+  const w = await world();
+  t.mock.timers.enable({apis: ['setInterval']});
+  const before = process.env.QCP_SCHEDULER;
+  process.env.QCP_SCHEDULER = '1';
+  t.after(() => {
+    if (before === undefined) delete process.env.QCP_SCHEDULER;
+    else process.env.QCP_SCHEDULER = before;
+  });
+  let calls = 0;
+  let finish = () => {};
+  const slow = {
+    dispatchDue: () => {
+      calls++;
+      return new Promise<void>(r => {
+        finish = r;
+      });
+    },
+    scheduleReminders: async () => {},
+  };
+  const idle = async () => {};
+  const hooks: (() => Promise<void>)[] = [];
+  const app = {
+    addHook: (_n: string, f: () => Promise<void>) => hooks.push(f),
+    log: {error: () => {}},
+  };
+  startBackground(
+    app as never,
+    {
+      cfg: w.cfg,
+      audit: w.audit,
+      bg: {sweep: idle},
+      access: {sweep: idle},
+      notifySvc: slow,
+      alertSvc: {evaluate: idle, sendSummariesIfDue: idle},
+      qaFlags: {generate: idle},
+    } as never,
+  );
+  assert.ok(
+    w.cfg.notifications,
+    'the test agency has household notifications set up',
+  );
+  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(60_000);
+  assert.equal(calls, 1, 'no second run while the first is still sending');
+  finish();
+  await new Promise(r => setImmediate(r));
+  t.mock.timers.tick(60_000);
+  assert.equal(calls, 2, 'the next tick after the run ends starts a new run');
+  for (const h of hooks) await h();
 });

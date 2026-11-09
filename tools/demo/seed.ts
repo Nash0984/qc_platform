@@ -762,7 +762,7 @@ if (
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
   const audit = new Audit(db, cfg.agencyId);
-  const auth = new AuthService(db, cfg, audit, loadDataKey());
+  const auth = new AuthService(db, cfg, audit, loadDataKey(cfg.environment));
   const svc = new CaseService(
     db,
     cfg,
