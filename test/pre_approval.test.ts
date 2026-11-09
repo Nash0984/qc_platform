@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests extra checks before approval: a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
+ * @file Tests extra checks before approval: a run needs the extra check list settings on and passing evidence for each element list, an emergency off stops runs and hides flags, a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
  * @module pre_approval.test
  * @see docs/PRE_APPROVAL_CHECKS.md
  * @remarks
@@ -30,6 +30,8 @@ import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {emptyCase, has, type CanonicalCase} from '../server/iee/canonical.js';
 import {caseKeyOf} from '../server/iee/mapping.js';
 import type {Principal} from '../server/policy/permissions.js';
+import {insertEvidence} from './second_look_evidence_fixture.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 
 const KEY = '33'.repeat(32);
 const NOW = new Date('2026-10-14T12:00:00Z');
@@ -118,7 +120,7 @@ function mkCase(
   };
 }
 
-async function world(opts: {on?: boolean} = {}) {
+async function world(opts: {on?: boolean; approved?: boolean} = {}) {
   const e = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
     c.preApproval = {enabled: opts.on ?? true, sourceLabel: 'pending'};
@@ -210,6 +212,21 @@ async function world(opts: {on?: boolean} = {}) {
       );
     return id;
   };
+  // The extra check list settings are on (HG-10) and the 311 list has passing evidence, unless the test says otherwise.
+  if (opts.approved ?? true) {
+    const evId = await insertEvidence(
+      e.db,
+      agency,
+      'learned_el311.csv',
+      'core,buffer',
+      'w3',
+      {dir},
+    );
+    await e.db.query(
+      "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,'learned_el311.csv','core,buffer','Turn the extra checks on for the pilot','active','w1',$3,now(),'Approved for the pilot',$4)",
+      [randomUUID(), agency, qdir.id, evId],
+    );
+  }
   const svc = new PreApprovalService(e.db, e.cfg, e.audit, () => KEY, dir);
   return {
     e,
@@ -611,4 +628,54 @@ test('a case in the QC sample is never checked, so no flag points staff at it', 
     ).rows[0].n_cases,
     5,
   );
+});
+
+test('an emergency off stops every run and hides the flags already shown', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  assert.equal((await w.svc.generate('system', NOW))!.flags, 3);
+  assert.equal((await w.svc.list(w.w1)).items.length, 1);
+  await new SecondLookSettingsService(
+    w.e.db,
+    w.e.cfg,
+    w.e.audit,
+    w.dir,
+  ).emergencyOff(w.qdir, 'Rules look wrong, stop them now');
+  assert.equal((await w.svc.list(w.w1)).items.length, 0);
+  assert.equal((await w.svc.forCase(w.w1, '1001')).items.length, 0);
+  await w.extract(CASES(), '2026-10-14T08:00:00Z');
+  assert.equal(await w.svc.generate('system', NOW), null);
+  const n = await w.e.db.query<{n: number}>(
+    'SELECT count(*)::int n FROM preapproval_runs',
+  );
+  assert.equal(n.rows[0].n, 1, 'no run after the switch-off');
+});
+
+test('with no approved settings, or no passing evidence for a list, that list is not used', async () => {
+  const none = await world({approved: false});
+  await none.extract(CASES(), '2026-10-14T06:00:00Z');
+  assert.equal(await none.svc.generate('system', NOW), null);
+
+  const cases: [string, Parameters<typeof insertEvidence>[5]][] = [
+    ['evidence that fails a promotion gate', {failAccuracy: true}],
+    ['evidence older than the limit', {preparedAt: '2025-01-01T00:00:00Z'}],
+    ['evidence scored by other code', {codeSha256: 'b'.repeat(64)}],
+  ];
+  for (const [what, o] of cases) {
+    const w = await world({approved: false});
+    await w.extract(CASES(), '2026-10-14T06:00:00Z');
+    const ev = await insertEvidence(
+      w.e.db,
+      w.e.cfg.agencyId,
+      'learned_el311.csv',
+      'core,buffer',
+      'w3',
+      {dir: w.dir, ...o},
+    );
+    await w.e.db.query(
+      "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,'learned_el311.csv','core,buffer','Turn the extra checks on for the pilot','active','w1',$3,now(),'Approved for the pilot',$4)",
+      [randomUUID(), w.e.cfg.agencyId, w.qdir.id, ev],
+    );
+    assert.equal(await w.svc.generate('system', NOW), null, what);
+  }
 });

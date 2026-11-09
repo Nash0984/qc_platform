@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs the second-look evidence path from start to finish on invented but realistic labelled cases: prepare evidence with the delivered rule list, read the gates, have a second person approve, turn the list on, and check that the accuracy monitor sees the list. The invented errors are tied to the list, so this proves the machinery, not the list's accuracy on a State's cases.
+ * @file Runs the second-look evidence path from start to finish on invented but realistic labelled cases: prepare evidence with the delivered rule list, read the gates, record the list's source in the model source register, have a second person approve, turn the list on, and check that the accuracy monitor sees the list. The invented errors are tied to the list, so this proves the machinery, not the list's accuracy on a State's cases.
  * @module second_look_end_to_end.test
  * @see HG-10; X-16.2; docs/ML_PIPELINE_REVIEW_2026-10-14.md
  * @remarks
@@ -16,6 +16,9 @@ import {SecondLookSettingsService} from '../server/domain/second_look_settings.j
 import {ModelMonitoringService} from '../server/domain/model_monitoring.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
+import {ModelSourceService} from '../server/domain/model_sources.js';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {
   indexRules,
   loadDeliveredList,
@@ -131,6 +134,17 @@ test('evidence, gates, approval and monitoring work end to end on realistic inve
     r.pass,
     'every gate passes: ' + JSON.stringify(r.gates.filter(g => !g.pass)),
   );
+  // The director records where the delivered lists come from, which turning a list on needs (X-3.5).
+  const manifest = JSON.parse(
+    readFileSync(join(SECOND_LOOK_DIR, 'MANIFEST.json'), 'utf8'),
+  ) as {source: string};
+  await new ModelSourceService(e.db, e.cfg, e.audit).record(director, {
+    name: manifest.source,
+    // settings/screening/giannella-snap-qc/SOURCE.md: Apache 2.0, with the license text in LICENSE beside it.
+    basis: 'open_license',
+    licenseId: 'Apache-2.0',
+    termsUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+  });
   const {id} = await settings.propose(admin, {
     enabled: true,
     listFile: FILE,

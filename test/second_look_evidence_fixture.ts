@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Test helper that stores a piece of second-look evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list. The evidence records the digest of the named list as it loads from the delivery folder now, and the running scoring code digest unless the test names another.
+ * @file Test helper that stores a piece of second-look evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list. The evidence records the digest of the named list as it loads from the delivery folder now, and the running scoring code digest unless the test names another. It also records the folder's source in the model source register, as turning a list on needs.
  * @module second_look_evidence_fixture
  * @see docs/SECOND_LOOK_DESIGN.md (slice 7)
  * @remarks
@@ -10,6 +10,8 @@
  * Access: none - test support only.
  */
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import type {Db} from '../server/db/client.js';
 import {
   backtest,
@@ -117,6 +119,7 @@ export async function insertEvidence(
     skewB: o.skewB,
   });
   const hold = cases.filter(c => c.month.startsWith('2024'));
+  await recordSource(db, agencyId, preparedBy, o.dir ?? SECOND_LOOK_DIR);
   const id = randomUUID();
   await db.query(
     'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, rules_sha256, code_sha256, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,COALESCE($16::timestamptz, now()))',
@@ -144,4 +147,28 @@ export async function insertEvidence(
     ],
   );
   return id;
+}
+
+/** Records the source the folder's manifest names in the model source register, once, so a list from that folder can be turned on. A folder with no source needs none. */
+export async function recordSource(
+  db: Db,
+  agencyId: string,
+  by: string,
+  dir: string = SECOND_LOOK_DIR,
+): Promise<void> {
+  let source: unknown;
+  try {
+    source = (
+      JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as {
+        source?: unknown;
+      }
+    ).source;
+  } catch {
+    return;
+  }
+  if (typeof source !== 'string') return;
+  await db.query(
+    "INSERT INTO model_sources (id,agency_id,name,basis,note,recorded_by) VALUES ($1,$2,$3,'own_work','test record',$4) ON CONFLICT DO NOTHING",
+    [randomUUID(), agencyId, source, by],
+  );
 }

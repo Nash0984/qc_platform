@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the second-look accuracy monitor: month classes (thin, ok, warning, alert), a seeded bad month that raises one alert for QA leads and no repeat on a second run, a thin month that is never judged, and the refusal of people without permission.
+ * @file Tests the second-look accuracy monitor: it measures the share of flagged cases with a QC error in their final result (the back-test's measure, not the recheck decision) for the approved list digest only; month classes (thin, ok, warning, alert), a seeded bad month that raises one alert for QA leads and no repeat on a second run, a thin month that is never judged, and the refusal of people without permission.
  * @module model_monitoring.test
  * @see X-16.2; HG-10
  * @remarks
@@ -72,7 +72,24 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
     note: 'Approved for the pilot',
   });
 
-  const seed = async (month: string, reviewed: number, corrected: number) => {
+  const sha = (
+    await e.db.query<{rules_sha256: string}>(
+      'SELECT rules_sha256 FROM second_look_evidence LIMIT 1',
+    )
+  ).rows[0].rules_sha256;
+  const t = (
+    await e.db.query<{office: string; data: string; due_date: unknown}>(
+      'SELECT office, data, due_date FROM cases WHERE id=$1',
+      [caseId],
+    )
+  ).rows[0];
+  /** One run of `judged` flagged cases with a final QC result, `errors` of them ineligible; `list` is the digest the run used. */
+  const seed = async (
+    month: string,
+    judged: number,
+    errors: number,
+    list = sha,
+  ) => {
     const run = randomUUID();
     await e.db.query(
       'INSERT INTO second_look_runs (id,agency_id,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,comparison_seed,n_cases,n_flagged,n_not_flagged,n_unavailable,n_comparison,run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,0,0,$13)',
@@ -83,38 +100,58 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
         'm',
         '1',
         FILE,
-        'b'.repeat(64),
+        list,
         '05',
         'core',
         's',
-        reviewed,
-        reviewed,
+        judged,
+        judged,
         admin.id,
       ],
     );
-    for (let i = 0; i < reviewed; i++) {
+    for (let i = 0; i < judged; i++) {
+      const cid = randomUUID();
+      await e.db.query(
+        "INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,'Active',$5,$6,stage_mark('cleared'),$7,$8)",
+        [
+          cid,
+          agency,
+          `M-${run}-${i}`,
+          `M${month}${i}${list[0]}`,
+          month,
+          t.office,
+          t.due_date,
+          t.data,
+        ],
+      );
+      await e.db.query(
+        "INSERT INTO case_results (case_id,round,agency_id,item8,allotment_cents,error_amount_cents,below_tier,input_hash,rule_trace,rule_set_hash,frozen_by) VALUES ($1,1,$2,$3,30000,$4,false,$5,'[]',$5,'test')",
+        [
+          cid,
+          agency,
+          i < errors ? 4 : 1,
+          i < errors ? 30000 : 0,
+          'a'.repeat(64),
+        ],
+      );
       const pid = randomUUID();
       await e.db.query(
         "INSERT INTO second_look_predictions (id,agency_id,case_id,run_kind,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,result,run_by) VALUES ($1,$2,$3,'file_run',$4,'m','1',$5,$6,'05','core','flagged',$7)",
-        [pid, agency, caseId, month, FILE, 'b'.repeat(64), admin.id],
+        [pid, agency, cid, month, FILE, list, admin.id],
       );
       await e.db.query(
         "INSERT INTO second_look_worklist (run_id,prediction_id,agency_id,case_id,position,arm) VALUES ($1,$2,$3,$4,$5,'flagged')",
-        [run, pid, agency, caseId, i + 1],
+        [run, pid, agency, cid, i + 1],
       );
+      // A supervisor's recheck says "corrected" for every case: the measure ignores it and reads the QC result.
       await e.db.query(
-        'INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,$5,$6)',
-        [
-          randomUUID(),
-          agency,
-          run,
-          pid,
-          i < corrected ? 'reviewed_corrected' : 'reviewed_no_issue',
-          admin.id,
-        ],
+        "INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,'reviewed_corrected',$5)",
+        [randomUUID(), agency, run, pid, admin.id],
       );
     }
   };
+  // Cases scored by another file under the same name do not count.
+  await seed('2026-07', 30, 30, 'b'.repeat(64));
   await seed('2026-08', 40, 6);
   await seed('2026-09', 5, 0);
 
@@ -127,6 +164,16 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
       x.status === 403 || x.code === 'forbidden',
   );
   const r1 = await mon.check(admin);
+  assert.equal(
+    r1.months.find(m => m.month === '2026-07'),
+    undefined,
+    'another digest is not this list',
+  );
+  assert.deepEqual(
+    [r1.latest?.reviewed, r1.latest?.corrected],
+    [40, 6],
+    'six of forty flagged cases had a QC error',
+  );
   assert.equal(r1.months.find(m => m.month === '2026-09')!.level, 'thin');
   assert.equal(r1.latest!.month, '2026-08');
   assert.equal(r1.latest!.level, 'alert');
