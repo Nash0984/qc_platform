@@ -84,7 +84,7 @@ export function exprProblems(
       out.push('lookupAddl from must be a number');
     return out;
   }
-  const a = ARITY[op];
+  const a = Object.hasOwn(ARITY, op) ? ARITY[op] : undefined;
   if (!a) {
     out.push(`Unknown operator "${op}"`);
     return out;

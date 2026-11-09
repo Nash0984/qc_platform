@@ -240,6 +240,20 @@ test('labelled cases are checked field by field; a bad file is refused whole', (
   assert.throws(() => parseLabelledCases('x'), code('bad_cases'));
 });
 
+test('a group key named __proto__ or constructor stays plain data and changes no prototype', () => {
+  const c = JSON.parse(JSON.stringify(syntheticCases({perGroup: 1}))) as {
+    groups: Record<string, unknown>;
+  }[];
+  c[0].groups = JSON.parse('{"__proto__":"a","constructor":"b"}') as Record<
+    string,
+    unknown
+  >;
+  const g = parseLabelledCases(c)[0].groups!;
+  assert.equal(Object.getPrototypeOf(g), Object.prototype);
+  assert.equal(Object.getOwnPropertyDescriptor(g, '__proto__')?.value, 'a');
+  assert.equal(Object.getOwnPropertyDescriptor(g, 'constructor')?.value, 'b');
+});
+
 test('prepare scores the delivered list, keeps only aggregates, needs the attestation and the right person', async () => {
   const {e, settings, admin, director} = await world();
   const cases = syntheticCases({perGroup: 40});

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Maps extract rows into canonical cases using a declarative per-State mapping: money needs a declared unit, an unmapped code is unavailable with a reason, duplicates and orphans are rejected, and the case number is replaced by a keyed digest.
+ * @file Maps extract rows into canonical cases using a declarative per-State mapping: money needs a declared unit, an unmapped code is unavailable with a reason, duplicates and orphans are rejected, the case number is replaced by a keyed digest, a mapping may fill only the fact fields of the canonical case, and a mapping column that is not in the file reads as missing.
  * @module iee/mapping
  * @see docs/IEE_ADAPTERS_DESIGN.md
  * @remarks
@@ -12,6 +12,7 @@
 import {z} from 'zod';
 import {createHmac} from 'node:crypto';
 import {
+  MAPPABLE_CASE_FIELDS,
   caseSchema,
   emptyCase,
   has,
@@ -73,7 +74,14 @@ export const mappingSchema = z.object({
   memberSeqCol: z.string(),
   /** Optional: the column that names the eligibility worker, used to draw pre-sample QA reviews per worker. */
   workerCol: z.string().optional(),
-  case: z.record(z.string(), colRule),
+  /** Case fields to fill, each a fact of the canonical case. zod 4 leaves a "__proto__" key out of the parsed record. */
+  case: z.record(
+    z.string().refine(k => MAPPABLE_CASE_FIELDS.has(k), {
+      message:
+        'Each case field must be a fact of the canonical case (server/iee/canonical.ts). Remove or rename the others.',
+    }),
+    colRule,
+  ),
   member: z.record(z.string(), colRule),
 });
 export type Mapping = z.infer<typeof mappingSchema>;
@@ -107,6 +115,10 @@ function convert(raw: string | undefined, r: Rule): Fact<number | boolean> {
 export const caseKeyOf = (key: string, source: string) =>
   createHmac('sha256', key).update(source).digest('hex');
 
+/** One cell of a row by a column name from the mapping. Rows are plain objects, so a name that is not a column of the file, such as `constructor`, reads as missing and never as an inherited value. */
+const cell = (r: Row, col: string): string | undefined =>
+  Object.hasOwn(r, col) ? r[col] : undefined;
+
 export interface MapResult {
   cases: CanonicalCase[];
   rejects: {source: string; reason: string}[];
@@ -121,7 +133,7 @@ export function mapExtract(
   const out = new Map<string, CanonicalCase>();
   const rejects: MapResult['rejects'] = [];
   for (const r of files.cases) {
-    const num = r[m.caseKeyCol]?.trim();
+    const num = cell(r, m.caseKeyCol)?.trim();
     if (!num) {
       rejects.push({source: 'cases', reason: 'missing_case_number'});
       continue;
@@ -133,18 +145,22 @@ export function mapExtract(
     }
     const c = emptyCase(key);
     const fields = c as unknown as Record<string, unknown>;
-    const worker = m.workerCol ? r[m.workerCol]?.trim() : '';
+    const worker = m.workerCol ? cell(r, m.workerCol)?.trim() : '';
     if (worker) c.workerRef = worker.slice(0, 80);
     for (const [field, rule] of Object.entries(m.case)) {
-      fields[field] = convert(r[rule.col], rule);
+      if (!MAPPABLE_CASE_FIELDS.has(field))
+        throw new Error(`case field ${field} is not a canonical case fact`);
+      fields[field] = convert(cell(r, rule.col), rule);
       c.provenance[field] = rule.prov;
     }
     out.set(key, c);
   }
   for (const r of files.members) {
-    const c = out.get(caseKeyOf(hmacKey, r[m.memberCaseKeyCol]?.trim() ?? ''));
-    const seq = /^\d{1,3}$/.test(r[m.memberSeqCol] ?? '')
-      ? Number(r[m.memberSeqCol])
+    const c = out.get(
+      caseKeyOf(hmacKey, cell(r, m.memberCaseKeyCol)?.trim() ?? ''),
+    );
+    const seq = /^\d{1,3}$/.test(cell(r, m.memberSeqCol) ?? '')
+      ? Number(cell(r, m.memberSeqCol))
       : 0;
     if (!c || !seq) {
       rejects.push({
@@ -160,7 +176,7 @@ export function mapExtract(
     const mem: Record<string, unknown> = {seq};
     for (const f of ['ageYears', 'disabled', 'abawd'])
       mem[f] = m.member[f]
-        ? convert(r[m.member[f].col], m.member[f])
+        ? convert(cell(r, m.member[f].col), m.member[f])
         : lack('not_mapped');
     c.members.push(mem as unknown as Member);
   }
