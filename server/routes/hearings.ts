@@ -17,7 +17,10 @@ import type {NoticeClockService} from '../domain/notice_clocks.js';
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 const body = (req: FastifyRequest) =>
   req.body as Partial<
-    Record<'note' | 'reason' | 'recordRef' | 'decidedOn' | 'on', string>
+    Record<
+      'note' | 'reason' | 'recordRef' | 'decidedOn' | 'on' | 'askedBy',
+      string
+    >
   >;
 
 /** Hearings, notices and notice settings. */
@@ -53,7 +56,12 @@ export function registerHearingRoutes(
     return {ok: true};
   });
   app.post('/api/hearings/:id/continuances', async req =>
-    d.svc.requestContinuance(await P(req), id(req), body(req).reason),
+    d.svc.requestContinuance(
+      await P(req),
+      id(req),
+      body(req).reason,
+      body(req).askedBy,
+    ),
   );
   app.post('/api/hearing-continuances/:id/decide', async req => {
     await d.svc.decideContinuance(await P(req), id(req), req.body);
