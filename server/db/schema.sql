@@ -871,6 +871,7 @@ CREATE TABLE IF NOT EXISTS hearing_continuances (
   id uuid PRIMARY KEY,
   hearing_id uuid NOT NULL REFERENCES hearings(id),
   requested_by text NOT NULL,
+  asked_by text NOT NULL CHECK (asked_by IN ('household','agency')),
   reason text NOT NULL,
   status text NOT NULL CHECK (status IN ('requested','granted','denied')) DEFAULT 'requested',
   decided_by text,

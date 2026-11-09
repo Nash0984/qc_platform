@@ -53,7 +53,12 @@ export function registerHearingRoutes(
     return {ok: true};
   });
   app.post('/api/hearings/:id/continuances', async req =>
-    d.svc.requestContinuance(await P(req), id(req), body(req).reason),
+    d.svc.requestContinuance(
+      await P(req),
+      id(req),
+      body(req).reason,
+      body(req).askedBy,
+    ),
   );
   app.post('/api/hearing-continuances/:id/decide', async req => {
     await d.svc.decideContinuance(await P(req), id(req), req.body);
