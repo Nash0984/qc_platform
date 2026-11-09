@@ -6,13 +6,13 @@
  * @module domain/qa_sampling
  * @see X-2.1; X-2.2
  * @remarks
- * Data handled: case numbers from an uploaded list (stored for the month) and keyed digests of extract case numbers; no names or other personal data.
+ * Data handled: case numbers from an uploaded list (stored for the month) and keyed digests of extract case numbers; no names or other personal data. Reads the QC sample list only through domain/sampleWall.
  * Access: sample:manage (people only; denials are audited).
  */
 /**
  * Pre-sample QA sampling. A QA review is a review of a case that was not drawn for the QC sample, kept in its own tables so QC counts and
  * SNAP-QCS exports cannot read it. The State sets how many reviews each eligibility worker gets each month; a draw takes that many cases for
- * each worker from the loaded eligibility-system extract or from a list the QA lead uploads, never a case already in the QC sample.
+ * each worker from the loaded eligibility-system extract or from a list the QA lead uploads, never a case in the QC sample list (any sample month, checked again at the draw).
  * Each draw keeps its seed and the count it used, so it can be repeated and audited. Changing the count changes the next draw only.
  */
 import {createHash, randomBytes, randomUUID} from 'node:crypto';
@@ -25,6 +25,7 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {caseKeyOf} from '../iee/mapping.js';
 import {DomainError} from './errors.js';
 import {stageMarks} from './stages.js';
+import {sampledCaseKeys} from './sample_wall.js';
 
 const Period = z
   .string()
@@ -68,6 +69,17 @@ export class QaSamplingService {
     private caseKey: () => string,
   ) {
     this.policy = new Policy(cfg);
+  }
+
+  /** Keyed digests of every case in the QC sample list, over the window the State set (domain/sampleWall). */
+  private sampled(): Promise<Set<string>> {
+    return sampledCaseKeys(
+      this.db,
+      this.cfg.agencyId,
+      this.caseKey(),
+      this.cfg.accountManagement.workHours.timeZone,
+      this.cfg.qcSafeguards?.sampleWallMonths,
+    );
   }
 
   private async need(p: Principal, action: string): Promise<void> {
@@ -122,19 +134,14 @@ export class QaSamplingService {
       .object({period: Period, rows: z.array(Row).min(1).max(20000)})
       .strict()
       .parse(input);
-    const inQc = await q<{case_number: string}>(
-      this.db,
-      'SELECT case_number FROM sample_list WHERE agency_id=$1 AND sample_month=$2',
-      [this.cfg.agencyId, b.period],
-    );
-    const qc = new Set(inQc.map(r => r.case_number));
+    const qc = await this.sampled();
     const clash = b.rows
-      .filter(r => qc.has(r.caseNumber))
+      .filter(r => qc.has(caseKeyOf(this.caseKey(), r.caseNumber.trim())))
       .map(r => r.caseNumber);
     if (clash.length)
       throw new DomainError(
         'in_qc_sample',
-        `${clash.length} case number(s) are in the QC sample for ${b.period} and cannot be QA cases. First: ${clash[0]}`,
+        `${clash.length} case number(s) are in the QC sample and cannot be QA cases. Remove them from the list and upload it again. First: ${clash[0]}`,
         409,
       );
     if (
@@ -218,12 +225,9 @@ export class QaSamplingService {
         409,
       );
     const count: number = cfgRow.per_worker_count;
-    const inQc = await q<{case_number: string}>(
-      this.db,
-      'SELECT case_number FROM sample_list WHERE agency_id=$1 AND sample_month=$2',
-      [this.cfg.agencyId, b.period],
-    );
-    let pool: {ref: string; worker: string; office: string | null}[] = [];
+    // Every case in the QC sample list is left out, whatever month it was sampled in and whenever it was loaded (domain/sampleWall).
+    const qcKeys = await this.sampled();
+    const pool: {ref: string; worker: string; office: string | null}[] = [];
     let excluded = 0;
     let extractId: string | null = null;
     if (b.source === 'upload') {
@@ -242,11 +246,17 @@ export class QaSamplingService {
           `No list has been uploaded for ${b.period}`,
           409,
         );
-      pool = rows.map(r => ({
-        ref: r.case_number,
-        worker: r.worker_ref || UNASSIGNED,
-        office: r.office,
-      }));
+      for (const r of rows) {
+        if (qcKeys.has(caseKeyOf(this.caseKey(), r.case_number.trim()))) {
+          excluded++;
+          continue;
+        }
+        pool.push({
+          ref: r.case_number,
+          worker: r.worker_ref || UNASSIGNED,
+          office: r.office,
+        });
+      }
     } else {
       const ex = await one<{id: string}>(
         this.db,
@@ -260,9 +270,6 @@ export class QaSamplingService {
           409,
         );
       extractId = ex.id;
-      const qcKeys = new Set(
-        inQc.map(r => caseKeyOf(this.caseKey(), r.case_number.trim())),
-      );
       const rows = await q<{case_key: string; canonical: string}>(
         this.db,
         'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key',
