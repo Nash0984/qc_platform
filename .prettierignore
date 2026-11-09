@@ -18,5 +18,3 @@ docs/LOAD_TEST.md
 # Written by analysis/qc_platform/extract_topology.py and the modernize-map viewer template; rerunning them owns the layout.
 analysis/**/topology.json
 analysis/**/TOPOLOGY.html
-# Written by GitBook Git Sync for the "APS sites (apsllccode)" space (gitbook-docs.yaml); GitBook owns the layout and rewrites it on each export.
-aps-sites-apsllccode/
