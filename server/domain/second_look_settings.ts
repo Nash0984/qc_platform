@@ -7,10 +7,13 @@
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
  * @remarks
  * Turning the screen on, or changing a list that is already on, needs stored evidence (back-test, hold-out, fairness) that passes every promotion gate, checked when proposed and again at approval, with the approver a different person from both the proposer and the person who prepared the evidence. Turning the screen off needs no evidence. The chosen list and, for a learned list, its model card and scoring code are checked against the manifest digests and the running code when proposed and again at approval; a mismatch refuses the change and says to publish the list again. A change that names evidence is refused, at proposal and at approval, when the list's digest is not the one the evidence scored (`rules_sha256`), or the running scoring code is not the code that scored it (`code_sha256`).
+ * Turning a list on also needs an open record in the model source register (domain/model_sources) for the source the delivery folder's manifest names, checked when proposed and again at approval.
  * Data handled: a list file name, rule roles, reasons and user ids; no case or personal data. Every step is audited.
  * Access: `second_look:configure` to propose or withdraw (the proposer only); `second_look:configure` or `second_look:read` to view; gate HG-10 to approve or reject.
  */
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
@@ -29,6 +32,7 @@ import {
   SecondLookEvidenceService,
   type EvidenceRecord,
 } from './second_look_evidence.js';
+import {ModelSourceService} from './model_sources.js';
 
 export type RuleRoles = 'core' | 'core,buffer';
 export interface SecondLookSettings {
@@ -175,6 +179,35 @@ export class SecondLookSettingsService {
   }
 
   /**
+   * Refuses to turn a list on when the delivery folder's manifest names a source (`source`) that has no open record in the model source register (X-3.5).
+   * A folder whose manifest names no source holds only lists the agency learned from its own reviews, and needs no record.
+   */
+  private async checkSource(next: string): Promise<void> {
+    let source: unknown;
+    try {
+      source = (
+        JSON.parse(readFileSync(join(this.dir, 'MANIFEST.json'), 'utf8')) as {
+          source?: unknown;
+        }
+      ).source;
+    } catch {
+      source = undefined;
+    }
+    if (source === undefined) return;
+    if (
+      typeof source !== 'string' ||
+      !(await new ModelSourceService(this.db, this.cfg, this.audit).isRecorded(
+        source,
+      ))
+    )
+      throw new DomainError(
+        'source_not_recorded',
+        `The rule lists come from ${JSON.stringify(source)}, which has no open record in the model source register. Record its license or written permission first. ${next}`,
+        409,
+      );
+  }
+
+  /**
    * Refuses evidence that scored other bytes than the list has now (the list was published again after the evidence was prepared),
    * or that was scored by other scoring code than the code running now (`code_sha256`). Both are `list_changed`: the approved model changed.
    */
@@ -271,6 +304,7 @@ export class SecondLookSettingsService {
         'Prepare new evidence for the list as it is now, then propose the change',
       );
       evidenceId = ev.id;
+      await this.checkSource('Then propose the change');
     }
     const id = randomUUID();
     await this.db.query(
@@ -526,6 +560,10 @@ export class SecondLookSettingsService {
         ev,
         list,
         'Reject this change. Prepare new evidence for the list as it is now, then propose the change again',
+      );
+    if (r.enabled)
+      await this.checkSource(
+        'Or reject this change if the list cannot be used',
       );
     const done = await this.db.transaction(async tx => {
       const live = (
