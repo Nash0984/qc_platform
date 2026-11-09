@@ -166,8 +166,9 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
       ]),
     },
   };
-  for (const k of Object.keys(body.roles))
-    if (!cfg.roles[k]) delete body.roles[k];
+  body.roles = Object.fromEntries(
+    Object.entries(body.roles).filter(([k]) => cfg.roles[k]),
+  );
   return body;
 }
 
@@ -208,7 +209,7 @@ export class HelpContentService {
     if (ids.size !== r.data.contacts.length)
       throw new DomainError('bad_help', 'Each contact needs its own id', 400);
     for (const [role, h] of Object.entries(r.data.roles)) {
-      if (!this.cfg.roles[role])
+      if (!Object.hasOwn(this.cfg.roles, role))
         throw new DomainError(
           'bad_help',
           `There is no role called ${role}`,

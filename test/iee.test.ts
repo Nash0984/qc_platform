@@ -228,6 +228,70 @@ test('readers: a bad header or wrong trailer refuses the whole file; a bad row i
   );
 });
 
+test('readers: a column named constructor or __proto__ reads only the row, never an inherited value', () => {
+  const j = readJsonLines('{"a":1}\n', {
+    columns: ['a', 'constructor', '__proto__', 'toString'],
+  });
+  assert.equal(j.rows[0].a, '1');
+  for (const c of ['constructor', '__proto__', 'toString'])
+    assert.equal(Object.getOwnPropertyDescriptor(j.rows[0], c)?.value, '', c);
+});
+
+test('a mapping may fill only canonical case facts: caseKey, members, provenance and inherited names are refused', () => {
+  const raw = JSON.parse(
+    readFileSync(
+      new URL('../settings/iee/composite-test.json', import.meta.url),
+      'utf8',
+    ),
+  ) as {case: Record<string, unknown>};
+  const rule = Object.values(raw.case)[0];
+  for (const field of [
+    'caseKey',
+    'members',
+    'provenance',
+    'constructor',
+    '__proto__',
+  ]) {
+    const bad = JSON.parse(JSON.stringify(raw)) as typeof raw;
+    Object.defineProperty(bad.case, field, {
+      value: rule,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    const parsed = mappingSchema.safeParse(bad);
+    if (field === '__proto__') {
+      // zod 4 leaves the key out: the parsed mapping has no such field and a plain prototype.
+      assert.ok(parsed.success);
+      assert.equal(Object.hasOwn(parsed.data.case, field), false);
+      assert.equal(Object.getPrototypeOf(parsed.data.case), Object.prototype);
+    } else assert.equal(parsed.success, false, field);
+    const forced = {
+      ...mapping,
+      case: Object.defineProperty({...mapping.case}, field, {
+        value: mapping.case[Object.keys(mapping.case)[0]],
+        enumerable: true,
+      }),
+    };
+    assert.throws(
+      () =>
+        mapExtract(
+          forced,
+          {
+            cases: readDelimited(generate('p', 1).cases, {
+              delimiter: '|',
+              columns: CASE_COLUMNS,
+            }).rows,
+            members: [],
+          },
+          KEY,
+        ),
+      /not a canonical case fact/,
+      field,
+    );
+  }
+});
+
 test('the same case can arrive by delimited or fixed-width transport and map the same', () => {
   const a = readDelimited('K|N\nA1|7\n', {
     delimiter: '|',
@@ -601,4 +665,37 @@ test('the State utility anchor comes from the platform rules for that State and 
     }).suaAnchorCents,
     {ok: false, reason: 'household_size_unavailable'},
   );
+});
+
+test('a mapping column that is not in the file, such as constructor or toString, reads as missing and never as an inherited value', () => {
+  const g = generate('s1', 3);
+  const files = {
+    cases: readDelimited(g.cases, {delimiter: '|', columns: CASE_COLUMNS}).rows,
+    members: readJsonLines(g.members, {columns: MEMBER_COLUMNS}).rows,
+  };
+  // The case number column names an inherited property: every case row is refused, and nothing throws.
+  const noKey = mapExtract({...mapping, caseKeyCol: 'constructor'}, files, KEY);
+  assert.equal(noKey.cases.length, 0);
+  const caseRejects = noKey.rejects.filter(r => r.source === 'cases');
+  assert.equal(caseRejects.length, 3);
+  assert.ok(caseRejects.every(r => r.reason === 'missing_case_number'));
+  // A case fact whose column names an inherited property stays unavailable.
+  const field = Object.keys(mapping.case)[0];
+  const odd = mapExtract(
+    {
+      ...mapping,
+      case: {
+        ...mapping.case,
+        [field]: {...mapping.case[field], col: 'toString'},
+      },
+    },
+    files,
+    KEY,
+  );
+  assert.equal(odd.cases.length, 3);
+  for (const c of odd.cases)
+    assert.deepEqual((c as unknown as Record<string, unknown>)[field], {
+      ok: false,
+      reason: 'blank',
+    });
 });

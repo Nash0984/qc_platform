@@ -194,16 +194,16 @@ export function httpConnector(cfg: {
           }
           return Buffer.concat(parts).toString('utf8');
         })();
-        const stalled = new Promise<never>((_, rej) =>
-          ac.signal.addEventListener('abort', () =>
+        const stalled = new Promise<never>((_, rej) => {
+          ac.signal.addEventListener('abort', () => {
             rej(
               new ConnectorError(
                 'timeout',
                 timedOut ? 'the transfer did not finish in time' : 'cancelled',
               ),
-            ),
-          ),
-        );
+            );
+          });
+        });
         return await Promise.race([run, stalled]);
       } finally {
         clearTimeout(timer);
@@ -231,7 +231,9 @@ export function sftpConnector(cfg: {
     label: `sftp:${cfg.host}`,
     async read(o) {
       const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), o.timeoutMs);
+      const timer = setTimeout(() => {
+        ac.abort();
+      }, o.timeoutMs);
       try {
         const bytes = await Promise.race([
           cfg.client.readFile(cfg.path, {

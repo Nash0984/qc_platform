@@ -213,12 +213,10 @@ export async function decide<T>(
       }),
     })),
   );
-  answers.forEach(({q, z}) =>
-    q.targets.forEach(t => {
+  for (const {q, z} of answers)
+    for (const t of q.targets)
       if (z.values[t] !== q.values[t])
         throw new EngineMismatch(t, z.values[t], q.values[t]);
-    }),
-  );
   return {
     result,
     proofs: answers.map(({q, z}) => ({
