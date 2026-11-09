@@ -1882,15 +1882,35 @@ export default function CasePage({
   );
 }
 
-/** Sets one FNS-245 item and clears the items the new answer makes empty: item M when the reason is valid, item M(b) unless item M is code 2. */
-function pick(value: NegReview, key: string, code: string) {
+/** The item M(b) codes item M allows: with code 2 a reason code, with codes 1 and 3 only the entry the reference names "Not applicable" (FNS-245 instructions, item M). */
+function otherReasonCodes(R: Reference, expanded: unknown) {
+  const all = R.FNS245.otherReason ?? R.FNS245.reason;
+  const notApplicable = Object.keys(all).filter(k => !(k in R.FNS245.reason));
+  return Object.fromEntries(
+    Object.entries(all).filter(
+      ([k]) => notApplicable.includes(k) === (expanded !== '2'),
+    ),
+  );
+}
+
+/** Sets one FNS-245 item and clears the items the new answer makes empty: item M when the reason is valid, and item M(b) when it no longer fits item M. With item M code 1 or 3 the one allowed M(b) entry is set. */
+function pick(R: Reference, value: NegReview, key: string, code: string) {
   const next: NegReview = {...value, [key]: code};
   if (next.reasonValid !== '2') delete next.expanded;
-  if (next.expanded !== '2') delete next.otherReason;
+  const allowed = otherReasonCodes(R, next.expanded);
+  if (!next.expanded) delete next.otherReason;
+  else if (
+    typeof next.otherReason !== 'string' ||
+    !(next.otherReason in allowed)
+  ) {
+    const only = Object.keys(allowed);
+    if (only.length === 1) next.otherReason = only[0];
+    else delete next.otherReason;
+  }
   return next;
 }
 
-/** The FNS-245 findings of a completed negative review (items H, J, K, L, M and M(b)), Handbook 310 s.1350.4. Item M is asked only when the reason is invalid, and M(b) only with M code 2. */
+/** The FNS-245 findings of a completed negative review (items H, J, K, L, M and M(b)), Handbook 310 s.1350.4. Item M is asked only when the reason is invalid, and M(b) once item M is answered. */
 function NegativeReviewForm({
   value,
   editable,
@@ -1923,9 +1943,11 @@ function NegativeReviewForm({
     ],
     [
       'otherReason',
-      'The other reason it was valid for (Form FNS-245 item M(b))',
-      T.reason,
-      value.expanded === '2',
+      value.expanded === '2'
+        ? 'The other reason it was valid for (Form FNS-245 item M(b))'
+        : 'Other reason (Form FNS-245 item M(b))',
+      otherReasonCodes(R, value.expanded),
+      !!value.expanded,
     ],
   ];
   return (
@@ -1938,7 +1960,7 @@ function NegativeReviewForm({
             {editable ? (
               <Select
                 value={code(key) ?? ''}
-                onValueChange={x => onChange(pick(value, key, x))}
+                onValueChange={x => onChange(pick(R, value, key, x))}
               >
                 <SelectTrigger id={`neg-${key}`} aria-label={label}>
                   <SelectValue placeholder="Choose one" />
@@ -2075,7 +2097,11 @@ function ProvisionPicker({
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
       <Select
-        value={options.includes(value) ? value : none}
+        value={
+          options.find(
+            o => o.trim().toLowerCase() === value.trim().toLowerCase(),
+          ) ?? none
+        }
         onValueChange={x => onChange(x === none ? '' : x)}
       >
         <SelectTrigger id={id} aria-label={label}>
