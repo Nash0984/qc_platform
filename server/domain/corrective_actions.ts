@@ -728,6 +728,21 @@ export class CorrectiveActionService {
         id,
         'You wrote this plan, so someone else must approve it',
       );
+    // Moving a plan to draft or submitted can change its due date and owner, so whoever did that also counts as an author (separation of duties, NIST 800-53 AC-5).
+    if (
+      to === 'approved' &&
+      (await one<{'1': number}>(
+        this.db,
+        "SELECT 1 FROM corrective_action_events WHERE agency_id=$1 AND action_id=$2 AND by_user=$3 AND to_status IN ('draft','submitted') LIMIT 1",
+        [this.cfg.agencyId, id, p.id],
+      ))
+    )
+      return this.deny(
+        p,
+        'ca.move',
+        id,
+        'You changed or submitted this plan, so someone else must approve it',
+      );
     if (to === 'closed' && a.training_module_id) {
       const done = a.owner_user_id
         ? await one<{'1': number}>(

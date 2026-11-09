@@ -269,6 +269,25 @@ test('X-18.1: the State QC director approves a plan one policy staff member wrot
   );
 });
 
+test('X-18.1: whoever returns a plan to draft or submits it cannot approve it, so a director cannot change the due date and then approve', async () => {
+  const w = await world();
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    ownerUserId: w.owner.id,
+  });
+  await w.ca.move(w.author, id, 'submitted', undefined, ymd(30));
+  await w.ca.move(w.director, id, 'draft', 'Due date is too far out');
+  await w.ca.move(w.director, id, 'submitted', undefined, ymd(90));
+  await assert.rejects(
+    w.ca.move(w.director, id, 'approved'),
+    /changed or submitted this plan, so someone else must approve it/,
+  );
+  // Another approver still can.
+  assert.deepEqual(await w.ca.move(w.approver, id, 'approved'), {
+    status: 'approved',
+  });
+});
+
 test('X-2.7: a plan cannot be submitted until it names an owner', async () => {
   const w = await world();
   const {id} = await w.ca.create(w.author, {title: 'Fix wage checks'});
