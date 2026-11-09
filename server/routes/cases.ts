@@ -15,6 +15,11 @@ import {eligibilitySchema} from '../domain/eligibility.js';
 import {utilityStandard} from '../domain/utility.js';
 import {rulesInForceOnForSampleMonth} from '../domain/calc.js';
 import {DISP_WORDS, NEGATIVE_DISP_WORDS} from '../domain/codes.js';
+import {ExclusionSchema} from '../domain/findings.js';
+import {
+  NOT_COMPLETE_REASONS,
+  SAVE_EXCLUSION_QUESTIONS,
+} from '../domain/negative_review.js';
 
 export function registerCaseRoutes(h: Hub): void {
   const {app, d, svc, principalOf} = h;
@@ -192,6 +197,36 @@ export function registerCaseRoutes(h: Hub): void {
                   .describe(
                     `Disposition of the review. Active case, FNS-380-1 item 7 (7 CFR 275.12(g)): ${DISP_WORDS}. Negative case, FNS-245 item N (7 CFR 275.13(e)): ${NEGATIVE_DISP_WORDS}.`,
                   ),
+                findings: z
+                  .array(
+                    z
+                      .object({exclusion: ExclusionSchema.optional()})
+                      .catchall(z.unknown()),
+                  )
+                  .optional()
+                  .describe(
+                    'The findings of an active case (FNS-380-1 Section 2). Only the exclusion is described here; the case service checks every other field.',
+                  ),
+                negativeReview: z
+                  .object({
+                    saveExclusion: z
+                      .record(z.string(), z.boolean())
+                      .optional()
+                      .describe(
+                        `7 CFR 275.13(c)(2): the SAVE facts, yes or no each, by fact: ${Object.keys(SAVE_EXCLUSION_QUESTIONS).join(', ')}.`,
+                      ),
+                    notCompleteReason: z
+                      .string()
+                      .optional()
+                      .describe(
+                        `7 CFR 275.13(e)(1): why a review coded FNS-245 item N code 3 is not complete. One of: ${Object.keys(NOT_COMPLETE_REASONS).join(', ')}.`,
+                      ),
+                  })
+                  .catchall(z.unknown())
+                  .optional()
+                  .describe(
+                    'The FNS-245 findings of a negative case. The case service checks each item code.',
+                  ),
               })
               .catchall(z.unknown())
               .optional()
@@ -265,30 +300,61 @@ export function registerCaseRoutes(h: Hub): void {
     );
     return {ok: true};
   });
-  app.post('/api/cases/:id/clearance', async req => {
-    const b = z
-      .object({
-        decision: z.enum(['cleared', 'returned']),
-        comment: z.string().optional(),
-        amendments: z
-          .array(
-            z.object({
-              field: z.string(),
-              from: z.any(),
-              to: z.any(),
-              reason: z.string(),
-            }),
-          )
-          .optional(),
-      })
-      .parse(req.body);
-    await svc.clearance(
-      await principalOf(req),
-      (req.params as {id: string}).id,
-      b,
-    );
-    return {ok: true};
+  const clearanceBody = z.object({
+    decision: z.enum(['cleared', 'returned']),
+    comment: z.string().optional(),
+    amendments: z
+      .array(
+        z.object({
+          field: z.string(),
+          from: z.any(),
+          to: z.any(),
+          reason: z.string(),
+        }),
+      )
+      .optional(),
   });
+  app.post(
+    '/api/cases/:id/clearance',
+    {
+      schema: {
+        operationId: 'cases.clearance',
+        summary:
+          'Clear a case in supervisory review, or return it to the reviewer',
+        params: z.object({id: z.string()}),
+        // Every field is optional here so a caller who is not signed in gets "sign in required"; the route checks the body after sign-in.
+        body: clearanceBody.partial().optional(),
+        response: {
+          200: z.object({ok: z.literal(true)}),
+          409: z
+            .object({
+              error: z
+                .string()
+                .describe(
+                  'exclusion_not_met: a recorded variance exclusion does not meet its test (7 CFR 275.12(d)(2)), so the case goes back to the reviewer. conflict: someone else changed or decided the case first. wrong_stage: the case is not in supervisory review.',
+                ),
+              message: z.string(),
+              detail: z
+                .array(z.object({ok: z.boolean(), text: z.string()}))
+                .optional()
+                .describe(
+                  'With exclusion_not_met: each check that failed, in plain words.',
+                ),
+            })
+            .describe('The case cannot be decided as it is.'),
+        },
+      },
+    },
+    async req => {
+      const b = clearanceBody.parse(req.body);
+      await svc.clearance(
+        await principalOf(req),
+        (req.params as {id: string}).id,
+        b,
+      );
+      return {ok: true as const};
+    },
+  );
   app.post(
     '/api/cases/:id/reopen',
     {

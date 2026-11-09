@@ -207,13 +207,13 @@
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
             "retrievedAt": "2026-11-08",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule",
             "sha256": "sha256:76be3ef5148bca0ced113e1bb3d96d5ef928840de97ce45ea63f70b33510e427"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
@@ -244,13 +244,13 @@
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf",
             "retrievedAt": "2026-11-08",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS implementation memo states the end of the quality control exclusion period recorded in this rule",
             "sha256": "sha256:ffbe500f544fe1a55b83c999b1ac0f073b2cdf88464dae25eff4e903818f854f"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
       "notes": "The quoted passage is in the stored copy settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt. The variance exclusion check reads it: a finding that records this exclusion is left out of the error only when the action on the case fell from the start date of this record to this date, on or after the day the State put the change in effect; a State that put it in effect after this date gets no exclusion (7 CFR 275.12(d)(2)(vii)). The memo says early implementation does not apply."
@@ -1422,7 +1422,7 @@
         "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the required date regardless. A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days. The exclusion lasts only \"until the case is required to be recertified or acted upon for some other reason\" (7 CFR 275.12(d)(2)(vii)); v.recertified_or_acted_on_since is yes when that happened before the sample month."
+      "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the start: the required date, or the earlier State date when (vii)(A) applies ((vii)(A), (D)). A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days. The exclusion lasts only \"until the case is required to be recertified or acted upon for some other reason\" (7 CFR 275.12(d)(2)(vii)); v.recertified_or_acted_on_since is yes when that happened before the sample month."
     },
     {
       "jurisdiction": "US",

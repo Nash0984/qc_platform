@@ -158,8 +158,45 @@ test('a completed negative review lists each FNS-245 item it still lacks', () =>
   assert.deepEqual(negativeReviewProblems({...valid, reasonValid: '2'}), []);
   assert.equal(negativeFinding({...valid, reasonValid: '2'}), 'invalid');
   assert.deepEqual(negativeReviewProblems({...valid, otherReason: '8'}), [
-    'Leave item M(b) empty unless item M is code 2',
+    'Leave item M(b) empty when item M is empty',
   ]);
+});
+
+test('FNS-245 item M(b): "00" (not applicable) goes with item M codes 1 and 3, and code 2 needs a reason code', () => {
+  const mb = readFileSync(
+    new URL(
+      '../settings/sources/fns-245-with-instructions.txt',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  // Item M code 1: 'Also enter "00" (not applicable) in Item M(b).' Code 3: 'Enter "00" (not applicable) in Item M(b).'
+  assert.equal(
+    mb.match(/enter “00” \(not\s+applicable\) in Item M\(b\)/gi)?.length,
+    2,
+  );
+  const invalid = {...valid, reasonValid: '2'};
+  for (const expanded of ['1', '3']) {
+    const r = {...invalid, expanded, otherReason: '00'};
+    assert.ok(NegativeReviewSchema.safeParse(r).success, expanded);
+    assert.deepEqual(negativeReviewProblems(r), [], expanded);
+    assert.deepEqual(
+      negativeReviewProblems({...r, otherReason: '8'}),
+      [
+        `Enter 00 (not applicable) in item M(b), or leave it empty, when item M is code ${expanded}`,
+      ],
+      expanded,
+    );
+  }
+  assert.deepEqual(
+    negativeReviewProblems({...invalid, expanded: '2', otherReason: '00'}),
+    [
+      'Record the other reason the action was valid for (Form FNS-245 item M(b))',
+    ],
+  );
+  assert.ok(
+    !NegativeReviewSchema.safeParse({...valid, otherReason: '01'}).success,
+  );
 });
 
 test('only FNS-245 codes can be saved, and no other field', () => {
@@ -221,6 +258,6 @@ test('REV-28: 7 CFR 275.13(e)(1) as stored: a negative case is not complete only
   assert.ok(!r.success);
   assert.match(
     r.error.issues[0].message,
-    /^A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and the Food and Nutrition Administration \(FNA, formerly FNS\) approved that before \(7 CFR 275\.13\(e\)\(1\)\)\. If the agency could not process the review, finish the review and code it complete\.$/,
+    /^A negative case is reported not complete for only two reasons \(7 CFR 275\.13\(e\)\(1\)\)\. One is that the case record cannot be found after all reasonable efforts\. The other is that the review is late and the Food and Nutrition Administration \(FNA, formerly FNS\) approved that before\. If the agency could not process the review, finish the review and code it complete\.$/,
   );
 });

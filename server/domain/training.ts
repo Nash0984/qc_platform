@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Training library and learner progress: modules and lessons are authored as drafts, verified by someone other than the author, then published; learners take quizzes, supervisors push assignments, and error-finding trends point to modules for each element. Also awards badges.
+ * @file Training library and learner progress: modules and lessons are authored as drafts, verified by someone other than the author, then published; learners take quizzes, supervisors push assignments, and error-finding trends point to modules for each element. Also awards badges. A variance excluded under 7 CFR 275.12(d)(2) is not counted as an error on an element.
  * @see X-17.5
  * @module domain/training
  * @remarks
@@ -837,7 +837,13 @@ export class TrainingService {
     );
     const cnt: Record<string, {cur: number; prev: number}> = {};
     for (const r of rows)
-      for (const f of JSON.parse(r.data).findings ?? []) {
+      for (const f of (
+        (
+          JSON.parse(r.data) as {
+            findings?: {exclusion?: unknown; elem: number}[];
+          }
+        ).findings ?? []
+      ).filter(x => !x.exclusion)) {
         const e = (cnt[f.elem] ??= {cur: 0, prev: 0});
         if (r.sample_month >= curFrom) e.cur++;
         else e.prev++;

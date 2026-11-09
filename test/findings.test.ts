@@ -13,6 +13,7 @@ import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
+  EXCLUSION_LABELS,
   EXCLUSIONS,
   findingProblems,
   agencyOrClient,
@@ -926,6 +927,93 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
         [],
       ).problem,
       'The rule for this exclusion is not in force for sample month 2025-06. Choose another exclusion, or remove it',
+    );
+  });
+
+  test('only the exclusion record not in force reads as "not in force": a missing day-count record or an unknown jurisdiction is a rule error that names the fix', () => {
+    const noDays = new QcRules(
+      new RuleSet(
+        seedRuleSet()
+          .all()
+          .filter(r => r.id !== 'qc.variance_exclusion.new_provision_days'),
+      ),
+      'US',
+    );
+    assert.throws(
+      () =>
+        noDays.exclusionTest({rule: R7, facts: vii('2025-08-01')}, MONTH, []),
+      (e: {code?: string; message?: string}) =>
+        e.code === 'no_parameters' &&
+        (e.message ?? '').includes('qc.variance_exclusion.new_provision_days'),
+    );
+    assert.throws(
+      () =>
+        new QcRules(seedRuleSet(), 'ZZ').exclusionTest(
+          {rule: 'qc.variance_excl.federal_source_info', facts: {}},
+          MONTH,
+          [],
+        ),
+      (e: {code?: string}) => e.code === 'invalid',
+    );
+  });
+
+  test('the early-start setting entry and the window used are returned with the rules the test ran', () => {
+    const early = [
+      {provision: '89 FR 12345', date: '2025-06-01', noticeDate: '2025-05-15'},
+    ];
+    // Spaces at the ends and letter case do not change which entry applies.
+    const r = qc.exclusionTest(
+      {
+        rule: R7,
+        facts: vii('2025-06-10', '2025-06-01', {
+          'v.provision': ' 89 fr 12345 ',
+        }),
+      },
+      MONTH,
+      early,
+    );
+    assert.equal(r.met, true);
+    assert.deepEqual(r.window, {start: '2025-06-01', end: '2025-09-29'});
+    assert.deepEqual(r.earlyImplementation, early[0]);
+    assert.ok(r.trace?.some(t => t.id === R7 && t.value === true));
+    const plain = qc.exclusionTest(
+      {rule: R7, facts: vii('2025-08-01')},
+      MONTH,
+      early,
+    );
+    assert.equal(plain.earlyImplementation, null);
+  });
+
+  test('the exclusion list gives each a plain name, offers the early-start provisions on the new-rule question, and drops only a record not in force', () => {
+    const early = [
+      {provision: '89 FR 12345', date: '2025-06-01', noticeDate: '2025-05-15'},
+    ];
+    const list = qc.exclusionList('2025-09-01', early);
+    assert.deepEqual(
+      list.map(x => x.rule),
+      Object.keys(EXCLUSIONS),
+    );
+    for (const x of list) {
+      assert.equal(x.label, EXCLUSION_LABELS[x.rule]);
+      assert.ok(x.label.length > 0 && x.label.split(' ').length <= 25, x.rule);
+      assert.doesNotMatch(
+        x.label,
+        /\bOBBB\b|\(INS\)|\balien\b(?! Verification)/i,
+        x.rule,
+      );
+    }
+    assert.deepEqual(
+      list
+        .find(x => x.rule === R7)!
+        .questions.find(q => q.fact === 'v.provision')?.options,
+      ['89 FR 12345'],
+    );
+    // The OBBB records start on 2025-07-04: on 2025-06-01 those two drop out and the rest still list.
+    const june = qc.exclusionList('2025-06-01', []);
+    assert.equal(june.length, Object.keys(EXCLUSIONS).length - 2);
+    assert.ok(
+      !june.some(x => x.rule.startsWith('snap.qc.obbb_')),
+      'the OBBB exclusions are left out',
     );
   });
 

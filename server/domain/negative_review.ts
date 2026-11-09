@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
+ * @file The FNS-245 findings of a negative case review: the codes a reviewer may save for items H, J, K, L and M, the SAVE facts of 7 CFR 275.13(c)(2), the reason a review is not complete (7 CFR 275.13(e)(1)), item M(b) "00" with item M codes 1 and 3, the items a completed review still lacks, and whether the sampled action was valid under Handbook 310 (2026) s.1350.2.
  * @module domain/negative_review
  * @see FNS-245 items H to N; 7 CFR 275.13; Handbook 310 s.1350, s.1360
  * @remarks
@@ -44,8 +44,11 @@ export const SAVE_EXCLUSION_QUESTIONS: Record<string, string> = {
   'v.alien_status_provided':
     "The agency gave you the person's immigration status",
   'v.asvi_or_g845_provided':
-    'The agency gave you the SAVE verification number or the G-845 that USCIS marked',
+    'The agency gave you the SAVE verification number, or the G-845 that U.S. Citizenship and Immigration Services (USCIS) marked',
 };
+
+/** The item M(b) entry for "not applicable", which the FNS-245 instructions ask for with item M codes 1 and 3. */
+const NOT_APPLICABLE = '00';
 
 const code = (table: Record<string, string>, item: string) =>
   z
@@ -63,7 +66,8 @@ export const NegativeReviewSchema = z
     reason: code(FNS245.reason, 'item K'),
     reasonValid: code(FNS245.reasonValidity, 'item L'),
     expanded: code(FNS245.expandedReview, 'item M'),
-    otherReason: code(FNS245.reason, 'item M(b)'),
+    // Item M(b) takes "00" (not applicable) with item M code 1 or 3 (FNS-245 instructions, item M).
+    otherReason: code({...FNS245.reason, [NOT_APPLICABLE]: ''}, 'item M(b)'),
     saveExclusion: z
       .record(
         z.string().refine(k => Object.hasOwn(SAVE_EXCLUSION_QUESTIONS, k), {
@@ -78,7 +82,7 @@ export const NegativeReviewSchema = z
         (v): v is NotCompleteReason => Object.hasOwn(NOT_COMPLETE_REASONS, v),
         {
           message:
-            'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
+            'A negative case is reported not complete for only two reasons (7 CFR 275.13(e)(1)). One is that the case record cannot be found after all reasonable efforts. The other is that the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before. If the agency could not process the review, finish the review and code it complete.',
         },
       )
       .optional(),
@@ -102,12 +106,23 @@ export function negativeReviewProblems(
     out.push(
       'Leave item M empty when the reason is valid (Form FNS-245 item L code 1)',
     );
-  if (r.expanded === '2' && !r.otherReason)
+  if (
+    r.expanded === '2' &&
+    (!r.otherReason || r.otherReason === NOT_APPLICABLE)
+  )
     out.push(
       'Record the other reason the action was valid for (Form FNS-245 item M(b))',
     );
-  if (r.expanded !== '2' && r.otherReason)
-    out.push('Leave item M(b) empty unless item M is code 2');
+  if (
+    (r.expanded === '1' || r.expanded === '3') &&
+    r.otherReason &&
+    r.otherReason !== NOT_APPLICABLE
+  )
+    out.push(
+      `Enter ${NOT_APPLICABLE} (not applicable) in item M(b), or leave it empty, when item M is code ${r.expanded}`,
+    );
+  if (!r.expanded && r.otherReason)
+    out.push('Leave item M(b) empty when item M is empty');
   return out;
 }
 

@@ -1799,8 +1799,12 @@ export default function CasePage({
                   <>
                     <br />
                     Left out of the error:{' '}
-                    {R.EXCLUSIONS.find(x => x.rule === f.exclusion!.rule)
-                      ?.citation ?? f.exclusion.rule}
+                    {((x?: {label: string; citation: string}) =>
+                      x
+                        ? `${x.label} (${x.citation})`
+                        : 'a variance exclusion')(
+                      R.EXCLUSIONS.find(x => x.rule === f.exclusion!.rule),
+                    )}
                   </>
                 )}
                 {f.note && (
@@ -1996,7 +2000,7 @@ function ExclusionFields({
           </SelectItem>
           {R.EXCLUSIONS.map(x => (
             <SelectItem key={x.rule} value={x.rule}>
-              {x.citation}: {x.title.slice(0, 80)}
+              {x.label} ({x.citation})
             </SelectItem>
           ))}
         </SelectContent>
@@ -2019,6 +2023,19 @@ function ExclusionFields({
                   {q.label}
                 </Label>
               </div>
+            ) : q.options ? (
+              <ProvisionPicker
+                key={q.fact}
+                id={`ex-${q.fact}`}
+                label={q.label}
+                options={q.options}
+                value={
+                  typeof facts[q.fact] === 'string'
+                    ? (facts[q.fact] as string)
+                    : ''
+                }
+                onChange={x => set(q.fact, x)}
+              />
             ) : (
               <TextField
                 key={q.fact}
@@ -2039,7 +2056,47 @@ function ExclusionFields({
   );
 }
 
-/** 7 CFR 275.13(c)(2): the SAVE facts when the agency's action rested on a wrong SAVE result. With all five yes the action counts as valid; the reviewer can remove them. */
+/** 7 CFR 275.12(d)(2)(vii)(A): the rule change, chosen from the ones the agency setting lists for an early start, or none. The server matches the name to the setting. */
+function ProvisionPicker({
+  id,
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const none = 'none';
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        value={options.includes(value) ? value : none}
+        onValueChange={x => onChange(x === none ? '' : x)}
+      >
+        <SelectTrigger id={id} aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={none}>
+            None of these: the change starts on the required date
+          </SelectItem>
+          {options.map(o => (
+            <SelectItem key={o} value={o}>
+              {o}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** 7 CFR 275.13(c)(2): the SAVE facts when the agency's action rested on a wrong SAVE result. With every answer yes the action counts as valid; the reviewer can remove them. */
 function SaveExclusionForm({
   value,
   editable,
@@ -2063,7 +2120,7 @@ function SaveExclusionForm({
       <p className="text-sm text-muted-foreground">
         Use this only when the agency denied, suspended or ended benefits
         because of a wrong SAVE result. The action counts as valid only when all
-        five are yes.
+        of them are yes.
       </p>
       {Object.entries(R.SAVE_EXCLUSION).map(([fact, label]) => (
         <div key={fact} className="flex items-start gap-2">

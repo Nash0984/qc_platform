@@ -791,13 +791,13 @@
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
             "retrievedAt": "2026-11-08",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule",
             "sha256": "sha256:76be3ef5148bca0ced113e1bb3d96d5ef928840de97ce45ea63f70b33510e427"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Lower bound 18 follows the statute (7 USC 2015(o)(3)(A), under 18) and the FNS memo (ages 18-64). Tier 3 with its pair snap.abawd.age_over_exempt until the memo is stored. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
@@ -827,13 +827,13 @@
             "documentType": "memo",
             "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
             "retrievedAt": "2026-11-08",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule",
             "sha256": "sha256:76be3ef5148bca0ced113e1bb3d96d5ef928840de97ce45ea63f70b33510e427"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read; the stored copy with this sha256 was added 2026-11-08",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Changed from 65 after reading the FNS implementation memo (through a fetch summary, not a stored copy): the time limit applies to ages 18-64, so a 65-year-old is excepted. The statute text stored in usc-7-2015 reads \"over 65\"; the two disagree for age 65 only. Tier 3 until the memo is stored; the earlier tier 1 version followed the statute text. An individual is exempt when age is greater than this value. Corroborated independently by the Axiom Foundation corpus changelog (18-64 subject, 65+ excepted). Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."

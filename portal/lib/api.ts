@@ -78,15 +78,18 @@ export interface Reference {
   processingDays: number;
   figures: {inForce: number; unchecked: number};
   cites: Record<string, string>;
-  /** The 7 CFR 275.12(d)(2) variance exclusions a finding may record: the rule record that holds each test, its title and citation, and the questions to answer. */
+  /** The 7 CFR 275.12(d)(2) variance exclusions a finding may record: the rule record that holds each test, its plain name, its title and citation, and the questions to answer. */
   EXCLUSIONS: {
     rule: string;
+    label: string;
     title: string;
     citation: string;
     questions: {
       fact: string;
       label: string;
       kind: 'yes_no' | 'date' | 'text';
+      /** The answers the agency setting allows, for a text question that names a rule change. */
+      options?: string[];
     }[];
   }[];
   /** The 7 CFR 275.13(c)(2) SAVE questions for a negative case, by fact. */
