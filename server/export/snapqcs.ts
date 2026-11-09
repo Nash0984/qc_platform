@@ -100,6 +100,8 @@ function caseProblems(c: ExportCase, seen: Set<string>): string[] {
   const errs: string[] = [];
   if (!/^\d{6}$/.test(c.reviewNo))
     errs.push(`Review ${c.reviewNo}: review number must be 6 digits`);
+  if (!/^\d{3}$/.test(c.lac))
+    errs.push(`Review ${c.reviewNo}: local agency code must be three digits`);
   if (seen.has(c.reviewNo))
     errs.push(`Review ${c.reviewNo}: duplicate review number`);
   seen.add(c.reviewNo);

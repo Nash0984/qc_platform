@@ -72,7 +72,13 @@ export const FNS245 = JSON.parse(
   | 'reasonValidity'
   | 'expandedReview',
   Record<string, string>
->;
+> & {
+  /** FNS-245 items O and P: each element's name and the natures item P takes under it; `anyElement` natures apply to every element. */
+  variance: {
+    element: Record<string, {name: string; natures: Record<string, string>}>;
+    anyElement: Record<string, string>;
+  };
+};
 /** FNS-245 item N disposition codes for a negative case (7 CFR 275.13(e)). */
 export const NEGATIVE_DISP = FNS245.disposition;
 /** The item N codes in words, for messages staff read. */

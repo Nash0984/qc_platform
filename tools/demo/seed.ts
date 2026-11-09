@@ -168,6 +168,8 @@ const OFFICES = [
   'Ridgeway County',
   'Summit County',
 ];
+/** Demo local agency codes (380.A.LAC), one per office above, in the same order. Synthetic. */
+const LOCAL_AGENCY_CODES = ['021', '034', '047', '058', '069'];
 const NAMES = [
   'Alvarez',
   'Brooks',
@@ -274,6 +276,7 @@ export function synthCase(i: number, seed = 7, sampleMonth?: string) {
     caseNumber: `SYN-${100000 + Math.floor(r() * 899999)}`,
     sampleMonth: month,
     office: OFFICES[i % OFFICES.length],
+    localAgencyCode: LOCAL_AGENCY_CODES[i % OFFICES.length],
     face: {
       head: `${NAMES[i % NAMES.length]} household`,
       hh,

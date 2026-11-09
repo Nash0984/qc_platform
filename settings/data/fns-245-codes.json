@@ -1,77 +1,430 @@
 {
- "source": {
-  "document": "FNS Handbook 310 Appendix D, Instructions for Completing Form FNS-245, Quality Control Negative Case Action Review Schedule",
-  "omb_control_number": "0584-0034",
-  "file": "settings/sources/fns-245-with-instructions.txt",
-  "retrieved": "2026-11-06",
-  "note": "Item N label of each code, as printed up to the first full stop. From the OMB package ICR 200607-0584-004; the form itself is revision 01/12.",
-  "items": {
-   "disposition": "Item N, settings/sources/fns-245-with-instructions.txt",
-   "actionType": "Item H, settings/sources/fns-245-with-instructions.txt",
-   "notice": "Item J, settings/sources/fns-245-with-instructions.txt",
-   "reasonValidity": "Item L, settings/sources/fns-245-with-instructions.txt",
-   "expandedReview": "Item M, settings/sources/fns-245-with-instructions.txt",
-   "reason": "Recorded reason codes 1 to 33 and 99, Handbook 310 (2026) s.1360 Figure 3, settings/sources/fna-handbook-310-2026.txt; newer than the 1 to 30 list in Item K of the 2006 instructions (owner's decision, 2026-11-07)"
+  "source": {
+    "document": "FNS Handbook 310 Appendix D, Instructions for Completing Form FNS-245, Quality Control Negative Case Action Review Schedule",
+    "omb_control_number": "0584-0034",
+    "file": "settings/sources/fns-245-with-instructions.txt",
+    "retrieved": "2026-11-06",
+    "note": "Item N label of each code, as printed up to the first full stop. From the OMB package ICR 200607-0584-004; the form itself is revision 01/12.",
+    "items": {
+      "disposition": "Item N, settings/sources/fns-245-with-instructions.txt",
+      "actionType": "Item H, settings/sources/fns-245-with-instructions.txt",
+      "notice": "Item J, settings/sources/fns-245-with-instructions.txt",
+      "reasonValidity": "Item L, settings/sources/fns-245-with-instructions.txt",
+      "expandedReview": "Item M, settings/sources/fns-245-with-instructions.txt",
+      "reason": "Recorded reason codes 1 to 33 and 99, Handbook 310 (2026) s.1360 Figure 3, settings/sources/fna-handbook-310-2026.txt; newer than the 1 to 30 list in Item K of the 2006 instructions (owner's decision, 2026-11-07)",
+      "variance": "Items O and P, settings/sources/fns-245-with-instructions.txt, Section IV (D-8 to D-9) and the element pages after it. Element numbers and names are the FNS-380 elements of the same form; natures are the FNS-245 item P codes printed under each element."
+    }
+  },
+  "disposition": {
+    "1": "Review completed",
+    "2": "Not subject to Review/Listed in Error",
+    "3": "Incomplete/Review Not Processed",
+    "4": "Case deselected/correction for oversampling"
+  },
+  "actionType": {
+    "1": "Application Denied",
+    "2": "Terminated Case",
+    "3": "Suspended Case"
+  },
+  "notice": {
+    "1": "Compliance",
+    "2": "Non-compliance"
+  },
+  "reason": {
+    "1": "Resident of an institution not authorized by FNA",
+    "2": "Outside of project area or State",
+    "3": "Ineligible striker",
+    "4": "Ineligible non-citizen",
+    "5": "Ineligible student",
+    "6": "Ineligible boarder",
+    "7": "Missed scheduled interview(s)",
+    "8": "Failed to provide verification",
+    "9": "Refusal to cooperate",
+    "10": "Refusal to supply SSN",
+    "11": "Gross monthly income exceeds maximum allowance",
+    "12": "Net monthly income exceeds maximum allowance",
+    "13": "Exceeds resource standard",
+    "14": "Transfer of resources",
+    "15": "Failure to comply, without good cause, with work registration/job search requirements",
+    "16": "Voluntary quit",
+    "17": "Failure to submit/complete required report",
+    "18": "Voluntary withdrawal after certification",
+    "19": "Termination/denial due to TANF termination/denial",
+    "20": "Intentional program violation",
+    "21": "Termination/denial due to Program disqualification",
+    "22": "Termination/denial of household of able-bodied adult(s) whose time-limited period of SNAP eligibility has expired",
+    "23": "Failure to comply, without good cause, with SNAP work requirements",
+    "24": "Eligible for zero benefits",
+    "25": "Failure to access EBT benefits",
+    "26": "Loss of contact with household",
+    "27": "Applicant/household deceased",
+    "28": "Not eligible for separate household status",
+    "29": "Not eligible due to status as fleeing felon, parole violation, drug conviction etc.",
+    "30": "Reason for denial/termination/suspension not documented",
+    "31": "Household received benefits in another SNAP household for same time period",
+    "32": "Household received benefits in another state for the same time period",
+    "33": "Household received tribal commodities and is not eligible to receive SNAP benefits",
+    "99": "Other"
+  },
+  "reasonValidity": {
+    "1": "Valid",
+    "2": "Invalid"
+  },
+  "expandedReview": {
+    "1": "Valid based on recorded reason for negative action",
+    "2": "Valid based on reason other than the recorded reason for negative action",
+    "3": "Invalid"
+  },
+  "variance": {
+    "element": {
+      "111": {
+        "name": "Student Status",
+        "natures": {
+          "1": "Eligible person(s) excluded",
+          "2": "Ineligible person(s) included"
+        }
+      },
+      "130": {
+        "name": "Citizenship and Non-Citizen Status",
+        "natures": {
+          "1": "Eligible person(s) excluded",
+          "2": "Ineligible person(s) included"
+        }
+      },
+      "140": {
+        "name": "Residency",
+        "natures": {
+          "98": "Transcription or computation errors",
+          "99": "Other"
+        }
+      },
+      "150": {
+        "name": "Household Composition",
+        "natures": {
+          "6": "Entitled to separate status",
+          "7": "Eligible person(s) with no income, resources, or deductible expenses"
+        }
+      },
+      "151": {
+        "name": "Recipient Disqualification",
+        "natures": {
+          "2": "Ineligible person(s) included",
+          "18": "Eligible person(s) disqualified"
+        }
+      },
+      "160": {
+        "name": "Employment & Training Programs",
+        "natures": {
+          "18": "Eligible person(s) disqualified"
+        }
+      },
+      "161": {
+        "name": "Time-limited Participation",
+        "natures": {
+          "18": "Eligible person(s) disqualified"
+        }
+      },
+      "162": {
+        "name": "Work Registration Requirements",
+        "natures": {
+          "1": "Eligible person(s) excluded",
+          "2": "Ineligible person(s) included"
+        }
+      },
+      "163": {
+        "name": "Voluntary Quit/Reduced Work Effort",
+        "natures": {
+          "16": "Head of household did not voluntarily quit",
+          "17": "Voluntary quit of non-head of household"
+        }
+      },
+      "164": {
+        "name": "Workfare and Comparable Workfare",
+        "natures": {
+          "18": "Eligible person(s) disqualified"
+        }
+      },
+      "165": {
+        "name": "Employment Status/Job Availability",
+        "natures": {
+          "18": "Eligible person(s) disqualified"
+        }
+      },
+      "166": {
+        "name": "Acceptance of Employment",
+        "natures": {
+          "18": "Eligible person(s) disqualified"
+        }
+      },
+      "170": {
+        "name": "Social Security Number",
+        "natures": {
+          "18": "Eligible person(s) disqualified",
+          "20": "Good cause for failure/refusal",
+          "21": "Social Security Numbers provided"
+        }
+      },
+      "211": {
+        "name": "Bank Accounts or Cash on Hand",
+        "natures": {
+          "24": "Resource should have been excluded"
+        }
+      },
+      "212": {
+        "name": "Nonrecurring Lump-sum Payment",
+        "natures": {
+          "24": "Resource should have been excluded"
+        }
+      },
+      "213": {
+        "name": "Other Liquid Assets",
+        "natures": {
+          "24": "Resource should have been excluded"
+        }
+      },
+      "221": {
+        "name": "Real Property",
+        "natures": {
+          "24": "Resource should have been excluded",
+          "27": "Used for self-employment",
+          "28": "Fair market value incorrect",
+          "29": "Equity value incorrect"
+        }
+      },
+      "222": {
+        "name": "Vehicles",
+        "natures": {
+          "24": "Resource should have been excluded",
+          "27": "Used for self-employment"
+        }
+      },
+      "224": {
+        "name": "Other Non-Liquid Resources",
+        "natures": {
+          "24": "Resource should have been excluded",
+          "27": "Used for self-employment",
+          "28": "Fair market value incorrect",
+          "29": "Equity value incorrect"
+        }
+      },
+      "225": {
+        "name": "Combined Resources",
+        "natures": {
+          "22": "Did not transfer resources",
+          "23": "Did not exceed limit",
+          "25": "Incorrectly applied resources of non-citizen sponsor",
+          "26": "Included resources of a non-household member",
+          "30": "Does not exceed prescribed limit",
+          "31": "Incorrect limit applied"
+        }
+      },
+      "311": {
+        "name": "Wages and Salaries",
+        "natures": {
+          "32": "Failed to consider or incorrectly considered income of an ineligible"
+        }
+      },
+      "312": {
+        "name": "Self-Employment",
+        "natures": {
+          "32": "Failed to consider or incorrectly considered income of an ineligible"
+        }
+      },
+      "313": {
+        "name": "Other Earned Income",
+        "natures": {
+          "32": "Failed to consider or incorrectly considered income of an ineligible"
+        }
+      },
+      "321": {
+        "name": "Earned Income Deductions",
+        "natures": {
+          "43": "Deduction that should have been included was not"
+        }
+      },
+      "323": {
+        "name": "Dependent Care Deduction",
+        "natures": {
+          "43": "Deduction that should have been included was not"
+        }
+      },
+      "331": {
+        "name": "RSDI Benefits",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "332": {
+        "name": "Veterans Benefits",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "333": {
+        "name": "SSI and/or State SSI Supplement",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "334": {
+        "name": "Unemployment Compensation",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "335": {
+        "name": "Worker’s Compensation",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "336": {
+        "name": "Other Government Benefits",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "342": {
+        "name": "Contributions",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "343": {
+        "name": "Deemed Income",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "344": {
+        "name": "TANF, PA, or GA",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "345": {
+        "name": "Educational Grants/Scholarships/Loans",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "346": {
+        "name": "Other Unearned Income",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "350": {
+        "name": "Child Support Payments Received from Absent Parent",
+        "natures": {
+          "34": "Income from known/processed source included that should not have been"
+        }
+      },
+      "361": {
+        "name": "Standard Deduction",
+        "natures": {
+          "43": "Deduction that should have been included was not"
+        }
+      },
+      "363": {
+        "name": "Shelter Deduction",
+        "natures": {
+          "43": "Deduction that should have been included was not",
+          "51": "Incorrect amount used resulting from a change in residence",
+          "53": "Incorrectly prorated"
+        }
+      },
+      "364": {
+        "name": "Standard Utility Allowance",
+        "natures": {
+          "43": "Deduction that should have been included was not",
+          "50": "Incorrect standard used (Not as a result of a change in household size or"
+        }
+      },
+      "365": {
+        "name": "Medical Deductions",
+        "natures": {
+          "43": "Deduction that should have been included was not"
+        }
+      },
+      "366": {
+        "name": "Child Support Payment Deduction",
+        "natures": {
+          "43": "Deduction that should have been included was not"
+        }
+      },
+      "371": {
+        "name": "Combined Gross Income",
+        "natures": {
+          "30": "Does not exceed prescribed limit",
+          "31": "Incorrect limit applied"
+        }
+      },
+      "372": {
+        "name": "Combined Net Income",
+        "natures": {
+          "30": "Does not exceed prescribed limit",
+          "31": "Incorrect limit applied"
+        }
+      },
+      "412": {
+        "name": "Budgeting System",
+        "natures": {
+          "63": "Deductions excluded that should not have been",
+          "64": "Household improperly participating under retrospective budgeting",
+          "65": "Household improperly participating under prospective budgeting"
+        }
+      },
+      "413": {
+        "name": "Application",
+        "natures": {
+          "66": "Improper denial within 30-day period for missing interview(s)"
+        }
+      },
+      "414": {
+        "name": "Joint TANF/FS Processing and Reporting",
+        "natures": {
+          "67": "Improper termination/denial/suspension when TANF was"
+        }
+      },
+      "415": {
+        "name": "Verification",
+        "natures": {
+          "69": "Improper denial prior to end of timeframe for providing verification",
+          "80": "No application or case record information to support"
+        }
+      },
+      "416": {
+        "name": "Action Type",
+        "natures": {
+          "70": "Improper denial or termination when the case should have been suspended",
+          "71": "Improper suspension when the case should have been denied or terminated",
+          "72": "Improper termination or suspension for failure to meet reporting"
+        }
+      },
+      "511": {
+        "name": "Other",
+        "natures": {
+          "99": "This code is to be used in situations not covered by the other existing"
+        }
+      },
+      "520": {
+        "name": "Arithmetic Computation",
+        "natures": {
+          "61": "Benefit/allotment/eligibility incorrectly computed",
+          "62": "Incorrect use of allotment tables"
+        }
+      },
+      "530": {
+        "name": "Transitional Benefits",
+        "natures": {
+          "75": "Eligible for transitional benefits"
+        }
+      }
+    },
+    "anyElement": {
+      "98": "Transcription or computation errors",
+      "99": "Other"
+    }
   }
- },
- "disposition": {
-  "1": "Review completed",
-  "2": "Not subject to Review/Listed in Error",
-  "3": "Incomplete/Review Not Processed",
-  "4": "Case deselected/correction for oversampling"
- },
- "actionType": {
-  "1": "Application Denied",
-  "2": "Terminated Case",
-  "3": "Suspended Case"
- },
- "notice": {
-  "1": "Compliance",
-  "2": "Non-compliance"
- },
- "reason": {
-  "1": "Resident of an institution not authorized by FNA",
-  "2": "Outside of project area or State",
-  "3": "Ineligible striker",
-  "4": "Ineligible non-citizen",
-  "5": "Ineligible student",
-  "6": "Ineligible boarder",
-  "7": "Missed scheduled interview(s)",
-  "8": "Failed to provide verification",
-  "9": "Refusal to cooperate",
-  "10": "Refusal to supply SSN",
-  "11": "Gross monthly income exceeds maximum allowance",
-  "12": "Net monthly income exceeds maximum allowance",
-  "13": "Exceeds resource standard",
-  "14": "Transfer of resources",
-  "15": "Failure to comply, without good cause, with work registration/job search requirements",
-  "16": "Voluntary quit",
-  "17": "Failure to submit/complete required report",
-  "18": "Voluntary withdrawal after certification",
-  "19": "Termination/denial due to TANF termination/denial",
-  "20": "Intentional program violation",
-  "21": "Termination/denial due to Program disqualification",
-  "22": "Termination/denial of household of able-bodied adult(s) whose time-limited period of SNAP eligibility has expired",
-  "23": "Failure to comply, without good cause, with SNAP work requirements",
-  "24": "Eligible for zero benefits",
-  "25": "Failure to access EBT benefits",
-  "26": "Loss of contact with household",
-  "27": "Applicant/household deceased",
-  "28": "Not eligible for separate household status",
-  "29": "Not eligible due to status as fleeing felon, parole violation, drug conviction etc.",
-  "30": "Reason for denial/termination/suspension not documented",
-  "31": "Household received benefits in another SNAP household for same time period",
-  "32": "Household received benefits in another state for the same time period",
-  "33": "Household received tribal commodities and is not eligible to receive SNAP benefits",
-  "99": "Other"
- },
- "reasonValidity": {
-  "1": "Valid",
-  "2": "Invalid"
- },
- "expandedReview": {
-  "1": "Valid based on recorded reason for negative action",
-  "2": "Valid based on reason other than the recorded reason for negative action",
-  "3": "Invalid"
- }
 }
