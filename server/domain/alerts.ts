@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate and fair-hearing deadline rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and the daily summary email. Emails go through the deployment's one message sender with staff subject lines; household rules (consent, quiet hours, STOP) never apply to them. All actions are logged.
+ * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate fair-hearing and arbitration deadline rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and the daily summary email. Emails go through the deployment's one message sender with staff subject lines; household rules (consent, quiet hours, STOP) never apply to them. All actions are logged.
  * @module domain/alerts
  * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3; X-19.2
  * @remarks
@@ -42,6 +42,7 @@ const Trigger = z.enum([
   'qa_flag_list',
   'training_refresher',
   'model_accuracy',
+  'dispute_arbitration_due',
 ]);
 /** Who an alert goes to. `decider` is anyone who can decide a rule change (the directors); it is used for policy manual changes. For a corrective action plan, `owner` is the plan's owner and `supervisor` is the owner's supervisor; for an office, `supervisor` means the office's plan writers. */
 const Recipient = z.enum([
@@ -62,6 +63,7 @@ const NEEDS_THRESHOLD: readonly string[] = [
   'hearing_decision_due',
   'hearing_compliance_due',
   'qa_correction_due',
+  'dispute_arbitration_due',
 ];
 const isOfficeTrigger = (t: string) =>
   t === 'office_case_error_rate' || t === 'office_dollar_error_rate';
@@ -84,7 +86,8 @@ interface Subject {
     | 'qa_error'
     | 'qa_list'
     | 'training'
-    | 'model';
+    | 'model'
+    | 'dispute';
 }
 /** The office rates the system reads for the rate alerts. */
 export interface OfficeRate {
@@ -164,6 +167,12 @@ const DEFAULTS = [
     name: 'Hearing order to carry out due soon or late (supervisor and manager)',
     trigger: 'hearing_compliance_due',
     recipients: ['supervisor', 'manager'],
+  },
+  // The arbitration window is 20 calendar days from receipt of the findings letter (Handbook 310 s.1422, read in deadlines.ts). The State sets how many days ahead to warn, so this ships off with no days.
+  {
+    name: 'Arbitration request due soon (State QC director)',
+    trigger: 'dispute_arbitration_due',
+    recipients: ['decider'],
   },
   // 6%, 8% and 10% are the cost-share bands (7 USC 2013(a)(2)(B), spec X-7.2); the State may add or change lines, since 6% is where penalties start but not the only line that matters.
   {
@@ -368,7 +377,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -622,7 +632,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -680,6 +691,7 @@ export class AlertService {
       }
     created += await this.evaluatePlans(today);
     created += await this.evaluateHearings(today);
+    created += await this.evaluateDisputes(today);
     created += await this.evaluateQaCorrections(today);
     created += await this.evaluateOffices();
     // Close alerts for cases that have been transmitted: the reason no longer applies.
@@ -717,7 +729,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -800,7 +813,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -878,7 +892,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -928,7 +943,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -1007,6 +1023,51 @@ export class AlertService {
     return n;
   }
 
+  /** The State QC director (the role HG-7 requires) is told before a dispute's arbitration request is due. The rule's threshold is the days before the last day. A dispute whose request is in, decided or closed stops alerting. */
+  private async evaluateDisputes(today: string): Promise<number> {
+    const rules = await q<RuleToRaise & {threshold: number}>(
+      this.db,
+      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger='dispute_arbitration_due'",
+      [this.cfg.agencyId],
+    );
+    let n = 0;
+    if (rules.length) {
+      const rows = await q<{
+        id: string;
+        last_day: string;
+        review_no: string;
+        reviewer_id: string | null;
+        office: string;
+      }>(
+        this.db,
+        "SELECT d.id, d.last_day::text AS last_day, c.review_no, c.reviewer_id, c.office FROM disputes d JOIN cases c ON c.id=d.case_id WHERE d.agency_id=$1 AND d.status='Informal resolution' AND d.window_open",
+        [this.cfg.agencyId],
+      );
+      for (const rule of rules)
+        for (const d of rows) {
+          const left = diffDays(d.last_day, today);
+          if (left > rule.threshold) continue;
+          n += await this.openFor(
+            rule,
+            {
+              id: d.id,
+              ref: `case ${d.review_no}`,
+              kind: 'dispute',
+            },
+            {reviewer_id: d.reviewer_id, office: d.office},
+            left < 0
+              ? `The last day to request arbitration for case ${d.review_no} was ${-left} day(s) ago.`
+              : `The last day to request arbitration for case ${d.review_no} is in ${left} day(s).`,
+          );
+        }
+    }
+    await this.db.query(
+      "UPDATE alerts a SET status='resolved', resolved_at=now() FROM alert_rules r, disputes d WHERE a.rule_id=r.id AND r.trigger='dispute_arbitration_due' AND a.subject_kind='dispute' AND a.case_id=d.id AND a.agency_id=$1 AND a.resolved_at IS NULL AND d.status<>'Informal resolution'",
+      [this.cfg.agencyId],
+    );
+    return n;
+  }
+
   /** Draws up a draft corrective action plan for an office that is over a line, unless it already has a live plan for that rule.
    *  The draft has no owner and no due date: the State's people set those, and the plan is theirs to submit. */
   private async draftPlan(
@@ -1074,7 +1135,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number;
       recipients: string[];
       channels: string[];
@@ -1162,7 +1224,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1210,7 +1273,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1264,7 +1328,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1316,7 +1381,8 @@ export class AlertService {
         | 'qa_correction_due'
         | 'qa_flag_list'
         | 'training_refresher'
-        | 'model_accuracy';
+        | 'model_accuracy'
+        | 'dispute_arbitration_due';
       threshold: number | null;
       recipients: string[];
       channels: string[];
@@ -1368,7 +1434,8 @@ export class AlertService {
         | 'qa_error'
         | 'qa_list'
         | 'training'
-        | 'model';
+        | 'model'
+        | 'dispute';
       recipient_id: string;
       message: string;
       status: 'open' | 'acknowledged' | 'snoozed' | 'escalated' | 'resolved';
@@ -1468,7 +1535,8 @@ export class AlertService {
         | 'qa_error'
         | 'qa_list'
         | 'training'
-        | 'model';
+        | 'model'
+        | 'dispute';
       recipient_id: string;
       message: string;
       status: 'open' | 'acknowledged' | 'snoozed' | 'escalated' | 'resolved';
