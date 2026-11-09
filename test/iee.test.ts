@@ -666,3 +666,36 @@ test('the State utility anchor comes from the platform rules for that State and 
     {ok: false, reason: 'household_size_unavailable'},
   );
 });
+
+test('a mapping column that is not in the file, such as constructor or toString, reads as missing and never as an inherited value', () => {
+  const g = generate('s1', 3);
+  const files = {
+    cases: readDelimited(g.cases, {delimiter: '|', columns: CASE_COLUMNS}).rows,
+    members: readJsonLines(g.members, {columns: MEMBER_COLUMNS}).rows,
+  };
+  // The case number column names an inherited property: every case row is refused, and nothing throws.
+  const noKey = mapExtract({...mapping, caseKeyCol: 'constructor'}, files, KEY);
+  assert.equal(noKey.cases.length, 0);
+  const caseRejects = noKey.rejects.filter(r => r.source === 'cases');
+  assert.equal(caseRejects.length, 3);
+  assert.ok(caseRejects.every(r => r.reason === 'missing_case_number'));
+  // A case fact whose column names an inherited property stays unavailable.
+  const field = Object.keys(mapping.case)[0];
+  const odd = mapExtract(
+    {
+      ...mapping,
+      case: {
+        ...mapping.case,
+        [field]: {...mapping.case[field], col: 'toString'},
+      },
+    },
+    files,
+    KEY,
+  );
+  assert.equal(odd.cases.length, 3);
+  for (const c of odd.cases)
+    assert.deepEqual((c as unknown as Record<string, unknown>)[field], {
+      ok: false,
+      reason: 'blank',
+    });
+});
