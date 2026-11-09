@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock (npm run db:migrate runs them at deploy), in production only checks that every file ran and none changed, and refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
@@ -169,6 +169,51 @@ async function runFiles(c: MigrationRunner): Promise<void> {
     );
   }
 }
+/** Thrown in production when a schema file has not run in this database. Run `npm run db:migrate` first. */
+export class MigrationPendingError extends Error {
+  constructor(readonly files: string[]) {
+    super(
+      `The database schema is not up to date: ${files.join(', ')} has not run in this database. ` +
+        'Run npm run db:migrate with the migration login (DATABASE_URL_DIRECT), then start the server again.',
+    );
+    this.name = 'MigrationPendingError';
+  }
+}
+
+/**
+ * Production start-up check: reads each schema file's recorded checksum and refuses a database with a file that has not run or whose file changed.
+ * It only reads and never migrates, so the server's own login needs no migration rights (`npm run db:migrate` does that at deploy).
+ */
+export async function checkMigrationsCurrent(c: {
+  query(
+    sql: string,
+    params?: unknown[],
+  ): Promise<{rows: Record<string, unknown>[]}>;
+}): Promise<void> {
+  const present = (
+    await c.query(
+      "SELECT to_regclass('schema_migrations') IS NOT NULL AS present",
+    )
+  ).rows[0]?.present;
+  const done = new Map<string, string | null>();
+  if (present)
+    for (const r of (
+      await c.query('SELECT name, checksum FROM schema_migrations')
+    ).rows)
+      done.set(r.name as string, (r.checksum as string | null) ?? null);
+  const pending: string[] = [];
+  for (const f of MIGRATIONS) {
+    const recorded = done.get(f);
+    if (recorded === undefined || recorded === null) {
+      pending.push(f);
+      continue;
+    }
+    if (recorded !== migrationChecksum(migrationSql(f)))
+      throw new MigrationChangedError(f);
+  }
+  if (pending.length) throw new MigrationPendingError(pending);
+}
+
 /** Held for the whole migration run so two servers starting together cannot both change the schema. */
 const MIGRATION_LOCK = 7_261_026;
 
@@ -243,6 +288,8 @@ export interface PgOptions {
   migrationUrl?: string;
   /** Largest number of connections this server keeps open. */
   max?: number;
+  /** Production: never migrate here. The schema is only checked, and `npm run db:migrate` runs the migrations at deploy. */
+  production?: boolean;
 }
 
 const newPool = (url: string, max: number): pg.Pool => {
@@ -261,9 +308,9 @@ const newPool = (url: string, max: number): pg.Pool => {
   return pool;
 };
 
-/** Opens a hosted Postgres (Neon, Aurora, RDS) and brings its schema up to date under an advisory lock. */
-export async function openPgDb(o: PgOptions): Promise<Db> {
-  const migrator = newPool(o.migrationUrl ?? o.url, 1);
+/** Brings a hosted schema up to date with the migration login, under an advisory lock. `npm run db:migrate` runs this at deploy. */
+export async function runMigrations(migrationUrl: string): Promise<void> {
+  const migrator = newPool(migrationUrl, 1);
   const c = await migrator.connect();
   try {
     await c.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
@@ -279,21 +326,42 @@ export async function openPgDb(o: PgOptions): Promise<Db> {
     c.release();
     await migrator.end();
   }
+}
+
+/**
+ * Opens a hosted Postgres (Neon, Aurora, RDS). Outside production it migrates first under an advisory lock.
+ * In production it only checks the schema (`checkMigrationsCurrent`) and refuses to start when it is not current.
+ */
+export async function openPgDb(o: PgOptions): Promise<Db> {
+  if (o.production) {
+    const db = new PgDb(newPool(o.url, o.max ?? 10));
+    try {
+      await checkMigrationsCurrent(db);
+    } catch (e) {
+      await db.close();
+      throw e;
+    }
+    return db;
+  }
+  await runMigrations(o.migrationUrl ?? o.url);
   return new PgDb(newPool(o.url, o.max ?? 10));
 }
 
 /**
  * Chooses the database from the environment. DATABASE_URL (pooled on Neon) selects hosted Postgres,
  * DATABASE_URL_DIRECT (direct on Neon) is used for migrations, and with no DATABASE_URL the embedded database in QCP_DB_DIR is used.
+ * `production` (the server passes its settings' environment; NODE_ENV=production also turns it on) makes a hosted database check its schema instead of migrating it.
  */
 export async function openDbFromEnv(
   env: NodeJS.ProcessEnv = process.env,
+  o: {production?: boolean} = {},
 ): Promise<Db> {
   if (env.DATABASE_URL)
     return openPgDb({
       url: env.DATABASE_URL,
       migrationUrl: env.DATABASE_URL_DIRECT,
       max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : undefined,
+      production: o.production ?? env.NODE_ENV === 'production',
     });
   return openLocalDb(env.QCP_DB_DIR ?? 'data/pgdata');
 }
