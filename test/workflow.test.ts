@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
  * @module workflow.test
  * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(c)(2), 275.13(e); FNS-245 item N
  * @remarks
@@ -1598,6 +1598,128 @@ test('REV-12 to REV-21: a finding that records a variance exclusion is checked a
       'Finding 1: the facts do not meet the exclusion in 7 CFR 275.12(d)(2)(v). Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error',
     ],
   });
+});
+
+test('Handbook 310 s.622: over the threshold, changing which variances are excluded asks the reviewer to accept the computation sheet again, so Comparison II is rebuilt', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const id = (await svc.list(rev1)).find(c => c.reviewerId === rev1.id)!.id;
+  await workCaseToDetermination(svc, rev1, id);
+  let g = await svc.get(rev1, id);
+  // The agency authorized $100 more than the reviewer's figures: Comparison I is over the threshold, so Comparison II is entered.
+  await svc.update(
+    rev1,
+    id,
+    {
+      authorized: {
+        cents: g.variance!.b.allot + 10_000,
+        restoredCents: 0,
+        source: 'reviewer',
+      },
+      cmp2: g.data.sq,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const V = g.variance!;
+  assert.equal(V.over, true);
+  await svc.update(
+    rev1,
+    id,
+    {
+      findings: [
+        {
+          elem: 311,
+          nature: 38,
+          cause: 1,
+          finding: V.item8 as 2 | 3 | 4,
+          amount: V.amt,
+          discovery: 4,
+          verified: 4,
+          occurrence: 2,
+        },
+      ],
+      compReviewed: true,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.equal(g.variance!.comparisonII, 'done');
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  const counted = g.data.findings[0];
+  // A second variance the reviewer leaves out (7 CFR 275.12(d)(2)(iii)): Comparison II leaves it out too, so the error stays on the first finding.
+  const excluded = {
+    ...counted,
+    cause: 1,
+    amount: 5000,
+    exclusion: {
+      rule: 'qc.variance_excl.unreported_not_required',
+      facts: {
+        'v.change_after_certification': true,
+        'v.was_reported': false,
+        'v.required_to_be_reported_by_review_date': false,
+      },
+    },
+  };
+  await svc.update(
+    rev1,
+    id,
+    {findings: [counted, excluded]},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const sheet = 'Computation sheet reviewed and accepted by the reviewer';
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [sheet],
+    'adding an exclusion after Comparison II asks for the sheet again',
+  );
+  assert.equal(g.data.compReviewed, false);
+  await svc.update(rev1, id, {compReviewed: true}, g.summary.version);
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  // The reviewer removes the exclusion. The variance now counts, but Comparison II still leaves it out, so the case would clear short. The sheet must be accepted again.
+  const {exclusion: _dropped, ...nowCounted} = excluded;
+  await svc.update(
+    rev1,
+    id,
+    {findings: [counted, nowCounted]},
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok).map(i => i.text),
+    [sheet],
+  );
+  await assert.rejects(
+    () => svc.advance(rev1, id, g.summary.version),
+    (e: {code?: string; extra?: {text: string}[]}) =>
+      e.code === 'gate_open' && (e.extra ?? []).some(i => i.text === sheet),
+  );
+  assert.ok(
+    g.data.history.some(
+      (h: {text: string}) =>
+        h.text ===
+        'The excluded variances changed, so the computation sheet must be accepted again. Check that Comparison II leaves out only the excluded variances (Handbook 310 s.622)',
+    ),
+  );
+  // A change that keeps the same variances excluded keeps the acceptance.
+  await svc.update(rev1, id, {compReviewed: true}, g.summary.version);
+  g = await svc.get(rev1, id);
+  await svc.update(
+    rev1,
+    id,
+    {findings: [{...counted, note: 'Checked again'}, nowCounted]},
+    g.summary.version,
+  );
+  assert.equal((await svc.get(rev1, id)).data.compReviewed, true);
 });
 
 /** Takes a seeded case to Determination as a negative case coded with `disposition`. */

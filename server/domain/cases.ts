@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (asks the reviewer to accept the computation sheet again when the excluded variances change after Comparison II is entered, Handbook 310 s.622, and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
  * @module domain/cases
  * @see Handbook 310 ss.130, 332, 621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -421,6 +421,12 @@ const LAST_FROZEN_SQL = {
   negative_case_results:
     'SELECT round, frozen_at FROM negative_case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1',
 } as const;
+
+/** Which findings leave their variance out of the error, and under which exclusion: the part of the findings Comparison II depends on (Handbook 310 s.622). */
+const excludedKey = (findings: Finding[]): string =>
+  stableJson(
+    findings.flatMap((f, i) => (f.exclusion ? [[i, f.exclusion.rule]] : [])),
+  );
 
 /** SHA-256 of what a case is cleared with: for an active case its two budgets, the Comparison II budget, the authorized allotment and the sample month; for a negative case its FNS-245 findings and the sample month.
  *  Clearing stores it (case_results.input_hash, negative_case_results.input_hash) and release recomputes it from the case as it is now (REP-18). */
@@ -1518,8 +1524,25 @@ export class CaseService {
         to: to ?? null,
       }),
     );
+    const excludedBefore = excludedKey(s.data.findings);
     s.data = {...s.data, ...ok.data};
     this.hist(s.data, p, `Updated ${keys.map(fieldLabel).join(', ')}`);
+    // Handbook 310 s.622: Comparison II leaves out only the variances excluded under Chapters 7 to 11. Nothing ties its figures to the findings, so a change in
+    // which variances are excluded, once Comparison II is entered, needs the reviewer to accept the computation sheet again (unless this change accepts it).
+    if (
+      s.case_type === 'Active' &&
+      s.data.cmp2 &&
+      ok.data.compReviewed === undefined &&
+      s.data.compReviewed &&
+      excludedKey(s.data.findings) !== excludedBefore
+    ) {
+      s.data.compReviewed = false;
+      this.hist(
+        s.data,
+        p,
+        'The excluded variances changed, so the computation sheet must be accepted again. Check that Comparison II leaves out only the excluded variances (Handbook 310 s.622)',
+      );
+    }
     const saved = await this.save(
       id,
       s.data,
