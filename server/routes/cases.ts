@@ -41,6 +41,7 @@ export function registerCaseRoutes(h: Hub): void {
       homeless: z.boolean(),
       homelessActual: z.boolean().optional(),
       initial: z.boolean().optional(),
+      applicationDay: z.number().int().min(1).max(31).optional(),
       elig: eligibilitySchema.optional(),
     });
     return z

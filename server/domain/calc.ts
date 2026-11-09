@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Computes the FNS-380 worksheet (lines 1-34) and the QC variance between the reviewer's and the State's figures, evaluated from rule records. `decide` has the Z3 solver decide every question the worksheet asks; the evaluator's steps are kept for display and must match Z3's answers. No policy number or formula lives here; all money is whole cents.
+ * @file Computes the FNS-380 worksheet (lines 1-34), prorates an initial month from the application day, and computes the QC variance between the reviewer's and the State's figures, evaluated from rule records. `decide` has the Z3 solver decide every question the worksheet asks; the evaluator's steps are kept for display and must match Z3's answers. No policy number or formula lives here; all money is whole cents.
  * @module domain/calc
- * @see settings/rules/snap.json; FNS-380-1; Handbook 310 ss.621.3, 622, 1231; 7 CFR 273.10(e)(2)(ii)(B)-(C)
+ * @see settings/rules/snap.json; FNS-380-1; Handbook 310 ss.130, 621.3, 622, 1231; 7 CFR 273.10(a)(1)(ii), 273.10(e)(2)(ii)(B)-(C)
  * @remarks
  * Data handled: household income, expense and eligibility figures in cents, supplied by the caller; no names, SSN or DOB; nothing stored.
  * Access: none - pure computation.
@@ -41,6 +41,8 @@ export interface Inputs {
   /** A homeless household that chose its actual shelter costs instead of the standard homeless deduction (Handbook 310 s.1157.1). Absent means the standard deduction. */ homelessActual?: boolean;
   /** The sample month is the household's initial month: no minimum benefit applies, and an allotment under $10 is not issued (7 CFR 273.10(e)(2)(ii)(B)-(C)). Absent means not an initial month. */
   initial?: boolean;
+  /** Day of the sample month the household applied (1-31). Used only in an initial month, where the benefit is prorated from that day to the end of the month (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130). */
+  applicationDay?: number;
   /** Utility facts that decide which State standard applies; not used by calc(), read by the utility check. */
   uf?: {
     heatCool: boolean;
@@ -234,6 +236,34 @@ export async function decide<T>(
 export const rulesInForceOnForSampleMonth = (sampleMonth: string): string =>
   `${sampleMonth}-01`;
 
+/** Days in the month of a sample month, read from its first day (`rulesInForceOn`, YYYY-MM-01). */
+export function daysInSampleMonth(rulesInForceOn: string): number {
+  const [y, m] = rulesInForceOn.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/**
+ * Initial-month proration (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130): the allotment times the days from the application day to the
+ * end of the month, over the days in the month. Whole cents, rounded to the nearest cent, halves up. The rules compute the full month;
+ * the minimum for an initial month (snap.param.initial_month_min) is then applied to the prorated amount.
+ */
+export function prorateInitialMonth(
+  fullCents: number,
+  applicationDay: number,
+  daysInMonth: number,
+  minCents: number,
+): number {
+  if (applicationDay < 1 || applicationDay > daysInMonth)
+    throw new RangeError(
+      `applicationDay ${applicationDay} is outside the ${daysInMonth} days of the sample month`,
+    );
+  const days = daysInMonth - applicationDay + 1;
+  const prorated = Math.floor(
+    (fullCents * days * 2 + daysInMonth) / (2 * daysInMonth),
+  );
+  return prorated < minCents ? 0 : prorated;
+}
+
 export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
   const facts = {
@@ -282,11 +312,24 @@ export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   const trace = nf
     ? [...nf.trace, ...ev.trace.filter(t => !nf.trace.some(x => x.id === t.id))]
     : ev.trace;
+  let allot = elig ? (v['snap.allotment'] as number) : 0;
+  if (i.initial && elig && allot > 0 && i.applicationDay !== undefined) {
+    const minCents = evaluate(ctx.rules, {}, ctx.scope, [
+      'snap.param.initial_month_min',
+    ]).values['snap.param.initial_month_min'] as number;
+    allot = prorateInitialMonth(
+      allot,
+      i.applicationDay,
+      daysInSampleMonth(ctx.scope.rulesInForceOn),
+      minCents,
+    );
+    L[34] = allot;
+  }
   return {
     L,
     elig,
     reason,
-    allot: elig ? (v['snap.allotment'] as number) : 0,
+    allot,
     grossFail: v['snap.gross_fail'] as boolean,
     netFail: v['snap.net_fail'] as boolean,
     trace,
