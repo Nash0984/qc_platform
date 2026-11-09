@@ -883,7 +883,8 @@ function Interpreters() {
             <TextField
               optional
               className="max-w-sm"
-              label="Case id"
+              label="Review number"
+              hint="Or the agency's case number."
               value={f.caseId}
               onChange={e => setF({...f, caseId: e.target.value})}
             />

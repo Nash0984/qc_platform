@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Language access for letters and the other channels: the State's languages and their taglines, titled legal wording sections (each with a source), the reading-grade limit, an editable plain-language word list (empty until the State enters it), household language choices with where each came from, and interpreter requests (booked through the State's service when one is set; otherwise recorded for a person to book) with the State's own editable lists of help types, places and steps.
+ * @file Language access for letters and the other channels: the State's languages and their taglines, titled legal wording sections (each with a source), the reading-grade limit, an editable plain-language word list (empty until the State enters it), household language choices with where each came from, and interpreter requests (found by review number or case number, booked through the State's service when one is set; otherwise recorded for a person to book) with the State's own editable lists of help types, places and steps.
  * @module domain/language_access
  * @see X-11.1, X-13.1, X-13.2, X-13.5
  * @remarks
@@ -15,6 +15,7 @@ import {z} from 'zod';
 import {one, q} from '../db/client.js';
 import {
   CaseAccessService,
+  caseIdFor,
   mustReadCase,
   type Principal,
   readableCaseIds,
@@ -709,6 +710,10 @@ export class LanguageAccessService extends CaseAccessService {
         'no permission to request an interpreter',
       );
     const b = RequestInput.parse(input);
+    // Staff type the review number or case number; the request keeps the case id.
+    if (b.caseId?.trim())
+      b.caseId = await caseIdFor(this.db, this.cfg.agencyId, b.caseId);
+    else b.caseId = undefined;
     if (b.caseId)
       await mustReadCase(
         this.cases,
