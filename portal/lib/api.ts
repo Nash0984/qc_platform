@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
+ * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, saving a file the server builds or text the page holds, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
  * @module lib/api
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -215,12 +215,21 @@ export async function saveFile(
     /filename="([^"]+)"/.exec(
       res.headers.get('content-disposition') ?? '',
     )?.[1] ?? fallbackName;
+  saveBlob(await res.blob(), name);
+}
+
+/** Hands the browser a file to save under the given name. */
+function saveBlob(b: Blob, name: string): void {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(await res.blob());
+  a.href = URL.createObjectURL(b);
   a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** Saves text the page already holds (a CSV report, the Federal upload file) as a file. */
+export const saveText = (text: string, name: string, type = 'text/plain') =>
+  saveBlob(new Blob([text], {type}), name);
 
 /** The hourly check with the agency's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from the agency's sign-in. */
 export interface Recheck {

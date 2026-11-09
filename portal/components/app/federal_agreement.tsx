@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
-import {fmtM} from '@/lib/api';
+import {fmtM, saveText} from '@/lib/api';
 import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {TextField} from '@/components/app/form';
 import {
@@ -62,13 +62,8 @@ export function FederalAgreement() {
     `/api/reports/federal-agreement${q ? `?${q}` : ''}`,
     [q],
   );
-  const save = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data!.csv], {type: 'text/csv'}));
-    a.download = 'state-and-regional-office-agreement.csv';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const save = () =>
+    saveText(data!.csv, 'state-and-regional-office-agreement.csv', 'text/csv');
   return (
     <Panel
       title="Agency findings compared with Regional Office results"
