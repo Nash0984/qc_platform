@@ -1000,7 +1000,7 @@ test('sending a case to supervisory review on an old version is refused and leav
   assert.equal(after.rows.length, 1);
 });
 
-test('an initial-month case cannot leave Determination: proration from the application date is not computed yet, and the check says so in plain words', async () => {
+test('an initial-month case cannot leave Determination until the application day is entered, then the proration item is met', async () => {
   const e = await env();
   const rev = await e.auth.principalOf(
     e.seeded.ids['reviewer1@demo.example'],
@@ -1029,11 +1029,20 @@ test('an initial-month case cannot leave Determination: proration from the appli
   });
   assert.equal(saved.status, 200, JSON.stringify(saved.json));
   g = (await e.call(jar, 'GET', url)).json as Rec;
-  const item = g.gate.items.find(i => i.text.includes('initial month'));
+  let item = g.gate.items.find(i => i.text.includes('prorated'));
   assert.equal(item?.ok, false);
-  assert.match(item.text, /prorated from the date of application/);
+  assert.match(item.text, /enter the day of the month the household applied/);
   const leave = await e.call(jar, 'POST', `${url}/advance`, {
     version: g.summary.version,
   });
   assert.equal(leave.status, 409);
+  const day = await e.call(jar, 'PATCH', url, {
+    version: g.summary.version,
+    patch: {sq: {...g.data.sq, initial: true, applicationDay: 16}},
+  });
+  assert.equal(day.status, 200, JSON.stringify(day.json));
+  g = (await e.call(jar, 'GET', url)).json as Rec;
+  item = g.gate.items.find(i => i.text.includes('prorated'));
+  assert.equal(item?.ok, true);
+  assert.match(item.text, /prorated from day 16/);
 });

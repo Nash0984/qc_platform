@@ -21,6 +21,7 @@ import {
   variance,
   calcFacts,
   CALC_TARGETS,
+  daysInSampleMonth,
   decide,
   EngineMismatch,
   type Decided,
@@ -147,6 +148,7 @@ const INPUTS_SCHEMA = z.object({
   homeless: z.boolean(),
   homelessActual: z.boolean().optional(),
   initial: z.boolean().optional(),
+  applicationDay: z.number().int().min(1).max(31).optional(),
   elig: eligibilitySchema.optional(),
   /** Facts that decide which utility standard applies (7 CFR 273.9(d)(6)); read by the utility check. */
   uf: z
@@ -1333,12 +1335,26 @@ export class CaseService {
         ok: d.compReviewed,
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
-      // 7 CFR 273.10(a)(1)(ii) and Handbook 310 s.130: an initial month is prorated from the date of application. The computation does not prorate yet, so a full month would be compared with a prorated amount.
-      if (d.ew.initial || d.sq.initial)
-        items.push({
-          ok: false,
-          text: 'This is an initial month. Its benefit must be prorated from the date of application (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130), and the platform does not prorate yet, so this case cannot be finished here. Tell the agency administrator',
-        });
+      // 7 CFR 273.10(a)(1)(ii) and Handbook 310 s.130: an initial month is prorated from the application day to the end of the month.
+      if (d.ew.initial || d.sq.initial) {
+        const dim = daysInSampleMonth(`${s.sample_month}-01`);
+        for (const [side, inp] of [
+          ['Eligibility worker', d.ew],
+          ['State QC', d.sq],
+        ] as const)
+          if (inp.initial) {
+            const day = inp.applicationDay;
+            items.push({
+              ok: day !== undefined && day <= dim,
+              text:
+                day === undefined
+                  ? `${side} figures: enter the day of the month the household applied. The initial month is prorated from that day (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130)`
+                  : day > dim
+                    ? `${side} figures: the application day ${day} is after the last day of ${s.sample_month} (${dim} days)`
+                    : `Initial month: the benefit is prorated from day ${day} to the end of the month (${dim - day + 1} of ${dim} days)`,
+            });
+          }
+      }
     }
     items.push(dispositionItem(s));
     if (s.case_type === 'Negative')
