@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {calc, variance, testParams, type Inputs} from './support.js';
+import {calc, keepCents, variance, testParams, type Inputs} from './support.js';
 
 const P = testParams();
 const B: Inputs = {
@@ -183,27 +183,19 @@ test('initial month: no minimum benefit, and an allotment under $10 is not issue
   assert.equal(run({initial: true}).allot, run({}).allot);
 });
 
-test('state option: net income rounded to the nearest dollar, half up (7 CFR 273.10(e)(1)(ii)(A)); cents kept otherwise', async () => {
-  const {RuleSet} = await import('../server/rules/ruleset.js');
+test('income rounding: the Federal baseline rounds net income to the nearest dollar, half up (7 CFR 273.10(e)(1)(ii)(A)); a State that keeps cents under (B) keeps them', () => {
   const opt = P.rules.resolve('snap.opt.round_income_to_dollar', P.scope).rule;
-  assert.equal(opt.value, false);
-  const rules = new RuleSet(P.rules.all());
-  rules.add({
-    ...opt,
-    jurisdiction: 'AZ',
-    authority: 'option',
-    value: true,
-  });
-  const on = {...P, rules, scope: {...P.scope, jurisdiction: 'AZ'}};
+  assert.equal(opt.value, true);
+  const cents = keepCents(P);
   // Net = unearned - standard deduction. Standard deduction for 1p is $217, so 900.49 -> 683.49 (rounds down) and 900.50 -> 683.50 (rounds up).
   for (const [u, want] of [
     [900.49, 683],
     [900.5, 684],
     [900, 683],
   ] as const) {
-    assert.equal(calc({...B, unearned: u}, on).L[30], want, `unearned ${u}`);
+    assert.equal(run({unearned: u}).L[30], want, `unearned ${u}`);
     assert.ok(
-      Math.abs(run({unearned: u}).L[30] - (u - 217)) < 1e-9,
+      Math.abs(calc({...B, unearned: u}, cents).L[30] - (u - 217)) < 1e-9,
       `cents kept for unearned ${u}`,
     );
   }
