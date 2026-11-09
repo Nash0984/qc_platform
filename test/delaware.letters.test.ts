@@ -9,6 +9,7 @@
  * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
  * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
  */
+// Letters cannot be dated before today, so these tests mail on 14 October 2037, a fixed future day on the same weekdays as 14 October 2026.
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
@@ -25,7 +26,7 @@ after(closePdfBrowser);
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-    c.workflow.stateHolidays = ['2026-10-26'];
+    c.workflow.stateHolidays = ['2037-10-26'];
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = (email: string): Promise<Principal> =>
@@ -95,7 +96,7 @@ test('letters: only an approved template is used, never by its author, and each 
   const v1 = await w.letters.createTemplate(policy, tmpl());
   const before = await w.letters.generate(r1, {
     items: [{caseId: mine[0], kind: 'verification_request'}],
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   assert.equal(before.letterIds.length, 0);
   assert.match(
@@ -119,7 +120,7 @@ test('letters: only an approved template is used, never by its author, and each 
       caseId,
       kind: 'verification_request' as const,
     })),
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   assert.equal(
     first.letterIds.length,
@@ -136,7 +137,7 @@ test('letters: only an approved template is used, never by its author, and each 
   await w.letters.approveTemplate(sup, v2.id);
   const second = await w.letters.generate(r1, {
     items: [{caseId: mine[3] ?? mine[0], kind: 'verification_request'}],
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   const vers = await w.db.query<{id: string; v: number; rendered: string}>(
     'SELECT id, template_version AS v, rendered FROM letters ORDER BY created_at',
@@ -163,10 +164,10 @@ test('letters: merged content is right, the due date skips weekends and state ho
     cases[0].id,
     'verification_request',
     'en',
-    '2026-10-14',
+    '2037-10-14',
   );
-  // 14 Oct 2026 + 10 days = Saturday 24 Oct; Monday 26 Oct is a configured holiday; so Tuesday 27 Oct.
-  assert.equal(prev.responseDue, '2026-10-27');
+  // 14 Oct 2037 + 10 days = Saturday 24 Oct; Monday 26 Oct is a configured holiday; so Tuesday 27 Oct.
+  assert.equal(prev.responseDue, '2037-10-27');
   assert.ok(prev.text.includes(`Review ${cases[0].reviewNo} `), prev.text);
   assert.match(prev.text, /Demo household|household,/);
   assert.match(prev.text, /October 2026|2026/);
@@ -178,7 +179,7 @@ test('letters: merged content is right, the due date skips weekends and state ho
       caseId: c.id,
       kind: 'verification_request' as const,
     })),
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   const out = await w.letters.createBatch(r1, made.letterIds);
   assert.equal(
@@ -188,7 +189,7 @@ test('letters: merged content is right, the due date skips weekends and state ho
   );
   const rows = out.mailHouseCsv.trim().split('\n');
   assert.equal(rows.length, 3, 'header plus one row per letter');
-  assert.match(rows[1], /2026-10-27/);
+  assert.match(rows[1], /2037-10-27/);
   const contacts = await w.db.query<{
     case_id: string;
     kind: string;
@@ -201,7 +202,7 @@ test('letters: merged content is right, the due date skips weekends and state ho
   );
   assert.match(
     contacts.rows[0].outcome,
-    /template v1, sent 2026-10-14, response due 2026-10-27/,
+    /template v1, sent 2037-10-14, response due 2037-10-27/,
   );
   await assert.rejects(
     w.letters.createBatch(r1, made.letterIds),
@@ -222,7 +223,7 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
       caseId: c.id,
       kind: 'verification_request' as const,
     })),
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   const [first, second] = made.letterIds;
   // Before the batch: a fresh PDF, nothing saved.
@@ -315,7 +316,7 @@ test('letters: returned mail is recorded against the case; a case without an add
       caseId,
       kind: 'verification_request' as const,
     })),
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   assert.equal(run.letterIds.length, 1);
   assert.deepEqual(
@@ -333,7 +334,7 @@ test('letters: returned mail is recorded against the case; a case without an add
   const batch = await w.letters.createBatch(r1, run.letterIds);
   await assert.rejects(
     w.letters.recordCertifiedMail(r1, run.letterIds[0], {
-      returnReceiptOn: '2026-10-20',
+      returnReceiptOn: '2037-10-20',
     }),
     /tracking number/,
     'a return receipt needs the tracking number first',
@@ -342,7 +343,7 @@ test('letters: returned mail is recorded against the case; a case without an add
     trackingNumber: '9407 1000 0000 0000 0000 00',
   });
   await w.letters.recordCertifiedMail(r1, run.letterIds[0], {
-    returnReceiptOn: '2026-10-20',
+    returnReceiptOn: '2037-10-20',
   });
   const mailed = await w.letters.listMailed(r1);
   assert.equal(mailed.length, 1, 'only the mailed letter is listed');
@@ -351,7 +352,7 @@ test('letters: returned mail is recorded against the case; a case without an add
     mailed[0].certifiedTrackingNumber,
     '9407 1000 0000 0000 0000 00',
   );
-  assert.equal(mailed[0].returnReceiptOn, '2026-10-20');
+  assert.equal(mailed[0].returnReceiptOn, '2037-10-20');
   assert.equal(
     'reviewer_id' in mailed[0],
     false,
@@ -368,13 +369,13 @@ test('letters: returned mail is recorded against the case; a case without an add
   assert.ok(cm.rows[0].return_receipt_on);
   await assert.rejects(
     w.letters.markReturned(r1, run.letterIds[0], {
-      returnedOn: '2026-11-02',
+      returnedOn: '2037-11-02',
       reason: 'x',
     }),
     'a reason is required',
   );
   await w.letters.markReturned(r1, run.letterIds[0], {
-    returnedOn: '2026-11-02',
+    returnedOn: '2037-11-02',
     reason: 'Moved, no forwarding address',
   });
   const c = await w.db.query<{outcome: string}>(
@@ -399,7 +400,7 @@ test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer 
       caseId: c.id,
       kind: 'verification_request' as const,
     })),
-    sentOn: '2026-10-14',
+    sentOn: '2037-10-14',
   });
   await w.letters.createBatch(r1, run.letterIds);
   const count = async () =>
@@ -412,7 +413,7 @@ test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer 
     );
 
   await w.letters.markReturned(r1, run.letterIds[0], {
-    returnedOn: '2026-11-02',
+    returnedOn: '2037-11-02',
     reason: 'Moved, no forwarding address',
   });
   assert.equal(await count(), 0, 'no rule is on, so no alert');
@@ -425,7 +426,7 @@ test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer 
     channels: ['in_app'],
   });
   await w.letters.markReturned(r1, run.letterIds[1], {
-    returnedOn: '2026-11-03',
+    returnedOn: '2037-11-03',
     reason: 'Not at this address',
   });
   assert.equal(

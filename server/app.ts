@@ -389,7 +389,7 @@ async function createCoreServices(d: Deps) {
   registerLanguageAccessRoutes(app, {svc: langSvc, principalOf});
   const clockSvc = new NoticeClockService(d.db, d.cfg, audit);
   registerHearingRoutes(app, {
-    svc: new HearingService(d.db, d.cfg, audit, clockSvc, langSvc),
+    svc: new HearingService(d.db, d.cfg, audit, clockSvc, langSvc, qc),
     clocks: clockSvc,
     principalOf,
   });

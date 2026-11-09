@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the user's notification list from live cases and the decision queue, with read marks and filters.
+ * @file Builds the user's notification list from live cases, the decision queue, fair hearing deadlines and arbitration deadlines, with read marks and filters. Home shows the hearing and arbitration deadlines too.
  * @module pages/notifications
  * @remarks
  * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
- * Access: Any signed-in user; notices are built only when the user has a case read permission, and supervisory review notices need case:clear.
+ * Access: Any signed-in user; case notices need a case read permission, supervisory review notices need case:clear, hearing deadlines need hearing:manage or hearing:decide, and arbitration deadlines need dispute:decide or dispute:respond.
  */
 import {useEffect, useMemo, useState} from 'react';
 import {
@@ -52,11 +52,104 @@ const readSet = (): Set<string> => {
   }
 };
 
-/** Notifications are derived from live case and decision-queue state; nothing here is stored except the per-viewer read marks. */
+interface HearingDue {
+  id: string;
+  reviewNo: string;
+  status: string;
+  finalActionDue: string;
+  complianceDue?: string | null;
+  compliedOn?: string | null;
+}
+interface DisputeDue {
+  id: string;
+  reviewNo: string;
+  status: string;
+  lastDay: string;
+  windowOpen: boolean;
+}
+/** One deadline as a note: late, or due within the due-soon days. Anything further off gives none. */
+function due(
+  id: string,
+  title: string,
+  body: string,
+  on: string,
+  to: string,
+): Note | null {
+  const d = daysLeft(on.slice(0, 10));
+  if (d > dueSoonDays()) return null;
+  return {
+    id,
+    kind: 'alert',
+    title: d < 0 ? `Late: ${title}` : title,
+    body:
+      d < 0
+        ? `${body} was due ${fmtLong(on.slice(0, 10))}, ${plural(-d, 'day')} ago.`
+        : `${body} is due ${fmtLong(on.slice(0, 10))}.`,
+    when: on.slice(0, 10),
+    to,
+    late: d < 0,
+  };
+}
+/**
+ * Fair hearing and arbitration deadlines, read from the hearing and dispute lists for the people who act on them.
+ * A hearing decision is due 60 days from the request (7 CFR 273.15(c)(1)); an order to carry out is due by its compliance date;
+ * an arbitration request is due by the dispute's last day (FNS Handbook 310 section 1400). Home shows the same notes.
+ */
+export async function deadlineNotes(): Promise<Note[]> {
+  const out: (Note | null)[] = [];
+  if (hasAny('hearing:manage', 'hearing:decide')) {
+    const hs = await api<HearingDue[]>('GET', '/api/hearings').catch(
+      () => [] as HearingDue[],
+    );
+    for (const h of hs) {
+      if (!['decided', 'withdrawn'].includes(h.status))
+        out.push(
+          due(
+            `hearing:${h.id}`,
+            'Hearing decision due',
+            `The hearing decision for review ${h.reviewNo}`,
+            h.finalActionDue,
+            '/hearings',
+          ),
+        );
+      if (h.status === 'decided' && h.complianceDue && !h.compliedOn)
+        out.push(
+          due(
+            `hearing-order:${h.id}`,
+            'Hearing order to carry out',
+            `The hearing order for review ${h.reviewNo}`,
+            h.complianceDue,
+            '/hearings',
+          ),
+        );
+    }
+  }
+  if (hasAny('dispute:decide', 'dispute:respond')) {
+    const ds = await api<DisputeDue[]>('GET', '/api/disputes').catch(
+      () => [] as DisputeDue[],
+    );
+    for (const d of ds)
+      if (d.status === 'Informal resolution' && d.windowOpen)
+        out.push(
+          due(
+            `dispute:${d.id}`,
+            has('dispute:decide')
+              ? 'Arbitration request due'
+              : 'Arbitration deadline',
+            `The arbitration request for review ${d.reviewNo}`,
+            d.lastDay,
+            `/disputes`,
+          ),
+        );
+  }
+  return out.filter((n): n is Note => n !== null);
+}
+
+/** Notifications are derived from live case, decision-queue, hearing and dispute state; nothing here is stored except the per-viewer read marks. */
 export async function loadNotes(): Promise<Note[]> {
-  const out: Note[] = [];
+  const out: Note[] = await deadlineNotes();
   if (!hasAny('case:read:assigned', 'case:read:unit', 'case:read:all'))
-    return out;
+    return sortNotes(out);
   const cases = await api<Case[]>('GET', '/api/cases');
   const tasks: HitlTask[] = await api<HitlTask[]>('GET', '/api/hitl').catch(
     () => [],
@@ -101,12 +194,15 @@ export async function loadNotes(): Promise<Note[]> {
       when: t.createdAt,
       to: t.caseId ? `/case/${t.caseId}` : '/cases',
     });
-  return out.sort(
+  return sortNotes(out);
+}
+/** Alerts first, then by date. */
+const sortNotes = (out: Note[]) =>
+  out.sort(
     (a, b) =>
       (a.kind === 'alert' ? 0 : 1) - (b.kind === 'alert' ? 0 : 1) ||
       a.when.localeCompare(b.when),
   );
-}
 export const unreadCount = (n: Note[]) => {
   const r = readSet();
   return n.filter(x => !r.has(x.id)).length;

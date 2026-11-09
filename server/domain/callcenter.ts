@@ -121,7 +121,11 @@ export class CallCenterService extends CaseAccessService {
   ): Promise<{callId: string; matched: boolean}> {
     const c = this.on();
     if (!this.can(p, 'intake:call'))
-      return this.deny(p, 'call.inbound', 'no permission to report calls');
+      return this.deny(
+        p,
+        'call.inbound',
+        'You do not have permission to report calls. Ask your agency administrator.',
+      );
     const b = z
       .object({
         number: z.string().min(7).max(20),
@@ -193,7 +197,11 @@ export class CallCenterService extends CaseAccessService {
   async subscribe(p: Principal, sink: Sink): Promise<() => void> {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.subscribe', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.subscribe',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     const set = this.sinks.get(this.cfg.agencyId) ?? new Set<Sink>();
     set.add(sink);
     this.sinks.set(this.cfg.agencyId, set);
@@ -209,7 +217,11 @@ export class CallCenterService extends CaseAccessService {
   ) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.answer', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.answer',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     z.enum(['given', 'declined', 'not_asked']).parse(recording);
     const r = await this.db.query(
       "UPDATE call_records SET status='answered', handled_by=$3, recording_consent=$4 WHERE id=$1 AND agency_id=$2 AND status='ringing' RETURNING id",
@@ -238,7 +250,11 @@ export class CallCenterService extends CaseAccessService {
   async complete(p: Principal, callId: string) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.complete', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.complete',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     await this.db.query(
       "UPDATE call_records SET status='completed', ended_at=now() WHERE id=$1 AND agency_id=$2 AND status='answered' AND handled_by=$3",
       [callId, this.cfg.agencyId, p.id],
@@ -261,7 +277,11 @@ export class CallCenterService extends CaseAccessService {
   ): Promise<{id: string; dueAt: string}> {
     const c = this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.callback', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.callback',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     const b = z
       .object({caseId: z.string(), language: z.string().max(10).optional()})
       .strict()
@@ -295,7 +315,11 @@ export class CallCenterService extends CaseAccessService {
   async callbacks(p: Principal) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.callbacks', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.callbacks',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     return q(
       this.db,
       // Callbacks on cases the person cannot act on are left out before the row limit: the same rule as claim and finish, so no grade read.
@@ -307,7 +331,11 @@ export class CallCenterService extends CaseAccessService {
   async claimCallback(p: Principal, id: string) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.claim', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.claim',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     await this.mustSeeCallbackCase(p, id, 'call.claim');
     const r = await this.db.query(
       "UPDATE callback_requests SET status='claimed', claimed_by=$3 WHERE id=$1 AND agency_id=$2 AND status='pending' RETURNING id",
@@ -328,7 +356,11 @@ export class CallCenterService extends CaseAccessService {
   async finishCallback(p: Principal, id: string, outcome: string) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
-      return this.deny(p, 'call.finish', 'no permission to take calls');
+      return this.deny(
+        p,
+        'call.finish',
+        'You do not have permission to take calls. Ask your agency administrator.',
+      );
     const o = z.string().trim().min(3).max(300).parse(outcome);
     await this.mustSeeCallbackCase(p, id, 'call.finish');
     const r = await this.db.query<{case_id: string}>(

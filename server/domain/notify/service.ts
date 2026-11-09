@@ -92,12 +92,20 @@ export class NotificationService {
     return n;
   }
 
+  /** A refusal that names who can do the task: the agency's roles that hold the permission, or the agency administrator when none does. */
+  private askFor(task: string, perm: string): string {
+    const who = this.policy.roleNamesHolding(perm);
+    return who
+      ? `You do not have permission to ${task}. Ask someone with the ${who} role to do it.`
+      : `You do not have permission to ${task}. Ask your agency administrator.`;
+  }
+
   async grantConsent(p: Principal, input: unknown): Promise<void> {
     if (p.kind !== 'human' || !this.policy.has(p, 'notify:manage'))
       return this.deny(
         p,
         'notify.consent.grant',
-        'no permission to record consent',
+        this.askFor('record contact permission', 'notify:manage'),
       );
     const b = ConsentSchema.parse(input);
     await this.db.query(
@@ -188,7 +196,7 @@ export class NotificationService {
       return this.deny(
         p,
         'notify.schedule',
-        'no permission to schedule notifications',
+        this.askFor('schedule messages', 'notify:manage'),
       );
     const n = this.settings();
     const b = ScheduleSchema.parse(input);
@@ -215,7 +223,7 @@ export class NotificationService {
     if (!pref || pref.consent !== 'granted')
       throw new DomainError(
         'NO_CONSENT',
-        'The client has not consented to this channel.',
+        'The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.',
         409,
       );
     const body = buildMessage({
@@ -512,7 +520,11 @@ export class NotificationService {
         this.policy.has(p, 'notify:manage') || this.policy.has(p, 'notify:read')
       )
     )
-      return this.deny(p, 'notify.list', 'no permission to view notifications');
+      return this.deny(
+        p,
+        'notify.list',
+        this.askFor('view messages', 'notify:read'),
+      );
     return q(
       this.db,
       'SELECT id, case_ref AS "caseRef", channel, template, milestone, status, attempts, send_after AS "sendAfter", sent_at AS "sentAt", block_reason AS "blockReason" FROM notification_messages WHERE agency_id=$1 AND ($2::text IS NULL OR case_ref=$2) ORDER BY created_at DESC LIMIT 200',
