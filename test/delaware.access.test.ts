@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {apiEnv} from './support.js';
+import {apiEnv, enrollPasskey} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import {roleName, type AgencyConfig} from '../server/config.js';
@@ -1969,4 +1969,136 @@ test('with a second active holder of gate HG-14, removing the role from one appl
   const row = (await w.audits('user.disable', 'success')).at(-1)!;
   assert.equal(row.resource_id, w.smId);
   assert.equal((row.detail as {lastDecider?: boolean}).lastDecider, undefined);
+});
+
+test('a new account must set its own password before anything else: the server refuses other calls and the second sign-in step, checks the rules, clears the flag and logs it (walkthrough F1)', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example');
+  const temp = 'Temporary-Pass-Phrase-2026';
+  // A role that is not privileged, so the account works at once.
+  const role = Object.keys(e.cfg.roles).find(
+    r =>
+      roleDef(e.cfg, r).kind === 'human' &&
+      !roleDef(e.cfg, r).staffScoped &&
+      !e.cfg.accountManagement.privilegedRoles.includes(r),
+  )!;
+  const made = await e.call(admin, 'POST', '/api/admin/users', {
+    email: 'newperson@demo.example',
+    name: 'New Person',
+    password: temp,
+    roles: [role],
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const jar: {cookie?: string; csrf?: string} = {};
+  const l = await e.call(jar, 'POST', '/api/auth/login', {
+    email: 'newperson@demo.example',
+    password: temp,
+  });
+  assert.equal(l.status, 200);
+  const lj = l.json as {
+    csrf: string;
+    mustChangePassword?: boolean;
+    passwordRules: {minLength: number};
+  };
+  jar.csrf = lj.csrf;
+  assert.equal(lj.mustChangePassword, true);
+  assert.equal(
+    lj.passwordRules.minLength,
+    e.cfg.auth.password.minLength,
+    'the rules come from the settings',
+  );
+  const me = (await e.call(jar, 'GET', '/api/auth/me')).json as {
+    mustChangePassword?: boolean;
+    user?: unknown;
+  };
+  assert.equal(me.mustChangePassword, true);
+  assert.equal(me.user, undefined, 'nothing else until the password');
+  for (const [method, url] of [
+    ['POST', '/api/auth/webauthn/register/options'],
+    ['POST', '/api/auth/mfa/totp/enroll/start'],
+    ['GET', '/api/cases'],
+  ] as const) {
+    const r = await e.call(jar, method, url);
+    assert.equal(r.status, 403, url);
+    assert.equal((r.json as Reply).error, 'password_change_required', url);
+  }
+  const wrong = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: 'not-the-password',
+    newPassword: 'A-Brand-New-Pass-Phrase-77',
+  });
+  assert.equal(wrong.status, 401);
+  const weak = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: temp,
+    newPassword: 'x'.repeat(Math.max(1, e.cfg.auth.password.minLength - 1)),
+  });
+  assert.equal(weak.status, 400);
+  assert.equal((weak.json as Reply).error, 'weak_password');
+  assert.match((weak.json as Reply).message, /at least/);
+  const same = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: temp,
+    newPassword: temp,
+  });
+  assert.equal(same.status, 400);
+  const own = 'A-Brand-New-Pass-Phrase-77';
+  const ok = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: temp,
+    newPassword: own,
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(
+    (ok.json as {stage: string}).stage,
+    'enroll',
+    'the second sign-in step comes next',
+  );
+  const [row] = (
+    await e.db.query<{must_change_password: boolean; password_hash: string}>(
+      "SELECT must_change_password, password_hash FROM users WHERE email='newperson@demo.example'",
+    )
+  ).rows;
+  assert.equal(row.must_change_password, false);
+  assert.match(row.password_hash, /^pbkdf2-sha512\$/);
+  // The second sign-in step now opens, and the old password no longer works.
+  await enrollPasskey(e.call, jar, e.origin);
+  assert.equal(
+    ((await e.call(jar, 'GET', '/api/auth/me')).json as {stage: string}).stage,
+    'full',
+  );
+  const old = await e.call({}, 'POST', '/api/auth/login', {
+    email: 'newperson@demo.example',
+    password: temp,
+  });
+  assert.equal(old.status, 401);
+  const logged = (
+    await e.db.query<{outcome: string}>(
+      "SELECT outcome FROM audit_log WHERE action='auth.password.change' ORDER BY seq",
+    )
+  ).rows.map(r => r.outcome);
+  assert.deepEqual(logged, ['failure', 'deny', 'deny', 'success']);
+});
+
+test('the first administrator from admin:create must also set their own password at first sign-in (walkthrough F1, scripts/create_admin.ts)', async () => {
+  const e = await apiEnv();
+  await e.db.query(
+    "UPDATE users SET status='disabled' WHERE id IN (SELECT ur.user_id FROM user_roles ur WHERE ur.role_id = ANY($1))",
+    [
+      Object.keys(e.cfg.roles).filter(r =>
+        roleDef(e.cfg, r).permissions.includes('user:admin'),
+      ),
+    ],
+  );
+  const made = await createFirstAccount(e.cfg, e.auth, {
+    email: 'first@demo.example',
+    name: 'First Admin',
+    securityManager: false,
+  });
+  assert.ok('password' in made && made.password);
+  const l = await e.call({}, 'POST', '/api/auth/login', {
+    email: 'first@demo.example',
+    password: made.password,
+  });
+  assert.equal(l.status, 200);
+  assert.equal(
+    (l.json as {mustChangePassword?: boolean}).mustChangePassword,
+    true,
+  );
 });
