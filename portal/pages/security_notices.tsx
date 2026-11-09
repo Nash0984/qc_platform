@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Security notices for the security manager: privileged role requests waiting for a decision (approve or refuse, with a reason and a fresh second factor, gate HG-14), account changes (turned off, roles removed, moved to another office), unusual use of privileged accounts, inactivity and access-review events, each marked done once looked at.
+ * @file Security notices for the security manager: privileged role requests waiting for a decision (approve or refuse, with a reason and a fresh second factor, gate HG-14), account changes (turned off, roles removed, moved to another office), unusual use of privileged accounts, inactivity and access-review events, each marked done once looked at, and a warning when the automatic account checks are off.
  * @module pages/security_notices
  * @see NIST SP 800-53 Rev. 5 AC-2(h), AC-2(12), AC-5; HG-14; docs/ACCOUNT_MANAGEMENT.md; docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: staff names and what happened to their accounts, and the roles on privileged role requests with the reason typed for a decision; no case data.
- * Access: open with access:notices (security manager, security auditor). "Mark as looked at" needs access:review. Nobody sees notices about their own account here. The role requests show for the required role of gate HG-14, read from the settings; deciding one needs that role, a fresh second factor and no user:admin, checked by the server.
+ * Access: open with access:notices (security manager, security auditor). With ops:read the page also reads System health to say when the automatic account checks are off. "Mark as looked at" needs access:review. Nobody sees notices about their own account here. The role requests show for the required role of gate HG-14, read from the settings; deciding one needs that role, a fresh second factor and no user:admin, checked by the server.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -231,6 +231,11 @@ export default function SecurityNotices() {
     '/api/how-it-works',
   );
   const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
+  // The account checks that make these notices run only on a server set to run scheduled work. System health reports whether they ran lately.
+  const ops = useApi<{accountWatch?: {running?: boolean}}>(
+    has('ops:read') ? '/api/ops/status' : null,
+  );
+  const checksOff = ops.data?.accountWatch?.running === false;
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const done = async (id: string) => {
@@ -252,6 +257,13 @@ export default function SecurityNotices() {
         Each notice goes to the security manager in the app, and by email once
         the agency sets up email.
       </p>
+      {checksOff && (
+        <Banner tone="warn">
+          Automatic account checks are off, so no new notices are being made.
+          Inactive accounts, access reviews and unusual use are not checked
+          until they run. Ask the platform team to turn them on.
+        </Banner>
+      )}
       {decider && S.me?.user?.roles.includes(decider) && (
         <RoleGrants decider={decider} />
       )}
@@ -289,9 +301,11 @@ export default function SecurityNotices() {
       <Panel>
         {!data?.length ? (
           <Empty>
-            {open
-              ? 'Nothing new. Every notice has been looked at.'
-              : 'No notices yet.'}
+            {checksOff
+              ? 'No notices to show. Automatic account checks are off, so new notices are not being made.'
+              : open
+                ? 'Nothing new. Every notice has been looked at.'
+                : 'No notices yet.'}
           </Empty>
         ) : (
           <Table

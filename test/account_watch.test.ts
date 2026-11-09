@@ -975,3 +975,17 @@ test('service keys unused for 90 days are revoked and the security manager is to
     /extract adapter.*not used for 91 days/,
   );
 });
+
+test('the security manager can see whether the automatic account checks ran: off before the first run, on after it (walkthrough F10)', async () => {
+  const w = await world();
+  const sm = await w.e.signin('securitymgr@demo.example');
+  const watch = async () =>
+    (
+      (await w.e.call(sm, 'GET', '/api/ops/status')).json as {
+        accountWatch: {running: boolean; status: string};
+      }
+    ).accountWatch;
+  assert.deepEqual(await watch(), {running: false, status: 'has never run'});
+  await w.run();
+  assert.equal((await watch()).running, true);
+});
