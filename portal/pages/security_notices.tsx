@@ -120,7 +120,7 @@ function RoleGrants({decider}: {decider: string}) {
       );
       toast.success(
         decision === 'approve'
-          ? `${open!.userName} has the role and must sign in again.`
+          ? `${open!.userName} now has the roles asked for and must sign in again.`
           : 'Request refused. The roles stay as they were.',
       );
       close();
@@ -147,7 +147,7 @@ function RoleGrants({decider}: {decider: string}) {
             <TableHeader>
               <TableRow>
                 <TableHead>Person</TableHead>
-                <TableHead>Role asked for</TableHead>
+                <TableHead>Roles after approval</TableHead>
                 <TableHead>Sent by</TableHead>
                 <TableHead>Decision</TableHead>
               </TableRow>
@@ -184,9 +184,9 @@ function RoleGrants({decider}: {decider: string}) {
           <DialogHeader>
             <DialogTitle>Decide the request for {open?.userName}</DialogTitle>
             <DialogDescription>
-              Role asked for: {names(open?.roles ?? [])}. If you approve, the
-              person gets the role, must sign in again, and a turned-off account
-              turns back on.
+              Roles after approval: {names(open?.roles ?? [])}. If you approve,
+              these replace the person's roles, they must sign in again, and a
+              turned-off account turns back on.
             </DialogDescription>
           </DialogHeader>
           <AreaField
