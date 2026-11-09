@@ -12,6 +12,15 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-09 Four gaps found by using the screens: upload file save, household language, plan approver, Turn on
+
+Staff walked through 4 workflows on the training copy (case review to the Federal upload file, letters and language access, disputes and hearings, accounts). These 4 stopped a task outright.
+
+- The Federal upload file: an approved file's View file dialog has "Save the file". A file waiting for approval cannot be saved.
+- The case page has a Language panel. Staff who send letters or take calls record the language the household speaks, the language for letters and an interpreter need. "Household's choice" letters now have a choice to read.
+- Corrective action plans: the State QC director holds `ca:read` and `ca:write`, so a plan written by the only policy staff member can be approved (X-18.1).
+- Accounts: a turned-off account has a Turn on button. One with a privileged role opens the request to the role of gate HG-14.
+
 ## 2026-11-09 Staff web app design pass: 44px buttons, readable field hints, plain passkey errors
 
 - A browser sweep signed in as 15 roles and opened 45 screens at 1280px and 390px wide. axe-core 4.14.0 (WCAG 2.0 and 2.1, A and AA) found 0 problems, and no screen scrolled sideways on a phone.
