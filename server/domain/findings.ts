@@ -294,8 +294,7 @@ export function findingProblems(
       out.push(`${n}: unknown occurrence code`);
     // Appendix C item 15: with one variance the finding must equal Item 8; with several, each finding records an individual variance's impact. An excluded variance is not part of the error.
     if (
-      V &&
-      V.over &&
+      V?.over &&
       !f.exclusion &&
       counted.length === 1 &&
       f.finding !== V.item8
