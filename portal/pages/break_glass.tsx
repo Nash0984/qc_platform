@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Emergency access: set up the emergency account first when it is missing, then request it with a reason, approve requests (two other people) and switch the account off.
+ * @file Emergency access: says which roles may ask and approve (from the settings), sets up the emergency account first when it is missing, then requests it with a reason, approves requests (two other people) and switches the account off.
  * @module pages/break_glass
  * @remarks
  * Data handled: Free-text emergency reasons and the emergency account password. The password is typed, sent to the server and never kept in the browser.
@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD} from '@/lib/api';
+import {api, has, fmtD, roleName} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -63,6 +63,18 @@ export default function BreakGlass() {
     accountExists: boolean;
     maxHours: number | null;
   }>('/api/break-glass/state');
+  // Who may ask and approve, in the agency's own role names, read from the settings.
+  const how = useApi<{roles: Record<string, {permissions: string[]}>}>(
+    '/api/how-it-works',
+  );
+  const holders = (perm: string) => {
+    const n = Object.entries(how.data?.roles ?? {})
+      .filter(([, r]) => r.permissions.includes(perm))
+      .map(([id]) => roleName(id));
+    return n.length < 2
+      ? (n[0] ?? '')
+      : `${n.slice(0, -1).join(', ')} or ${n.at(-1)}`;
+  };
   const stepUp = useStepUp();
   const [why, setWhy] = useState('');
   const [pw, setPw] = useState('');
@@ -162,10 +174,17 @@ export default function BreakGlass() {
       </Banner>
       {s && !s.configured && (
         <Banner tone="info">
-          Emergency access is not set up for this agency yet. Your technical
-          team sets the emergency account email and time limit first. See
-          Jurisdiction configuration.
+          Emergency access is not set up for this agency yet. First the platform
+          team adds the emergency account email and time limit to the agency
+          settings. Then the {holders('user:admin')} creates the account on this
+          page.
         </Banner>
+      )}
+      {how.data && (
+        <p className="usa-hint mb-4">
+          Who can ask: {holders('breakglass:request')}. Who approves:{' '}
+          {holders('breakglass:approve')}.
+        </p>
       )}
       {!has('breakglass:request') && !has('breakglass:approve') && (
         <Banner tone="info">
