@@ -8,6 +8,7 @@
  * Data handled: Settings and code lists only; no case or personal data.
  * Access: a signed-in session; no extra permission.
  */
+import {z} from 'zod';
 import {type Hub} from './hub.js';
 import {todayYmd} from '../domain/deadlines.js';
 import {CITES} from '../domain/citations.js';
@@ -32,36 +33,96 @@ import {
 export function registerReferenceRoutes(h: Hub): void {
   const {app, d, qc, need} = h;
   // ---------- reference data ----------
-  app.get('/api/reference', async () => ({
-    ELEMS,
-    ELNAME,
-    ELNAT,
-    NAT,
-    CAUSE,
-    DISC,
-    OCC,
-    FIND,
-    DISP,
-    NEGATIVE_DISP,
-    FNS245,
-    stages: d.cfg.workflow.stages,
-    dispositionDays: qc.dispositionDays(
-      todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),
-    ),
-    dueSoonDays: d.cfg.workflow.dueSoonDays,
-    processingDays: qc.processingDays(
-      todayYmd(d.cfg.accountManagement.workHours.timeZone),
-    ),
-    figures: qc.figureCounts(
-      todayYmd(d.cfg.accountManagement.workHours.timeZone),
-    ),
-    cites: CITES,
-    EXCLUSIONS: qc.exclusionList(
-      todayYmd(d.cfg.accountManagement.workHours.timeZone),
-    ),
-    SAVE_EXCLUSION: SAVE_EXCLUSION_QUESTIONS,
-    NOT_COMPLETE_REASONS,
-  }));
+  const question = z.object({
+    fact: z.string().describe('The fact of the rule record this answers.'),
+    label: z.string().describe('The question, in plain words.'),
+    kind: z
+      .enum(['yes_no', 'date', 'text'])
+      .describe('Yes or no, a date as year-month-day, or text.'),
+    options: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'For the question that names a rule change: the changes the agency setting lists for an early start (7 CFR 275.12(d)(2)(vii)(A)).',
+      ),
+  });
+  app.get(
+    '/api/reference',
+    {
+      schema: {
+        operationId: 'reference.read',
+        summary:
+          'Read the code lists, the variance exclusions and the negative case questions the case pages use',
+        response: {
+          // Only the parts below are described here; the code lists pass through as they are.
+          200: z
+            .object({
+              EXCLUSIONS: z
+                .array(
+                  z.object({
+                    rule: z
+                      .string()
+                      .describe('The rule record that holds the test.'),
+                    label: z
+                      .string()
+                      .describe('The plain name of the exclusion.'),
+                    title: z.string().describe("The rule record's title."),
+                    citation: z
+                      .string()
+                      .describe('Where the regulation says it.'),
+                    questions: z.array(question),
+                  }),
+                )
+                .describe(
+                  'The 7 CFR 275.12(d)(2) variance exclusions a finding may record. An exclusion whose rule record is not in force today is left out.',
+                ),
+              SAVE_EXCLUSION: z
+                .record(z.string(), z.string())
+                .describe(
+                  'The 7 CFR 275.13(c)(2) SAVE questions for a negative case, by fact.',
+                ),
+              NOT_COMPLETE_REASONS: z
+                .record(z.string(), z.string())
+                .describe(
+                  'The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete, by code.',
+                ),
+            })
+            .loose(),
+        },
+      },
+    },
+    async () => ({
+      ELEMS,
+      ELNAME,
+      ELNAT,
+      NAT,
+      CAUSE,
+      DISC,
+      OCC,
+      FIND,
+      DISP,
+      NEGATIVE_DISP,
+      FNS245,
+      stages: d.cfg.workflow.stages,
+      dispositionDays: qc.dispositionDays(
+        todayYmd(d.cfg.accountManagement.workHours.timeZone).slice(0, 7),
+      ),
+      dueSoonDays: d.cfg.workflow.dueSoonDays,
+      processingDays: qc.processingDays(
+        todayYmd(d.cfg.accountManagement.workHours.timeZone),
+      ),
+      figures: qc.figureCounts(
+        todayYmd(d.cfg.accountManagement.workHours.timeZone),
+      ),
+      cites: CITES,
+      EXCLUSIONS: qc.exclusionList(
+        todayYmd(d.cfg.accountManagement.workHours.timeZone),
+        d.cfg.qcVarianceExclusion.earlyImplementation,
+      ),
+      SAVE_EXCLUSION: SAVE_EXCLUSION_QUESTIONS,
+      NOT_COMPLETE_REASONS,
+    }),
+  );
 
   app.get('/api/how-it-works', async req => {
     need(req);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; the release check that recomputes each case's frozen input hash (REP-18); reopening a cleared case before release (a new frozen round, SOD-8, a withdrawn draft upload file); fixed review tasks; the FNS-380-1 item 7 disposition, from the reviewer's entry to the upload file, and code 2 asked for when the agency issued nothing once restored benefits are left out; a negative case coded 2 or 4 cleared with no FNS-245 findings; the FNS-245 item N disposition of a negative case, including the Determination check that asks for it; a variance exclusion recorded on a finding, checked at Determination and again at clearing (7 CFR 275.12(d)(2)); the computation sheet accepted again when the excluded variances change after Comparison II (Handbook 310 s.622); an excluded variance frozen with its test and left out of Section 2 and the error counts; two supervisory decisions on one case taking turns; the SAVE exclusion on a negative case and its frozen facts (7 CFR 275.13(c)(2)); and the two reasons a negative review may be not complete (7 CFR 275.13(e)(1)).
  * @module workflow.test
  * @see HG-2; HG-3; SOD-8; REP-18; Handbook 310 section 1240; 7 CFR 275.12(d)(2), 275.12(g); FNS-380-1 items 7 and 14; 7 CFR 275.13(c)(2), 275.13(e); FNS-245 item N
  * @remarks
@@ -1722,6 +1722,195 @@ test('Handbook 310 s.622: over the threshold, changing which variances are exclu
   assert.equal((await svc.get(rev1, id)).data.compReviewed, true);
 });
 
+test('an excluded variance is frozen with its test and left out of the error: the audit entry holds its result, the trace its rules, and Section 2 and the error counts only the counted variance', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const id = (await svc.list(rev1)).find(c => c.reviewerId === rev1.id)!.id;
+  await workCaseToDetermination(svc, rev1, id);
+  let g = await svc.get(rev1, id);
+  await svc.update(
+    rev1,
+    id,
+    {
+      authorized: {
+        cents: g.variance!.b.allot + 10_000,
+        restoredCents: 0,
+        source: 'reviewer',
+      },
+      cmp2: g.data.sq,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const V = g.variance!;
+  assert.equal(V.over, true);
+  const counted = {
+    elem: 311,
+    nature: 38,
+    cause: 1,
+    finding: V.item8 as 2 | 3 | 4,
+    amount: V.amt,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+  };
+  const rule = 'qc.variance_excl.unreported_not_required';
+  await svc.update(
+    rev1,
+    id,
+    {
+      findings: [
+        counted,
+        {
+          ...counted,
+          elem: 363,
+          nature: 52,
+          amount: 5000,
+          exclusion: {
+            rule,
+            facts: {
+              'v.change_after_certification': true,
+              'v.was_reported': false,
+              'v.required_to_be_reported_by_review_date': false,
+            },
+          },
+        },
+      ],
+      compReviewed: true,
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  assert.deepEqual(
+    g.gate.items.filter(i => !i.ok),
+    [],
+  );
+  // FNS-380-1 Section 2 holds only the variance that counts (Handbook 310 s.181.2).
+  const preview = await svc.recordPreview(rev1, id);
+  assert.deepEqual(
+    preview.record.findings.map(f => f.item12_element),
+    [311],
+  );
+  await svc.advance(rev1, id, g.summary.version);
+  g = await svc.get(rev1, id);
+  const words =
+    'The reviewer recorded the shelter variance and left it out of the error because the household did not have to report the change.';
+  await svc.update(
+    rev1,
+    id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+    },
+    g.summary.version,
+  );
+  g = await svc.get(rev1, id);
+  const before = (await svc.analytics(sup)) as {
+    byElem: Record<string, {n: number}>;
+  };
+  await svc.advance(rev1, id, g.summary.version);
+  await svc.clearance(sup, id, {decision: 'cleared'});
+  const after = (await svc.analytics(sup)) as {
+    byElem: Record<string, {n: number}>;
+  };
+  assert.equal(
+    after.byElem['363']?.n ?? 0,
+    before.byElem['363']?.n ?? 0,
+    'the excluded shelter variance is not an error',
+  );
+  assert.equal(after.byElem['311'].n, (before.byElem['311']?.n ?? 0) + 1);
+  const audit = (
+    await w.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='case.clearance' AND resource_id=$1 AND outcome='success'",
+      [id],
+    )
+  ).rows;
+  assert.deepEqual(
+    (JSON.parse(audit[0].detail) as {frozen: {exclusions: unknown}}).frozen
+      .exclusions,
+    [
+      {
+        finding: 2,
+        rule,
+        citation: svc.qc
+          .exclusionList(`${g.summary.sampleMonth}-01`, [])
+          .find(x => x.rule === rule)!.citation,
+        met: true,
+      },
+    ],
+  );
+  const fr = (
+    await w.db.query<{rule_trace: string}>(
+      'SELECT rule_trace FROM case_results WHERE case_id=$1',
+      [id],
+    )
+  ).rows[0];
+  assert.ok(
+    (JSON.parse(fr.rule_trace) as {id: string; value: unknown}[]).some(
+      t => t.id === rule && t.value === true,
+    ),
+  );
+});
+
+test('two supervisory decisions on one case take turns: the second is refused as a conflict and writes nothing, whichever order they start in', async () => {
+  const w = await world();
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
+  const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  const decide = {
+    cleared: (id: string) => svc.clearance(sup, id, {decision: 'cleared'}),
+    returned: (id: string) =>
+      svc.clearance(sup, id, {
+        decision: 'returned',
+        comment: 'Check the shelter figures again',
+      }),
+  };
+  const orders: (keyof typeof decide)[][] = [
+    ['cleared', 'cleared'],
+    ['returned', 'cleared'],
+    ['cleared', 'returned'],
+  ];
+  for (const [i, order] of orders.entries()) {
+    const id = mine[i].id;
+    await workCase(w, rev1, id);
+    assert.equal(
+      (await svc.get(rev1, id)).summary.stageName,
+      'Supervisory review',
+    );
+    const out = await Promise.allSettled(order.map(d => decide[d](id)));
+    const won = out.findIndex(o => o.status === 'fulfilled');
+    assert.equal(
+      out.filter(o => o.status === 'fulfilled').length,
+      1,
+      order.join(' then '),
+    );
+    const lost = out.find(
+      (o): o is PromiseRejectedResult => o.status === 'rejected',
+    )!;
+    assert.equal((lost.reason as {code?: string}).code, 'conflict');
+    const rows = async (sql: string) =>
+      (await w.db.query(sql, [id])).rows.length;
+    assert.equal(
+      await rows('SELECT 1 FROM clearances WHERE case_id=$1'),
+      1,
+      'one clearance row',
+    );
+    const cleared = order[won] === 'cleared';
+    assert.equal(
+      await rows('SELECT 1 FROM case_results WHERE case_id=$1'),
+      cleared ? 1 : 0,
+    );
+    assert.equal(
+      (await svc.get(rev1, id)).summary.stageName,
+      cleared ? 'Cleared' : 'Determination',
+    );
+  }
+});
+
 /** Takes a seeded case to Determination as a negative case coded with `disposition`. */
 async function negativeAt(
   w: Awaited<ReturnType<typeof world>>,
@@ -1797,7 +1986,7 @@ test('REV-27: a negative action that rested on a wrong SAVE result counts as val
   assert.deepEqual(
     g.gate.items.filter(i => !i.ok).map(i => i.text),
     [
-      'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all five only when the case record shows each one, or remove the SAVE exclusion so the action is judged on items L and M',
+      'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all of them only when the case record shows each one. Or remove the SAVE exclusion, so the action is judged on items L and M',
     ],
   );
   const all = {...facts, 'v.asvi_or_g845_provided': true};
@@ -1842,7 +2031,7 @@ test('REV-28: a negative case coded not complete needs one of the two reasons in
   assert.deepEqual(
     g.gate.items.filter(i => !i.ok).map(i => i.text),
     [
-      'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1))',
+      'Record why the review is not complete (7 CFR 275.13(e)(1)). One reason is that the case record could not be found after all reasonable efforts. The other is that the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before',
     ],
   );
   await assert.rejects(
@@ -1860,7 +2049,7 @@ test('REV-28: a negative case coded not complete needs one of the two reasons in
     (e: {status?: number; message?: string}) =>
       e.status === 400 &&
       e.message ===
-        'A negative case is reported not complete only when the case record cannot be found after all reasonable efforts, or when the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1)). If the agency could not process the review, finish the review and code it complete.',
+        'A negative case is reported not complete for only two reasons (7 CFR 275.13(e)(1)). One is that the case record cannot be found after all reasonable efforts. The other is that the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before. If the agency could not process the review, finish the review and code it complete.',
   );
   await w.svc.update(
     rev1,

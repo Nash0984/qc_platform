@@ -424,9 +424,101 @@
     },
     "/api/reference": {
       "get": {
+        "operationId": "reference.read",
+        "summary": "Read the code lists, the variance exclusions and the negative case questions the case pages use",
         "tags": ["reference"],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "EXCLUSIONS": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rule": {
+                            "type": "string",
+                            "description": "The rule record that holds the test."
+                          },
+                          "label": {
+                            "type": "string",
+                            "description": "The plain name of the exclusion."
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The rule record's title."
+                          },
+                          "citation": {
+                            "type": "string",
+                            "description": "Where the regulation says it."
+                          },
+                          "questions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "description": "The fact of the rule record this answers."
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "description": "The question, in plain words."
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["yes_no", "date", "text"],
+                                  "description": "Yes or no, a date as year-month-day, or text."
+                                },
+                                "options": {
+                                  "description": "For the question that names a rule change: the changes the agency setting lists for an early start (7 CFR 275.12(d)(2)(vii)(A)).",
+                                  "type": "array",
+                                  "items": {"type": "string"}
+                                }
+                              },
+                              "required": ["fact", "label", "kind"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "rule",
+                          "label",
+                          "title",
+                          "citation",
+                          "questions"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The 7 CFR 275.12(d)(2) variance exclusions a finding may record. An exclusion whose rule record is not in force today is left out."
+                    },
+                    "SAVE_EXCLUSION": {
+                      "type": "object",
+                      "propertyNames": {"type": "string"},
+                      "additionalProperties": {"type": "string"},
+                      "description": "The 7 CFR 275.13(c)(2) SAVE questions for a negative case, by fact."
+                    },
+                    "NOT_COMPLETE_REASONS": {
+                      "type": "object",
+                      "propertyNames": {"type": "string"},
+                      "additionalProperties": {"type": "string"},
+                      "description": "The two reasons 7 CFR 275.13(e)(1) allows for a negative review that is not complete, by code."
+                    }
+                  },
+                  "required": [
+                    "EXCLUSIONS",
+                    "SAVE_EXCLUSION",
+                    "NOT_COMPLETE_REASONS"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -544,6 +636,60 @@
                       "disposition": {
                         "description": "Disposition of the review. Active case, FNS-380-1 item 7 (7 CFR 275.12(g)): 1 Complete, 2 Not subject to review, 3 Incomplete or 4 Case deselected. Negative case, FNS-245 item N (7 CFR 275.13(e)): 1 Review completed, 2 Not subject to Review/Listed in Error, 3 Incomplete/Review Not Processed or 4 Case deselected/correction for oversampling.",
                         "type": "string"
+                      },
+                      "findings": {
+                        "description": "The findings of an active case (FNS-380-1 Section 2). Only the exclusion is described here; the case service checks every other field.",
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "exclusion": {
+                              "type": "object",
+                              "properties": {
+                                "rule": {
+                                  "type": "string",
+                                  "maxLength": 100,
+                                  "description": "The rule record of the 7 CFR 275.12(d)(2) exclusion, from the exclusion list in /api/reference."
+                                },
+                                "facts": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {"type": "boolean"},
+                                      {"type": "string", "maxLength": 200}
+                                    ]
+                                  },
+                                  "description": "The answer to each question of the exclusion, by fact: yes or no, a date as year-month-day, or the name of the rule change."
+                                }
+                              },
+                              "required": ["rule", "facts"],
+                              "additionalProperties": false,
+                              "description": "A variance left out of the error under 7 CFR 275.12(d)(2), with the facts its rule record needs. The case checks the facts against the record."
+                            }
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "negativeReview": {
+                        "description": "The FNS-245 findings of a negative case. The case service checks each item code.",
+                        "type": "object",
+                        "properties": {
+                          "saveExclusion": {
+                            "description": "7 CFR 275.13(c)(2): the SAVE facts, yes or no each, by fact: v.neg_action_based_on_erroneous_save, v.save_properly_used, v.alien_name_provided, v.alien_status_provided, v.asvi_or_g845_provided.",
+                            "type": "object",
+                            "propertyNames": {"type": "string"},
+                            "additionalProperties": {"type": "boolean"}
+                          },
+                          "notCompleteReason": {
+                            "description": "7 CFR 275.13(e)(1): why a review coded FNS-245 item N code 3 is not complete. One of: record_not_found, late_with_fna_approval.",
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": {}
                       }
                     },
                     "additionalProperties": {}
@@ -714,7 +860,39 @@
     },
     "/api/cases/{id}/clearance": {
       "post": {
+        "operationId": "cases.clearance",
+        "summary": "Clear a case in supervisory review, or return it to the reviewer",
         "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": ["cleared", "returned"]
+                  },
+                  "comment": {"type": "string"},
+                  "amendments": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {"type": "string"},
+                        "from": {},
+                        "to": {},
+                        "reason": {"type": "string"}
+                      },
+                      "required": ["field", "from", "to", "reason"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {"type": "string"},
@@ -724,10 +902,55 @@
           }
         ],
         "responses": {
-          "200": {"description": "Default Response"},
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"ok": {"type": "boolean", "enum": [true]}},
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {
+            "description": "The case cannot be decided as it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "exclusion_not_met: a recorded variance exclusion does not meet its test (7 CFR 275.12(d)(2)), so the case goes back to the reviewer. conflict: someone else changed or decided the case first. wrong_stage: the case is not in supervisory review."
+                    },
+                    "message": {"type": "string"},
+                    "detail": {
+                      "description": "With exclusion_not_met: each check that failed, in plain words.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ok": {"type": "boolean"},
+                          "text": {"type": "string"}
+                        },
+                        "required": ["ok", "text"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false,
+                  "description": "The case cannot be decided as it is."
+                }
+              }
+            }
+          },
           "500": {"$ref": "#/components/responses/ServerError"}
         }
       }

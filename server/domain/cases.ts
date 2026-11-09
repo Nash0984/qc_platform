@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (asks the reviewer to accept the computation sheet again when the excluded variances change after Comparison II is entered, Handbook 310 s.622, and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (asks the reviewer to accept the computation sheet again when the excluded variances change after Comparison II is entered, Handbook 310 s.622, and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews. An excluded variance (7 CFR 275.12(d)(2)) is left out of the record preview's Section 2 (except a cause 8 variance, which must be recorded), of the eligibility worker's findings and of the error counts by element and cause; clearing freezes each recorded exclusion's rules in the trace and its result, window and early-start setting entry in the audit entry, and the input hash covers the findings.
  * @module domain/cases
  * @see Handbook 310 ss.130, 332, 621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -34,7 +34,7 @@ import {QcRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
 import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
-import {findingProblems, type Finding} from './findings.js';
+import {ExclusionSchema, findingProblems, type Finding} from './findings.js';
 import {
   AGENCY_C,
   CLIENT_C,
@@ -178,16 +178,7 @@ const PATCH_SCHEMA = z
         verified: z.number().int(),
         occurrence: z.number().int(),
         note: z.string().optional(),
-        exclusion: z
-          .object({
-            rule: z.string().max(100),
-            facts: z.record(
-              z.string().max(100),
-              z.union([z.boolean(), z.string().max(200)]),
-            ),
-          })
-          .strict()
-          .optional(),
+        exclusion: ExclusionSchema.optional(),
       }),
     ),
     narrE: z.string().max(20000),
@@ -428,7 +419,7 @@ const excludedKey = (findings: Finding[]): string =>
     findings.flatMap((f, i) => (f.exclusion ? [[i, f.exclusion.rule]] : [])),
   );
 
-/** SHA-256 of what a case is cleared with: for an active case its two budgets, the Comparison II budget, the authorized allotment and the sample month; for a negative case its FNS-245 findings and the sample month.
+/** SHA-256 of what a case is cleared with: for an active case its two budgets, the Comparison II budget, the authorized allotment, its findings with each recorded exclusion, and the sample month; for a negative case its FNS-245 findings and the sample month.
  *  Clearing stores it (case_results.input_hash, negative_case_results.input_hash) and release recomputes it from the case as it is now (REP-18). */
 const frozenInputHash = (s: CaseShape, saveExcluded = false): string => {
   if (s.case_type === 'Negative') {
@@ -453,6 +444,8 @@ const frozenInputHash = (s: CaseShape, saveExcluded = false): string => {
         sq: s.data.sq,
         cmp2: s.data.cmp2 ?? null,
         authorized: s.data.authorized ?? null,
+        // The findings and the facts of each recorded exclusion decide which variances count (7 CFR 275.12(d)(2)).
+        findings: s.data.findings,
         month: s.sample_month,
       }),
     )
@@ -1275,12 +1268,12 @@ export class CaseService {
       if (nr.saveExclusion && !this.saveExcluded(s))
         items.push({
           ok: false,
-          text: 'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all five only when the case record shows each one, or remove the SAVE exclusion so the action is judged on items L and M',
+          text: 'The SAVE facts do not meet 7 CFR 275.13(c)(2). Answer yes to all of them only when the case record shows each one. Or remove the SAVE exclusion, so the action is judged on items L and M',
         });
       if (s.disposition === DISP_INCOMPLETE && !nr.notCompleteReason)
         items.push({
           ok: false,
-          text: 'Record why the review is not complete: the case record could not be found after all reasonable efforts, or the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before (7 CFR 275.13(e)(1))',
+          text: 'Record why the review is not complete (7 CFR 275.13(e)(1)). One reason is that the case record could not be found after all reasonable efforts. The other is that the review is late and the Food and Nutrition Administration (FNA, formerly FNS) approved that before',
         });
       if (
         s.disposition === DISP_INCOMPLETE &&
@@ -1323,6 +1316,25 @@ export class CaseService {
         });
     });
     return items;
+  }
+
+  /** The test result of each exclusion an active case's findings record, numbered by finding, as clearing freezes it. */
+  private exclusionResults(s: CaseShape) {
+    return s.data.findings.flatMap((f, i) =>
+      f.exclusion
+        ? [
+            {
+              finding: i + 1,
+              rule: f.exclusion.rule,
+              ...this.qc.exclusionTest(
+                f.exclusion,
+                s.sample_month,
+                this.cfg.qcVarianceExclusion.earlyImplementation,
+              ),
+            },
+          ]
+        : [],
+    );
   }
 
   /** Variance checks: published tolerance, authorized allotment, Comparison II and the finding the variance requires. */
@@ -1840,16 +1852,19 @@ export class CaseService {
             : null,
         ew_recomputed_allotment: V ? wholeDollars(V.a.allot) : null,
         item71_allotment_test: V ? V.item71 : null,
-        findings: s.data.findings.map((f: Finding) => ({
-          item12_element: f.elem,
-          item13_nature: f.nature,
-          item14_cause: f.cause,
-          item15_finding: f.finding,
-          item16_amount: wholeDollars(f.amount),
-          item17_discovery: f.discovery,
-          item18_verified: f.verified,
-          item19_occurrence: f.occurrence,
-        })),
+        // Section 2 holds the variances that count (Handbook 310 s.181.2), and a cause 8 variance, which FNS-380-1 Item 14 says "must be recorded".
+        findings: s.data.findings
+          .filter(f => !f.exclusion || f.cause === EXCLUDED_CAUSE)
+          .map((f: Finding) => ({
+            item12_element: f.elem,
+            item13_nature: f.nature,
+            item14_cause: f.cause,
+            item15_finding: f.finding,
+            item16_amount: wholeDollars(f.amount),
+            item17_discovery: f.discovery,
+            item18_verified: f.verified,
+            item19_occurrence: f.occurrence,
+          })),
         due_by: s.due_date,
         cleared_by: s.cleared_by,
         transmitted_at: s.transmitted_at,
@@ -1970,6 +1985,7 @@ export class CaseService {
           ruleSetHash: string;
           questions: number;
           scriptSha256: string[];
+          exclusions?: unknown[];
         }
       | undefined;
     if (
@@ -2029,6 +2045,21 @@ export class CaseService {
     }
     // One transaction: the clearance row, the HG-3 decision, the frozen result, the stage change, its event and the audit entry commit together or not at all.
     const notify = await this.db.transaction(async tx => {
+      // Two decisions on one case take turns: the row lock makes the second wait, and it is refused unless the case is still the one this decision read, in supervisory review.
+      const now = await one<{stage: number; version: number}>(
+        tx,
+        'SELECT stage, version FROM cases WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+        [id, this.cfg.agencyId],
+      );
+      if (
+        now?.stage !== this.marks.supervisory_review ||
+        now.version !== r.version
+      )
+        throw new DomainError(
+          'conflict',
+          'This case was changed by someone else. Reload and try again.',
+          409,
+        );
       await tx.query(
         'INSERT INTO clearances (agency_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [
@@ -2052,7 +2083,7 @@ export class CaseService {
           id,
           s.data,
           {stage: this.marks.determination},
-          undefined,
+          r.version,
           tx,
         );
         await this.eventIn(
@@ -2080,7 +2111,7 @@ export class CaseService {
             cleared_by: p.id,
             cleared_at: new Date().toISOString(),
           },
-          undefined,
+          r.version,
           tx,
         );
         await this.eventIn(
@@ -2393,7 +2424,13 @@ export class CaseService {
         'Record the allotment the agency authorized for the sample month before this case is cleared',
         409,
       );
-    const trace = V.trace.map(t => ({
+    // Each recorded exclusion's test: its rules go into the frozen trace, and its result, window and early-start setting entry into the audit entry.
+    const exclusions = this.exclusionResults(s);
+    const seen = new Set(V.trace.map(t => t.id));
+    const exclusionTrace = exclusions
+      .flatMap(x => x.trace ?? [])
+      .filter(t => !seen.has(t.id) && !!seen.add(t.id));
+    const trace = [...V.trace, ...exclusionTrace].map(t => ({
       id: t.id,
       title: t.title,
       jurisdiction: t.jurisdiction,
@@ -2426,10 +2463,26 @@ export class CaseService {
         p.id,
       ],
     );
-    // The audit chain commits to what the cleared result used: its inputs, its rules, and each script Z3 answered.
+    // The audit chain commits to what the cleared result used: its inputs, its rules, each recorded exclusion's result, and each script Z3 answered.
     return {
       inputHash,
       ruleSetHash,
+      ...(exclusions.length
+        ? {
+            exclusions: exclusions.map(x => ({
+              finding: x.finding,
+              rule: x.rule,
+              citation: x.citation,
+              met: x.met,
+              ...(x.window
+                ? {
+                    window: x.window,
+                    earlyImplementation: x.earlyImplementation ?? null,
+                  }
+                : {}),
+            })),
+          }
+        : {}),
       questions: D.proofs.length,
       scriptSha256: D.proofs.map(x => x.scriptSha256),
     };
@@ -2972,14 +3025,17 @@ export class CaseService {
         sampleMonth: r.sample_month,
         office: r.office,
         ...(scope === 'team' ? {workerRef: r.ew_ref} : {}),
-        findings: (d.findings ?? []).map(f => ({
-          elem: f.elem,
-          nature: f.nature,
-          cause: f.cause,
-          finding: f.finding,
-          amount: f.amount,
-          note: f.note ?? null,
-        })),
+        // An excluded variance is not a worker error (7 CFR 275.12(d)(2)).
+        findings: (d.findings ?? [])
+          .filter(f => !f.exclusion)
+          .map(f => ({
+            elem: f.elem,
+            nature: f.nature,
+            cause: f.cause,
+            finding: f.finding,
+            amount: f.amount,
+            note: f.note ?? null,
+          })),
       };
     });
     await this.audit.append({
@@ -3081,7 +3137,8 @@ export class CaseService {
           b.over += f.over;
           b.under += f.under;
         }
-        for (const f of s.data.findings) {
+        // Excluded variances are left out of the error, so they are not counted by element or cause (7 CFR 275.12(d)(2)).
+        for (const f of s.data.findings.filter(x => !x.exclusion)) {
           const e = (byElem[f.elem] ??= {
             n: 0,
             dollars: 0,

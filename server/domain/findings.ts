@@ -22,6 +22,7 @@ import {
   OCC,
 } from './codes.js';
 import type {Variance} from './calc.js';
+import {z} from 'zod';
 
 export interface Finding {
   elem: number;
@@ -47,6 +48,8 @@ export interface ExclusionQuestion {
   fact: string;
   label: string;
   kind: 'yes_no' | 'date' | 'text';
+  /** For a text question, the answers the agency setting allows; the page offers them as a list. */
+  options?: string[];
 }
 
 const yn = (fact: string, label: string): ExclusionQuestion => ({
@@ -177,8 +180,7 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
     ),
     {
       fact: 'v.provision',
-      label:
-        'The rule or law change, named as in the agency setting for early start',
+      label: 'The rule or law change, if the agency started it early',
       kind: 'text',
     },
     {
@@ -192,7 +194,7 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
   'snap.qc.obbb_abawd_misapplication_exclusion_end': [
     yn(
       'v.from_new_provision',
-      'The variance comes from one of the 4 ABAWD changes in the memo of October 3, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)',
+      'The variance comes from one of the 4 changes for able-bodied adults without dependents (ABAWD) in the memo of October 3, 2025 from the Food and Nutrition Administration (FNA, formerly FNS)',
     ),
     ...NEW_RULE_DATES,
   ],
@@ -225,6 +227,58 @@ export const EXCLUSIONS: Record<string, ExclusionQuestion[]> = {
   ],
 };
 
+/** The name a reviewer reads for each exclusion in `EXCLUSIONS`, in plain words (docs/COPY_STANDARD.md). The rule record's title and citation are shown with it. */
+export const EXCLUSION_LABELS: Record<keyof typeof EXCLUSIONS, string> = {
+  'qc.variance_excl.unverifiable_income':
+    'Income the agency could not get proof of',
+  'qc.variance_excl.expedited_postponed_verification':
+    'Proof put off for expedited service',
+  'qc.variance_excl.unreported_not_required':
+    'A change the household did not have to report',
+  'qc.variance_excl.questionable_expense_not_provided_for':
+    'An expense left out until proof came',
+  'qc.variance_excl.federal_source_info': 'Facts from a Federal source',
+  'qc.variance_excl.save_verification':
+    'A check of immigration papers through the Systematic Alien Verification for Entitlements (SAVE) program',
+  'qc.variance_excl.save_wait': 'Waiting for a SAVE answer',
+  'qc.variance_excl.new_provision_120_days':
+    'A new Federal rule in its first 120 days',
+  'snap.qc.obbb_abawd_misapplication_exclusion_end':
+    'The 2025 work rule changes for adults without dependents',
+  'snap.qc.obbb_alien_misapplication_exclusion_end':
+    'The 2025 noncitizen rule changes',
+  'qc.variance_excl.incorrect_written_federal_policy':
+    'Wrong written policy from the U.S. Department of Agriculture (USDA)',
+  'qc.variance_excl.child_support_unreported_change':
+    'A child support change the household did not report',
+};
+
+/** The shape of a recorded exclusion, as a case save takes it and the API contract describes it. At most as many answers as the exclusion has questions. */
+export const ExclusionSchema = z
+  .object({
+    rule: z
+      .string()
+      .max(100)
+      .describe(
+        'The rule record of the 7 CFR 275.12(d)(2) exclusion, from the exclusion list in /api/reference.',
+      ),
+    facts: z
+      .record(z.string().max(100), z.union([z.boolean(), z.string().max(200)]))
+      .describe(
+        'The answer to each question of the exclusion, by fact: yes or no, a date as year-month-day, or the name of the rule change.',
+      ),
+  })
+  .strict()
+  .refine(
+    e =>
+      Object.keys(e.facts).length <=
+      (Object.hasOwn(EXCLUSIONS, e.rule) ? EXCLUSIONS[e.rule].length : 0),
+    {message: 'Answer only the questions on the screen for this exclusion.'},
+  )
+  .describe(
+    'A variance left out of the error under 7 CFR 275.12(d)(2), with the facts its rule record needs. The case checks the facts against the record.',
+  );
+
 /** The rule record of 7 CFR 275.12(d)(2)(vii), the 120-day new-rule exclusion. The two OBBB records are cases of it with their window set by FNA. */
 export const NEW_PROVISION_RULE = 'qc.variance_excl.new_provision_120_days';
 /** The OBBB records whose value is the last day of their window (FNA memos of 2025-10-03 and 2025-10-31). */
@@ -232,12 +286,6 @@ export const DATED_EXCLUSIONS = [
   'snap.qc.obbb_abawd_misapplication_exclusion_end',
   'snap.qc.obbb_alien_misapplication_exclusion_end',
 ];
-
-const DAY_MS = 86_400_000;
-const dayNo = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`) / DAY_MS;
-/** A YYYY-MM-DD date plus a number of days. */
-export const addDays = (ymd: string, days: number): string =>
-  new Date((dayNo(ymd) + days) * DAY_MS).toISOString().slice(0, 10);
 
 /**
  * The two facts of 7 CFR 275.12(d)(2)(vii) that the dates decide: whether the action fell inside the window, and whether it came before the State put the change in effect.
