@@ -82,6 +82,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {cn} from '@/lib/utils';
+import {merge3} from '@/lib/save_merge';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
 import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
@@ -592,61 +593,6 @@ const RECORD_FINDING_ITEMS: [string, string][] = [
   ['item18_verified', 'Item 18, verified'],
   ['item19_occurrence', 'Item 19, occurrence'],
 ];
-
-const sameValue = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
-const isPlain = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null && !Array.isArray(x);
-/**
- * Three-way merge of one saved field: `base` is what the page showed when the change was made, `mine` the change, `theirs` the newest record.
- * Parts only one side changed are kept; objects merge key by key; lists merge item by item, or as items added or removed.
- * Null when both sides changed the same part in different ways, so the page refuses rather than overwrite.
- */
-function merge3(
-  base: unknown,
-  mine: unknown,
-  theirs: unknown,
-): {value: unknown} | null {
-  if (sameValue(mine, base)) return {value: theirs};
-  if (sameValue(theirs, base) || sameValue(mine, theirs)) return {value: mine};
-  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs)) {
-    if (base.length === mine.length && base.length === theirs.length) {
-      const out: unknown[] = [];
-      for (let i = 0; i < base.length; i++) {
-        const m = merge3(base[i], mine[i], theirs[i]);
-        if (!m) return null;
-        out.push(m.value);
-      }
-      return {value: out};
-    }
-    const has = (xs: unknown[], x: unknown) => xs.some(y => sameValue(x, y));
-    if (mine.every(x => has(base, x))) {
-      const gone = base.filter(x => !has(mine, x));
-      return {value: theirs.filter(x => !has(gone, x))};
-    }
-    if (base.every(x => has(mine, x)))
-      return {
-        value: (theirs as unknown[]).concat(
-          (mine as unknown[]).filter(x => !has(base, x)),
-        ),
-      };
-    return null;
-  }
-  if (isPlain(base) && isPlain(mine) && isPlain(theirs)) {
-    const out: Record<string, unknown> = {};
-    for (const k of new Set([
-      ...Object.keys(base),
-      ...Object.keys(mine),
-      ...Object.keys(theirs),
-    ])) {
-      const m = merge3(base[k], mine[k], theirs[k]);
-      if (!m) return null;
-      if (m.value !== undefined) out[k] = m.value;
-    }
-    return {value: out};
-  }
-  return null;
-}
 
 function RecordPreview({id}: {id: string}) {
   const {data, error, loading} = useApi<{record: RecordData}>(
