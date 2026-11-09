@@ -123,7 +123,7 @@ A database check keeps `unavailable` and its reason together. The audit entry ho
 | Task                                             | Who                                                                      | Extra rule                                                          |
 | ------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | Start a run for a sample month                   | QC director                                                              | The list must be on                                                 |
-| Work the list and record a decision              | QC supervisor. A QC reviewer works only the cases a supervisor gave them | A decision is never edited. A newer one replaces it in view         |
+| Work the list and record a decision              | QC supervisor. A QC reviewer works only the cases a supervisor gave them | A decision is never edited. A reviewed decision is final            |
 | Give a case to a reviewer                        | QC supervisor                                                            | The reviewer reports to that supervisor                             |
 | Read run reports and see why each case is listed | QC director, policy staff, Federal reviewer                              | These people cannot decide or assign                                |
 | Prepare evidence and propose a settings change   | Agency administrator                                                     | A reason of at least 10 characters                                  |
@@ -138,7 +138,9 @@ The work list holds every flagged case plus an equal number of cases that were n
 
 The list is in a seeded random order. The seed is stored with the run, so the same run reproduces. The seed is never sent to a browser.
 
-The person who works the list sees a case number and whether a decision exists. They do not see which group a case is in or which rules fired until they record a decision. People with read access see both from the start.
+The person who works the list sees a case number and whether a decision exists. They do not see which group a case is in or which rules fired until they record a reviewed decision. A "not reviewed" decision shows neither, and a newer decision can follow it. A reviewed decision is final, so a person cannot see the group and then change the answer. People with read access see both from the start.
+
+When the list is turned off, including an emergency off, the people who work a list made under the settings cannot open it, record a decision or give a case to a reviewer. People with read access can still read it.
 
 A decision is one of three values:
 
