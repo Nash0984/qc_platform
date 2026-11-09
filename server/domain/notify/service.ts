@@ -215,7 +215,7 @@ export class NotificationService {
     if (!pref || pref.consent !== 'granted')
       throw new DomainError(
         'NO_CONSENT',
-        'The client has not consented to this channel.',
+        'The household has not agreed to messages on this channel. Record their agreement on the Contact permission tab in Letters first, or use another channel.',
         409,
       );
     const body = buildMessage({
