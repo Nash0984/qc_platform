@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the user's notification list from notices about their own account (such as a role request decision), live cases, the decision queue, fair hearing deadlines and arbitration deadlines, with read marks and filters. Home shows the hearing and arbitration deadlines too.
+ * @file Builds the user's notification list from notices about their own account (such as a role request decision), live cases (late, due soon, waiting for supervisory review, returned by a supervisor with the comment), the decision queue, fair hearing deadlines and arbitration deadlines, with read marks and filters. Home shows the hearing and arbitration deadlines too.
  * @module pages/notifications
  * @remarks
- * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
+ * Data handled: Household head names, review numbers and a supervisor's return comment inside notice text. Read marks (ids only) are kept in browser local storage per user.
  * Access: Any signed-in user; case notices need a case read permission, supervisory review notices need case:clear, hearing deadlines need hearing:manage or hearing:decide, and arbitration deadlines need dispute:decide or dispute:respond.
  */
 import {useEffect, useMemo, useState} from 'react';
@@ -185,6 +185,15 @@ export async function loadNotes(): Promise<Note[]> {
         kind: 'alert',
         title: `Due within ${plural(dueSoonDays(), 'day')}`,
         body: `${c.head} (${c.reviewNo}) is due ${fmtLong(c.due)}, at stage ${c.stageName}.`,
+        when: c.due,
+        to: `/case/${c.id}`,
+      });
+    if (c.returnComment && c.reviewerId === S.me?.user?.id)
+      out.push({
+        id: `ret:${c.id}`,
+        kind: 'action',
+        title: 'Returned by a supervisor',
+        body: `A supervisor returned ${c.head} (${c.reviewNo}) to you. The supervisor wrote: "${c.returnComment}"`,
         when: c.due,
         to: `/case/${c.id}`,
       });

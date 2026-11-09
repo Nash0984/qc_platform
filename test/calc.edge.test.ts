@@ -11,7 +11,7 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
-import {calc, testParams, type Inputs} from './support.js';
+import {calc, keepCents, testParams, type Inputs} from './support.js';
 
 /**
  * Every expected value is worked by hand from 7 CFR 273.9 / 273.10 and Handbook 310, never copied from calc() output.
@@ -24,7 +24,8 @@ import {calc, testParams, type Inputs} from './support.js';
  * Rounding used in the arithmetic below: 30% of net income is rounded UP to the next whole dollar (the existing calc.test.ts shows
  * the round-up and round-allotment-down options are equivalent).
  */
-const P = testParams();
+// These cases check arithmetic to the cent, so they run as a State that keeps cents (7 CFR 273.10(e)(1)(ii)(B)).
+const P = keepCents(testParams());
 const B: Inputs = {
   hh: 1,
   ed: false,
@@ -257,6 +258,9 @@ describe('categorical eligibility skips the gross and net tests', () => {
 });
 
 describe('earned income deduction (line 11) rounding', () => {
+  // The Federal baseline rounds income to the whole dollar (7 CFR 273.10(e)(1)(ii)(A)).
+  const FED = testParams();
+  const run = (o: Partial<Inputs>) => calc({...B, ...o}, FED);
   // Handbook 310 s.1120 worked example: $763 x .20 = $152.60 -> $153 deductible; 763 - 153 = 610.
   test('Handbook s.1120 example: earned 763 gives a deduction of 153', () => {
     const r = run({earned: 763});
@@ -275,6 +279,10 @@ describe('earned income deduction (line 11) rounding', () => {
     assert.equal(run({earned: 12.5}).L[11], 3);
     assert.equal(run({earned: 2.5}).L[11], 1);
     assert.equal(run({earned: 22.5}).L[11], 5);
+  });
+  test('a State that keeps cents (7 CFR 273.10(e)(1)(ii)(B)) keeps them in line 11: 763 x .20 = 152.60', () => {
+    assert.equal(calc({...B, earned: 763}, P).L[11], 152.6);
+    assert.equal(calc({...B, earned: 763}, P).L[12], 610.4);
   });
   test('the deduction applies to earned income only, not unearned', () => {
     const r = run({earned: 0, unearned: 1000});

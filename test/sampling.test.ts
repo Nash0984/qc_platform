@@ -397,7 +397,7 @@ test('payment error rate: weighted by the frame, beside the published jurisdicti
   ] as const;
   for (const [i, month, amt] of set)
     await w.db.query(
-      'UPDATE cases SET stage=4, sample_month=$2, item8=$3, error_amount=$4 WHERE id=$1',
+      'UPDATE cases SET disposition=1::text, stage=4, sample_month=$2, item8=$3, error_amount=$4 WHERE id=$1',
       [rows[i].id, month, amt > 0 ? 2 : 1, amt],
     );
   await assert.rejects(

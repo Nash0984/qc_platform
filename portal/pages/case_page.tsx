@@ -21,7 +21,13 @@ import {
   itemsToChoose,
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
-import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
+import {
+  TextField,
+  AreaField,
+  ErrorSummary,
+  Form,
+  useCheck,
+} from '@/components/app/form';
 import {useEffect, useRef, useState} from 'react';
 import {Textarea} from '@/components/ui/textarea';
 import {
@@ -160,6 +166,8 @@ interface CaseData {
   };
   ew: Inputs;
   sq: Inputs;
+  /** QC figures that still hold the copied agency figure; the reviewer enters or confirms each one. */
+  sqCopied?: string[];
   authorized?: {
     cents: number;
     restoredCents: number;
@@ -545,25 +553,177 @@ function Waterfall({V}: {V: Variance}) {
   );
 }
 
+/** The case record preview as /api/cases/:id/record sends it. Money is whole dollars, as the record holds it. */
+interface RecordData {
+  review_no: string;
+  case_number: string;
+  sample_month: string;
+  review_type: string;
+  item8_finding: number | null;
+  item10_error_amount: number;
+  qc_allotment: number | null;
+  item9_allotment_under_review: number | null;
+  ew_recomputed_allotment: number | null;
+  item71_allotment_test: number | null;
+  findings: Record<string, number>[];
+  due_by: string;
+  cleared_by: string | null;
+  cleared_by_name: string | null;
+  transmitted_at: string | null;
+}
+/** Whole dollars as the record holds them. */
+const dollars = (n: number | null) =>
+  n === null ? 'Not recorded' : money(n * 100);
+/** The record's finding items, by FNS-380-1 item number. */
+const RECORD_FINDING_ITEMS: [string, string][] = [
+  ['item12_element', 'Item 12, element'],
+  ['item13_nature', 'Item 13, nature'],
+  ['item14_cause', 'Item 14, cause'],
+  ['item15_finding', 'Item 15, finding'],
+  ['item16_amount', 'Item 16, amount'],
+  ['item17_discovery', 'Item 17, discovery'],
+  ['item18_verified', 'Item 18, verified'],
+  ['item19_occurrence', 'Item 19, occurrence'],
+];
+
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+const isPlain = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x);
+/**
+ * Three-way merge of one saved field: `base` is what the page showed when the change was made, `mine` the change, `theirs` the newest record.
+ * Parts only one side changed are kept; objects merge key by key; lists merge item by item, or as items added or removed.
+ * Null when both sides changed the same part in different ways, so the page refuses rather than overwrite.
+ */
+function merge3(
+  base: unknown,
+  mine: unknown,
+  theirs: unknown,
+): {value: unknown} | null {
+  if (sameValue(mine, base)) return {value: theirs};
+  if (sameValue(theirs, base) || sameValue(mine, theirs)) return {value: mine};
+  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs)) {
+    if (base.length === mine.length && base.length === theirs.length) {
+      const out: unknown[] = [];
+      for (let i = 0; i < base.length; i++) {
+        const m = merge3(base[i], mine[i], theirs[i]);
+        if (!m) return null;
+        out.push(m.value);
+      }
+      return {value: out};
+    }
+    const has = (xs: unknown[], x: unknown) => xs.some(y => sameValue(x, y));
+    if (mine.every(x => has(base, x))) {
+      const gone = base.filter(x => !has(mine, x));
+      return {value: theirs.filter(x => !has(gone, x))};
+    }
+    if (base.every(x => has(mine, x)))
+      return {
+        value: (theirs as unknown[]).concat(
+          (mine as unknown[]).filter(x => !has(base, x)),
+        ),
+      };
+    return null;
+  }
+  if (isPlain(base) && isPlain(mine) && isPlain(theirs)) {
+    const out: Record<string, unknown> = {};
+    for (const k of new Set([
+      ...Object.keys(base),
+      ...Object.keys(mine),
+      ...Object.keys(theirs),
+    ])) {
+      const m = merge3(base[k], mine[k], theirs[k]);
+      if (!m) return null;
+      if (m.value !== undefined) out[k] = m.value;
+    }
+    return {value: out};
+  }
+  return null;
+}
+
 function RecordPreview({id}: {id: string}) {
-  const {data, error, loading} = useApi<{record: unknown}>(
+  const {data, error, loading} = useApi<{record: RecordData}>(
     `/api/cases/${id}/record`,
   );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const r = data?.record;
+  if (!r) return <Loading />;
+  const rows: [string, string][] = [
+    ['Review number', r.review_no],
+    ['Case number', r.case_number],
+    ['Sample month', fmtM(r.sample_month)],
+    ['Case type', r.review_type],
+    [
+      'Item 8, finding',
+      r.item8_finding === null
+        ? 'Not recorded'
+        : `${r.item8_finding} ${r.item8_finding === 1 ? 'Correct' : (FIND[r.item8_finding] ?? '')}`.trim(),
+    ],
+    ['Item 9, allotment under review', dollars(r.item9_allotment_under_review)],
+    ['Item 10, error amount', dollars(r.item10_error_amount)],
+    [`${TERMS.qcFigure} allotment`, dollars(r.qc_allotment)],
+    [
+      `${TERMS.stateFigure} allotment, worked again by QC`,
+      dollars(r.ew_recomputed_allotment),
+    ],
+    [
+      'Allotment test (item 71)',
+      r.item71_allotment_test === null
+        ? 'Not needed'
+        : String(r.item71_allotment_test),
+    ],
+    ['Due', fmtLong(r.due_by)],
+    [
+      'Cleared by',
+      r.cleared_by ? (r.cleared_by_name ?? 'A supervisor') : 'Not cleared yet',
+    ],
+    [
+      'Sent to the Federal office',
+      r.transmitted_at ? fmtLong(r.transmitted_at) : 'Not sent yet',
+    ],
+  ];
   return (
     <Panel
       title="Case record preview"
       hint="Preview only. Nothing is sent from this page."
     >
-      <pre
-        tabIndex={0}
-        role="region"
-        aria-label="Scrollable text"
-        className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs"
-      >
-        {JSON.stringify(data?.record, null, 2)}
-      </pre>
+      <dl className="grid grid-cols-[minmax(12rem,auto)_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {r.findings.length > 0 ? (
+        <div className="mt-3 overflow-x-auto">
+          <Table aria-label="Findings in the case record">
+            <TableHeader>
+              <TableRow>
+                {RECORD_FINDING_ITEMS.map(([k, l]) => (
+                  <TableHead key={k}>{l}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.findings.map((f, i) => (
+                <TableRow key={i}>
+                  {RECORD_FINDING_ITEMS.map(([k]) => (
+                    <TableCell key={k} className="mono">
+                      {k === 'item16_amount' ? dollars(f[k]) : f[k]}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">
+          No findings are in the record.
+        </p>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
         The FNS-380-1 record layout is not verified. Household characteristics,
         members and income sections are not filled in. Item 8, item 10 and items
@@ -603,6 +763,8 @@ export default function CasePage({
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
+  /** The server's refusal of a return with no comment, shown at the comment box. */
+  const [commentErr, setCommentErr] = useState<string | undefined>();
   const [am, setAm] = useState({field: '', text: '', reason: ''});
   const [reopenWhy, setReopenWhy] = useState('');
   const [letter, setLetter] = useState<string | null>(null);
@@ -647,7 +809,11 @@ export default function CasePage({
   const s = C.summary,
     stages: string[] = S.ref!.stages,
     R = S.ref!,
-    V = C.variance;
+    V = C.variance,
+    copied = C.data.sqCopied ?? [];
+  /** Saves a QC figure; entering it, or leaving it as it is, takes it off the copied list. */
+  const saveFigure = (k: string, sq: Inputs) =>
+    patch({sq, sqCopied: copied.filter(x => x !== k)});
   const editable =
     has('case:work:assigned') &&
     s.reviewerId === S.me!.user!.id &&
@@ -672,13 +838,28 @@ export default function CasePage({
     return run;
   };
   /** Saves a change; true when it was saved. */
-  const patchOk = (p: object): Promise<boolean> =>
-    queued(async () => {
-      const version = latestVersion();
+  const patchOk = (p: object): Promise<boolean> => {
+    // The record the change was made on. A change waiting in the queue is applied to the newest record, not to this one, so an earlier save is never undone.
+    const base = C.data as unknown as Record<string, unknown>;
+    return queued(async () => {
       try {
+        const fresh = await api<CaseRecord>('GET', `/api/cases/${id}`);
+        const now = fresh.data as unknown as Record<string, unknown>;
+        const send: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(p)) {
+          const m = merge3(base[k], v, now[k]);
+          if (!m) {
+            toast.error(
+              'Someone changed this part of the case while you worked. The page now shows the newest version. Make your change again.',
+            );
+            void reload();
+            return false;
+          }
+          send[k] = m.value;
+        }
         const r = await api<{version: number}>('PATCH', `/api/cases/${id}`, {
-          version,
-          patch: p,
+          version: fresh.summary.version,
+          patch: send,
         });
         savedVersion.current = {id, version: r.version};
         await reload();
@@ -690,6 +871,7 @@ export default function CasePage({
         return false;
       }
     });
+  };
   const patch = async (p: object) => {
     await patchOk(p);
   };
@@ -741,7 +923,9 @@ export default function CasePage({
       );
       go('/review');
     } catch (e) {
-      toast.error((e as Error).message);
+      if ((e as ApiError).code === 'comment_required')
+        setCommentErr((e as ApiError).message);
+      else toast.error((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -960,10 +1144,23 @@ export default function CasePage({
                 one you use to sign in. You cannot clear a case you reviewed
                 yourself.
               </Banner>
+              <ErrorSummary
+                errors={[
+                  ...(commentErr
+                    ? [{id: `clear-comment-${id}`, message: commentErr}]
+                    : []),
+                  ...amChk.errors,
+                ]}
+              />
               <AreaField
+                id={`clear-comment-${id}`}
                 label="Comment (required if returning)"
+                error={commentErr}
                 value={comment}
-                onChange={e => setComment(e.target.value)}
+                onChange={e => {
+                  setComment(e.target.value);
+                  setCommentErr(undefined);
+                }}
               />
               <details>
                 <summary className="cursor-pointer text-sm">
@@ -1079,6 +1276,16 @@ export default function CasePage({
                   <div className="mt-1 text-xs text-muted-foreground">
                     The result appears after you begin the review and enter the
                     QC figures.
+                  </div>
+                </>
+              ) : V && copied.length ? (
+                <>
+                  <div className="serif text-3xl">No result yet</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {plural(copied.length, 'QC figure')} still{' '}
+                    {copied.length === 1 ? 'shows' : 'show'} the agency figure.
+                    Enter or confirm each one on the Computation tab to see the
+                    result.
                   </div>
                 </>
               ) : V ? (
@@ -1494,13 +1701,36 @@ export default function CasePage({
                   <TableBody>
                     {INPUTS.map(([k, l, t]) => {
                       const ev = field(C.data.ew, k),
-                        sv = field(C.data.sq, k);
+                        sv = field(C.data.sq, k),
+                        isCopy = copied.includes(k);
                       return (
                         <TableRow
                           key={k}
                           className={ev !== sv ? 'bg-warn-soft' : ''}
                         >
-                          <TableCell>{l}</TableCell>
+                          <TableCell>
+                            {l}
+                            {isCopy && (
+                              <div className="text-xs text-muted-foreground">
+                                Copied from the agency figure. Enter the QC
+                                figure, or confirm it.{' '}
+                                {editable && (
+                                  <Button
+                                    size="sm"
+                                    variant="link"
+                                    className="h-auto p-0 text-xs"
+                                    onClick={() =>
+                                      void patch({
+                                        sqCopied: copied.filter(x => x !== k),
+                                      })
+                                    }
+                                  >
+                                    Confirm {l.toLowerCase()}
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                          </TableCell>
                           <TableCell className="mono text-right">
                             {t === 'n'
                               ? k === 'hh'
@@ -1527,7 +1757,10 @@ export default function CasePage({
                                         ? +e.target.value
                                         : Math.round(+e.target.value * 100);
                                     if (n !== sv)
-                                      void patch({sq: {...C.data.sq, [k]: n}});
+                                      void saveFigure(k, {
+                                        ...C.data.sq,
+                                        [k]: n,
+                                      });
                                   }}
                                 />
                               ) : (
@@ -1540,7 +1773,7 @@ export default function CasePage({
                                 aria-label={l}
                                 checked={!!sv}
                                 onCheckedChange={c =>
-                                  patch({sq: {...C.data.sq, [k]: !!c}})
+                                  saveFigure(k, {...C.data.sq, [k]: !!c})
                                 }
                               />
                             ) : sv ? (
@@ -1555,13 +1788,24 @@ export default function CasePage({
                   </TableBody>
                 </Table>
                 {editable ? (
-                  <label className="mt-3 flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={!!C.data.compReviewed}
-                      onCheckedChange={c => patch({compReviewed: !!c})}
-                    />{' '}
-                    I have reviewed this computation and accept it
-                  </label>
+                  <>
+                    <label className="mt-3 flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={!!C.data.compReviewed}
+                        disabled={copied.length > 0}
+                        onCheckedChange={c => patch({compReviewed: !!c})}
+                      />{' '}
+                      I have reviewed this computation and accept it
+                    </label>
+                    {copied.length > 0 && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Enter or confirm each QC figure first.{' '}
+                        {plural(copied.length, 'figure')} still{' '}
+                        {copied.length === 1 ? 'shows' : 'show'} the agency
+                        figure.
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">
                     Computation{' '}
@@ -1590,128 +1834,142 @@ export default function CasePage({
                 version={s.version}
                 patch={patch}
               />
-              <Panel
-                title="From gross income to net income"
-                actions={
-                  <div className="flex gap-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <span
-                        aria-hidden="true"
-                        className="inline-block h-3 w-3 border-2 border-foreground"
-                      />
-                      {TERMS.stateFigure}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-primary">
-                      <span
-                        aria-hidden="true"
-                        className="inline-block h-3 w-3 bg-primary"
-                      />
-                      QC total
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-info">
-                      <span
-                        aria-hidden="true"
-                        className="inline-block h-3 w-3 bg-info"
-                      />
-                      QC deduction
-                    </span>
-                  </div>
-                }
-              >
-                <Waterfall V={V} />
-              </Panel>
-              <Panel title="What that does to the allotment">
-                {(
-                  [
-                    [TERMS.stateFigure, V.a],
-                    [TERMS.qcFigure, V.b],
-                  ] as [string, Calc][]
-                ).map(([n, r]) => {
-                  const mx = Math.max(V.a.L[32], V.b.L[32], 1);
-                  return (
-                    <div
-                      key={n}
-                      className="mb-2 grid grid-cols-[96px_1fr_70px] items-center gap-3 text-sm"
-                    >
-                      <span>{n}</span>
-                      <div className="h-2 rounded-sm bg-secondary">
-                        <div
-                          className={cn(
-                            'h-full rounded-sm',
-                            n === TERMS.qcFigure
-                              ? 'bg-primary'
-                              : 'bg-muted-foreground/50',
-                          )}
-                          style={{
-                            width: `${Math.round((100 * r.allot) / mx)}%`,
-                          }}
-                        />
-                      </div>
-                      <b className="mono text-right">
-                        {r.elig ? money(r.allot) : '$0'}
-                      </b>
-                    </div>
-                  );
-                })}
-                {!V.b.elig && (
-                  <p className="text-sm text-bad">
-                    QC finds the household ineligible: {V.b.reason}.
+              {copied.length > 0 ? (
+                <Panel title="What that does to the allotment">
+                  <p className="text-sm">
+                    The comparison shows once every QC figure is entered or
+                    confirmed. {plural(copied.length, 'figure')} still{' '}
+                    {copied.length === 1 ? 'shows' : 'show'} the agency figure.
                   </p>
-                )}
-                {V.over && V.code !== 4 && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    The difference is over the threshold. Complete the{' '}
-                    <b>Comparison II</b> panel on this tab.
-                  </p>
-                )}
-              </Panel>
-              <details className="rounded-md border bg-card">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
-                  Computation sheet lines 1-34
-                </summary>
-                <div className="overflow-x-auto px-4 pb-4">
-                  <Table aria-label="Computation sheet lines 1 to 34">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Line</TableHead>
-                        <TableHead>Description</TableHead>
-                        <TableHead
-                          className="text-right"
-                          title="What the eligibility worker authorized"
-                        >
+                </Panel>
+              ) : (
+                <>
+                  <Panel
+                    title="From gross income to net income"
+                    actions={
+                      <div className="flex gap-3 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-3 w-3 border-2 border-foreground"
+                          />
                           {TERMS.stateFigure}
-                        </TableHead>
-                        <TableHead className="text-right">
-                          {TERMS.qcFigure}
-                        </TableHead>
-                        <TableHead className="text-right">Difference</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {C.lines.map(([n, l]) => {
-                        const x = V.a.L[n],
-                          y = V.b.L[n],
-                          d = y - x;
-                        return (
-                          <TableRow key={n}>
-                            <TableCell className="mono">{n}</TableCell>
-                            <TableCell>{l}</TableCell>
-                            <TableCell className="mono text-right">
-                              {money(x)}
-                            </TableCell>
-                            <TableCell className="mono text-right">
-                              {money(y)}
-                            </TableCell>
-                            <TableCell className="mono text-right text-xs">
-                              {d ? (d > 0 ? '+' : '') + money(d) : ''}
-                            </TableCell>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-primary">
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-3 w-3 bg-primary"
+                          />
+                          QC total
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-info">
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-3 w-3 bg-info"
+                          />
+                          QC deduction
+                        </span>
+                      </div>
+                    }
+                  >
+                    <Waterfall V={V} />
+                  </Panel>
+                  <Panel title="What that does to the allotment">
+                    {(
+                      [
+                        [TERMS.stateFigure, V.a],
+                        [TERMS.qcFigure, V.b],
+                      ] as [string, Calc][]
+                    ).map(([n, r]) => {
+                      const mx = Math.max(V.a.L[32], V.b.L[32], 1);
+                      return (
+                        <div
+                          key={n}
+                          className="mb-2 grid grid-cols-[96px_1fr_70px] items-center gap-3 text-sm"
+                        >
+                          <span>{n}</span>
+                          <div className="h-2 rounded-sm bg-secondary">
+                            <div
+                              className={cn(
+                                'h-full rounded-sm',
+                                n === TERMS.qcFigure
+                                  ? 'bg-primary'
+                                  : 'bg-muted-foreground/50',
+                              )}
+                              style={{
+                                width: `${Math.round((100 * r.allot) / mx)}%`,
+                              }}
+                            />
+                          </div>
+                          <b className="mono text-right">
+                            {r.elig ? money(r.allot) : '$0'}
+                          </b>
+                        </div>
+                      );
+                    })}
+                    {!V.b.elig && (
+                      <p className="text-sm text-bad">
+                        QC finds the household ineligible: {V.b.reason}.
+                      </p>
+                    )}
+                    {V.over && V.code !== 4 && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        The difference is over the threshold. Complete the{' '}
+                        <b>Comparison II</b> panel on this tab.
+                      </p>
+                    )}
+                  </Panel>
+                  <details className="rounded-md border bg-card">
+                    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+                      Computation sheet lines 1-34
+                    </summary>
+                    <div className="overflow-x-auto px-4 pb-4">
+                      <Table aria-label="Computation sheet lines 1 to 34">
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Line</TableHead>
+                            <TableHead>Description</TableHead>
+                            <TableHead
+                              className="text-right"
+                              title="What the eligibility worker authorized"
+                            >
+                              {TERMS.stateFigure}
+                            </TableHead>
+                            <TableHead className="text-right">
+                              {TERMS.qcFigure}
+                            </TableHead>
+                            <TableHead className="text-right">
+                              Difference
+                            </TableHead>
                           </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              </details>
+                        </TableHeader>
+                        <TableBody>
+                          {C.lines.map(([n, l]) => {
+                            const x = V.a.L[n],
+                              y = V.b.L[n],
+                              d = y - x;
+                            return (
+                              <TableRow key={n}>
+                                <TableCell className="mono">{n}</TableCell>
+                                <TableCell>{l}</TableCell>
+                                <TableCell className="mono text-right">
+                                  {money(x)}
+                                </TableCell>
+                                <TableCell className="mono text-right">
+                                  {money(y)}
+                                </TableCell>
+                                <TableCell className="mono text-right text-xs">
+                                  {d ? (d > 0 ? '+' : '') + money(d) : ''}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </details>
+                </>
+              )}
             </>
           )}
         </TabsContent>

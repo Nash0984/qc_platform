@@ -983,7 +983,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 36
+      "count": 35
     }
   },
   "test/api_contract.test.ts": {

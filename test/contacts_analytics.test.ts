@@ -105,11 +105,11 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
     'SELECT id FROM cases ORDER BY review_no LIMIT 3',
   );
   await db.query(
-    'UPDATE cases SET stage=4, item8=2, error_amount=10000 WHERE id=$1',
+    'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=10000 WHERE id=$1',
     [rows[0].id],
   );
   await db.query(
-    'UPDATE cases SET stage=4, item8=2, error_amount=1300 WHERE id=$1',
+    'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=1300 WHERE id=$1',
     [rows[1].id],
   );
   await db.query(
@@ -254,7 +254,7 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
   );
   for (const r of rows)
     await db.query(
-      'UPDATE cases SET stage=4, item8=2, error_amount=0 WHERE id=$1',
+      'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=0 WHERE id=$1',
       [r.id],
     );
   assert.equal((await svc.analytics(sup1)).cases, 2);
@@ -315,12 +315,15 @@ test('case history: saving work names the fields in plain words, never the store
   await svc.update(
     rev1,
     mine.id,
-    {compReviewed: true, narrE: 'Words'},
+    {sqCopied: [], compReviewed: true, narrE: 'Words'},
     g.summary.version,
   );
   const after = await svc.get(rev1, mine.id);
   const line = after.data.history.at(-1)!.text;
-  assert.equal(line, 'Updated computation review, case narrative');
+  assert.equal(
+    line,
+    'Updated confirmed QC figures, computation review, case narrative',
+  );
   const who = (
     await w.db.query<{display_name: string}>(
       'SELECT display_name FROM users WHERE id=$1',
