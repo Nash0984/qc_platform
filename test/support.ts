@@ -61,6 +61,16 @@ export function testParams(sampleMonth = '2026-10'): TestCtx {
     ),
   };
 }
+/** The same rules for a State that keeps cents in income calculations, as its TANF program does (7 CFR 273.10(e)(1)(ii)(B)): a State rule sets snap.opt.round_income_to_dollar to false. */
+export function keepCents(ctx: TestCtx, jurisdiction = 'WY'): TestCtx {
+  const opt = ctx.rules.resolve(
+    'snap.opt.round_income_to_dollar',
+    ctx.scope,
+  ).rule;
+  const rules = new RuleSet(ctx.rules.all());
+  rules.add({...opt, jurisdiction, authority: 'option', value: false});
+  return {...ctx, rules, scope: {...ctx.scope, jurisdiction}};
+}
 export interface CalcD extends Omit<CalcResult, 'L'> {
   L: Record<number, number>;
 }

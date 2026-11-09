@@ -6,7 +6,7 @@
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
- * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks, row locks that make an upload approval and a reopen take turns, and an audit entry for each read and change (a reopen and an approval write theirs in the same transaction as the change); a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
+ * Data handled: staff display names (read from users to name who made each change in the work log and who cleared a case) and staff reference numbers (the reviewer and supervisor in the upload file); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks, row locks that make an upload approval and a reopen take turns, and an audit entry for each read and change (a reopen and an approval write theirs in the same transaction as the change); a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `case:reopen` with the HG-3 checks and SOD-8 to reopen a cleared case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import {randomUUID, createHash} from 'node:crypto';
@@ -32,7 +32,7 @@ import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
-import {disposalDeadline, diffDays, todayYmd} from './deadlines.js';
+import {daysLate, disposalDeadline, diffDays, todayYmd} from './deadlines.js';
 import {fiscalYearOf} from './sampling.js';
 import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C, DISP_COMPLETE, dispositionCodes} from './codes.js';
@@ -67,6 +67,8 @@ export interface CaseData {
   };
   ew: Inputs;
   sq: Inputs;
+  /** The QC figures that still hold the agency figure copied in at intake. The reviewer enters or confirms each one; until then the case shows no result, cannot accept the computation and cannot leave Determination. Left out on older cases and negative cases. */
+  sqCopied?: QcFigureKey[];
   /** The allotment the State authorized for the sample month, from the master issuance file (7 CFR 275.10(a); Handbook 310 s.231-232): the full amount before any recoupment,
    *  claim collection or returned benefits, with `restoredCents` the restored or retroactive part included in it, which QC excludes (7 CFR 275.12(e)). Whole cents. */
   authorized?: {
@@ -100,6 +102,23 @@ export interface CaseData {
   history: {at: string; by: string; text: string}[];
   returnComment?: string;
 }
+
+/** The QC figures the reviewer must enter or confirm, with the label the computation table shows. */
+const QC_FIGURE_LABEL = {
+  hh: 'Household size',
+  earned: 'Gross earned income',
+  unearned: 'Gross unearned income',
+  medical: 'Medical expenses',
+  depcare: 'Dependent care',
+  child: 'Child support paid',
+  rent: 'Rent or mortgage',
+  util: 'Utilities',
+  ed: 'Elderly or disabled member',
+  cat: 'Categorically eligible',
+  homeless: 'Homeless',
+} as const;
+type QcFigureKey = keyof typeof QC_FIGURE_LABEL;
+const QC_FIGURE_KEYS = Object.keys(QC_FIGURE_LABEL) as QcFigureKey[];
 
 /** Whole cents. */
 const cents = z.number().int().nonnegative();
@@ -175,6 +194,9 @@ const PATCH_SCHEMA = z
     negDone: z.boolean(),
     negativeReview: NegativeReviewSchema,
     sq: INPUTS_SCHEMA,
+    sqCopied: z.array(
+      z.enum(QC_FIGURE_KEYS as [QcFigureKey, ...QcFigureKey[]]),
+    ),
     cmp2: INPUTS_SCHEMA,
     authorized: z
       .object({
@@ -203,6 +225,7 @@ const WORK_FIELDS = [
   'negDone',
   'negativeReview',
   'sq',
+  'sqCopied',
   'cmp2',
   'authorized',
 ] as const;
@@ -219,6 +242,7 @@ const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
   negDone: 'negative case check',
   negativeReview: 'negative review findings',
   sq: 'QC figures',
+  sqCopied: 'confirmed QC figures',
   cmp2: 'Comparison II figures',
   authorized: 'authorized allotment',
 };
@@ -251,6 +275,27 @@ function checkTasksUnchanged(
     );
 }
 
+/** The QC figures still copied after a save. A figure the save changes counts as entered; a figure the save drops from `sqCopied` counts as confirmed. A figure once entered or confirmed cannot be marked copied again. */
+function copiedAfter(
+  cur: CaseData,
+  next: {sq?: Inputs; sqCopied?: QcFigureKey[]},
+): QcFigureKey[] {
+  const before = cur.sqCopied ?? [];
+  if (next.sqCopied?.some(k => !before.includes(k)))
+    throw new DomainError(
+      'bad_value',
+      'A QC figure you entered or confirmed cannot be marked as copied again. Change the figure instead.',
+      400,
+    );
+  const kept = next.sqCopied ?? before;
+  const sq = next.sq;
+  return sq ? kept.filter(k => sq[k] === cur.sq[k]) : kept;
+}
+
+/** The plain list of copied QC figures, for messages. */
+const copiedWords = (keys: QcFigureKey[]) =>
+  keys.map(k => QC_FIGURE_LABEL[k]).join(', ');
+
 /** 7 CFR 275.12(g) and 275.13(e): each sampled case is coded complete, not complete or not subject to review, on Form FNS-380-1 (item 7) for an active case and on Form FNS-245 (item N) for a negative case. */
 function dispositionItem(s: CaseShape): {ok: boolean; text: string} {
   const d = dispositionCodes(s.case_type);
@@ -279,17 +324,20 @@ function negativeItems(s: CaseShape): {ok: boolean; text: string}[] {
       ];
 }
 
-/** File assembly stage checks: both narratives written and no verification document marked Missing. */
+/** File assembly stage checks: both narratives written and no verification document marked Missing. A document marked Requested is not counted as filed. */
 function fileAssemblyItems(d: CaseData): {ok: boolean; text: string}[] {
   const miss = d.docs.filter(x => x.st === 'Missing').length;
+  const asked = d.docs.filter(x => x.st === 'Requested').length;
   return [
     {ok: wc(d.narrE) > 0, text: 'Case narrative written'},
     {ok: wc(d.narrF) > 0, text: 'Worksheet narrative written'},
     {
       ok: miss === 0,
       text: miss
-        ? `${miss} verification document(s) marked Missing`
-        : 'Verification documents filed by element number',
+        ? `Mark each verification item Filed or Requested: ${miss} still marked Missing`
+        : asked
+          ? `Verification items checked: ${d.docs.length - asked} filed, ${asked} requested and not yet received`
+          : 'Verification documents filed by element number',
     },
   ];
 }
@@ -361,6 +409,8 @@ interface CaseTableRow {
 type CaseRow = CaseTableRow & {
   reviewer_supervisor_id: string | null;
   reviewer_grade: string | null;
+  /** The display name of the supervisor who cleared the case. */
+  cleared_by_name: string | null;
 };
 /** A case row with the stored JSON parsed and the dates as plain days. */
 type CaseShape = Omit<CaseTableRow, 'data' | 'due_date' | 'assigned_date'> & {
@@ -385,7 +435,7 @@ interface FrozenResult {
   frozen_at: Date;
 }
 const CASE_WITH_SUPERVISOR =
-  'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id';
+  'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade, cu.display_name AS cleared_by_name FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id LEFT JOIN users cu ON cu.id = c.cleared_by';
 
 /** Passed by callers that only read, so a grade read (DQ-1) counts for them. */
 const REVIEW = {review: true} as const;
@@ -661,11 +711,12 @@ export class CaseService {
     d: CaseData,
     set: Record<string, unknown> = {},
     version?: number,
+    db: Queryable = this.db,
   ): Promise<number> {
     const cols = Object.keys(set);
     const vals = Object.values(set);
     const sql = `UPDATE cases SET data=$1, version=version+1${cols.map((c, i) => `, ${c}=$${i + 3}`).join('')} WHERE id=$2${version !== undefined ? ` AND version=${version}` : ''} RETURNING version`;
-    const r = await q(this.db, sql, [JSON.stringify(d), id, ...vals]);
+    const r = await q(db, sql, [JSON.stringify(d), id, ...vals]);
     if (!r.length)
       throw new DomainError(
         'conflict',
@@ -840,6 +891,7 @@ export class CaseService {
       face: c.face,
       ew: c.ew,
       sq: {...c.ew},
+      ...(c.type === 'Active' ? {sqCopied: [...QC_FIGURE_KEYS]} : {}),
       ...(c.authorized
         ? {
             authorized: {
@@ -1032,7 +1084,24 @@ export class CaseService {
       item8: s.item8,
       errorAmount: s.error_amount === null ? null : Number(s.error_amount),
       clearedBy: s.cleared_by,
+      clearedByName: r.cleared_by_name,
+      // When the case was cleared and how many days after its due date, so a case finished late still shows as late.
+      clearedAt: s.cleared_at,
+      clearedDaysLate: s.cleared_at
+        ? daysLate(
+            todayYmd(
+              this.cfg.accountManagement.workHours.timeZone,
+              s.cleared_at,
+            ),
+            s.due_date,
+          )
+        : null,
       disposition: s.disposition,
+      // A supervisor's return comment, while the case is back with the reviewer.
+      returnComment:
+        s.stage < this.marks.supervisory_review
+          ? (s.data.returnComment ?? null)
+          : null,
       version: s.version,
     };
   }
@@ -1197,13 +1266,29 @@ export class CaseService {
   ): {ok: boolean; text: string}[] {
     const d: CaseData = s.data;
     const items: {ok: boolean; text: string}[] = [];
-    if (s.case_type === 'Active')
+    const copied = d.sqCopied ?? [];
+    if (s.case_type === 'Active') {
+      items.push({
+        ok: copied.length === 0,
+        text: copied.length
+          ? `Enter or confirm each QC figure on the Computation tab. Still the agency figure: ${copiedWords(copied)}`
+          : 'QC figures entered or confirmed by the reviewer',
+      });
       items.push({
         ok: d.compReviewed,
         text: 'Computation sheet reviewed and accepted by the reviewer',
       });
+      // 7 CFR 273.10(a)(1)(ii) and Handbook 310 s.130: an initial month is prorated from the date of application. The computation does not prorate yet, so a full month would be compared with a prorated amount.
+      if (d.ew.initial || d.sq.initial)
+        items.push({
+          ok: false,
+          text: 'This is an initial month. Its benefit must be prorated from the date of application (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130), and the platform does not prorate yet, so this case cannot be finished here. Tell the agency administrator',
+        });
+    }
     items.push(dispositionItem(s));
     if (s.case_type === 'Negative') items.push(...negativeItems(s));
+    // Until every QC figure is entered or confirmed there is no result to check.
+    if (copied.length) return items;
     if (V) items.push(...this.varianceItems(s, V));
     items.push(...this.findingItems(s, V));
     return items;
@@ -1334,10 +1419,16 @@ export class CaseService {
       p,
       `${reassign ? 'Reassigned' : 'Assigned'} to reviewer ${nm[0]?.display_name ?? 'a reviewer'}${reassign ? ` (was ${prev}): ${reason}` : ''}`,
     );
-    await this.save(id, s.data, {
-      reviewer_id: reviewerId,
-      assigned_date: todayYmd(this.cfg.accountManagement.workHours.timeZone),
-    });
+    // Saved on the version read above, so a reviewer's save in between is refused, not overwritten.
+    await this.save(
+      id,
+      s.data,
+      {
+        reviewer_id: reviewerId,
+        assigned_date: todayYmd(this.cfg.accountManagement.workHours.timeZone),
+      },
+      r.version,
+    );
     await this.event(
       p,
       id,
@@ -1387,6 +1478,17 @@ export class CaseService {
         400,
       );
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
+    if (ok.data.docs) await this.checkFiledDocs(id, s.data, ok.data.docs);
+    if (s.data.sqCopied || ok.data.sqCopied) {
+      const copied = copiedAfter(s.data, ok.data);
+      ok.data.sqCopied = copied;
+      if (ok.data.compReviewed && copied.length)
+        throw new DomainError(
+          'qc_figures_copied',
+          `Enter or confirm each QC figure before you accept the computation. Still the agency figure: ${copiedWords(copied)}.`,
+          400,
+        );
+    }
     // Each changed field's value before and after goes on the audit chain, so a finding, income line or allotment can be rebuilt from it alone.
     const changes: FieldChange[] = Object.entries(ok.data).map(
       ([field, to]) => ({
@@ -1420,6 +1522,30 @@ export class CaseService {
             },
     });
     return saved;
+  }
+  /** A verification item can be marked Filed only when a document is on the case, so the case record holds what the reviewer verified. */
+  private async checkFiledDocs(
+    id: string,
+    cur: CaseData,
+    next: CaseData['docs'],
+  ) {
+    const newly = next.filter(
+      d =>
+        d.st === 'Filed' &&
+        cur.docs.find(x => x.elem === d.elem)?.st !== 'Filed',
+    );
+    if (!newly.length) return;
+    const held = await one<{n: number}>(
+      this.db,
+      "SELECT count(*)::int AS n FROM case_documents WHERE case_id=$1 AND agency_id=$2 AND state NOT IN ('rejected','superseded','disposed')",
+      [id, this.cfg.agencyId],
+    );
+    if (!held?.n)
+      throw new DomainError(
+        'document_needed',
+        `Add the document on the Documents and income tab first, then mark ${newly.map(d => d.label).join(', ')} as Filed.`,
+        400,
+      );
   }
   /** A disposition is one of the codes for the case type: FNS-380-1 item 7 on an active case (7 CFR 275.12(g)), FNS-245 item N on a negative case (7 CFR 275.13(e)). */
   private checkDisposition(r: CaseTableRow, code: unknown) {
@@ -1468,38 +1594,48 @@ export class CaseService {
         'A QA review ends at supervisory review and is never sent to the Federal office',
       );
     const set: Record<string, unknown> & {stage: number} = {stage: next};
+    let task: unknown[] | null = null;
     if (kindAt(this.marks, next) === 'supervisory_review') {
-      if (V) {
+      // FNS-380-1 item 7: only a complete review (disposition 1) carries item 8 and item 10; codes 2 to 4 carry neither.
+      if (V && s.disposition === DISP_COMPLETE) {
         set.item8 = V.item8;
         set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
+      } else if (V) {
+        set.item8 = null;
+        set.error_amount = null;
       }
       if (this.cfg.workflow.supervisoryReview.enabled) {
-        await this.db.query(
-          'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-          [
-            randomUUID(),
-            this.cfg.agencyId,
-            'HG-3',
-            'supervisory-review',
-            id,
-            rolesFor(this.cfg, 'supervisor')[0],
-            JSON.stringify(
-              V
-                ? {item8: V.item8, amount: V.amt}
-                : {
-                    disposition: s.disposition,
-                    negative:
-                      s.disposition === DISP_COMPLETE
-                        ? negativeFinding(s.data.negativeReview!)
-                        : null,
-                  },
-            ),
-          ],
-        );
+        task = [
+          randomUUID(),
+          this.cfg.agencyId,
+          'HG-3',
+          'supervisory-review',
+          id,
+          rolesFor(this.cfg, 'supervisor')[0],
+          JSON.stringify(
+            V
+              ? {item8: V.item8, amount: V.amt}
+              : {
+                  disposition: s.disposition,
+                  negative:
+                    s.disposition === DISP_COMPLETE
+                      ? negativeFinding(s.data.negativeReview!)
+                      : null,
+                },
+          ),
+        ];
       } else set.stage = this.marks.cleared;
     }
     this.hist(s.data, p, `Stage set to ${this.cfg.workflow.stages[set.stage]}`);
-    await this.save(id, s.data, set, version);
+    // The supervisory review task and the stage change commit together: a refused save (someone else's change) leaves no open task behind.
+    await this.db.transaction(async tx => {
+      if (task)
+        await tx.query(
+          'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          task,
+        );
+      await this.save(id, s.data, set, version, tx);
+    });
     await this.event(
       p,
       id,
@@ -1703,6 +1839,7 @@ export class CaseService {
         })),
         due_by: s.due_date,
         cleared_by: s.cleared_by,
+        cleared_by_name: r.cleared_by_name,
         transmitted_at: s.transmitted_at,
       },
     };
@@ -1751,17 +1888,23 @@ export class CaseService {
       throw new DomainError('already_decided', 'Task already decided', 409);
     if (g.reasonRequired && !(reason ?? '').trim())
       throw new DomainError('reason_required', 'A reason is required', 400);
-    await this.db.query(
-      "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1",
-      [taskId, accept ? 'accepted' : 'rejected', reason, p.id],
-    );
     const s = this.shape(r);
     this.hist(
       s.data,
       p,
       `Model suggestion ${accept ? 'accepted' : 'rejected'}: ${reason}`,
     );
-    await this.save(r.id, s.data);
+    // The decision and the case history go together, on the version read above: a save in between is refused and the task stays open.
+    await this.db.transaction(async tx => {
+      const decided = await q(
+        tx,
+        "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1 AND status='open' RETURNING id",
+        [taskId, accept ? 'accepted' : 'rejected', reason, p.id],
+      );
+      if (!decided.length)
+        throw new DomainError('already_decided', 'Task already decided', 409);
+      await this.save(r.id, s.data, {}, r.version, tx);
+    });
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -1830,7 +1973,7 @@ export class CaseService {
     )
       throw new DomainError(
         'comment_required',
-        'Explain what must be reconsidered',
+        'Enter a comment that says what the reviewer must reconsider.',
         400,
       );
     if (am.length) {
@@ -2184,12 +2327,30 @@ export class CaseService {
     return out;
   }
 
+  /** A case moved forward by hand (moveStage) skips the checks of the stages it passed. Before a result is frozen, the field investigation, Determination and file assembly checks run again on the case as it is. */
+  private requireEarlierSteps(s: CaseShape, V: Variance | null) {
+    const open = (['field_work', 'determination', 'file_assembly'] as const)
+      .flatMap(k => this.gate({...s, stage: this.marks[k]}, V).items)
+      .filter(i => !i.ok);
+    if (open.length)
+      throw new DomainError(
+        'gate_open',
+        `This case cannot be cleared until the earlier steps are finished: ${open.map(i => i.text).join('; ')}. Return it to the reviewer.`,
+        409,
+        open,
+      );
+  }
+
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: CaseRow, s: CaseShape) {
-    if (s.case_type === 'Negative') return this.freezeNegative(p, r, s);
+    if (s.case_type === 'Negative') {
+      this.requireEarlierSteps(s, null);
+      return this.freezeNegative(p, r, s);
+    }
     const D = await this.decided(s);
     const V = D.result;
+    this.requireEarlierSteps(s, V);
     this.requireTolerance(V, s.sample_month);
     if (V.authorizedCents === null)
       throw new DomainError(
@@ -2307,6 +2468,7 @@ export class CaseService {
         `These cases have no disposition recorded: ${undisposed.join(', ')}. Record the disposition (Form FNS-380-1 item 7) on each case, then make the upload file again.`,
         409,
       );
+    const ref = await this.staffRefs(rows);
     return rows.map(r => {
       const s = this.shape(r);
       const F = frozen.get(r.id)!;
@@ -2316,8 +2478,8 @@ export class CaseService {
         caseNumber: s.case_number,
         lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3),
         sampleMonth: `${m}${y}`,
-        reviewer: s.reviewer_id ?? '',
-        supervisor: s.cleared_by ?? '',
+        reviewer: ref.get(s.reviewer_id ?? '') ?? '',
+        supervisor: ref.get(s.cleared_by ?? '') ?? '',
         assignedDate: s.assigned_date ?? '',
         completedDate: s.cleared_at
           ? todayYmd(
@@ -2342,6 +2504,48 @@ export class CaseService {
         allotment: wholeDollars(Number(F.allotment_cents)),
       };
     });
+  }
+  /** FNS-380 Section A names the reviewer and the supervisor by the agency's staff reference number (users.staff_ref), never by the platform's internal user id. A case whose reviewer or supervisor has none stops the file, naming each person. */
+  private async staffRefs(rows: CaseTableRow[]): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(rows.flatMap(r => [r.reviewer_id, r.cleared_by])),
+    ].filter((x): x is string => !!x);
+    const people = await q<{
+      id: string;
+      display_name: string;
+      staff_ref: string | null;
+    }>(
+      this.db,
+      'SELECT id, display_name, staff_ref FROM users WHERE agency_id=$1 AND id = ANY($2::text[])',
+      [this.cfg.agencyId, ids],
+    );
+    const ref = new Map<string, string>(
+      people.flatMap(u =>
+        u.staff_ref?.trim() ? [[u.id, u.staff_ref.trim()] as const] : [],
+      ),
+    );
+    const name = new Map(people.map(u => [u.id, u.display_name]));
+    const missing = rows.flatMap(r =>
+      (
+        [
+          [r.reviewer_id, 'reviewer'],
+          [r.cleared_by, 'supervisor'],
+        ] as const
+      ).flatMap(([id, job]) =>
+        ref.has(id ?? '')
+          ? []
+          : [
+              `${id ? (name.get(id) ?? 'A person') : 'No one'} (${job} on review ${r.review_no})`,
+            ],
+      ),
+    );
+    if (missing.length)
+      throw new DomainError(
+        'staff_ref_missing',
+        `The Federal upload file names each reviewer and supervisor by staff reference number. These have none: ${missing.join('; ')}. Ask the agency administrator to add the number to each account, then make the file again.`,
+        409,
+      );
+    return ref;
   }
   async draftTransmittal(p: Principal, fy: number) {
     if (!this.policy.has(p, 'transmit:create'))
@@ -2632,10 +2836,12 @@ export class CaseService {
     const amt = Number(s.error_amount ?? 0);
     const tol = this.qc.toleranceCentsOrNull(s.sample_month);
     const err = Number(s.item8) === 4 || (tol !== null && amt > tol) ? amt : 0;
+    // The split follows the stored item 8 (3 is underissuance), the result the case was sent on, not a recomputation.
+    const under = Number(s.item8) === 3;
     return {
       allot: V.aAllot,
-      over: V.code === 3 ? 0 : err,
-      under: V.code === 3 ? err : 0,
+      over: under ? 0 : err,
+      under: under ? err : 0,
       rated: !(tol === null && Number(s.item8) !== 4),
     };
   }
@@ -2654,8 +2860,8 @@ export class CaseService {
   > {
     const rows = await q<CaseRow>(
       this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2`,
-      [this.cfg.agencyId, this.marks.released],
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2 AND c.disposition=$3`,
+      [this.cfg.agencyId, this.marks.released, DISP_COMPLETE],
     );
     const by = new Map<
       string,
@@ -2695,8 +2901,8 @@ export class CaseService {
     const post = this.policy.postTransmissionOnly(p);
     const rows = await q<CaseRow>(
       this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`,
-      [this.cfg.agencyId, this.marks.supervisory_review],
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2 AND c.disposition=$3`,
+      [this.cfg.agencyId, this.marks.supervisory_review, DISP_COMPLETE],
     );
     return rows
       .filter(r => !post || r.stage === this.marks.released)
@@ -2800,8 +3006,8 @@ export class CaseService {
     const post = this.policy.postTransmissionOnly(p);
     const rows = await q<CaseRow>(
       this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`,
-      [this.cfg.agencyId, this.marks.supervisory_review],
+      `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2 AND c.disposition=$3`,
+      [this.cfg.agencyId, this.marks.supervisory_review, DISP_COMPLETE],
     );
     const use = rows
       .filter(r => {

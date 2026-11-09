@@ -123,3 +123,39 @@ test('X-19.11: a proposed household fact changes no figure and no version until 
   assert.equal(after.version, before.version + 1);
   assert.equal((await w.facts.list(w.r1, w.caseId))[0].status, 'confirmed');
 });
+
+test('the fact list names each fact in plain words, marks money facts, and a money fact must be whole cents', async () => {
+  const w = await world();
+  const jar = await w.signin('reviewer1@demo.example');
+  const cat = (await w.call(jar, 'GET', '/api/chat-facts/catalogue')).json as {
+    key: string;
+    label: string;
+    money: boolean;
+  }[];
+  const prize = cat.find(
+    k => k.key === 'hh.single_game_cash_prize_share_cents',
+  );
+  assert.equal(prize?.label, 'Share of one lottery or gambling prize');
+  assert.equal(prize?.money, true);
+  assert.equal(
+    cat.find(k => k.key === 'hh.liquid_resources')?.label,
+    'Cash and money in the bank',
+  );
+  assert.equal(cat.find(k => k.key === 'm.age')?.money, false);
+  assert.ok(
+    cat.every(k => !/_|\bcents\b/.test(k.label)),
+    'no label shows a stored key',
+  );
+  const propose = (value: unknown) =>
+    w.call(jar, 'POST', '/api/chat-facts', {
+      caseId: w.caseId,
+      kind: 'household',
+      factKey: 'hh.liquid_resources',
+      value,
+      statement: 'The household has money in the bank.',
+    });
+  const half = await propose(250.5);
+  assert.equal(half.status, 400);
+  assert.match((half.json as {message: string}).message, /dollars and cents/);
+  assert.equal((await propose(25_050)).status, 200);
+});

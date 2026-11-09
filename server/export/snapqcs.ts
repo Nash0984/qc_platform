@@ -6,7 +6,7 @@
  * @module export/snapqcs
  * @see snapqcs.fns.usda.gov/Get380Schema.aspx (named in this file); FNS-380-1 items 7 to 10 (settings/sources/fns-380-1-with-instructions.txt)
  * @remarks
- * Data handled: Review number, case number, reviewer and supervisor names, dates, disposition, finding and dollar amounts; no client names, SSN, DOB or address. Protection: none; the file is plain text, and the layout is marked unverified until tested against a SNAP-QCS test upload.
+ * Data handled: Review number, case number, reviewer and supervisor staff reference numbers, dates, disposition, finding and dollar amounts; no client names, SSN, DOB or address. Protection: none; the file is plain text, and the layout is marked unverified until tested against a SNAP-QCS test upload.
  * Access: enforced by caller (transmittal approval); this file does no permission check.
  */
 
@@ -59,8 +59,8 @@ const FIELD_MAX: Record<string, number> = {
 const TEXT_FIELDS: [keyof ExportCase, string, string][] = [
   ['caseNumber', '380.A.CaseNumber', 'case number'],
   ['lac', '380.A.LAC', 'local agency code'],
-  ['reviewer', '380.A.Reviewer', 'reviewer name'],
-  ['supervisor', '380.A.Supervisor', 'supervisor name'],
+  ['reviewer', '380.A.Reviewer', 'reviewer staff reference number'],
+  ['supervisor', '380.A.Supervisor', 'supervisor staff reference number'],
 ];
 
 export function esc(v: string) {
