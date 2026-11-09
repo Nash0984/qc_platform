@@ -12,6 +12,7 @@ site:
           title: Documentation
           path: documentation
           default: true
+          hidden: true
           content:
             directory: ./docs
     - type: section
