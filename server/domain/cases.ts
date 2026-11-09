@@ -1816,6 +1816,7 @@ export class CaseService {
         })),
         due_by: s.due_date,
         cleared_by: s.cleared_by,
+        cleared_by_name: r.cleared_by_name,
         transmitted_at: s.transmitted_at,
       },
     };
