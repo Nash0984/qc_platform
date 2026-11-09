@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates from a person, counts the active and negative "not complete" shares from the disposition stored on each case (FNS-380-1 item 7 and FNS-245 item N), and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why, and applies only if the plan has not moved since it was read. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module. Also tests the year's payment error rate, negative case error rate and "not complete" shares against the 7 CFR 275.16(b) triggers by running the qc.cap.state_level_action_required rule record one item at a time; the items, thresholds, labels and citations come from rule records, and this file only checks the input. The trigger check asks Z3 the same questions, takes the fiscal year's FNA-published rates from a person, counts the active and negative "not complete" shares from the disposition stored on each case (FNS-380-1 item 7 and FNS-245 item N), and makes one draft plan for the year when an item is met (adapted from JAWN checkThresholdAndAutoFlag).
  * @module domain/corrective_actions
  * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N
  * @remarks
@@ -744,6 +744,17 @@ export class CorrectiveActionService {
         );
     }
     await this.db.transaction(async tx => {
+      // The move applies only if the plan is still where this request found it; a move that lost a race changes nothing.
+      const moved = await tx.query(
+        "UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END WHERE id=$1 AND status=$3",
+        [id, to, from],
+      );
+      if (!moved.affectedRows)
+        throw new DomainError(
+          'wrong_state',
+          'Someone else changed this plan while you were working. Reload the page to see where it stands, then try again.',
+          409,
+        );
       if (due && (to === 'submitted' || to === 'draft'))
         await tx.query('UPDATE corrective_actions SET due=$2 WHERE id=$1', [
           id,
@@ -754,10 +765,6 @@ export class CorrectiveActionService {
           id,
           ownerName,
         ]);
-      await tx.query(
-        "UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END WHERE id=$1",
-        [id, to],
-      );
       await tx.query(
         'INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,note,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
         [this.cfg.agencyId, id, from, to, n || null, p.id],
