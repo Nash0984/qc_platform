@@ -85,6 +85,28 @@ export function certFactsOf(data: {
 }
 
 /**
+ * Whether a frozen QC result is an error, by the label rule: under "fns" an ineligible case (Item 8 = 4) or a variance above the month's
+ * tolerance (7 CFR 275.12(f)); under "any_variance" any result other than correct. 'no_tolerance' when "fns" needs a tolerance FNA has not published.
+ * The one definition of a QC error for training labels, the back-test and the measures of the list on real cases.
+ */
+export function qcError(
+  item8: number,
+  errorAmountCents: number,
+  toleranceCents: number | null,
+  rule: ErrorLabelRule,
+): boolean | 'no_tolerance' {
+  if (rule === 'any_variance') return item8 !== 1;
+  if (item8 === 1) return false;
+  if (item8 === 4) return true;
+  if (toleranceCents === null) return 'no_tolerance';
+  return Math.abs(errorAmountCents) > toleranceCents;
+}
+
+/** SQL condition on a case row `c`: a closed review (X-16.49), at or past the cleared stage with no dispute that could still change its result. */
+export const CLOSED_REVIEW_SQL = `c.stage >= stage_mark('cleared')
+        AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.case_id=c.id AND d.agency_id=c.agency_id AND NOT (d.status='Decided' AND d.decision='State finding upheld'))`;
+
+/**
  * Builds one labelled case from a closed review. The features come from the certified (eligibility worker) figures only, never the
  * reviewer's, so the model learns what can be seen before review. The label is the final QC result counted the way the payment error rate
  * counts it (7 CFR 275.12(f)): an error is an ineligible case (Item 8 = 4) or a variance above the tolerance for the sample month. A variance
@@ -111,13 +133,13 @@ export function labelReview(
     result,
     cert: certFactsOf(r.data),
   });
-  const tol = qc.toleranceCentsOrNull(r.sampleMonth);
-  if (rule === 'fns' && r.item8 !== 1 && r.item8 !== 4 && tol === null)
-    return 'no_tolerance';
-  const error =
-    rule === 'any_variance'
-      ? r.item8 !== 1
-      : r.item8 === 4 || (r.item8 !== 1 && Math.abs(r.errorAmountCents) > tol!);
+  const error = qcError(
+    r.item8,
+    r.errorAmountCents,
+    qc.toleranceCentsOrNull(r.sampleMonth),
+    rule,
+  );
+  if (error === 'no_tolerance') return 'no_tolerance';
   const elements = error
     ? [
         ...new Set(
@@ -180,8 +202,7 @@ export async function loadLabelledCases(
       LEFT JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) r ON true
       WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active'
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
-        AND c.stage >= stage_mark('cleared')
-        AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.case_id=c.id AND d.agency_id=c.agency_id AND NOT (d.status='Decided' AND d.decision='State finding upheld'))
+        AND ${CLOSED_REVIEW_SQL}
         AND NOT EXISTS (SELECT 1 FROM second_look_worklist w WHERE w.case_id=c.id AND w.agency_id=c.agency_id AND w.arm='flagged')
       ORDER BY c.sample_month, c.id`,
     [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null],
