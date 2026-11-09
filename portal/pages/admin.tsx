@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, turn an account off or back on with a confirmation and a reason (one with a privileged role comes back on through a request to the role of gate HG-14), issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, turn an account off or back on with a confirmation and a reason (one with a privileged role comes back on through a request to the role of gate HG-14 that keeps all its roles), say in each role change message whether the role applied or waits for that role, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -178,10 +178,13 @@ export function Users() {
     ['pw', nu.password.length > 0, 'Enter a temporary password'],
   ]);
   // The server keeps the reason on the audit row and asks for 3 to 500 characters.
+  /** A privileged account turns back on through a request to the decider, which takes no reason here. */
+  const swAsk =
+    !!sw?.on && sw.who.roles.some(r => !!h.data?.roles[r]?.privileged);
   const swChk = useCheck([
     [
       'why',
-      swWhy.trim().length >= 3 && swWhy.trim().length <= 500,
+      swAsk || (swWhy.trim().length >= 3 && swWhy.trim().length <= 500),
       `Enter why you are turning ${sw?.on ? 'on' : 'off'} this account, in 3 to 500 characters.`,
     ],
   ]);
@@ -213,12 +216,16 @@ export function Users() {
         );
         if (same)
           toast.success(
-            `Request sent. The account turns back on when the ${decider} approves it.`,
+            `Request sent to the ${decider}. The account turns back on when they approve it.`,
           );
-        else {
-          const note = waitingNote(r, decider);
-          if (note) toast.success(`Role change saved. ${note}`);
-        }
+        else if (r.roleGrant)
+          toast.success(
+            `Request sent to the ${decider}. ${roleFor!.display_name} keeps their current role until they approve ${roleName(newRole)}.`,
+          );
+        else
+          toast.success(
+            `${roleFor!.display_name}'s role is now ${roleName(newRole)}.`,
+          );
       }
       if (graded(newRole) && newGrade !== (roleFor!.grade ?? ''))
         await api('PUT', `/api/users/${roleFor!.id}/grade`, {
@@ -280,17 +287,22 @@ export function Users() {
     setSwWhy('');
     swChk.reset();
   };
-  /** Turning back on an account with a privileged role is a role request for the decider, so it opens the role dialog. */
-  const askOn = (x: AdminUser) => {
-    const r = x.roles.find(privileged);
-    if (!r) return setSw({who: x, on: true});
-    setRoleFor(x);
-    setNewRole(r);
-    setNewGrade(x.grade ?? '');
-  };
+  /** Turning back on an account with a privileged role is a role request for the decider that keeps every role the account has. */
+  const askOn = (x: AdminUser) => setSw({who: x, on: true});
   const switchAccount = async () => {
     const {who, on} = sw!;
     try {
+      if (on && who.roles.some(privileged)) {
+        await api('POST', `/api/admin/users/${who.id}/roles`, {
+          roles: who.roles,
+        });
+        toast.success(
+          `Request sent to the ${decider}. ${who.display_name}'s account turns back on, with the same roles, when they approve it.`,
+        );
+        closeSw();
+        void u.reload();
+        return;
+      }
       await api(
         'POST',
         `/api/admin/users/${who.id}/${on ? 'enable' : 'disable'}`,
@@ -540,26 +552,32 @@ export function Users() {
               Turn {sw?.on ? 'on' : 'off'} {sw?.who.display_name}'s account?
             </DialogTitle>
             <DialogDescription>
-              {sw?.on
-                ? `${sw.who.display_name} can sign in again.`
-                : `${sw?.who.display_name} is signed out now and cannot sign in until an administrator turns the account back on.`}
+              {swAsk
+                ? `${sw.who.display_name} has a privileged role, so the ${decider} must approve turning the account back on. The account keeps all its roles.`
+                : sw?.on
+                  ? `${sw.who.display_name} can sign in again.`
+                  : `${sw?.who.display_name} is signed out now and cannot sign in until an administrator turns the account back on.`}
             </DialogDescription>
           </DialogHeader>
           <Form check={swChk} onSubmit={swChk.submit(switchAccount)}>
-            <TextField
-              id={swChk.id('why')}
-              error={swChk.err('why')}
-              label={`Why are you turning ${sw?.on ? 'on' : 'off'} this account?`}
-              hint="The audit log keeps this reason."
-              value={swWhy}
-              onChange={e => setSwWhy(e.target.value)}
-            />
+            {!swAsk && (
+              <TextField
+                id={swChk.id('why')}
+                error={swChk.err('why')}
+                label={`Why are you turning ${sw?.on ? 'on' : 'off'} this account?`}
+                hint="The audit log keeps this reason."
+                value={swWhy}
+                onChange={e => setSwWhy(e.target.value)}
+              />
+            )}
             <Actions>
               <Button
                 type="submit"
                 variant={sw?.on ? 'default' : 'destructive'}
               >
-                Turn {sw?.on ? 'on' : 'off'} account
+                {swAsk
+                  ? 'Send request'
+                  : `Turn ${sw?.on ? 'on' : 'off'} account`}
               </Button>
               <Button type="button" variant="ghost" onClick={closeSw}>
                 {sw?.on ? 'Keep account off' : 'Keep account on'}
