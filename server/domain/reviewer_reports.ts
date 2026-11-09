@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reviewer activity reports computed from stored case history: cases submitted and cleared, time in each stage, cycle time, rework, overdue work, Regional Office outcomes, a monthly trend, and error types per reviewer for supervisors' coaching. Not for ranking or disciplining reviewers.
+ * @file Reviewer activity reports computed from stored case history: cases submitted and cleared, time in each stage, cycle time, rework, overdue work, Regional Office outcomes, a monthly trend, and error types per reviewer for supervisors' coaching. Not for ranking or disciplining reviewers. A variance excluded under 7 CFR 275.12(d)(2) is not counted by element or cause.
  * @module domain/reviewer_reports
  * @see DO-4.1; DO-4.2; DO-4.3; DO-4.4; QC Policy Memo 16-02
  * @remarks
@@ -334,7 +334,19 @@ export class ReviewerReportService {
         );
         if (!sub) continue;
         reviews++;
-        for (const f of JSON.parse(c.data).findings ?? []) {
+        // An excluded variance is not part of the error (7 CFR 275.12(d)(2)), so it is not counted.
+        for (const f of (
+          (
+            JSON.parse(c.data) as {
+              findings?: {
+                exclusion?: unknown;
+                elem: number;
+                amount: number;
+                cause: number;
+              }[];
+            }
+          ).findings ?? []
+        ).filter(x => !x.exclusion)) {
           const e = (byElem[f.elem] ??= {n: 0, dollars: 0});
           e.n++;
           e.dollars += f.amount;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Works out how often the State's findings match the Regional Office's results, by sample month and by element. Only released Active cases that have a recorded Regional Office result count as compared; released cases with no result are counted apart and never treated as agreeing.
+ * @file Works out how often the State's findings match the Regional Office's results, by sample month and by element. Only released Active cases that have a recorded Regional Office result count as compared; released cases with no result are counted apart and never treated as agreeing. A variance excluded under 7 CFR 275.12(d)(2) is not a State finding element.
  * @module domain/federal_agreement
  * @see X-15.2; 7 CFR 275.3(d)
  * @remarks
@@ -139,9 +139,14 @@ export async function federalAgreement(
       os.flatMap(o => JSON.parse(o.elements) as number[]),
     );
     const found = new Set<number>(
-      ((JSON.parse(c.data).findings ?? []) as {elem: number}[]).map(
-        f => f.elem,
-      ),
+      (
+        (JSON.parse(c.data).findings ?? []) as {
+          elem: number;
+          exclusion?: unknown;
+        }[]
+      )
+        .filter(f => !f.exclusion)
+        .map(f => f.elem),
     );
     const ds = decOf.get(c.id) ?? [];
     const noDispute = ds.length === 0;
