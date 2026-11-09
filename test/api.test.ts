@@ -495,3 +495,100 @@ test('Saving a case returns its new version, so two saves in a row both land; a 
   assert.equal(after.data.narrE, 'Interviewed the household by phone.');
   assert.equal(after.data.narrF, 'Computation matches the agency figure.');
 });
+
+test('QC figures start as copies of the agency figure: no result, no acceptance and no leaving Determination until each is entered or confirmed; Filed needs a document on the case', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  interface Row {
+    id: string;
+    stage: number;
+    type: string;
+  }
+  interface Rec {
+    summary: {version: number; stage: number};
+    data: {
+      sq: Record<string, number | boolean>;
+      sqCopied?: string[];
+      tasks: {st: string}[];
+      docs: {elem: number; label: string; st: string}[];
+    };
+    gate: {items: {ok: boolean; text: string}[]};
+  }
+  const list = (await e.call(rev, 'GET', '/api/cases')).json as Row[];
+  const row = list.find(x => x.type === 'Active' && x.stage === 0);
+  assert.ok(row, 'reviewer1 has an active case not yet begun');
+  const url = `/api/cases/${row.id}`;
+  const read = async () => (await e.call(rev, 'GET', url)).json as Rec;
+  const save = async (patch: object) =>
+    e.call(rev, 'PATCH', url, {version: (await read()).summary.version, patch});
+  const advance = async () =>
+    e.call(rev, 'POST', `${url}/advance`, {
+      version: (await read()).summary.version,
+    });
+  /** The error code and message of a refused call. */
+  const why = (r: {json: unknown}) =>
+    r.json as {error: string; message: string};
+  let c = await read();
+  assert.equal(c.data.sqCopied?.length, 11);
+  // Filed needs a document on the case.
+  const filed = c.data.docs.map((d, i) => (i ? d : {...d, st: 'Filed'}));
+  const refused = await save({docs: filed});
+  assert.equal(refused.status, 400);
+  assert.equal(why(refused).error, 'document_needed');
+  assert.match(why(refused).message, /Documents and income tab/);
+  const up = await e.call(rev, 'POST', `${url}/documents`, {
+    docType: 'PAYSTUB',
+    title: 'Pay stub',
+    fileName: 'stub.pdf',
+    mediaType: 'application/pdf',
+    contentBase64: Buffer.from('%PDF-1.4 a').toString('base64'),
+    periodEnd: '2026-10-01',
+  });
+  assert.equal(up.status, 200, JSON.stringify(up.json));
+  assert.equal((await save({docs: filed})).status, 200);
+  // Begin review and finish field investigation.
+  assert.equal((await advance()).status, 200);
+  c = await read();
+  await save({tasks: c.data.tasks.map(t => ({...t, st: 'Done'}))});
+  const hitl = (await e.call(rev, 'GET', '/api/hitl')).json as {
+    id: string;
+    caseId?: string;
+    status: string;
+  }[];
+  for (const t of hitl.filter(x => x.status === 'open'))
+    await e.call(rev, 'POST', `/api/hitl/${t.id}/decide`, {
+      accept: false,
+      reason: 'Reviewed; not needed for this case',
+    });
+  assert.equal((await advance()).status, 200);
+  c = await read();
+  const copiedItem = c.gate.items.find(i => i.text.includes('QC figure'));
+  assert.equal(copiedItem?.ok, false);
+  assert.match(copiedItem.text, /Still the agency figure: Household size/);
+  assert.ok(
+    !c.gate.items.some(i => i.text.includes('threshold')),
+    'no variance result is checked while figures are copies',
+  );
+  const accept = await save({compReviewed: true});
+  assert.equal(accept.status, 400);
+  assert.equal(why(accept).error, 'qc_figures_copied');
+  const leave = await advance();
+  assert.equal(leave.status, 409);
+  assert.equal(why(leave).error, 'gate_open');
+  // Entering a different figure takes it off the list; it cannot go back on.
+  const earned = Number(c.data.sq.earned) + 100;
+  assert.equal((await save({sq: {...c.data.sq, earned}})).status, 200);
+  c = await read();
+  assert.equal(c.data.sqCopied?.length, 10);
+  assert.ok(!c.data.sqCopied?.includes('earned'));
+  const back = await save({sqCopied: [...(c.data.sqCopied ?? []), 'earned']});
+  assert.equal(back.status, 400);
+  // Confirming the rest lets the reviewer accept the computation.
+  assert.equal((await save({sqCopied: []})).status, 200);
+  assert.equal((await save({compReviewed: true})).status, 200);
+  c = await read();
+  assert.equal(
+    c.gate.items.find(i => i.text.includes('QC figures entered'))?.ok,
+    true,
+  );
+});
