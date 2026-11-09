@@ -128,6 +128,12 @@ export async function installGate(
       return reply
         .status(429)
         .send({error: 'rate_limited', message: err.message});
+    if (err.statusCode === 413)
+      return reply.status(413).send({
+        error: 'too_large',
+        message:
+          'The file is too large. Make the file smaller, or split it into parts, and upload it again.',
+      });
     if (err.statusCode && err.statusCode < 500)
       return reply
         .status(err.statusCode)

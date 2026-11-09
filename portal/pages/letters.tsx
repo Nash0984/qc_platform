@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Letters to sampled households: choose cases and prepare letters or a print batch, list mailed letters (record certified mail proof, mark a letter returned), view each letter and each batch as a PDF in a dialog, manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.
+ * @file Letters to sampled households: choose cases and prepare letters or a print batch (a warning names who writes and approves a missing template; the result message gives the same counts as the panel and why cases were skipped; another language than the household's needs a reason), list mailed letters (record certified mail proof, mark a letter returned), view each letter and each batch as a PDF in a dialog, manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.
  * @module pages/letters
  * @see X-13.3
  * @remarks
  * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the PDF viewer fetches a letter's PDF (name, address, text) and holds it in memory only while open; the Mailed letters tab shows each mailed letter's review number and certified mail tracking number; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
- * Access: letter:send, letter:edit or letter:approve to open the page; the PDF buttons, the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
+ * Access: letter:send, letter:edit or letter:approve to open the page; the PDF buttons, the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve; the Contact permission tab shows only with notify:manage. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
  */
 import {lazy, Suspense, useState} from 'react';
 import {toast} from 'sonner';
 import {api, fmtD, has, type Case, type Languages, todayYmd} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
+import {permissionLabel} from '@/lib/permission_labels';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {
@@ -120,11 +121,13 @@ const today = () => todayYmd();
 
 export default function Letters({go}: {go?: (to: string) => void}) {
   const sendLetters = has('letter:send');
+  // Only a role that records contact permission sees that tab; the server refuses everyone else.
+  const consent = has('notify:manage');
   const [tab, setTab] = useUrlTab('send', [
     'send',
     ...(sendLetters ? ['mailed'] : []),
     'templates',
-    'consent',
+    ...(consent ? ['consent'] : []),
   ]);
   return (
     <>
@@ -139,7 +142,9 @@ export default function Letters({go}: {go?: (to: string) => void}) {
             <TabsTrigger value="mailed">Mailed letters</TabsTrigger>
           )}
           <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="consent">Contact permission</TabsTrigger>
+          {consent && (
+            <TabsTrigger value="consent">Contact permission</TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="send">
           <Send go={go} />
@@ -152,9 +157,11 @@ export default function Letters({go}: {go?: (to: string) => void}) {
         <TabsContent value="templates">
           <Templates />
         </TabsContent>
-        <TabsContent value="consent">
-          <Consent />
-        </TabsContent>
+        {consent && (
+          <TabsContent value="consent">
+            <Consent />
+          </TabsContent>
+        )}
       </Tabs>
     </>
   );
@@ -166,6 +173,8 @@ function Send({go}: {go?: (to: string) => void}) {
   const [sel, setSel] = useState<string[]>([]);
   const [kind, setKind] = useState('interview_request');
   const [lang, setLang] = useState('');
+  const [why, setWhy] = useState('');
+  const templates = useApi<Template[]>('/api/letter-templates');
   const [eff, setEff] = useState('');
   const [prior, setPrior] = useState('');
   const langs = useApi<Languages>('/api/language-access/languages');
@@ -187,6 +196,11 @@ function Send({go}: {go?: (to: string) => void}) {
       'prior',
       kind !== 'adverse_action' || prior !== '',
       'Enter the monthly benefit before the change',
+    ],
+    [
+      'why',
+      !lang || why.trim().length >= 5,
+      "Say why these letters are not in the household's language",
     ],
   ]);
   if (cases.loading) return <Loading />;
@@ -214,7 +228,7 @@ function Send({go}: {go?: (to: string) => void}) {
   const items = sel.map(caseId => ({
     caseId,
     kind,
-    ...(lang ? {language: lang} : {}),
+    ...(lang ? {language: lang, languageReason: why.trim()} : {}),
     ...(adverse
       ? {
           effectiveDate: eff,
@@ -244,8 +258,17 @@ function Send({go}: {go?: (to: string) => void}) {
   };
   const make = async () => {
     try {
-      setOut(await api<Prepared>('POST', '/api/letters/generate', {items}));
-      toast.success('Letters prepared');
+      const r = await api<Prepared>('POST', '/api/letters/generate', {items});
+      setOut(r);
+      // The message gives the same counts as the panel, and why any case was skipped.
+      const made = r.letterIds.length,
+        skipped = r.skipped.length;
+      const reasons = [...new Set(r.skipped.map(s => s.reason))].join(' ');
+      const madeText = `${made} letter${made === 1 ? '' : 's'} prepared.`;
+      if (!skipped) toast.success(madeText);
+      else if (!made)
+        toast.error(`No letters prepared. ${skipped} skipped: ${reasons}`);
+      else toast.warning(`${madeText} ${skipped} skipped: ${reasons}`);
     } catch (e) {
       err(e);
     }
@@ -266,8 +289,30 @@ function Send({go}: {go?: (to: string) => void}) {
       err(e);
     }
   };
+  const target = lang || 'en';
+  const noTemplate =
+    !!templates.data &&
+    !templates.data.some(
+      t => t.kind === kind && t.language === target && t.status === 'approved',
+    );
   return (
     <>
+      {noTemplate && (
+        <div className="usa-alert usa-alert--warning mb-4">
+          <div className="usa-alert__body">
+            <h2 className="usa-alert__heading">
+              No approved template for this letter
+            </h2>
+            <p className="usa-alert__text">
+              {KIND[kind] ?? kind} letters can't be prepared until a template is
+              approved. A person whose role can “
+              {permissionLabel('letter:edit')}” writes it on the Templates tab.
+              Then a different person whose role can “
+              {permissionLabel('letter:approve')}” approves it.
+            </p>
+          </div>
+        </div>
+      )}
       {langs.data && notReady.length > 0 && (
         <div className="usa-alert usa-alert--warning mb-4">
           <div className="usa-alert__body">
@@ -316,6 +361,17 @@ function Send({go}: {go?: (to: string) => void}) {
             placeholder="Household's choice"
             options={langOptions}
           />
+          {lang && (
+            <TextField
+              id={many.id('why')}
+              error={many.err('why')}
+              className="max-w-sm"
+              label="Why not the household's language"
+              hint="For example: the household asked by phone for this language."
+              value={why}
+              onChange={e => setWhy(e.target.value)}
+            />
+          )}
           {adverse && (
             <>
               <TextField
@@ -441,7 +497,8 @@ function Send({go}: {go?: (to: string) => void}) {
               </p>
               {out.skipped?.map(s => (
                 <p key={s.caseId} className="text-muted-foreground">
-                  Skipped: {s.reason}
+                  Skipped {all.find(c => c.id === s.caseId)?.reviewNo ?? ''}:{' '}
+                  {s.reason}
                 </p>
               ))}
               {!out.batch && (

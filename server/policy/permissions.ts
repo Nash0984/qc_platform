@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access rules: what each role may do, turning a typed review number or case number into the case id, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
+ * @file Access rules: what each role may do, the agency names of the roles that hold a permission, turning a typed review number or case number into the case id, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-14 and rules SOD-1 to SOD-8 as configured in settings/policy/base.json
  * @remarks
@@ -172,6 +172,18 @@ export class Policy {
    * What a person refused a case is told to do (docs/COPY_STANDARD.md, Errors). A person who works assigned cases asks the role that assigns them
    * (`case:assign`, named as the agency names it); anyone else, and anyone in an agency where no role assigns cases, asks the agency's administrator for a role that includes the case.
    */
+  /** The agency's names for the roles that hold a permission, for the middle of a sentence and joined with "or" ("QC supervisor or state QC director"), or null when no role holds it. */
+  roleNamesHolding(perm: string): string | null {
+    const names = Object.keys(this.cfg.roles)
+      .filter(r => this.cfg.roles[r]?.permissions.includes(perm))
+      .map(r => roleName(this.cfg, r))
+      // Mid-sentence words: "Policy staff" becomes "policy staff"; "QC supervisor" stays.
+      .map(n => (/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n));
+    if (!names.length) return null;
+    return names.length < 3
+      ? names.join(' or ')
+      : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+  }
   caseRefusal(p: Principal): string {
     const holds = (role: string, perm: string) =>
       !!this.cfg.roles[role]?.permissions.includes(perm);

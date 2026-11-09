@@ -5,7 +5,7 @@
  * @file HTTP routes for case documents (upload, list, download), the requirement catalog, verification, electronic verification sources, and the retention, hold and disposal lifecycle.
  * @module routes/documents
  * @remarks
- * Data handled: Uploaded case documents (up to about 14 MB each) can hold any personal data; they are passed to `DocumentService`, and this file does no sealing or redaction.
+ * Data handled: Uploaded case documents (up to the agency's `documents.maxUploadBytes` each; the upload body limit is that size in base64) can hold any personal data; they are passed to `DocumentService`, and this file does no sealing or redaction.
  * Access: enforced in `DocumentService` (for example doc:upload:assigned and doc:upload:unit for upload), `DocumentRequirementService` and `DocumentRetentionService`, not here.
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
@@ -30,8 +30,10 @@ export function registerDocumentRoutes(
   },
 ): void {
   const who = d.principalOf;
-  app.post('/api/cases/:id/documents', {bodyLimit: 14_000_000}, async req =>
-    d.svc.upload(await who(req), p(req).id, req.body),
+  app.post(
+    '/api/cases/:id/documents',
+    {bodyLimit: d.svc.uploadBodyLimit()},
+    async req => d.svc.upload(await who(req), p(req).id, req.body),
   );
   app.get('/api/document-types', async () =>
     DOC_TYPES.map(value => ({value, label: DOC_TYPE_LABEL[value]})),
