@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, the schema installs as an operator with no superuser rights (as on managed Postgres such as Neon or RDS), transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped.
+ * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, the schema installs as an operator with no superuser rights (as on managed Postgres such as Neon or RDS) once the host administrator has added pgvector, and start-up stops with that instruction before then, transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped.
  * @module pg.contract.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -116,6 +116,21 @@ test(
       target.username = op;
       target.password = password;
       target.pathname = `/${dbName}`;
+      // pgvector is not a trusted extension (vector.control has no "trusted = true"), so a login without superuser
+      // cannot add it. Start-up stops and names the command; the host administrator runs it once, as on Neon or RDS.
+      await assert.rejects(
+        openPgDb({url: target.toString(), max: 1}),
+        /Ask the host administrator to run CREATE EXTENSION vector; in this database once, then start again\./,
+      );
+      const inDb = new URL(direct!);
+      inDb.pathname = `/${dbName}`;
+      const host = new pg.Client({connectionString: inDb.toString()});
+      await host.connect();
+      try {
+        await host.query('CREATE EXTENSION IF NOT EXISTS vector');
+      } finally {
+        await host.end();
+      }
       const db = await openPgDb({url: target.toString(), max: 1});
       try {
         const {rows} = await db.query<{who: string; superuser: boolean}>(

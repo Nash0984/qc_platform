@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), makes the owner and group roles, runs the numbered SQL migrations as qcp_owner under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), loads the pgvector extension into the embedded database, makes the owner and group roles, creates the vector extension as the migration login (or says to ask the host administrator), runs the numbered SQL migrations as qcp_owner under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
  * Access: the migration login makes qcp_owner and the group roles and holds qcp_owner only by SET ROLE (NIST AC-6); it refuses a role with extra rights. Otherwise the caller supplies the connection and it does not check roles.
  */
 import {PGlite} from '@electric-sql/pglite';
+import {vector} from '@electric-sql/pglite-pgvector';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -37,7 +38,9 @@ export const migrationChecksum = (sql: string) =>
   createHash('sha256').update(sql).digest('hex');
 /** A short fingerprint of every schema file. A test database copied from a template is reused only while this value is unchanged. */
 export const schemaChecksum = (): string =>
-  migrationChecksum([ROLES, ...MIGRATIONS.map(migrationSql)].join('\n'));
+  migrationChecksum(
+    [ROLES, EXTENSIONS, ...MIGRATIONS.map(migrationSql)].join('\n'),
+  );
 /**
  * Runs as the migration login before any schema file, because only a login with CREATEROLE may make a role.
  * qcp_owner owns every table. The login holds it WITH INHERIT FALSE, SET TRUE (PostgreSQL 16 and later): it gets no table rights by default and takes them only by SET ROLE, which the runner does for the schema files (NIST AC-6).
@@ -76,6 +79,26 @@ GRANT USAGE, CREATE ON SCHEMA public TO qcp_owner;
 -- No login may make a temporary table: one named db_login_agency would let a login fake its agency.
 DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()); END $$;
 `;
+/**
+ * Runs as the migration login, before SET ROLE, because pgvector is not a trusted extension: qcp_owner may not create it.
+ * A superuser login (PGlite, the test server) creates it here; on a hosted database the host's administrator creates it once (docs/DATABASE.md). The tables name the type without a schema, so the extension must sit in public; a host that put it in another schema (Supabase's dashboard uses "extensions") gets the command that moves it.
+ * When it already exists, IF NOT EXISTS returns before any rights check, so a login without the right still starts.
+ */
+const EXTENSIONS = `
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS vector;
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE EXCEPTION 'The vector extension (pgvector) is not in database %, and login % may not add it. Ask the host administrator to run CREATE EXTENSION vector; in this database once, then start again.', current_database(), current_user;
+END $$;
+DO $$
+DECLARE at TEXT := (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector');
+BEGIN
+  IF at <> 'public' THEN
+    RAISE EXCEPTION 'The vector extension (pgvector) is in schema %, but the tables are in schema public and look for it there. Ask the host administrator to run ALTER EXTENSION vector SET SCHEMA public; in database %, then start again.', at, current_database();
+  END IF;
+END $$;
+`;
 const TRACKING = [
   'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
   'ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT',
@@ -107,6 +130,7 @@ interface MigrationRunner {
  */
 async function migrate(c: MigrationRunner): Promise<void> {
   await c.exec(ROLES);
+  await c.exec(EXTENSIONS);
   await c.exec('SET ROLE qcp_owner');
   try {
     await runFiles(c);
@@ -150,7 +174,9 @@ const MIGRATION_LOCK = 7_261_026;
 
 /** Opens an embedded Postgres (PGlite) for development and tests. Pass a directory for persistence, nothing for in-memory. */
 export async function openLocalDb(dataDir?: string): Promise<PGlite> {
-  const db = new PGlite(dataDir);
+  // pgvector for the policy chat's meaning-based search (policy_chunks); a hosted Postgres needs the same extension installed.
+  // Options go in one object: PGlite ignores a second argument when the first (dataDir) is undefined, so the extension would not load in memory.
+  const db = new PGlite({dataDir, extensions: {vector}});
   await db.waitReady;
   await migrate(db);
   return db;
