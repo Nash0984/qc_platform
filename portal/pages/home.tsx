@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due.
+ * @file Landing page: the user's open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due, and for the role that decides gate HG-14 (from the settings) the privileged role requests that wait.
  * @module pages/home
  * @remarks
  * Data handled: The user's first name and household head names in the due-next list.
- * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. Start-here links show only pages the server lists for this person.
+ * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. The role request count needs access:notices and the role of gate HG-14; the server checks the list. Start-here links show only pages the server lists for this person.
  */
 import {
   dueSoonDays,
@@ -61,6 +61,16 @@ export default function Home({go}: {go: (t: string) => void}) {
       .then(setDeadlines)
       .catch(() => setDeadlines([]));
   }, [seesDeadlines]);
+  // Privileged role requests wait for the required role of gate HG-14, read from the settings.
+  const how = useApi<{gates: {id: string; requiredRole: string}[]}>(
+    has('access:notices') ? '/api/how-it-works' : null,
+  );
+  const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
+  const grants = useApi<unknown[]>(
+    decider && S.me?.user?.roles.includes(decider)
+      ? '/api/admin/role-grants'
+      : null,
+  );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const open = (data ?? []).filter(isOpen);
@@ -87,6 +97,14 @@ export default function Home({go}: {go: (t: string) => void}) {
         to: `/case/${mine[0].id}`,
       };
     }
+    const asks = grants.data?.length ?? 0;
+    if (asks)
+      return {
+        text: `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
+        why: 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
+        label: 'Open security notices',
+        to: '/security-notices',
+      };
     if (has('case:clear') && waiting)
       return {
         text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(supervisoryReviewStage())}`,

@@ -7,7 +7,7 @@
  * @see docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: Public keys, credential ids, counters and labels; no private keys. Challenges expire after 5 minutes and are deleted on use.
- * Access: enforced by caller: needs a session that has passed the first step; registration is refused while a second factor is still pending.
+ * Access: enforced by caller: needs a session that has passed the first step; registration is refused while a second factor is still pending, and from a fully signed-in session needs a second sign-in step within auth.mfa.stepUpMinutes (AuthService.mustMayAddMethod); the person gets an account notice when a key is added that way.
  */
 import {
   type AuthenticationResponseJSON,
@@ -61,12 +61,7 @@ export class WebAuthn {
   }
 
   async registerOptions(s: SessionInfo, email: string) {
-    if (s.stage === 'pending')
-      throw new AuthError(
-        'mfa_required',
-        'Confirm your current second sign-in step first',
-        403,
-      );
+    this.auth.mustMayAddMethod(s);
     const creds = await q<{id: string; transports: string | null}>(
       this.db,
       'SELECT id, transports FROM webauthn_credentials WHERE user_id=$1',
@@ -95,6 +90,8 @@ export class WebAuthn {
     response: RegistrationResponseJSON,
     label?: string,
   ) {
+    // Checked again here, so a stage or step-up that lapsed since the options does not add a key.
+    this.auth.mustMayAddMethod(s);
     const expectedChallenge = await this.takeChallenge(
       s.userId,
       'webauthn-reg',
@@ -131,6 +128,7 @@ export class WebAuthn {
       outcome: 'success',
       detail: {method: 'webauthn'},
     });
+    await this.auth.noteMethodAdded(s, 'webauthn');
   }
   async authOptions(s: SessionInfo) {
     const creds = await q<{id: string; transports: string | null}>(

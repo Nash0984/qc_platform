@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, turn an account off or back on with a confirmation and a reason (one with a privileged role comes back on through a request to the role of gate HG-14), issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, saying when a privileged role waits for the role of gate HG-14, turn an account off or back on with a confirmation and a reason (one with a privileged role comes back on through a request to the role of gate HG-14 that keeps all its roles), say in each role change message whether the role applied or waits for that role, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
+ * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action (a second sign-in step named by its kind), whom or which case it is about, outcome, a plain summary and labeled fields (decision, roles), with the full stored record behind a "Show the full record" disclosure. The server stores passwords hashed and API keys hashed.
  * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade); a privileged role, or turning back on a turned-off account with one, waits for the role of gate HG-14 (named from the settings), who decides it on the Security notices page. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import {useMemo, useState} from 'react';
@@ -31,7 +31,7 @@ import {
   Empty,
 } from '@/components/app/bits';
 import {Pager, usePages} from '@/components/app/pager';
-import {actionName, detailLine} from './audit_labels';
+import {actionName, detailFields, detailLine} from './audit_labels';
 import {
   Table,
   TableBody,
@@ -99,6 +99,8 @@ interface AuditRow {
   outcome: string;
   resource_type?: string | null;
   resource_id?: string | null;
+  /** What the entry is about in words: a person's name or a case's review number. */
+  resource_name?: string | null;
   detail?: unknown;
   hash?: string;
 }
@@ -178,10 +180,13 @@ export function Users() {
     ['pw', nu.password.length > 0, 'Enter a temporary password'],
   ]);
   // The server keeps the reason on the audit row and asks for 3 to 500 characters.
+  /** A privileged account turns back on through a request to the decider, which takes no reason here. */
+  const swAsk =
+    !!sw?.on && sw.who.roles.some(r => !!h.data?.roles[r]?.privileged);
   const swChk = useCheck([
     [
       'why',
-      swWhy.trim().length >= 3 && swWhy.trim().length <= 500,
+      swAsk || (swWhy.trim().length >= 3 && swWhy.trim().length <= 500),
       `Enter why you are turning ${sw?.on ? 'on' : 'off'} this account, in 3 to 500 characters.`,
     ],
   ]);
@@ -213,12 +218,16 @@ export function Users() {
         );
         if (same)
           toast.success(
-            `Request sent. The account turns back on when the ${decider} approves it.`,
+            `Request sent to the ${decider}. The account turns back on when they approve it.`,
           );
-        else {
-          const note = waitingNote(r, decider);
-          if (note) toast.success(`Role change saved. ${note}`);
-        }
+        else if (r.roleGrant)
+          toast.success(
+            `Request sent to the ${decider}. ${roleFor!.display_name} keeps their current role until they approve ${roleName(newRole)}.`,
+          );
+        else
+          toast.success(
+            `${roleFor!.display_name}'s role is now ${roleName(newRole)}.`,
+          );
       }
       if (graded(newRole) && newGrade !== (roleFor!.grade ?? ''))
         await api('PUT', `/api/users/${roleFor!.id}/grade`, {
@@ -280,17 +289,22 @@ export function Users() {
     setSwWhy('');
     swChk.reset();
   };
-  /** Turning back on an account with a privileged role is a role request for the decider, so it opens the role dialog. */
-  const askOn = (x: AdminUser) => {
-    const r = x.roles.find(privileged);
-    if (!r) return setSw({who: x, on: true});
-    setRoleFor(x);
-    setNewRole(r);
-    setNewGrade(x.grade ?? '');
-  };
+  /** Turning back on an account with a privileged role is a role request for the decider that keeps every role the account has. */
+  const askOn = (x: AdminUser) => setSw({who: x, on: true});
   const switchAccount = async () => {
     const {who, on} = sw!;
     try {
+      if (on && who.roles.some(privileged)) {
+        await api('POST', `/api/admin/users/${who.id}/roles`, {
+          roles: who.roles,
+        });
+        toast.success(
+          `Request sent to the ${decider}. ${who.display_name}'s account turns back on, with the same roles, when they approve it.`,
+        );
+        closeSw();
+        void u.reload();
+        return;
+      }
       await api(
         'POST',
         `/api/admin/users/${who.id}/${on ? 'enable' : 'disable'}`,
@@ -540,26 +554,32 @@ export function Users() {
               Turn {sw?.on ? 'on' : 'off'} {sw?.who.display_name}'s account?
             </DialogTitle>
             <DialogDescription>
-              {sw?.on
-                ? `${sw.who.display_name} can sign in again.`
-                : `${sw?.who.display_name} is signed out now and cannot sign in until an agency administrator turns the account back on.`}
+              {swAsk
+                ? `${sw.who.display_name} has a privileged role, so the ${decider} must approve turning the account back on. The account keeps all its roles.`
+                : sw?.on
+                  ? `${sw.who.display_name} can sign in again.`
+                  : `${sw?.who.display_name} is signed out now and cannot sign in until an agency administrator turns the account back on.`}
             </DialogDescription>
           </DialogHeader>
           <Form check={swChk} onSubmit={swChk.submit(switchAccount)}>
-            <TextField
-              id={swChk.id('why')}
-              error={swChk.err('why')}
-              label={`Why are you turning ${sw?.on ? 'on' : 'off'} this account?`}
-              hint="The audit log keeps this reason."
-              value={swWhy}
-              onChange={e => setSwWhy(e.target.value)}
-            />
+            {!swAsk && (
+              <TextField
+                id={swChk.id('why')}
+                error={swChk.err('why')}
+                label={`Why are you turning ${sw?.on ? 'on' : 'off'} this account?`}
+                hint="The audit log keeps this reason."
+                value={swWhy}
+                onChange={e => setSwWhy(e.target.value)}
+              />
+            )}
             <Actions>
               <Button
                 type="submit"
                 variant={sw?.on ? 'default' : 'destructive'}
               >
-                Turn {sw?.on ? 'on' : 'off'} account
+                {swAsk
+                  ? 'Send request'
+                  : `Turn ${sw?.on ? 'on' : 'off'} account`}
               </Button>
               <Button type="button" variant="ghost" onClick={closeSw}>
                 {sw?.on ? 'Keep account off' : 'Keep account on'}
@@ -806,7 +826,15 @@ export function Audit() {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>{actionName(r.action)}</TableCell>
+                  <TableCell>
+                    {actionName(r.action, r.detail)}
+                    {r.resource_name && (
+                      <div className="text-sm text-muted-foreground">
+                        {r.resource_type === 'case' ? 'Case' : 'About'}:{' '}
+                        {r.resource_name}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {r.outcome === 'success' ? (
                       OUTCOME.success
@@ -816,7 +844,13 @@ export function Audit() {
                   </TableCell>
                   <TableCell className="min-w-48 text-sm">
                     {detailLine(r.detail)}
-                    <Disclosure summary="Full entry">
+                    {detailFields(r.detail, roleName).map(x => (
+                      <div key={x.label}>
+                        <span className="font-semibold">{x.label}:</span>{' '}
+                        {x.value}
+                      </div>
+                    ))}
+                    <Disclosure summary="Show the full record">
                       <pre
                         tabIndex={0}
                         role="region"

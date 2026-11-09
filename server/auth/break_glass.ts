@@ -7,7 +7,7 @@
  * @see DE-7.7 (docs/TEST_MAP.md)
  * @remarks
  * Data handled: The break-glass account's email, requester and approver ids, and the reason text; the password is hashed by `AuthService` and never returned. Audit entries are hash-chained, and each change to a request or the account commits in the same transaction as its entry. The stop's audit entry names the request it ended, or the account when none was open. Each change locks the request row (SELECT ... FOR UPDATE) and its UPDATE names the status it read, so two changes at once take turns and neither undoes the other.
- * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing a request needs approve or request; user:admin may also turn the account off at once from the account list (stop), which ends every open request; listing and the set-up state also allow audit:read. Humans only. The account is turned on only by the second approval here; the admin routes refuse to turn it on, change its roles or reset its sign-in.
+ * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve, with a reason of 10 to 500 characters and a second sign-in step within auth.mfa.stepUpMinutes; closing a request needs approve or request; user:admin may also turn the account off at once from the account list (stop), which ends every open request; listing and the set-up state also allow audit:read. Humans only. The account is turned on only by the second approval here; the admin routes refuse to turn it on, change its roles or reset its sign-in.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -17,7 +17,15 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from '../domain/errors.js';
-import type {AuthService} from './service.js';
+
+const ASK_APPROVE_REASON =
+  'Enter why you are approving this emergency access, in 10 to 500 characters.';
+const APPROVE_REASON = z
+  .string({error: ASK_APPROVE_REASON})
+  .trim()
+  .min(10, ASK_APPROVE_REASON)
+  .max(500, ASK_APPROVE_REASON);
+import {AuthError, type AuthService} from './service.js';
 
 /** Who may close a request: anyone who may approve or request one. */
 const CLOSERS = ['breakglass:approve', 'breakglass:request'];
@@ -79,6 +87,18 @@ export class BreakGlassService {
       detail: {reason: why},
     });
     throw new DomainError('forbidden', why, 403);
+  }
+  /** A refused approval with the request it was for, written before the error. */
+  private async denyOn(p: Principal, id: string, why: string) {
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'breakglass.approve',
+      resourceType: 'break_glass',
+      resourceId: id,
+      outcome: 'deny',
+      detail: {reason: why},
+    });
   }
   private log(
     p: Principal | null,
@@ -208,6 +228,7 @@ export class BreakGlassService {
   async approve(
     p: Principal,
     id: string,
+    reason: unknown,
   ): Promise<{enabled: boolean; expiresAt?: string}> {
     const s = this.settings();
     if (p.kind !== 'human' || !this.policy.has(p, 'breakglass:approve'))
@@ -222,16 +243,33 @@ export class BreakGlassService {
         'breakglass.approve',
         'the requester cannot approve their own request',
       );
+    // A written reason and a fresh second sign-in step, as for a privileged role (gate HG-14), since approval can turn on an administrator account (NIST 800-53 AC-5, AU-3).
+    const why = APPROVE_REASON.safeParse(reason);
+    if (!why.success) {
+      await this.denyOn(p, id, 'no reason');
+      throw new DomainError('invalid', ASK_APPROVE_REASON, 400);
+    }
+    if (!this.policy.hasFreshStepUp(p)) {
+      await this.denyOn(p, id, 'step-up needed');
+      throw new AuthError(
+        'step_up_required',
+        'Confirm it is you with your passkey or security key, then approve again.',
+        401,
+      );
+    }
     const expiresAt = new Date(
       Date.now() + s.maxHours * 3_600_000,
     ).toISOString();
     const done = await this.commit(p, 'breakglass.approve', async tx => {
-      const apps = await this.approvalsWith(tx, p, id);
-      if (apps.length >= 2) return this.enable(tx, id, apps, expiresAt);
+      const apps = await this.approvalsWith(tx, p, id, why.data);
+      if (apps.length >= 2) {
+        const r = await this.enable(tx, id, apps, expiresAt);
+        return {...r, detail: {...r.detail, reason: why.data}};
+      }
       await this.move(tx, id, 'pending', 'pending', ', approvals=$5', [
         JSON.stringify(apps),
       ]);
-      return {id, detail: {approvals: apps.length}};
+      return {id, detail: {approvals: apps.length, reason: why.data}};
     });
     return done.action ? {enabled: true, expiresAt} : {enabled: false};
   }
@@ -256,7 +294,12 @@ export class BreakGlassService {
     return r;
   }
   /** The locked request's approvals with this person's added. Refuses a request that is no longer waiting, or that the person already approved. */
-  private async approvalsWith(tx: Queryable, p: Principal, id: string) {
+  private async approvalsWith(
+    tx: Queryable,
+    p: Principal,
+    id: string,
+    reason: string,
+  ) {
     const r = await this.lock(tx, id);
     if (r.status !== 'pending')
       throw new DomainError('wrong_state', NOT_WAITING, 409);
@@ -267,7 +310,7 @@ export class BreakGlassService {
         'You have already approved this request. One more approver, other than the person who asked, needs to approve it.',
         409,
       );
-    return [...apps, {by: p.id, at: new Date().toISOString()}];
+    return [...apps, {by: p.id, at: new Date().toISOString(), reason}];
   }
   /**
    * Moves the request from one status to the next. The WHERE names the status the caller read, so a change that committed first makes this refuse with 409 and roll back.

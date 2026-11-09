@@ -526,15 +526,25 @@ export async function apiEnv(
   /** The software passkey each person registered in this environment, by email. */
   const passkeys = new Map<string, SoftPasskey>();
   const origin = new URL(BASE_URL).origin;
+  /** Passwords people set for themselves at their first sign-in, by email; everyone else uses the demo password. */
+  const passwords = new Map<string, string>();
   /** Signs in with the demo password and a passkey (the default second factor, NIST SP 800-63B-4 sec. 2.2.2): registers one at the first sign-in, uses it after. */
   const signin = async (email: string): Promise<Jar> => {
     const jar: Jar = {};
-    const l = await call(jar, 'POST', '/api/auth/login', {
-      email,
-      password: DEMO_PASSWORD,
-    });
+    const password = passwords.get(email) ?? DEMO_PASSWORD;
+    const l = await call(jar, 'POST', '/api/auth/login', {email, password});
     assert.equal(l.status, 200);
     jar.csrf = l.json.csrf;
+    // An account an administrator made must set its own password first; the helper sets one and remembers it.
+    if ((l.json as {mustChangePassword?: boolean}).mustChangePassword) {
+      const own = `${password}-own-2026`;
+      const c = await call(jar, 'POST', '/api/auth/password', {
+        currentPassword: password,
+        newPassword: own,
+      });
+      assert.equal(c.status, 200, JSON.stringify(c.json));
+      passwords.set(email, own);
+    }
     if (l.json.stage === 'enroll')
       passkeys.set(email, await enrollPasskey(call, jar, origin));
     else if (l.json.stage === 'pending' && passkeys.has(email))
