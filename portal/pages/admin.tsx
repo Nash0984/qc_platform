@@ -542,7 +542,7 @@ export function Users() {
             <DialogDescription>
               {sw?.on
                 ? `${sw.who.display_name} can sign in again.`
-                : `${sw?.who.display_name} is signed out now and cannot sign in until an administrator turns the account back on.`}
+                : `${sw?.who.display_name} is signed out now and cannot sign in until an agency administrator turns the account back on.`}
             </DialogDescription>
           </DialogHeader>
           <Form check={swChk} onSubmit={swChk.submit(switchAccount)}>

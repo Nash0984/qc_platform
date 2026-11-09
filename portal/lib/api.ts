@@ -483,14 +483,14 @@ export function passkeyProblem(e: unknown): Error {
     );
   if (name === 'SecurityError')
     return new Error(
-      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask your technical team.',
+      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask the platform team.',
     );
   if (name === 'NotSupportedError')
     return new Error(
       'This browser cannot use passkeys or security keys. Use a current version of Chrome, Edge, Firefox or Safari.',
     );
   return new Error(
-    'The passkey or security key step did not work. Try again. If it keeps failing, ask your technical team.',
+    'The passkey or security key step did not work. Try again. If it keeps failing, ask the platform team.',
   );
 }
 export async function passkeyRegister(label: string) {

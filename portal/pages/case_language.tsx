@@ -142,7 +142,13 @@ export function LanguagePanel({id}: {id: string}) {
                 : 'English (no choice recorded)'}
             </dd>
             <dt className="text-muted-foreground">Interpreter</dt>
-            <dd>{cur.needsInterpreter ? 'Needed' : 'Not needed'}</dd>
+            <dd>
+              {cur.source
+                ? cur.needsInterpreter
+                  ? 'Needed'
+                  : 'Not needed'
+                : 'Not recorded'}
+            </dd>
             {cur.source && (
               <>
                 <dt className="text-muted-foreground">Where this came from</dt>
