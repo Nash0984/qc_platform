@@ -885,7 +885,7 @@ test('a role change counts only the roles that apply now: one that moves a secur
   );
 });
 
-test('an account keeps its roles while the only role asked for is privileged and waits, and a kept role that does not fit with it is refused at once (SEC-101(c))', async () => {
+test('an account keeps its roles while the only role asked for is privileged and waits; a kept role that does not fit with it does not block the request, because approval replaces the roles (SEC-101(c), walkthrough F5)', async () => {
   const w = await world();
   const adm = await w.e.signin('admin@demo.example');
   const roleRows = async (id: string) =>
@@ -907,15 +907,15 @@ test('an account keeps its roles while the only role asked for is privileged and
   assert.equal(r.status, 200);
   assert.deepEqual((r.json as Held).roleGrant.roles, ['system_admin']);
   assert.deepEqual(await roleRows(policy), before, 'no empty role list');
-  // The auditor keeps the auditor role while security manager waits, and the two are kept apart, so the request could never apply.
-  const bad = await w.e.call(
+  // The auditor keeps the auditor role while security manager waits. The two are kept apart, but approval replaces the roles, so the request is accepted.
+  const moved = await w.e.call(
     adm,
     'POST',
     `/api/admin/users/${w.ids.auditor}/roles`,
     {roles: ['security_manager']},
   );
-  assert.equal(bad.status, 400);
-  assert.equal((bad.json as {error: string}).error, 'role_conflict');
+  assert.equal(moved.status, 200, JSON.stringify(moved.json));
+  assert.deepEqual((moved.json as Held).roleGrant.roles, ['security_manager']);
   assert.deepEqual(await roleRows(w.ids.auditor), ['security_auditor']);
 });
 

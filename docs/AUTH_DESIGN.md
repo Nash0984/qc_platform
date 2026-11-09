@@ -91,7 +91,7 @@ Decisions at a human gate marked `stepUp` need a second-step check within `auth.
 
 ## Privileged roles need a second person (gate HG-14)
 
-A role in `accountManagement.privilegedRoles` (system admin, security manager, security auditor and QC director by default) does not apply when an administrator gives it by hand, at account creation or as a role change. The account gets its other roles at once. A row in `role_grant_requests` waits for a decision, with the audit action `role_grant.request` (NIST SP 800-53 AC-2, AC-2(7) and AC-5, SEC-101(b) and (c)).
+A role in `accountManagement.privilegedRoles` (system admin, security manager, security auditor and QC director by default) does not apply when an administrator gives it by hand, at account creation or as a role change. A role change replaces the account's roles with the set sent. The roles in that set that are not privileged apply at once; when every role sent is privileged, the account keeps its current roles while it waits. A row in `role_grant_requests` keeps the whole set and waits for a decision, with the audit action `role_grant.request` (NIST SP 800-53 AC-2, AC-2(7) and AC-5, SEC-101(b) and (c)).
 
 - `GET /api/admin/role-grants` lists the waiting requests to anyone with `user:admin` and to the role of gate HG-14.
 - `POST /api/admin/role-grants/:id/decide` takes `{decision: 'approve' | 'refuse', reason}`. The reason is 3 to 500 characters.
@@ -99,7 +99,7 @@ A role in `accountManagement.privilegedRoles` (system admin, security manager, s
 - The step-up message asks for a passkey or security key, and also names an app code when the decider's role is in `auth.mfa.appCodeRoles`.
 - A request id is checked after sign-in. A bad id gets 400, a missing one 404, a decided one 409. Each refusal writes a `role_grant.decide` deny row.
 - Approval checks the account as it is now: the role checks of any role change, the break-glass rule, and that the account's roles match `roles_at_request`, the sorted list saved when the request was sent. The match, the break-glass rule, the identity provider rule and the sender check are read before the transaction and again under the account row lock. A mismatch gets 409 and asks the decider to refuse the request and ask for a new one. The administrator who sent the request must still be an active administrator.
-- Approve adds the roles and ends the person's sessions. The decision, the role change and the `role_grant.decide` audit row commit together.
+- Approve replaces the account's roles with the set the request holds and ends the person's sessions. It is refused when that would leave fewer than two people to receive security notices (409 `last_watchers`) or no active holder of HG-14's role (409 `last_decider`). The decision, the role change and the `role_grant.decide` audit row commit together.
 - A later role change that drops the waiting role closes the request. Turning the account off or back on, by hand or by the identity provider, closes it too.
 - An account made with only privileged roles has no role until approval, so it is created turned off, and approval turns it on.
 - One request waits per account (unique index `role_grant_requests_one_waiting`). A second one gets 409. A role change closes a waiting request it makes stale.

@@ -7,7 +7,7 @@
  * @see DE-6.4, DE-7.4, DE-8.1 and DE-8.2 (docs/TEST_MAP.md); HG-13; HG-14; docs/AUTH_DESIGN.md; NIST SP 800-53 Rev. 5 AC-5, AC-2(7); NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
  * @remarks
  * Data handled: Email, display name, password, TOTP seed, session and API tokens, the reason given for a sign-in reset or a role request decision, and each role request's role set at sending (roles_at_request). Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
- * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; enableAccount checks this under the account row lock, and one with no privileged role turns on in one step. An account made with only privileged roles is created turned off until approval. One request waits per account. A hand role change that removes HG-14's role from its last active holder is refused, under a per-agency advisory lock; turning that account off is always allowed and its audit row says lastDecider. Only the break-glass service makes the breakGlass.email account. Approval re-reads the break-glass, identity provider, role kind and sender checks under the account row lock. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. A role change replaces the account's roles with the set sent; a request keeps that whole set, and approval replaces the roles with it, never leaving fewer than two people to receive security notices or no active holder of HG-14's role. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; enableAccount checks this under the account row lock, and one with no privileged role turns on in one step. An account made with only privileged roles is created turned off until approval. One request waits per account. A hand role change that removes HG-14's role from its last active holder is refused, under a per-agency advisory lock; turning that account off is always allowed and its audit row says lastDecider. Only the break-glass service makes the breakGlass.email account. Approval re-reads the break-glass, identity provider, role kind and sender checks under the account row lock. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
  */
 import {randomUUID} from 'node:crypto';
 import type {Db, Queryable} from '../db/client.js';
@@ -184,8 +184,9 @@ export class AuthService {
           },
         }),
       ];
+      // The request keeps the full role set asked for, so approval gives exactly that set.
       const g = held.length
-        ? await this.requestGrant(tx, id, held, a.actorId!, applied)
+        ? await this.requestGrant(tx, id, a.roles, a.actorId!, applied)
         : undefined;
       if (g) told.push(g.notify);
       return [() => told.forEach(f => f()), g?.id] as const;
@@ -355,7 +356,7 @@ export class AuthService {
     return JSON.stringify([...roles].sort());
   }
 
-  /** Records a request for privileged roles, with the account's roles once this change is saved (roles_at_request), and its role_grant.request audit row in the caller's transaction. */
+  /** Records a request: the full role set the account gets on approval (roles), the account's roles once this change is saved (roles_at_request), and its role_grant.request audit row in the caller's transaction. */
   private async requestGrant(
     tx: Queryable,
     userId: string,
@@ -628,7 +629,7 @@ export class AuthService {
   /**
    * The role of gate HG-14 (security manager) approves or refuses a privileged role request: a person with that role, a fresh second factor (auth.mfa.stepUpMinutes), no user:admin of their own, and neither the requester nor the person (NIST 800-53 AC-5).
    * Approval checks the account as it is now: the setRoles checks, the break-glass rule, roles unchanged since the request (roles_at_request, read before and again under the account row lock), and a requester who is still an active administrator.
-   * Approve adds the roles through the same write as setRoles, turns a turned-off account back on, and ends the person's sessions. The decision, the role change, the turn-on and their audit rows commit together. Every refusal writes a role_grant.decide deny row.
+   * Approve replaces the roles with the set the request holds (never leaving fewer than two security notice receivers or no holder of HG-14's role), through the same write as setRoles, turns a turned-off account back on, and ends the person's sessions. The decision, the role change, the turn-on and their audit rows commit together. Every refusal writes a role_grant.decide deny row.
    */
   async decideRoleGrant(
     p: Principal,
@@ -714,6 +715,7 @@ export class AuthService {
       AuthService.roleSet(await this.rolesOf(r.user_id, via)) ===
       r.roles_at_request;
     let notify: () => void;
+    let given: string[] = roles;
     try {
       if (decision === 'approve') {
         await this.checkGrant(r.user_id, roles, p.id);
@@ -743,10 +745,12 @@ export class AuthService {
           if (!(await sameRoles(tx))) throw changed;
           const off = await this.mustBeOn(r.user_id, tx, true);
           const current = await this.rolesOf(r.user_id, tx);
-          const next = [...current, ...roles.filter(x => !current.includes(x))];
-          // A role given in between may now conflict; the whole decision rolls back.
+          // The request holds the full role set asked for, so approval replaces the roles with it, as Change role does.
+          const next = roles;
+          given = next.filter(x => !current.includes(x));
           const conflict = this.policy.rolesAreCompatible(next);
           if (conflict) throw new AuthError('role_conflict', conflict, 400);
+          await this.mustKeepWatchersAndDecider(tx, r.user_id, current, next);
           // The account and the sender may have changed since the first checks; read them again under the lock.
           await this.recheckUnderLock(tx, r.user_id, next);
           await this.mustStillSend(r.requested_by, tx);
@@ -773,7 +777,29 @@ export class AuthService {
       throw e;
     }
     notify();
-    return {status: decision === 'approve' ? 'approved' : 'refused', roles};
+    return {
+      status: decision === 'approve' ? 'approved' : 'refused',
+      roles: decision === 'approve' ? given : roles,
+    };
+  }
+
+  /**
+   * An approval that replaces the roles may remove a role the agency needs kept: it never leaves fewer than two people to receive security notices,
+   * and never takes gate HG-14's role from its last active holder. Read in the approval's transaction.
+   */
+  private async mustKeepWatchersAndDecider(
+    tx: Queryable,
+    userId: string,
+    current: string[],
+    next: string[],
+  ) {
+    if (await this.leavesTooFewWatchers(userId, next, tx))
+      throw new AuthError('last_watchers', LAST_WATCHERS, 409);
+    const decider = this.policy.gate('HG-14').requiredRole;
+    if (current.includes(decider) && !next.includes(decider)) {
+      await this.lockDeciders(tx);
+      if (await this.isLastDecider(userId, tx)) throw this.lastDeciderError();
+    }
   }
 
   /** What the decider is told about a request for the break-glass account, which changes only through its own two-approver flow (CWE-863). */
@@ -847,22 +873,6 @@ export class AuthService {
   }
 
   /**
-   * When only privileged roles are asked for, the account keeps its roles while they wait, so the roles it keeps must fit with them; otherwise the approval could never apply.
-   * Refused here, with a deny row, so the administrator learns it now: keep another role that fits, or remove the one in the way first.
-   */
-  private async refuseWaitingConflict(
-    userId: string,
-    roles: string[],
-    actorId: string,
-  ) {
-    const before = await this.rolesOf(userId);
-    const held = this.newlyPrivileged(roles, before);
-    const rest = roles.filter(r => !held.includes(r));
-    if (!held.length || rest.length) return;
-    await this.refuseRoleChange(userId, [...before, ...held], actorId, false);
-  }
-
-  /**
    * Refuses a decision for an account that is not active: turn it back on first. With `allowOff`, a turned-off account passes and the answer is true, because an approval turns it back on.
    * Reads through `via`, inside the decision's transaction.
    */
@@ -906,8 +916,8 @@ export class AuthService {
     // The break-glass account is turned on and given roles only through its own two-approver flow (CWE-863).
     if (await this.isBreakGlass(userId)) throw this.breakGlassGrantError();
     await this.mustBeOn(userId, this.db, true);
-    const current = await this.rolesOf(userId);
-    const next = [...current, ...roles.filter(x => !current.includes(x))];
+    // The request holds the full role set the account gets on approval.
+    const next = roles;
     this.refuseHandRoles(next, target.provisioned_by);
     await this.refuseRoleChange(userId, next, actorId, false);
     await this.refuseRoleKind(userId, next, actorId, target.kind);
@@ -961,7 +971,7 @@ export class AuthService {
       );
   }
   /**
-   * Replaces an account's roles. A privileged role an administrator adds waits in role_grant_requests; the rest of the change applies now.
+   * Replaces an account's roles with the set sent, as Change role means. A privileged role an administrator adds waits in role_grant_requests, which keeps the whole set; the rest of the change applies now, and approval replaces the roles with the set.
    * On a turned-off account, sending a set that keeps a privileged role also makes a request, with no role added, whose approval turns the account back on (gate HG-14).
    */
   async setRoles(
@@ -977,7 +987,6 @@ export class AuthService {
     await this.refuseRoleChange(userId, roles, actorId, viaIdp);
     if (!target) throw new AuthError('not_found', NO_USER, 404);
     await this.refuseRoleKind(userId, roles, actorId, target.kind);
-    if (!viaIdp) await this.refuseWaitingConflict(userId, roles, actorId);
     // SEC-101(c): a privileged role added by hand waits for the role of gate HG-14; the rest of the change applies now (NIST 800-53 AC-5).
     // The change, closing older requests, any new request and their audit entries commit together, so the account watch never misses a role change (NIST 800-53 AC-2(h)).
     let done: readonly [() => void, boolean, string | undefined, string[]];
@@ -1002,12 +1011,8 @@ export class AuthService {
             ? this.newlyPrivileged(roles, [])
             : [];
         const rest = roles.filter(r => !held.includes(r));
-        // With only privileged roles asked for, the account keeps its roles while they wait.
+        // With only privileged roles asked for, the account keeps its roles while they wait, never an empty list; approval then replaces them with the set asked for.
         const applied = rest.length || !held.length ? rest : before;
-        // A role given in between may conflict with the waiting ones; the change rolls back.
-        const conflict =
-          held.length && this.policy.rolesAreCompatible([...applied, ...held]);
-        if (conflict) throw new AuthError('role_conflict', conflict, 400);
         // A request that only turns the account back on changes no role now.
         const changes =
           (!held.length && !turnOn) ||
@@ -1059,11 +1064,12 @@ export class AuthService {
           throw new AuthError('exists', GRANT_WAITING, 409);
         if (changes)
           told.push(await this.writeRoles(tx, userId, applied, actorId));
+        // The request keeps the whole set asked for, so approval gives the person exactly the roles the administrator chose.
         const g = asks.length
           ? await this.requestGrant(
               tx,
               userId,
-              asks,
+              roles,
               actorId,
               changes ? applied : before,
             )
