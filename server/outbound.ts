@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The outbound host check (X-21.1): the shape of an outboundHosts entry, a test of an address against the deployment's list, and a fetch wrapper that refuses any host not on it. Model providers, the mail server and text gateway, the security log collector, the sign-in provider, interpreter booking and extract loads all call out through it.
+ * @file The outbound host check (X-21.1): the shape of an outboundHosts entry, a test of an address against the deployment's list (an entry with the scheme's default port, such as :443 for https, matches an address that leaves the port out), and a fetch wrapper that refuses any host not on it. Model providers, the mail server and text gateway, the security log collector, the sign-in provider, interpreter booking and extract loads all call out through it.
  * @module outbound
  * @see X-21.1; S-8; X-20.3
  * @remarks
@@ -31,8 +31,17 @@ function hostOf(url: string | URL): URL | null {
   }
 }
 
+/** The port a scheme uses when an address leaves it out. URL drops these from `host` (WHATWG URL Standard, "special scheme"). */
+const DEFAULT_PORT: Readonly<Record<string, string>> = {
+  'https:': '443',
+  'wss:': '443',
+  'http:': '80',
+  'ws:': '80',
+};
+
 /**
  * True when the address is on the list. An entry without a port allows that host on any port; an entry with a port allows only that port.
+ * An entry that names the scheme's default port (api.example.gov:443 for https) matches an address that leaves the port out.
  */
 export function hostAllowed(
   url: string | URL,
@@ -42,7 +51,9 @@ export function hostAllowed(
   if (!u) return false;
   const host = u.host.toLowerCase(),
     name = u.hostname.toLowerCase();
-  return hosts.some(h => h === host || h === name);
+  const port = u.port || DEFAULT_PORT[u.protocol];
+  const withPort = port ? `${name}:${port}` : host;
+  return hosts.some(h => h === host || h === name || h === withPort);
 }
 
 /** What a refused call reports: the host it tried, or null when the address was not a URL. */

@@ -11,8 +11,9 @@
 # requirements-dev.txt (npm run tools:python).
 # Machine image pinned to a dated release (CircleCI machine images have no digest); Postgres pinned to the digest
 # verify.yml uses. Orb circleci/node 7.2.1, the newest release, read through the CircleCI connector on 2026-11-07.
-# Data handled: the repository's synthetic test data only. Only the coverage job reads a secret, the Codacy project
-# token (CODACY_PROJECT_TOKEN), to send line coverage to Codacy (scripts/codacy_coverage.sh).
+# Data handled: the repository's synthetic test data only. One secret, the Codacy project token (CODACY_PROJECT_TOKEN),
+# sends line coverage to Codacy (scripts/codacy_coverage.sh). Saved as a project environment variable, CircleCI gives it
+# to every step of every job, including package installs; keeping it to the coverage job needs a CircleCI context (backlog).
 version: 2.1
 
 orbs:

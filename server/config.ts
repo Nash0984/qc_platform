@@ -45,6 +45,9 @@ const SITE_PATH = /^\/[^\s/][^\s]*$/;
 /** A plain https address with no user name. Matches "https://dhss.delaware.gov"; rejects "http://dhss.delaware.gov" and "https://user@host".
  * https://regex101.com/?flavor=javascript&regex=%5Ehttps%3A%5C%2F%5C%2F%5B%5E%5Cs%40%5D%2B%24&flags=gm&testString=https%3A%2F%2Fdhss.delaware.gov%0Ahttp%3A%2F%2Fdhss.delaware.gov%0Ahttps%3A%2F%2Fuser%40host */
 const HTTPS_ADDRESS = /^https:\/\/[^\s@]+$/;
+/** The embedding server gets the agency's key, so it must use https; plain http only for a server on the same machine. No user or password in the address. */
+const EMBED_ADDRESS =
+  /^(https:\/\/[^\s@]+|http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/[^\s@]*)?)$/;
 /** An environment variable name: capital letter first, then capitals, digits or underscores. Matches "SCIM_TOKEN"; rejects "scim_token" and "1TOKEN".
  * https://regex101.com/?flavor=javascript&regex=%5E%5BA-Z%5D%5BA-Z0-9_%5D%2A%24&flags=gm&testString=SCIM_TOKEN%0Ascim_token%0A1TOKEN */
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
@@ -360,7 +363,13 @@ export const AgencyConfigSchema = z.object({
         .object({
           enabled: z.boolean().default(false),
           /** The embedding server, any server that speaks the OpenAI embeddings API, such as https://embed.agency.example/v1. Its host must be on outboundHosts. */
-          baseUrl: z.string().url().optional(),
+          baseUrl: z
+            .string()
+            .regex(
+              EMBED_ADDRESS,
+              'Use a plain https address. Plain http is allowed only for localhost.',
+            )
+            .optional(),
           /** The embedding model's name on that server. Changing it means running npm run chunks:ingest again. It must make embeddings of the size the policy_chunks.embedding column holds; npm run chunks:ingest reads that size from the database and refuses a model that differs. */
           model: z.string().min(1).optional(),
           /** Meaning matches blended with the keyword matches for each question. */

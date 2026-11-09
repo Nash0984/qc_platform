@@ -219,7 +219,7 @@ test("each service's default 'today' is the agency's date when that date differs
     const lang = new LanguageAccessService(w.db, w.cfg, audit);
     const clocks = new NoticeClockService(w.db, w.cfg, audit);
     const services = {
-      hearings: new HearingService(w.db, w.cfg, audit, clocks, lang),
+      hearings: new HearingService(w.db, w.cfg, audit, clocks, lang, w.qc),
       letters: new LetterService(w.db, w.cfg, audit, lang, clocks),
       training: new TrainingService(w.db, w.cfg, audit),
       ops: new OpsService(w.db, w.cfg, audit),

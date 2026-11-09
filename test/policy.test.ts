@@ -598,7 +598,7 @@ describe('service accounts never hold decision permissions', () => {
   test('human and service roles cannot be combined on one account', () => {
     assert.equal(
       pol.rolesAreCompatible(['qc_reviewer', 'service_adapter']),
-      'human and service roles cannot be combined',
+      'One account cannot have both a role for people and a role for service accounts. Choose roles of one kind, then save again.',
     );
   });
   test('validateInvariants accepts the shipped config', () =>
@@ -702,11 +702,11 @@ describe('rolesAreCompatible', () => {
     for (const [a, b] of cfg.roleExclusions) {
       assert.equal(
         pol.rolesAreCompatible([a, b]),
-        `${a} and ${b} cannot be held by the same person`,
+        `One person cannot hold both ${roleName(cfg, a)} and ${roleName(cfg, b)}. Choose one of the two roles, then save again.`,
       );
       assert.equal(
         pol.rolesAreCompatible([b, a]),
-        `${a} and ${b} cannot be held by the same person`,
+        `One person cannot hold both ${roleName(cfg, a)} and ${roleName(cfg, b)}. Choose one of the two roles, then save again.`,
       );
     }
     assert.equal(
@@ -787,11 +787,14 @@ describe('rolesAreCompatible', () => {
     );
   });
   test('an unknown role is rejected by name', () =>
-    assert.equal(pol.rolesAreCompatible(['bogus']), 'unknown role bogus'));
+    assert.equal(
+      pol.rolesAreCompatible(['bogus']),
+      'Bogus is not a role in this agency. Choose a role from the list, then save again.',
+    ));
   test('CHARACTERIZATION (unverified rule): an unknown role next to a known one is reported as a human/service mix', () =>
     assert.equal(
       pol.rolesAreCompatible(['bogus', 'qc_reviewer']),
-      'human and service roles cannot be combined',
+      'One account cannot have both a role for people and a role for service accounts. Choose roles of one kind, then save again.',
     ));
   // Not listed in roleExclusions in the shipped config: security_auditor with qc_director, and qc_reviewer with qc_supervisor.
   test('CHARACTERIZATION (unverified rule): security_auditor + qc_director and qc_reviewer + qc_supervisor are permitted combinations', () => {

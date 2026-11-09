@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tracks disagreements with Regional Office findings: the 20-day arbitration clock, the document packet, revised letters, arbitration request, accepting the finding, and the arbitrator's decision.
+ * @file Tracks disagreements with Regional Office findings: the 20-day arbitration clock, who may request arbitration (shown to people who cannot), the document packet, revised letters, arbitration request, accepting the finding, and the arbitrator's decision, which starts with no choice.
  * @module pages/disputes
  * @see Handbook 310 section 1421
  * @see Handbook 310 section 1440
@@ -74,6 +74,7 @@ type DisputeDetail = DisputeClock & {
   decisionDate: string;
   decisionNote?: string | null;
   closedReason?: string | null;
+  whoRequests?: string | null;
 };
 type DisputeRow = DisputeClock & {
   id: string;
@@ -121,7 +122,7 @@ function Detail({
     basis: 'email received',
     regionCopiedOn: '',
     reason: '',
-    decision: 'Regional finding upheld',
+    decision: '',
     decisionDate: '',
     note: '',
     letterReceived: '',
@@ -246,6 +247,17 @@ function Detail({
               Record revised letter
             </Button>
           </Panel>
+          {!decide && (
+            <Panel title="Who requests arbitration">
+              <p className="text-sm">
+                {d.whoRequests
+                  ? `Only someone with the ${d.whoRequests} role can request arbitration or accept the finding.`
+                  : 'No role in this agency can request arbitration. Ask your agency administrator.'}{' '}
+                The last day to ask is {fmtLong(d.lastDay)}. Get the packet
+                ready and tell them before then.
+              </p>
+            </Panel>
+          )}
           {decide && (
             <Panel
               title="Request arbitration"
@@ -350,10 +362,9 @@ function Detail({
               <div className="grid gap-3 sm:grid-cols-2">
                 <PickField
                   label="Decision"
+                  placeholder="Choose the decision"
                   value={f.decision}
-                  onChange={v =>
-                    setF({...f, decision: v || 'State finding upheld'})
-                  }
+                  onChange={v => setF({...f, decision: v || ''})}
                   options={[
                     'State finding upheld',
                     'Regional finding upheld',
@@ -373,6 +384,7 @@ function Detail({
                 onChange={set('note')}
               />
               <Button
+                disabled={!f.decision || !f.decisionDate}
                 onClick={() =>
                   run(
                     () =>

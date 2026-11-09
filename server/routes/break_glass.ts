@@ -29,8 +29,19 @@ export function registerBreakGlassRoutes(h: Hub): void {
       z.object({reason: z.string()}).parse(req.body).reason,
     ),
   );
-  app.post('/api/break-glass/requests/:id/approve', async req =>
-    bg.approve(await principalOf(req), (req.params as {id: string}).id),
+  app.post(
+    '/api/break-glass/requests/:id/approve',
+    {
+      schema: {
+        body: z.object({reason: z.string().optional()}).optional(),
+      },
+    },
+    async req =>
+      bg.approve(
+        await principalOf(req),
+        (req.params as {id: string}).id,
+        (req.body as {reason?: unknown} | undefined)?.reason,
+      ),
   );
   app.post('/api/break-glass/requests/:id/close', async req => {
     await bg.close(await principalOf(req), (req.params as {id: string}).id);

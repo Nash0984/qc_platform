@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shared form building blocks (text, textarea and dropdown fields, error summary, submit-time validation, checkboxes, field groups) in USWDS markup.
+ * @file Shared form building blocks (text, textarea and dropdown fields, error summary, submit-time validation that ignores a second submit while the first is sending, checkboxes, field groups) in USWDS markup.
  * @module components/app/form
  * @see docs/DESIGN_TOKENS.md
  * @remarks
@@ -268,10 +268,15 @@ export const PickField = ({
  * Nothing is shown until the first try; then every problem shows beside its field and in the summary, and clears as it is fixed.
  * Give each field id={chk.id(key)} error={chk.err(key)}; pass the result to <Form check={chk}>.
  * Call reset() when the form is put away unsent (a dialog cancelled or closed), so it opens again with no errors showing.
+ * While an async action runs, busy is true and another submit is ignored, so a double click sends one request. Give the
+ * form's buttons aria-disabled={chk.busy}: they keep keyboard focus and a screen reader says they are unavailable.
  */
 export function useCheck(rules: [string, unknown, string][]) {
   const p = useId();
   const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The ref blocks a second click in the same moment, before the busy state has re-rendered.
+  const running = useRef(false);
   const id = (k: string) => `${p}-${k}`;
   const bad = rules.filter(r => !r[1]);
   const errors = tried ? bad.map(([k, , m]) => ({id: id(k), message: m})) : [];
@@ -279,14 +284,23 @@ export function useCheck(rules: [string, unknown, string][]) {
     errors,
     id,
     err: (k: string) => errors.find(e => e.id === id(k))?.message,
-    /** Wraps the form's action. An async action is started and left to report its own errors (a toast or a banner). */
+    busy,
+    /** Wraps the form's action. An async action is started and left to report its own errors (a toast or a banner); a submit while it runs is ignored. */
     submit: (fn: () => void | Promise<void>) => () => {
+      if (running.current) return;
       if (bad.length) {
         setTried(true);
         return;
       }
       setTried(false);
-      void fn();
+      const r = fn();
+      if (!(r instanceof Promise)) return;
+      running.current = true;
+      setBusy(true);
+      void r.finally(() => {
+        running.current = false;
+        setBusy(false);
+      });
     },
     reset: () => setTried(false),
   };
@@ -301,10 +315,11 @@ export const Form = ({
   children: ReactNode;
   onSubmit?: () => void;
   className?: string;
-  check?: {errors: {id: string; message: string}[]};
+  check?: {errors: {id: string; message: string}[]; busy?: boolean};
 }) => (
   <form
     noValidate
+    aria-busy={check?.busy ? true : undefined}
     onSubmit={e => {
       e.preventDefault();
       onSubmit?.();

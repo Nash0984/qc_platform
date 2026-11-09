@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Plain-language names for audit log actions and a short plain summary of an entry's detail, for display only. The stored entries are never changed.
+ * @file Plain-language names for audit log actions (setting up a second sign-in step is named by its kind), a short plain summary of an entry's detail and its named fields (decision and roles in the agency's role names), for display only. The stored entries are never changed.
  * @module pages/audit_labels
  * @remarks
- * Data handled: Reads the detail of an audit entry (counts, reasons, review numbers) to build a short summary. Stores nothing.
+ * Data handled: Reads the detail of an audit entry (counts, reasons, review numbers, roles, decisions) to build a short summary and labeled fields. Stores nothing.
  * Access: none - pure computation.
  */
 
@@ -17,7 +17,7 @@ const ACTIONS: Record<string, string> = {
   'auth.password': 'Entered password',
   'auth.password.rehash': 'Password storage updated',
   'auth.mfa': 'Confirmed second sign-in step',
-  'auth.mfa.enroll': 'Set up an authenticator app',
+  'auth.mfa.enroll': 'Set up a second sign-in step',
   'auth.mfa.reset': "Reset another person's sign-in",
   'auth.mfa.stepup': 'Confirmed identity again',
   'auth.mfa.login': 'Confirmed second sign-in step',
@@ -88,20 +88,71 @@ const words = (code: string) => {
   return t ? t[0].toUpperCase() + t.slice(1) : code;
 };
 
-export const actionName = (code: string): string =>
-  ACTIONS[code] ?? words(code);
+/** Names that depend on the entry's detail: setting up a second sign-in step says which kind. */
+const BY_METHOD: Record<string, Record<string, string>> = {
+  'auth.mfa.enroll': {
+    webauthn: 'Registered a passkey or security key',
+    totp: 'Set up an authenticator app',
+  },
+};
 
-/** One short plain line from an entry's detail, or "" when there is nothing a reader needs. The full detail stays available to auditors. */
-export function detailLine(detail: unknown): string {
+/** The plain name of an action. Pass the entry's detail so the name can say which kind of sign-in step was set up. */
+export const actionName = (code: string, detail?: unknown): string => {
+  const m = (parseDetail(detail) as {method?: unknown} | null)?.method;
+  return (
+    (typeof m === 'string' ? BY_METHOD[code]?.[m] : undefined) ??
+    ACTIONS[code] ??
+    words(code)
+  );
+};
+
+/** The stored detail as an object, or null when it is not one. */
+function parseDetail(detail: unknown): object | null {
   let parsed: unknown = detail;
   if (typeof parsed === 'string') {
     try {
       parsed = JSON.parse(parsed);
     } catch {
-      return '';
+      return null;
     }
   }
-  if (!parsed || typeof parsed !== 'object') return '';
+  return parsed && typeof parsed === 'object' ? parsed : null;
+}
+
+const DECISION: Record<string, string> = {
+  approve: 'Approved',
+  refuse: 'Refused',
+  keep: 'Kept',
+  remove: 'Removed',
+};
+
+/** The parts of an entry a reader needs, each with a plain label, for the audit log. `roleName` turns a role id into the agency's name for it. */
+export function detailFields(
+  detail: unknown,
+  roleName: (r: string) => string,
+): {label: string; value: string}[] {
+  const d = parseDetail(detail) as Record<string, unknown> | null;
+  if (!d) return [];
+  const out: {label: string; value: string}[] = [];
+  const roles = (v: unknown) =>
+    Array.isArray(v) && v.every(x => typeof x === 'string')
+      ? v.map(roleName).join(', ')
+      : '';
+  if (typeof d.decision === 'string')
+    out.push({label: 'Decision', value: DECISION[d.decision] ?? d.decision});
+  if (roles(d.roles)) out.push({label: 'Roles', value: roles(d.roles)});
+  if (roles(d.added)) out.push({label: 'Roles added', value: roles(d.added)});
+  if (roles(d.removed))
+    out.push({label: 'Roles removed', value: roles(d.removed)});
+  if (roles(d.waiting))
+    out.push({label: 'Waiting for approval', value: roles(d.waiting)});
+  return out;
+}
+
+/** One short plain line from an entry's detail, or "" when there is nothing a reader needs. The full detail stays available to auditors. */
+export function detailLine(detail: unknown): string {
+  const parsed = parseDetail(detail);
+  if (!parsed) return '';
   const d = parsed as {
     reviewNo?: unknown;
     count?: unknown;
@@ -115,6 +166,7 @@ export function detailLine(detail: unknown): string {
   if (typeof d.count === 'number')
     out.push(d.count === 1 ? '1 item' : `${d.count} items`);
   if (d.method === 'totp') out.push('Authenticator app');
+  if (d.method === 'webauthn') out.push('Passkey or security key');
   if (typeof d.checked === 'number') out.push(`${d.checked} entries checked`);
   if (typeof d.reason === 'string' && d.reason.length <= 120)
     out.push(d.reason);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Editable access settings: the administrator proposes a change to what a role may do, the State QC director approves it, the security manager concurs, and it takes effect on its date. Every step is audited in the same transaction as the change.
+ * @file Editable access settings: the administrator proposes a change to what a role may do, the State QC director approves it, the security manager concurs, and it takes effect on its date. Every step is audited in the same transaction as the change; each decision locks the change row and checks the status it read, so two decisions at once never overwrite each other.
  * @module domain/access_settings
  * @see docs/ROLE_MODEL.md (Changing who sees what); policy/fixed_permission_limits.ts
  * @remarks
@@ -11,7 +11,7 @@
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import type {Db} from '../db/client.js';
+import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
@@ -24,6 +24,9 @@ import {
   type RoleChange,
 } from '../policy/fixed_permission_limits.js';
 
+/** What a decider is told when another decision on the same change committed first. */
+const DECIDED_MEANWHILE =
+  'Someone else decided this change while you were looking at it. Refresh the list of changes, then decide again if it still waits.';
 const Perm = z.string().regex(/^[a-z_]+(:[a-z_]+)+$/);
 const ChangeSchema = z.object({
   role: z.string().min(1),
@@ -356,9 +359,12 @@ export class AccessSettingsService {
 
     if (rejecting) {
       const notify = await this.db.transaction(async tx => {
-        await tx.query(
-          "UPDATE access_changes SET status='rejected', rejected_by=$2, rejected_at=now(), decision_note=$3 WHERE id=$1",
-          [id, p.id, note],
+        await this.claim(tx, id, r.status);
+        await this.moved(
+          tx.query(
+            "UPDATE access_changes SET status='rejected', rejected_by=$2, rejected_at=now(), decision_note=$3 WHERE id=$1 AND status=$4",
+            [id, p.id, note, r.status],
+          ),
         );
         return this.audit.appendIn(tx, {
           actorId: p.id,
@@ -378,9 +384,12 @@ export class AccessSettingsService {
 
     if (kind === 'approve') {
       const notify = await this.db.transaction(async tx => {
-        await tx.query(
-          "UPDATE access_changes SET status='approved', approved_by=$2, approved_at=now(), decision_note=$3 WHERE id=$1",
-          [id, p.id, note],
+        await this.claim(tx, id, 'proposed');
+        await this.moved(
+          tx.query(
+            "UPDATE access_changes SET status='approved', approved_by=$2, approved_at=now(), decision_note=$3 WHERE id=$1 AND status='proposed'",
+            [id, p.id, note],
+          ),
         );
         return this.audit.appendIn(tx, {
           actorId: p.id,
@@ -397,20 +406,23 @@ export class AccessSettingsService {
     }
     const due = new Date(r.effective_at).getTime() <= Date.now();
     const out = await this.db.transaction(async tx => {
+      await this.claim(tx, id, 'approved');
       const v = await one<{v: number}>(
         tx,
         'SELECT COALESCE(MAX(version),0)+1 AS v FROM access_changes WHERE agency_id=$1',
         [this.cfg.agencyId],
       );
-      await tx.query(
-        'UPDATE access_changes SET status=$2, concurred_by=$3, concurred_at=now(), version=$4, activated_at=$5 WHERE id=$1',
-        [
-          id,
-          due ? 'active' : 'scheduled',
-          p.id,
-          v!.v,
-          due ? new Date().toISOString() : null,
-        ],
+      await this.moved(
+        tx.query(
+          "UPDATE access_changes SET status=$2, concurred_by=$3, concurred_at=now(), version=$4, activated_at=$5 WHERE id=$1 AND status='approved'",
+          [
+            id,
+            due ? 'active' : 'scheduled',
+            p.id,
+            v!.v,
+            due ? new Date().toISOString() : null,
+          ],
+        ),
       );
       if (r.rollback_of)
         await tx.query(
@@ -436,6 +448,25 @@ export class AccessSettingsService {
     out.notify();
     await this.recompute();
     return {status: due ? 'active' : 'scheduled', version: out.version};
+  }
+
+  /**
+   * Locks the change's row for the decision's transaction and refuses with 409 when another decision changed its status since it was read,
+   * so a concurrence never overwrites a refusal or a second approval (the pattern of BreakGlassService.move).
+   */
+  private async claim(tx: Queryable, id: string, expected: string) {
+    const r = await one<{status: string}>(
+      tx,
+      'SELECT status FROM access_changes WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+      [id, this.cfg.agencyId],
+    );
+    if (r?.status !== expected)
+      throw new DomainError('wrong_state', DECIDED_MEANWHILE, 409);
+  }
+  /** Refuses with 409 when the guarded UPDATE changed no row. */
+  private async moved(update: Promise<{affectedRows?: number}>) {
+    if ((await update).affectedRows !== 1)
+      throw new DomainError('wrong_state', DECIDED_MEANWHILE, 409);
   }
 
   async withdraw(p: Principal, id: string): Promise<void> {

@@ -11,13 +11,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  apiEnv,
   bootWorld,
   BASE_URL,
   enrollPasskey,
   usePasskey,
   type SoftPasskey,
 } from './support.js';
-import {loadStateConfig} from '../server/config.js';
+import {loadStateConfig, roleName} from '../server/config.js';
+import {actionName, detailFields} from '../portal/pages/audit_labels.js';
+import {stageMarks} from '../server/domain/stages.js';
+import {workCase, workCaseToDetermination} from './case_work_fixture.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 import {EXCLUSION_LABELS, EXCLUSIONS} from '../server/domain/findings.js';
 import {
@@ -215,8 +219,16 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
   const stale = (await e.call(sup, 'GET', '/api/auth/me')).json;
   assert.equal(stale.stepUpValid, false);
   const cases = (await e.call(rev, 'GET', '/api/cases')).json;
-  // push a case to supervisory review directly in the database for brevity
-  await e.db.query('UPDATE cases SET stage=4 WHERE id=$1', [cases[0].id]);
+  // Work the case to supervisory review: clearing checks every earlier step again.
+  await workCase(
+    e.svc,
+    await e.auth.principalOf(
+      e.seeded.ids['reviewer1@demo.example'],
+      2,
+      new Date(),
+    ),
+    (cases as {id: string}[])[0].id,
+  );
   const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',
   });
@@ -606,4 +618,422 @@ test('Saving a case returns its new version, so two saves in a row both land; a 
   assert.equal(after.summary.version, (second.json as Saved).version);
   assert.equal(after.data.narrE, 'Interviewed the household by phone.');
   assert.equal(after.data.narrF, 'Computation matches the agency figure.');
+});
+
+test('the audit log names what each entry is about, and a passkey registration is not called an authenticator app (walkthrough F15, F16)', async () => {
+  const e = await apiEnv();
+  const adm = await e.signin('admin@demo.example');
+  const target = (
+    (await e.call(adm, 'GET', '/api/admin/users')).json as {
+      id: string;
+      email: string;
+      display_name: string;
+    }[]
+  ).find(u => u.email === 'reviewer1@demo.example')!;
+  assert.equal(
+    (
+      await e.call(adm, 'POST', `/api/admin/users/${target.id}/disable`, {
+        reason: 'Left the unit',
+      })
+    ).status,
+    200,
+  );
+  const aud = await e.signin('auditor@demo.example');
+  const rows = (
+    (await e.call(aud, 'GET', '/api/audit')).json as {
+      rows: {action: string; resource_name: string | null; detail: string}[];
+    }
+  ).rows;
+  const off = rows.find(r => r.action === 'user.disable')!;
+  assert.equal(off.resource_name, target.display_name);
+  // signin() registers a passkey, logged with method webauthn.
+  const enroll = rows.find(
+    r => r.action === 'auth.mfa.enroll' && r.detail.includes('webauthn'),
+  )!;
+  assert.equal(
+    actionName(enroll.action, enroll.detail),
+    'Registered a passkey or security key',
+  );
+  assert.equal(
+    actionName('auth.mfa.enroll', '{"method":"totp"}'),
+    'Set up an authenticator app',
+  );
+  const role = e.cfg.accountManagement.privilegedRoles[0];
+  assert.deepEqual(
+    detailFields(JSON.stringify({decision: 'approve', roles: [role]}), r =>
+      roleName(e.cfg, r),
+    ),
+    [
+      {label: 'Decision', value: 'Approved'},
+      {label: 'Roles', value: roleName(e.cfg, role)},
+    ],
+  );
+});
+
+test('QC figures start as copies of the agency figure: no result, no acceptance and no leaving Determination until each is entered or confirmed; Filed needs a document on the case', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  interface Row {
+    id: string;
+    stage: number;
+    type: string;
+  }
+  interface Rec {
+    summary: {version: number; stage: number};
+    data: {
+      sq: Record<string, number | boolean>;
+      sqCopied?: string[];
+      tasks: {st: string}[];
+      docs: {elem: number; label: string; st: string}[];
+    };
+    gate: {items: {ok: boolean; text: string}[]};
+  }
+  const list = (await e.call(rev, 'GET', '/api/cases')).json as Row[];
+  const row = list.find(x => x.type === 'Active' && x.stage === 0);
+  assert.ok(row, 'reviewer1 has an active case not yet begun');
+  const url = `/api/cases/${row.id}`;
+  const read = async () => (await e.call(rev, 'GET', url)).json as Rec;
+  const save = async (patch: object) =>
+    e.call(rev, 'PATCH', url, {version: (await read()).summary.version, patch});
+  const advance = async () =>
+    e.call(rev, 'POST', `${url}/advance`, {
+      version: (await read()).summary.version,
+    });
+  /** The error code and message of a refused call. */
+  const why = (r: {json: unknown}) =>
+    r.json as {error: string; message: string};
+  let c = await read();
+  assert.equal(c.data.sqCopied?.length, 11);
+  // Filed needs a document on the case.
+  const filed = c.data.docs.map((d, i) => (i ? d : {...d, st: 'Filed'}));
+  const refused = await save({docs: filed});
+  assert.equal(refused.status, 400);
+  assert.equal(why(refused).error, 'document_needed');
+  assert.match(why(refused).message, /Documents and income tab/);
+  const up = await e.call(rev, 'POST', `${url}/documents`, {
+    docType: 'PAYSTUB',
+    title: 'Pay stub',
+    fileName: 'stub.pdf',
+    mediaType: 'application/pdf',
+    contentBase64: Buffer.from('%PDF-1.4 a').toString('base64'),
+    periodEnd: '2026-10-01',
+  });
+  assert.equal(up.status, 200, JSON.stringify(up.json));
+  assert.equal((await save({docs: filed})).status, 200);
+  // Begin review and finish field investigation.
+  assert.equal((await advance()).status, 200);
+  c = await read();
+  await save({tasks: c.data.tasks.map(t => ({...t, st: 'Done'}))});
+  const hitl = (await e.call(rev, 'GET', '/api/hitl')).json as {
+    id: string;
+    caseId?: string;
+    status: string;
+  }[];
+  for (const t of hitl.filter(x => x.status === 'open'))
+    await e.call(rev, 'POST', `/api/hitl/${t.id}/decide`, {
+      accept: false,
+      reason: 'Reviewed; not needed for this case',
+    });
+  assert.equal((await advance()).status, 200);
+  c = await read();
+  const copiedItem = c.gate.items.find(i => i.text.includes('QC figure'));
+  assert.equal(copiedItem?.ok, false);
+  assert.match(copiedItem.text, /Still the agency figure: Household size/);
+  assert.ok(
+    !c.gate.items.some(i => i.text.includes('threshold')),
+    'no variance result is checked while figures are copies',
+  );
+  const accept = await save({compReviewed: true});
+  assert.equal(accept.status, 400);
+  assert.equal(why(accept).error, 'qc_figures_copied');
+  const leave = await advance();
+  assert.equal(leave.status, 409);
+  assert.equal(why(leave).error, 'gate_open');
+  // Entering a different figure takes it off the list; it cannot go back on.
+  const earned = Number(c.data.sq.earned) + 100;
+  assert.equal((await save({sq: {...c.data.sq, earned}})).status, 200);
+  c = await read();
+  assert.equal(c.data.sqCopied?.length, 10);
+  assert.ok(!c.data.sqCopied?.includes('earned'));
+  const back = await save({sqCopied: [...(c.data.sqCopied ?? []), 'earned']});
+  assert.equal(back.status, 400);
+  // Confirming the rest lets the reviewer accept the computation.
+  assert.equal((await save({sqCopied: []})).status, 200);
+  assert.equal((await save({compReviewed: true})).status, 200);
+  c = await read();
+  assert.equal(
+    c.gate.items.find(i => i.text.includes('QC figures entered'))?.ok,
+    true,
+  );
+});
+
+test('a supervisor return needs a comment that says what to reconsider, and the reviewer sees the comment on the returned case', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  const sup = await e.signin('supervisor@demo.example');
+  interface Row {
+    id: string;
+    reviewerId?: string;
+    returnComment?: string | null;
+  }
+  const mine = ((await e.call(rev, 'GET', '/api/cases')).json as Row[])[0];
+  await e.db.query('UPDATE cases SET stage=$2 WHERE id=$1', [
+    mine.id,
+    stageMarks(e.cfg).supervisory_review,
+  ]);
+  const url = `/api/cases/${mine.id}/clearance`;
+  const bare = await e.call(sup, 'POST', url, {decision: 'returned'});
+  assert.equal(bare.status, 400);
+  const why = bare.json as {error: string; message: string};
+  assert.equal(why.error, 'comment_required');
+  assert.match(why.message, /^Enter a comment/);
+  const comment = 'Check the wage stub dates against the sample month.';
+  const ok = await e.call(sup, 'POST', url, {decision: 'returned', comment});
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  const back = ((await e.call(rev, 'GET', '/api/cases')).json as Row[]).find(
+    x => x.id === mine.id,
+  );
+  assert.equal(back?.returnComment, comment);
+});
+
+test('a case cleared after its due date stays listed with how many days late, and the supervisor who cleared it is named', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  const sup = await e.signin('supervisor@demo.example');
+  interface Row {
+    id: string;
+    due: string;
+    clearedDaysLate?: number | null;
+    clearedByName?: string | null;
+  }
+  const [first, second] = (await e.call(rev, 'GET', '/api/cases'))
+    .json as Row[];
+  const supId = (
+    await e.db.query<{id: string; display_name: string}>(
+      'SELECT id, display_name FROM users WHERE email=$1',
+      ['supervisor@demo.example'],
+    )
+  ).rows[0];
+  const cleared = stageMarks(e.cfg).cleared;
+  // Cleared 3 days after the due date, and a second case cleared on the day it was due.
+  await e.db.query(
+    "UPDATE cases SET stage=$2, cleared_by=$3, cleared_at=(due_date + 3) + time '12:00' WHERE id=$1",
+    [first.id, cleared, supId.id],
+  );
+  await e.db.query(
+    "UPDATE cases SET stage=$2, cleared_by=$3, cleared_at=due_date + time '12:00' WHERE id=$1",
+    [second.id, cleared, supId.id],
+  );
+  const rows = (await e.call(sup, 'GET', '/api/cases')).json as Row[];
+  const late = rows.find(x => x.id === first.id);
+  assert.equal(late?.clearedDaysLate, 3);
+  assert.equal(late?.clearedByName, supId.display_name);
+  assert.equal(rows.find(x => x.id === second.id)?.clearedDaysLate, 0);
+  const rec = (await e.call(sup, 'GET', `/api/cases/${first.id}/record`))
+    .json as {record: {cleared_by_name: string | null}};
+  assert.equal(rec.record.cleared_by_name, supId.display_name);
+});
+
+test('the Federal upload file names the reviewer and supervisor by staff reference number, refuses in plain words when one has none, and ends with the jurisdiction name from settings', async () => {
+  const e = await env();
+  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
+  const rev = await P('reviewer1@demo.example');
+  const caseId = (await e.svc.list(rev)).find(c => c.stage === 0)!.id;
+  await workCase(e.svc, rev, caseId);
+  await e.svc.clearance(await P('supervisor@demo.example'), caseId, {
+    decision: 'cleared',
+  });
+  const dir = await e.signin('director@demo.example');
+  const refOf = async (m: string) =>
+    (
+      await e.db.query<{staff_ref: string}>(
+        'SELECT staff_ref FROM users WHERE id=$1',
+        [e.seeded.ids[m]],
+      )
+    ).rows[0].staff_ref;
+  const revRef = await refOf('reviewer1@demo.example');
+  const supRef = await refOf('supervisor@demo.example');
+  await e.db.query('UPDATE users SET staff_ref=NULL WHERE id=$1', [rev.id]);
+  const refused = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(refused.status, 409);
+  const why = refused.json as {error: string; message: string};
+  assert.equal(why.error, 'staff_ref_missing');
+  assert.match(why.message, /Rosa Alvarez \(reviewer on review \d+\)/);
+  await e.db.query('UPDATE users SET staff_ref=$2 WHERE id=$1', [
+    rev.id,
+    revRef,
+  ]);
+  const made = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const id = (made.json as {id: string}).id;
+  const file = (
+    (await e.call(dir, 'GET', `/api/transmittals/${id}`)).json as {
+      file: string;
+    }
+  ).file;
+  assert.ok(file.includes(`{380.A.Reviewer}${revRef}`));
+  assert.ok(file.includes(`{380.A.Supervisor}${supRef}`));
+  assert.ok(!file.includes(rev.id), 'no internal user id in the file');
+  const trailer = file.trimEnd().split('\n').at(-1) ?? '';
+  assert.ok(
+    trailer.includes(`$${e.cfg.brand.jurisdictionName}$`),
+    'the trailer names the jurisdiction from settings',
+  );
+});
+
+test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 item 7) stores no item 8 or item 10 and is not counted', async () => {
+  const e = await env();
+  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
+  const rev = await P('reviewer1@demo.example');
+  const open = (await e.svc.list(rev)).filter(
+    c => c.stage === 0 && c.type === 'Active',
+  );
+  assert.ok(open.length >= 2, 'reviewer1 has two active cases not begun');
+  const [done, notDone] = open;
+  await workCase(e.svc, rev, done.id, true, '1');
+  await workCase(e.svc, rev, notDone.id, true, '2');
+  const stored = async (id: string) =>
+    (
+      await e.db.query<{item8: number | null; error_amount: string | null}>(
+        'SELECT item8, error_amount FROM cases WHERE id=$1',
+        [id],
+      )
+    ).rows[0];
+  assert.notEqual((await stored(done.id)).item8, null);
+  assert.deepEqual(await stored(notDone.id), {item8: null, error_amount: null});
+  const sup = await e.signin('supervisor@demo.example');
+  const a = (await e.call(sup, 'GET', '/api/analytics')).json as {
+    cases: number;
+  };
+  assert.equal(a.cases, 1, 'only the complete review is counted');
+});
+
+test('a case moved past Determination by hand cannot be cleared: the earlier stage checks run again before the result is frozen', async () => {
+  const e = await env();
+  const rev = await e.auth.principalOf(
+    e.seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const sup = await e.signin('supervisor@demo.example');
+  const c = (await e.svc.list(rev)).find(
+    x => x.stage === 0 && x.type === 'Active',
+  )!;
+  const marks = stageMarks(e.cfg);
+  const moved = await e.call(sup, 'POST', `/api/cases/${c.id}/move-stage`, {
+    toStage: marks.file_assembly,
+    reason: 'Moved forward to test the checks',
+    version: c.version,
+  });
+  assert.equal(moved.status, 200, JSON.stringify(moved.json));
+  let g = await e.svc.get(rev, c.id);
+  const words = 'The reviewer wrote the case and worksheet narratives.';
+  await e.svc.update(
+    rev,
+    c.id,
+    {
+      narrE: words,
+      narrF: words,
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
+    },
+    g.summary.version,
+  );
+  g = await e.svc.get(rev, c.id);
+  await e.svc.advance(rev, c.id, g.summary.version);
+  const r = await e.call(sup, 'POST', `/api/cases/${c.id}/clearance`, {
+    decision: 'cleared',
+  });
+  assert.equal(r.status, 409);
+  const why = r.json as {error: string; message: string};
+  assert.equal(why.error, 'gate_open');
+  assert.match(why.message, /earlier steps are finished/);
+  assert.match(why.message, /Computation sheet reviewed and accepted/);
+  const frozen = await e.db.query(
+    'SELECT 1 FROM case_results WHERE case_id=$1',
+    [c.id],
+  );
+  assert.equal(frozen.rows.length, 0, 'nothing is frozen');
+});
+
+test('sending a case to supervisory review on an old version is refused and leaves no open supervisory review task', async () => {
+  const e = await env();
+  const rev = await e.auth.principalOf(
+    e.seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const c = (await e.svc.list(rev)).find(
+    x => x.stage === 0 && x.type === 'Active',
+  )!;
+  await workCase(e.svc, rev, c.id, false);
+  const old = (await e.svc.get(rev, c.id)).summary.version;
+  await e.svc.update(
+    rev,
+    c.id,
+    {narrE: 'One more line from the reviewer.'},
+    old,
+  );
+  const jar = await e.signin('reviewer1@demo.example');
+  const r = await e.call(jar, 'POST', `/api/cases/${c.id}/advance`, {
+    version: old,
+  });
+  assert.equal(r.status, 409);
+  const tasks = await e.db.query(
+    "SELECT 1 FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-3'",
+    [c.id],
+  );
+  assert.equal(tasks.rows.length, 0, 'no task is left behind');
+  const now = (await e.svc.get(rev, c.id)).summary.version;
+  assert.equal(
+    (await e.call(jar, 'POST', `/api/cases/${c.id}/advance`, {version: now}))
+      .status,
+    200,
+  );
+  const after = await e.db.query(
+    "SELECT 1 FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-3' AND status='open'",
+    [c.id],
+  );
+  assert.equal(after.rows.length, 1);
+});
+
+test('an initial-month case cannot leave Determination: proration from the application date is not computed yet, and the check says so in plain words', async () => {
+  const e = await env();
+  const rev = await e.auth.principalOf(
+    e.seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const c = (await e.svc.list(rev)).find(
+    x => x.stage === 0 && x.type === 'Active',
+  )!;
+  await workCaseToDetermination(e.svc, rev, c.id);
+  const jar = await e.signin('reviewer1@demo.example');
+  const url = `/api/cases/${c.id}`;
+  interface Rec {
+    summary: {version: number};
+    data: {sq: Record<string, unknown>};
+    gate: {items: {ok: boolean; text: string}[]};
+  }
+  let g = (await e.call(jar, 'GET', url)).json as Rec;
+  assert.ok(
+    g.gate.items.every(i => i.ok),
+    'ready to leave before the change',
+  );
+  const saved = await e.call(jar, 'PATCH', url, {
+    version: g.summary.version,
+    patch: {sq: {...g.data.sq, initial: true}},
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  g = (await e.call(jar, 'GET', url)).json as Rec;
+  const item = g.gate.items.find(i => i.text.includes('initial month'));
+  assert.equal(item?.ok, false);
+  assert.match(item.text, /prorated from the date of application/);
+  const leave = await e.call(jar, 'POST', `${url}/advance`, {
+    version: g.summary.version,
+  });
+  assert.equal(leave.status, 409);
 });

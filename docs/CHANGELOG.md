@@ -12,6 +12,19 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-09 Case review walkthrough fixes and review findings, branch build/case
+
+- QC figures start as copies of the agency figure and must each be entered or confirmed. Until then no result shows, the computation cannot be accepted and the case cannot leave Determination.
+- A verification item can be marked Filed only with a document on the case.
+- A supervisor's return comment error shows at the comment box. Home and notifications name a returned case, with the comment.
+- Case chat facts show plain names, and money facts are typed in dollars.
+- Timeliness lists cases finished late, with the days late. The Case record tab shows named fields and the clearer's name.
+- The Federal upload file names the reviewer and supervisor by staff reference number, and refuses when one is missing.
+- Income rounds to the whole dollar by default (7 CFR 273.10(e)(1)(ii)(A)); line 11 follows the option.
+- Error counts use complete reviews (disposition 1) only, and codes 2 to 4 store no item 8 or item 10.
+- Clearing checks every earlier step again. Assign, suggestion decisions and the supervisory review task use version checks or one transaction. Quick edits on the case page merge into the newest record.
+- An initial-month case cannot be finished until proration is built (backlog).
+
 ## 2026-11-09 Four gaps found by using the screens: upload file save, household language, plan approver, Turn on
 
 Staff walked through 4 workflows on the training copy (case review to the Federal upload file, letters and language access, disputes and hearings, accounts). These 4 stopped a task outright.

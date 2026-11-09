@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that QA reviews stay apart from the QC sample, counts and Federal export (X-2.1), and that the per-worker QA count sets the next draw (X-2.2).
+ * @file Tests that QA reviews stay apart from the QC sample, counts and Federal export (X-2.1), that a case in the QC sample list in any month is never uploaded or drawn even when it was sampled after the upload, and that the per-worker QA count sets the next draw (X-2.2).
  * @module qa_sampling.verify.test
  * @see X-2.1; X-2.2
  * @remarks
@@ -210,4 +210,34 @@ test('X-2.2: the per-worker count sets how many reviews each worker gets, and a 
     (e: {status?: number}) => e.status === 403,
   );
   assert.deepEqual(await w.qa.settings(sup), {perWorkerCount: 3});
+});
+
+test('X-2.1: a case put in the QC sample after the upload, or sampled in another month, is never drawn or uploaded as a QA case', async () => {
+  const w = await world();
+  const sup = await w.P('supervisor@demo.example');
+  await w.qa.setCount(sup, 5);
+  await w.qa.loadPool(sup, {
+    period: MONTH,
+    rows: rows('W1', 'QA8001', 'QA8002', 'QA8003'),
+  });
+  // Loaded after the upload: one in the same month, one in an earlier month.
+  await seedQcSample(w, MONTH, 'QA8001');
+  await seedQcSample(w, '2026-05', 'QA8002');
+  const d = await w.qa.draw(sup, {period: MONTH, source: 'upload'});
+  assert.equal(d.drawn, 1, 'only QA8003 is left to draw');
+  assert.equal(d.excludedQc, 2);
+  const drawn = await q<{case_ref: string}>(
+    w.db,
+    'SELECT case_ref FROM qa_reviews WHERE agency_id=$1',
+    [w.cfg.agencyId],
+  );
+  assert.deepEqual(
+    drawn.map(r => r.case_ref),
+    ['QA8003'],
+  );
+  // A case sampled in another month is refused at upload too.
+  await assert.rejects(
+    () => w.qa.loadPool(sup, {period: '2026-09', rows: rows('W1', 'QA8002')}),
+    (e: {code?: string}) => e.code === 'in_qc_sample',
+  );
 });

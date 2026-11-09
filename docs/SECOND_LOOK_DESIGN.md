@@ -123,7 +123,7 @@ A database check keeps `unavailable` and its reason together. The audit entry ho
 | Task                                             | Who                                                                      | Extra rule                                                          |
 | ------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | Start a run for a sample month                   | QC director                                                              | The list must be on                                                 |
-| Work the list and record a decision              | QC supervisor. A QC reviewer works only the cases a supervisor gave them | A decision is never edited. A newer one replaces it in view         |
+| Work the list and record a decision              | QC supervisor. A QC reviewer works only the cases a supervisor gave them | A decision is never edited. A reviewed decision is final            |
 | Give a case to a reviewer                        | QC supervisor                                                            | The reviewer reports to that supervisor                             |
 | Read run reports and see why each case is listed | QC director, policy staff, Federal reviewer                              | These people cannot decide or assign                                |
 | Prepare evidence and propose a settings change   | Agency administrator                                                     | A reason of at least 10 characters                                  |
@@ -138,7 +138,9 @@ The work list holds every flagged case plus an equal number of cases that were n
 
 The list is in a seeded random order. The seed is stored with the run, so the same run reproduces. The seed is never sent to a browser.
 
-The person who works the list sees a case number and whether a decision exists. They do not see which group a case is in or which rules fired until they record a decision. People with read access see both from the start.
+The person who works the list sees a case number and whether a decision exists. They do not see which group a case is in or which rules fired until they record a reviewed decision. A "not reviewed" decision shows neither, and a newer decision can follow it. A reviewed decision is final, so a person cannot see the group and then change the answer. People with read access see both from the start.
+
+When the list is turned off, including an emergency off, the people who work a list made under the settings cannot open it, record a decision or give a case to a reviewer. People with read access can still read it.
 
 A decision is one of three values:
 
@@ -177,13 +179,13 @@ The agency administrator uploads labelled past cases and confirms that every cas
 {% step %}
 ### Propose the change
 
-The agency administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list.
+The agency administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list. Turning a list on also needs an open record in the model source register for the source that `MANIFEST.json` names in `source`. The register is in `server/domain/model_sources.ts` (X-3.5). A folder whose manifest names no source holds only lists the agency learned from its own reviews.
 {% endstep %}
 
 {% step %}
 ### Approve the change
 
-The QC director signs in with a second sign-in step inside the time window set by `auth.mfa.stepUpMinutes` in `settings/policy/base.json`. The director writes a note of at least 10 characters. The server loads the list again and runs the gates with the director as approver. It refuses the change if the director also proposed it or prepared the evidence.
+The QC director signs in with a second sign-in step inside the time window set by `auth.mfa.stepUpMinutes` in `settings/policy/base.json`. The director writes a note of at least 10 characters. The server loads the list again and runs the gates with the director as approver. It refuses the change if the director also proposed it or prepared the evidence. It checks the model source record again, so a record ended after the proposal stops the approval.
 {% endstep %}
 
 {% step %}
@@ -241,11 +243,20 @@ The fairness report compares groups the agency names, such as household size. It
 
 For each group the report gives the false-flag rate first. That is the share of error-free households pulled for extra review. It then gives recall, precision and the share unavailable. Fisher's exact test compares each group with the rest. The Holm method corrects for the number of tests. A difference counts only when it is at least `MIN_DIFFERENCE_DEFAULT`.
 
-The approver reads the report. The report never blocks a go-live and never changes a rule. Race, ethnicity and disability are never inputs. Two features describe household makeup: an elderly or disabled member, and children. The code does not yet record why an agency keeps them as inputs. See [Open questions for Graham](#open-questions-for-graham).
+The approver reads the report. The report never blocks a go-live and never changes a rule. Race and ethnicity are never inputs. Disability is an input: it is part of `elderly_disabled_i`.
+
+Four inputs describe who is in the household. They can stand in for protected traits such as age, disability and family status, so they are protected proxies:
+
+- `elderly_disabled_i`: an elderly or disabled member
+- `children_i`: children in the household
+- `married`: a married couple in the household
+- `percent_abawd`: the share of members who are able-bodied adults without dependents
+
+Each one is also a fairness group on every labelled case from the agency's own reviews, named after the input. The values are yes or no, and none, some or all for `percent_abawd`. A case with no value for the input is shown and not compared. Household size and office are groups too. The code does not yet record why an agency keeps these four as inputs. See [Open questions for Graham](#open-questions-for-graham).
 
 ## Monthly accuracy check
 
-The accuracy check compares the share of reviewed flagged cases that needed a correction with the precision the approval evidence stated. A person starts the check from the Settings tab. It raises an alert when a month falls short.
+The accuracy check compares two figures that use the same measure. The approval evidence states the back-test precision: the share of flagged cases with a QC error. The check counts the same share on real cases: the flagged cases on work lists whose final QC result is an error. A supervisor's recheck decision does not change it. Only closed reviews count, and only cases scored by the exact file the evidence scored (same name and digest). The health gate uses the same figure. A person starts the check from the Settings tab. It raises an alert when a month falls short.
 
 A month with fewer than `THIN_REVIEWED` reviewed cases is labelled thin and never judged. The check uses the levels thin, ok, warning and alert, defined in `server/domain/model_monitoring.ts`.
 

@@ -123,7 +123,12 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
         (a, b) =>
           a.at.localeCompare(b.at) || a.channel.localeCompare(b.channel),
       );
-  return {cfg, db, n, admin, caseRows, letter, consent, list};
+  const sup = await auth.principalOf(
+    seeded.ids['supervisor@demo.example'],
+    2,
+    new Date(),
+  );
+  return {cfg, db, n, admin, sup, caseRows, letter, consent, list};
 }
 
 test('DE-5.1: a text and an email reminder are queued at each configured point and sent at that time, once', async () => {
@@ -496,5 +501,24 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   await assert.rejects(
     mailOnly.send({to: 'x', body: 'x', language: 'en', channel: 'voice'}),
     (e: {code?: string}) => e.code === 'CHANNEL_UNSUPPORTED',
+  );
+});
+
+test('a role without contact permission rights is refused with who can record it, named from the roles that hold the permission', async () => {
+  const w = await world();
+  const who = w.n.policy.roleNamesHolding('notify:manage')!;
+  await assert.rejects(
+    w.n.grantConsent(w.sup, {
+      caseRef: w.caseRows[0].case_number,
+      channel: 'sms',
+      address: '+13025550100',
+      source: 'told the reviewer by phone',
+      language: 'en',
+      timezone: 'America/New_York',
+    }),
+    (e: {status?: number; message: string}) =>
+      e.status === 403 &&
+      e.message ===
+        `You do not have permission to record contact permission. Ask someone with the ${who} role to do it.`,
   );
 });

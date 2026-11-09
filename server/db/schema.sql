@@ -60,12 +60,12 @@ CREATE TABLE IF NOT EXISTS scim_group_members (
 );
 CREATE INDEX IF NOT EXISTS scim_group_members_user ON scim_group_members (user_id);
 
--- Notices to staff about their own account, such as a sign-in identity being linked or removed (NIST SP 800-63C-4 sec. 3.8). Shown at the next sign-in.
+-- Notices to staff about their own account, such as a sign-in identity being linked or removed (NIST SP 800-63C-4 sec. 3.8), and to an administrator about the decision on a role request they sent. Shown at the next sign-in.
 CREATE TABLE IF NOT EXISTS account_notices (
   id         TEXT PRIMARY KEY,
   agency_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
-  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning','sign_in_reset')),
+  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning','sign_in_reset','role_request_decided','sign_in_method_added')),
   message    TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   read_at    TIMESTAMPTZ,
@@ -1173,7 +1173,7 @@ CREATE TABLE IF NOT EXISTS role_grant_requests (
   id TEXT PRIMARY KEY,
   agency_id TEXT NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id),
-  roles TEXT NOT NULL,                             -- JSON list of the privileged roles asked for
+  roles TEXT NOT NULL,                             -- JSON list of the full role set the account gets on approval (at least one privileged role)
   roles_at_request TEXT NOT NULL CHECK (jsonb_typeof(roles_at_request::jsonb) = 'array'),  -- the account's roles when the request was sent, a sorted JSON list; approval is refused when the roles now differ (NIST 800-53 AC-2(7))
   requested_by TEXT NOT NULL REFERENCES users(id),
   requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),

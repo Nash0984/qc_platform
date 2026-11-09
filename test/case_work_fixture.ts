@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Takes a case through the review stages in tests: to Determination with every gate met (an active case is coded complete unless the test names another FNS-380-1 item 7 disposition), and on to supervisory review.
+ * @file Takes a case through the review stages in tests: to Determination with every gate met (each QC figure confirmed, an active case is coded complete unless the test names another FNS-380-1 item 7 disposition), and on to supervisory review.
  * @module case_work_fixture
  * @remarks
  * Data handled: synthetic test data only.
@@ -47,7 +47,8 @@ export async function workCaseToDetermination(
     g = await svc.get(rev, caseId);
     V = g.variance!;
   }
-  const patch: Record<string, unknown> = {compReviewed: true};
+  // The reviewer confirms each QC figure copied from the agency figure before accepting the computation.
+  const patch: Record<string, unknown> = {sqCopied: [], compReviewed: true};
   if (disposition !== null && g.summary.type === 'Active')
     patch.disposition = disposition;
   if (V.over)
@@ -86,7 +87,8 @@ export async function workCase(
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
+      // Filed needs a document on the case; these tests add none, so each item is marked Requested.
+      docs: g.data.docs.map(d => ({...d, st: 'Requested' as const})),
     },
     g.summary.version,
   );

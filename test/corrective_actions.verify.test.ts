@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
+ * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, one winner when two moves race, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
@@ -189,6 +189,32 @@ test('X-18.1: a plan walks draft, submitted, approved, in progress, closed with 
     );
 });
 
+test('X-18.1: two moves of one plan at the same time: one applies, the other is refused and changes nothing', async () => {
+  const w = await world();
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix shelter costs',
+    ownerUserId: w.owner.id,
+  });
+  await w.ca.move(w.author, id, 'submitted', undefined, ymd(30));
+  const r = await Promise.allSettled([
+    w.ca.move(w.approver, id, 'approved'),
+    w.ca.move(w.author, id, 'draft', 'needs more detail'),
+  ]);
+  const won = r.filter(x => x.status === 'fulfilled');
+  const lost = r.filter(x => x.status === 'rejected');
+  assert.equal(won.length, 1, 'exactly one move applies');
+  assert.equal(lost.length, 1);
+  const e = lost[0].reason as DomainError;
+  assert.equal(e.status, 409);
+  assert.equal(e.code, 'wrong_state');
+  const h = await w.ca.history(w.author, id);
+  assert.equal(
+    h.filter(x => x.from === 'submitted').length,
+    1,
+    'one event row for the move that applied',
+  );
+});
+
 test('X-18.2: due-soon and overdue alerts reach the owner and supervisor; far-off and closed plans raise none', async () => {
   const w = await world();
   await w.alerts.createRule(w.admin, {
@@ -267,6 +293,39 @@ test('X-18.1: the State QC director approves a plan one policy staff member wrot
     w.ca.move(w.director, own.id, 'approved'),
     /someone else must approve/,
   );
+});
+
+test('X-18.1: whoever returns a plan to draft or submits it cannot approve it, so a director cannot change the due date and then approve', async () => {
+  const w = await world();
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    ownerUserId: w.owner.id,
+  });
+  await w.ca.move(w.author, id, 'submitted', undefined, ymd(30));
+  await w.ca.move(w.director, id, 'draft', 'Due date is too far out');
+  await w.ca.move(w.director, id, 'submitted', undefined, ymd(90));
+  await assert.rejects(
+    w.ca.move(w.director, id, 'approved'),
+    /changed or submitted this plan, so someone else must approve it/,
+  );
+  // Another approver still can.
+  assert.deepEqual(await w.ca.move(w.approver, id, 'approved'), {
+    status: 'approved',
+  });
+});
+
+test('a plan keeps what it will do, and the list returns it with the plan', async () => {
+  const w = await world();
+  const description =
+    'Train office 12 on wage checks. Answers the wages findings in the FY2026 sample.';
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    description,
+  });
+  const listed = (
+    (await w.ca.list(w.author)) as {id: string; description: string | null}[]
+  ).find(r => r.id === id);
+  assert.equal(listed?.description, description);
 });
 
 test('X-2.7: a plan cannot be submitted until it names an owner', async () => {

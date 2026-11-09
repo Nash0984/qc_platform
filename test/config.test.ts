@@ -18,6 +18,7 @@ import {
   AgencyConfigSchema,
   loadStateConfig,
   mergeConfig,
+  roleName,
   validateInvariants,
 } from '../server/config.js';
 
@@ -107,6 +108,17 @@ test('open decisions are read from the configuration: Delaware lists what it has
   assert.ok(
     openDecisions(de).find(d => d.key === 'identity_provider')!.blocksGoLive,
   );
+  // Emergency access names the roles from the settings and links once, to the Emergency access page (walkthrough F14).
+  const bg = openDecisions(de).find(d => d.key === 'break_glass')!;
+  const holders = (perm: string) =>
+    Object.entries(de.roles)
+      .filter(([, r]) => r.permissions.includes(perm))
+      .map(([id]) => roleName(de, id));
+  for (const n of holders('breakglass:approve'))
+    assert.ok(bg.who.includes(n), n);
+  for (const n of holders('user:admin')) assert.ok(bg.how.includes(n), n);
+  assert.equal(bg.page, 'emergency');
+  assert.doesNotMatch(bg.how, /configuration/i);
 });
 
 test('the API contract is public by default, a State can turn it off, and a non-yes-or-no value is refused', () => {
@@ -260,5 +272,16 @@ test('policyChat.search: off by default; an agency can turn it on; a wrong size,
   assert.match(
     validateInvariants(withSearch(on, [])).join(' '),
     /add the host of https:\/\/embed\.agency\.example\/v1 to outboundHosts/,
+  );
+  // The key goes to this server, so plain http and an address carrying a user or password are refused; a server on the same machine may use http.
+  for (const baseUrl of [
+    'http://embed.agency.example/v1',
+    'https://user:pw@embed.agency.example/v1',
+  ])
+    assert.throws(() => withSearch({...on, baseUrl}), /plain https address/);
+  assert.equal(
+    withSearch({...on, baseUrl: 'http://localhost:8080/v1'}, ['localhost'])
+      .policyChat?.search?.baseUrl,
+    'http://localhost:8080/v1',
   );
 });

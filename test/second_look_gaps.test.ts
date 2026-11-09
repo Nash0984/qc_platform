@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the extra check list's production health figure (computed from reviewed flagged cases and never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
+ * @file Tests for the extra check list's production health figure (the share of flagged cases with a QC error in their final result, for the exact list digest, never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
  * @module second_look_gaps.test
  * @see docs/SECOND_LOOK_DESIGN.md (slices 7 and 8)
  * @remarks
@@ -133,38 +133,60 @@ async function world() {
   };
 }
 
-test('production health counts reviewed flagged cases only, and nothing reviewed is null not zero', async () => {
-  const {e, agency, svc, sup} = await world();
-  assert.deepEqual(await productionHealth(e.db, agency, 'x_budget05.csv'), {
+test('production health is the share of flagged cases whose final QC result is an error, for this exact list file only; nothing judged is null not zero', async () => {
+  const {e, agency, svc} = await world();
+  const sha = createHash('sha256').update(text).digest('hex');
+  assert.deepEqual(await productionHealth(e.db, e.cfg, 'x_budget05.csv', sha), {
     labelled: 0,
     rollingPrecision: null,
   });
   const run = await svc.scoreFile(MONTH, model(), 'job:second_look');
   const flagged = (
-    await svc.workList({...sup, roles: ['qc_supervisor']}, run.id)
-  ).filter(x => x.arm !== 'comparison');
-  assert.ok(flagged.length >= 4);
-  const items = (
-    await e.db.query<{prediction_id: string}>(
-      "SELECT prediction_id FROM second_look_worklist WHERE run_id=$1 AND arm='flagged' ORDER BY position",
+    await e.db.query<{case_id: string}>(
+      "SELECT case_id FROM second_look_worklist WHERE run_id=$1 AND arm='flagged' ORDER BY position",
       [run.id],
     )
-  ).rows.map(r => r.prediction_id);
-  await svc.recordDisposition(sup, run.id, items[0], 'reviewed_corrected');
-  await svc.recordDisposition(sup, run.id, items[1], 'reviewed_no_issue');
-  await svc.recordDisposition(
-    sup,
-    run.id,
-    items[2],
-    'not_reviewed',
-    'No time before the deadline',
+  ).rows.map(r => r.case_id);
+  assert.ok(flagged.length >= 4);
+  // Three flagged cases are closed: one ineligible (an error), two correct. The fourth stays open, so it has no final result.
+  const results: [string, number][] = [
+    [flagged[0], 4],
+    [flagged[1], 1],
+    [flagged[2], 1],
+  ];
+  for (const [id, item8] of results) {
+    await e.db.query(
+      "UPDATE cases SET stage=stage_mark('cleared') WHERE id=$1",
+      [id],
+    );
+    await e.db.query(
+      "INSERT INTO case_results (case_id,round,agency_id,item8,allotment_cents,error_amount_cents,below_tier,input_hash,rule_trace,rule_set_hash,frozen_by) VALUES ($1,1,$2,$3,30000,$4,false,$5,'[]',$5,'test')",
+      [id, agency, item8, item8 === 4 ? 30000 : 0, 'a'.repeat(64)],
+    );
+  }
+  // A supervisor's recheck decision does not change the measure.
+  const pid = (
+    await e.db.query<{prediction_id: string}>(
+      'SELECT prediction_id FROM second_look_worklist WHERE run_id=$1 AND case_id=$2',
+      [run.id, flagged[1]],
+    )
+  ).rows[0].prediction_id;
+  await e.db.query(
+    "INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,'reviewed_corrected','sup-1')",
+    [randomUUID(), agency, run.id, pid],
   );
-  const h = await productionHealth(e.db, agency, 'x_budget05.csv');
-  assert.deepEqual(h, {labelled: 2, rollingPrecision: 0.5});
-  assert.deepEqual(await productionHealth(e.db, agency, 'other_budget05.csv'), {
-    labelled: 0,
-    rollingPrecision: null,
-  });
+  const h = await productionHealth(e.db, e.cfg, 'x_budget05.csv', sha);
+  assert.equal(h.labelled, 3, 'the open case is not counted');
+  assert.equal(h.rollingPrecision, 1 / 3);
+  assert.deepEqual(
+    await productionHealth(e.db, e.cfg, 'x_budget05.csv', 'c'.repeat(64)),
+    {labelled: 0, rollingPrecision: null},
+    'a list published again under the same name starts a new record',
+  );
+  assert.deepEqual(
+    await productionHealth(e.db, e.cfg, 'other_budget05.csv', sha),
+    {labelled: 0, rollingPrecision: null},
+  );
 });
 
 test('the supervisor sees only their own reviewers; others are refused', async () => {

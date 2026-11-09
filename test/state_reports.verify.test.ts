@@ -42,7 +42,7 @@ async function world() {
       JSON.stringify(d),
     ]);
     await db.query(
-      "UPDATE cases SET sample_month=$2, office=$3, item8=2, error_amount=$4, case_type='Active', stage=$5 WHERE id=$1",
+      "UPDATE cases SET disposition='1', sample_month=$2, office=$3, item8=2, error_amount=$4, case_type='Active', stage=$5 WHERE id=$1",
       [id, month, office, amount, stage],
     );
   };

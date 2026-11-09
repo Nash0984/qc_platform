@@ -122,6 +122,11 @@ export class DocumentService {
   private maxBytes() {
     return this.cfg.documents.maxUploadBytes;
   }
+  /** The largest upload request body: the file limit in base64 (4 characters for every 3 bytes, RFC 4648 sec. 4) plus room for the other JSON fields. The route takes it, so a file at the limit reaches the size check here and gets its plain message. */
+  uploadBodyLimit(): number {
+    const JSON_ROOM = 64 * 1024;
+    return Math.ceil(this.maxBytes() / 3) * 4 + JSON_ROOM;
+  }
 
   /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. With no scanner set (test and training copies only; production refuses to start), the file is not scanned. */
   private async virusCheck(p: Principal, caseId: string, bytes: Buffer) {

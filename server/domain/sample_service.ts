@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan (a formula, or an alternative design with the FNA approval reference), loads the sample list of drawn records and refuses a row that would replace a drawn household, reads the plan with the cases drawn so far and a notice when the list falls further behind the plan than the agency's undersampling limit, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
+ * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan (a formula, or an alternative design with the FNA approval reference), loads the sample list of drawn records and refuses a row that would replace a drawn household, reads the plan with the cases drawn so far, the year's reviews that are not on the sample list, and a notice when the list falls further behind the plan than the agency's undersampling limit, and computes the agency-weighted payment error rate beside the FNA-published rate with the cost-share tier it implies.
  * @module domain/sample_service
  * @see 7 CFR 275.11(a)(2), 275.11(b), 275.11(b)(4), 275.11(c)(1), 275.11(c)(2); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
  * @remarks
@@ -366,6 +366,14 @@ export class SampleService {
       frames.map(f => [f.sample_month, Number(f.universe_size)]),
     );
     const lmap = new Map(list.map(l => [l.sample_month, l]));
+    // QC reviews in this year's sample months that are not on the loaded sample list do not count as drawn. Say so, so "drawn to date 0" is not read as "no reviews".
+    const inYear = await one<{reviews: number; off_list: number}>(
+      this.db,
+      "SELECT count(*)::int AS reviews, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM sample_list s WHERE s.agency_id=c.agency_id AND s.review_no=c.review_no))::int AS off_list FROM cases c WHERE c.agency_id=$1 AND c.case_type=$2 AND c.kind='qc' AND c.sample_month = ANY($3)",
+      [this.t, caseType, months],
+    );
+    const reviewsInThisYear = inYear?.reviews ?? 0,
+      notOnSampleList = inYear?.off_list ?? 0;
     const undersampling = this.undersampling(
       fiscalYear,
       months,
@@ -431,6 +439,11 @@ export class SampleService {
       })),
       growth,
       ...undersampling,
+      reviewsInThisYear,
+      notOnSampleList,
+      offListNotice: notOnSampleList
+        ? `${notOnSampleList} of the ${reviewsInThisYear} ${caseType} reviews with a sample month in fiscal year ${fiscalYear} are not on the loaded sample list, so they are not counted as drawn and the shortfall cannot be checked. Load the sample list for those months.`
+        : null,
     };
   }
 

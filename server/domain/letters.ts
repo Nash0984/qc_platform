@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a saved check record and delivered language for each letter, a contact record entry for each letter, a tagged PDF of each letter saved when its print batch is made (and a joined PDF of the whole batch for printing), returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
+ * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases (in the household's recorded written language unless staff give a reason, which is logged; dated today or later; a notice of a cut needs its effective date and the benefit before the change), batches that refuse a letter on a case the person cannot read or a letter whose date has passed, print and mail-house files that leave out cases the person cannot read and log each read, a saved check record and delivered language for each letter, a contact record entry for each letter, a tagged PDF of each letter saved when its print batch is made (and a joined PDF of the whole batch for printing), returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
  * @module domain/letters
  * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6; X-11.1; X-13.1; X-13.2; X-13.3
  * @remarks
@@ -74,6 +74,8 @@ const csv = (s: string | null) =>
 /** "verification request" becomes "Verification request". */
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The household head's name from the case, for the address block of a printed letter. */
+const HEAD_SQL = "c.data::jsonb->'face'->>'head' AS head";
 /** The columns policy.canReadCase needs, selected next to a letter. */
 const CASE_ACCESS =
   'c.id AS case_id, c.reviewer_id, c.office, c.stage, c.cleared_by, u.supervisor_id AS reviewer_supervisor_id';
@@ -204,7 +206,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.template.create',
-        'no permission to edit letter templates',
+        'You do not have permission to edit letter templates. Ask your agency administrator.',
       );
     const b = TemplateSchema.parse(input);
     const bad = unknownFields(b.summary + ' ' + b.body);
@@ -255,7 +257,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.template.edit',
-        'no permission to edit letter templates',
+        'You do not have permission to edit letter templates. Ask your agency administrator.',
       );
     const t = await one<{
       id: string;
@@ -313,7 +315,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.template.approve',
-        'no permission to approve letter templates',
+        'You do not have permission to approve letter templates. Ask your agency administrator.',
       );
     const t = await one<{
       id: string;
@@ -381,7 +383,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.template.list',
-        'no permission to view templates',
+        'You do not have permission to view templates. Ask your agency administrator.',
       );
     return q(
       this.db,
@@ -396,7 +398,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.template.review',
-        'no permission to review translations',
+        'You do not have permission to review translations. Ask your agency administrator.',
       );
     const t = await one<{
       id: string;
@@ -569,9 +571,15 @@ export class LetterService {
         .row(language)
         .then(r => r.label)
         .catch(() => language);
+      const role = (perm: string) => {
+        const who = this.policy.roleNamesHolding(perm);
+        return who
+          ? `with the ${who} role`
+          : "with a role the agency's administrator sets up";
+      };
       throw new DomainError(
         'NO_APPROVED_TEMPLATE',
-        `There is no approved ${kind.replace(/_/g, ' ')} letter in ${name} yet. Write it on the Letters page, Templates tab, and have a supervisor approve it.`,
+        `There is no approved ${kind.replace(/_/g, ' ')} letter in ${name} yet, so it cannot be prepared. Someone ${role('letter:edit')} writes it on the Letters page, Templates tab. Then a different person ${role('letter:approve')} approves it.`,
         409,
       );
     }
@@ -587,7 +595,11 @@ export class LetterService {
     effectiveDate?: string,
   ) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
-      return this.deny(p, 'letter.preview', 'no permission to prepare letters');
+      return this.deny(
+        p,
+        'letter.preview',
+        'You do not have permission to prepare letters. Ask your agency administrator.',
+      );
     const c = await this.caseFor(p, caseId);
     const tpl = await this.approvedTemplate(
       kind,
@@ -618,6 +630,7 @@ export class LetterService {
         caseId: string;
         kind: Kind;
         language?: string;
+        languageReason?: string;
         effectiveDate?: string;
         priorBenefit?: number;
       }[];
@@ -628,13 +641,21 @@ export class LetterService {
       return this.deny(
         p,
         'letter.generate',
-        'no permission to prepare letters',
+        'You do not have permission to prepare letters. Ask your agency administrator.',
       );
     const sentOn = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .default(this.today())
       .parse(input.sentOn);
+    // 7 CFR 273.13(a)(1) and 273.15(g): the household's time to answer and to ask for a hearing counts from the notice date.
+    // A letter dated before the day it is made would shorten that time, so the date is today or later.
+    if (sentOn < this.today())
+      throw new DomainError(
+        'bad_date',
+        'A letter cannot be dated before today. Leave the date out to use today, or choose a later day.',
+        400,
+      );
     z.array(z.object({caseId: z.string(), kind: z.enum(KINDS)}).passthrough())
       .min(1)
       .max(500)
@@ -647,6 +668,12 @@ export class LetterService {
         check: 'moved' | 'undeliverable';
         address: string;
         suggestedAddress: string | null;
+      }[] = [],
+      overrides: {
+        caseId: string;
+        recorded: string | null;
+        chosen: string;
+        reason: string;
       }[] = [];
     for (const it of input.items) {
       try {
@@ -655,8 +682,39 @@ export class LetterService {
           skipped.push({caseId: it.caseId, reason: 'no mailing address'});
           continue;
         }
+        // The household's recorded written language wins. Staff may choose another only with a reason, which goes in the audit log.
+        const recorded = it.language
+          ? await this.lang
+              .languageFor(c.id)
+              .then(r => r.language)
+              .catch(() => null)
+          : null;
+        if (it.language && it.language !== recorded) {
+          if ((it.languageReason?.trim().length ?? 0) < 5)
+            throw new DomainError(
+              'language_reason',
+              `This household's letters are set to ${recorded ?? 'a language that is turned off'}. Say why this letter is in ${it.language}, or keep the household's choice.`,
+              400,
+            );
+          overrides.push({
+            caseId: c.id,
+            recorded,
+            chosen: it.language,
+            reason: (it.languageReason ?? '').trim(),
+          });
+        }
         const want =
           it.language ?? (await this.lang.languageFor(c.id)).language;
+        // The notice must say when the change takes effect (273.13(a)(2)), and the earlier amount is what a timely hearing request keeps paying (273.15(k)(1)).
+        if (
+          it.kind === 'adverse_action' &&
+          (!it.effectiveDate || it.priorBenefit === undefined)
+        )
+          throw new DomainError(
+            'missing_fields',
+            'A notice of change to benefits needs the date the change takes effect and the monthly benefit before the change.',
+            400,
+          );
         const tpl = await this.approvedTemplate(it.kind, want);
         if (it.kind === 'adverse_action')
           await this.clocks.checkAdvance(sentOn, it.effectiveDate);
@@ -738,6 +796,7 @@ export class LetterService {
       made: made.length,
       skipped: skipped.length,
       held: held.length,
+      ...(overrides.length ? {languageOverrides: overrides} : {}),
     });
     return {letterIds: made, skipped, held};
   }
@@ -745,7 +804,11 @@ export class LetterService {
   /** Put letters in a batch: records each in the case contact record (DE-4.4) and returns the files. */
   async createBatch(p: Principal, letterIds: string[]) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
-      return this.deny(p, 'letter.batch', 'no permission to prepare letters');
+      return this.deny(
+        p,
+        'letter.batch',
+        'You do not have permission to prepare letters. Ask your agency administrator.',
+      );
     z.array(z.string().uuid()).min(1).max(500).parse(letterIds);
     const rows = await q<{
       id: string;
@@ -774,15 +837,31 @@ export class LetterService {
       created_at: Date;
       certified_tracking_number: string | null;
       return_receipt_on: Date | null;
+      reviewer_id: string | null;
+      office: string;
+      stage: number;
+      cleared_by: string | null;
+      reviewer_supervisor_id: string | null;
+      head: string | null;
     }>(
       this.db,
-      "SELECT * FROM letters WHERE agency_id=$1 AND id = ANY($2) AND status='generated'",
+      `SELECT l.*, ${HEAD_SQL}, ${CASE_ACCESS} FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id WHERE l.agency_id=$1 AND l.id = ANY($2) AND l.status='generated'`,
       [this.cfg.agencyId, letterIds],
     );
     if (rows.length !== letterIds.length)
       throw new DomainError(
         'wrong_state',
         'Some letters are missing or already in a batch',
+        409,
+      );
+    // A batch prints names and addresses and writes to each case's contact log, so every case must be one this person may read.
+    if (rows.some(l => !this.policy.canReadCase(p, caseAccess(l)).allow))
+      return this.deny(p, 'letter.batch', this.policy.caseRefusal(p));
+    const stale = rows.filter(l => ymd(l.sent_on) < this.today());
+    if (stale.length)
+      throw new DomainError(
+        'stale_date',
+        `${stale.length} letter(s) are dated before today, so the household would get less time to answer or ask for a hearing. Prepare them again so they carry today's date.`,
         409,
       );
     const waiting = rows.filter(
@@ -848,6 +927,8 @@ export class LetterService {
       kind: string;
       language: string;
       address: string | null;
+      head: string | null;
+      sent_on: Date | string;
       rendered: string;
     },
     rtl: Set<string>,
@@ -857,7 +938,9 @@ export class LetterService {
       language: r.language,
       rtl: rtl.has(r.language),
       returnAddress: this.settings().letters.returnAddress,
+      name: r.head,
       address: r.address,
+      date: letterDate(ymd(r.sent_on), r.language),
       rendered: r.rendered,
     };
   }
@@ -865,7 +948,11 @@ export class LetterService {
   /** One letter as a PDF. A letter in a batch gives the PDF saved when the batch was made, byte for byte. A letter not yet in a batch gives a fresh preview that is not saved. */
   async letterPdf(p: Principal, letterId: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
-      return this.deny(p, 'letter.pdf', 'no permission to view letters');
+      return this.deny(
+        p,
+        'letter.pdf',
+        'You do not have permission to view letters. Ask your agency administrator.',
+      );
     z.string().uuid().parse(letterId);
     const l = await one<{
       kind: string;
@@ -878,9 +965,11 @@ export class LetterService {
       stage: number;
       cleared_by: string | null;
       reviewer_supervisor_id: string | null;
+      head: string | null;
+      sent_on: Date;
     }>(
       this.db,
-      `SELECT l.kind, l.language, l.address, l.rendered, ${CASE_ACCESS}
+      `SELECT l.kind, l.language, l.address, l.rendered, l.sent_on, ${HEAD_SQL}, ${CASE_ACCESS}
          FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
         WHERE l.id=$1 AND l.agency_id=$2`,
       [letterId, this.cfg.agencyId],
@@ -904,7 +993,11 @@ export class LetterService {
   /** Every letter of a batch as one PDF, from the PDFs saved when the batch was made, in the order the batch was made. */
   async batchPdf(p: Principal, batchId: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
-      return this.deny(p, 'letter.pdf', 'no permission to view letters');
+      return this.deny(
+        p,
+        'letter.pdf',
+        'You do not have permission to view letters. Ask your agency administrator.',
+      );
     z.string().uuid().parse(batchId);
     const rows = await q<{
       pdf: Uint8Array;
@@ -936,8 +1029,12 @@ export class LetterService {
   /** Print-ready file (one letter per page) and mail-house file (one row per letter). */
   async files(p: Principal, batchId: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
-      return this.deny(p, 'letter.files', 'no permission to prepare letters');
-    const rows = await q<{
+      return this.deny(
+        p,
+        'letter.files',
+        'You do not have permission to prepare letters. Ask your agency administrator.',
+      );
+    const all = await q<{
       id: string;
       agency_id: string;
       case_id: string;
@@ -965,13 +1062,28 @@ export class LetterService {
       certified_tracking_number: string | null;
       return_receipt_on: Date | null;
       review_no: string;
+      reviewer_id: string | null;
+      office: string;
+      stage: number;
+      cleared_by: string | null;
+      reviewer_supervisor_id: string | null;
+      head: string | null;
     }>(
       this.db,
-      'SELECT l.*, c.review_no FROM letters l JOIN cases c ON c.id=l.case_id WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at',
+      `SELECT l.*, c.review_no, ${HEAD_SQL}, ${CASE_ACCESS} FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at`,
       [batchId, this.cfg.agencyId],
     );
-    if (!rows.length)
+    // The same case check as the batch PDF: a letter on a case this person cannot read is left out.
+    const shown = all.filter(
+      r => this.policy.canReadCase(p, caseAccess(r)).allow,
+    );
+    if (!shown.length)
       throw new DomainError('not_found', 'Batch not found', 404);
+    await this.log(p, 'letter.files', batchId, {
+      letters: shown.length,
+      leftOut: all.length - shown.length,
+    });
+    const rows = shown;
     const rtl = await this.lang.rtlLanguages();
     const printHtml =
       `<!doctype html><meta charset="utf-8"><title>Letters ${esc(batchId)}</title><style>.l{page-break-after:always;white-space:pre-wrap;font:12pt ${LETTER_FONTS};margin:1in}</style>` +
@@ -1001,7 +1113,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.address.review',
-        'no permission to prepare letters',
+        'You do not have permission to prepare letters. Ask your agency administrator.',
       );
     const b = z
       .object({
@@ -1096,7 +1208,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.mailed',
-        'no permission to see mailed letters',
+        'You do not have permission to see mailed letters. Ask your agency administrator.',
       );
     const rows = await q<{
       id: string;
@@ -1162,7 +1274,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.certified_mail',
-        'no permission to record certified mail',
+        'You do not have permission to record certified mail. Ask your agency administrator.',
       );
     const b = z
       .object({
@@ -1253,7 +1365,7 @@ export class LetterService {
       return this.deny(
         p,
         'letter.returned',
-        'no permission to record returned mail',
+        'You do not have permission to record returned mail. Ask your agency administrator.',
       );
     const b = z
       .object({

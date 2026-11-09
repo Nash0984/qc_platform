@@ -164,10 +164,10 @@ test('X-8.2: a text field longer than its SNAP-QCS field is refused with the rev
     'Review 100001: local agency code is longer than 3 characters',
   ]);
   assert.deepEqual(one({reviewer: 'R'.repeat(51)}), [
-    'Review 100001: reviewer name is longer than 50 characters',
+    'Review 100001: reviewer staff reference number is longer than 50 characters',
   ]);
   assert.deepEqual(one({supervisor: 'S'.repeat(51)}), [
-    'Review 100001: supervisor name is longer than 50 characters',
+    'Review 100001: supervisor staff reference number is longer than 50 characters',
   ]);
   // At the limit is fine, and a missing value is left out rather than failing.
   assert.deepEqual(

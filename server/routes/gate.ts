@@ -7,7 +7,7 @@
  * @see DE-7.4
  * @remarks
  * Data handled: Session tokens are read from an HttpOnly cookie and looked up hashed; service keys are checked here before any route runs. Error replies never include internal detail; an unexpected fault is logged through the app logger, which removes the row values a database error carries, and a duplicate of a unique value answers 409.
- * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; a session from a State identity provider whose hourly check is due may only sign out until the provider confirms the person again; service keys skip cookies and CSRF but must be valid.
+ * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; a session from a State identity provider whose hourly check is due may only sign out until the provider confirms the person again; a person who signed in with a password an administrator set may only sign out or set their own password until they do; service keys skip cookies and CSRF but must be valid.
  */
 import type {
   FastifyError,
@@ -18,7 +18,11 @@ import type {
 import {timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import {AuthError, type AuthService} from '../auth/service.js';
+import {
+  AuthError,
+  PASSWORD_FIRST_MESSAGE,
+  type AuthService,
+} from '../auth/service.js';
 import {DomainError} from '../domain/cases.js';
 import {S_ERROR, ScimError} from '../auth/scim.js';
 import type {Deps} from './hub.js';
@@ -128,6 +132,12 @@ export async function installGate(
       return reply
         .status(429)
         .send({error: 'rate_limited', message: err.message});
+    if (err.statusCode === 413)
+      return reply.status(413).send({
+        error: 'too_large',
+        message:
+          'The file is too large. Make the file smaller, or split it into parts, and upload it again.',
+      });
     if (err.statusCode && err.statusCode < 500)
       return reply
         .status(err.statusCode)
@@ -241,6 +251,16 @@ export async function installGate(
         message:
           'Your State sign-in needs a quick check before you can keep working.',
         provider: req.sess.idpProvider,
+      });
+    // A person who signed in with a password an administrator set may only sign out or set their own password until they do (the sign-in check is public).
+    if (
+      req.sess.user.must_change_password &&
+      url !== '/api/auth/logout' &&
+      url !== '/api/auth/password'
+    )
+      return reply.status(403).send({
+        error: 'password_change_required',
+        message: PASSWORD_FIRST_MESSAGE,
       });
     if (req.sess.stage !== 'full' && !url.startsWith('/api/auth/'))
       return reply.status(403).send({

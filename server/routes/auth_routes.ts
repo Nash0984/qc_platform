@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Public deployment settings and every sign-in route: password, passkeys and security keys, authenticator app codes for the roles allowed them, step-up, and the OIDC and SAML hand-offs.
+ * @file Public deployment settings and every sign-in route: password, setting your own password (first after a password an administrator set), passkeys and security keys, authenticator app codes for the roles allowed them, step-up, and the OIDC and SAML hand-offs.
  * @module routes/auth_routes
  * @remarks
  * Data handled: Passwords and one-time codes arrive in request bodies and go straight to the sign-in service; nothing is stored here. Session cookies are set HttpOnly and SameSite strict.
@@ -107,12 +107,75 @@ export function registerAuthRoutes(h: Hub): void {
         stage: s.stage,
         csrf: s.csrf,
         keyOnly: s.keyOnly,
+        // The person must set their own password before the second sign-in step (an administrator set this one).
+        mustChangePassword: s.mustChangePassword,
+        ...(s.mustChangePassword ? {passwordRules: passwordRules()} : {}),
       };
+    },
+  );
+  /** The agency's password rules (auth.password) the screen shows before the person types a new one. */
+  const passwordRules = () => ({
+    minLength: d.cfg.auth.password.minLength,
+    denyCommon: d.cfg.auth.password.denyCommon,
+  });
+  app.post(
+    '/api/auth/password',
+    {
+      config: {rateLimit: {max: 10, timeWindow: '1 minute'}},
+      schema: {
+        operationId: 'auth.changePassword',
+        summary:
+          'Set your own password: needed first after signing in with a password an administrator set',
+        // Optional here so a caller who is not signed in hears "sign in" first; the handler requires both after the session check.
+        body: z
+          .object({
+            currentPassword: z.string().optional(),
+            newPassword: z.string().optional(),
+          })
+          .optional(),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            stage: z.enum(['pending', 'enroll', 'full']),
+          }),
+        },
+      },
+    },
+    async req => {
+      const s = req.sess;
+      if (!s) throw new AuthError('unauthenticated', 'Sign in first', 401);
+      const b = z
+        .object({
+          currentPassword: z
+            .string({error: 'Enter the password you signed in with.'})
+            .min(1, 'Enter the password you signed in with.')
+            .max(256),
+          newPassword: z
+            .string({error: 'Enter a new password.'})
+            .min(1, 'Enter a new password.')
+            .max(256, 'Use a password of 256 characters or fewer.'),
+        })
+        .parse(req.body ?? {});
+      const done = await auth.changePassword(
+        s,
+        b.currentPassword,
+        b.newPassword,
+      );
+      return {ok: true as const, ...done};
     },
   );
   app.get('/api/auth/me', {config: {public: true}}, async req => {
     const s = req.sess;
     if (!s) return {authenticated: false};
+    // Until the person sets their own password, the web app learns only that, and the agency's password rules.
+    if (s.user.must_change_password)
+      return {
+        authenticated: true,
+        stage: s.stage,
+        csrf: s.csrf,
+        mustChangePassword: true,
+        passwordRules: passwordRules(),
+      };
     // While the hourly check is due, the web app learns only that it must go back to the provider (DE-7.4).
     if (s.recheckDue)
       return {

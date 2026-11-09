@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: add a plan, see its status, due date and history, and move it through draft, submitted, approved, in progress and closed, or withdraw it with a reason. Late plans are marked.
+ * @file Corrective action plans: add a plan with what it will do, see its description, status, due date and history, and move it through draft, submitted, approved, in progress and closed, or withdraw it with a reason. Late plans are marked.
  * @module pages/corrective_actions
  * @see X-18
  * @remarks
@@ -71,7 +71,7 @@ const STATUS: Record<string, string> = {
   withdrawn: 'Withdrawn',
 };
 const MOVE: Record<string, string> = {
-  submitted: 'Submit for approval',
+  submitted: 'Send for approval',
   approved: 'Approve',
   draft: 'Return to draft',
   in_progress: 'Start work',
@@ -192,6 +192,16 @@ export default function CorrectiveActions() {
               value={f.due}
               onChange={set('due')}
             />
+            <AreaField
+              className="max-w-xl"
+              label="What the plan will do"
+              optional
+              hint="The actions, such as training on wage checks, and the finding or review the plan answers."
+              rows={4}
+              maxLength={2000}
+              value={f.description}
+              onChange={e => setF({...f, description: e.target.value})}
+            />
             <FormActions>
               <Button type="submit">Add plan</Button>
             </FormActions>
@@ -225,7 +235,14 @@ export default function CorrectiveActions() {
             <TableBody>
               {(data ?? []).map(p => (
                 <TableRow key={p.id}>
-                  <TableCell>{p.title}</TableCell>
+                  <TableCell>
+                    <div>{p.title}</div>
+                    {p.description && (
+                      <div className="whitespace-pre-line text-sm text-muted-foreground">
+                        {p.description}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>{p.office}</TableCell>
                   <TableCell>{elName(p.element)}</TableCell>
                   <TableCell>{p.owner || 'No owner named'}</TableCell>

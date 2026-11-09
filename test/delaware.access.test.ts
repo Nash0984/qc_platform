@@ -12,10 +12,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {apiEnv} from './support.js';
+import {apiEnv, enrollPasskey} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {startSecurityExport} from '../server/audit/siem.js';
-import type {AgencyConfig} from '../server/config.js';
+import {roleName, type AgencyConfig} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
 import {createFirstAccount} from '../scripts/create_admin.js';
 
@@ -227,6 +227,7 @@ async function assertTwoOtherApprovers(
       await e.signin(email),
       'POST',
       `/api/break-glass/requests/${id}/approve`,
+      {reason: APPROVE_REASON},
     );
   assert.equal(
     (await approve('admin@demo.example')).status,
@@ -258,6 +259,7 @@ async function assertTwoOtherApprovers(
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 type Jar = Awaited<ReturnType<Env['signin']>>;
 const REQUEST_REASON = 'identity provider outage, no one can sign in';
+const APPROVE_REASON = 'Confirmed the outage with the help desk';
 
 /** Creates the break-glass account (turned off) and returns its id and a reader for its status. */
 async function provisionBreakGlass(e: Env, admin: Jar) {
@@ -287,6 +289,7 @@ async function turnOnBreakGlass(e: Env, admin: Jar): Promise<string> {
       await e.signin(who),
       'POST',
       `/api/break-glass/requests/${rqId}/approve`,
+      {reason: APPROVE_REASON},
     );
   return rqId;
 }
@@ -511,8 +514,11 @@ test('a close at the same moment as the second approval always leaves the accoun
   const [first, second] = approvers;
   for (const closeFirst of [false, true]) {
     const {id} = await e.bg.request(asker, REQUEST_REASON);
-    await e.bg.approve(first, id);
-    const steps = [() => e.bg.approve(second, id), () => e.bg.close(first, id)];
+    await e.bg.approve(first, id, APPROVE_REASON);
+    const steps = [
+      () => e.bg.approve(second, id, APPROVE_REASON),
+      () => e.bg.close(first, id),
+    ];
     if (closeFirst) steps.reverse();
     const [a, b] = await Promise.allSettled(steps.map(f => f()));
     const [approved, closed] = closeFirst ? [b, a] : [a, b];
@@ -536,7 +542,7 @@ test('two first approvals at the same moment both count, so the account turns on
   const {asker, approvers, request} = await bgPeople(e);
   const {id} = await e.bg.request(asker, REQUEST_REASON);
   const both = await Promise.allSettled(
-    approvers.map(p => e.bg.approve(p, id)),
+    approvers.map(p => e.bg.approve(p, id, APPROVE_REASON)),
   );
   assert.deepEqual(
     both.map(r => r.status),
@@ -660,6 +666,7 @@ interface Reply {
   id: string;
   roleGrant?: {id: string; roles: string[]};
   ok?: boolean;
+  roles?: string[];
   status?: string;
   error?: string;
   message: string;
@@ -767,7 +774,8 @@ async function twoAdmins(mut?: (c: AgencyConfig) => void) {
         id,
         e.cfg.agencyId,
         userId,
-        JSON.stringify(roles),
+        // A request keeps the full role set the account gets on approval.
+        JSON.stringify([...new Set([...(await rolesOf(userId)), ...roles])]),
         requestedBy,
         JSON.stringify(await rolesOf(userId)),
       ],
@@ -1007,6 +1015,15 @@ test('the security manager refuses: the roles do not apply, and the request keep
   assert.equal(decided.length, 1);
   assert.equal(decided[0].detail.decision, 'refuse');
   assert.equal(decided[0].detail.reason, row.reason);
+  // The administrator who asked is told (walkthrough F6).
+  const told = (
+    await w.e.db.query<{message: string}>(
+      "SELECT message FROM account_notices WHERE user_id=$1 AND kind='role_request_decided'",
+      [w.adminId],
+    )
+  ).rows;
+  assert.equal(told.length, 1);
+  assert.match(told[0].message, /refused your role request for New Admin/);
 });
 
 test('a role that is not privileged applies at once when an administrator makes an account, as before (SEC-101(c), gate HG-14)', async () => {
@@ -1040,7 +1057,7 @@ async function askAdminRoleForPolicy(w: Awaited<ReturnType<typeof twoAdmins>>) {
   return {pid, before, gid: r.json.roleGrant!.id};
 }
 
-test('a role that conflicts, given between the request and the approval, refuses the approval with 400 and a deny row; the request still waits (SEC-101(c), gate HG-14)', async () => {
+test('a role that conflicts, given between the request and the approval, refuses the approval with 409 (roles changed) and a deny row; the request still waits (SEC-101(c), gate HG-14)', async () => {
   const w = await twoAdmins();
   const {pid, gid} = await askAdminRoleForPolicy(w);
   // Another path (here the database itself) gives a role kept apart from the administrator role.
@@ -1054,15 +1071,106 @@ test('a role that conflicts, given between the request and the approval, refuses
     decision: 'approve',
     reason: 'Covers system administration',
   });
-  assert.equal(r.status, 400);
-  assert.equal(r.json.error, 'role_conflict');
+  // Approval replaces the roles with the set asked for, so a role given in between is caught as a changed role set.
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, 'wrong_state');
   assert.equal((await w.grantRows(gid))[0].status, 'pending');
   assert.deepEqual(await w.rolesOf(pid), roles);
   const denied = await w.audits('role_grant.decide', 'deny');
   assert.deepEqual(
     denied.map(d => [d.detail.request, d.detail.reason]),
-    [[gid, 'role_conflict']],
+    [[gid, 'wrong_state']],
   );
+});
+
+test('Change role replaces the role: a privileged role that conflicts with the old one is accepted, the old role stays while it waits, and approval leaves only the new role (walkthrough F5)', async () => {
+  const w = await twoAdmins();
+  const pid = await w.idOf('policy@demo.example');
+  const priv = w.e.cfg.accountManagement.privilegedRoles;
+  // A role that is not privileged and a privileged one that one person may not hold together, both from the settings.
+  const [from, to] = w.e.cfg.roleExclusions
+    .map(([a, b]) => (priv.includes(a) ? [b, a] : [a, b]))
+    .find(
+      ([a, b]) =>
+        !priv.includes(a) &&
+        priv.includes(b) &&
+        roleDef(w.e.cfg, a).kind === 'human' &&
+        !roleDef(w.e.cfg, a).staffScoped &&
+        roleDef(w.e.cfg, b).kind === 'human',
+    )!;
+  assert.equal(
+    (
+      await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+        roles: [from],
+      })
+    ).status,
+    200,
+  );
+  const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: [to],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.roleGrant!.roles, [to]);
+  assert.deepEqual(
+    await w.rolesOf(pid),
+    [from],
+    'the old role stays while the new one waits',
+  );
+  const ok = await w.decide(w.sm, r.json.roleGrant!.id, {
+    decision: 'approve',
+    reason: 'Moves to the new duty',
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual(ok.json.roles, [to]);
+  assert.deepEqual(await w.rolesOf(pid), [to], 'one role, the one asked for');
+  // The administrator who sent the request is told the outcome (walkthrough F6).
+  const me = (await w.send(w.admin, 'GET', '/api/auth/me')).json as unknown as {
+    notices: {kind: string; message: string}[];
+  };
+  const told = me.notices.find(n => n.kind === 'role_request_decided');
+  assert.ok(told, 'the requester has a notice');
+  assert.match(told.message, /approved your role request/);
+  assert.ok(told.message.includes(roleName(w.e.cfg, to)));
+  assert.ok(told.message.includes('Moves to the new duty'));
+});
+
+test('turning a privileged account back on with all its roles keeps every role after approval (walkthrough F9)', async () => {
+  const w = await twoAdmins();
+  const {pid, before} = await askAdminRoleForPolicy(w);
+  const both = [...before, w.adminRole].sort();
+  const [first] = await w.grants(w.sm).then(g => g.json);
+  assert.deepEqual(
+    [...first.roles].sort(),
+    both,
+    'the request shows the full role set',
+  );
+  await w.decide(w.sm, first.id, {decision: 'approve', reason: 'Covers admin'});
+  assert.deepEqual(await w.rolesOf(pid), both);
+  await w.send(w.admin, 'POST', `/api/admin/users/${pid}/disable`, {
+    reason: 'On leave',
+  });
+  const on = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: both,
+  });
+  assert.equal(on.status, 200, JSON.stringify(on.json));
+  assert.deepEqual(
+    await w.rolesOf(pid),
+    both,
+    'nothing changes while it waits',
+  );
+  const ok = await w.decide(w.sm, on.json.roleGrant!.id, {
+    decision: 'approve',
+    reason: 'Back from leave',
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual(await w.rolesOf(pid), both, 'no role lost');
+  const [u] = (
+    await w.e.db.query<{status: string}>(
+      'SELECT status FROM users WHERE id=$1',
+      [pid],
+    )
+  ).rows;
+  assert.equal(u.status, 'active');
 });
 
 test("a request in another agency's rows is not listed, and deciding it gives 404 with a deny row (SEC-101(c), gate HG-14)", async () => {
@@ -1304,9 +1412,10 @@ test('a role change that keeps the waiting role closes the older request and mak
   assert.equal(moved.status, 200, JSON.stringify(moved.json));
   const [old] = await w.grantRows(gid);
   assert.equal(old.status, 'refused');
+  // The old request asked for a role set with a role this change removed.
   assert.equal(
     old.reason,
-    "Closed because the person's roles changed after the request was sent.",
+    'Closed because a later role change removed this role.',
   );
   const late = await w.decide(w.sm, gid, {
     decision: 'approve',
@@ -1866,4 +1975,247 @@ test('with a second active holder of gate HG-14, removing the role from one appl
   const row = (await w.audits('user.disable', 'success')).at(-1)!;
   assert.equal(row.resource_id, w.smId);
   assert.equal((row.detail as {lastDecider?: boolean}).lastDecider, undefined);
+});
+
+test('a new account must set its own password before anything else: the server refuses other calls and the second sign-in step, checks the rules, clears the flag and logs it (walkthrough F1)', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example');
+  const temp = 'Temporary-Pass-Phrase-2026';
+  // A role that is not privileged, so the account works at once.
+  const role = Object.keys(e.cfg.roles).find(
+    r =>
+      roleDef(e.cfg, r).kind === 'human' &&
+      !roleDef(e.cfg, r).staffScoped &&
+      !e.cfg.accountManagement.privilegedRoles.includes(r),
+  )!;
+  const made = await e.call(admin, 'POST', '/api/admin/users', {
+    email: 'newperson@demo.example',
+    name: 'New Person',
+    password: temp,
+    roles: [role],
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const jar: {cookie?: string; csrf?: string} = {};
+  const l = await e.call(jar, 'POST', '/api/auth/login', {
+    email: 'newperson@demo.example',
+    password: temp,
+  });
+  assert.equal(l.status, 200);
+  const lj = l.json as {
+    csrf: string;
+    mustChangePassword?: boolean;
+    passwordRules: {minLength: number};
+  };
+  jar.csrf = lj.csrf;
+  assert.equal(lj.mustChangePassword, true);
+  assert.equal(
+    lj.passwordRules.minLength,
+    e.cfg.auth.password.minLength,
+    'the rules come from the settings',
+  );
+  const me = (await e.call(jar, 'GET', '/api/auth/me')).json as {
+    mustChangePassword?: boolean;
+    user?: unknown;
+  };
+  assert.equal(me.mustChangePassword, true);
+  assert.equal(me.user, undefined, 'nothing else until the password');
+  for (const [method, url] of [
+    ['POST', '/api/auth/webauthn/register/options'],
+    ['POST', '/api/auth/mfa/totp/enroll/start'],
+    ['GET', '/api/cases'],
+  ] as const) {
+    const r = await e.call(jar, method, url);
+    assert.equal(r.status, 403, url);
+    assert.equal((r.json as Reply).error, 'password_change_required', url);
+  }
+  const wrong = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: 'not-the-password',
+    newPassword: 'A-Brand-New-Pass-Phrase-77',
+  });
+  assert.equal(wrong.status, 401);
+  const weak = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: temp,
+    newPassword: 'x'.repeat(Math.max(1, e.cfg.auth.password.minLength - 1)),
+  });
+  assert.equal(weak.status, 400);
+  assert.equal((weak.json as Reply).error, 'weak_password');
+  assert.match((weak.json as Reply).message, /at least/);
+  const same = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: temp,
+    newPassword: temp,
+  });
+  assert.equal(same.status, 400);
+  const own = 'A-Brand-New-Pass-Phrase-77';
+  const ok = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: temp,
+    newPassword: own,
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(
+    (ok.json as {stage: string}).stage,
+    'enroll',
+    'the second sign-in step comes next',
+  );
+  const [row] = (
+    await e.db.query<{must_change_password: boolean; password_hash: string}>(
+      "SELECT must_change_password, password_hash FROM users WHERE email='newperson@demo.example'",
+    )
+  ).rows;
+  assert.equal(row.must_change_password, false);
+  assert.match(row.password_hash, /^pbkdf2-sha512\$/);
+  // The second sign-in step now opens, and the old password no longer works.
+  await enrollPasskey(e.call, jar, e.origin);
+  assert.equal(
+    ((await e.call(jar, 'GET', '/api/auth/me')).json as {stage: string}).stage,
+    'full',
+  );
+  const old = await e.call({}, 'POST', '/api/auth/login', {
+    email: 'newperson@demo.example',
+    password: temp,
+  });
+  assert.equal(old.status, 401);
+  const logged = (
+    await e.db.query<{outcome: string}>(
+      "SELECT outcome FROM audit_log WHERE action='auth.password.change' ORDER BY seq",
+    )
+  ).rows.map(r => r.outcome);
+  assert.deepEqual(logged, ['failure', 'deny', 'deny', 'success']);
+
+  // A voluntary change from a full session needs a recent second step, so a stolen session cannot set a new password.
+  await e.db.query(
+    "UPDATE sessions SET mfa_at=now() - interval '1 day' WHERE user_id=(SELECT id FROM users WHERE email='newperson@demo.example') AND revoked_at IS NULL",
+  );
+  const stale = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: own,
+    newPassword: 'Another-New-Pass-Phrase-88',
+  });
+  assert.equal(stale.status, 401);
+  assert.equal((stale.json as Reply).error, 'step_up_required');
+  // A locked account stops the guessing here as at sign-in, even with the right password.
+  await e.db.query(
+    "UPDATE sessions SET mfa_at=now() WHERE user_id=(SELECT id FROM users WHERE email='newperson@demo.example') AND revoked_at IS NULL",
+  );
+  await e.db.query(
+    "UPDATE users SET locked_until=now() + interval '1 hour' WHERE email='newperson@demo.example'",
+  );
+  const locked = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: own,
+    newPassword: 'Another-New-Pass-Phrase-88',
+  });
+  assert.equal(locked.status, 423);
+});
+
+test('the first administrator from admin:create must also set their own password at first sign-in (walkthrough F1, scripts/create_admin.ts)', async () => {
+  const e = await apiEnv();
+  await e.db.query(
+    "UPDATE users SET status='disabled' WHERE id IN (SELECT ur.user_id FROM user_roles ur WHERE ur.role_id = ANY($1))",
+    [
+      Object.keys(e.cfg.roles).filter(r =>
+        roleDef(e.cfg, r).permissions.includes('user:admin'),
+      ),
+    ],
+  );
+  const made = await createFirstAccount(e.cfg, e.auth, {
+    email: 'first@demo.example',
+    name: 'First Admin',
+    securityManager: false,
+  });
+  assert.ok('password' in made && made.password);
+  const l = await e.call({}, 'POST', '/api/auth/login', {
+    email: 'first@demo.example',
+    password: made.password,
+  });
+  assert.equal(l.status, 200);
+  assert.equal(
+    (l.json as {mustChangePassword?: boolean}).mustChangePassword,
+    true,
+  );
+});
+
+test('approving emergency access needs a written reason and a fresh second sign-in step, each refusal is logged, and the reason is kept (review finding A; NIST 800-53 AC-5)', async () => {
+  const e = await apiEnv(withBG);
+  await provisionBreakGlass(e, await e.signin('admin@demo.example'));
+  const {asker, approvers, request} = await bgPeople(e);
+  const {id} = await e.bg.request(asker, REQUEST_REASON);
+  const [first] = approvers;
+  await assert.rejects(
+    e.bg.approve(first, id, 'short'),
+    (x: {status: number}) => x.status === 400,
+  );
+  await assert.rejects(
+    e.bg.approve(first, id, undefined),
+    (x: {status: number}) => x.status === 400,
+  );
+  const stale = {
+    ...first,
+    mfaAt: new Date(Date.now() - (e.cfg.auth.mfa.stepUpMinutes + 1) * 60_000),
+  };
+  await assert.rejects(
+    e.bg.approve(stale, id, APPROVE_REASON),
+    (x: {status: number; code: string}) =>
+      x.status === 401 && x.code === 'step_up_required',
+  );
+  assert.deepEqual((await request(id)).approvers, [], 'nothing counted');
+  const denied = (
+    await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='breakglass.approve' AND outcome='deny' ORDER BY seq",
+    )
+  ).rows.map(r => (JSON.parse(r.detail) as {reason: string}).reason);
+  assert.deepEqual(denied, ['no reason', 'no reason', 'step-up needed']);
+  assert.deepEqual(await e.bg.approve(first, id, APPROVE_REASON), {
+    enabled: false,
+  });
+  const ok = (
+    await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='breakglass.approve' AND outcome='success'",
+    )
+  ).rows;
+  assert.equal(
+    (JSON.parse(ok[0].detail) as {reason: string}).reason,
+    APPROVE_REASON,
+  );
+});
+
+test('a fully signed-in session adds a sign-in method only with a fresh second sign-in step, and the person is told (review finding C, SEC-107)', async () => {
+  const e = await apiEnv(c => {
+    // A role from the settings that may use an authenticator app, so the app path can be tried too.
+    c.auth.mfa.appCodeRoles = [
+      Object.keys(c.roles).find(
+        r =>
+          roleDef(c, r).kind === 'human' &&
+          !c.accountManagement.privilegedRoles.includes(r),
+      )!,
+    ];
+    c.auth.mfa.appCodeReason = 'Test: shared devices on the floor';
+  });
+  const email = 'reviewer1@demo.example';
+  const jar = await e.signin(email);
+  const uid = (
+    await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+      email,
+    ])
+  ).rows[0].id;
+  await e.db.query(
+    'UPDATE sessions SET mfa_at = now() - make_interval(mins => $2) WHERE user_id=$1',
+    [uid, e.cfg.auth.mfa.stepUpMinutes + 5],
+  );
+  for (const url of [
+    '/api/auth/webauthn/register/options',
+    '/api/auth/mfa/totp/enroll/start',
+    '/api/auth/mfa/totp/enroll/confirm',
+  ]) {
+    const r = await e.call(jar, 'POST', url, {code: '000000'});
+    assert.equal(r.status, 401, url);
+    assert.equal((r.json as Reply).error, 'step_up_required', url);
+  }
+  assert.equal(await e.stepUp(email, jar), 200);
+  await enrollPasskey(e.call, jar, e.origin);
+  const told = (
+    await e.db.query<{message: string}>(
+      "SELECT message FROM account_notices WHERE user_id=$1 AND kind='sign_in_method_added'",
+      [uid],
+    )
+  ).rows;
+  assert.equal(told.length, 1);
+  assert.match(told[0].message, /passkey or security key/);
 });

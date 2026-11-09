@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Lists the decisions a State has not yet made for this deployment (state code, identity provider, holidays, and so on), with who decides and how each is set, read from the agency configuration. Used to show what still blocks go-live.
+ * @file Lists the decisions a State has not yet made for this deployment (state code, identity provider, holidays, and so on), with who decides and how each is set, read from the agency configuration; the emergency account names its roles from the settings. Used to show what still blocks go-live.
  * @module domain/deployment
  * @remarks
  * Data handled: none - reads configuration only; no personal data.
- * Access: none - pure computation.
+ * Access: none - pure computation. It reads which roles hold breakglass:approve and user:admin only to name them for the emergency account decision.
  */
-import type {AgencyConfig} from '../config.js';
+import {type AgencyConfig, roleName} from '../config.js';
 
 export interface OpenDecision {
   key: string;
@@ -18,6 +18,16 @@ export interface OpenDecision {
   who: string;
   how: string;
   page?: string;
+}
+
+/** The display names of the roles that hold a permission, from the settings, as "A", "A or B" or "A, B or C". */
+export function rolesHolding(cfg: AgencyConfig, permission: string): string {
+  const n = Object.entries(cfg.roles)
+    .filter(([, r]) => r.permissions.includes(permission))
+    .map(([id]) => roleName(cfg, id));
+  return n.length < 2
+    ? (n[0] ?? '')
+    : `${n.slice(0, -1).join(', ')} or ${n.at(-1)}`;
 }
 
 const TECH =
@@ -64,8 +74,8 @@ export function openDecisions(cfg: AgencyConfig): OpenDecision[] {
       'break_glass',
       'Emergency sign-in account',
       'No emergency sign-in account or time limit is set.',
-      'Security manager',
-      'Set it up on the Emergency access page.',
+      rolesHolding(cfg, 'breakglass:approve'),
+      `The platform team adds the emergency account email and time limit to the agency settings. Then the ${rolesHolding(cfg, 'user:admin')} creates the account on the Emergency access page.`,
       true,
       'emergency',
     );

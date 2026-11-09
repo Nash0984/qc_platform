@@ -605,3 +605,34 @@ test('GET /api/document-types gives each kind with its written name', async () =
   );
   assert.equal(r.json.length, DOC_TYPES.length);
 });
+
+test('an upload over the old 14 MB body still reaches the size check when the agency allows larger files, and a body past the limit gets the plain message', async () => {
+  const MAX = 20_000_000;
+  const e = await apiEnv(c => {
+    c.documents.maxUploadBytes = MAX;
+  });
+  const jar = await e.signin('reviewer1@demo.example');
+  const {rows} = await e.db.query<{id: string}>(
+    "SELECT c.id FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1 AND u.email='reviewer1@demo.example' ORDER BY c.id LIMIT 1",
+    [e.cfg.agencyId],
+  );
+  const send = (bytes: number) =>
+    e.call(jar, 'POST', `/api/cases/${rows[0].id}/documents`, {
+      docType: 'PAYSTUB',
+      title: 'Pay stub',
+      fileName: 'stub.pdf',
+      mediaType: 'application/pdf',
+      contentBase64: Buffer.alloc(bytes, 1).toString('base64'),
+    });
+  // One byte over the file limit: the body fits, so the document check answers with the limit.
+  const over = await send(MAX + 1);
+  const overReply = over.json as {error: string; message: string};
+  assert.equal(over.status, 413);
+  assert.equal(overReply.error, 'too_large');
+  assert.match(overReply.message, /20000000 byte limit/);
+  // Far past the limit: the body is refused before the route, with the same plain words.
+  const huge = await send(MAX * 2);
+  const hugeReply = huge.json as {error: string; message: string};
+  assert.equal(huge.status, 413);
+  assert.match(hugeReply.message, /Make the file smaller/);
+});
