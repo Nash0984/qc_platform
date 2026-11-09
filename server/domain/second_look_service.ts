@@ -7,7 +7,7 @@
  * @remarks
  * A month run under the approved settings is refused when the list file's digest is not the one its approval evidence scored (`second_look_evidence.rules_sha256`, reason `list_changed`), when the running scoring code is not the code that scored that evidence (`second_look_evidence.code_sha256`, reason `list_changed`), or when the list does not load (reason `bad_list`), for example because it was published by, or checked against, other scoring code (see second_look_rules.ts). A refused run still records every case of the month as unavailable with that reason, then reports the refusal. When there is no approved digest or no case in the month it writes one second_look.file_run failure audit entry instead.
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
- * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
+ * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a reviewed decision is final and is the only one that unblinds; while the screen is off (emergency off included) working, deciding and assigning are refused; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
 import {certFactsOf} from './labelled_cases.js';
 import {createHash, randomBytes, randomUUID} from 'node:crypto';
@@ -143,6 +143,11 @@ export const DISPOSITIONS = [
   'not_reviewed',
 ] as const;
 export type Disposition = (typeof DISPOSITIONS)[number];
+/** Decisions that say the case was looked at. Only these reveal why a case is listed, and once one is recorded it is final. */
+const REVIEWED: ReadonlySet<string> = new Set([
+  'reviewed_no_issue',
+  'reviewed_corrected',
+]);
 export interface RunSummary {
   id: string;
   sampleMonth: string;
@@ -674,9 +679,34 @@ export class SecondLookService {
   }
 
   /**
+   * Whether work on a run's list has stopped because the screen is off: the settings in force are switched off (an emergency off included),
+   * or the run was made under approved settings and none are in force now. A run made outside the settings path while nothing was ever approved is not stopped.
+   */
+  private async listOff(runId: string): Promise<boolean> {
+    const run = await one<{settings_version: number | null}>(
+      this.db,
+      'SELECT settings_version FROM second_look_runs WHERE id=$1 AND agency_id=$2',
+      [runId, this.cfg.agencyId],
+    );
+    const cur = await new SecondLookSettingsService(
+      this.db,
+      this.cfg,
+      this.audit,
+      this.dir,
+    ).current();
+    return (
+      (cur !== null || (run?.settings_version ?? null) !== null) &&
+      cur?.enabled !== true
+    );
+  }
+  private static OFF =
+    'The extra check list is switched off, so work on this list has stopped. It starts again only when the State QC Director turns the list back on.';
+
+  /**
    * The supervisor's list, in its random order. For the person working the list each item is only a case number and whether a decision has
-   * been recorded; why the case is on the list (flagged or comparison) and the rules that fired show only after they record a decision, or to
-   * someone with state-level analytics access, so the comparison is not tipped off.
+   * been recorded; why the case is on the list (flagged or comparison) and the rules that fired show only after they record a reviewed decision
+   * (reviewed with no issue, or reviewed and corrected), or to someone with state-level analytics access, so the comparison is not tipped off.
+   * A "not reviewed" decision reveals nothing. While the screen is off, the person working the list is refused; analytics readers still see it.
    */
   async workList(p: Principal, runId: string): Promise<WorkItem[]> {
     const canWork = this.policy.has(p, 'second_look:work'),
@@ -688,6 +718,8 @@ export class SecondLookService {
         'no permission to read the screen work list',
       );
     const unblinded = canReport; // report readers see the whole list and why each case is on it; they cannot decide
+    if (!unblinded && (await this.listOff(runId)))
+      throw new DomainError('second_look_off', SecondLookService.OFF, 409);
     const seesAll = canReport || this.policy.has(p, 'case:assign'); // a supervisor sees the whole list; anyone else sees only what was given to them
     const rows = await q<{
       position: number;
@@ -723,7 +755,7 @@ export class SecondLookService {
           decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
           assignedTo: r.assigned_to ?? null,
         };
-        if (unblinded || r.disposition) {
+        if (unblinded || (r.disposition && REVIEWED.has(r.disposition))) {
           item.arm = r.arm;
           item.firedRanks = JSON.parse(r.fired_ranks);
         }
@@ -733,7 +765,9 @@ export class SecondLookService {
 
   /**
    * Records what the supervisor did with one case on the list. Decisions are never edited: a later one is a new row and the newest counts.
-   * A case that was not reviewed needs a reason of at least 10 characters. No household-facing action follows from a decision here.
+   * A case that was not reviewed needs a reason of at least 10 characters. A reviewed decision is final, because it shows why the case is listed:
+   * a later decision on that case is refused, so seeing the arm cannot change the answer. No household-facing action follows from a decision here.
+   * Refused while the screen is off.
    */
   async recordDisposition(
     p: Principal,
@@ -772,6 +806,8 @@ export class SecondLookService {
         'That case is not on this work list',
         404,
       );
+    if (await this.listOff(runId))
+      throw new DomainError('second_look_off', SecondLookService.OFF, 409);
     if (!this.policy.has(p, 'case:assign')) {
       // a reviewer decides only the cases a supervisor gave them
       const mine = await one<{assigned_to: string}>(
@@ -787,6 +823,18 @@ export class SecondLookService {
         );
     }
     const done = await this.db.transaction(async tx => {
+      const prev = (
+        await tx.query<{disposition: string}>(
+          'SELECT disposition FROM second_look_dispositions WHERE run_id=$1 AND prediction_id=$2 ORDER BY decided_at DESC, id DESC LIMIT 1',
+          [runId, predictionId],
+        )
+      ).rows[0];
+      if (prev && REVIEWED.has(prev.disposition))
+        throw new DomainError(
+          'already_reviewed',
+          'A review decision is already recorded for this case, so it cannot be changed.',
+          409,
+        );
       await tx.query(
         'INSERT INTO second_look_dispositions (id, agency_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [
@@ -816,7 +864,7 @@ export class SecondLookService {
 
   /**
    * A supervisor gives one case on the list to one of their own QC reviewers (one who reports to them). A later assignment replaces the
-   * earlier one in the list; every assignment is kept. The reviewer then sees and decides only the cases given to them.
+   * earlier one in the list; every assignment is kept. The reviewer then sees and decides only the cases given to them. Refused while the screen is off.
    */
   async assign(
     p: Principal,
@@ -845,6 +893,8 @@ export class SecondLookService {
         'That case is not on this work list',
         404,
       );
+    if (await this.listOff(runId))
+      throw new DomainError('second_look_off', SecondLookService.OFF, 409);
     const who = await one<{id: string}>(
       this.db,
       `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})

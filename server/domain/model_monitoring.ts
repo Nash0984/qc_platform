@@ -2,23 +2,24 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tracks how the extra check list does on real cases, month by month, against the precision its approval evidence stated, and raises an alert when it falls short. Rates carry a Wilson 95% range, and months under 20 reviewed cases are labelled thin and never judged.
+ * @file Tracks how the extra check list does on real cases, month by month, against the precision its approval evidence stated, and raises an alert when it falls short. Both figures are the same measure: the share of flagged cases whose final QC result is an error, for the exact list file (name and digest) the approval evidence scored. Rates carry a Wilson 95% range, and months under 20 judged cases are labelled thin and never judged.
  * @module domain/model_monitoring
  * @see X-16.2; docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
- * Data handled: counts of reviewed flagged cases per sample month and rates only; no case content, names or amounts. Writes alerts and one audit entry per check.
+ * Data handled: counts of flagged cases with a final QC result per sample month and rates only; no case content, names or amounts. Writes alerts and one audit entry per check.
  * Access: `second_look:read` or `second_look:configure` to view; `second_look:configure` to run the check and raise alerts (human only).
  */
 import type {Db} from '../db/client.js';
-import {one, q} from '../db/client.js';
+import {one} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {wilson, type Interval} from './second_look_backtest.js';
 import type {AlertService} from './alerts.js';
+import {flaggedQcErrors} from './second_look_evidence.js';
 
-/** Fewest reviewed flagged cases in a month before the month is judged. Fewer is a thin sample. */
+/** Fewest flagged cases with a final QC result in a month before the month is judged. Fewer is a thin sample. */
 export const THIN_REVIEWED = 20;
 /** A month at or below the stated precision by more than this (absolute) is a warning. */
 export const WARN_TOLERANCE = 0.1;
@@ -26,7 +27,9 @@ export const WARN_TOLERANCE = 0.1;
 export type Level = 'thin' | 'ok' | 'warning' | 'alert';
 export interface MonthHealth {
   month: string;
+  /** Flagged cases with a final QC result (closed review) in the month. */
   reviewed: number;
+  /** Of those, the cases whose final QC result is an error. */
   corrected: number;
   precision: Interval;
   level: Level;
@@ -47,7 +50,7 @@ export function classifyMonth(
     return {
       level: 'thin',
       precision,
-      note: `Only ${reviewed} flagged cases reviewed. Too few to judge.`,
+      note: `Only ${reviewed} flagged cases have a final QC result. Too few to judge.`,
     };
   const est = precision.estimate!,
     high = precision.high!;
@@ -55,18 +58,18 @@ export function classifyMonth(
     return {
       level: 'alert',
       precision,
-      note: `${pct(est)} of ${reviewed} flagged cases needed a correction (range ${pct(precision.low)} to ${pct(high)}). The approval evidence said ${pct(stated)}.`,
+      note: `${pct(est)} of ${reviewed} flagged cases had a QC error (range ${pct(precision.low)} to ${pct(high)}). The approval evidence said ${pct(stated)}.`,
     };
   if (est < stated - tolerance)
     return {
       level: 'warning',
       precision,
-      note: `${pct(est)} of ${reviewed} flagged cases needed a correction (range ${pct(precision.low)} to ${pct(high)}), under the ${pct(stated)} in the approval evidence. The range still includes it.`,
+      note: `${pct(est)} of ${reviewed} flagged cases had a QC error (range ${pct(precision.low)} to ${pct(high)}), under the ${pct(stated)} in the approval evidence. The range still includes it.`,
     };
   return {
     level: 'ok',
     precision,
-    note: `${pct(est)} of ${reviewed} flagged cases needed a correction (range ${pct(precision.low)} to ${pct(high)}). In line with ${pct(stated)}.`,
+    note: `${pct(est)} of ${reviewed} flagged cases had a QC error (range ${pct(precision.low)} to ${pct(high)}). In line with ${pct(stated)}.`,
   };
 }
 
@@ -106,22 +109,27 @@ export class ModelMonitoringService {
     throw new DomainError('forbidden', why, 403);
   }
 
-  /** Precision the active list's approval evidence stated, or null when the screen is off or has no evidence. */
+  /** Precision the active list's approval evidence stated and the digest of the file it scored, or null when the screen is off or has no evidence. */
   private async stated(): Promise<{
     listFile: string;
+    listSha256: string;
     precision: number;
   } | null> {
-    const r = await one<{list_file: string; backtest: unknown}>(
+    const r = await one<{
+      list_file: string;
+      rules_sha256: string | null;
+      backtest: unknown;
+    }>(
       this.db,
-      "SELECT s.list_file, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.agency_id=$1 AND s.status='active' AND s.enabled ORDER BY s.version DESC LIMIT 1",
+      "SELECT s.list_file, e.rules_sha256, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.agency_id=$1 AND s.status='active' AND s.enabled ORDER BY s.version DESC LIMIT 1",
       [this.cfg.agencyId],
     );
     if (!r) return null;
     const bt =
       typeof r.backtest === 'string' ? JSON.parse(r.backtest) : r.backtest;
     const est = bt?.precision?.estimate;
-    return typeof est === 'number'
-      ? {listFile: r.list_file, precision: est}
+    return typeof est === 'number' && r.rules_sha256
+      ? {listFile: r.list_file, listSha256: r.rules_sha256, precision: est}
       : null;
   }
 
@@ -135,37 +143,14 @@ export class ModelMonitoringService {
         latest: null,
         note: 'The extra check list is off, or has no approval evidence. Nothing to track.',
       };
-    const rows = await q<{
-      month: string;
-      disposition:
-        'reviewed_no_issue' | 'reviewed_corrected' | 'not_reviewed' | null;
-    }>(
-      this.db,
-      `
-      SELECT r.sample_month AS month, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-      FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.agency_id=$1 AND r.list_file=$2 AND w.arm='flagged'`,
-      [this.cfg.agencyId, st.listFile],
-    );
-    const by = new Map<string, {reviewed: number; corrected: number}>();
-    for (const x of rows) {
-      if (
-        x.disposition !== 'reviewed_no_issue' &&
-        x.disposition !== 'reviewed_corrected'
-      )
-        continue;
-      const m = by.get(x.month) ?? {reviewed: 0, corrected: 0};
-      m.reviewed++;
-      if (x.disposition === 'reviewed_corrected') m.corrected++;
-      by.set(x.month, m);
-    }
-    const months: MonthHealth[] = [...by.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([month, v]) => ({
-        month,
-        reviewed: v.reviewed,
-        corrected: v.corrected,
-        ...classifyMonth(v.corrected, v.reviewed, st.precision),
-      }));
+    const months: MonthHealth[] = (
+      await flaggedQcErrors(this.db, this.cfg, st.listFile, st.listSha256)
+    ).map(m => ({
+      month: m.month,
+      reviewed: m.judged,
+      corrected: m.errors,
+      ...classifyMonth(m.errors, m.judged, st.precision),
+    }));
     const judged = months.filter(m => m.level !== 'thin');
     return {
       listFile: st.listFile,
@@ -173,8 +158,8 @@ export class ModelMonitoringService {
       months,
       latest: judged.length ? judged[judged.length - 1] : null,
       note: months.length
-        ? 'Months under 20 reviewed flagged cases are thin and are not judged.'
-        : 'No flagged case has been reviewed yet.',
+        ? 'Months with fewer than 20 flagged cases that have a final QC result are thin and are not judged.'
+        : 'No flagged case has a final QC result yet.',
     };
   }
 

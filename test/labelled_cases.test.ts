@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that closed QC reviews become labelled cases with certified-side features, the final QC result as label, and every skip counted.
+ * @file Tests that closed QC reviews become labelled cases with certified-side features, the final QC result as label, fairness groups for the household-makeup inputs, and every skip counted.
  * @module labelled_cases.test
  * @see X-16.1; X-16.4; 7 CFR 275.11
  * @remarks
@@ -14,8 +14,15 @@ import assert from 'node:assert/strict';
 import {testParams} from './support.js';
 import {
   labelReview,
+  proxyGroups,
   type ClosedReview,
 } from '../server/domain/labelled_cases.js';
+import {
+  FEATURE_NAMES,
+  type FeatureSet,
+} from '../server/domain/second_look_features.js';
+import {fairnessReport} from '../server/domain/second_look_fairness.js';
+import {STRATA} from '../server/domain/second_look_rules.js';
 import type {QcRules} from '../server/domain/qc_rules.js';
 
 // The tolerance here is a test value; the real one comes from the FNS table for each fiscal year.
@@ -141,4 +148,70 @@ test('without a published tolerance, a variance is left out under the FNS rule a
     typeof ok !== 'string' && ok.error === true,
     'an ineligible case needs no tolerance',
   );
+});
+
+test('each case carries a fairness group for each household-makeup input it has, and none for an input it lacks', () => {
+  const l = labelReview(review(), qc);
+  assert.ok(typeof l !== 'string');
+  assert.equal(l.groups?.elderly_disabled_i, 'no');
+  // This review has no eligibility-system record, so children, marriage and ABAWD status are unknown: no group, so never compared.
+  for (const g of ['children_i', 'married', 'percent_abawd'])
+    assert.equal(Object.hasOwn(l.groups ?? {}, g), false, g);
+  const ed = labelReview(review({data: {ew: {...ew, ed: true}}}), qc);
+  assert.ok(typeof ed !== 'string');
+  assert.equal(ed.groups?.elderly_disabled_i, 'yes');
+});
+
+test('the household-makeup groups follow the input values: yes or no, and none, some or all ABAWD members', () => {
+  const f = (o: Record<string, number | null>) =>
+    Object.fromEntries(
+      FEATURE_NAMES.map(n => [
+        n,
+        o[n] === undefined || o[n] === null
+          ? {ok: false, needs: ['x']}
+          : {ok: true, value: o[n]},
+      ]),
+    ) as FeatureSet;
+  assert.deepEqual(
+    proxyGroups(
+      f({elderly_disabled_i: 1, children_i: 0, married: 1, percent_abawd: 0}),
+    ),
+    {
+      elderly_disabled_i: 'yes',
+      children_i: 'no',
+      married: 'yes',
+      percent_abawd: 'none',
+    },
+  );
+  assert.deepEqual(proxyGroups(f({percent_abawd: 0.5})), {
+    percent_abawd: 'some',
+  });
+  assert.deepEqual(proxyGroups(f({percent_abawd: 1})), {percent_abawd: 'all'});
+  assert.deepEqual(proxyGroups(f({})), {});
+});
+
+test('a fairness report can be run on each household-makeup group', () => {
+  const cases = [true, false].flatMap(ed =>
+    Array.from({length: 40}, (_, i) => {
+      const l = labelReview(
+        review({
+          id: `${ed}-${i}`,
+          item8: i % 4 === 0 ? 4 : 1,
+          errorAmountCents: i % 4 === 0 ? 30000 : 0,
+          data: {ew: {...ew, ed}},
+        }),
+        qc,
+      );
+      assert.ok(typeof l !== 'string');
+      return l;
+    }),
+  );
+  const r = fairnessReport(
+    cases,
+    {byStratum: new Map(STRATA.map(x => [x, []]))},
+    'elderly_disabled_i',
+    {minGroup: 10},
+  );
+  assert.deepEqual(r.rows.map(g => g.group).sort(), ['no', 'yes']);
+  assert.equal(r.nUngrouped, 0);
 });
