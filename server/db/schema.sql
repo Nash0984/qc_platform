@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS cases (
   case_type TEXT NOT NULL CHECK (case_type IN ('Active','Negative')),
   sample_month TEXT NOT NULL,
   office TEXT NOT NULL,
+  local_agency_code TEXT,   -- the 3-digit SNAP-QCS local agency code (FNS-380 item 380.A.LAC), as the agency gives it; null until given
   stage INT NOT NULL DEFAULT 0,
   reviewer_id TEXT REFERENCES users(id),
   ew_ref TEXT,

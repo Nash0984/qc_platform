@@ -405,6 +405,7 @@ interface CaseTableRow {
   case_type: 'Active' | 'Negative';
   sample_month: string;
   office: string;
+  local_agency_code: string | null;
   stage: number;
   reviewer_id: string | null;
   ew_ref: string | null;
@@ -792,6 +793,7 @@ export class CaseService {
       type: 'Active' | 'Negative';
       sampleMonth: string;
       office: string;
+      localAgencyCode?: string | null;
       ewRef?: string | null;
       face: CaseData['face'];
       ew: Inputs;
@@ -931,6 +933,7 @@ export class CaseService {
       type: 'Active' | 'Negative';
       sampleMonth: string;
       office: string;
+      localAgencyCode?: string | null;
       ewRef?: string | null;
       face: CaseData['face'];
       ew: Inputs;
@@ -1018,7 +1021,7 @@ export class CaseService {
         : null;
     try {
       await this.db.query(
-        'INSERT INTO cases (id, agency_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13)',
+        'INSERT INTO cases (id, agency_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind, local_agency_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13,$14)',
         [
           id,
           this.cfg.agencyId,
@@ -1033,6 +1036,7 @@ export class CaseService {
           JSON.stringify(d),
           c.ewRef ?? null,
           kind,
+          c.localAgencyCode ?? null,
         ],
       );
     } catch (e) {
@@ -2774,6 +2778,14 @@ export class CaseService {
         `These cases have no disposition recorded: ${undisposed.join(', ')}. Record the disposition (Form FNS-380-1 item 7) on each case, then make the upload file again.`,
         409,
       );
+    // 380.A.LAC is the local agency code. It is never derived from the office name: a case without one stops the file.
+    const noCode = rows.filter(r => !r.local_agency_code).map(r => r.review_no);
+    if (noCode.length)
+      throw new DomainError(
+        'no_local_agency_code',
+        `These cases have no local agency code: ${noCode.join(', ')}. Give each case its three-digit local agency code, then make the upload file again.`,
+        409,
+      );
     const ref = await this.staffRefs(rows);
     return rows.map(r => {
       const s = this.shape(r);
@@ -2782,7 +2794,7 @@ export class CaseService {
       return {
         reviewNo: s.review_no,
         caseNumber: s.case_number,
-        lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3),
+        lac: r.local_agency_code ?? '',
         sampleMonth: `${m}${y}`,
         reviewer: ref.get(s.reviewer_id ?? '') ?? '',
         supervisor: ref.get(s.cleared_by ?? '') ?? '',
