@@ -464,3 +464,70 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
       'read only',
     );
 });
+
+test('a refusal and a concurrence sent at the same moment: one wins, the other gets 409, and the refusal is never overwritten (review finding B)', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example'),
+    dir = await e.signin('director@demo.example'),
+    sm = await e.signin('securitymgr@demo.example');
+  {
+    const p = await e.call(admin, 'POST', '/api/access/changes', body());
+    assert.equal(p.status, 200, JSON.stringify(p.json));
+    const id = (p.json as {id: string}).id;
+    assert.equal(
+      (await e.call(dir, 'POST', `/api/access/changes/${id}/approve`, note))
+        .status,
+      200,
+    );
+    const [c, r] = await Promise.all([
+      e.call(sm, 'POST', `/api/access/changes/${id}/concur`, note),
+      e.call(sm, 'POST', `/api/access/changes/${id}/reject`, note),
+    ]);
+    assert.deepEqual(
+      [c.status, r.status].sort(),
+      [200, 409],
+      'exactly one decision applies',
+    );
+    const {status} = (
+      await e.db.query<{status: string}>(
+        'SELECT status FROM access_changes WHERE id=$1',
+        [id],
+      )
+    ).rows[0];
+    assert.equal(status, r.status === 200 ? 'rejected' : 'active');
+  }
+});
+
+test('a concurrence that read the change before a refusal committed gets 409 and leaves the refusal in place (review finding B)', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example'),
+    dir = await e.signin('director@demo.example'),
+    sm = await e.signin('securitymgr@demo.example');
+  const p = await e.call(admin, 'POST', '/api/access/changes', body());
+  const id = (p.json as {id: string}).id;
+  await e.call(dir, 'POST', `/api/access/changes/${id}/approve`, note);
+  // The concurrence reads the row while it is still approved, then a refusal commits before its write.
+  const svc = e.access as unknown as {row: (id: string) => Promise<unknown>};
+  const stale = await svc.row(id);
+  assert.equal(
+    (await e.call(sm, 'POST', `/api/access/changes/${id}/reject`, note)).status,
+    200,
+  );
+  svc.row = () => Promise.resolve(stale);
+  const smId = (
+    await e.db.query<{id: string}>(
+      "SELECT id FROM users WHERE email='securitymgr@demo.example'",
+    )
+  ).rows[0].id;
+  await assert.rejects(
+    e.access.concur(await e.auth.principalOf(smId, 2, new Date()), id, note),
+    (x: {status: number}) => x.status === 409,
+  );
+  const {status} = (
+    await e.db.query<{status: string}>(
+      'SELECT status FROM access_changes WHERE id=$1',
+      [id],
+    )
+  ).rows[0];
+  assert.equal(status, 'rejected');
+});
