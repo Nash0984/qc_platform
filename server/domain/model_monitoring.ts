@@ -121,7 +121,7 @@ export class ModelMonitoringService {
       backtest: unknown;
     }>(
       this.db,
-      "SELECT s.list_file, e.rules_sha256, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.agency_id=$1 AND s.status='active' AND s.enabled ORDER BY s.version DESC LIMIT 1",
+      "SELECT s.list_file, e.rules_sha256, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.agency_id=$1 AND s.status='active' AND s.enabled AND s.element_code IS NULL ORDER BY s.version DESC LIMIT 1",
       [this.cfg.agencyId],
     );
     if (!r) return null;

@@ -14,14 +14,14 @@ The old page named the Neon project `qc-platform` in AWS us-east-1, with the dat
 
 ## Connect to the database
 
-| Setting               | What it holds                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | The agency's app login, at Neon's pooled address (the host ends in `-pooler`). The running server uses it.                         |
-| `DATABASE_URL_DIRECT` | The migration login, at Neon's direct address (no `-pooler`). Migrations use it only.                                              |
-| `DATABASE_POOL_MAX`   | The number of connections this server keeps open. The default is 10.                                                               |
-| `QCP_DATA_KEY`        | 64 hex characters. It encrypts one-time-code seeds and other secrets at rest. Every server for one database must use the same key. |
-| `QCP_DB_DIR`          | The folder for the embedded database. The default is `data/pgdata`. The server uses it only when `DATABASE_URL` is empty.          |
-| `DB_LOGIN_PASSWORD`   | The password for `npm run db:login` when it makes an agency login.                                                                 |
+| Setting               | What it holds                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | The agency's app login, at Neon's pooled address (the host ends in `-pooler`). The running server uses it.                          |
+| `DATABASE_URL_DIRECT` | The migration login, at Neon's direct address (no `-pooler`). `npm run db:migrate` uses it; outside production the server does too. |
+| `DATABASE_POOL_MAX`   | The number of connections this server keeps open. The default is 10.                                                                |
+| `QCP_DATA_KEY`        | 64 hex characters. It encrypts one-time-code seeds and other secrets at rest. Every server for one database must use the same key.  |
+| `QCP_DB_DIR`          | The folder for the embedded database. The default is `data/pgdata`. The server uses it only when `DATABASE_URL` is empty.           |
+| `DB_LOGIN_PASSWORD`   | The password for `npm run db:login` when it makes an agency login.                                                                  |
 
 `.env.example` lists every setting the server reads. Nothing loads that file. Set the names in the shell or in your host's secret store.
 
@@ -96,7 +96,28 @@ Not built: that second database. Until it exists, each agency confirms its safeg
 - After the first database holds data you must keep, freeze the baseline. Put each change in a new numbered file that runs once. Never edit an applied file. The list of files is `MIGRATIONS` in `server/db/client.ts`.
 - The policy chat's meaning-based search needs the `vector` extension (pgvector). It is not a trusted extension, so the schema owner `qcp_owner` cannot create it. Before the schema files run, the server runs `CREATE EXTENSION IF NOT EXISTS vector` as the migration login. A superuser login creates it. Otherwise the host's administrator runs `CREATE EXTENSION vector;` once in the agency's database (Neon, Supabase and Amazon RDS all offer pgvector), and the server stops with that instruction until it is done. The extension must be in schema `public`, where the tables look for the type; Supabase's dashboard puts it in `extensions`, so there the administrator also runs `ALTER EXTENSION vector SET SCHEMA public;`, and the server says so. The embedded database loads it from `@electric-sql/pglite-pgvector`.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file changed after it ran, the server stops with a message that says to rebuild.
+- Production migrates at deploy, not at start: see "Run migrations at deploy" below.
 - `npm run db:check` compares a hosted database with a fresh one built from the files. It compares columns, constraints, indexes, triggers, functions, views, sequences, policies, the row-level security flags and the grants to the three group roles. It also lists parts that exist only in the hosted database. It reads the catalog only, never rows.
+
+## Run migrations at deploy
+
+Production never migrates at start. The server only checks that every schema file ran and that no file changed since it ran. It stops with a message that says to run `npm run db:migrate` when a file has not run. The check reads `schema_migrations` and changes nothing, so the server's login needs no migration rights.
+
+Production means `environment: production` in the state settings, or `NODE_ENV=production`. Development, the training copy, the tests and the embedded database still migrate at start.
+
+{% stepper %}
+{% step %}
+Set `DATABASE_URL_DIRECT` to the migration login at the direct address. Set `DATABASE_URL` to the app login at the pooled address.
+{% endstep %}
+
+{% step %}
+Run `npm run db:migrate`. It runs each schema file that has not run, under the migration lock. It prints that the schema is up to date, or stops with the error.
+{% endstep %}
+
+{% step %}
+Start the server with `DATABASE_URL`. It checks the schema, then starts.
+{% endstep %}
+{% endstepper %}
 
 ## Data loaded at start
 
@@ -141,7 +162,7 @@ In Neon's SQL editor, remove the `public` schema with CASCADE. Create it again, 
 {% endstep %}
 
 {% step %}
-Start the server once with the database settings above. It runs the schema files and loads the delivered rules.
+Run `npm run db:migrate` once with the database settings above. It runs the schema files. Then start the server, which loads the delivered rules.
 {% endstep %}
 
 {% step %}

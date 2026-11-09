@@ -77,7 +77,7 @@ test('alerts: the shipped default rules stay off until the state sets a threshol
   const w = await world();
   const admin = await w.P('admin@demo.example'),
     r1 = await w.P('reviewer1@demo.example');
-  assert.equal((await w.alerts.installDefaults(admin)).installed, 16);
+  assert.equal((await w.alerts.installDefaults(admin)).installed, 17);
   assert.equal(
     (await w.alerts.installDefaults(admin)).installed,
     0,

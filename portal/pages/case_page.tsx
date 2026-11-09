@@ -82,6 +82,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {cn} from '@/lib/utils';
+import {merge3} from '@/lib/save_merge';
 import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
 import {LanguagePanel} from '@/pages/case_language';
 import {PeoplePanel} from '@/pages/people';
@@ -593,61 +594,6 @@ const RECORD_FINDING_ITEMS: [string, string][] = [
   ['item19_occurrence', 'Item 19, occurrence'],
 ];
 
-const sameValue = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
-const isPlain = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null && !Array.isArray(x);
-/**
- * Three-way merge of one saved field: `base` is what the page showed when the change was made, `mine` the change, `theirs` the newest record.
- * Parts only one side changed are kept; objects merge key by key; lists merge item by item, or as items added or removed.
- * Null when both sides changed the same part in different ways, so the page refuses rather than overwrite.
- */
-function merge3(
-  base: unknown,
-  mine: unknown,
-  theirs: unknown,
-): {value: unknown} | null {
-  if (sameValue(mine, base)) return {value: theirs};
-  if (sameValue(theirs, base) || sameValue(mine, theirs)) return {value: mine};
-  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs)) {
-    if (base.length === mine.length && base.length === theirs.length) {
-      const out: unknown[] = [];
-      for (let i = 0; i < base.length; i++) {
-        const m = merge3(base[i], mine[i], theirs[i]);
-        if (!m) return null;
-        out.push(m.value);
-      }
-      return {value: out};
-    }
-    const has = (xs: unknown[], x: unknown) => xs.some(y => sameValue(x, y));
-    if (mine.every(x => has(base, x))) {
-      const gone = base.filter(x => !has(mine, x));
-      return {value: theirs.filter(x => !has(gone, x))};
-    }
-    if (base.every(x => has(mine, x)))
-      return {
-        value: (theirs as unknown[]).concat(
-          (mine as unknown[]).filter(x => !has(base, x)),
-        ),
-      };
-    return null;
-  }
-  if (isPlain(base) && isPlain(mine) && isPlain(theirs)) {
-    const out: Record<string, unknown> = {};
-    for (const k of new Set([
-      ...Object.keys(base),
-      ...Object.keys(mine),
-      ...Object.keys(theirs),
-    ])) {
-      const m = merge3(base[k], mine[k], theirs[k]);
-      if (!m) return null;
-      if (m.value !== undefined) out[k] = m.value;
-    }
-    return {value: out};
-  }
-  return null;
-}
-
 function RecordPreview({id}: {id: string}) {
   const {data, error, loading} = useApi<{record: RecordData}>(
     `/api/cases/${id}/record`,
@@ -737,6 +683,51 @@ function RecordPreview({id}: {id: string}) {
         12 to 19 follow the Handbook code tables.
       </p>
     </Panel>
+  );
+}
+
+/** The three-digit local agency code the State gives this office. The Federal upload file needs it for every case (FNS-380 item 380.A.LAC). Saved by a person who may work the case; the server checks that. */
+function LocalAgencyCodeField({id}: {id: string}) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const chk = useCheck([
+    [
+      'code',
+      /^\d{3}$/.test(code),
+      'Enter the three-digit local agency code the State gives this office.',
+    ],
+  ]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api('PATCH', `/api/cases/${id}`, {
+        version: 0,
+        localAgencyCode: code,
+      });
+      toast.success('Local agency code saved');
+      setCode('');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <Form check={chk} onSubmit={chk.submit(save)} className="mt-3">
+      <TextField
+        id={chk.id('code')}
+        error={chk.err('code')}
+        label="Local agency code"
+        hint="Three digits, as the State gives this office. The Federal upload file needs it."
+        className="max-w-xs"
+        inputMode="numeric"
+        maxLength={3}
+        value={code}
+        onChange={e => setCode(e.target.value)}
+      />
+      <Button type="submit" disabled={busy} variant="outline">
+        Save local agency code
+      </Button>
+    </Form>
   );
 }
 
@@ -1334,6 +1325,7 @@ export default function CasePage({
                 <dt className="text-muted-foreground">Address</dt>
                 <dd>{C.data.face.address ?? 'Not on file'}</dd>
               </dl>
+              <LocalAgencyCodeField id={id} />
             </Panel>
           </div>
           <PeoplePanel id={id} />
@@ -2240,7 +2232,143 @@ function NegativeReviewForm({
             )}
           </div>
         ))}
+      <VarianceFields
+        R={R}
+        value={value}
+        editable={editable}
+        onChange={onChange}
+      />
     </div>
+  );
+}
+
+/** FNS-245 items O and P: up to three variances, each an FNS-380 element (O) and a nature of that element (P). Required when item L is code 2 and item M is not completed, or when item M is code 3 (Form FNS-245 Section IV). */
+function VarianceFields({
+  R,
+  value,
+  editable,
+  onChange,
+}: {
+  R: Reference;
+  value: NegReview;
+  editable: boolean;
+  onChange: (v: NegReview) => void;
+}) {
+  const rows = (Array.isArray(value.variances) ? value.variances : []) as {
+    element: string;
+    nature: string;
+  }[];
+  const required =
+    (value.reasonValid === '2' && !value.expanded) || value.expanded === '3';
+  const V = R.FNS245.variance;
+  const elementCodes = Object.keys(V.element);
+  // Every element also takes the natures that apply to any element (98 and 99).
+  const naturesOf = (element: string) => [
+    ...new Set([
+      ...Object.keys(V.element[element]?.natures ?? {}),
+      ...Object.keys(V.anyElement),
+    ]),
+  ];
+  const natureLabel = (element: string, nature: string) =>
+    V.element[element]?.natures[nature] ?? V.anyElement[nature] ?? '';
+  const set = (next: {element: string; nature: string}[]) =>
+    onChange({...value, variances: next});
+  const change = (i: number, patch: {element?: string; nature?: string}) => {
+    const row = {...rows[i], ...patch};
+    if (!naturesOf(row.element).includes(row.nature))
+      row.nature = naturesOf(row.element)[0];
+    set(rows.map((r, k) => (k === i ? row : r)));
+  };
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">
+        Variances (Form FNS-245 items O and P){required ? ' (required)' : ''}
+      </legend>
+      {required && rows.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Record each variance: its element (item O) and its nature (item P).
+        </p>
+      )}
+      {rows.map((row, i) => (
+        <div key={i} className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <Label htmlFor={`neg-var-el-${i}`}>Element (item O)</Label>
+            {editable ? (
+              <Select
+                value={row.element}
+                onValueChange={x => change(i, {element: x})}
+              >
+                <SelectTrigger
+                  id={`neg-var-el-${i}`}
+                  aria-label={`Variance ${i + 1} element (item O)`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {elementCodes.map(k => (
+                    <SelectItem key={k} value={k}>
+                      {k} {V.element[k]?.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p id={`neg-var-el-${i}`} className="text-sm">
+                {row.element} {V.element[row.element]?.name}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`neg-var-nat-${i}`}>Nature (item P)</Label>
+            {editable ? (
+              <Select
+                value={row.nature}
+                onValueChange={x => change(i, {nature: x})}
+              >
+                <SelectTrigger
+                  id={`neg-var-nat-${i}`}
+                  aria-label={`Variance ${i + 1} nature (item P)`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {naturesOf(row.element).map(k => (
+                    <SelectItem key={k} value={k}>
+                      {k} {natureLabel(row.element, k)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p id={`neg-var-nat-${i}`} className="text-sm">
+                {row.nature} {natureLabel(row.element, row.nature)}
+              </p>
+            )}
+          </div>
+          {editable && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => set(rows.filter((_, k) => k !== i))}
+            >
+              Remove variance {i + 1}
+            </Button>
+          )}
+        </div>
+      ))}
+      {editable && rows.length < 3 && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            const element = elementCodes[0];
+            set([...rows, {element, nature: naturesOf(element)[0]}]);
+          }}
+        >
+          Add a variance
+        </Button>
+      )}
+    </fieldset>
   );
 }
 

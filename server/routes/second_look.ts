@@ -102,6 +102,7 @@ export function registerSecondLookRoutes(
     d.settings.emergencyOff(
       await d.principalOf(req),
       String(body(req).reason ?? ''),
+      (body(req).elementCode as string | undefined) ?? null,
     ),
   );
   app.post('/api/second-look/settings/changes/:id/withdraw', async req => {
