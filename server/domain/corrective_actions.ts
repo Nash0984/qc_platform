@@ -6,7 +6,7 @@
  * @module domain/corrective_actions
  * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N
  * @remarks
- * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates, and counts the active and negative cases of the year by their disposition code without reading any case record.
+ * Data handled: plan title, office, element, owner and notes, and the review number of the case a plan answers (a case key, with no client name or benefit); no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates, and counts the active and negative cases of the year by their disposition code without reading any case record.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
@@ -54,6 +54,7 @@ interface PlanRow {
   description: string | null;
   owner_user_id: string | null;
   training_module_id: string | null;
+  case_id: string | null;
   created_by: string | null;
   created_at: Date;
   closed_at: Date | null;
@@ -344,6 +345,8 @@ const Create = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
     trainingModuleId: z.string().trim().max(60).optional(),
+    /** The review number on the case sheet that the plan answers. */
+    reviewNo: z.string().trim().min(1).max(40).optional(),
   })
   .strict();
 
@@ -567,9 +570,11 @@ export class CorrectiveActionService {
           [this.cfg.agencyId],
         )
       )?.d ?? DUE_SOON_DAYS;
-    const rows = await q<PlanRow & {owner_name: string | null}>(
+    const rows = await q<
+      PlanRow & {owner_name: string | null; review_no: string | null}
+    >(
       this.db,
-      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
+      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name, k.review_no AS review_no FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id LEFT JOIN cases k ON k.id=c.case_id
       WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`,
       all ? [this.cfg.agencyId] : [this.cfg.agencyId, p.office],
     );
@@ -584,6 +589,8 @@ export class CorrectiveActionService {
       due: r.due_text,
       status: r.status,
       trainingModuleId: r.training_module_id,
+      caseId: r.case_id,
+      reviewNo: r.review_no,
       closedAt: r.closed_at,
       createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
@@ -616,10 +623,11 @@ export class CorrectiveActionService {
       );
     const b = Create.parse(input);
     if (b.trainingModuleId) await this.moduleExists(b.trainingModuleId);
+    const caseId = b.reviewNo ? await this.caseForReview(b.reviewNo) : null;
     const id = randomUUID();
     await this.db.transaction(async tx => {
       await tx.query(
-        'INSERT INTO corrective_actions (id,agency_id,office,element,title,description,owner,owner_user_id,due,training_module_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        'INSERT INTO corrective_actions (id,agency_id,office,element,title,description,owner,owner_user_id,due,training_module_id,case_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
         [
           id,
           this.cfg.agencyId,
@@ -631,6 +639,7 @@ export class CorrectiveActionService {
           b.ownerUserId ?? null,
           b.due ?? null,
           b.trainingModuleId ?? null,
+          caseId,
           p.id,
         ],
       );
@@ -642,8 +651,25 @@ export class CorrectiveActionService {
     await this.log(p, 'ca.create', id, {
       office: b.office,
       element: b.element,
+      reviewNo: b.reviewNo ?? null,
     });
     return {id};
+  }
+
+  /** The case a plan answers, found by its review number on the case sheet. A number no case in this agency holds is refused, so a plan never links to nothing. */
+  private async caseForReview(reviewNo: string): Promise<string> {
+    const c = await one<{id: string}>(
+      this.db,
+      'SELECT id FROM cases WHERE agency_id=$1 AND review_no=$2',
+      [this.cfg.agencyId, reviewNo],
+    );
+    if (!c)
+      throw new DomainError(
+        'bad_review',
+        `No case has review number ${reviewNo}. Check the number on the case sheet.`,
+        400,
+      );
+    return c.id;
   }
 
   private async moduleExists(moduleId: string) {

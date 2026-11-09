@@ -241,6 +241,7 @@ CREATE TABLE IF NOT EXISTS corrective_actions (
   description TEXT,
   owner_user_id TEXT REFERENCES users(id),
   training_module_id TEXT,
+  case_id TEXT REFERENCES cases(id),
   created_by TEXT REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   closed_at TIMESTAMPTZ

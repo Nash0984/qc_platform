@@ -1030,3 +1030,56 @@ test('7 CFR 275.16(b)(4): typed negative sample counts are refused with a messag
     /Leave out the negative sample counts\. The check counts them from the disposition recorded on each case\./,
   );
 });
+
+test('a plan from a finding links to its case by review number, and the list shows that review', async () => {
+  const w = await world();
+  await seedCases(w, 2026, [null]);
+  const c = (
+    await w.db.query<{id: string; review_no: string}>(
+      'SELECT id, review_no FROM cases WHERE agency_id=$1',
+      [w.cfg.agencyId],
+    )
+  ).rows[0];
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    reviewNo: c.review_no,
+  });
+  const listed = (
+    (await w.ca.list(w.author)) as {
+      id: string;
+      caseId: string | null;
+      reviewNo: string | null;
+    }[]
+  ).find(r => r.id === id);
+  assert.equal(listed?.caseId, c.id);
+  assert.equal(listed?.reviewNo, c.review_no);
+});
+
+test('a plan with no review number has no case link', async () => {
+  const w = await world();
+  const {id} = await w.ca.create(w.author, {title: 'Train on wage checks'});
+  const listed = (
+    (await w.ca.list(w.author)) as {
+      id: string;
+      caseId: string | null;
+      reviewNo: string | null;
+    }[]
+  ).find(r => r.id === id);
+  assert.equal(listed?.caseId, null);
+  assert.equal(listed?.reviewNo, null);
+});
+
+test('a plan naming a review number that no case holds is refused, and no plan is written', async () => {
+  const w = await world();
+  await assert.rejects(
+    w.ca.create(w.author, {title: 'Fix wage checks', reviewNo: '000000'}),
+    (e: unknown) =>
+      e instanceof DomainError &&
+      e.code === 'bad_review' &&
+      e.message.includes('No case has review number 000000'),
+  );
+  const count = await w.db.query<{n: number}>(
+    'SELECT count(*)::int AS n FROM corrective_actions',
+  );
+  assert.equal(count.rows[0].n, 0);
+});
