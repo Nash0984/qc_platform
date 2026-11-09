@@ -75,16 +75,16 @@ export function httpEmbedder(o: {
       // A host off outboundHosts keeps the guard's own words, which say how to allow it.
       if (e instanceof DomainError) throw e;
       throw new EmbeddingError(
-        `The embedding server at ${url} could not be reached.`,
+        `The embedding server at ${new URL(url).host} could not be reached.`,
         {cause: e},
       );
     }
     if (!res.ok)
       throw new EmbeddingError(
-        `The embedding server at ${url} answered ${res.status}.`,
+        `The embedding server at ${new URL(url).host} answered ${res.status}.`,
       );
     const unknownShape = new EmbeddingError(
-      `The embedding server at ${url} sent an answer in an unknown shape.`,
+      `The embedding server at ${new URL(url).host} sent an answer in an unknown shape.`,
     );
     let body: unknown;
     try {
