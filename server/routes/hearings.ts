@@ -17,7 +17,10 @@ import type {NoticeClockService} from '../domain/notice_clocks.js';
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 const body = (req: FastifyRequest) =>
   req.body as Partial<
-    Record<'note' | 'reason' | 'recordRef' | 'decidedOn' | 'on', string>
+    Record<
+      'note' | 'reason' | 'recordRef' | 'decidedOn' | 'on' | 'askedBy',
+      string
+    >
   >;
 
 /** Hearings, notices and notice settings. */
