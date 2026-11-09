@@ -6,7 +6,7 @@
  * @module pages/admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
+ * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Turning an account off asks for the reason, which the server keeps on the audit row; a cancelled or closed turn-off forgets it. Audit rows show who acted (name and roles), the action (a second sign-in step named by its kind), whom or which case it is about, outcome, a plain summary and labeled fields (decision, roles), with the full stored record behind a "Show the full record" disclosure. The server stores passwords hashed and API keys hashed.
  * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade); a privileged role, or turning back on a turned-off account with one, waits for the role of gate HG-14 (named from the settings), who decides it on the Security notices page. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import {useMemo, useState} from 'react';
@@ -31,7 +31,7 @@ import {
   Empty,
 } from '@/components/app/bits';
 import {Pager, usePages} from '@/components/app/pager';
-import {actionName, detailLine} from './audit_labels';
+import {actionName, detailFields, detailLine} from './audit_labels';
 import {
   Table,
   TableBody,
@@ -99,6 +99,8 @@ interface AuditRow {
   outcome: string;
   resource_type?: string | null;
   resource_id?: string | null;
+  /** What the entry is about in words: a person's name or a case's review number. */
+  resource_name?: string | null;
   detail?: unknown;
   hash?: string;
 }
@@ -824,7 +826,15 @@ export function Audit() {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>{actionName(r.action)}</TableCell>
+                  <TableCell>
+                    {actionName(r.action, r.detail)}
+                    {r.resource_name && (
+                      <div className="text-sm text-muted-foreground">
+                        {r.resource_type === 'case' ? 'Case' : 'About'}:{' '}
+                        {r.resource_name}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {r.outcome === 'success' ? (
                       OUTCOME.success
@@ -834,7 +844,13 @@ export function Audit() {
                   </TableCell>
                   <TableCell className="min-w-48 text-sm">
                     {detailLine(r.detail)}
-                    <Disclosure summary="Full entry">
+                    {detailFields(r.detail, roleName).map(x => (
+                      <div key={x.label}>
+                        <span className="font-semibold">{x.label}:</span>{' '}
+                        {x.value}
+                      </div>
+                    ))}
+                    <Disclosure summary="Show the full record">
                       <pre
                         tabIndex={0}
                         role="region"
