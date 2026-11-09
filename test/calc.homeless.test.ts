@@ -11,7 +11,7 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
-import {calc, testParams, type Inputs} from './support.js';
+import {calc, keepCents, testParams, type Inputs} from './support.js';
 
 /**
  * Every expected value is worked by hand, never copied from calc() output.
@@ -19,7 +19,8 @@ import {calc, testParams, type Inputs} from './support.js';
  * maximum allotment for one person $306, shelter cap $769. FY2026 (sample month September 2026): homeless shelter deduction $198.99.
  * 30% of net income is rounded up to the next dollar; the round-allotment-down option gives the same allotment in these cases.
  */
-const P = testParams();
+// These cases check arithmetic to the cent, so they run as a State that keeps cents (7 CFR 273.10(e)(1)(ii)(B)).
+const P = keepCents(testParams());
 const B: Inputs = {
   hh: 1,
   ed: false,
