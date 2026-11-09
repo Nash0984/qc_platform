@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review; each case carries fairness groups for household size, office and the four household-makeup inputs.
+ * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review; a variance excluded under 7 CFR 275.12(d)(2) is not an error element; each case carries fairness groups for household size, office and the four household-makeup inputs.
  * @module domain/labelled_cases
  * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
@@ -145,7 +145,9 @@ export function labelReview(
   const elements = error
     ? [
         ...new Set(
-          (r.data.findings ?? []).map((f: {elem: number}) => String(f.elem)),
+          (r.data.findings ?? [])
+            .filter((f: {exclusion?: unknown}) => !f.exclusion)
+            .map((f: {elem: number}) => String(f.elem)),
         ),
       ]
     : undefined;

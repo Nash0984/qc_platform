@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file End-to-end tests of the HTTP API through the real app: session stages and CSRF, API keys, step-up re-confirmation, and OIDC sign-in with a mock identity provider.
+ * @file End-to-end tests of the HTTP API through the real app: session stages and CSRF, API keys, step-up re-confirmation, the variance exclusion and negative case fields with the 409 exclusion_not_met reply, and OIDC sign-in with a mock identity provider.
  * @module api.test
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); passwords, software passkeys and tokens are throwaway test values.
@@ -23,6 +23,11 @@ import {actionName, detailFields} from '../portal/pages/audit_labels.js';
 import {stageMarks} from '../server/domain/stages.js';
 import {workCase, workCaseToDetermination} from './case_work_fixture.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
+import {EXCLUSION_LABELS, EXCLUSIONS} from '../server/domain/findings.js';
+import {
+  NOT_COMPLETE_REASONS,
+  SAVE_EXCLUSION_QUESTIONS,
+} from '../server/domain/negative_review.js';
 
 interface Jar {
   cookie?: string;
@@ -237,6 +242,113 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
     decision: 'cleared',
   });
   assert.equal(ok.status, 200);
+});
+
+test('variance exclusions over HTTP: the reference lists them with plain names, a save takes an exclusion and the negative case fields, and clearing answers 409 exclusion_not_met with each failed check', async () => {
+  const e = await env();
+  const rev = await e.signin('reviewer1@demo.example');
+  const sup = await e.signin('supervisor@demo.example');
+  const ref = (await e.call(rev, 'GET', '/api/reference')).json as {
+    EXCLUSIONS: {rule: string; label: string; citation: string}[];
+    SAVE_EXCLUSION: Record<string, string>;
+    NOT_COMPLETE_REASONS: Record<string, string>;
+  };
+  assert.deepEqual(
+    ref.EXCLUSIONS.map(x => x.rule),
+    Object.keys(EXCLUSIONS),
+  );
+  assert.ok(ref.EXCLUSIONS.every(x => x.label === EXCLUSION_LABELS[x.rule]));
+  assert.deepEqual(ref.SAVE_EXCLUSION, SAVE_EXCLUSION_QUESTIONS);
+  assert.deepEqual(ref.NOT_COMPLETE_REASONS, NOT_COMPLETE_REASONS);
+
+  const cases = (await e.call(rev, 'GET', '/api/cases')).json as {
+    id: string;
+  }[];
+  const id = cases[0].id;
+  const read = async () =>
+    (await e.call(rev, 'GET', `/api/cases/${id}`)).json as {
+      summary: {version: number};
+    };
+  const rule = 'qc.variance_excl.federal_source_info';
+  const finding = {
+    elem: 311,
+    nature: 38,
+    cause: 8,
+    finding: 2,
+    amount: 4000,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+  };
+  const facts = {
+    'v.info_from_appropriate_federal_source': true,
+    'v.correctly_processed_timely': false,
+  };
+  const save = async (patch: unknown) =>
+    e.call(rev, 'PATCH', `/api/cases/${id}`, {
+      version: (await read()).summary.version,
+      patch,
+    });
+  // More answers than the exclusion has questions are refused before anything is stored.
+  const many = await save({
+    findings: [
+      {...finding, exclusion: {rule, facts: {...facts, 'v.extra': true}}},
+    ],
+  });
+  assert.equal(many.status, 400);
+  assert.match(
+    String((many.json as {message?: string}).message),
+    /Answer only the questions on the screen for this exclusion\./,
+  );
+  assert.equal(
+    (await save({findings: [{...finding, exclusion: {rule, facts}}]})).status,
+    200,
+  );
+  // The negative case fields: an allowed reason saves, "unable to process" is refused with what to do.
+  await e.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [
+    cases[1].id,
+  ]);
+  const neg = async (negativeReview: unknown) =>
+    e.call(rev, 'PATCH', `/api/cases/${cases[1].id}`, {
+      version: (
+        (await e.call(rev, 'GET', `/api/cases/${cases[1].id}`)).json as {
+          summary: {version: number};
+        }
+      ).summary.version,
+      patch: {negativeReview},
+    });
+  assert.equal(
+    (
+      await neg({
+        notCompleteReason: 'record_not_found',
+        saveExclusion: {'v.save_properly_used': true},
+      })
+    ).status,
+    200,
+  );
+  const bad = await neg({notCompleteReason: 'unable_to_process'});
+  assert.equal(bad.status, 400);
+  assert.match(
+    String((bad.json as {message?: string}).message),
+    /^A negative case is reported not complete for only two reasons/,
+  );
+  // Clearing re-runs the test: the facts do not meet 7 CFR 275.12(d)(2)(v), so the supervisor gets 409 with the failed check.
+  await e.db.query('UPDATE cases SET stage=4 WHERE id=$1', [id]);
+  const r = await e.call(sup, 'POST', `/api/cases/${id}/clearance`, {
+    decision: 'cleared',
+  });
+  assert.equal(r.status, 409);
+  assert.deepEqual(r.json, {
+    error: 'exclusion_not_met',
+    message:
+      'Return the case to the reviewer: a recorded exclusion does not meet its test',
+    detail: [
+      {
+        ok: false,
+        text: `Finding 1: the facts do not meet the exclusion in ${ref.EXCLUSIONS.find(x => x.rule === rule)!.citation}. Fix the facts if they are wrong, or remove the exclusion so the variance counts in the error`,
+      },
+    ],
+  });
 });
 
 test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by group; local MFA still required', async () => {

@@ -713,11 +713,6 @@
       "count": 2
     }
   },
-  "server/domain/reviewer_reports.ts": {
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 8
-    }
-  },
   "server/domain/reviewer_tasks.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 8
@@ -767,7 +762,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 6
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1

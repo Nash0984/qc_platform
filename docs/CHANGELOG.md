@@ -57,6 +57,50 @@ Staff walked through 4 workflows on the training copy (case review to the Federa
 - `eslint.config.js` ignores `.claude/worktrees/`, where the commit hook's ESLint ran out of memory.
 - Commits: `19cce8f`, `c114113`, merged as `c26437e`.
 
+## 2026-11-08 Case review: fixes from the independent review of the exclusion work
+
+- Clearing is one transaction. A recorded exclusion that fails its test is checked before anything is written; the refusal is audited (outcome deny, with the failing items) and leaves no clearance row and the HG-3 task open.
+- Each variance exclusion test is checked part by part: making any one part fail leaves the variance in the error.
+- 7 CFR 275.12(d)(2)(vii): the 120-day exclusion ends once the case is due for recertification or acted on for another reason. New fact `v.recertified_or_acted_on_since` in record `qc.variance_excl.new_provision_120_days`, asked on the finding dialog for (vii) and both OBBB exclusions.
+- Exclusion dates must be real calendar days: 2025-02-30 is refused.
+- The cause excluded from the error determination is read from the FNS-380-1 code list, not written into the code.
+- Copy: the case page spells out Systematic Alien Verification for Entitlements (SAVE) and the Food and Nutrition Administration (FNA, formerly FNS) where the new questions and messages use them, and the message for a refused not-complete reason names no rule id.
+
+## 2026-11-08 Negative cases: the SAVE exclusion and the reasons for not complete (REV-27, REV-28)
+
+- New field `negativeReview.saveExclusion` and column `negative_case_results.save_exclusion` (approved 2026-11-08): the 7 CFR 275.13(c)(2) SAVE facts. When the test in `qc.negative.save_variance_excluded` is true, the action counts as valid (a notice that broke the rules still makes it invalid), and clearing freezes the facts and the result. Facts that fail the test stop the case with what to fix. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- New field `negativeReview.notCompleteReason` (approved 2026-11-08): a negative case coded FNS-245 item N code 3 needs one of the two reasons in 7 CFR 275.13(e)(1), the case record not found after all reasonable efforts or late with prior FNA approval. "Unable to process the case" is refused when saved, with a message that says to finish the review.
+- A case update refused by a field rule now returns that rule's plain message in place of the field path.
+- The case page asks the SAVE facts on a complete negative review and the reason on a review coded not complete.
+- REV-27 and REV-28 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 85 High, 4 Medium, 88 Low.
+
+## 2026-11-08 Case review: the 7 CFR 275.12(d)(2) variance exclusions are checked (REV-06, 07, 10, 12 to 21)
+
+- New finding field `exclusion`: the 7 CFR 275.12(d)(2) exclusion the reviewer applied to a variance (its rule record) and its facts. Graham O'Neill approved the name on 2026-11-08. The reviewer still builds Comparison II (Handbook 310 s.622.1). An excluded finding is recorded but does not count toward the threshold, the single-finding amount or the Item 8 match.
+- `QcRules.exclusionTest()` runs the exclusion's test record on the facts. A recorded exclusion that fails stops the case at Determination with a message that says what to do, and a supervisor's clearing checks it again and refuses (`exclusion_not_met`, 409). A cause 8 finding (FNS-380-1 Item 14, "excluded from the error determination") must record the Federal source exclusion.
+- 7 CFR 275.12(d)(2)(vii): the 120-day window starts on the required implementation date and ends `qc.variance_exclusion.new_provision_days` days later; a late State gets the time left and one after the window gets none. New agency setting `qcVarianceExclusion.earlyImplementation` (approved 2026-11-08) records a State's early start with its earlier written notice to the FNA Regional Office ((vii)(A)); the default is none. The two OBBB memos' exclusions run to the end date in their records, November 1, 2025.
+- Record `qc.variance_excl.expedited_postponed_verification` now also excludes the second month when the household applied after the 15th (Handbook 310 s.753.2, owner's decision 2026-11-08).
+- `/api/reference` sends `EXCLUSIONS`, and the finding dialog on the case page asks the exclusion and its questions.
+- REV-06, REV-07, REV-10 and REV-12 to REV-21 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 83 High, 4 Medium, 90 Low.
+
+## 2026-11-08 Sources: the two OBBB implementation memos are stored
+
+- New stored copies `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt` (FNA memo of October 3, 2025, ABAWD exceptions) and `settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt` (FNA memo of October 31, 2025, noncitizen eligibility), each with its `settings/sources/manifest.json` entry (address, retrieved date, digest, note). Graham O'Neill approved both names on 2026-11-08.
+- usda.gov refused curl (HTTP 403), so no raw PDF is kept. The text was read with the Tavily extract connector on 2026-11-08, as for the advanced automation memo. The fna.usda.gov pages (updated November 04, 2026) link only to these usda.gov copies.
+- The four rule records that quote the memos (`snap.qc.obbb_abawd_misapplication_exclusion_end`, `snap.qc.obbb_alien_misapplication_exclusion_end`, `snap.abawd.age_under_exempt`, `snap.abawd.age_over_exempt`) now name the stored copies, and `test/sources.test.ts` finds each quoted passage in them.
+
+## 2026-11-08 Negative cases: REV-26 and REV-29 proved
+
+- A test reads 7 CFR 275.13(c)(1) from the stored eCFR file and checks the three outcomes: valid from the case record, valid after a contact beyond the record, and invalid when the reason given is not verified.
+- A test takes a negative case coded FNS-245 item N code 2 (listed in error) and code 4 (correction for oversampling) through Determination with no FNS-245 findings, through supervisory review and clearing, and checks that it is frozen with no valid or invalid result (7 CFR 275.13(e)(2)).
+- REV-26 and REV-29 in `analysis/qc_platform/BUSINESS_RULES.md` are High. Counts: 70 High, 4 Medium, 103 Low.
+
+## 2026-11-08 Case review: an active case the agency issued nothing for is not subject to review
+
+- An active case coded complete (Form FNS-380-1 item 7 code 1) whose authorized allotment is $0 once restored or back benefits are left out cannot leave Determination. The check tells the reviewer to code it 2 not subject to review (Handbook 310 s.130, s.332).
+- REV-05, REV-22 and REV-23 in `analysis/qc_platform/BUSINESS_RULES.md` are High, with tests in `test/authorized_allotment.test.ts` and `test/workflow.test.ts`. Counts: 68 High, 4 Medium, 105 Low.
+- `analysis/qc_platform/MODERNIZATION_BRIEF.md` section 5 now points to the rule list in `BUSINESS_RULES.md` in place of its own stale copy.
+
 ## 2026-11-08 Second Look: the approval records the scoring code digest
 
 - New column `second_look_evidence.code_sha256`, NOT NULL: the SHA-256 of the scoring code that scored the evidence. Graham O'Neill approved the name on 2026-11-08. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
