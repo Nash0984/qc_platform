@@ -227,6 +227,7 @@ async function assertTwoOtherApprovers(
       await e.signin(email),
       'POST',
       `/api/break-glass/requests/${id}/approve`,
+      {reason: APPROVE_REASON},
     );
   assert.equal(
     (await approve('admin@demo.example')).status,
@@ -258,6 +259,7 @@ async function assertTwoOtherApprovers(
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 type Jar = Awaited<ReturnType<Env['signin']>>;
 const REQUEST_REASON = 'identity provider outage, no one can sign in';
+const APPROVE_REASON = 'Confirmed the outage with the help desk';
 
 /** Creates the break-glass account (turned off) and returns its id and a reader for its status. */
 async function provisionBreakGlass(e: Env, admin: Jar) {
@@ -287,6 +289,7 @@ async function turnOnBreakGlass(e: Env, admin: Jar): Promise<string> {
       await e.signin(who),
       'POST',
       `/api/break-glass/requests/${rqId}/approve`,
+      {reason: APPROVE_REASON},
     );
   return rqId;
 }
@@ -511,8 +514,11 @@ test('a close at the same moment as the second approval always leaves the accoun
   const [first, second] = approvers;
   for (const closeFirst of [false, true]) {
     const {id} = await e.bg.request(asker, REQUEST_REASON);
-    await e.bg.approve(first, id);
-    const steps = [() => e.bg.approve(second, id), () => e.bg.close(first, id)];
+    await e.bg.approve(first, id, APPROVE_REASON);
+    const steps = [
+      () => e.bg.approve(second, id, APPROVE_REASON),
+      () => e.bg.close(first, id),
+    ];
     if (closeFirst) steps.reverse();
     const [a, b] = await Promise.allSettled(steps.map(f => f()));
     const [approved, closed] = closeFirst ? [b, a] : [a, b];
@@ -536,7 +542,7 @@ test('two first approvals at the same moment both count, so the account turns on
   const {asker, approvers, request} = await bgPeople(e);
   const {id} = await e.bg.request(asker, REQUEST_REASON);
   const both = await Promise.allSettled(
-    approvers.map(p => e.bg.approve(p, id)),
+    approvers.map(p => e.bg.approve(p, id, APPROVE_REASON)),
   );
   assert.deepEqual(
     both.map(r => r.status),
@@ -2100,5 +2106,49 @@ test('the first administrator from admin:create must also set their own password
   assert.equal(
     (l.json as {mustChangePassword?: boolean}).mustChangePassword,
     true,
+  );
+});
+
+test('approving emergency access needs a written reason and a fresh second sign-in step, each refusal is logged, and the reason is kept (review finding A; NIST 800-53 AC-5)', async () => {
+  const e = await apiEnv(withBG);
+  await provisionBreakGlass(e, await e.signin('admin@demo.example'));
+  const {asker, approvers, request} = await bgPeople(e);
+  const {id} = await e.bg.request(asker, REQUEST_REASON);
+  const [first] = approvers;
+  await assert.rejects(
+    e.bg.approve(first, id, 'short'),
+    (x: {status: number}) => x.status === 400,
+  );
+  await assert.rejects(
+    e.bg.approve(first, id, undefined),
+    (x: {status: number}) => x.status === 400,
+  );
+  const stale = {
+    ...first,
+    mfaAt: new Date(Date.now() - (e.cfg.auth.mfa.stepUpMinutes + 1) * 60_000),
+  };
+  await assert.rejects(
+    e.bg.approve(stale, id, APPROVE_REASON),
+    (x: {status: number; code: string}) =>
+      x.status === 401 && x.code === 'step_up_required',
+  );
+  assert.deepEqual((await request(id)).approvers, [], 'nothing counted');
+  const denied = (
+    await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='breakglass.approve' AND outcome='deny' ORDER BY seq",
+    )
+  ).rows.map(r => (JSON.parse(r.detail) as {reason: string}).reason);
+  assert.deepEqual(denied, ['no reason', 'no reason', 'step-up needed']);
+  assert.deepEqual(await e.bg.approve(first, id, APPROVE_REASON), {
+    enabled: false,
+  });
+  const ok = (
+    await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE action='breakglass.approve' AND outcome='success'",
+    )
+  ).rows;
+  assert.equal(
+    (JSON.parse(ok[0].detail) as {reason: string}).reason,
+    APPROVE_REASON,
   );
 });
