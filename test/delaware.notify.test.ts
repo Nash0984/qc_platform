@@ -36,6 +36,29 @@ class Flaky implements Provider {
 }
 const flaky = new Flaky();
 registerProvider(flaky);
+/** Holds its first send until let go, so a test can run a second send run while the first is mid-send. */
+class Slow implements Provider {
+  name = 'slow';
+  sent: string[] = [];
+  release = () => {};
+  started = Promise.resolve();
+  private first = true;
+  private began = () => {};
+  constructor() {
+    this.started = new Promise(r => (this.began = r));
+  }
+  async send(m: {body: string}): Promise<{providerRef: string}> {
+    if (this.first) {
+      this.first = false;
+      this.began();
+      await new Promise<void>(r => (this.release = r));
+    }
+    this.sent.push(m.body);
+    return {providerRef: `slow-${this.sent.length}`};
+  }
+}
+const slow = new Slow();
+registerProvider(slow);
 
 async function world(provider = 'console') {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
@@ -277,6 +300,30 @@ test('reminders: two send runs at the same time (two servers, or a slow run and 
     0,
     'a later run finds nothing left to send',
   );
+});
+
+test('reminders: a run that held its claim past the retry wait skips messages another run has since claimed, so none goes twice', async () => {
+  const w = await world('slow');
+  await w.n.grantConsent(w.admin, consent());
+  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  await w.n.schedule(
+    w.admin,
+    sched({milestone: 'interview-3d', sendAfter: '2026-10-14T15:00:00Z'}),
+  );
+  const first = w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  await slow.started;
+  // The first run claimed both at 15:01 for one retry wait and is stuck on its first send, which renewed only that row.
+  // A run after the batch claim ran out finds the second message due again and sends it.
+  const later = new Date();
+  const second = await new NotificationService(
+    w.db,
+    w.cfg,
+    w.audit,
+  ).dispatchDue(later);
+  slow.release();
+  const a = await first;
+  assert.equal(a.sent + second.sent, 2, 'two messages, two sends in all');
+  assert.equal(slow.sent.length, 2, 'the provider sent each message once');
 });
 
 test('reminders: the send timer skips its tick while the last send run is still going', async t => {

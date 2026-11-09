@@ -2080,6 +2080,29 @@ test('a new account must set its own password before anything else: the server r
     )
   ).rows.map(r => r.outcome);
   assert.deepEqual(logged, ['failure', 'deny', 'deny', 'success']);
+
+  // A voluntary change from a full session needs a recent second step, so a stolen session cannot set a new password.
+  await e.db.query(
+    "UPDATE sessions SET mfa_at=now() - interval '1 day' WHERE user_id=(SELECT id FROM users WHERE email='newperson@demo.example') AND revoked_at IS NULL",
+  );
+  const stale = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: own,
+    newPassword: 'Another-New-Pass-Phrase-88',
+  });
+  assert.equal(stale.status, 401);
+  assert.equal((stale.json as Reply).error, 'step_up_required');
+  // A locked account stops the guessing here as at sign-in, even with the right password.
+  await e.db.query(
+    "UPDATE sessions SET mfa_at=now() WHERE user_id=(SELECT id FROM users WHERE email='newperson@demo.example') AND revoked_at IS NULL",
+  );
+  await e.db.query(
+    "UPDATE users SET locked_until=now() + interval '1 hour' WHERE email='newperson@demo.example'",
+  );
+  const locked = await e.call(jar, 'POST', '/api/auth/password', {
+    currentPassword: own,
+    newPassword: 'Another-New-Pass-Phrase-88',
+  });
+  assert.equal(locked.status, 423);
 });
 
 test('the first administrator from admin:create must also set their own password at first sign-in (walkthrough F1, scripts/create_admin.ts)', async () => {

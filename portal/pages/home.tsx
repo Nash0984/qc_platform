@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due.
+ * @file Landing page: the user's next step (first a case a supervisor returned, with the comment), the open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due, and for the role that decides gate HG-14 (from the settings) the privileged role requests that wait.
  * @module pages/home
  * @remarks
  * Data handled: The user's first name, household head names in the due-next list, and a supervisor's return comment.

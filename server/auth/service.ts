@@ -1504,6 +1504,9 @@ export class AuthService {
         'Finish your second sign-in step first',
         403,
       );
+    // A locked account stops guessing here as at sign-in; a voluntary change from a full session needs a recent second step, so a stolen session cannot set a new password (NIST SP 800-63B-4 sec. 4.1).
+    await this.refuseIfLocked(s.userId, 'auth.password.change');
+    if (!u.must_change_password) this.mustMayAddMethod(s);
     const iterations = this.cfg.auth.password.pbkdf2Iterations;
     if (!(await verifyPassword(current, u.password_hash, iterations))) {
       const lock = await this.recordFailedAttempt(s.userId);
