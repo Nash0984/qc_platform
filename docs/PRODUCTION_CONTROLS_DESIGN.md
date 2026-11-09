@@ -32,7 +32,7 @@ Written November 7, 2026 with `engineering:system-design`, from main at 5e1eb87.
 
 ### Working within the constraints
 
-- One owner, no other engineers; agentic delivery in small PRs, each green on `verify.yml`.
+- One owner, no other engineers; agentic delivery in small PRs, each green on `npm run verify` (`CLAUDE.md`, "Git").
 - Fastify 5.12.7, PGlite 0.5.14 in tests, `pg` 8.23.1 on Postgres per agency, Node 26.13.0.
 - Every per-agency behavior is a setting in `server/config.ts` with a default that meets the rules (CLAUDE.md).
 - Use maintained libraries before custom code (CLAUDE.md): pino (bundled with Fastify), `@fastify/rate-limit`, the cloud KMS SDKs, CodeQL or Semgrep, `npm sbom` and `pnpm sbom`.
@@ -144,7 +144,7 @@ Data flow for a security event: a service calls `audit.append()` inside its tran
 
 ## 6. Building the units in order
 
-Each unit is one PR, green on `verify.yml` before it merges.
+Each unit is one PR, green on `npm run verify` before it merges (`CLAUDE.md`, "Git").
 
 1. C1 role grants (High).
 2. C2 logging (every later unit needs its failures visible).
