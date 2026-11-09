@@ -794,3 +794,44 @@ test('a case moved past Determination by hand cannot be cleared: the earlier sta
   );
   assert.equal(frozen.rows.length, 0, 'nothing is frozen');
 });
+
+test('sending a case to supervisory review on an old version is refused and leaves no open supervisory review task', async () => {
+  const e = await env();
+  const rev = await e.auth.principalOf(
+    e.seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const c = (await e.svc.list(rev)).find(
+    x => x.stage === 0 && x.type === 'Active',
+  )!;
+  await workCase(e.svc, rev, c.id, false);
+  const old = (await e.svc.get(rev, c.id)).summary.version;
+  await e.svc.update(
+    rev,
+    c.id,
+    {narrE: 'One more line from the reviewer.'},
+    old,
+  );
+  const jar = await e.signin('reviewer1@demo.example');
+  const r = await e.call(jar, 'POST', `/api/cases/${c.id}/advance`, {
+    version: old,
+  });
+  assert.equal(r.status, 409);
+  const tasks = await e.db.query(
+    "SELECT 1 FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-3'",
+    [c.id],
+  );
+  assert.equal(tasks.rows.length, 0, 'no task is left behind');
+  const now = (await e.svc.get(rev, c.id)).summary.version;
+  assert.equal(
+    (await e.call(jar, 'POST', `/api/cases/${c.id}/advance`, {version: now}))
+      .status,
+    200,
+  );
+  const after = await e.db.query(
+    "SELECT 1 FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-3' AND status='open'",
+    [c.id],
+  );
+  assert.equal(after.rows.length, 1);
+});
