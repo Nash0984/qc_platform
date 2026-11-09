@@ -6,13 +6,13 @@ site:
       key: section-1
       title: APS Docs
       path: aps-docs
-      default: true
       children:
         - type: space
           key: space-1
           title: Documentation
           path: documentation
           default: true
+          hidden: true
           content:
             directory: ./docs
     - type: section
@@ -20,6 +20,7 @@ site:
       title: APS sites (apsllccode)
       path: aps-sites-apsllccode
       icon: globe
+      default: true
       children:
         - type: space
           key: space-2
