@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, sends due messages through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
+ * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, claims each due message before sending it so overlapping runs send it once, sends through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
  * @module domain/notify/service
  * @see DE-5; DE-5.1; DE-5.3; DE-5.6
  * @remarks
@@ -391,8 +391,18 @@ export class NotificationService {
       sent_at: Date | null;
     }>(
       this.db,
-      "SELECT * FROM notification_messages WHERE agency_id=$1 AND status='scheduled' AND next_attempt_at <= $2 ORDER BY next_attempt_at LIMIT 100",
-      [this.cfg.agencyId, now.toISOString()],
+      // Claim the due rows in one statement: their next_attempt_at moves one retry wait ahead, so a second run (another
+      // server, or this server's next tick while a slow run is still sending) skips them. SKIP LOCKED lets two servers
+      // claim different rows at once. A server that stops mid-send leaves the row scheduled; it is retried after the wait.
+      `UPDATE notification_messages SET next_attempt_at=$3 WHERE id IN (
+         SELECT id FROM notification_messages WHERE agency_id=$1 AND status='scheduled' AND next_attempt_at <= $2
+         ORDER BY next_attempt_at LIMIT 100 FOR UPDATE SKIP LOCKED)
+       RETURNING *`,
+      [
+        this.cfg.agencyId,
+        now.toISOString(),
+        new Date(now.getTime() + n.retryMinutes[0] * 60_000).toISOString(),
+      ],
     );
     for (const m of due) {
       const pref = await one<{

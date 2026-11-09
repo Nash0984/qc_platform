@@ -7,7 +7,7 @@
  * @see docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: Keeps the signed-in user's profile and permission list in memory only; nothing is written to browser storage.
- * Access: Each route is gated by has()/hasAny() permission checks (e.g. case:clear, user:admin, audit:read); a route the user may not open falls back to Home. The server enforces the same permissions.
+ * Access: Each route is gated by canOpen(), which reads the pages the server's page registry lists for the signed-in user; a route the user may not open falls back to Home. The server enforces the same permissions.
  */
 import {flushSync} from 'react-dom';
 import MyTasks from '@/pages/my_tasks';

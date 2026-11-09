@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client for the JSON API: shared session state, CSRF header, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, saving a file the server builds or text the page holds, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
+ * @file Client for the JSON API: shared session state, CSRF header, the 401 events (sign-in check due, signed out) every request raises, the hourly agency sign-in check, permission checks, role names (also for the middle of a sentence) (has, hasAny), case-stage helpers, money and date formatting, saving a file the server builds or text the page holds, and WebAuthn passkey helpers, which turn a browser passkey error into plain words that say what to do.
  * @module lib/api
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -138,6 +138,22 @@ export function api<T = unknown>(
   inflight.set(url, p);
   return p;
 }
+/** Tells the app when a 401 means the sign-in check is due (qc:reauth) or the session ended (qc:signed-out). Every request that does not go through api() calls this too, so a 401 is handled the same way everywhere. */
+export function announceSignIn(
+  status: number,
+  error: string | undefined,
+  url: string,
+): void {
+  // DE-7.4: the hourly check with the agency's sign-in is due. The page stays as it is so the person can copy unsaved work first.
+  if (status === 401 && error === 'reauth_required')
+    window.dispatchEvent(new Event('qc:reauth'));
+  else if (
+    status === 401 &&
+    error !== 'step_up_required' &&
+    !url.startsWith('/api/auth/')
+  )
+    window.dispatchEvent(new Event('qc:signed-out'));
+}
 async function request<T>(
   method: ApiMethod,
   url: string,
@@ -158,15 +174,7 @@ async function request<T>(
   } catch {
     /* empty */
   }
-  // DE-7.4: the hourly check with the agency's sign-in is due. The page stays as it is so the person can copy unsaved work first.
-  if (res.status === 401 && j?.error === 'reauth_required')
-    window.dispatchEvent(new Event('qc:reauth'));
-  else if (
-    res.status === 401 &&
-    j?.error !== 'step_up_required' &&
-    !url.startsWith('/api/auth/')
-  )
-    window.dispatchEvent(new Event('qc:signed-out'));
+  announceSignIn(res.status, j?.error, url);
   if (!res.ok)
     throw new ApiError(
       j?.message || noMessage(res.status),

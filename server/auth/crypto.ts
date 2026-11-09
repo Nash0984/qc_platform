@@ -7,7 +7,7 @@
  * @see docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: Passwords and secrets such as TOTP seeds. Protection: sealed with AES-256-GCM with a full 16-byte tag (a shorter tag is refused), passwords hashed with PBKDF2-HMAC-SHA-512 and a random salt, compared in constant time. Every primitive here is in the OpenSSL FIPS provider except the scrypt check kept for earlier hashes.
- * Access: none - pure computation; the data key must be supplied by the environment (QCP_DATA_KEY).
+ * Access: none - pure computation; the data key must be supplied by the environment (QCP_DATA_KEY). The generated developer key (QCP_ALLOW_DEV_KEY=1) is refused in production.
  */
 import {
   createCipheriv,
@@ -29,8 +29,8 @@ const scrypt = promisify(scryptCb) as (
   opts: object,
 ) => Promise<Buffer>;
 
-/** Data-encryption key for secrets at rest (TOTP seeds). Production: QCP_DATA_KEY (64 hex chars) from a KMS/secret store. Dev: generated file under data/. */
-export function loadDataKey(): Buffer {
+/** Data-encryption key for secrets at rest (TOTP seeds). Production: QCP_DATA_KEY (64 hex chars) from a KMS/secret store. Dev: generated file under data/, refused when NODE_ENV or the State's environment (from server/config.ts, passed by the caller) is production. */
+export function loadDataKey(environment?: string): Buffer {
   const env = process.env.QCP_DATA_KEY;
   if (env) {
     if (!/^[0-9a-f]{64}$/i.test(env))
@@ -41,6 +41,10 @@ export function loadDataKey(): Buffer {
   if (process.env.QCP_ALLOW_DEV_KEY !== '1')
     throw new Error(
       'QCP_DATA_KEY is required (64 hex chars). For local development only, set QCP_ALLOW_DEV_KEY=1 to use a generated key under data/.',
+    );
+  if (process.env.NODE_ENV === 'production' || environment === 'production')
+    throw new Error(
+      'QCP_ALLOW_DEV_KEY is for a developer machine only. A production server must get its key from QCP_DATA_KEY (64 hex chars) from your secret store. Set QCP_DATA_KEY and remove QCP_ALLOW_DEV_KEY.',
     );
   const dir = new URL('../../data/', import.meta.url);
   const f = new URL('.devkey', dir);

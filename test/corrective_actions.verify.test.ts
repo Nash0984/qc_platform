@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
+ * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, one winner when two moves race, the due-date alerts, and the training gate on closing. Also proves the 7 CFR 275.16(b) trigger test against the qc.cap.* rule records: items and their order from the test record, met at and above each threshold, a (b)(2) rate below its threshold left to a person, "unavailable" for missing or bad figures, active and negative samples apart, both "not complete" shares counted from the dispositions stored on the cases (FNS-380-1 item 7 and FNS-245 item N) with typed counts refused, facts with no threshold left to a person, agreement with the record itself, a change to the record changing the result, missing and expired records, effective-date precedence, jurisdiction depth and ties, and refused threshold records.
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
@@ -187,6 +187,32 @@ test('X-18.1: a plan walks draft, submitted, approved, in progress, closed with 
       w.ca.move(w.approver, id, to, 'long enough note'),
       (e: {code?: string}) => e.code === 'wrong_state',
     );
+});
+
+test('X-18.1: two moves of one plan at the same time: one applies, the other is refused and changes nothing', async () => {
+  const w = await world();
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix shelter costs',
+    ownerUserId: w.owner.id,
+  });
+  await w.ca.move(w.author, id, 'submitted', undefined, ymd(30));
+  const r = await Promise.allSettled([
+    w.ca.move(w.approver, id, 'approved'),
+    w.ca.move(w.author, id, 'draft', 'needs more detail'),
+  ]);
+  const won = r.filter(x => x.status === 'fulfilled');
+  const lost = r.filter(x => x.status === 'rejected');
+  assert.equal(won.length, 1, 'exactly one move applies');
+  assert.equal(lost.length, 1);
+  const e = lost[0].reason as DomainError;
+  assert.equal(e.status, 409);
+  assert.equal(e.code, 'wrong_state');
+  const h = await w.ca.history(w.author, id);
+  assert.equal(
+    h.filter(x => x.from === 'submitted').length,
+    1,
+    'one event row for the move that applied',
+  );
 });
 
 test('X-18.2: due-soon and overdue alerts reach the owner and supervisor; far-off and closed plans raise none', async () => {

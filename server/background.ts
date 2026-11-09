@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Starts the background work: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
+ * @file Starts the background work, where each timer skips a tick while its last run is still going: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
  * @module background
  * @remarks
  * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own.
@@ -60,8 +60,18 @@ export function startBackground(
     });
   }
   if (process.env.QCP_SCHEDULER !== '1') return; // never in tests unless asked
-  const safe = (label: string, f: () => Promise<unknown>) => () => {
-    f().catch(e => app.log.error({err: e}, `${label} failed`));
+  // Each timer skips its tick while its last run is still going, so a run longer than the interval never overlaps itself.
+  const safe = (label: string, f: () => Promise<unknown>) => {
+    let running = false;
+    return () => {
+      if (running) return;
+      running = true;
+      f()
+        .catch(e => app.log.error({err: e}, `${label} failed`))
+        .finally(() => {
+          running = false;
+        });
+    };
   };
   // Security work runs whether or not the State has set up notifications: break-glass expiry (AC-2(2)), access changes,
   // and the account watch (AC-2(3), AC-2(h), AC-2(j), AC-2(12)). Each is safe to run on several servers at once.
