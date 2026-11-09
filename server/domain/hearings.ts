@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The fair hearing workflow: a request tied to the notice that started the clocks (window, duplicate and aid-paid-pending checks), scheduling, continuances with a cap and separation of duties, an interpreter request, the hearing record, a decision that a second person must approve, and the compliance deadline after a reversal or remand.
+ * @file The fair hearing workflow: a notice found by review number or case number, a request tied to the notice that started the clocks and dated the day it was received (window, duplicate and aid-paid-pending checks, a late request logged as refused), scheduling, continuances with a count cap, a day cap from the postponement rule record and separation of duties, dates that cannot run ahead of the hearing, an interpreter request, the hearing record, a decision that a second person must approve, and the compliance deadline after a reversal or remand.
  * @module domain/hearings
  * @see 7 CFR 273.15
  * @remarks
@@ -20,12 +20,17 @@ import {DomainError} from './errors.js';
 import {addDays, diffDays, todayYmd} from './deadlines.js';
 import type {NoticeClockService} from './notice_clocks.js';
 import type {LanguageAccessService} from './language_access.js';
+import type {QcRules} from './qc_rules.js';
+import {letterDate} from './letters.js';
+import {caseIdFor} from '../policy/permissions.js';
 
 const Ymd = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-10-14');
 const ymd = (v: unknown): string =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
+/** A date as staff read it in a message: "November 29, 2026". */
+const said = (v: unknown) => letterDate(ymd(v), 'en');
 const DecisionInput = z
   .object({
     outcome: z.enum(['upheld', 'reversed', 'remanded', 'dismissed']),
@@ -44,6 +49,7 @@ export class HearingService {
     private audit: Audit,
     private clocks: NoticeClockService,
     private lang: LanguageAccessService,
+    private qc: QcRules,
   ) {
     this.policy = new Policy(cfg);
   }
@@ -144,29 +150,39 @@ export class HearingService {
       );
     const b = z
       .object({
+        caseId: z.string().trim().min(1, 'Enter the review number').max(100),
+        kind: z.string().optional(),
+        effectiveDate: z.string().optional(),
+        priorBenefit: z.number().optional(),
         source: z
           .enum(['state_system', 'worker_entered'])
           .default('worker_entered'),
       })
       .passthrough()
       .parse(input);
+    // A notice of a cut or end to benefits must say when the change takes effect and what the household got before,
+    // so the advance-notice check (7 CFR 273.13(a)(1)) and benefits paid while the hearing is pending (273.15(k)(1)) can work.
     if (
-      !(await one<{x: number}>(
-        this.db,
-        'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2',
-        [
-          (input as {caseId?: unknown} | null | undefined)?.caseId,
-          this.cfg.agencyId,
-        ],
-      ))
+      b.kind === 'adverse_action' &&
+      (!b.effectiveDate || b.priorBenefit === undefined)
     )
-      throw new DomainError('not_found', 'Case not found', 404);
-    return this.clocks.anchor(p, {...(input as object), source: b.source});
+      throw new DomainError(
+        'missing_fields',
+        'A notice of change to benefits needs the date the change takes effect and the monthly benefit before the change. Enter both.',
+        400,
+      );
+    const caseId = await caseIdFor(this.db, this.cfg.agencyId, b.caseId);
+    return this.clocks.anchor(p, {
+      ...(input as object),
+      caseId,
+      source: b.source,
+    });
   }
 
   /**
-   * Intake. The window counts from the notice date. A request after the window is recorded as refused, not dropped. A second request for the same notice is refused.
-   * A request within the aid-paid-pending days freezes the benefit at the amount before the change.
+   * Intake. The clocks count from the day the request was received, which staff enter for a mailed or late-entered request (today when left out). It cannot be after today or before the notice.
+   * The window counts from the notice date. A request after the window is refused and the refusal is written to the audit log, so it is not lost. A second request for the same notice is refused.
+   * A request within the period the notice gives (on or before the date the change takes effect, or within the aid-paid-pending days) holds the benefit at the amount before the change (7 CFR 273.15(k)(1)).
    */
   async request(p: Principal, input: unknown) {
     if (!this.can(p, 'hearing:manage'))
@@ -206,12 +222,39 @@ export class HearingService {
       );
     const c = await this.clocks.clocks();
     const noticeDate = ymd(a.notice_date);
-    if (diffDays(b.requestedOn, noticeDate) > c.appealWindowDays)
+    if (b.requestedOn > this.today())
+      throw new DomainError(
+        'bad_date',
+        'The date the request was received cannot be after today. Enter the day it arrived.',
+        400,
+      );
+    if (b.requestedOn < noticeDate)
+      throw new DomainError(
+        'bad_date',
+        `The date the request was received cannot be before the notice date, ${said(noticeDate)}. Check both dates.`,
+        400,
+      );
+    if (diffDays(b.requestedOn, noticeDate) > c.appealWindowDays) {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'hearing.request',
+        resourceType: 'notice_anchor',
+        resourceId: a.id,
+        outcome: 'deny',
+        detail: {
+          reason: 'time_barred',
+          requestedOn: b.requestedOn,
+          noticeDate,
+          appealWindowDays: c.appealWindowDays,
+        },
+      });
       throw new DomainError(
         'TIME_BARRED',
         `The ${c.appealWindowDays}-day window to ask for a hearing ended on ${addDays(noticeDate, c.appealWindowDays)}. A supervisor can decide whether good cause applies.`,
         409,
       );
+    }
     if (
       await one<{x: number}>(
         this.db,
@@ -224,9 +267,10 @@ export class HearingService {
         'A hearing was already requested for this notice.',
         409,
       );
-    const freeze =
-      diffDays(b.requestedOn, noticeDate) <= c.aidPendingDays &&
-      a.prior_benefit !== null;
+    const inNoticePeriod =
+      (a.effective_date !== null && b.requestedOn <= ymd(a.effective_date)) ||
+      diffDays(b.requestedOn, noticeDate) <= c.aidPendingDays;
+    const freeze = inNoticePeriod && a.prior_benefit !== null;
     const id = randomUUID();
     await this.db.query(
       'INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
@@ -242,7 +286,10 @@ export class HearingService {
         p.id,
       ],
     );
-    await this.log(p, 'hearing.request', id, {aidPending: freeze});
+    await this.log(p, 'hearing.request', id, {
+      aidPending: freeze,
+      requestedOn: b.requestedOn,
+    });
     return {
       id,
       finalActionDue: addDays(b.requestedOn, c.finalActionDays),
@@ -334,6 +381,12 @@ export class HearingService {
         'Only a new request can be scheduled',
         409,
       );
+    if (b.date < ymd(h.requested_on))
+      throw new DomainError(
+        'bad_date',
+        `The hearing date cannot be before the request was received, ${said(h.requested_on)}. Enter a later date.`,
+        400,
+      );
     await this.db.query(
       "UPDATE hearings SET status='scheduled', scheduled_for=$2, hearing_officer=$3, scheduled_by=$4 WHERE id=$1",
       [id, b.date, b.officer, p.id],
@@ -423,6 +476,14 @@ export class HearingService {
           400,
         );
       const shift = diffDays(b.newDate, ymd(h.scheduled_for));
+      // 7 CFR 273.15(c)(4): a postponement may not be longer than the rule record says (30 days federally).
+      const maxDays = this.qc.hearingPostponementMaxDays(this.today());
+      if (shift > maxDays)
+        throw new DomainError(
+          'POSTPONEMENT_TOO_LONG',
+          `A hearing can be moved at most ${maxDays} days. Choose a date on or before ${said(addDays(ymd(h.scheduled_for), maxDays))}.`,
+          409,
+        );
       await this.db.query(
         'UPDATE hearings SET scheduled_for=$2, final_action_due=$3 WHERE id=$1',
         [h.id, b.newDate, addDays(ymd(h.final_action_due), shift)],
@@ -436,7 +497,12 @@ export class HearingService {
         "UPDATE hearing_continuances SET status='denied', decided_by=$2 WHERE id=$1",
         [contId, p.id],
       );
-    await this.log(p, 'hearing.continuance.decide', h.id, {grant: b.grant});
+    await this.log(p, 'hearing.continuance.decide', h.id, {
+      grant: b.grant,
+      ...(b.grant
+        ? {maxDays: this.qc.hearingPostponementMaxDays(this.today())}
+        : {}),
+    });
   }
 
   /** A free interpreter for the hearing. Recorded through language access, and the hearing points to the request. */
@@ -490,6 +556,12 @@ export class HearingService {
         'Only a scheduled hearing can be marked held',
         409,
       );
+    if (this.today() < ymd(h.scheduled_for))
+      throw new DomainError(
+        'too_early',
+        `This hearing is set for ${said(h.scheduled_for)}. Mark it held on or after that day.`,
+        409,
+      );
     await this.db.query(
       "UPDATE hearings SET status='held', record_ref=$2 WHERE id=$1",
       [id, r],
@@ -539,6 +611,18 @@ export class HearingService {
         'No decision is waiting for review',
         409,
       );
+    if (d > this.today())
+      throw new DomainError(
+        'bad_date',
+        'The decision date cannot be after today. Enter the day the decision was approved.',
+        400,
+      );
+    if (h.scheduled_for && d < ymd(h.scheduled_for))
+      throw new DomainError(
+        'bad_date',
+        `The decision date cannot be before the hearing on ${said(h.scheduled_for)}. Enter a later date.`,
+        400,
+      );
     if (h.drafted_by === p.id)
       return this.deny(
         p,
@@ -582,6 +666,18 @@ export class HearingService {
         'already_done',
         'This order is already marked as carried out',
         409,
+      );
+    if (d > this.today())
+      throw new DomainError(
+        'bad_date',
+        'The date the order was carried out cannot be after today. Enter the day it was done.',
+        400,
+      );
+    if (h.decided_on && d < ymd(h.decided_on))
+      throw new DomainError(
+        'bad_date',
+        `The order cannot be carried out before the decision on ${said(h.decided_on)}. Enter a later date.`,
+        400,
       );
     await this.db.query('UPDATE hearings SET complied_on=$2 WHERE id=$1', [
       id,

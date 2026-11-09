@@ -314,6 +314,20 @@ test('X-18.1: whoever returns a plan to draft or submits it cannot approve it, s
   });
 });
 
+test('a plan keeps what it will do, and the list returns it with the plan', async () => {
+  const w = await world();
+  const description =
+    'Train office 12 on wage checks. Answers the wages findings in the FY2026 sample.';
+  const {id} = await w.ca.create(w.author, {
+    title: 'Fix wage checks',
+    description,
+  });
+  const listed = (
+    (await w.ca.list(w.author)) as {id: string; description: string | null}[]
+  ).find(r => r.id === id);
+  assert.equal(listed?.description, description);
+});
+
 test('X-2.7: a plan cannot be submitted until it names an owner', async () => {
   const w = await world();
   const {id} = await w.ca.create(w.author, {title: 'Fix wage checks'});

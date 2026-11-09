@@ -13,6 +13,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {addDays, todayYmd} from '../server/domain/deadlines.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 type Jar = Awaited<ReturnType<Env['signin']>>;
@@ -23,6 +24,24 @@ async function people(env: Env) {
     sup: await env.signin('supervisor@demo.example'),
     dir: await env.signin('director@demo.example'),
   };
+}
+
+/** The fields these tests read from an API reply. */
+interface Reply {
+  id: string;
+  message: string;
+  aidPending: string;
+  frozenBenefit: number | null;
+  finalActionDue: string;
+  complianceDue: string | null;
+  blocked: boolean;
+  complianceDays: number;
+  maxContinuances: number;
+}
+/** Calls the API and reads the reply as the fields above. */
+async function call(env: Env, ...args: Parameters<Env['call']>) {
+  const r = await env.call(...args);
+  return {status: r.status, json: r.json as Reply};
 }
 
 const OK = 200;
@@ -46,14 +65,14 @@ async function request(
     'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
     [env.cfg.agencyId],
   );
-  const notice = await env.call(sup, 'POST', '/api/notices', {
+  const notice = await call(env, sup, 'POST', '/api/notices', {
     caseId: rows[0].id,
     kind,
     noticeDate: '2026-10-01',
     ...(priorBenefit === undefined ? {} : {priorBenefit}),
   });
   assert.equal(notice.status, OK, JSON.stringify(notice.json));
-  const hearing = await env.call(sup, 'POST', '/api/hearings', {
+  const hearing = await call(env, sup, 'POST', '/api/hearings', {
     anchorId: notice.json.id,
     requestedOn: '2026-10-05',
   });
@@ -91,7 +110,7 @@ async function writeDecision(
   // Each step needs the one before it, so they run one after another.
   await steps.reduce(async (before, [url, body]) => {
     await before;
-    const r = await env.call(sup, 'POST', url, body);
+    const r = await call(env, sup, 'POST', url, body);
     assert.equal(r.status, OK, `${url}: ${JSON.stringify(r.json)}`);
   }, Promise.resolve());
 }
@@ -106,7 +125,8 @@ async function decide(
 ) {
   const {id} = await request(env, sup, `reduction-${outcome}`, PRIOR_BENEFIT);
   await writeDecision(env, sup, id, outcome);
-  const approved = await env.call(
+  const approved = await call(
+    env,
     dir,
     'POST',
     `/api/hearings/${id}/decision/approve`,
@@ -119,7 +139,7 @@ async function decide(
 test('hearings: a new agency starts with 10 days to carry out a decision and 3 continuances', async () => {
   const env = await apiEnv();
   const sup = await env.signin('supervisor@demo.example');
-  const r = await env.call(sup, 'GET', '/api/notice-settings');
+  const r = await call(env, sup, 'GET', '/api/notice-settings');
   assert.equal(r.status, OK);
   assert.equal(r.json.complianceDays, FEDERAL_COMPLIANCE_DAYS);
   assert.equal(r.json.maxContinuances, DEFAULT_CONTINUANCES);
@@ -134,9 +154,9 @@ test('hearings: approving a reversed or remanded decision sets the due date 10 d
     '2026-11-12',
   );
   assert.equal(
-    (await decide(env, p.sup, p.dir, 'remanded', '2026-11-25')).approved
+    (await decide(env, p.sup, p.dir, 'remanded', '2026-10-25')).approved
       .complianceDue,
-    '2026-12-05',
+    '2026-11-04',
     'the count runs across a month end',
   );
   assert.equal(
@@ -150,8 +170,8 @@ test('hearings: an agency that saves more days gets its own number on the next d
   const env = await apiEnv();
   const p = await people(env);
   const sup = p.sup;
-  const now = (await env.call(sup, 'GET', '/api/notice-settings')).json;
-  const saved = await env.call(sup, 'PUT', '/api/notice-settings', {
+  const now = (await call(env, sup, 'GET', '/api/notice-settings')).json;
+  const saved = await call(env, sup, 'PUT', '/api/notice-settings', {
     ...now,
     complianceDays: AGENCY_COMPLIANCE_DAYS,
   });
@@ -172,19 +192,19 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
     [env.cfg.agencyId],
   );
   const caseId = rows[0].id;
-  const notice = await env.call(sup, 'POST', '/api/notices', {
+  const notice = await call(env, sup, 'POST', '/api/notices', {
     caseId,
     kind: 'reduction-guard',
     noticeDate: '2026-10-01',
     priorBenefit: PRIOR_BENEFIT,
   });
   assert.equal(notice.status, OK, JSON.stringify(notice.json));
-  const hearing = await env.call(sup, 'POST', '/api/hearings', {
+  const hearing = await call(env, sup, 'POST', '/api/hearings', {
     anchorId: notice.json.id,
     requestedOn: '2026-10-05',
   });
   assert.equal(hearing.status, OK, JSON.stringify(hearing.json));
-  const seen = await env.call(sup, 'GET', `/api/hearings/guard/${caseId}`);
+  const seen = await call(env, sup, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(seen.status, OK, JSON.stringify(seen.json));
   assert.equal(seen.json.blocked, true);
   assert.equal(seen.json.frozenBenefit, PRIOR_BENEFIT);
@@ -196,7 +216,7 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
     ),
     /hearings_frozen_benefit_when_held/,
   );
-  const refused = await env.call(rev, 'GET', `/api/hearings/guard/${caseId}`);
+  const refused = await call(env, rev, 'GET', `/api/hearings/guard/${caseId}`);
   assert.equal(refused.status, 403, JSON.stringify(refused.json));
   assert.equal(refused.json.frozenBenefit, undefined);
   const logged = await env.db.query<{n: number}>(
@@ -204,7 +224,8 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
     [caseId],
   );
   assert.equal(logged.rows[0].n, 1, 'the refusal is logged with the case');
-  const unknown = await env.call(
+  const unknown = await call(
+    env,
     sup,
     'GET',
     '/api/hearings/guard/00000000-0000-0000-0000-000000000000',
@@ -217,7 +238,8 @@ test('hearings: the person who wrote a decision cannot approve it, and the refus
   const sup = await env.signin('supervisor@demo.example');
   const {id} = await request(env, sup, 'reduction-own-decision', PRIOR_BENEFIT);
   await writeDecision(env, sup, id, 'upheld');
-  const own = await env.call(
+  const own = await call(
+    env,
     sup,
     'POST',
     `/api/hearings/${id}/decision/approve`,
@@ -241,7 +263,8 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
     'reduction-own-continuance',
     PRIOR_BENEFIT,
   );
-  const scheduled = await env.call(
+  const scheduled = await call(
+    env,
     sup,
     'POST',
     `/api/hearings/${id}/schedule`,
@@ -251,7 +274,8 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
     },
   );
   assert.equal(scheduled.status, OK, JSON.stringify(scheduled.json));
-  const asked = await env.call(
+  const asked = await call(
+    env,
     sup,
     'POST',
     `/api/hearings/${id}/continuances`,
@@ -260,7 +284,8 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
     },
   );
   assert.equal(asked.status, OK, JSON.stringify(asked.json));
-  const own = await env.call(
+  const own = await call(
+    env,
     sup,
     'POST',
     `/api/hearing-continuances/${asked.json.id}/decide`,
@@ -297,4 +322,204 @@ test('hearings: a request with no earlier benefit amount continues nothing, and 
     );
   await assert.rejects(insert(null), /hearings_frozen_benefit_when_held/);
   await insert(PRIOR_BENEFIT);
+});
+
+/** Today in the agency's time zone, as the server reads it. */
+const today = (env: Env) =>
+  todayYmd(env.cfg.accountManagement.workHours.timeZone);
+/** The first demo case's id and review number. */
+async function firstCase(env: Env) {
+  const {rows} = await env.db.query<{id: string; review_no: string}>(
+    'SELECT id, review_no FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
+    [env.cfg.agencyId],
+  );
+  return rows[0];
+}
+
+test('hearings: a hearing set for a later day cannot be marked held before that day, and the message says when it can', async () => {
+  const env = await apiEnv();
+  const sup = await env.signin('supervisor@demo.example');
+  const {id} = await request(env, sup, 'held-too-early', PRIOR_BENEFIT);
+  const later = addDays(today(env), 20);
+  const s = await call(env, sup, 'POST', `/api/hearings/${id}/schedule`, {
+    date: later,
+    officer: 'Test Officer',
+  });
+  assert.equal(s.status, OK, JSON.stringify(s.json));
+  const held = await call(env, sup, 'POST', `/api/hearings/${id}/held`, {
+    recordRef: 'Recording',
+  });
+  assert.equal(held.status, 409, JSON.stringify(held.json));
+  assert.match(held.json.message, /Mark it held on or after that day\./);
+  const row = await env.db.query<{status: string}>(
+    'SELECT status FROM hearings WHERE id=$1',
+    [id],
+  );
+  assert.equal(row.rows[0].status, 'scheduled');
+});
+
+test('hearings: a decision or a carried-out order cannot be dated after today or before the step it follows', async () => {
+  const env = await apiEnv();
+  const p = await people(env);
+  const {id} = await request(env, p.sup, 'dates-in-order', PRIOR_BENEFIT);
+  await writeDecision(env, p.sup, id, 'reversed');
+  const url = `/api/hearings/${id}/decision/approve`;
+  const ahead = await call(env, p.dir, 'POST', url, {
+    decidedOn: addDays(today(env), 1),
+  });
+  assert.equal(ahead.status, 400, JSON.stringify(ahead.json));
+  const before = await call(env, p.dir, 'POST', url, {decidedOn: '2026-10-19'});
+  assert.equal(before.status, 400, JSON.stringify(before.json));
+  assert.match(before.json.message, /before the hearing on October 20, 2026/);
+  const ok = await call(env, p.dir, 'POST', url, {decidedOn: '2026-10-22'});
+  assert.equal(ok.status, OK, JSON.stringify(ok.json));
+  const done = `/api/hearings/${id}/compliance`;
+  const early = await call(env, p.sup, 'POST', done, {on: '2026-10-21'});
+  assert.equal(early.status, 400, JSON.stringify(early.json));
+  const now = await call(env, p.sup, 'POST', done, {on: '2026-10-23'});
+  assert.equal(now.status, OK, JSON.stringify(now.json));
+});
+
+test('hearings: the decision clock counts from the day the request was received, which cannot be after today or before the notice', async () => {
+  const env = await apiEnv();
+  const sup = await env.signin('supervisor@demo.example');
+  const c = await firstCase(env);
+  const notice = await call(env, sup, 'POST', '/api/notices', {
+    caseId: c.id,
+    kind: 'received-date',
+    noticeDate: '2026-10-01',
+  });
+  assert.equal(notice.status, OK, JSON.stringify(notice.json));
+  const ask = (requestedOn: string) =>
+    call(env, sup, 'POST', '/api/hearings', {
+      anchorId: notice.json.id,
+      requestedOn,
+    });
+  const future = await ask(addDays(today(env), 1));
+  assert.equal(future.status, 400, JSON.stringify(future.json));
+  assert.match(future.json.message, /cannot be after today/);
+  const early = await ask('2026-09-30');
+  assert.equal(early.status, 400, JSON.stringify(early.json));
+  assert.match(early.json.message, /before the notice date, October 1, 2026/);
+  const mailed = await ask('2026-10-08');
+  assert.equal(mailed.status, OK, JSON.stringify(mailed.json));
+  // 7 CFR 273.15(c)(1): 60 days from the day the request was received.
+  assert.equal(mailed.json.finalActionDue, '2026-12-07');
+});
+
+test('hearings: a late request is refused and the refusal is written to the audit log', async () => {
+  const env = await apiEnv();
+  const sup = await env.signin('supervisor@demo.example');
+  const c = await firstCase(env);
+  const notice = await call(env, sup, 'POST', '/api/notices', {
+    caseId: c.id,
+    kind: 'late-request',
+    noticeDate: '2026-06-01',
+  });
+  const late = await call(env, sup, 'POST', '/api/hearings', {
+    anchorId: notice.json.id,
+    requestedOn: '2026-10-01',
+  });
+  assert.equal(late.status, 409, JSON.stringify(late.json));
+  const logged = await env.db.query<{n: number}>(
+    "SELECT count(*)::int AS n FROM audit_log WHERE action='hearing.request' AND outcome='deny' AND resource_id=$1",
+    [notice.json.id],
+  );
+  assert.equal(logged.rows[0].n, 1);
+});
+
+test('hearings: staff record a notice by review number or case number, and a notice of a cut needs its effective date and earlier amount', async () => {
+  const env = await apiEnv();
+  const sup = await env.signin('supervisor@demo.example');
+  const c = await firstCase(env);
+  const byNo = await call(env, sup, 'POST', '/api/notices', {
+    caseId: c.review_no,
+    kind: 'by-review-number',
+    noticeDate: '2026-10-01',
+  });
+  assert.equal(byNo.status, OK, JSON.stringify(byNo.json));
+  const saved = await env.db.query<{case_id: string}>(
+    'SELECT case_id FROM notice_anchors WHERE id=$1',
+    [byNo.json.id],
+  );
+  assert.equal(saved.rows[0].case_id, c.id);
+  const unknown = await call(env, sup, 'POST', '/api/notices', {
+    caseId: 'no-such-number',
+    kind: 'by-review-number',
+    noticeDate: '2026-10-02',
+  });
+  assert.equal(unknown.status, 404, JSON.stringify(unknown.json));
+  assert.match(unknown.json.message, /review number or case number/);
+  const bare = await call(env, sup, 'POST', '/api/notices', {
+    caseId: c.review_no,
+    kind: 'adverse_action',
+    noticeDate: '2026-10-01',
+  });
+  assert.equal(bare.status, 400, JSON.stringify(bare.json));
+  assert.match(bare.json.message, /Enter both\./);
+});
+
+test('hearings: a request before the change takes effect holds the benefit even after the aid-paid-pending days (7 CFR 273.15(k)(1))', async () => {
+  const env = await apiEnv();
+  const sup = await env.signin('supervisor@demo.example');
+  const c = await firstCase(env);
+  const notice = await call(env, sup, 'POST', '/api/notices', {
+    caseId: c.id,
+    kind: 'adverse_action',
+    noticeDate: '2026-10-01',
+    effectiveDate: '2026-10-25',
+    priorBenefit: PRIOR_BENEFIT,
+  });
+  assert.equal(notice.status, OK, JSON.stringify(notice.json));
+  const r = await call(env, sup, 'POST', '/api/hearings', {
+    anchorId: notice.json.id,
+    requestedOn: '2026-10-20',
+  });
+  assert.equal(r.status, OK, JSON.stringify(r.json));
+  assert.equal(r.json.aidPending, 'active');
+  assert.equal(r.json.frozenBenefit, PRIOR_BENEFIT);
+});
+
+test('hearings: a postponement longer than the rule record (30 days, 7 CFR 273.15(c)(4)) is refused, and an agency cannot set 0 postponements', async () => {
+  const env = await apiEnv();
+  const p = await people(env);
+  const {id} = await request(env, p.sup, 'long-postponement', PRIOR_BENEFIT);
+  const s = await call(env, p.sup, 'POST', `/api/hearings/${id}/schedule`, {
+    date: '2026-10-20',
+    officer: 'Test Officer',
+  });
+  assert.equal(s.status, OK, JSON.stringify(s.json));
+  const asked = await call(
+    env,
+    p.sup,
+    'POST',
+    `/api/hearings/${id}/continuances`,
+    {reason: 'The household needs time to find a witness.'},
+  );
+  assert.equal(asked.status, OK, JSON.stringify(asked.json));
+  const decide = (newDate: string) =>
+    call(
+      env,
+      p.dir,
+      'POST',
+      `/api/hearing-continuances/${asked.json.id}/decide`,
+      {
+        grant: true,
+        newDate,
+      },
+    );
+  const long = await decide('2026-11-20');
+  assert.equal(long.status, 409, JSON.stringify(long.json));
+  assert.match(
+    long.json.message,
+    /at most 30 days\. Choose a date on or before November 19, 2026/,
+  );
+  const ok = await decide('2026-11-19');
+  assert.equal(ok.status, OK, JSON.stringify(ok.json));
+  const now = (await call(env, p.sup, 'GET', '/api/notice-settings')).json;
+  const zero = await call(env, p.sup, 'PUT', '/api/notice-settings', {
+    ...now,
+    maxContinuances: 0,
+  });
+  assert.equal(zero.status, 400, JSON.stringify(zero.json));
 });

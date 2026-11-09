@@ -83,7 +83,10 @@ const sched = (over: Record<string, unknown> = {}) => ({
 
 test('reminders: nothing is sent without consent; messages hold only the case reference, the action and a phone number', async () => {
   const w = await world();
-  await assert.rejects(w.n.schedule(w.admin, sched()), /not consented/);
+  await assert.rejects(
+    w.n.schedule(w.admin, sched()),
+    /has not agreed to messages on this channel/,
+  );
   await assert.rejects(
     w.n.grantConsent(w.reviewer, consent()),
     'only the notification manager records consent',
@@ -157,7 +160,7 @@ test('reminders: a STOP reply from the phone ends texts at once, cancels what is
   assert.equal((await w.n.list(w.admin, '260001'))[0].status, 'cancelled');
   await assert.rejects(
     w.n.schedule(w.admin, sched({milestone: 'again'})),
-    /not consented/,
+    /has not agreed to messages on this channel/,
   );
   const ev = (
     await w.db.query('SELECT event, source FROM consent_events ORDER BY at')

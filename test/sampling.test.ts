@@ -545,6 +545,20 @@ test('sample routes: each reply passes the reply schema in the contract, and a s
   assert.equal(read.status, 200);
   assert.equal(read.json.plan.requiredAnnual, plan.json.requiredAnnual);
   assert.equal(read.json.months.length, 12);
+  // The demo seed's reviews were not loaded through a sample list, so the plan says they do not count as drawn.
+  const seeded = await e.db.query<{n: number}>(
+    "SELECT count(*)::int AS n FROM cases WHERE agency_id=$1 AND case_type='Active' AND kind='qc' AND sample_month BETWEEN '2025-10' AND '2026-09'",
+    [e.cfg.agencyId],
+  );
+  const counts = body<{
+    reviewsInThisYear: number;
+    notOnSampleList: number;
+    offListNotice: string | null;
+  }>(read);
+  assert.equal(counts.reviewsInThisYear, seeded.rows[0].n);
+  assert.equal(counts.notOnSampleList, seeded.rows[0].n);
+  if (seeded.rows[0].n > 0)
+    assert.match(counts.offListNotice ?? '', /not on the loaded sample list/);
   const rate = await e.call(jar, 'GET', '/api/payment-error-rate?fy=2026');
   assert.equal(rate.status, 200);
   assert.equal(rate.json.fiscalYear, 2026);
