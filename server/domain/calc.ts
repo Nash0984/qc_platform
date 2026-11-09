@@ -244,7 +244,7 @@ export function daysInSampleMonth(rulesInForceOn: string): number {
 
 /**
  * Initial-month proration (7 CFR 273.10(a)(1)(ii); Handbook 310 s.130): the allotment times the days from the application day to the
- * end of the month, over the days in the month. Whole cents, rounded to the nearest cent, halves up. The rules compute the full month;
+ * end of the month, over the days in the month. A result that ends in cents is rounded down to the whole dollar (7 CFR 273.10(a)(1)(iii)(C)). The rules compute the full month;
  * the minimum for an initial month (snap.param.initial_month_min) is then applied to the prorated amount.
  */
 export function prorateInitialMonth(
@@ -258,9 +258,7 @@ export function prorateInitialMonth(
       `applicationDay ${applicationDay} is outside the ${daysInMonth} days of the sample month`,
     );
   const days = daysInMonth - applicationDay + 1;
-  const prorated = Math.floor(
-    (fullCents * days * 2 + daysInMonth) / (2 * daysInMonth),
-  );
+  const prorated = Math.floor((fullCents * days) / (daysInMonth * 100)) * 100;
   return prorated < minCents ? 0 : prorated;
 }
 
