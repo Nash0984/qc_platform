@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests extra checks before approval: a run needs the extra check list settings on and passing evidence for each element list, an emergency off stops runs and hides flags, a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
+ * @file Tests extra checks before approval: a run needs the extra check list settings on, and for each element list its own approved setting on and passing evidence, an emergency off stops runs and hides flags, a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
  * @module pre_approval.test
  * @see docs/PRE_APPROVAL_CHECKS.md
  * @remarks
@@ -224,6 +224,11 @@ async function world(opts: {on?: boolean; approved?: boolean} = {}) {
     );
     await e.db.query(
       "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,'learned_el311.csv','core,buffer','Turn the extra checks on for the pilot','active','w1',$3,now(),'Approved for the pilot',$4)",
+      [randomUUID(), agency, qdir.id, evId],
+    );
+    // The 311 list has its own approved setting too: a list is used only when its own setting is on.
+    await e.db.query(
+      "INSERT INTO second_look_settings (id, agency_id, element_code, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,'311',1,0,true,'learned_el311.csv','core,buffer','Turn the element list on for the pilot','active','w1',$3,now(),'Approved for the pilot',$4)",
       [randomUUID(), agency, qdir.id, evId],
     );
   }
@@ -676,6 +681,160 @@ test('with no approved settings, or no passing evidence for a list, that list is
       "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,'learned_el311.csv','core,buffer','Turn the extra checks on for the pilot','active','w1',$3,now(),'Approved for the pilot',$4)",
       [randomUUID(), w.e.cfg.agencyId, w.qdir.id, ev],
     );
+    await w.e.db.query(
+      "INSERT INTO second_look_settings (id, agency_id, element_code, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,'311',1,0,true,'learned_el311.csv','core,buffer','Turn the element list on for the pilot','active','w1',$3,now(),'Approved for the pilot',$4)",
+      [randomUUID(), w.e.cfg.agencyId, w.qdir.id, ev],
+    );
     assert.equal(await w.svc.generate('system', NOW), null, what);
   }
+});
+
+test('an element list is used only while its own approved setting is on; an emergency off on one element leaves the others and the work list alone', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  const first = await w.svc.generate('system', NOW);
+  assert.ok(
+    first && first.flags > 0,
+    'the 311 list flags cases while it is on',
+  );
+  const settings = new SecondLookSettingsService(
+    w.e.db,
+    w.e.cfg,
+    w.e.audit,
+    w.dir,
+  );
+  await settings.emergencyOff(
+    w.qdir,
+    'Stop the 311 list while its labels are reviewed',
+    '311',
+  );
+  assert.equal((await settings.current('311'))?.enabled, false);
+  assert.equal(
+    (await settings.current())?.enabled,
+    true,
+    'the work list is untouched',
+  );
+  assert.equal(
+    await w.svc.generate('system', NOW),
+    null,
+    'no element list is left to run',
+  );
+});
+
+test('an element approval is proposed and approved on its own, and it names its list, rule roles core and buffer, and a code in the dictionary', async () => {
+  const w = await world({approved: false});
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  const agency = w.e.cfg.agencyId;
+  await w.e.db.query(
+    "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-e',$1,'adm-e@example.test','adm-e','human','active')",
+    [agency],
+  );
+  await w.e.db.query(
+    "INSERT INTO user_roles (user_id, role_id) VALUES ('adm-e','system_admin')",
+  );
+  const admin = {
+    id: 'adm-e',
+    kind: 'human' as const,
+    roles: ['system_admin'],
+    aal: 2,
+    office: null,
+    mfaAt: new Date(),
+  };
+  const settings = new SecondLookSettingsService(
+    w.e.db,
+    w.e.cfg,
+    w.e.audit,
+    w.dir,
+  );
+  const reason = 'Turn the 311 list on for the pilot';
+  await assert.rejects(
+    settings.propose(admin, {
+      enabled: false,
+      listFile: 'learned_el311.csv',
+      roles: 'core',
+      reason,
+      elementCode: '311',
+    }),
+    (x: {code?: string}) => x.code === 'bad_settings',
+    'roles other than core and buffer',
+  );
+  await assert.rejects(
+    settings.propose(admin, {
+      enabled: false,
+      listFile: 'learned_el999.csv',
+      reason,
+      elementCode: '999',
+    }),
+    (x: {code?: string}) => x.code === 'bad_settings',
+    'a code that is not in the dictionary',
+  );
+  await assert.rejects(
+    settings.propose(admin, {
+      enabled: false,
+      listFile: 'learned_el311.csv',
+      reason,
+      elementCode: '560',
+    }),
+    (x: {code?: string}) => x.code === 'bad_list',
+    'an element with no published list',
+  );
+  await assert.rejects(
+    settings.propose(admin, {
+      enabled: false,
+      listFile: 'learned_el560.csv',
+      reason,
+      elementCode: '311',
+    }),
+    (x: {code?: string}) => x.code === 'bad_list',
+    'a file that is not the element list',
+  );
+  await assert.rejects(
+    w.e.db.query(
+      "INSERT INTO second_look_settings (id, agency_id, element_code, base_version, enabled, list_file, roles, reason, proposed_by) VALUES ($1,$2,'311',0,false,'blended_delivery_budget05.csv','core,buffer',$3,'adm-e')",
+      [randomUUID(), agency, reason],
+    ),
+    'the database refuses an element row that names another file',
+  );
+
+  const evId = await insertEvidence(
+    w.e.db,
+    agency,
+    'learned_el311.csv',
+    'core,buffer',
+    'w3',
+    {dir: w.dir},
+  );
+  // The work list is on (its own version 1), so pre-approval runs; the element approval below is a separate version.
+  await w.e.db.query(
+    "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,'learned_el311.csv','core,buffer','Turn the extra checks on for the pilot','active','adm-e',$3,now(),'Approved for the pilot',$4)",
+    [randomUUID(), agency, w.qdir.id, evId],
+  );
+  const {id} = await settings.propose(admin, {
+    enabled: true,
+    listFile: 'learned_el311.csv',
+    reason,
+    evidenceId: evId,
+    elementCode: '311',
+  });
+  assert.equal(
+    await settings.current('311'),
+    null,
+    'a proposal changes nothing',
+  );
+  await settings.decide(w.qdir, id, {
+    approve: true,
+    note: 'Approved for the 311 list',
+  });
+  const live = await settings.current('311');
+  assert.equal(live?.enabled, true);
+  assert.equal(live?.version, 1, 'the element list has its own version');
+  assert.equal(
+    (await settings.current())?.version,
+    1,
+    'the work list version is not changed by an element approval',
+  );
+  assert.ok(
+    (await w.svc.generate('system', NOW))?.flags,
+    'the approved element list runs',
+  );
 });

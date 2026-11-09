@@ -1746,7 +1746,9 @@ CREATE TRIGGER second_look_evidence_no_truncate BEFORE TRUNCATE ON second_look_e
 CREATE TABLE IF NOT EXISTS second_look_settings (
   id TEXT PRIMARY KEY,
   agency_id TEXT NOT NULL,
-  -- Assigned when the change is approved; the active settings are the row with the highest version. Rolling back is a new proposal.
+  -- NULL is the work list (the Extra check list). A code is one FNS 380-1 element whose published list is approved on its own, with its own versions; it names that element's file and rule roles only.
+  element_code TEXT CHECK (element_code IS NULL OR element_code ~ '^[0-9a-z]+$'),
+  -- Assigned when the change is approved; the active settings are the row with the highest version of the same list (element_code). Rolling back is a new proposal.
   version INTEGER,
   -- The version that was active when this was proposed (0 when nothing was). Approval is refused if that has moved.
   base_version INTEGER NOT NULL CHECK (base_version >= 0),
@@ -1765,10 +1767,11 @@ CREATE TABLE IF NOT EXISTS second_look_settings (
   -- An emergency row is an immediate switch-off by one QC Director with a reason; it can only ever turn the screen off.
   emergency BOOLEAN NOT NULL DEFAULT false,
   CHECK (status <> 'active' OR version IS NOT NULL),
-  CONSTRAINT second_look_settings_emergency_off_only CHECK (NOT emergency OR enabled = false)
+  CONSTRAINT second_look_settings_emergency_off_only CHECK (NOT emergency OR enabled = false),
+  CONSTRAINT second_look_settings_element_file CHECK (element_code IS NULL OR (list_file = 'learned_el' || element_code || '.csv' AND roles = 'core,buffer'))
 );
-CREATE UNIQUE INDEX IF NOT EXISTS second_look_settings_version ON second_look_settings (agency_id, version) WHERE version IS NOT NULL;
-CREATE INDEX IF NOT EXISTS second_look_settings_status ON second_look_settings (agency_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS second_look_settings_version ON second_look_settings (agency_id, COALESCE(element_code, ''), version) WHERE version IS NOT NULL;
+CREATE INDEX IF NOT EXISTS second_look_settings_status ON second_look_settings (agency_id, element_code, status);
 CREATE INDEX IF NOT EXISTS second_look_settings_proposed_by ON second_look_settings (proposed_by);
 CREATE INDEX IF NOT EXISTS second_look_settings_decided_by ON second_look_settings (decided_by) WHERE decided_by IS NOT NULL;
 
@@ -1777,7 +1780,7 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'second_look_settings is append-only: propose a new change instead'; END IF;
   IF NEW.id <> OLD.id OR NEW.agency_id <> OLD.agency_id OR NEW.base_version <> OLD.base_version OR NEW.enabled <> OLD.enabled OR NEW.list_file <> OLD.list_file
      OR NEW.roles <> OLD.roles OR NEW.reason <> OLD.reason OR NEW.proposed_by <> OLD.proposed_by OR NEW.proposed_at <> OLD.proposed_at
-     OR NEW.evidence_id IS DISTINCT FROM OLD.evidence_id THEN
+     OR NEW.element_code IS DISTINCT FROM OLD.element_code OR NEW.evidence_id IS DISTINCT FROM OLD.evidence_id THEN
     RAISE EXCEPTION 'second_look_settings is append-only: the settings of a proposal cannot be edited';
   END IF;
   IF NOT ((OLD.status = 'proposed' AND NEW.status IN ('active','rejected','withdrawn')) OR (OLD.status = 'active' AND NEW.status = 'superseded') OR (OLD.status = NEW.status AND OLD.status IN ('superseded','rejected','withdrawn') AND NEW.version IS NOT DISTINCT FROM OLD.version)) THEN

@@ -46,6 +46,7 @@ import {
   SECOND_LOOK_DIR,
 } from './second_look_rules.js';
 import {
+  elementCodeOf,
   SecondLookSettingsService,
   type RuleRoles,
 } from './second_look_settings.js';
@@ -466,7 +467,7 @@ export class SecondLookEvidenceService {
       this.cfg,
       this.audit,
       this.dir,
-    ).current();
+    ).current(elementCodeOf(this.dir, String(input.listFile ?? '')));
     if (live?.enabled) {
       // A list is in force: its record on real reviewed cases is computed here, never taken from the caller.
       // Measured on the exact file the live approval's evidence scored, so a list published again starts a new record.
