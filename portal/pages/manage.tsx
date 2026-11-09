@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, saved once approved and sent to SNAP-QCS by staff; a draft is withdrawn when a case in it is reopened), results for the person's area (state, office, unit or own) with a cost-share calculator.
+ * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, saved once approved and sent to SNAP-QCS by staff; a draft is withdrawn when a case in it is reopened), results for the person's area (state, office, unit or own), with the sample months and review count behind the sample rate, and a cost-share calculator.
  * @module pages/manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
@@ -525,7 +525,11 @@ export function Insights() {
               ? 'None yet'
               : `${(a.dollarErrorRate * 100).toFixed(2)}%`
           }
-          note="From the sample. Not the official rate."
+          note={
+            months.length
+              ? `From ${a.cases} cleared ${a.cases === 1 ? 'review' : 'reviews'} in sample months ${fmtM(months[0][0])} to ${fmtM(months[months.length - 1][0])}, not weighted. Not the official rate. The Payment error rate page weights each fiscal year by its universe counts.`
+              : `From ${a.cases} cleared ${a.cases === 1 ? 'review' : 'reviews'}, not weighted. Not the official rate.`
+          }
         />
         <Stat
           label="Overissued and underissued error dollars"

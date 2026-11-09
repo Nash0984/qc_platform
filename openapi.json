@@ -5577,6 +5577,22 @@
                     "undersampleNotice": {
                       "description": "Says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)) when the shortfall is more than the agency's sampling.undersampleLimitPct percent of that share; null otherwise.",
                       "type": ["string", "null"]
+                    },
+                    "reviewsInThisYear": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "QC reviews of this case type with a sample month in this fiscal year."
+                    },
+                    "notOnSampleList": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Of those reviews, the ones whose review number is not on the loaded sample list, so they are not counted as drawn."
+                    },
+                    "offListNotice": {
+                      "description": "Says how many of the year's reviews are not on the sample list and to load the list for those months; null when every review is on it.",
+                      "type": ["string", "null"]
                     }
                   },
                   "required": [
@@ -5587,7 +5603,10 @@
                     "growth",
                     "drawnToDate",
                     "undersampledBy",
-                    "undersampleNotice"
+                    "undersampleNotice",
+                    "reviewsInThisYear",
+                    "notOnSampleList",
+                    "offListNotice"
                   ],
                   "additionalProperties": false
                 }

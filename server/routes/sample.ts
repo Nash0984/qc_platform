@@ -86,6 +86,24 @@ const PlanRead = z.object({
     .describe(
       "Says how many cases to add before the fiscal year ends (7 CFR 275.11(c)(2)) when the shortfall is more than the agency's sampling.undersampleLimitPct percent of that share; null otherwise.",
     ),
+  reviewsInThisYear: z
+    .number()
+    .int()
+    .describe(
+      'QC reviews of this case type with a sample month in this fiscal year.',
+    ),
+  notOnSampleList: z
+    .number()
+    .int()
+    .describe(
+      'Of those reviews, the ones whose review number is not on the loaded sample list, so they are not counted as drawn.',
+    ),
+  offListNotice: z
+    .string()
+    .nullable()
+    .describe(
+      "Says how many of the year's reviews are not on the sample list and to load the list for those months; null when every review is on it.",
+    ),
 });
 const Published = z.object({
   pct: z.number(),
