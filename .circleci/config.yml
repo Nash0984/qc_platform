@@ -5,12 +5,14 @@
 # pull request still gets a green or red check when GitHub Actions cannot start jobs (billing stop of 2026-11-07,
 # run 42394381667) and GitHub Actions still does when CircleCI credits run out (2026-11-01). Both call npm run verify
 # (scripts/verify.sh), which is the one definition of passing: one job runs every step but the tests, three jobs each
-# run one part of the tests on Postgres 18.6 with coverage, and a last job runs the changed-line check on the three
-# lcov reports. Tool versions come from the same places verify.yml reads: Node from .nvmrc, npm from devEngines in
-# package.json, pnpm from portal/package.json, the Python tools from requirements-dev.txt (npm run tools:python).
+# run one part of the tests on Postgres 18.6 with coverage, and a last job sends the three lcov reports to Codacy
+# and runs the changed-line check on them. Tool versions come from the same places verify.yml reads: Node from
+# .nvmrc, npm from devEngines in package.json, pnpm from portal/package.json, the Python tools from
+# requirements-dev.txt (npm run tools:python).
 # Machine image pinned to a dated release (CircleCI machine images have no digest); Postgres pinned to the digest
 # verify.yml uses. Orb circleci/node 7.2.1, the newest release, read through the CircleCI connector on 2026-11-07.
-# Data handled: the repository's synthetic test data only. No job reads a secret.
+# Data handled: the repository's synthetic test data only. Only the coverage job reads a secret, the Codacy project
+# token (CODACY_PROJECT_TOKEN), to send line coverage to Codacy (scripts/codacy_coverage.sh).
 version: 2.1
 
 orbs:
@@ -65,7 +67,7 @@ jobs:
           name: Postgres 18.6
           command: |
             docker run --detach --name postgres --publish 5432:5432 --env POSTGRES_HOST_AUTH_METHOD=trust \
-              postgres:18.6@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+              pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
       - setup
       - run:
           name: Chromium for the letter PDF tests
@@ -94,6 +96,11 @@ jobs:
       - setup
       - attach_workspace:
           at: .
+      # Codacy gets the coverage before the changed-line check runs, so its pull request gate has the numbers even
+      # when that check fails. CODACY_PROJECT_TOKEN is a project environment variable; the script exits 0 without it.
+      - run:
+          name: Send coverage to Codacy
+          command: npm run --silent ci:codacy-coverage -- coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov
       # A line counts as covered when any part covers it. 90 percent of the lines this branch adds or changes,
       # compared with origin/main, must be covered (scripts/verify.sh, coverage-check).
       - run:

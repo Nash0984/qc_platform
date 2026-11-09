@@ -168,10 +168,10 @@ export function readJsonLines(
         throw new Error('not_an_object');
       rows.push(
         Object.fromEntries(
-          o.columns.map(c => [
-            c,
-            o2[c] === undefined || o2[c] === null ? '' : String(o2[c]),
-          ]),
+          o.columns.map(c => {
+            const v = Object.hasOwn(o2, c) ? o2[c] : undefined;
+            return [c, v === undefined || v === null ? '' : String(v)];
+          }),
         ),
       );
     } catch {

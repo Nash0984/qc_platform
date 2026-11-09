@@ -6,7 +6,7 @@
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
-# Access: run by a developer or a Claude Code session in the foreground before a merge, and by `.github/workflows/verify.yml` on each push; needs local node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
+# Access: run by a developer or a Claude Code session in the foreground before a merge, by `.circleci/config.yml` on each push, and by `.github/workflows/verify.yml` when started by hand; needs local node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 # The pinned Python tools live in .venv (npm run tools:python).

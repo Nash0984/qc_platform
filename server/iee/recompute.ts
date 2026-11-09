@@ -134,7 +134,9 @@ export class IeeRecompute {
           detail: {extract: extractId, state, sampleMonth, cases: ex.n_cases},
         });
       })
-      .then(n => n());
+      .then(n => {
+        n();
+      });
     return this.resume(p, id);
   }
 

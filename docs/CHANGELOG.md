@@ -12,6 +12,38 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-09 Four gaps found by using the screens: upload file save, household language, plan approver, Turn on
+
+Staff walked through 4 workflows on the training copy (case review to the Federal upload file, letters and language access, disputes and hearings, accounts). These 4 stopped a task outright.
+
+- The Federal upload file: an approved file's View file dialog has "Save the file". A file waiting for approval cannot be saved.
+- The case page has a Language panel. Staff who send letters or take calls record the language the household speaks, the language for letters and an interpreter need. "Household's choice" letters now have a choice to read.
+- Corrective action plans: the State QC director holds `ca:read` and `ca:write`, so a plan written by the only policy staff member can be approved (X-18.1).
+- Accounts: a turned-off account has a Turn on button. One with a privileged role opens the request to the role of gate HG-14.
+
+## 2026-11-09 Staff web app design pass: 44px buttons, readable field hints, plain passkey errors
+
+- A browser sweep signed in as 15 roles and opened 45 screens at 1280px and 390px wide. axe-core 4.14.0 (WCAG 2.0 and 2.1, A and AA) found 0 problems, and no screen scrolled sideways on a phone.
+- Buttons reach the 44px minimum in `docs/DESIGN_TOKENS.md`: Sign out was 39px, the Cases "By stage" and "List" toggles 36px, "All notices" 39px, and the page buttons 40px.
+- A short form box no longer squeezes its hint: the Disputes date hint was 192px wide and now reads at full line length.
+- "Help and contacts" in the menu is the same size as "My account".
+- A passkey error from the browser, such as "This is an invalid domain.", is shown as plain words that say what to do.
+
+## 2026-11-08 Policy chat meaning search, part 1: pgvector, sections, embedder and loader
+
+- New table `policy_chunks`, keyed by `(agency_id, id)`: one row per section of policy text, with a `vector(1024)` embedding and an HNSW cosine index. The embedded database loads pgvector through `@electric-sql/pglite-pgvector` 0.0.16; CI and the session gate run `pgvector/pgvector:0.8.7-pg18-bookworm` (Postgres 18.6) at a pinned digest. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
+- The migration login creates the pgvector extension before it switches to `qcp_owner`. A login without that right, or pgvector in a schema other than `public`, stops start-up with the command the administrator must run.
+- `server/domain/policy_chat/sections.ts` cuts the 15,118 stored passages into 2,165 sections at regulation headings. `embedder.ts` calls any server that speaks the OpenAI embeddings API, in batches of 32, through `guardFetch`.
+- `npm run chunks:ingest` embeds only text with no stored match, keeps unchanged sections and changes nothing when a source file cannot be read.
+- Search stays off: `policyChat.search.enabled` defaults to false. Part 2 blends the results into `retrieve()`.
+
+## 2026-11-08 Codacy gets coverage from both CI services, and its pull request gate checks it
+
+- `scripts/codacy_coverage.sh` (`npm run ci:codacy-coverage`) downloads Codacy coverage reporter 14.1.3, checks its SHA-512 and sends the three lcov parts. GitHub Actions and CircleCI both run it before the changed-line check. It does nothing until the owner adds `CODACY_PROJECT_TOKEN` to both services.
+- Codacy's pull request gate fails on any new issue at Info or above and on changed-line coverage under 90 percent, set on Codacy through its API.
+- `eslint.config.js` ignores `.claude/worktrees/`, where the commit hook's ESLint ran out of memory.
+- Commits: `19cce8f`, `c114113`, merged as `c26437e`.
+
 ## 2026-11-08 Case review: fixes from the independent review of the exclusion work
 
 - Clearing is one transaction. A recorded exclusion that fails its test is checked before anything is written; the refusal is audited (outcome deny, with the failing items) and leaves no clearance row and the HG-3 task open.
