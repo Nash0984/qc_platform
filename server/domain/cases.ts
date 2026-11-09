@@ -1646,7 +1646,9 @@ export class CaseService {
     if (ok.data.docs) await this.checkFiledDocs(id, s.data, ok.data.docs);
     if (s.data.sqCopied || ok.data.sqCopied) {
       const copied = copiedAfter(s.data, ok.data);
-      ok.data.sqCopied = copied;
+      // Saved, and written to the audit entry, only when the list changes or the caller sent it.
+      if (ok.data.sqCopied || copied.join() !== (s.data.sqCopied ?? []).join())
+        ok.data.sqCopied = copied;
       if (ok.data.compReviewed && copied.length)
         throw new DomainError(
           'qc_figures_copied',
