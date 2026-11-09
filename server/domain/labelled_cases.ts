@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49).
+ * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49), never a case the list flagged for extra review.
  * @module domain/labelled_cases
  * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
- * Data handled: certified household figures (income, expenses, size) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Labels are aggregate inputs to training only.
+ * Data handled: certified household figures (income, expenses, size) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the extra check work list only to leave flagged cases out. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; it is used by tools and services that hold the second_look:configure permission.
  */
 import type {Db} from '../db/client.js';
@@ -135,6 +135,7 @@ interface ClosedReviewRow {
  * finding stands (closed, regional finding upheld, alternate finding) the frozen result is no longer the final one, so the case waits for
  * X-16.52 to store the Federal finding (D-63). The cleared stage is read in SQL from stage_mark('cleared'), the same mark the
  * database protections use. A cleared case with no frozen result stops the load with 'no_frozen_result', as the export does.
+ * A case the extra check list flagged onto a work list (arm 'flagged') never gives a label: its extra review would let the list judge itself.
  * @public The training job is to call this (plan Phase 1); no caller yet.
  */
 export async function loadLabelledCases(
@@ -156,6 +157,7 @@ export async function loadLabelledCases(
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
         AND c.stage >= stage_mark('cleared')
         AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.case_id=c.id AND d.agency_id=c.agency_id AND NOT (d.status='Decided' AND d.decision='State finding upheld'))
+        AND NOT EXISTS (SELECT 1 FROM second_look_worklist w WHERE w.case_id=c.id AND w.agency_id=c.agency_id AND w.arm='flagged')
       ORDER BY c.sample_month, c.id`,
     [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null],
   );

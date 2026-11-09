@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves X-16.40 and X-16.49: training labels come from closed reviews of the random QC sample of one agency only, from the latest frozen result, and features read certified figures and refuse any other input.
+ * @file Proves X-16.40 and X-16.49: training labels come from closed reviews of the random QC sample of one agency only, never from a case the extra check list flagged onto a work list, from the latest frozen result, and features read certified figures and refuse any other input.
  * @module labelled_cases.verify.test
  * @see X-16.40; X-16.49
  * @remarks
@@ -18,6 +18,15 @@ import {stageMarks} from '../server/domain/stages.js';
 import {secondLookFeatures} from '../server/domain/second_look_features.js';
 import {RegionalService} from '../server/domain/regional.js';
 import {q, type Db} from '../server/db/client.js';
+import {createHash} from 'node:crypto';
+import {mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {
+  SecondLookService,
+  MODEL_ID,
+} from '../server/domain/second_look_service.js';
+import {loadRuleList} from '../server/domain/second_look_rules.js';
 
 const HASH = 'a'.repeat(64);
 
@@ -290,4 +299,53 @@ test('X-16.40: a QC-verified value handed in as a feature input is refused', () 
       } as unknown as Parameters<typeof secondLookFeatures>[0]),
     /Remove: verified, reviewer\./,
   );
+});
+
+test('X-16.40: a case the extra check list flagged onto a work list never gives a label; a comparison case still does', async () => {
+  const w = await clearedWorld(6);
+  const months = await q<{m: string}>(
+    w.db,
+    "SELECT sample_month m FROM cases WHERE case_type='Active' GROUP BY sample_month ORDER BY count(*) DESC, sample_month LIMIT 1",
+  );
+  // Flags households of 3 or more, so some cases are flagged and the rest can be drawn as the comparison group.
+  const text =
+    'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state\n' +
+    (['1', '2-3', '4+'] as const)
+      .map(
+        (s, i) =>
+          `${i + 1},core,"HH_size_n >= ${s === '1' ? 99 : 3}",${s},national,0.6,0.5,100,10`,
+      )
+      .join('\n') +
+    '\n';
+  const f = join(mkdtempSync(join(tmpdir(), 'lc-')), 'l.csv');
+  writeFileSync(f, text);
+  const svc = new SecondLookService(w.db, w.cfg, w.audit, await qcFor(w.db));
+  const run = await svc.scoreFile(
+    months[0].m,
+    {
+      id: MODEL_ID,
+      version: 'test',
+      listFile: 'x_budget05.csv',
+      budget: '05',
+      roles: ['core'],
+      list: loadRuleList(f, createHash('sha256').update(text).digest('hex')),
+    },
+    'job:second_look',
+  );
+  const arms = await q<{case_id: string; arm: string}>(
+    w.db,
+    'SELECT case_id, arm FROM second_look_worklist WHERE run_id=$1',
+    [run.id],
+  );
+  const flagged = arms.filter(a => a.arm === 'flagged').map(a => a.case_id);
+  const comparison = arms
+    .filter(a => a.arm === 'comparison')
+    .map(a => a.case_id);
+  assert.ok(flagged.length > 0, 'the run flagged at least one case');
+  const kept = (await w.load()).cases.map(c => c.key);
+  for (const id of flagged)
+    assert.ok(!kept.includes(id), 'a flagged case gives no label');
+  for (const id of comparison)
+    assert.ok(kept.includes(id), 'a comparison case still gives its label');
+  assert.equal(kept.length, w.ids.length - flagged.length);
 });
