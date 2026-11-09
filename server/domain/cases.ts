@@ -711,11 +711,12 @@ export class CaseService {
     d: CaseData,
     set: Record<string, unknown> = {},
     version?: number,
+    db: Queryable = this.db,
   ): Promise<number> {
     const cols = Object.keys(set);
     const vals = Object.values(set);
     const sql = `UPDATE cases SET data=$1, version=version+1${cols.map((c, i) => `, ${c}=$${i + 3}`).join('')} WHERE id=$2${version !== undefined ? ` AND version=${version}` : ''} RETURNING version`;
-    const r = await q(this.db, sql, [JSON.stringify(d), id, ...vals]);
+    const r = await q(db, sql, [JSON.stringify(d), id, ...vals]);
     if (!r.length)
       throw new DomainError(
         'conflict',
@@ -1412,10 +1413,16 @@ export class CaseService {
       p,
       `${reassign ? 'Reassigned' : 'Assigned'} to reviewer ${nm[0]?.display_name ?? 'a reviewer'}${reassign ? ` (was ${prev}): ${reason}` : ''}`,
     );
-    await this.save(id, s.data, {
-      reviewer_id: reviewerId,
-      assigned_date: todayYmd(this.cfg.accountManagement.workHours.timeZone),
-    });
+    // Saved on the version read above, so a reviewer's save in between is refused, not overwritten.
+    await this.save(
+      id,
+      s.data,
+      {
+        reviewer_id: reviewerId,
+        assigned_date: todayYmd(this.cfg.accountManagement.workHours.timeZone),
+      },
+      r.version,
+    );
     await this.event(
       p,
       id,
@@ -1581,6 +1588,7 @@ export class CaseService {
         'A QA review ends at supervisory review and is never sent to the Federal office',
       );
     const set: Record<string, unknown> & {stage: number} = {stage: next};
+    let task: unknown[] | null = null;
     if (kindAt(this.marks, next) === 'supervisory_review') {
       // FNS-380-1 item 7: only a complete review (disposition 1) carries item 8 and item 10; codes 2 to 4 carry neither.
       if (V && s.disposition === DISP_COMPLETE) {
@@ -1591,32 +1599,37 @@ export class CaseService {
         set.error_amount = null;
       }
       if (this.cfg.workflow.supervisoryReview.enabled) {
-        await this.db.query(
-          'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-          [
-            randomUUID(),
-            this.cfg.agencyId,
-            'HG-3',
-            'supervisory-review',
-            id,
-            rolesFor(this.cfg, 'supervisor')[0],
-            JSON.stringify(
-              V
-                ? {item8: V.item8, amount: V.amt}
-                : {
-                    disposition: s.disposition,
-                    negative:
-                      s.disposition === DISP_COMPLETE
-                        ? negativeFinding(s.data.negativeReview!)
-                        : null,
-                  },
-            ),
-          ],
-        );
+        task = [
+          randomUUID(),
+          this.cfg.agencyId,
+          'HG-3',
+          'supervisory-review',
+          id,
+          rolesFor(this.cfg, 'supervisor')[0],
+          JSON.stringify(
+            V
+              ? {item8: V.item8, amount: V.amt}
+              : {
+                  disposition: s.disposition,
+                  negative:
+                    s.disposition === DISP_COMPLETE
+                      ? negativeFinding(s.data.negativeReview!)
+                      : null,
+                },
+          ),
+        ];
       } else set.stage = this.marks.cleared;
     }
     this.hist(s.data, p, `Stage set to ${this.cfg.workflow.stages[set.stage]}`);
-    await this.save(id, s.data, set, version);
+    // The supervisory review task and the stage change commit together: a refused save (someone else's change) leaves no open task behind.
+    await this.db.transaction(async tx => {
+      if (task)
+        await tx.query(
+          'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          task,
+        );
+      await this.save(id, s.data, set, version, tx);
+    });
     await this.event(
       p,
       id,
@@ -1869,17 +1882,23 @@ export class CaseService {
       throw new DomainError('already_decided', 'Task already decided', 409);
     if (g.reasonRequired && !(reason ?? '').trim())
       throw new DomainError('reason_required', 'A reason is required', 400);
-    await this.db.query(
-      "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1",
-      [taskId, accept ? 'accepted' : 'rejected', reason, p.id],
-    );
     const s = this.shape(r);
     this.hist(
       s.data,
       p,
       `Model suggestion ${accept ? 'accepted' : 'rejected'}: ${reason}`,
     );
-    await this.save(r.id, s.data);
+    // The decision and the case history go together, on the version read above: a save in between is refused and the task stays open.
+    await this.db.transaction(async tx => {
+      const decided = await q(
+        tx,
+        "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1 AND status='open' RETURNING id",
+        [taskId, accept ? 'accepted' : 'rejected', reason, p.id],
+      );
+      if (!decided.length)
+        throw new DomainError('already_decided', 'Task already decided', 409);
+      await this.save(r.id, s.data, {}, r.version, tx);
+    });
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,

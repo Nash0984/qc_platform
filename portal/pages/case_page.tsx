@@ -586,6 +586,61 @@ const RECORD_FINDING_ITEMS: [string, string][] = [
   ['item19_occurrence', 'Item 19, occurrence'],
 ];
 
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+const isPlain = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x);
+/**
+ * Three-way merge of one saved field: `base` is what the page showed when the change was made, `mine` the change, `theirs` the newest record.
+ * Parts only one side changed are kept; objects merge key by key; lists merge item by item, or as items added or removed.
+ * Null when both sides changed the same part in different ways, so the page refuses rather than overwrite.
+ */
+function merge3(
+  base: unknown,
+  mine: unknown,
+  theirs: unknown,
+): {value: unknown} | null {
+  if (sameValue(mine, base)) return {value: theirs};
+  if (sameValue(theirs, base) || sameValue(mine, theirs)) return {value: mine};
+  if (Array.isArray(base) && Array.isArray(mine) && Array.isArray(theirs)) {
+    if (base.length === mine.length && base.length === theirs.length) {
+      const out: unknown[] = [];
+      for (let i = 0; i < base.length; i++) {
+        const m = merge3(base[i], mine[i], theirs[i]);
+        if (!m) return null;
+        out.push(m.value);
+      }
+      return {value: out};
+    }
+    const has = (xs: unknown[], x: unknown) => xs.some(y => sameValue(x, y));
+    if (mine.every(x => has(base, x))) {
+      const gone = base.filter(x => !has(mine, x));
+      return {value: theirs.filter(x => !has(gone, x))};
+    }
+    if (base.every(x => has(mine, x)))
+      return {
+        value: (theirs as unknown[]).concat(
+          (mine as unknown[]).filter(x => !has(base, x)),
+        ),
+      };
+    return null;
+  }
+  if (isPlain(base) && isPlain(mine) && isPlain(theirs)) {
+    const out: Record<string, unknown> = {};
+    for (const k of new Set([
+      ...Object.keys(base),
+      ...Object.keys(mine),
+      ...Object.keys(theirs),
+    ])) {
+      const m = merge3(base[k], mine[k], theirs[k]);
+      if (!m) return null;
+      if (m.value !== undefined) out[k] = m.value;
+    }
+    return {value: out};
+  }
+  return null;
+}
+
 function RecordPreview({id}: {id: string}) {
   const {data, error, loading} = useApi<{record: RecordData}>(
     `/api/cases/${id}/record`,
@@ -783,13 +838,28 @@ export default function CasePage({
     return run;
   };
   /** Saves a change; true when it was saved. */
-  const patchOk = (p: object): Promise<boolean> =>
-    queued(async () => {
-      const version = latestVersion();
+  const patchOk = (p: object): Promise<boolean> => {
+    // The record the change was made on. A change waiting in the queue is applied to the newest record, not to this one, so an earlier save is never undone.
+    const base = C.data as unknown as Record<string, unknown>;
+    return queued(async () => {
       try {
+        const fresh = await api<CaseRecord>('GET', `/api/cases/${id}`);
+        const now = fresh.data as unknown as Record<string, unknown>;
+        const send: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(p)) {
+          const m = merge3(base[k], v, now[k]);
+          if (!m) {
+            toast.error(
+              'Someone changed this part of the case while you worked. The page now shows the newest version. Make your change again.',
+            );
+            void reload();
+            return false;
+          }
+          send[k] = m.value;
+        }
         const r = await api<{version: number}>('PATCH', `/api/cases/${id}`, {
-          version,
-          patch: p,
+          version: fresh.summary.version,
+          patch: send,
         });
         savedVersion.current = {id, version: r.version};
         await reload();
@@ -801,6 +871,7 @@ export default function CasePage({
         return false;
       }
     });
+  };
   const patch = async (p: object) => {
     await patchOk(p);
   };
