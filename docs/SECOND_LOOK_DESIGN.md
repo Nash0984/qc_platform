@@ -179,13 +179,13 @@ The agency administrator uploads labelled past cases and confirms that every cas
 {% step %}
 ### Propose the change
 
-The agency administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list.
+The agency administrator names the list file, the rule roles, the evidence and a reason of at least 10 characters. The server loads the list again and runs the promotion gates. It refuses the proposal if a gate fails. The list file must follow the budget file name pattern or be a learned list. Turning a list on also needs an open record in the model source register for the source that `MANIFEST.json` names in `source`. The register is in `server/domain/model_sources.ts` (X-3.5). A folder whose manifest names no source holds only lists the agency learned from its own reviews.
 {% endstep %}
 
 {% step %}
 ### Approve the change
 
-The QC director signs in with a second sign-in step inside the time window set by `auth.mfa.stepUpMinutes` in `settings/policy/base.json`. The director writes a note of at least 10 characters. The server loads the list again and runs the gates with the director as approver. It refuses the change if the director also proposed it or prepared the evidence.
+The QC director signs in with a second sign-in step inside the time window set by `auth.mfa.stepUpMinutes` in `settings/policy/base.json`. The director writes a note of at least 10 characters. The server loads the list again and runs the gates with the director as approver. It refuses the change if the director also proposed it or prepared the evidence. It checks the model source record again, so a record ended after the proposal stops the approval.
 {% endstep %}
 
 {% step %}

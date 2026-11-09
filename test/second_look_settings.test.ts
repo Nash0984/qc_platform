@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the governed extra check settings: off until approved, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
+ * @file Tests the governed extra check settings: off until approved, turned on only while the list's source has an open model source record, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
  * @module second_look_settings.test
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5
  * @remarks
@@ -434,4 +434,54 @@ test('the audit entries record the settings and the people, not any case data', 
   assert.equal(d.version, 1);
   assert.equal(d.proposedBy, 'adm-1');
   assert.equal(d.list, FILE);
+});
+
+test('turning a list on needs an open record for its source in the model source register, at proposal and again at approval', async () => {
+  const {e, admin, director, settings, evidence} = await world();
+  const evidenceId = await evidence();
+  const n = await e.db.query<{n: number}>(
+    'SELECT count(*)::int n FROM model_sources WHERE ended_at IS NULL',
+  );
+  assert.equal(n.rows[0].n, 1, 'the fixture recorded the source');
+  const propose = () =>
+    settings.propose(admin, {
+      enabled: true,
+      listFile: FILE,
+      roles: 'core',
+      reason: 'Turn the screen on for the pilot',
+      evidenceId,
+    });
+  const {id} = await propose();
+  // The record is ended between proposal and approval, as ModelSourceService.end does.
+  await e.db.query(
+    'UPDATE model_sources SET ended_by=$1, ended_at=now() WHERE ended_at IS NULL',
+    [admin.id],
+  );
+  const unrecorded = (x: {status?: number; code?: string}) =>
+    x.status === 409 && x.code === 'source_not_recorded';
+  await assert.rejects(
+    () =>
+      settings.decide(director, id, {
+        approve: true,
+        note: 'Approved for the pilot',
+      }),
+    unrecorded,
+  );
+  assert.equal(await settings.current(), null, 'nothing was turned on');
+  await assert.rejects(propose, unrecorded);
+  // Turning the screen off needs no source record.
+  const off = await settings.propose(admin, {
+    enabled: false,
+    listFile: FILE,
+    reason: 'Keep the screen off for now',
+  });
+  assert.equal(
+    (
+      await settings.decide(director, off.id, {
+        approve: true,
+        note: 'Agreed, keep it off',
+      })
+    ).status,
+    'active',
+  );
 });
