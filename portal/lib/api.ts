@@ -337,6 +337,9 @@ export interface Case {
   sampleMonth?: string;
   /** The supervisor's comment when the case was returned to the reviewer; null once it is sent back. */
   returnComment?: string | null;
+  /** When a supervisor cleared the case, and how many days after its due date (0 when on time). */
+  clearedAt?: string | null;
+  clearedDaysLate?: number | null;
 }
 /** The language list from /api/language-access/languages. */
 export interface Languages {
