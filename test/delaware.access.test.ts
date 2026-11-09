@@ -2152,3 +2152,47 @@ test('approving emergency access needs a written reason and a fresh second sign-
     APPROVE_REASON,
   );
 });
+
+test('a fully signed-in session adds a sign-in method only with a fresh second sign-in step, and the person is told (review finding C, SEC-107)', async () => {
+  const e = await apiEnv(c => {
+    // A role from the settings that may use an authenticator app, so the app path can be tried too.
+    c.auth.mfa.appCodeRoles = [
+      Object.keys(c.roles).find(
+        r =>
+          roleDef(c, r).kind === 'human' &&
+          !c.accountManagement.privilegedRoles.includes(r),
+      )!,
+    ];
+    c.auth.mfa.appCodeReason = 'Test: shared devices on the floor';
+  });
+  const email = 'reviewer1@demo.example';
+  const jar = await e.signin(email);
+  const uid = (
+    await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+      email,
+    ])
+  ).rows[0].id;
+  await e.db.query(
+    'UPDATE sessions SET mfa_at = now() - make_interval(mins => $2) WHERE user_id=$1',
+    [uid, e.cfg.auth.mfa.stepUpMinutes + 5],
+  );
+  for (const url of [
+    '/api/auth/webauthn/register/options',
+    '/api/auth/mfa/totp/enroll/start',
+    '/api/auth/mfa/totp/enroll/confirm',
+  ]) {
+    const r = await e.call(jar, 'POST', url, {code: '000000'});
+    assert.equal(r.status, 401, url);
+    assert.equal((r.json as Reply).error, 'step_up_required', url);
+  }
+  assert.equal(await e.stepUp(email, jar), 200);
+  await enrollPasskey(e.call, jar, e.origin);
+  const told = (
+    await e.db.query<{message: string}>(
+      "SELECT message FROM account_notices WHERE user_id=$1 AND kind='sign_in_method_added'",
+      [uid],
+    )
+  ).rows;
+  assert.equal(told.length, 1);
+  assert.match(told[0].message, /passkey or security key/);
+});

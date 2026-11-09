@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS account_notices (
   id         TEXT PRIMARY KEY,
   agency_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
-  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning','sign_in_reset','role_request_decided')),
+  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning','sign_in_reset','role_request_decided','sign_in_method_added')),
   message    TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   read_at    TIMESTAMPTZ,

@@ -1251,7 +1251,8 @@ export class AuthService {
         | 'account_enabled'
         | 'inactivity_warning'
         | 'sign_in_reset'
-        | 'role_request_decided';
+        | 'role_request_decided'
+        | 'sign_in_method_added';
       message: string;
       createdAt: Date;
     }>(
@@ -1998,14 +1999,47 @@ export class AuthService {
   }
 
   // ---------- TOTP ----------
-  async startTotpEnroll(s: SessionInfo, email: string) {
-    await this.refuseIfKeyOnly(s.userId, 'authenticator app');
+  /**
+   * Adding a sign-in method: never from a session still waiting for its second sign-in step, and from a fully signed-in session only with a
+   * second sign-in step within auth.mfa.stepUpMinutes, so a stolen session cannot add its own method (SEC-107; NIST SP 800-63B-4 sec. 4.1).
+   */
+  mustMayAddMethod(s: SessionInfo) {
     if (s.stage === 'pending')
       throw new AuthError(
         'mfa_required',
         'Confirm your current second sign-in step first',
         403,
       );
+    if (
+      s.stage === 'full' &&
+      (!s.mfaAt ||
+        Date.now() - s.mfaAt.getTime() >
+          this.cfg.auth.mfa.stepUpMinutes * 60_000)
+    )
+      throw new AuthError(
+        'step_up_required',
+        'Confirm it is you with your current sign-in step, then add the new one.',
+        401,
+      );
+  }
+
+  /** Tells the person that a sign-in method was added to their account from a signed-in session (NIST SP 800-63B-4 sec. 4.6), in the account_notices list. */
+  async noteMethodAdded(s: SessionInfo, method: 'webauthn' | 'totp') {
+    if (s.stage !== 'full') return;
+    await this.db.query(
+      "INSERT INTO account_notices (id, agency_id, user_id, kind, message) VALUES ($1,$2,$3,'sign_in_method_added',$4)",
+      [
+        randomUUID(),
+        this.cfg.agencyId,
+        s.userId,
+        `A new sign-in method (${method === 'totp' ? 'an authenticator app' : 'a passkey or security key'}) was added to your account. If you did not add it, tell your security manager now.`,
+      ],
+    );
+  }
+
+  async startTotpEnroll(s: SessionInfo, email: string) {
+    await this.refuseIfKeyOnly(s.userId, 'authenticator app');
+    this.mustMayAddMethod(s);
     const {secretBase32, uri} = newTotp(this.cfg.brand.product, email);
     await this.db.query(
       'INSERT INTO totp_secrets (user_id, secret_enc, confirmed_at, last_counter) VALUES ($1,$2,NULL,NULL) ON CONFLICT (user_id) DO UPDATE SET secret_enc=$2, confirmed_at=NULL, last_counter=NULL WHERE totp_secrets.confirmed_at IS NULL',
@@ -2027,6 +2061,7 @@ export class AuthService {
 
   async confirmTotpEnroll(s: SessionInfo, code: string, _ctx: Ctx) {
     await this.refuseIfKeyOnly(s.userId, 'authenticator app');
+    this.mustMayAddMethod(s);
     const row = await one<{
       user_id: string;
       secret_enc: string;
@@ -2055,6 +2090,7 @@ export class AuthService {
       outcome: 'success',
       detail: {method: 'totp', allowedBecause: this.cfg.auth.mfa.appCodeReason},
     });
+    await this.noteMethodAdded(s, 'totp');
     return {ok: true as const};
   }
 
