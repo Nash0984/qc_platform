@@ -533,7 +533,7 @@ async function listedDates(env: Env, sup: Jar, id: string) {
   const list = await call(env, sup, 'GET', '/api/hearings');
   assert.equal(list.status, OK, JSON.stringify(list.json));
   const row = (
-    list.json as {
+    list.json as unknown as {
       id: string;
       finalActionDue: string;
       scheduledFor: string | null;
