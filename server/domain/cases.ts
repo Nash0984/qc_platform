@@ -6,7 +6,7 @@
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
- * Data handled: staff display names (read from users to name who made each change in the work log); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks, row locks that make an upload approval and a reopen take turns, and an audit entry for each read and change (a reopen and an approval write theirs in the same transaction as the change); a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
+ * Data handled: staff display names (read from users to name who made each change in the work log and who cleared a case) and staff reference numbers (the reviewer and supervisor in the upload file); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks, row locks that make an upload approval and a reopen take turns, and an audit entry for each read and change (a reopen and an approval write theirs in the same transaction as the change); a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `case:reopen` with the HG-3 checks and SOD-8 to reopen a cleared case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import {randomUUID, createHash} from 'node:crypto';
@@ -2421,6 +2421,7 @@ export class CaseService {
         `These cases have no disposition recorded: ${undisposed.join(', ')}. Record the disposition (Form FNS-380-1 item 7) on each case, then make the upload file again.`,
         409,
       );
+    const ref = await this.staffRefs(rows);
     return rows.map(r => {
       const s = this.shape(r);
       const F = frozen.get(r.id)!;
@@ -2430,8 +2431,8 @@ export class CaseService {
         caseNumber: s.case_number,
         lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3),
         sampleMonth: `${m}${y}`,
-        reviewer: s.reviewer_id ?? '',
-        supervisor: s.cleared_by ?? '',
+        reviewer: ref.get(s.reviewer_id ?? '') ?? '',
+        supervisor: ref.get(s.cleared_by ?? '') ?? '',
         assignedDate: s.assigned_date ?? '',
         completedDate: s.cleared_at
           ? todayYmd(
@@ -2456,6 +2457,48 @@ export class CaseService {
         allotment: wholeDollars(Number(F.allotment_cents)),
       };
     });
+  }
+  /** FNS-380 Section A names the reviewer and the supervisor by the agency's staff reference number (users.staff_ref), never by the platform's internal user id. A case whose reviewer or supervisor has none stops the file, naming each person. */
+  private async staffRefs(rows: CaseTableRow[]): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(rows.flatMap(r => [r.reviewer_id, r.cleared_by])),
+    ].filter((x): x is string => !!x);
+    const people = await q<{
+      id: string;
+      display_name: string;
+      staff_ref: string | null;
+    }>(
+      this.db,
+      'SELECT id, display_name, staff_ref FROM users WHERE agency_id=$1 AND id = ANY($2::text[])',
+      [this.cfg.agencyId, ids],
+    );
+    const ref = new Map<string, string>(
+      people.flatMap(u =>
+        u.staff_ref?.trim() ? [[u.id, u.staff_ref.trim()] as const] : [],
+      ),
+    );
+    const name = new Map(people.map(u => [u.id, u.display_name]));
+    const missing = rows.flatMap(r =>
+      (
+        [
+          [r.reviewer_id, 'reviewer'],
+          [r.cleared_by, 'supervisor'],
+        ] as const
+      ).flatMap(([id, job]) =>
+        ref.has(id ?? '')
+          ? []
+          : [
+              `${id ? (name.get(id) ?? 'A person') : 'No one'} (${job} on review ${r.review_no})`,
+            ],
+      ),
+    );
+    if (missing.length)
+      throw new DomainError(
+        'staff_ref_missing',
+        `The Federal upload file names each reviewer and supervisor by staff reference number. These have none: ${missing.join('; ')}. Ask the agency administrator to add the number to each account, then make the file again.`,
+        409,
+      );
+    return ref;
   }
   async draftTransmittal(p: Principal, fy: number) {
     if (!this.policy.has(p, 'transmit:create'))

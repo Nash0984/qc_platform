@@ -67,18 +67,21 @@ export const DEMO_USERS = [
     name: 'Dana Whitfield',
     roles: ['qc_supervisor'],
     office: 'State QC Unit',
+    staffRef: 'DEMO-QS1',
   },
   {
     email: 'reviewer1@demo.example',
     name: 'Rosa Alvarez',
     roles: ['qc_reviewer'],
     office: 'Riverside County',
+    staffRef: 'DEMO-QR1',
   },
   {
     email: 'reviewer2@demo.example',
     name: 'Tom Brennan',
     roles: ['qc_reviewer'],
     office: 'Riverside County',
+    staffRef: 'DEMO-QR2',
   },
   {
     email: 'director@demo.example',
@@ -654,6 +657,8 @@ export async function seedDemo(
       provisionedBy: 'seed',
       roles: u.roles,
       office: u.office,
+      // The Federal upload file names the reviewer and supervisor by staff reference number.
+      ...('staffRef' in u ? {staffRef: u.staffRef} : {}),
       supervisorId: u.roles.includes('qc_reviewer')
         ? ids['supervisor@demo.example']
         : undefined,

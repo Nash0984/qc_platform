@@ -19,6 +19,7 @@ import {
 } from './support.js';
 import {loadStateConfig} from '../server/config.js';
 import {stageMarks} from '../server/domain/stages.js';
+import {workCase} from './case_work_fixture.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 
 interface Jar {
@@ -659,4 +660,55 @@ test('a case cleared after its due date stays listed with how many days late, an
   const rec = (await e.call(sup, 'GET', `/api/cases/${first.id}/record`))
     .json as {record: {cleared_by_name: string | null}};
   assert.equal(rec.record.cleared_by_name, supId.display_name);
+});
+
+test('the Federal upload file names the reviewer and supervisor by staff reference number, refuses in plain words when one has none, and ends with the jurisdiction name from settings', async () => {
+  const e = await env();
+  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
+  const rev = await P('reviewer1@demo.example');
+  const caseId = (await e.svc.list(rev)).find(c => c.stage === 0)!.id;
+  await workCase(e.svc, rev, caseId);
+  await e.svc.clearance(await P('supervisor@demo.example'), caseId, {
+    decision: 'cleared',
+  });
+  const dir = await e.signin('director@demo.example');
+  const refOf = async (m: string) =>
+    (
+      await e.db.query<{staff_ref: string}>(
+        'SELECT staff_ref FROM users WHERE id=$1',
+        [e.seeded.ids[m]],
+      )
+    ).rows[0].staff_ref;
+  const revRef = await refOf('reviewer1@demo.example');
+  const supRef = await refOf('supervisor@demo.example');
+  await e.db.query('UPDATE users SET staff_ref=NULL WHERE id=$1', [rev.id]);
+  const refused = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(refused.status, 409);
+  const why = refused.json as {error: string; message: string};
+  assert.equal(why.error, 'staff_ref_missing');
+  assert.match(why.message, /Rosa Alvarez \(reviewer on review \d+\)/);
+  await e.db.query('UPDATE users SET staff_ref=$2 WHERE id=$1', [
+    rev.id,
+    revRef,
+  ]);
+  const made = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const id = (made.json as {id: string}).id;
+  const file = (
+    (await e.call(dir, 'GET', `/api/transmittals/${id}`)).json as {
+      file: string;
+    }
+  ).file;
+  assert.ok(file.includes(`{380.A.Reviewer}${revRef}`));
+  assert.ok(file.includes(`{380.A.Supervisor}${supRef}`));
+  assert.ok(!file.includes(rev.id), 'no internal user id in the file');
+  const trailer = file.trimEnd().split('\n').at(-1) ?? '';
+  assert.ok(
+    trailer.includes(`$${e.cfg.brand.jurisdictionName}$`),
+    'the trailer names the jurisdiction from settings',
+  );
 });
