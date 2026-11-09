@@ -12,6 +12,14 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-09 Staff web app design pass: 44px buttons, readable field hints, plain passkey errors
+
+- A browser sweep signed in as 15 roles and opened 45 screens at 1280px and 390px wide. axe-core 4.14.0 (WCAG 2.0 and 2.1, A and AA) found 0 problems, and no screen scrolled sideways on a phone.
+- Buttons reach the 44px minimum in `docs/DESIGN_TOKENS.md`: Sign out was 39px, the Cases "By stage" and "List" toggles 36px, "All notices" 39px, and the page buttons 40px.
+- A short form box no longer squeezes its hint: the Disputes date hint was 192px wide and now reads at full line length.
+- "Help and contacts" in the menu is the same size as "My account".
+- A passkey error from the browser, such as "This is an invalid domain.", is shown as plain words that say what to do.
+
 ## 2026-11-08 Policy chat meaning search, part 1: pgvector, sections, embedder and loader
 
 - New table `policy_chunks`, keyed by `(agency_id, id)`: one row per section of policy text, with a `vector(1024)` embedding and an HNSW cosine index. The embedded database loads pgvector through `@electric-sql/pglite-pgvector` 0.0.16; CI and the session gate run `pgvector/pgvector:0.8.7-pg18-bookworm` (Postgres 18.6) at a pinned digest. `server/db/schema.sql` changed in place under the rule for work before launch, so rebuild development databases.
