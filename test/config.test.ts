@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that a jurisdiction is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, how configuration is merged and open decisions are listed, and that the settings check keeps gate HG-14 for privileged role grants and keeps account power in privileged roles.
+ * @file Tests that a jurisdiction is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, how configuration is merged and open decisions are listed, that the settings check keeps gate HG-14 for privileged role grants and keeps account power in privileged roles, and the policy chat's meaning-based search settings.
  * @module config.test
  * @see X-1.1/X-1.2
  * @remarks
@@ -202,5 +202,36 @@ test('the settings check keeps account power privileged: user:admin holders and 
     validateInvariants(both).some(x =>
       x.startsWith(`HG-14: required role ${decider} must not hold user:admin`),
     ),
+  );
+});
+
+test('policyChat.search: off by default; an agency can turn it on; a wrong size, missing server details or a host off outboundHosts are refused', () => {
+  const base = loadStateConfig('demo');
+  assert.equal(
+    base.policyChat?.search?.enabled ?? false,
+    false,
+    'meaning-based search is off until an agency turns it on',
+  );
+  const on = {
+    enabled: true,
+    baseUrl: 'https://embed.agency.example/v1',
+    model: 'agency-embedding-model',
+    minSimilarity: 0.4,
+  };
+  const withSearch = (search: object, hosts = ['embed.agency.example']) =>
+    AgencyConfigSchema.parse({
+      ...base,
+      outboundHosts: [...base.outboundHosts, ...hosts],
+      policyChat: {...base.policyChat, search},
+    });
+  const ok = withSearch(on);
+  assert.deepEqual(validateInvariants(ok), []);
+  assert.match(
+    validateInvariants(withSearch({enabled: true})).join(' '),
+    /set baseUrl, model and minSimilarity/,
+  );
+  assert.match(
+    validateInvariants(withSearch(on, [])).join(' '),
+    /add the host of https:\/\/embed\.agency\.example\/v1 to outboundHosts/,
   );
 });
