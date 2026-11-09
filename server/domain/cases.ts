@@ -52,6 +52,7 @@ import {
   negativeFinding,
   negativeReviewProblems,
   type NegativeReview,
+  variancePairProblems,
 } from './negative_review.js';
 import {
   buildUpload,
@@ -330,7 +331,10 @@ function negativeItems(
   saveExcluded: boolean,
 ): {ok: boolean; text: string}[] {
   if (s.disposition !== DISP_COMPLETE) return [];
-  const problems = negativeReviewProblems(s.data.negativeReview);
+  const problems = [
+    ...negativeReviewProblems(s.data.negativeReview),
+    ...variancePairProblems(s.data.negativeReview?.variances),
+  ];
   return problems.length
     ? problems.map(text => ({ok: false, text}))
     : [
@@ -2712,7 +2716,7 @@ export class CaseService {
     const inputHash = frozenInputHash(s, saveExcluded);
     const round = await this.frozenRound('negative_case_results', r.id, db);
     await db.query(
-      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (case_id, round) DO NOTHING',
+      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, variances, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
         round,
@@ -2728,6 +2732,7 @@ export class CaseService {
         complete && nr.saveExclusion
           ? JSON.stringify({facts: nr.saveExclusion, met: saveExcluded})
           : null,
+        complete && nr.variances?.length ? JSON.stringify(nr.variances) : null,
         inputHash,
         p.id,
       ],
