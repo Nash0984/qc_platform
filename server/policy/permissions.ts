@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access rules: what each role may do, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
+ * @file Access rules: what each role may do, turning a typed review number or case number into the case id, who can see or work a case and what a refused person is told to do, the base for services that act on cases, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-14 and rules SOD-1 to SOD-8 as configured in settings/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. A refusal tells a person whose role holds `case:work:assigned` to ask the role that holds `case:assign`, and anyone else to ask the agency's administrator. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `case:reopen`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - the Policy class is pure computation; it is the check that other code calls. mustReadCase and readableCaseIds read the case columns that check needs (CASE_REF_SQL) for the services that act on a case, and mustReadCase writes a deny audit row on the case when it refuses. caseIdFor reads case ids, review numbers and case numbers in the agency and checks no permission; the caller checks access. readableCaseIds reads no case for a person with `case:read:all` or `case:read:state`, who reads every case in the agency. A refusal tells a person whose role holds `case:work:assigned` to ask the role that holds `case:assign`, and anyone else to ask the agency's administrator. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `case:reopen`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
 import {type AgencyConfig, roleName} from '../config.js';
@@ -332,6 +332,36 @@ export class Policy {
 /** The case columns Policy.canReadCase needs, with the reviewer's supervisor and grade. Callers add the WHERE clause. */
 export const CASE_REF_SQL =
   'SELECT c.id, c.reviewer_id, c.office, c.stage, c.cleared_by, c.transmitted_at, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id';
+
+/**
+ * The case id for what a person typed: the case id itself, the review number (260001) or the agency's case number (SYN-...), in this agency only.
+ * A case number shared by more than one review asks for the review number, so the wrong review is never picked.
+ */
+export async function caseIdFor(
+  db: Queryable,
+  agencyId: string,
+  typed: string,
+): Promise<string> {
+  const ref = typed.trim();
+  const rows = await q<{id: string; how: number}>(
+    db,
+    'SELECT id, CASE WHEN id=$2 THEN 0 WHEN review_no=$2 THEN 1 ELSE 2 END AS how FROM cases WHERE agency_id=$1 AND (id=$2 OR review_no=$2 OR case_number=$2) ORDER BY how, id LIMIT 3',
+    [agencyId, ref],
+  );
+  if (!rows.length)
+    throw new DomainError(
+      'not_found',
+      `No case in this agency has the review number or case number "${ref}". Check the number and try again.`,
+      404,
+    );
+  if (rows[0].how === 2 && rows.length > 1)
+    throw new DomainError(
+      'ambiguous_case',
+      `Case number "${ref}" has more than one review. Enter the review number.`,
+      409,
+    );
+  return rows[0].id;
+}
 
 /** What a service needs to check a case: its database, agency, rules and audit log. */
 export interface CaseCheck {

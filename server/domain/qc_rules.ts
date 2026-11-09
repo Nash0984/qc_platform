@@ -187,6 +187,13 @@ export class QcRules {
   processingDays(rulesInForceOn: string): number {
     return this.valueAt<number>('snap.app.processing_days', rulesInForceOn);
   }
+  /** The longest a household may have its fair hearing postponed, in days (7 CFR 273.15(c)(4), rule `snap.hearing.postponement_max_days`). */
+  hearingPostponementMaxDays(rulesInForceOn: string): number {
+    return this.valueAt<number>(
+      'snap.hearing.postponement_max_days',
+      rulesInForceOn,
+    );
+  }
   /** How many numeric parameters are in force on a date, and how many of those are not yet checked against their source. */
   figureCounts(rulesInForceOn: string): {inForce: number; unchecked: number} {
     const all = Object.values(this.parametersInForce(rulesInForceOn));
