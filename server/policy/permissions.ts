@@ -318,13 +318,18 @@ export class Policy {
     );
   }
 
+  /** Why these roles cannot be held together, in the roles' display names with what to do next, or null when they can. Also kept as the audit deny reason. */
   rolesAreCompatible(roles: string[]): string | null {
+    const name = (r: string) => roleName(this.cfg, r);
     for (const [a, b] of this.cfg.roleExclusions)
       if (roles.includes(a) && roles.includes(b))
-        return `${a} and ${b} cannot be held by the same person`;
+        return `One person cannot hold both ${name(a)} and ${name(b)}. Choose one of the two roles, then save again.`;
     const kinds = new Set(roles.map(r => this.cfg.roles[r]?.kind));
-    if (kinds.size > 1) return 'human and service roles cannot be combined';
-    for (const r of roles) if (!this.cfg.roles[r]) return `unknown role ${r}`;
+    if (kinds.size > 1)
+      return 'One account cannot have both a role for people and a role for service accounts. Choose roles of one kind, then save again.';
+    for (const r of roles)
+      if (!this.cfg.roles[r])
+        return `${name(r)} is not a role in this agency. Choose a role from the list, then save again.`;
     return null;
   }
 }

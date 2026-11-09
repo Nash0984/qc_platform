@@ -177,7 +177,11 @@ const RoleGrant = z.object({
   id: z.string(),
   userId: z.string().describe('The account the roles are for.'),
   userName: z.string(),
-  roles: z.array(z.string()).describe('The privileged roles asked for.'),
+  roles: z
+    .array(z.string())
+    .describe(
+      'The full role set the person gets on approval, which replaces their roles now.',
+    ),
   requestedBy: z.string().describe('The administrator who asked.'),
   requestedByName: z.string(),
   requestedAt: z.string().describe('When the request was made (ISO 8601).'),
@@ -216,7 +220,7 @@ const decideGrantSchema = {
         .enum(['approve', 'refuse'])
         .optional()
         .describe(
-          'approve adds the roles; refuse leaves the account as it is.',
+          'approve replaces the roles with the set asked for; refuse leaves the account as it is.',
         ),
       // No length limit here: the handler checks 3 to 500 characters after sign-in and says what to enter.
       reason: z

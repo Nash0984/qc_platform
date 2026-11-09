@@ -1172,7 +1172,7 @@ CREATE TABLE IF NOT EXISTS role_grant_requests (
   id TEXT PRIMARY KEY,
   agency_id TEXT NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id),
-  roles TEXT NOT NULL,                             -- JSON list of the privileged roles asked for
+  roles TEXT NOT NULL,                             -- JSON list of the full role set the account gets on approval (at least one privileged role)
   roles_at_request TEXT NOT NULL CHECK (jsonb_typeof(roles_at_request::jsonb) = 'array'),  -- the account's roles when the request was sent, a sorted JSON list; approval is refused when the roles now differ (NIST 800-53 AC-2(7))
   requested_by TEXT NOT NULL REFERENCES users(id),
   requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),

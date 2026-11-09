@@ -660,6 +660,7 @@ interface Reply {
   id: string;
   roleGrant?: {id: string; roles: string[]};
   ok?: boolean;
+  roles?: string[];
   status?: string;
   error?: string;
   message: string;
@@ -767,7 +768,8 @@ async function twoAdmins(mut?: (c: AgencyConfig) => void) {
         id,
         e.cfg.agencyId,
         userId,
-        JSON.stringify(roles),
+        // A request keeps the full role set the account gets on approval.
+        JSON.stringify([...new Set([...(await rolesOf(userId)), ...roles])]),
         requestedBy,
         JSON.stringify(await rolesOf(userId)),
       ],
@@ -1040,7 +1042,7 @@ async function askAdminRoleForPolicy(w: Awaited<ReturnType<typeof twoAdmins>>) {
   return {pid, before, gid: r.json.roleGrant!.id};
 }
 
-test('a role that conflicts, given between the request and the approval, refuses the approval with 400 and a deny row; the request still waits (SEC-101(c), gate HG-14)', async () => {
+test('a role that conflicts, given between the request and the approval, refuses the approval with 409 (roles changed) and a deny row; the request still waits (SEC-101(c), gate HG-14)', async () => {
   const w = await twoAdmins();
   const {pid, gid} = await askAdminRoleForPolicy(w);
   // Another path (here the database itself) gives a role kept apart from the administrator role.
@@ -1054,15 +1056,97 @@ test('a role that conflicts, given between the request and the approval, refuses
     decision: 'approve',
     reason: 'Covers system administration',
   });
-  assert.equal(r.status, 400);
-  assert.equal(r.json.error, 'role_conflict');
+  // Approval replaces the roles with the set asked for, so a role given in between is caught as a changed role set.
+  assert.equal(r.status, 409);
+  assert.equal(r.json.error, 'wrong_state');
   assert.equal((await w.grantRows(gid))[0].status, 'pending');
   assert.deepEqual(await w.rolesOf(pid), roles);
   const denied = await w.audits('role_grant.decide', 'deny');
   assert.deepEqual(
     denied.map(d => [d.detail.request, d.detail.reason]),
-    [[gid, 'role_conflict']],
+    [[gid, 'wrong_state']],
   );
+});
+
+test('Change role replaces the role: a privileged role that conflicts with the old one is accepted, the old role stays while it waits, and approval leaves only the new role (walkthrough F5)', async () => {
+  const w = await twoAdmins();
+  const pid = await w.idOf('policy@demo.example');
+  const priv = w.e.cfg.accountManagement.privilegedRoles;
+  // A role that is not privileged and a privileged one that one person may not hold together, both from the settings.
+  const [from, to] = w.e.cfg.roleExclusions
+    .map(([a, b]) => (priv.includes(a) ? [b, a] : [a, b]))
+    .find(
+      ([a, b]) =>
+        !priv.includes(a) &&
+        priv.includes(b) &&
+        roleDef(w.e.cfg, a).kind === 'human' &&
+        !roleDef(w.e.cfg, a).staffScoped &&
+        roleDef(w.e.cfg, b).kind === 'human',
+    )!;
+  assert.equal(
+    (
+      await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+        roles: [from],
+      })
+    ).status,
+    200,
+  );
+  const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: [to],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.roleGrant!.roles, [to]);
+  assert.deepEqual(
+    await w.rolesOf(pid),
+    [from],
+    'the old role stays while the new one waits',
+  );
+  const ok = await w.decide(w.sm, r.json.roleGrant!.id, {
+    decision: 'approve',
+    reason: 'Moves to the new duty',
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual(ok.json.roles, [to]);
+  assert.deepEqual(await w.rolesOf(pid), [to], 'one role, the one asked for');
+});
+
+test('turning a privileged account back on with all its roles keeps every role after approval (walkthrough F9)', async () => {
+  const w = await twoAdmins();
+  const {pid, before} = await askAdminRoleForPolicy(w);
+  const both = [...before, w.adminRole].sort();
+  const [first] = await w.grants(w.sm).then(g => g.json);
+  assert.deepEqual(
+    [...first.roles].sort(),
+    both,
+    'the request shows the full role set',
+  );
+  await w.decide(w.sm, first.id, {decision: 'approve', reason: 'Covers admin'});
+  assert.deepEqual(await w.rolesOf(pid), both);
+  await w.send(w.admin, 'POST', `/api/admin/users/${pid}/disable`, {
+    reason: 'On leave',
+  });
+  const on = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
+    roles: both,
+  });
+  assert.equal(on.status, 200, JSON.stringify(on.json));
+  assert.deepEqual(
+    await w.rolesOf(pid),
+    both,
+    'nothing changes while it waits',
+  );
+  const ok = await w.decide(w.sm, on.json.roleGrant!.id, {
+    decision: 'approve',
+    reason: 'Back from leave',
+  });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual(await w.rolesOf(pid), both, 'no role lost');
+  const [u] = (
+    await w.e.db.query<{status: string}>(
+      'SELECT status FROM users WHERE id=$1',
+      [pid],
+    )
+  ).rows;
+  assert.equal(u.status, 'active');
 });
 
 test("a request in another agency's rows is not listed, and deciding it gives 404 with a deny row (SEC-101(c), gate HG-14)", async () => {
@@ -1304,9 +1388,10 @@ test('a role change that keeps the waiting role closes the older request and mak
   assert.equal(moved.status, 200, JSON.stringify(moved.json));
   const [old] = await w.grantRows(gid);
   assert.equal(old.status, 'refused');
+  // The old request asked for a role set with a role this change removed.
   assert.equal(
     old.reason,
-    "Closed because the person's roles changed after the request was sent.",
+    'Closed because a later role change removed this role.',
   );
   const late = await w.decide(w.sm, gid, {
     decision: 'approve',
