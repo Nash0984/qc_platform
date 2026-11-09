@@ -279,13 +279,14 @@ export function useCheck(rules: [string, unknown, string][]) {
     errors,
     id,
     err: (k: string) => errors.find(e => e.id === id(k))?.message,
-    submit: (fn: () => void) => () => {
+    /** Wraps the form's action. An async action is started and left to report its own errors (a toast or a banner). */
+    submit: (fn: () => void | Promise<void>) => () => {
       if (bad.length) {
         setTried(true);
         return;
       }
       setTried(false);
-      fn();
+      void fn();
     },
     reset: () => setTried(false),
   };
