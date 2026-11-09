@@ -19,7 +19,7 @@ import {
 } from './support.js';
 import {loadStateConfig} from '../server/config.js';
 import {stageMarks} from '../server/domain/stages.js';
-import {workCase} from './case_work_fixture.js';
+import {workCase, workCaseToDetermination} from './case_work_fixture.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 
 interface Jar {
@@ -834,4 +834,42 @@ test('sending a case to supervisory review on an old version is refused and leav
     [c.id],
   );
   assert.equal(after.rows.length, 1);
+});
+
+test('an initial-month case cannot leave Determination: proration from the application date is not computed yet, and the check says so in plain words', async () => {
+  const e = await env();
+  const rev = await e.auth.principalOf(
+    e.seeded.ids['reviewer1@demo.example'],
+    2,
+    new Date(),
+  );
+  const c = (await e.svc.list(rev)).find(
+    x => x.stage === 0 && x.type === 'Active',
+  )!;
+  await workCaseToDetermination(e.svc, rev, c.id);
+  const jar = await e.signin('reviewer1@demo.example');
+  const url = `/api/cases/${c.id}`;
+  interface Rec {
+    summary: {version: number};
+    data: {sq: Record<string, unknown>};
+    gate: {items: {ok: boolean; text: string}[]};
+  }
+  let g = (await e.call(jar, 'GET', url)).json as Rec;
+  assert.ok(
+    g.gate.items.every(i => i.ok),
+    'ready to leave before the change',
+  );
+  const saved = await e.call(jar, 'PATCH', url, {
+    version: g.summary.version,
+    patch: {sq: {...g.data.sq, initial: true}},
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  g = (await e.call(jar, 'GET', url)).json as Rec;
+  const item = g.gate.items.find(i => i.text.includes('initial month'));
+  assert.equal(item?.ok, false);
+  assert.match(item.text, /prorated from the date of application/);
+  const leave = await e.call(jar, 'POST', `${url}/advance`, {
+    version: g.summary.version,
+  });
+  assert.equal(leave.status, 409);
 });
