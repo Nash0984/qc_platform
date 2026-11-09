@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, checked through a full review cycle, the outbound.blocked audit row for each refused call, written only by the app whose call it was, and an interpreter service that times out leaving the request unavailable) and X-21.3 (release package manifest) are built and run as plain tests.
+ * @file States the required behavior of rows whose code is missing or differs (X-19.12, X-19.13, X-19.14, X-21.1, X-21.3). A case still marked todo reports as failing without breaking the run. X-21.1 (outbound host list, an entry with the default port matching an address without one, checked through a full review cycle, the outbound.blocked audit row for each refused call, written only by the app whose call it was, and an interpreter service that times out leaving the request unavailable) and X-21.3 (release package manifest) are built and run as plain tests.
  * @module not_yet_built.verify.test
  * @see X-19.12; X-19.13; X-19.14; X-21.1; X-21.3
  * @remarks
@@ -18,7 +18,7 @@ import {
   loadStateConfig,
   validateInvariants,
 } from '../server/config.js';
-import {checkOutbound, guardFetch} from '../server/outbound.js';
+import {checkOutbound, guardFetch, hostAllowed} from '../server/outbound.js';
 import {
   bookInterpreter,
   registerInterpreterProvider,
@@ -116,6 +116,25 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
   assert.ok(validateInvariants(c).some(m => m.includes('api.anthropic.com')));
   c.outboundHosts = ['api.anthropic.com'];
   assert.ok(!validateInvariants(c).some(m => m.includes('outboundHosts')));
+  // An entry with the scheme's default port matches an address that leaves the port out, and only on that scheme.
+  assert.ok(
+    hostAllowed('https://api.state.example/v1', ['api.state.example:443']),
+  );
+  assert.ok(
+    hostAllowed('http://api.state.example/v1', ['api.state.example:80']),
+  );
+  assert.ok(
+    !hostAllowed('http://api.state.example/v1', ['api.state.example:443']),
+  );
+  assert.ok(
+    !hostAllowed('https://api.state.example:8443/', ['api.state.example:443']),
+  );
+  assert.ok(
+    hostAllowed('https://api.state.example:8443/', ['api.state.example:8443']),
+  );
+  assert.ok(
+    hostAllowed('https://api.state.example:8443/', ['api.state.example']),
+  );
   // The interpreter service gets a fetch that refuses an unlisted host, so nothing is sent and the request stays open.
   let vendorCalls = 0;
   registerInterpreterProvider({
