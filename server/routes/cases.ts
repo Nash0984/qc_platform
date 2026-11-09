@@ -51,6 +51,10 @@ export function registerCaseRoutes(h: Hub): void {
         type: z.enum(['Active', 'Negative']),
         sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
         office: z.string(),
+        localAgencyCode: z
+          .string()
+          .regex(/^\d{3}$/, 'The local agency code is three digits')
+          .nullish(),
         ewRef: z.string().max(60).nullish(),
         face: z.object({
           head: z.string(),

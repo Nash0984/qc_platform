@@ -885,6 +885,59 @@ test('the Federal upload file names the reviewer and supervisor by staff referen
   );
 });
 
+test('the Federal upload file takes {380.A.LAC} from each case local agency code, refuses a case without one by review number, and never derives it from the office name', async () => {
+  const e = await env();
+  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
+  const rev = await P('reviewer1@demo.example');
+  const caseRow = (await e.svc.list(rev)).find(c => c.stage === 0)!;
+  await workCase(e.svc, rev, caseRow.id);
+  await e.svc.clearance(await P('supervisor@demo.example'), caseRow.id, {
+    decision: 'cleared',
+  });
+  const dir = await e.signin('director@demo.example');
+  const reviewNo = (
+    await e.db.query<{review_no: string}>(
+      'SELECT review_no FROM cases WHERE id=$1',
+      [caseRow.id],
+    )
+  ).rows[0].review_no;
+  await e.db.query('UPDATE cases SET local_agency_code=NULL WHERE id=$1', [
+    caseRow.id,
+  ]);
+  const refused = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(refused.status, 409);
+  const why = refused.json as {error: string; message: string};
+  assert.equal(why.error, 'no_local_agency_code');
+  assert.ok(
+    why.message.includes(reviewNo),
+    'the refusal names the review number',
+  );
+  await e.db.query('UPDATE cases SET local_agency_code=$2 WHERE id=$1', [
+    caseRow.id,
+    '047',
+  ]);
+  const made = await e.call(dir, 'POST', '/api/transmittals', {
+    fiscalYear: 2026,
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.json));
+  const file = (
+    (
+      await e.call(
+        dir,
+        'GET',
+        `/api/transmittals/${(made.json as {id: string}).id}`,
+      )
+    ).json as {file: string}
+  ).file;
+  assert.ok(file.includes('{380.A.LAC}047'), 'the file carries the case code');
+  assert.ok(
+    !file.includes('{380.A.LAC}000'),
+    'the code is not derived from the office name, which has no digits',
+  );
+});
+
 test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 item 7) stores no item 8 or item 10 and is not counted', async () => {
   const e = await env();
   const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
