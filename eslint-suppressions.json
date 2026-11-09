@@ -636,9 +636,6 @@
   "server/domain/labelled_cases.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
     }
   },
   "server/domain/letters.ts": {
@@ -731,7 +728,7 @@
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 2
+      "count": 1
     }
   },
   "server/domain/qa_sampling.ts": {
@@ -771,11 +768,6 @@
       "count": 1
     }
   },
-  "server/domain/second_look_elements.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/domain/second_look_publish.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -794,21 +786,8 @@
       "count": 1
     }
   },
-  "server/domain/second_look_settings.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "server/domain/second_look_train.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "server/domain/security_review.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
@@ -916,9 +895,6 @@
     }
   },
   "server/routes/gate.ts": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },

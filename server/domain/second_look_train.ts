@@ -82,7 +82,7 @@ export interface TrainResult {
 
 const num = (c: LabelledCase, f: FeatureName): number | null => {
   const x = c.features[f];
-  return x && x.ok ? x.value : null;
+  return x?.ok ? x.value : null;
 };
 const stratumOf = (c: LabelledCase): Stratum | null => {
   const h = num(c, 'HH_size_n');

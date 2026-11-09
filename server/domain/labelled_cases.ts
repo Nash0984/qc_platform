@@ -111,7 +111,7 @@ export function labelReview(
     error,
     errorDollars: error ? Math.round(Math.abs(r.errorAmountCents) / 100) : 0,
     groups: {household: band(ew.hh), office: r.office},
-    ...(elements && elements.length ? {elements} : {}),
+    ...(elements?.length ? {elements} : {}),
   };
 }
 
