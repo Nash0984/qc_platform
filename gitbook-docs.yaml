@@ -1,11 +1,11 @@
 $schema: https://api.gitbook.com/gitbook-docs.yaml
 site:
-  title: APS Docs
+  title: QC platform docs
   structure:
     - type: section
       key: section-1
-      title: APS Docs
-      path: aps-docs
+      title: QC platform docs
+      path: documentation
       default: true
       children:
         - type: space
@@ -15,16 +15,3 @@ site:
           default: true
           content:
             directory: ./docs
-    - type: section
-      key: section-2
-      title: APS sites (apsllccode)
-      path: aps-sites-apsllccode
-      icon: globe
-      children:
-        - type: space
-          key: space-2
-          title: APS sites (apsllccode)
-          path: aps-sites-apsllccode
-          default: true
-          content:
-            directory: ./aps-sites-apsllccode
