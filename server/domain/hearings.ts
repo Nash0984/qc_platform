@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The fair hearing workflow: a notice found by review number or case number, a request tied to the notice that started the clocks and dated the day it was received (window, duplicate and aid-paid-pending checks, a late request logged as refused), scheduling, continuances with a count cap, a day cap from the postponement rule record and separation of duties, dates that cannot run ahead of the hearing, an interpreter request, the hearing record, a decision that a second person must approve, and the compliance deadline after a reversal or remand.
+ * @file The fair hearing workflow: a notice found by review number or case number, a request tied to the notice that started the clocks and dated the day it was received (window, duplicate and aid-paid-pending checks, a late request logged as refused), scheduling, continuances with a count cap, a day cap from the postponement rule record, a record of who asked (household or agency) so that only a household postponement moves the final-action date, and separation of duties, dates that cannot run ahead of the hearing, an interpreter request, the hearing record, a decision that a second person must approve, and the compliance deadline after a reversal or remand.
  * @module domain/hearings
  * @see 7 CFR 273.15
  * @remarks
@@ -394,7 +394,13 @@ export class HearingService {
     await this.log(p, 'hearing.schedule', id, {date: b.date});
   }
 
-  async requestContinuance(p: Principal, id: string, reason: unknown) {
+  /** `askedBy` says who asked for the later date: the household (a postponement) or the agency (its own delay). */
+  async requestContinuance(
+    p: Principal,
+    id: string,
+    reason: unknown,
+    askedBy: unknown,
+  ) {
     if (!this.can(p, 'hearing:manage'))
       return this.deny(
         p,
@@ -402,6 +408,7 @@ export class HearingService {
         'You do not have permission to request a continuance. Ask your administrator.',
       );
     const r = z.string().trim().min(5).max(500).parse(reason);
+    const who = z.enum(['household', 'agency']).parse(askedBy);
     const h = await this.get(id);
     if (h.status !== 'scheduled')
       throw new DomainError(
@@ -411,13 +418,13 @@ export class HearingService {
       );
     const cid = randomUUID();
     await this.db.query(
-      'INSERT INTO hearing_continuances (id,hearing_id,requested_by,reason) VALUES ($1,$2,$3,$4)',
-      [cid, id, p.id, r],
+      'INSERT INTO hearing_continuances (id,hearing_id,requested_by,asked_by,reason) VALUES ($1,$2,$3,$4,$5)',
+      [cid, id, p.id, who, r],
     );
-    await this.log(p, 'hearing.continuance.request', id, {});
+    await this.log(p, 'hearing.continuance.request', id, {askedBy: who});
     return {id: cid};
   }
-  /** The person who grants a continuance cannot be the person who scheduled the hearing. A grant moves the hearing and the final-action date by the same number of days. */
+  /** The person who grants a continuance cannot be the person who scheduled the hearing. A grant moves the hearing date for either party. It moves the final-action date only when the household asked (7 CFR 273.15(c)(4) extends the decision time limit for a household postponement). An agency delay leaves the final-action date where it is. */
   async decideContinuance(p: Principal, contId: string, input: unknown) {
     if (!this.can(p, 'hearing:manage'))
       return this.deny(
@@ -433,6 +440,7 @@ export class HearingService {
       id: string;
       hearing_id: string;
       requested_by: string;
+      asked_by: 'household' | 'agency';
       reason: string;
       status: 'requested' | 'granted' | 'denied';
       decided_by: string | null;
@@ -484,9 +492,14 @@ export class HearingService {
           `A hearing can be moved at most ${maxDays} days. Choose a date on or before ${said(addDays(ymd(h.scheduled_for), maxDays))}.`,
           409,
         );
+      // An agency delay moves the hearing only. The final-action date moves for a household postponement alone.
+      const finalDue =
+        k.asked_by === 'household'
+          ? addDays(ymd(h.final_action_due), shift)
+          : ymd(h.final_action_due);
       await this.db.query(
         'UPDATE hearings SET scheduled_for=$2, final_action_due=$3 WHERE id=$1',
-        [h.id, b.newDate, addDays(ymd(h.final_action_due), shift)],
+        [h.id, b.newDate, finalDue],
       );
       await this.db.query(
         "UPDATE hearing_continuances SET status='granted', decided_by=$2, new_date=$3 WHERE id=$1",
@@ -499,6 +512,7 @@ export class HearingService {
       );
     await this.log(p, 'hearing.continuance.decide', h.id, {
       grant: b.grant,
+      askedBy: k.asked_by,
       ...(b.grant
         ? {maxDays: this.qc.hearingPostponementMaxDays(this.today())}
         : {}),

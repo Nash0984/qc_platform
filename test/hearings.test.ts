@@ -281,6 +281,7 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
     `/api/hearings/${id}/continuances`,
     {
       reason: 'The household asked for more time to gather pay stubs.',
+      askedBy: 'household',
     },
   );
   assert.equal(asked.status, OK, JSON.stringify(asked.json));
@@ -494,7 +495,10 @@ test('hearings: a postponement longer than the rule record (30 days, 7 CFR 273.1
     p.sup,
     'POST',
     `/api/hearings/${id}/continuances`,
-    {reason: 'The household needs time to find a witness.'},
+    {
+      reason: 'The household needs time to find a witness.',
+      askedBy: 'household',
+    },
   );
   assert.equal(asked.status, OK, JSON.stringify(asked.json));
   const decide = (newDate: string) =>
@@ -522,4 +526,102 @@ test('hearings: a postponement longer than the rule record (30 days, 7 CFR 273.1
     maxContinuances: 0,
   });
   assert.equal(zero.status, 400, JSON.stringify(zero.json));
+});
+
+/** The final-action date and the hearing date that the list shows for one hearing. */
+async function listedDates(env: Env, sup: Jar, id: string) {
+  const list = await call(env, sup, 'GET', '/api/hearings');
+  assert.equal(list.status, OK, JSON.stringify(list.json));
+  const row = (
+    list.json as unknown as {
+      id: string;
+      finalActionDue: string;
+      scheduledFor: string | null;
+    }[]
+  ).find(r => r.id === id);
+  assert.ok(row, 'the hearing is in the list');
+  // The list sends timestamps; the first ten characters are the calendar date. A hearing not yet scheduled has no date.
+  return {
+    finalActionDue: row.finalActionDue.slice(0, 10),
+    scheduledFor: row.scheduledFor?.slice(0, 10) ?? null,
+  };
+}
+
+/** Schedules a hearing, asks for a later date as `askedBy`, and the director grants 5 days later. */
+async function moveHearing(
+  env: Env,
+  p: Awaited<ReturnType<typeof people>>,
+  askedBy: string,
+) {
+  const h = await request(env, p.sup, `moved-by-${askedBy}`, PRIOR_BENEFIT);
+  const before = await listedDates(env, p.sup, h.id);
+  const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
+    date: '2026-10-20',
+    officer: 'Test Officer',
+  });
+  assert.equal(s.status, OK, JSON.stringify(s.json));
+  const asked = await call(
+    env,
+    p.sup,
+    'POST',
+    `/api/hearings/${h.id}/continuances`,
+    {
+      reason: 'The hearing needs to move to a later date.',
+      askedBy,
+    },
+  );
+  assert.equal(asked.status, OK, JSON.stringify(asked.json));
+  const granted = await call(
+    env,
+    p.dir,
+    'POST',
+    `/api/hearing-continuances/${asked.json.id}/decide`,
+    {grant: true, newDate: '2026-10-25'},
+  );
+  assert.equal(granted.status, OK, JSON.stringify(granted.json));
+  return {id: h.id, before, after: await listedDates(env, p.sup, h.id)};
+}
+
+test('hearings: a household postponement moves the hearing and the final-action date by the days moved (7 CFR 273.15(c)(4))', async () => {
+  const env = await apiEnv();
+  const p = await people(env);
+  const r = await moveHearing(env, p, 'household');
+  assert.equal(r.after.scheduledFor, '2026-10-25');
+  assert.equal(r.after.finalActionDue, addDays(r.before.finalActionDue, 5));
+});
+
+test('hearings: an agency delay moves the hearing date but not the final-action date', async () => {
+  const env = await apiEnv();
+  const p = await people(env);
+  const r = await moveHearing(env, p, 'agency');
+  assert.equal(r.after.scheduledFor, '2026-10-25');
+  assert.equal(r.after.finalActionDue, r.before.finalActionDue);
+});
+
+test('hearings: a continuance request must say who asked, household or agency', async () => {
+  const env = await apiEnv();
+  const p = await people(env);
+  const h = await request(env, p.sup, 'asker-required', PRIOR_BENEFIT);
+  const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
+    date: '2026-10-20',
+    officer: 'Test Officer',
+  });
+  assert.equal(s.status, OK, JSON.stringify(s.json));
+  const reason = 'The hearing needs to move to a later date.';
+  const unknown = await call(
+    env,
+    p.sup,
+    'POST',
+    `/api/hearings/${h.id}/continuances`,
+    {reason, askedBy: 'court'},
+  );
+  assert.equal(unknown.status, 400, JSON.stringify(unknown.json));
+  const missing = await call(
+    env,
+    p.sup,
+    'POST',
+    `/api/hearings/${h.id}/continuances`,
+    {reason},
+  );
+  assert.equal(missing.status, 400, JSON.stringify(missing.json));
 });

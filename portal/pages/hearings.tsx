@@ -30,6 +30,7 @@ import {
   Panel,
 } from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
 
 const err = (e: unknown) => toast.error((e as Error).message);
 const d10 = (v: unknown) => (v ? fmtD(String(v).slice(0, 10)) : '');
@@ -163,6 +164,7 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
     recordRef: '',
     lang: '',
     note: '',
+    askedBy: 'household',
     outcome: 'upheld',
     findings: '',
     conclusions: '',
@@ -359,11 +361,31 @@ function Row({h, reload}: {h: Hearing; reload: () => void}) {
                 () =>
                   api('POST', `/api/hearings/${h.id}/continuances`, {
                     reason: f.reason,
+                    askedBy: f.askedBy,
                   }),
                 'Continuance requested',
               ),
             )}
           >
+            <fieldset>
+              <legend className="text-base font-medium">
+                Who asked for the later date
+              </legend>
+              <RadioGroup
+                className="mt-1"
+                value={f.askedBy}
+                onValueChange={v => setF({...f, askedBy: v})}
+              >
+                <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <RadioGroupItem value="household" />
+                  The household (a postponement; the decision deadline moves)
+                </label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <RadioGroupItem value="agency" />
+                  The agency (our delay; the decision deadline stays)
+                </label>
+              </RadioGroup>
+            </fieldset>
             <TextField
               id={later.id('reason')}
               error={later.err('reason')}

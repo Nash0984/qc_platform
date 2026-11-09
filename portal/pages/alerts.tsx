@@ -203,7 +203,9 @@ function Inbox() {
                       ? 'Policy manual'
                       : a.subjectKind === 'hearing'
                         ? 'Hearing'
-                        : 'Case'}{' '}
+                        : a.subjectKind === 'dispute'
+                          ? 'Arbitration'
+                          : 'Case'}{' '}
                 {a.caseRef} · raised {fmtD(a.createdAt)}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">

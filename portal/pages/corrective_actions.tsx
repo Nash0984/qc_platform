@@ -57,6 +57,8 @@ interface Plan {
   element?: string | null;
   owner?: string | null;
   due?: string | null;
+  caseId?: string | null;
+  reviewNo?: string | null;
   status: string;
   daysLeft: number | null;
   flag: 'overdue' | 'due_soon' | null;
@@ -91,6 +93,7 @@ export default function CorrectiveActions() {
     element: '',
     owner: '',
     due: '',
+    review: '',
     description: '',
   });
   const [moving, setMoving] = useState<Plan | null>(null);
@@ -134,6 +137,7 @@ export default function CorrectiveActions() {
                 (
                   ['office', 'element', 'owner', 'due', 'description'] as const
                 ).forEach(k => f[k] && (b[k] = f[k].trim()));
+                if (f.review.trim()) b.reviewNo = f.review.trim();
                 await api('POST', '/api/corrective-actions', b);
                 setF({
                   title: '',
@@ -141,6 +145,7 @@ export default function CorrectiveActions() {
                   element: '',
                   owner: '',
                   due: '',
+                  review: '',
                   description: '',
                 });
                 toast.success('Plan added as a draft');
@@ -174,6 +179,14 @@ export default function CorrectiveActions() {
               onChange={v => setF({...f, element: v})}
               placeholder="Choose an element"
               options={elOpts}
+            />
+            <TextField
+              className="max-w-48"
+              label="Review number"
+              optional
+              hint="The review this plan answers, from the case sheet. The plan links to that case."
+              value={f.review}
+              onChange={set('review')}
             />
             <TextField
               className="max-w-md"
@@ -237,6 +250,13 @@ export default function CorrectiveActions() {
                 <TableRow key={p.id}>
                   <TableCell>
                     <div>{p.title}</div>
+                    {p.reviewNo && p.caseId && (
+                      <div className="text-sm">
+                        <a className="underline" href={`#/case/${p.caseId}`}>
+                          Review {p.reviewNo}
+                        </a>
+                      </div>
+                    )}
                     {p.description && (
                       <div className="whitespace-pre-line text-sm text-muted-foreground">
                         {p.description}
