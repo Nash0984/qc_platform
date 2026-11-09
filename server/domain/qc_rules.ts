@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month. Reads the sampling yes-or-no records (no substitution, reselected cases reviewed each time, FNA approval for an alternative design, undersampling made up within the fiscal year) and refuses a record that says what the regulation does not allow. Reads the 7 CFR 275.16(b) corrective action test record, its items and its percent thresholds, and runs it one item at a time through the rule engine. Turns a missing, ambiguous or out-of-range rule, or an unknown jurisdiction, into a domain error that says what to fix. Also lists rules used below the minimum evidence tier as provisional.
+ * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month. Reads the sampling yes-or-no records (no substitution, reselected cases reviewed each time, FNA approval for an alternative design, undersampling made up within the fiscal year) and refuses a record that says what the regulation does not allow. Reads the 7 CFR 275.16(b) corrective action test record, its items and its percent thresholds, and runs it one item at a time through the rule engine. Runs the 7 CFR 275.12(d)(2) variance exclusion test records on a reviewer's facts (the 120-day window from the day-count record or the OBBB end dates, the agency's early-start setting, real calendar dates only), the 7 CFR 275.13(c)(2) SAVE test and the 7 CFR 275.13(e)(1) not-complete test of a negative case, and lists the exclusions with their titles and citations. Turns a missing, ambiguous or out-of-range rule, or an unknown jurisdiction, into a domain error that says what to fix. Also lists rules used below the minimum evidence tier as provisional.
  * @module domain/qc_rules
- * @see 7 USC 2013(a)(2)(B); 7 CFR 275.11(b)(4), 275.11(c)(1), 275.11(c)(2); 7 CFR 275.16(b); rule ids qc.* and snap.param.*
+ * @see 7 USC 2013(a)(2)(B); 7 CFR 275.11(b)(4), 275.11(c)(1), 275.11(c)(2); 7 CFR 275.12(d)(2); 7 CFR 275.13(c)(2), 275.13(e)(1); 7 CFR 275.16(b); rule ids qc.* and snap.param.*
  * @remarks
- * Data handled: none - rule parameters only; no personal data.
+ * Data handled: rule parameters, and the yes-or-no facts and dates a reviewer recorded for an exclusion or a negative case (no names or other direct identifiers).
  * Access: none - read-only lookups; callers enforce access.
  */
 import type {Db} from '../db/client.js';
@@ -26,8 +26,16 @@ import {
   type RuleContext,
 } from './calc.js';
 import {solve} from '../rules/solve.js';
-import type {HolidayRules} from './deadlines.js';
+import {addDays, type HolidayRules} from './deadlines.js';
 import {DomainError} from './errors.js';
+import {
+  DATED_EXCLUSIONS,
+  EXCLUSION_LABELS,
+  EXCLUSIONS,
+  NEW_PROVISION_RULE,
+  newProvisionFacts,
+  type Exclusion,
+} from './findings.js';
 import type {Band} from './sampling.js';
 
 /** Reads the value an evaluation computed for `id`. Reads own properties only, so an id such as "constructor" gives undefined, never an Object.prototype value. */
@@ -84,6 +92,39 @@ export interface CorrectiveActionTest {
   belowNeedsPerson(thresholdRuleId: string): boolean;
 }
 
+/** An entry of the agency setting `qcVarianceExclusion.earlyImplementation` (7 CFR 275.12(d)(2)(vii)(A)). */
+export interface EarlyStart {
+  provision: string;
+  date: string;
+  noticeDate: string;
+}
+/** What `exclusionTest` found for one recorded exclusion. */
+export interface ExclusionResult {
+  met: boolean;
+  citation: string;
+  title: string;
+  problem?: string;
+  /** The rules the test ran, as the rule engine traced them. */
+  trace?: TraceEntry[];
+  /** For a new-rule exclusion: the first and last day of the window used. */
+  window?: {start: string; end: string};
+  /** For the (vii) exclusion: the early-start setting entry that moved the window, or null when the required date was used. */
+  earlyImplementation?: EarlyStart | null;
+}
+/** The fact that names the rule change of a new-rule exclusion, matched against the early-start setting. */
+const PROVISION_FACT = 'v.provision';
+/** Matches a provision name the reviewer gave against a setting entry: spaces at the ends and letter case do not matter. */
+const sameProvision =
+  (given: unknown) =>
+  (configured: string): boolean =>
+    typeof given === 'string' &&
+    given.trim().toLowerCase() === configured.trim().toLowerCase();
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day as YYYY-MM-DD. Date.parse rolls 2025-02-30 over to March 2, so the day must also read back unchanged. */
+const isCalendarDate = (v: string): boolean =>
+  YMD.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().slice(0, 10) === v;
 /** HTTP statuses for a rule set that cannot answer (conflict) and for a request the rules refuse. */
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
@@ -468,6 +509,203 @@ export class QcRules {
       },
       belowNeedsPerson: id => BELOW_NEEDS_PERSON.has(id),
     };
+  }
+  /**
+   * Runs the test record of a 7 CFR 275.12(d)(2) variance exclusion on the facts a reviewer recorded. A yes-or-no fact left out counts as no.
+   * For the new-rule exclusion (vii), the window starts on the required date and ends `qc.variance_exclusion.new_provision_days` days later; a State that told the Regional Office in writing before an early start (the agency setting `earlyImplementation`) starts on its own date ((vii)(A)).
+   * For the two OBBB memos the window runs from the record's start date to its value, the end date FNA set; early start does not apply (both memos say so).
+   * `problem` says what to fix when a fact is missing or the exclusion's record is not in force for the sample month. Any other rule error (an unknown jurisdiction, two records in force, a bad value) is thrown as it is.
+   * `window` and `earlyImplementation` say which dates and which setting entry decided a new-rule exclusion, and `trace` holds the rules the test ran, so a cleared result can be rebuilt.
+   */
+  exclusionTest(
+    ex: Exclusion,
+    sampleMonth: string,
+    earlyImplementation: EarlyStart[],
+  ): ExclusionResult {
+    if (!Object.hasOwn(EXCLUSIONS, ex.rule))
+      return {
+        met: false,
+        citation: '7 CFR 275.12(d)(2)',
+        title: ex.rule,
+        problem:
+          'This is not one of the variance exclusions in 7 CFR 275.12(d)(2). Choose one from the list',
+      };
+    if (!this.inForce(ex.rule, rulesInForceOnForSampleMonth(sampleMonth)))
+      // A record not in force for the sample month must not stop the case from opening; the check says what to do instead.
+      return {
+        met: false,
+        citation: '7 CFR 275.12(d)(2)',
+        title: EXCLUSION_LABELS[ex.rule] ?? ex.rule,
+        problem: `The rule for this exclusion is not in force for sample month ${sampleMonth}. Choose another exclusion, or remove it`,
+      };
+    return this.runExclusion(ex, sampleMonth, earlyImplementation);
+  }
+  /** Whether a record is in force for this jurisdiction on a date. Only "no record in force" answers false; every other rule error is thrown through `engine`. */
+  private inForce(id: string, rulesInForceOn: string): boolean {
+    try {
+      this.rules.resolve(id, {rulesInForceOn, jurisdiction: this.jurisdiction});
+      return true;
+    } catch (e) {
+      if (e instanceof RuleError && e.code === 'no_rule') return false;
+      return this.engine<boolean>(() => {
+        throw e;
+      });
+    }
+  }
+  private runExclusion(
+    ex: Exclusion,
+    sampleMonth: string,
+    earlyImplementation: EarlyStart[],
+  ): ExclusionResult {
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const questions = EXCLUSIONS[ex.rule];
+    const facts: Facts = {};
+    for (const q of questions) {
+      const v = Object.hasOwn(ex.facts, q.fact) ? ex.facts[q.fact] : undefined;
+      if (q.kind === 'yes_no') facts[q.fact] = v === true;
+      else if (
+        q.kind === 'date' &&
+        (typeof v !== 'string' || !isCalendarDate(v))
+      ) {
+        const rule = this.record(ex.rule, at);
+        return {
+          met: false,
+          citation: rule.source.citation,
+          title: rule.title,
+          problem: `Enter the date as year-month-day for "${q.label}"`,
+        };
+      }
+    }
+    const dated = DATED_EXCLUSIONS.includes(ex.rule);
+    const testId = dated ? NEW_PROVISION_RULE : ex.rule;
+    let window: {start: string; end: string} | undefined;
+    let early: EarlyStart | undefined;
+    if (dated || ex.rule === NEW_PROVISION_RULE) {
+      const s = (k: string) => ex.facts[k] as string;
+      let start: string, end: string;
+      if (dated) {
+        const rule = this.record(ex.rule, at);
+        start = rule.effective.from;
+        end = this.valueAt<string>(ex.rule, at);
+      } else {
+        const required = s('v.required_implementation_date');
+        const named = sameProvision(ex.facts['v.provision']);
+        early = earlyImplementation.find(
+          e => named(e.provision) && e.date < required && e.noticeDate < e.date,
+        );
+        start = early ? early.date : required;
+        end = addDays(
+          start,
+          this.valueAt<number>('qc.variance_exclusion.new_provision_days', at),
+        );
+      }
+      window = {start, end};
+      const w = newProvisionFacts({
+        start,
+        end,
+        stateImplemented: s('v.state_implemented_date'),
+        action: s('v.action_date'),
+      });
+      facts['v.within_120_days_of_implementation_date'] = w.within;
+      facts['v.occurred_before_state_implemented'] = w.beforeState;
+    }
+    const rule = this.record(ex.rule, at);
+    const run = this.engine(() =>
+      evaluate(
+        this.rules,
+        facts,
+        {rulesInForceOn: at, jurisdiction: this.jurisdiction},
+        [testId],
+      ),
+    );
+    return {
+      met: ownValue(run.values, testId) === true,
+      citation: rule.source.citation,
+      title: rule.title,
+      trace: run.trace,
+      ...(window ? {window, earlyImplementation: early ?? null} : {}),
+    };
+  }
+  /**
+   * The 7 CFR 275.12(d)(2) exclusions a reviewer may record, with each one's plain name, its record's title and citation in force on a date, and the questions to answer.
+   * The question that names the rule change offers the provisions in the agency's early-start setting. An exclusion whose record is not in force on the date is left out; the others still list.
+   */
+  exclusionList(rulesInForceOn: string, earlyImplementation: EarlyStart[]) {
+    const provisions = [...new Set(earlyImplementation.map(e => e.provision))];
+    return Object.entries(EXCLUSIONS).flatMap(([rule, questions]) => {
+      if (!this.inForce(rule, rulesInForceOn)) return [];
+      const r = this.record(rule, rulesInForceOn);
+      return [
+        {
+          rule,
+          label: EXCLUSION_LABELS[rule],
+          title: r.title,
+          citation: r.source.citation,
+          questions: questions.map(q =>
+            q.fact === PROVISION_FACT ? {...q, options: provisions} : q,
+          ),
+        },
+      ];
+    });
+  }
+  /**
+   * The 7 CFR 275.13(e)(1) test for reporting a negative case not complete, run on the reason the reviewer chose: the case record was not found after all reasonable efforts,
+   * or the review is late and FNA approved that before.
+   */
+  notCompleteAllowed(
+    reason: 'record_not_found' | 'late_with_fna_approval',
+    sampleMonth: string,
+  ): boolean {
+    const id = 'qc.negative.not_completed_no_late_reason';
+    const late = reason === 'late_with_fna_approval';
+    return (
+      this.engine(() =>
+        ownValue(
+          evaluate(
+            this.rules,
+            {
+              'v.record_not_located_after_reasonable_efforts': !late,
+              'v.late_only': late,
+              'v.fns_prior_approval': late,
+            },
+            {
+              rulesInForceOn: rulesInForceOnForSampleMonth(sampleMonth),
+              jurisdiction: this.jurisdiction,
+            },
+            [id],
+          ).values,
+          id,
+        ),
+      ) === true
+    );
+  }
+  /** The 7 CFR 275.13(c)(2) SAVE test on a negative case, run on the facts the reviewer recorded; a fact left out counts as no. */
+  negativeSaveExcluded(
+    facts: Record<string, boolean>,
+    sampleMonth: string,
+  ): boolean {
+    const id = 'qc.negative.save_variance_excluded';
+    const at = rulesInForceOnForSampleMonth(sampleMonth);
+    const rule = this.record(id, at);
+    const f: Facts = Object.fromEntries(
+      (rule.inputs ?? [])
+        .filter(i => i.startsWith('fact:'))
+        .map(i => i.slice(5))
+        .map(k => [k, Object.hasOwn(facts, k) && facts[k] === true]),
+    );
+    return (
+      this.engine(() =>
+        ownValue(
+          evaluate(
+            this.rules,
+            f,
+            {rulesInForceOn: at, jurisdiction: this.jurisdiction},
+            [id],
+          ).values,
+          id,
+        ),
+      ) === true
+    );
   }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
     return this.valueAt<number>(

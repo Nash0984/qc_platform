@@ -228,18 +228,7 @@ From the 4 flows in `topology.json`.
 
 ## 5. Behavior contract
 
-`BUSINESS_RULES.md` holds 122 P0 rules. 45 are at High confidence and form the regression suite that every phase must keep green:
-
-- Sampling: SAM-01 to SAM-08.
-- Case review: REV-01 to REV-04.
-- Error findings: ERR-01 to ERR-05, ERR-08 to ERR-10.
-- Reporting: REP-01 to REP-06.
-- Corrective action: CAP-07 to CAP-10 (Phase 1).
-- Liability and cost share: LIA-01 to LIA-04.
-- Arbitration: ARB-01 to ARB-05.
-- Error prediction guardrails: GRD-01 to GRD-06.
-
-77 P0 rules are below High confidence (2 Medium, 75 Low). Each one blocks the unit that implements it until an SME confirms its record against the stored source: SAM-12, 13, 14, 16; REV-05 to 07, 10, 12 to 23, 26 to 29; ERR-07; REP-07, 10, 11, 16, 17; LIA-06 to 22, 24 to 44, 47 to 50; ARB-10 to 14.
+`BUSINESS_RULES.md` holds the P0 rules and is the one list of them. Its "Summary" table gives the count at each confidence. The P0 rules at High confidence form the regression suite that every phase must keep green. Its section "P0 rules below High confidence" lists the rest. Each one blocks the unit that implements it until an SME confirms its record against the stored source.
 
 ## 6. Validation strategy
 

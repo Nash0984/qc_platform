@@ -5,7 +5,7 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 # Business rules: SNAP quality control
 
-This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 70 with code (High or Medium) and 107 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
+This file is the business-rules input for `/code-modernization:modernize-brief`. It was built on 2026-10-30 from rule records already harvested, with no new harvest. It lists 177 rules: 89 with code (High or Medium) and 88 held only as rule records or source text. On 2026-11-08 duplicate rules were merged into one card each, the ended bonus rules were removed, and 10 rules were added (GRD-08, GRD-09, CON-01 to CON-06, REP-18). A merged or removed id keeps a short card that names where it went.
 
 Sources read: `settings/rules/snap-qc-sampling.json`, `snap-qc-procedure.json`, `snap-qc-liability.json` and the `qc.*` and `snap.param.tolerance` records in `snap.json`; the code that reads them in `server/domain/` and `server/rules/`; the phase 2 batch C notes (13 QC review rules mapped, 46 requirements with no code); and the JAWN files `jawnarch/artifacts/jawn-quality-control/source/engine/fns310PolicyRules.service.ts` and `jawnarch/artifacts/jawn-iee/source/quality-control/`. The eligibility, procedure and per-jurisdiction rule files (`snap-eligibility.json`, `snap-procedure.json`, `snap-state-*.json`) hold certification rules that QC reviewers apply; they are out of this list.
 
@@ -20,7 +20,7 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Group                                 | Rules | P0  | P1  | P2  | High | Medium | Low |
 | ------------------------------------- | ----- | --- | --- | --- | ---- | ------ | --- |
 | Sampling                              | 19    | 12  | 7   | 0   | 14   | 0      | 5   |
-| Case review and variance              | 29    | 24  | 5   | 0   | 4    | 1      | 24  |
+| Case review and variance              | 29    | 24  | 5   | 0   | 24   | 0      | 5   |
 | Error findings and tolerance          | 12    | 9   | 3   | 0   | 10   | 2      | 0   |
 | Reporting to FNA                      | 18    | 12  | 6   | 0   | 6    | 0      | 12  |
 | Corrective action                     | 16    | 4   | 10  | 2   | 8    | 1      | 7   |
@@ -29,13 +29,12 @@ Values are not repeated here. Each rule names the rule record that holds its val
 | Error prediction guardrails           | 9     | 8   | 1   | 0   | 9    | 0      | 0   |
 | Consent and disclosure of income data | 6     | 6   | 0   | 0   | 1    | 1      | 4   |
 | Outside the requested groups          | 11    | 0   | 0   | 11  | 0    | 0      | 11  |
-| Total                                 | 177   | 123 | 41  | 13  | 65   | 5      | 107 |
+| Total                                 | 177   | 123 | 41  | 13  | 85   | 4      | 88  |
 
 ## P0 rules below High confidence
 
-71 P0 rules are below High. 3 are Medium and 68 are Low.
+51 P0 rules are below High. 2 are Medium and 49 are Low.
 
-- Case review and variance: REV-05, REV-06, REV-07, REV-10, REV-12, REV-13, REV-14, REV-15, REV-16, REV-17, REV-18, REV-19, REV-20, REV-21, REV-22, REV-23, REV-26, REV-27, REV-28, REV-29.
 - Error findings and tolerance: ERR-07.
 - Reporting to FNA: REP-07, REP-10, REP-11, REP-16, REP-17, REP-18.
 - Liability and cost share: LIA-06, LIA-07, LIA-08, LIA-09, LIA-10, LIA-16, LIA-17, LIA-18, LIA-20, LIA-21, LIA-22, LIA-24, LIA-25, LIA-26, LIA-27, LIA-28, LIA-29, LIA-30, LIA-31, LIA-32, LIA-33, LIA-34, LIA-35, LIA-36, LIA-39, LIA-40, LIA-41, LIA-42, LIA-43, LIA-44, LIA-47, LIA-48, LIA-49, LIA-50.
@@ -44,8 +43,6 @@ Values are not repeated here. Each rule names the rule record that holds its val
 
 ## Rule areas with no code
 
-- Variance exclusions, 7 CFR 275.12(d)(2)(i) to (ix): 10 records, no code. The 120-day new-provision exclusion is a fixed day count; the batch C notes say New York v. Rollins (D. Or.) ties it to the implementing memo date, which no record holds.
-- Negative cases, 7 CFR 275.13 and the FNS-245 schedule: records exist; the case page says FNS-245 is not built.
 - Corrective action triggers, 7 CFR 275.16(b): the payment, negative and not-complete trigger records have no code. The plan workflow exists without them.
 - Liability, 7 CFR 275.23(b) to (j): the regressed rate, the completion adjustment, liability amount, good cause, appeals, reinvestment, at-risk payment and interest. All records, no code.
 - Cost share: the year-of-rate elections, the FY2029 and FY2030 delays and the Alaska rule.
@@ -78,7 +75,7 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - `server/domain/deadlines.ts:24` cites the October 2021 Handbook 310; `qc.disposition_days` and `qc.arbitration_days` cite the October 2026 edition.
 - `server/domain/costshare.ts:7` cites "H.R.1 section 10105"; the record cites 7 USC 2013(a)(2)(B) as added by P.L. 119-21. Use the statute cite.
 - The FNS-380-1 code list notes that its OMB approval expired 2026-09-30, with renewal noticed 2026-05-18 and not yet seen approved (`settings/data/fns-380-1-codes.json:2-8`).
-- Two characterization tests pin behavior the code calls unverified: `test/variance.test.ts:163-171` and `test/findings.test.ts:212-219`.
+- Characterization tests pin behavior the code calls unverified: `test/findings.test.ts:212-219`. The two in `test/variance.test.ts` were settled by REV-05 on 2026-11-08.
 - JAWN harvest, rejected: the element registry at `fns310PolicyRules.service.ts:62-195` contradicts FNS-380-1. JAWN puts shelter at element 311 and unearned income at 130; FNS-380-1 has 311 as wages and salaries and 130 as citizenship. Its flag classifier (`:233-250`) matches substrings of flag names.
 - JAWN harvest, rejected: `qcPredictionBase.ts:275-290` returns an error amount of 0 and probability of 0 beside status "unavailable", which breaks rule GRD-01. `hitl/unifiedRiskEngine.service.ts:240-252` labels missing evidence "critical" risk.
 - JAWN harvest, not carried: `cap/correctiveActionPlan.service.ts:1-15,158` opens a plan when a rolling 6-month internal rate reaches 6 percent. 7 CFR 275.16(b)(1) (`qc.cap.payment_error_trigger_pct`) uses the reported payment error rate. A rolling rate could be an early warning only.
@@ -284,30 +281,32 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 - Source: `server/domain/cases.ts:1034-1038`.
 - Test: `test/comparison2.test.ts:96`.
 
-### REV-05 Agency found ineligible, reviewer finds eligible
+### REV-05 Agency figures recompute to ineligible, reviewer finds eligible
 
-- Priority P0. Confidence Medium.
-- Given the agency side is ineligible and the reviewer side is eligible, when the variance is coded, then Item 8 is 3 and the amount is the reviewer allotment.
-- Citation: FNS-380-1 Item 8.
-- Source: `settings/rules/snap.json:2898`.
-- Test: `test/variance.test.ts:163`, `test/variance.test.ts:171` (marked CHARACTERIZATION, unverified rule).
-- Note: The tests pin current behavior and call the rule unverified. SME: can an active sampled case have an ineligible agency side, and how does Handbook 310 code it?
+- Priority P0. Confidence High.
+- Given an active case whose agency figures recompute to ineligible, when the reviewer finds the household eligible, then the case is measured against the allotment the agency issued: Item 8 is 3 (underissuance) when the reviewer's allotment is higher, and the error is the difference (Item 10). When the agency issued nothing once restored or back benefits are left out, the case cannot be coded complete and the reviewer is told to code it 2 not subject to review.
+- Citation: FNS-380-1 Items 8 to 10; Handbook 310 s.130 ("Active Case": "A household certified prior to or during the sample month and issued a SNAP allotment for the sample month"; "Underissuance": "The amount of SNAP benefits the household was authorized to receive which was less than what they were eligible to receive"), s.332 (households "that were eligible for zero benefits" and those "that received restored benefits but were otherwise not participating" are listed in error).
+- Source: `server/domain/calc.ts` `variance()` (the authorized amount sets the agency side); `server/domain/cases.ts` `varianceItems()` (the zero-issued check); record `qc.item8` (`settings/rules/snap.json:2898`).
+- Test: `test/authorized_allotment.test.ts` "REV-05: the agency figures recompute to ineligible"; `test/workflow.test.ts` "REV-05: an active case the agency issued nothing for".
+- Note: An active case always carries an issued allotment (s.130), so the agency side is never ineligible once the authorized amount is recorded. The two `test/variance.test.ts` tests without the authorized amount describe a result that is never cleared (REV-01).
 
 ### REV-06 QC variance exclusion for misapplied OBBB ABAWD changes ends
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.obbb_abawd_misapplication_exclusion_end`. Source text: "The exclusionary period end date for all the above provisions is November 1, 2025."
-- Citation: FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03).
-- Source: record `snap.qc.obbb_abawd_misapplication_exclusion_end` (`settings/rules/snap-qc-procedure.json:193`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records the OBBB ABAWD exclusion, when the case is checked, then the window runs from the record's start date (2025-07-04, enactment) to its value, and the action on the case must fall in it on or after the day the State put the change in effect. Source text: "The exclusionary period end date for all the above provisions is November 1, 2025." "State agencies that implement after the exclusionary period end date do not get a variance exclusion." "None of the above provisions are subject to early implementation rules at 7 CFR 275.12(d)(2)(vii)(A)".
+- Citation: FNA memo, SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03), stored as `settings/sources/fna-snap-obbb-abawd-exceptions-memo-2025-10-03.txt`.
+- Source: record `snap.qc.obbb_abawd_misapplication_exclusion_end` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-06 and REV-07: the OBBB ABAWD and noncitizen exclusions end on the date in their records"; `test/sources.test.ts` (the quoted passage is in the stored copy).
+- Decided 2026-11-08 (Graham O'Neill): the stored file name. usda.gov refused curl, so the text was read with the Tavily extract connector and no raw PDF is kept (`settings/sources/manifest.json` note).
 
 ### REV-07 QC variance exclusion for misapplied OBBB noncitizen eligibility changes ends
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `snap.qc.obbb_alien_misapplication_exclusion_end`. Source text: "until the exclusionary period end date on November 1, 2025"
-- Citation: FNS SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Implementation Memorandum (2025-10-31).
-- Source: record `snap.qc.obbb_alien_misapplication_exclusion_end` (`settings/rules/snap-qc-procedure.json:230`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records the OBBB noncitizen exclusion, when the case is checked, then the window runs from 2025-07-04 to the record's value; a State that put the change in effect late gets the time left, and one that put it in effect after the end date gets none. Source text: "until the exclusionary period end date on November 1, 2025"; "State agencies that implement a provision later than the required implementation date, but before the end date of the exclusionary period, will only be allowed a variance exclusion for the time remaining."
+- Citation: FNA memo, SNAP Implementation of the OBBB Act of 2025: Alien SNAP Eligibility (2025-10-31), stored as `settings/sources/fna-snap-obbb-alien-eligibility-memo-2025-10-31.txt`.
+- Source: record `snap.qc.obbb_alien_misapplication_exclusion_end` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-06 and REV-07: the OBBB ABAWD and noncitizen exclusions end on the date in their records"; `test/sources.test.ts`.
+- Decided 2026-11-08 (Graham O'Neill): the stored file name. The memo's date line is set in a font with no text mapping; the stored text marks it and keeps the signature date, 2025.10.31.
 
 ### REV-08 Household refusal/failure to cooperate: days to return a signed release of information after agreeing or being asked
 
@@ -327,11 +326,12 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-10 Variance from a new regulation or implementing memo for a Federal law change is excluded for this many days from the required implementation date
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.variance_exclusion.new_provision_days`. Source text: "any variance resulting from application of a new Program regulation or implementing memorandum of a mandatory or optional change in Federal law that occurs during the ..."
-- Citation: 7 CFR 275.12(d)(2)(vii).
-- Source: record `qc.variance_exclusion.new_provision_days` (`settings/rules/snap-qc-procedure.json:882`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records the 7 CFR 275.12(d)(2)(vii) exclusion, when the case is checked, then the window ends `qc.variance_exclusion.new_provision_days` days after the required implementation date, or after the State's early start when the agency setting `qcVarianceExclusion.earlyImplementation` records the State's written notice to the FNA Regional Office before it started. Source text: "The exclusion period would be adjusted to begin with this date and end on the 120th day that follows." "Absent such notification, the exclusionary period will commence with the required implementation date."
+- Citation: 7 CFR 275.12(d)(2)(vii)(A) and (D).
+- Source: record `qc.variance_exclusion.new_provision_days` (`settings/rules/snap-qc-procedure.json`); `server/config.ts` `qcVarianceExclusion` (default none); `server/domain/qc_rules.ts` `exclusionTest()`.
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-10 and REV-19: (d)(2)(vii) the window starts on the required date and ends on the 120th day after it, read from the day count record" (2025-07-04 plus 120 days is 2025-11-01, the end date both OBBB memos state; a 90-day record moves it) and "(vii)(A) an early start counts only with the agency setting"; `test/config.test.ts` "REV-10: no early start for the 120-day variance exclusion by default".
+- Decided 2026-11-08 (Graham O'Neill): the window starts at the required implementation date the regulation names, not the memo date (the batch C note on New York v. Rollins is not followed); the setting name `qcVarianceExclusion.earlyImplementation`.
 
 ### REV-11 A household terminated for refusing to cooperate with QC and reapplying after this many days from the end of the annual review period is not held ineligible for that refusal
 
@@ -343,99 +343,109 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-12 Variance excluded: gross nonexempt income that could not be verified because the source would not cooperate and no other source existed
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.unverifiable_income` decides it. Source text: "Any variance resulting from the nonverified portion of a household's gross nonexempt income where there is conclusive documentation"
-- Citation: 7 CFR 275.12(d)(2)(i).
-- Source: record `qc.variance_excl.unverifiable_income` (`settings/rules/snap-qc-procedure.json:952`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.unverifiable_income` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(i): "Any variance resulting from the nonverified portion of a household's gross nonexempt income where there is conclusive documentation ... If there is no conclusive documentation as explained above, then the reviewer shall not exclude any resulting variance from the error determination."
+- Source: record `qc.variance_excl.unverifiable_income` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-12: (d)(2)(i) income excluded only with conclusive documentation"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-13 Variance excluded: expedited case with postponed verification, in the first month of participation
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.expedited_postponed_verification` decides it. Source text: "Any variance in cases certified under expedited certification procedures resulting from postponed verification of an element of eligibility"
-- Citation: 7 CFR 275.12(d)(2)(ii).
-- Source: record `qc.variance_excl.expedited_postponed_verification` (`settings/rules/snap-qc-procedure.json:1005`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.expedited_postponed_verification` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(ii); Handbook 310 s.753.2: "This exclusion shall only apply to those cases which are selected for QC review in the first month of participation under expedited certification." Handbook 310 s.753.2: "the household applies after the 15th of the month and is entitled to both expedited service and waived verification for the first and second months' benefits. In such situations, the variance exclusion provisions of this section apply to appropriate elements for both of those months."
+- Source: record `qc.variance_excl.expedited_postponed_verification` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-13: (d)(2)(ii) expedited postponed verification is excluded in the first month, and in the second only when the household applied after the 15th"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do. The record now holds that choice: first month, or second month with the household applying after the 15th (owner's decision to follow s.753.2 for that case only).
 
 ### REV-14 Variance excluded: change after certification that was not reported and was not required to be reported by the review date
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.unreported_not_required` decides it. Source text: "Any variance subsequent to certification in an element of eligibility or basis of issuance which was not reported and was not required to have been reported as of the ..."
-- Citation: 7 CFR 275.12(d)(2)(iii).
-- Source: record `qc.variance_excl.unreported_not_required` (`settings/rules/snap-qc-procedure.json:1063`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.unreported_not_required` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(iii): "Any variance subsequent to certification in an element of eligibility or basis of issuance which was not reported and was not required to have been reported as of the review date. ... If, however, a change in any element is reported, and the State agency fails to act ... any resulting variance shall be included in the error determination."
+- Source: record `qc.variance_excl.unreported_not_required` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-14: (d)(2)(iii) a change after certification is excluded only when it was neither reported nor required to be reported"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-15 Variance excluded: a questionable claimed deduction left out of the benefit level so certification would not be delayed
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.questionable_expense_not_provided_for` decides it. Source text: "Any variance in deductible expenses which was not provided for in determining a household's benefit level in accordance with"
-- Citation: 7 CFR 275.12(d)(2)(iv).
-- Source: record `qc.variance_excl.questionable_expense_not_provided_for` (`settings/rules/snap-qc-procedure.json:1126`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.questionable_expense_not_provided_for` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(iv): "Any variance in deductible expenses which was not provided for in determining a household's benefit level ... If such a household subsequently provides the needed verification for the claimed expense and the State agency does not redetermine the household's benefits ... any resulting variance shall be included in the error determination."
+- Source: record `qc.variance_excl.questionable_expense_not_provided_for` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-15: (d)(2)(iv) a questionable expense left out is excluded unless proof came later and benefits were not redone"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-16 Variance excluded: information from an appropriate Federal source that the State correctly processed
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.federal_source_info` decides it. Source text: "Any variance resulting from use by the State agency of information concerning households or individuals from an appropriate Federal source"
-- Citation: 7 CFR 275.12(d)(2)(v).
-- Source: record `qc.variance_excl.federal_source_info` (`settings/rules/snap-qc-procedure.json:1180`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.federal_source_info` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(v); FNS-380-1 Item 14 cause 8: "Any variance resulting from use by the State agency of information concerning households or individuals from an appropriate Federal source, provided that such information is correctly processed by the State agency." FNS-380-1 cause 8: "This variance is excluded from the error determination but must be recorded."
+- Source: record `qc.variance_excl.federal_source_info` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-16: (d)(2)(v) Federal source facts are excluded only when the agency processed them correctly and on time"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do. A cause 8 finding must record this exclusion; the workflow test checks that message.
 
 ### REV-17 Variance excluded: alien documentation verified through SAVE with the required proof
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.save_verification` decides it. Source text: "A variance based on a verification of alien documentation by INS"
-- Citation: 7 CFR 275.12(d)(2)(vi)(A).
-- Source: record `qc.variance_excl.save_verification` (`settings/rules/snap-qc-procedure.json:1229`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.save_verification` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(vi)(A): "The reviewer shall exclude such variance only if the State agency properly used SAVE and the State agency provides the reviewer with: (1) The alien's name; (2) The alien's status; and (3) Either the Alien Status Verification Index (ASVI) Query Verification Number or the INS Form G-845, as annotated by INS."
+- Source: record `qc.variance_excl.save_verification` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-17 and REV-18: (d)(2)(vi)(A) and (B) SAVE variances are excluded only with proper use and the items the agency must supply"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-18 Variance excluded: State was waiting for a SAVE (INS) response
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.save_wait` decides it. Source text: "A variance based on the State agency's wait for the response of INS to the State agency's request for official verification of the alien's documentation"
-- Citation: 7 CFR 275.12(d)(2)(vi)(B).
-- Source: record `qc.variance_excl.save_wait` (`settings/rules/snap-qc-procedure.json:1282`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.save_wait` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(vi)(B): "The reviewer shall exclude such variance only if the State agency properly used SAVE and the State agency provides the reviewer with either: (1) The date of request, if the State agency was waiting for an automated response; or (2) A copy of the completed Form G-845, if the State agency was waiting for secondary verification from INS."
+- Source: record `qc.variance_excl.save_wait` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-17 and REV-18: (d)(2)(vi)(A) and (B) SAVE variances are excluded only with proper use and the items the agency must supply"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-19 Variance excluded: new regulation or implementing memo for a Federal law change, within 120 days of the required implementation date
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.new_provision_120_days` decides it. Source text: "any variance resulting from application of a new Program regulation or implementing memorandum of a mandatory or optional change in Federal law that occurs during the ..."
-- Citation: 7 CFR 275.12(d)(2)(vii).
-- Source: record `qc.variance_excl.new_provision_120_days` (`settings/rules/snap-qc-procedure.json:1335`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.new_provision_120_days` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(vii) and (vii)(A) to (E): "The variance exclusion shall apply to any action taken on a case directly related to implementation of a covered provision during the 120-day exclusionary period until the case is required to be recertified or acted upon for some other reason." "(B) A State agency shall not exclude variances which occur prior to the States implementation. (C) A State agency which did not implement until after the exclusion period shall not exclude variances under this provision. (D) Regardless of when the State agency actually implemented the regulation, the variance exclusion period shall end on the 120th day following the required implementation date ... (E) For purposes of this provision, implementation occurs on the effective date of State agency's written statewide notification to its eligibility workers."
+- Source: record `qc.variance_excl.new_provision_120_days` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-10 and REV-19: (d)(2)(vii) the window starts on the required date"; `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-19: (vii)(B) to (E) a late State gets only the time left, a State after the window gets none"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do. The two date facts of the record are worked out by code from the required date, the State's written notice date and the action date, never typed by the reviewer. (F), which changes count as a covered provision, is the reviewer's yes-or-no fact `v.from_new_provision`. The recertification limit is the yes-or-no fact `v.recertified_or_acted_on_since`, added to the record on 2026-11-08 after review.
 
 ### REV-20 Variance excluded: State correctly followed incorrect written policy from an authorized Departmental employee
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.incorrect_written_federal_policy` decides it. Source text: "Any variance resulting from incorrect written policy that a State agency acts on that is provided by a Departmental employee authorized to issue SNAP policy"
-- Citation: 7 CFR 275.12(d)(2)(viii).
-- Source: record `qc.variance_excl.incorrect_written_federal_policy` (`settings/rules/snap-qc-procedure.json:1393`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.incorrect_written_federal_policy` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(viii): "Any variance resulting from incorrect written policy that a State agency acts on that is provided by a Departmental employee authorized to issue SNAP policy and that the State agency correctly applies."
+- Source: record `qc.variance_excl.incorrect_written_federal_policy` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-20: (d)(2)(viii) wrong written Federal policy is excluded only when the agency applied it correctly"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-21 Variance excluded: child support deduction variance from an unreported change since the last certification
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.variance_excl.child_support_unreported_change` decides it. Source text: "Any variance in a child support deduction which was the result of an unreported change subsequent to the most recent certification action shall be excluded from the ..."
-- Citation: 7 CFR 275.12(d)(2)(ix).
-- Source: record `qc.variance_excl.child_support_unreported_change` (`settings/rules/snap-qc-procedure.json:1442`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a finding that records this exclusion, when the case leaves Determination or is cleared, then the test in `qc.variance_excl.child_support_unreported_change` decides it on the facts the reviewer recorded; a test that fails stops the case with what to fix.
+- Citation: 7 CFR 275.12(d)(2)(ix): "Any variance in a child support deduction which was the result of an unreported change subsequent to the most recent certification action shall be excluded from the error determination."
+- Source: record `qc.variance_excl.child_support_unreported_change` (`settings/rules/snap-qc-procedure.json`); `server/domain/findings.ts` `EXCLUSIONS`, `newProvisionFacts()`; `server/domain/qc_rules.ts` `exclusionTest()`; `server/domain/cases.ts` `exclusionItems()` (Determination check, run again when a supervisor clears).
+- Test: `test/findings.test.ts` "7 CFR 275.12(d)(2) variance exclusions" "REV-21: (d)(2)(ix) a child support deduction variance is excluded only when it comes from an unreported change"; `test/workflow.test.ts` "REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record".
+- Decided 2026-11-08 (Graham O'Neill): the finding field `exclusion` holds the exclusion applied and its facts; the reviewer still builds Comparison II (Handbook 310 s.622.1); a recorded exclusion that fails its test stops the case at Determination and refuses clearing, with a message that says what to do.
 
 ### REV-22 Restored or retroactive benefits in the sample month are excluded from the eligibility and basis of issuance determination
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.review.restored_benefits_excluded`. Source text: "the portion of the allotment which is the restored or retroactive benefit shall be excluded from the determination of the household's eligibility and/or basis of issuance"
-- Citation: 7 CFR 275.12(e).
-- Source: record `qc.review.restored_benefits_excluded` (`settings/rules/snap-qc-procedure.json:1491`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a sample-month allotment that includes restored or retroactive benefits, when the variance is computed, then both comparisons and an ineligible case's error use the allotment net of that part.
+- Citation: 7 CFR 275.12(e): "the portion of the allotment which is the restored or retroactive benefit shall be excluded from the determination of the household's eligibility and/or basis of issuance".
+- Source: `server/domain/cases.ts` `authorizedNet()`; `server/domain/calc.ts` `variance()`; record `qc.review.restored_benefits_excluded` (`settings/rules/snap-qc-procedure.json:1491`, not read by code).
+- Test: `test/authorized_allotment.test.ts` "the restored or retroactive part of the sample-month allotment is left out" (3 tests: the net amount, a correct case, and an ineligible case whose error is the net $306).
 
 ### REV-23 A case with an ineligibility variance and basis of issuance variances is an eligibility error
 
-- Priority P0. Confidence Low.
-- Given a case, plan or fiscal year inside the record's effective dates, when the platform needs this value, then it uses the value in `qc.review.eligibility_error_overrides_boi`. Source text: "Whenever a case contains a variance in an element which results in an ineligibility determination and there are also variances in elements which would cause a basis of ..."
-- Citation: 7 CFR 275.12(f)(1).
-- Source: record `qc.review.eligibility_error_overrides_boi` (`settings/rules/snap-qc-procedure.json:1526`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given QC finds a variance that makes the household ineligible and another that alone would be a basis of issuance error, when the variance is coded, then Item 8 is 4, the error is the whole allotment issued, and Item 71 is 5.
+- Citation: 7 CFR 275.12(f)(1): "Whenever a case contains a variance in an element which results in an ineligibility determination and there are also variances in elements which would cause a basis of issuance error, the case shall be treated as an eligibility error."
+- Source: record `qc.item8` (`settings/rules/snap.json:2898`), `qc.item71` (`settings/rules/snap.json:3366`); `server/domain/calc.ts` `variance()`; record `qc.review.eligibility_error_overrides_boi` (`settings/rules/snap-qc-procedure.json:1526`, not read by code).
+- Test: `test/authorized_allotment.test.ts` "REV-23: an ineligibility variance with basis of issuance variances is an eligibility error".
 
 ### REV-24 Household that does not answer a certified-mail reviewer letter within this many days of receipt is treated as refusing to cooperate
 
@@ -455,35 +465,39 @@ The 7 CFR 275 QC system covers SNAP only. Each of these programs needs its own e
 
 ### REV-26 Negative case valid: record documents that denial, suspension or termination was correct for the reason in the notice
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.valid_test` decides it. Source text: "A negative case shall be considered valid if the reviewer is able to verify through documentation in the household case record that a household was correctly denied, ..."
-- Citation: 7 CFR 275.13(c)(1).
-- Source: record `qc.negative.valid_test` (`settings/rules/snap-qc-procedure.json:1631`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a negative case coded complete (FNS-245 item N code 1), when the reviewer records items J, L and M, then the action is valid when the case record verifies the reason given (item L code 1) or a contact beyond the record verifies it (item M code 1). It is invalid when neither verifies the reason given: item M blank, code 3, or code 2 (correct for another reason). A notice that broke the rules (item J code 2) makes it invalid (Handbook 310 s.1350.2). Clearing freezes the result in `negative_case_results`.
+- Citation: 7 CFR 275.13(c)(1): "A negative case shall be considered valid if the reviewer is able to verify through documentation in the household case record that a household was correctly denied, suspended, or terminated from the program in accordance with the reason for the action given by the State agency in the notice." "the QC reviewer may contact the household or a collateral contact to verify the correctness of the specific negative action under review." "If the reviewer is unable to verify the correctness of the State agency's decision to deny, suspend, or terminate the case for the specific reason given for the action, the negative case shall be considered invalid." FNS-245 items J, L, M; Handbook 310 s.1350.2.
+- Source: `server/domain/negative_review.ts` `negativeFinding()`; `server/domain/cases.ts` `negativeItems()`, `freezeNegative()`.
+- Test: `test/negative_review.test.ts` "REV-26: 7 CFR 275.13(c)(1) as stored decides the three outcomes" and "Handbook 310 s.1350.2: an action is valid only with a valid reason and a correct notice"; `test/workflow.test.ts` "FNS-245: a negative case with its findings moves through supervisory review".
+- Note: Record `qc.negative.valid_test` (`settings/rules/snap-qc-procedure.json:1631`) holds the same test without the notice condition and is not read by code. Keep one (`.handoff/backlog.md`).
 
 ### REV-27 Negative case: variance excluded when the erroneous action rested on an erroneous SAVE alien-status verification and the State supplied the three items
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.save_variance_excluded` decides it. Source text: "The reviewer shall exclude the variance only if the State agency properly used SAVE"
-- Citation: 7 CFR 275.13(c)(2).
-- Source: record `qc.negative.save_variance_excluded` (`settings/rules/snap-qc-procedure.json:1680`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a negative case coded complete with SAVE facts recorded (`negativeReview.saveExclusion`), when the test in `qc.negative.save_variance_excluded` is true, then the action counts as valid (unless item J shows a notice that broke the rules), and clearing freezes the facts and the result in `negative_case_results.save_exclusion`. Facts that fail the test stop the case with what to fix.
+- Citation: 7 CFR 275.13(c)(2): "The reviewer shall exclude the variance only if the State agency properly used SAVE, and the State agency provides the reviewer with: (i) The alien's name; (ii) The alien's status; and (iii) Either the Alien Status Verification Index (ASVI) Query Verification Number or the INS Form G-845, as annotated by INS."
+- Source: record `qc.negative.save_variance_excluded` (`settings/rules/snap-qc-procedure.json`); `server/domain/negative_review.ts` `SAVE_EXCLUSION_QUESTIONS`, `negativeFinding()`; `server/domain/qc_rules.ts` `negativeSaveExcluded()`; `server/domain/cases.ts` `exclusionItems()`, `freezeNegative()`.
+- Test: `test/negative_review.test.ts` "REV-27: 7 CFR 275.13(c)(2) as stored"; `test/workflow.test.ts` "REV-27: a negative action that rested on a wrong SAVE result counts as valid".
+- Decided 2026-11-08 (Graham O'Neill): the field `negativeReview.saveExclusion`, the column `negative_case_results.save_exclusion`, and the result (valid, facts frozen).
 
 ### REV-28 Negative case may be reported not completed only when the record cannot be located after all reasonable efforts (lateness alone is not a basis without FNA approval)
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.not_completed_no_late_reason` decides it. Source text: "Negative cases shall be reported as not completed if the reviewer, after all reasonable efforts, is unable to locate the case record."
-- Citation: 7 CFR 275.13(e)(1).
-- Source: record `qc.negative.not_completed_no_late_reason` (`settings/rules/snap-qc-procedure.json:1741`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a negative case coded FNS-245 item N code 3, when it leaves Determination, then it needs `negativeReview.notCompleteReason`: the case record was not found after all reasonable efforts, or the review is late with prior FNA approval, and the test in `qc.negative.not_completed_no_late_reason` must accept it. Any other reason, such as "unable to process the case" (FNS-245 item N), is refused when saved, with a message that says to finish the review.
+- Citation: 7 CFR 275.13(e)(1): "Negative cases shall be reported as not completed if the reviewer, after all reasonable efforts, is unable to locate the case record. In no event, however, shall any negative case be reported as not completed solely because the State agency was unable to process the case review in time for it to be reported in accordance with the timeframes specified in § 275.21(b)(2), without prior FNS approval."
+- Source: record `qc.negative.not_completed_no_late_reason` (`settings/rules/snap-qc-procedure.json`); `server/domain/negative_review.ts` `NOT_COMPLETE_REASONS`; `server/domain/qc_rules.ts` `notCompleteAllowed()`; `server/domain/cases.ts` `exclusionItems()`.
+- Test: `test/negative_review.test.ts` "REV-28: 7 CFR 275.13(e)(1) as stored"; `test/workflow.test.ts` "REV-28: a negative case coded not complete needs one of the two reasons".
+- Decided 2026-11-08 (Graham O'Neill): the field `notCompleteReason` with its two values, and that only the two reasons in 7 CFR 275.13(e)(1) are accepted.
 
 ### REV-29 Negative case not subject to review: dropped by oversampling correction or listed incorrectly in the negative frame
 
-- Priority P0. Confidence Low.
-- Given the facts the source names, when a review reaches this check, then the test in `qc.negative.not_subject_extra_reasons` decides it. Source text: "A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame."
-- Citation: 7 CFR 275.13(e)(2).
-- Source: record `qc.negative.not_subject_extra_reasons` (`settings/rules/snap-qc-procedure.json:1804`).
-- Test: none.
+- Priority P0. Confidence High.
+- Given a negative case dropped by the oversampling correction or listed in error, when the reviewer codes FNS-245 item N code 4 or code 2, then no FNS-245 findings are asked for, the case is cleared with no valid or invalid result, and the 7 CFR 275.16(b)(4) "not complete" share leaves it out of the sample.
+- Citation: 7 CFR 275.13(e)(2): "Negative cases which are not subject to review, if they have not been eliminated in the sampling process, shall be eliminated in the review process. In addition to cases listed in § 275.11(f)(2), these shall include: (i) A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame." FNS-245 item N: "If Code 2 is entered in this item, no further entries are required on this schedule."
+- Source: `settings/data/fns-245-codes.json` (item N); `server/domain/cases.ts` `negativeItems()`, `freezeNegative()`; `server/domain/corrective_actions.ts` `sampleShare()`.
+- Test: `test/workflow.test.ts` "REV-29: a negative case dropped by the oversampling correction"; `test/corrective_actions.verify.test.ts` "7 CFR 275.16(b)(4): the negative "not complete" share is counted from the FNS-245 disposition stored on each case".
+- Note: Record `qc.negative.not_subject_extra_reasons` (`settings/rules/snap-qc-procedure.json:1804`) is not read by code; the item N codes carry the rule.
 
 ## Error findings and tolerance
 

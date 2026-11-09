@@ -158,9 +158,9 @@ describe('eligibility differs', () => {
     assert.equal(v.over, true);
     assert.equal(v.item8, 4);
   });
-  // The Handbook extract does not define the reverse direction (EW ineligible, SQ eligible) for active cases.
-  // variance() codes it 3 (underissuance) with amount = SQ allotment (306), diff = 0 - 306.
-  test('CHARACTERIZATION (unverified rule): EW ineligible, SQ eligible with 306: code 3, amount 306, over, diff -306', () => {
+  // Without the authorized amount the worker figures stand in for it, and an ineligible recompute stands in as $0 issued. Such a result is never cleared (REV-01).
+  // A case the agency issued nothing for was listed in error (Handbook 310 s.332); with the authorized amount, authorized_allotment.test.ts covers REV-05.
+  test('without the authorized amount: EW ineligible, SQ eligible with 306: code 3, amount 306, over, diff -306', () => {
     const v = variance(INELIG, u(217), P);
     assert.equal(v.code, 3);
     assert.equal(v.amt, 306);
@@ -168,7 +168,7 @@ describe('eligibility differs', () => {
     assert.equal(v.item8, 3);
     assert.equal(v.diff, -306);
   });
-  test('CHARACTERIZATION (unverified rule): EW ineligible, SQ eligible with only the $25 minimum: code 3, amount 25, not over', () => {
+  test('without the authorized amount: EW ineligible, SQ eligible with only the $25 minimum: code 3, amount 25, not over', () => {
     const v = variance(INELIG, u(1547), P);
     assert.equal(v.code, 3);
     assert.equal(v.amt, 25);
