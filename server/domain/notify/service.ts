@@ -457,6 +457,13 @@ export class NotificationService {
           continue;
         }
       }
+      // Renew this row's claim just before sending; if another run took it after the batch claim ran out, skip it.
+      const lease = new Date(Date.now() + n.retryMinutes[0] * 60_000);
+      const mine = await this.db.query(
+        "UPDATE notification_messages SET next_attempt_at=$3 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
+        [m.id, m.next_attempt_at, lease.toISOString()],
+      );
+      if (!mine.affectedRows) continue;
       try {
         const r = await provider.send({
           to: pref.address,
@@ -465,8 +472,8 @@ export class NotificationService {
           channel: m.channel,
         });
         await this.db.query(
-          "UPDATE notification_messages SET status='sent', sent_at=now(), attempts=attempts+1, provider_ref=$2 WHERE id=$1",
-          [m.id, r.providerRef],
+          "UPDATE notification_messages SET status='sent', sent_at=now(), attempts=attempts+1, provider_ref=$2 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$3",
+          [m.id, r.providerRef, lease.toISOString()],
         );
         this.consecutiveFailures = 0;
         out.sent++;

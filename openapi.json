@@ -1194,6 +1194,17 @@
     "/api/break-glass/requests/{id}/approve": {
       "post": {
         "tags": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"reason": {"type": "string"}}
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {"type": "string"},
