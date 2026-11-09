@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's open, due-soon, late and awaiting-review counts, the next cases due.
+ * @file Landing page: the user's open, due-soon, late and awaiting-review counts, fair hearing and arbitration deadlines that are late or due soon, the next cases due.
  * @module pages/home
  * @remarks
  * Data handled: The user's first name and household head names in the due-next list.
- * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear. Start-here links show only pages the server lists for this person.
+ * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear; the deadline panel only with hearing:manage, hearing:decide, dispute:decide or dispute:respond. Start-here links show only pages the server lists for this person.
  */
 import {
   dueSoonDays,
@@ -36,6 +36,8 @@ import {
   CaseRow,
 } from '@/components/app/bits';
 import {canCases} from '@/components/app/shell';
+import {useEffect, useState} from 'react';
+import {deadlineNotes, type Note} from '@/pages/notifications';
 
 export default function Home({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
@@ -46,6 +48,19 @@ export default function Home({go}: {go: (t: string) => void}) {
   const changes = useApi<unknown[]>(
     canRules ? '/api/rule-changes?status=proposed' : null,
   );
+  const seesDeadlines = hasAny(
+    'hearing:manage',
+    'hearing:decide',
+    'dispute:decide',
+    'dispute:respond',
+  );
+  const [deadlines, setDeadlines] = useState<Note[]>([]);
+  useEffect(() => {
+    if (!seesDeadlines) return;
+    deadlineNotes()
+      .then(setDeadlines)
+      .catch(() => setDeadlines([]));
+  }, [seesDeadlines]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const open = (data ?? []).filter(isOpen);
@@ -208,6 +223,46 @@ export default function Home({go}: {go: (t: string) => void}) {
         </div>
       )}
       <div className="grid gap-4">
+        {seesDeadlines && (
+          <Panel
+            title="Hearing and arbitration deadlines"
+            hint={`Late ones and ones due within ${plural(dueSoonDays(), 'day')}.`}
+          >
+            {deadlines.length === 0 ? (
+              <Empty>
+                No hearing decision, hearing order or arbitration request is due
+                within {plural(dueSoonDays(), 'day')}.
+              </Empty>
+            ) : (
+              <ul className="divide-y">
+                {[...deadlines]
+                  .sort((a, b) => a.when.localeCompare(b.when))
+                  .map(n => (
+                    <li
+                      key={n.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium">{n.title}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {n.body}
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => go(n.to)}
+                      >
+                        {n.to === '/hearings'
+                          ? 'Open fair hearings'
+                          : 'Open disputes'}
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </Panel>
+        )}
         {canCases() && (
           <Panel
             title="Due next"

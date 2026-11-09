@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tracks disputes of regional findings and arbitration requests: records the findings letter, computes the arbitration window, keeps the document packet checklist, and records the request, the arbitrator's decision or closure. It records the State's side only; nothing is sent from here.
+ * @file Tracks disputes of regional findings and arbitration requests: records the findings letter, computes the arbitration window, keeps the document packet checklist, names the roles that may request arbitration, and records the request, the arbitrator's decision (one of three, never a default) or closure. It records the State's side only; nothing is sent from here.
  * @module domain/disputes
  * @see Handbook 310 chapter 14, ss.1410, 1420, 1421, 1422, 1433.1, 1440; HG-6
  * @remarks
@@ -194,6 +194,8 @@ export class DisputeService {
       decisionDate: r.decision_date ? ymd(r.decision_date) : null,
       decisionNote: r.decision_note,
       closedReason: r.closed_reason,
+      /** The agency's roles that may request arbitration, so a person who cannot is told who acts. */
+      whoRequests: this.policy.roleNamesHolding('arbitration:request'),
     };
   }
 
@@ -526,7 +528,11 @@ export class DisputeService {
         'Alternate finding',
       ].includes(b.decision)
     )
-      throw new DomainError('bad_decision', 'Unknown decision', 400);
+      throw new DomainError(
+        'bad_decision',
+        "Choose the arbitrator's decision: State finding upheld, Regional finding upheld or Alternate finding.",
+        400,
+      );
     const dd = date(b.decisionDate, 'Decision date');
     if (dd < ymd(r.request_date))
       throw new DomainError(
