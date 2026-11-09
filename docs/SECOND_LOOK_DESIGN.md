@@ -169,6 +169,8 @@ stateDiagram-v2
 
 Approval of a change is refused as stale if the active version moved after the proposal. A rollback is a new proposal.
 
+Each published FNS 380-1 element list has the same approval on its own. Its changes carry the element code, have their own versions, and always use rule roles core and buffer, the roles its evidence is checked with. A change to one element never changes the work list's version. An emergency switch-off can name one element, and it stops that element's list only. Pre-approval checks use an element list only while that element's approved setting is on and its evidence passes. They still run only while the work list is on, because the work list's emergency switch-off stops every run.
+
 {% stepper %}
 {% step %}
 ### Prepare the evidence
@@ -303,6 +305,7 @@ The review of the earlier risk-screen code and the plan for the learner are in [
 6. View of the work list. A supervisor sees the whole list for the agency, not only their own unit. Do you want a unit limit?
 7. Household makeup inputs. Who records the reason to keep the elderly or disabled feature and the children feature as inputs?
 8. Sign-off. Will you sign the M-25-21 determination?
+9. Element lists without the work list. Pre-approval checks run only while the work list is on, so an approved element list does nothing while the work list is off. Should an approved element list run on its own?
 
 ## Defects found while writing this page
 
