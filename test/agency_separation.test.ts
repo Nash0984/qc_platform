@@ -415,6 +415,40 @@ test('first account setup rejects malformed identity input without writing an ac
   assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
 });
 
+test('a securely supplied initial password is subject to policy and still requires a first-sign-in change and passkey enrollment', async () => {
+  const w = await bootWorld();
+  const input = {
+    email: 'bootstrap@setup.example',
+    name: 'Synthetic Bootstrap',
+    securityManager: false,
+  };
+  await assert.rejects(
+    () => createFirstAccount(w.cfg, w.auth, input, 'short'),
+    (e: {code?: string}) => e.code === 'weak_password',
+  );
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
+  const fixturePassword = 'Fictional-Initial-Passphrase-2026!';
+  const created = await createFirstAccount(
+    w.cfg,
+    w.auth,
+    input,
+    fixturePassword,
+  );
+  assert.ok('password' in created);
+  const login = await w.auth.login(input.email, fixturePassword, {});
+  assert.equal(login.mustChangePassword, true);
+  assert.equal(login.stage, 'enroll');
+  assert.equal(login.keyOnly, true);
+  const duplicate = await createFirstAccount(
+    w.cfg,
+    w.auth,
+    {...input, email: 'another@setup.example'},
+    fixturePassword,
+  );
+  assert.ok('refused' in duplicate);
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 1);
+});
+
 test('the schema refuses a group role made earlier with more rights than it needs, such as BYPASSRLS (AC-6)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-role-'));
   try {

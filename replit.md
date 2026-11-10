@@ -50,6 +50,12 @@ database. No public first-visitor registration is enabled.
 
 The one-time password appears only in your Shell. Do not paste it into chat.
 First sign-in requires changing it and enrolling a passkey/security key.
+Alternatively, set `QCP_OWNER_INITIAL_PASSWORD` through Replit's secure Secrets
+form and use `setup-secret` instead of `setup`. This mode never prints the
+password and can run without a private terminal. It does not create a new
+account when an administrator already exists. After first sign-in and the
+required password change, remove the temporary secret from Replit Secrets.
+The `start` command removes it from the server process's environment.
 Running setup again refuses to create another administrator while an active
 administrator exists. The underlying bootstrap is also the documented recovery
 path if every administrator has been disabled; workspace access is trusted.

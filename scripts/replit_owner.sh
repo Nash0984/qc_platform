@@ -6,7 +6,7 @@
 # @module scripts/replit_owner
 # @see scripts/create_admin.ts
 # @remarks
-# Data handled: account name, email and a one-time password printed only to the operator's terminal, stored only as a hash.
+# Data handled: account name, email and an initial password stored only as a hash. setup prints a generated password to a private terminal; setup-secret reads a Replit Secret without printing it.
 # Access: trusted workspace operator, not a public registration endpoint. Development only; cannot select an external database.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,7 +16,7 @@ if [ "${NODE_ENV:-}" = production ]; then
 fi
 mode="${1:-}"
 case "$mode" in
-setup)
+setup | setup-secret)
   if [ "$#" -ne 3 ] && { [ "$#" -ne 4 ] || [ "$4" != --security-manager ]; }; then
     echo 'Usage: bash scripts/replit_owner.sh setup "Full Name" email [--security-manager]' >&2
     exit 2
@@ -38,15 +38,20 @@ if [ "$mode" = setup ] && [ ! -t 1 ]; then
   echo "Run setup in a private interactive Shell so the one-time password is not saved in workflow logs." >&2
   exit 1
 fi
+if [ "$mode" = setup-secret ] && [ -z "${QCP_OWNER_INITIAL_PASSWORD:-}" ]; then
+  echo "Set the initial password using Replit Secrets before running setup-secret." >&2
+  exit 1
+fi
 # Fixed destination: neither injected credentials nor a caller's QCP_DB_DIR may redirect this command.
 unset DATABASE_URL DATABASE_URL_DIRECT TEST_DATABASE_URL
 export NODE_ENV=development QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-owner
 export HOST=0.0.0.0 PORT=5000 BASE_URL="https://${REPLIT_DEV_DOMAIN:?Run this command inside the Replit workspace}"
 # shellcheck source=scripts/replit_env.sh
 source scripts/replit_env.sh
-if [ "$mode" = setup ]; then
+if [ "$mode" = setup ] || [ "$mode" = setup-secret ]; then
   extra=()
   if [ "$#" -eq 4 ]; then extra=(--security-manager); fi
+  if [ "$mode" = setup-secret ]; then extra+=(--password-from-env); fi
   node --import tsx scripts/create_admin.ts --name "$2" --email "$3" "${extra[@]}"
   echo 'This copy uses data/replit-owner. It did not change the demo preview.'
   echo 'To use it in preview, change Start application to: bash scripts/replit_owner.sh start'
@@ -55,5 +60,7 @@ else
     echo "Set up the first account in a private Shell before starting this copy." >&2
     exit 1
   fi
+  # The running app does not need the temporary bootstrap credential.
+  unset QCP_OWNER_INITIAL_PASSWORD
   exec node --import tsx server/server.ts
 fi

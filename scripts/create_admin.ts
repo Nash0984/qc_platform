@@ -6,7 +6,7 @@
  * @module scripts/create_admin
  * @see HG-14; docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: the administrator's or security manager's name and email address; a generated one-time password, shown once on the screen and stored only as a hash.
+ * Data handled: the administrator's or security manager's name and email address; an initial password stored only as a hash. Generated passwords print once in interactive setup; --password-from-env reads QCP_OWNER_INITIAL_PASSWORD and never prints it.
  * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates the first administrator or the agency's first security manager, so it is not exposed over the network.
  */
 import {randomBytes} from 'node:crypto';
@@ -72,6 +72,7 @@ export async function createFirstAccount(
   cfg: AgencyConfig,
   auth: AuthService,
   a: {email: string; name: string; securityManager: boolean},
+  initialPassword?: string,
 ): Promise<{password: string; role: string} | {refused: string}> {
   a = firstAccountInput.parse(a);
   const adminRoles = Object.entries(cfg.roles)
@@ -97,7 +98,7 @@ export async function createFirstAccount(
           : `Refusing: agency ${cfg.agencyId} already has ${n} active ${roleName(cfg, role)} accounts. Make more administrators on the Accounts page, where a second person approves the role.`,
       );
   };
-  const password = randomBytes(18).toString('base64url');
+  const password = initialPassword ?? randomBytes(18).toString('base64url');
   try {
     await auth.createUser({
       email: a.email,
@@ -129,6 +130,16 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     );
     process.exit(2);
   }
+  const fromEnv = process.argv.includes('--password-from-env');
+  const initialPassword = fromEnv
+    ? process.env.QCP_OWNER_INITIAL_PASSWORD
+    : undefined;
+  if (fromEnv && !initialPassword) {
+    console.error(
+      'The initial password secret is missing. No account was created.',
+    );
+    process.exit(2);
+  }
   // Do not even open/migrate the destination for malformed operator input.
   const input = firstAccountInput.parse({
     email,
@@ -146,11 +157,15 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       new Audit(db, cfg.agencyId),
       loadDataKey(cfg.environment),
     );
-    const r = await createFirstAccount(cfg, auth, input);
+    const r = await createFirstAccount(cfg, auth, input, initialPassword);
     if ('refused' in r) {
       console.error(r.refused);
       process.exitCode = 1;
-    } else
+    } else if (fromEnv)
+      console.log(
+        `Created the account with the role ${roleName(cfg, r.role)}. The initial password was supplied securely and was not printed. Change it and enroll a passkey at first sign-in.`,
+      );
+    else
       console.log(
         `Created ${email} with the role ${roleName(cfg, r.role)}.\nOne-time password (shown once, change it at first sign-in): ${r.password}`,
       );
