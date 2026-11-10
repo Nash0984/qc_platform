@@ -34,3 +34,7 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[postMerge]
+path = "scripts/replit_post_merge.sh"
+timeoutMs = 240000
