@@ -4,6 +4,7 @@ portal/node_modules
 /data
 # Local Replit runtime downloads; not application source.
 /.local/qc-runtime/
+/.pythonlibs/
 # test coverage reports written by npm run verify -- tests <part> <file>
 /coverage
 # JUnit test results written when TEST_RESULTS_FILE is set (CI)

@@ -2,7 +2,7 @@ modules = ["nodejs-20", "web", "python-3.12", "bash"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["gcc-unwrapped", "glib", "nspr", "nss", "atk", "at-spi2-atk", "at-spi2-core", "dbus", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb", "libxkbcommon", "mesa", "alsa-lib", "cups", "cairo", "pango", "fontconfig", "freetype", "libgbm", "patchelf"]
+packages = ["alsa-lib", "at-spi2-atk", "at-spi2-core", "atk", "cairo", "cups", "dbus", "file", "fontconfig", "freetype", "gcc-unwrapped", "glib", "libgbm", "libxkbcommon", "mesa", "nspr", "nss", "pango", "patchelf", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb"]
 
 [agent]
 expertMode = true
