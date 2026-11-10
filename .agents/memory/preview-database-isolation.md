@@ -8,9 +8,13 @@ records. The app selects an external database when `DATABASE_URL` or
 `DATABASE_URL_DIRECT` is present, even if `QCP_DB_DIR` is set; unset both before
 starting.
 
-**Why:** An initial setup start logged seeding 972 rule records and separately
-reported no users. The database target was not inspected, and no cleanup was
-attempted because it was unknown.
+The owner decided on November 10, 2026 to keep the 972 existing seeded rule
+records unchanged. Any cleanup must be handled as a separate, reviewed task
+with explicit owner approval.
+
+**Why:** The records matched the earlier startup count and were all marked as
+seeded. Removing them could affect a database in use.
 
 **How to apply:** Keep preview and tests on isolated synthetic stores. Never
-query or mutate an unknown connection without explicit user direction.
+query or mutate an unknown connection without explicit user direction. Preserve
+the existing seeded rules unless a separate cleanup is explicitly approved.
