@@ -71,6 +71,13 @@ development-only setup, not a production onboarding procedure.
 
 ## Verification
 
+Replit's supported Python package setup installs the repository-required
+`reuse==6.3.0` license checker from `pyproject.toml` into `.pythonlibs`.
+The Nix `file` package supplies libmagic, which its encoding detector needs.
+REUSE is GPL-licensed development tooling, not an application library or part
+of the browser bundle. `npm run check:headers` uses it; other full-verification
+Python tools are still listed in `requirements-dev.txt`.
+
 The project documents `npm run verify` as its full check and test gate. Run
 commands with the required Node version on `PATH`; the PDF and browser tests
 also need `PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/qc-platform/pw"`, and the
