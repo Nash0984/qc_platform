@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "IrwNPXD_kl8Km8CF98TEi"
+uri = "file://generated-artifacts/manual-signedin-desktop.png"
+type = "image"
+title = "Actual signed-in living policy manual"
+description = "Real application build with disposable synthetic test data, showing the manual, linked rule, and integrated conversation."
+logical_id = "6d6d19bb-913c-4868-a6f9-39439386bf18"
+content_hash = "sha256:4288a426f04074dc870bf723eb472588db5a2baf835856e09bad2399797603f4"
+size = 234319
+mtime_ms = 1794353912011
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/6d6d19bb-913c-4868-a6f9-39439386bf18/48a06943-3d65-44a9-b1dc-ae8d940f7cd0"
+storage_version_token = "1794353937939716"
+content_type = "image/png"
