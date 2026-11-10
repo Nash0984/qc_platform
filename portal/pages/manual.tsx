@@ -9,10 +9,11 @@
  * Data handled: public policy text, staff notes and, when a person comes from a case, that case's id. Questions go to policy chat, which removes Social Security numbers before storing. Nothing is kept in the browser.
  * Access: case:read:assigned, config:read or param:propose to read, ask and flag; param:propose to set up profiles and load editions; the HG-7 director step to decide a flag. Enforced by App and the server.
  */
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
+import {Copy, Search, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -128,6 +129,30 @@ interface ManualFlag {
   blockedBy?: string | null;
 }
 
+function sectionMatches(p: ManualPage, query: string) {
+  const term = query.trim().toLocaleLowerCase();
+  if (!term) return true;
+  const searchable = [
+    p.section,
+    p.title,
+    p.text,
+    ...p.rules.flatMap(r => [
+      r.title,
+      r.kind,
+      r.unit ?? '',
+      typeof r.value === 'string' || typeof r.value === 'number'
+        ? String(r.value)
+        : '',
+      String(r.effective.from),
+      String(r.effective.to ?? ''),
+      String(r.tier),
+    ]),
+  ]
+    .join(' ')
+    .toLocaleLowerCase();
+  return searchable.includes(term);
+}
+
 function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
   const books =
     useApi<{id: string; family: string; edition: string; status: string}[]>(
@@ -155,18 +180,27 @@ function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
     id || books.data.find(b => b.status === 'current')?.id || books.data[0].id;
   return (
     <>
-      <div className="mb-4 max-w-md">
+      <div className="mb-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">
+            Choose a manual edition
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Older editions remain available for reference and comparison.
+          </p>
+        </div>
         <PickField
           label="Manual"
           value={cur}
           onChange={(v: string) => setId(v)}
+          className="w-full sm:max-w-md"
           options={books.data.map(b => ({
             value: b.id,
             label: `${b.family} · ${b.edition}${b.status === 'superseded' ? ' (older edition)' : ''}`,
           }))}
         />
       </div>
-      <Book id={cur} caseId={caseId} />
+      <Book key={cur} id={cur} caseId={caseId} />
     </>
   );
 }
@@ -176,51 +210,253 @@ function Book({id, caseId}: {id: string; caseId?: string}) {
     `/api/manual/books/${id}`,
     [id],
   );
+  const [query, setQuery] = useState('');
+  const sectionInUrl = new URLSearchParams(
+    window.location.hash.split('?')[1] ?? '',
+  ).get('section');
+  const [activeSection, setActiveSection] = useState(sectionInUrl ?? '');
+  const book = data;
+  const pageSections = book?.pages;
+  const pages = book?.pages.filter(p => sectionMatches(p, query)) ?? [];
+  const unplaced =
+    book?.notPlaced.filter(r =>
+      r.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+    ) ?? [];
+
+  useEffect(() => {
+    if (!sectionInUrl || !pageSections?.some(p => p.section === sectionInUrl))
+      return;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById(`s-${sectionInUrl}`)
+        ?.scrollIntoView({block: 'start'});
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pageSections, sectionInUrl]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || !pageSections) return;
+    const observer = new IntersectionObserver(
+      entries => {
+        const visible = entries
+          .filter(entry => entry.isIntersecting)
+          .sort(
+            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
+          )[0];
+        const section = visible?.target.getAttribute('data-manual-section');
+        if (section) setActiveSection(section);
+      },
+      {rootMargin: '-12% 0px -72% 0px'},
+    );
+    pageSections.forEach(p => {
+      const el = document.getElementById(`s-${p.section}`);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [pageSections]);
+
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const book = data!;
+  if (!book) return <Empty>No manual could be loaded.</Empty>;
+
+  const jumpTo = (section: string) => {
+    setActiveSection(section);
+    const [route, rawQuery] = window.location.hash.split('?');
+    const params = new URLSearchParams(rawQuery ?? '');
+    params.set('tab', 'read');
+    params.set('section', section);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}${route || '#/manual'}?${params}`,
+    );
+    document
+      .getElementById(`s-${section}`)
+      ?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
+
+  const copySectionLink = async (section: string) => {
+    const [route, rawQuery] = window.location.hash.split('?');
+    const params = new URLSearchParams(rawQuery ?? '');
+    params.set('tab', 'read');
+    params.set('section', section);
+    const href = `${window.location.origin}${window.location.pathname}${window.location.search}${route || '#/manual'}?${params}`;
+    try {
+      await navigator.clipboard.writeText(href);
+      toast.success('Section link copied');
+    } catch {
+      toast.error('Could not copy this link. Check browser clipboard access.');
+    }
+  };
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-      <nav
-        aria-label="Contents"
-        className="max-h-[70vh] overflow-y-auto text-sm lg:sticky lg:top-4"
-      >
-        <ul>
-          {book.pages.map(p => (
-            <li key={p.id}>
-              <a
-                className="block py-0.5 underline-offset-2 hover:underline"
-                href={`#s-${p.section}`}
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <header className="flex flex-col gap-4 border-b border-border bg-secondary/60 px-5 py-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
+            Policy source
+          </p>
+          <h2 className="mt-1 break-words text-2xl font-bold tracking-tight">
+            {book.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Edition {book.edition}
+            {book.effectiveOn
+              ? ` · in effect from ${fmtD(String(book.effectiveOn).slice(0, 10))}`
+              : ''}{' '}
+            · {book.pages.length} sections
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm">
+          <span className="rounded-full border border-primary/30 bg-background px-3 py-1.5 font-semibold text-primary">
+            {pages.length} {query.trim() ? 'matches' : 'sections shown'}
+          </span>
+          <span className="rounded-full border border-border bg-background px-3 py-1.5 text-muted-foreground">
+            {book.pages.reduce((total, p) => total + p.rules.length, 0)} linked
+            rules
+          </span>
+        </div>
+      </header>
+
+      <div className="grid gap-5 p-3 sm:p-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-7">
+        <aside className="h-fit rounded-xl border border-border bg-secondary/35 p-3 lg:sticky lg:top-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="font-bold">Contents</h3>
+            <span className="text-xs text-muted-foreground">
+              {pages.length} of {book.pages.length}
+            </span>
+          </div>
+          <label htmlFor="manual-search" className="sr-only">
+            Search this manual
+          </label>
+          <div className="flex items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
+            <Search
+              aria-hidden="true"
+              size={17}
+              className="shrink-0 text-muted-foreground"
+            />
+            <input
+              id="manual-search"
+              type="search"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Escape') setQuery('');
+              }}
+              placeholder="Search sections and rules"
+              className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+              aria-describedby="manual-search-count"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear manual search"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               >
-                {p.section} {p.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="space-y-6">
-        <p className="text-sm text-muted-foreground">
-          {book.title} · {book.edition}
-          {book.effectiveOn
-            ? ` · in effect from ${fmtD(String(book.effectiveOn).slice(0, 10))}`
-            : ''}{' '}
-          · {book.pages.length} sections
-        </p>
-        {book.pages.map(p => (
-          <Section key={p.id} p={p} reload={reload} caseId={caseId} />
-        ))}
-        {book.notPlaced.length > 0 && (
-          <Panel
-            title="Rules not placed in any manual"
-            hint="No loaded manual names a section for these rules yet."
+                <X aria-hidden="true" size={16} />
+              </button>
+            )}
+          </div>
+          <p
+            id="manual-search-count"
+            className="mt-2 text-xs text-muted-foreground"
+            aria-live="polite"
           >
-            <ul className="list-disc pl-5 text-sm">
-              {book.notPlaced.slice(0, 200).map(r => (
-                <li key={r.id}>{r.title}</li>
+            {query.trim()
+              ? `${pages.length} matching section${pages.length === 1 ? '' : 's'}`
+              : 'Search section text, titles, and linked rules.'}
+          </p>
+          <nav
+            aria-label="Manual contents"
+            className="mt-3 max-h-[60vh] overflow-y-auto"
+          >
+            {pages.length ? (
+              <ul className="space-y-1">
+                {pages.map(p => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      aria-current={
+                        activeSection === p.section ? 'location' : undefined
+                      }
+                      onClick={() => jumpTo(p.section)}
+                      className={`flex min-h-11 w-full items-start gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
+                        activeSection === p.section
+                          ? 'bg-primary/10 font-semibold text-primary'
+                          : 'text-foreground hover:bg-background'
+                      }`}
+                    >
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                        {p.section}
+                      </span>
+                      <span className="min-w-0">{p.title}</span>
+                      {p.openFlags > 0 && (
+                        <span className="ml-auto shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">
+                          {p.openFlags}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-lg bg-background p-3 text-sm text-muted-foreground">
+                No sections match. Try another search.
+              </p>
+            )}
+          </nav>
+          <p className="mt-4 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
+            Each rule stays connected to the manual section it came from.
+          </p>
+        </aside>
+
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
+            <span>Source text and derived rules</span>
+            <span>{book.pages.length} total sections</span>
+          </div>
+          {pages.length ? (
+            <div className="divide-y divide-border">
+              {pages.map(p => (
+                <Section
+                  key={p.id}
+                  p={p}
+                  reload={reload}
+                  caseId={caseId}
+                  onCopyLink={() => copySectionLink(p.section)}
+                />
               ))}
-            </ul>
-          </Panel>
-        )}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border bg-secondary/30 px-5 py-10 text-center">
+              <h3 className="font-bold">No matching sections</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Clear the search or try a different word.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => setQuery('')}
+              >
+                Clear search
+              </Button>
+            </div>
+          )}
+          {unplaced.length > 0 && (
+            <Panel
+              title="Rules not placed in any manual"
+              hint="No loaded manual names a section for these rules yet."
+              className="mt-6 rounded-xl"
+            >
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {unplaced.slice(0, 200).map(r => (
+                  <li key={r.id}>{r.title}</li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -230,69 +466,161 @@ function Section({
   p,
   reload,
   caseId,
+  onCopyLink,
 }: {
   p: ManualPage;
   reload: () => void;
   caseId?: string;
+  onCopyLink: () => void;
 }) {
   const [ask, setAsk] = useState(false);
   const [flag, setFlag] = useState(false);
   return (
-    <section id={`s-${p.section}`} className="scroll-mt-4 border-b pb-6">
-      <h2 className="text-xl font-bold">
-        {p.section} {p.title}{' '}
-        {p.openFlags > 0 && <Chip tone="warn">{p.openFlags} flagged</Chip>}
-      </h2>
-      <div className="mt-2 max-w-prose whitespace-pre-line text-base">
+    <section
+      id={`s-${p.section}`}
+      data-manual-section={p.section}
+      aria-labelledby={`manual-section-${p.section}`}
+      className="scroll-mt-6 py-7 sm:py-8"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="font-mono text-xs font-semibold tracking-wide text-muted-foreground">
+            SECTION {p.section}
+          </p>
+          <h2
+            id={`manual-section-${p.section}`}
+            className="mt-1 text-xl font-bold tracking-tight sm:text-2xl"
+          >
+            {p.title}
+          </h2>
+          {p.openFlags > 0 && (
+            <Chip tone="warn" className="mt-2">
+              {p.openFlags} open flag{p.openFlags === 1 ? '' : 's'}
+            </Chip>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onCopyLink}
+          aria-label={`Copy a link to section ${p.section}, ${p.title}`}
+          className="shrink-0"
+        >
+          <Copy aria-hidden="true" size={16} />
+          Copy section link
+        </Button>
+      </div>
+      <div className="mt-4 max-w-3xl whitespace-pre-line text-base leading-8 text-foreground sm:text-[1.0625rem]">
         {p.text}
       </div>
       {p.rules.length > 0 && (
-        <div className="mt-3 rounded border bg-muted/40 p-3">
-          <h3 className="mb-1 text-sm font-bold">
-            Rules built from this section
-          </h3>
-          {p.rules.map(r => (
-            <div key={r.id} className="mb-2 text-sm">
-              <b>{r.title}</b>{' '}
-              <Chip>{r.kind === 'parameter' ? 'Value' : 'Formula'}</Chip>{' '}
-              <span className="text-muted-foreground">
-                from {fmtD(String(r.effective.from).slice(0, 10))}
-                {r.effective.to
-                  ? ` to ${fmtD(String(r.effective.to).slice(0, 10))}`
-                  : ''}{' '}
-                · evidence level {r.tier}
-              </span>
-              {r.kind === 'parameter' &&
-                (typeof r.value === 'number' ||
-                  typeof r.value === 'string') && (
-                  <div className="mt-1">
-                    Value: {String(r.value)}
-                    {r.unit ? ` ${r.unit}` : ''}
-                  </div>
-                )}
+        <div className="mt-5 overflow-hidden rounded-xl border border-primary/20 bg-secondary/30">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/70 px-4 py-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-primary">
+                Connected to this source
+              </p>
+              <h3 className="mt-0.5 font-semibold">
+                Rules built from section {p.section}
+              </h3>
             </div>
-          ))}
+            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
+              {p.rules.length} linked rule{p.rules.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <ul className="divide-y divide-border">
+            {p.rules.map(r => (
+              <li
+                key={r.id}
+                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold">{r.title}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {r.kind === 'parameter' ? 'Value' : 'Formula'}
+                    {r.kind === 'parameter' &&
+                    (typeof r.value === 'number' || typeof r.value === 'string')
+                      ? ` · ${String(r.value)}${r.unit ? ` ${r.unit}` : ''}`
+                      : ''}
+                  </p>
+                </div>
+                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <div>
+                    <dt className="sr-only">Effective from</dt>
+                    <dd>From {fmtD(String(r.effective.from).slice(0, 10))}</dd>
+                  </div>
+                  {r.effective.to && (
+                    <div>
+                      <dt className="sr-only">Effective to</dt>
+                      <dd>To {fmtD(String(r.effective.to).slice(0, 10))}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="sr-only">Evidence level</dt>
+                    <dd>Evidence {r.tier}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <Links p={p} reload={reload} />
-      <Actions>
-        <Button variant="outline" size="sm" onClick={() => setAsk(!ask)}>
-          Ask about this section
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setFlag(!flag)}>
-          Flag as unclear or wrong
-        </Button>
-      </Actions>
-      {ask && <AskBox p={p} caseId={caseId} />}
+      <div className="mt-4">
+        <Actions>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={ask}
+            aria-controls={`manual-ask-${p.section}`}
+            onClick={() => {
+              setAsk(!ask);
+              if (!ask) setFlag(false);
+            }}
+          >
+            Ask about this section
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={flag}
+            aria-controls={`manual-flag-${p.section}`}
+            onClick={() => {
+              setFlag(!flag);
+              if (!flag) setAsk(false);
+            }}
+          >
+            Flag as unclear or wrong
+          </Button>
+        </Actions>
+      </div>
+      {ask && (
+        <div
+          id={`manual-ask-${p.section}`}
+          role="region"
+          aria-label={`Ask about section ${p.section}`}
+          className="mt-4 rounded-xl border border-border bg-secondary/30 p-4"
+        >
+          <AskBox p={p} caseId={caseId} />
+        </div>
+      )}
       {flag && (
-        <FlagBox
-          p={p}
-          caseId={caseId}
-          done={() => {
-            setFlag(false);
-            reload();
-          }}
-        />
+        <div
+          id={`manual-flag-${p.section}`}
+          role="region"
+          aria-label={`Flag section ${p.section}`}
+          className="mt-4 rounded-xl border border-warn/30 bg-warn-soft/40 p-4"
+        >
+          <FlagBox
+            p={p}
+            caseId={caseId}
+            done={() => {
+              setFlag(false);
+              reload();
+            }}
+          />
+        </div>
       )}
     </section>
   );
