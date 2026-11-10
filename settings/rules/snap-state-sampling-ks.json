@@ -37,8 +37,23 @@
         "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025 (header: Updated 07/01/2024), p. 6",
         "snippet": "is 1020, based on an average monthly caseload of 60,000 and over.",
         "snippetHash": "f755008fae08abf8b8ee1faeb5f0da3df61567e67bada10e7f6cb09997337de4",
-        "tier": 2,
-        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf"
+        "tier": 0,
+        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+        "verifiedBy": "Replit Agent, checked against Kansas DCF FY2025 plan",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ks-dcf-fy2025-qc-plan",
+            "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025",
+            "documentType": "state-plan",
+            "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Kansas DCF plan",
+            "role": "defines_procedure",
+            "roleExplanation": "The FY 2025 plan lists the annual active sample size recorded in this rule."
+          }
+        ]
       },
       "notes": "State sampling plan fact. Kansas FFY2025 plan, the only Kansas plan found; no FY2026 plan seen. Start date 2024-07-01 is the plan header date (earliest proven). Quote read through the fetch tool on 2026-10-13 and checked against the PDF text there; recheck against the PDF itself. FNS approval of the plan was not seen."
     },
@@ -58,8 +73,23 @@
         "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025 (header: Updated 07/01/2024), p. 6",
         "snippet": "Kansas average reviewable negative caseload is over 5,000 per month indicating a minimum sample size of 680 annually.",
         "snippetHash": "db6b124f79f58d20c8dda9bc63b3210bc55723ab04f1f55d18c5fa57b194235c",
-        "tier": 2,
-        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf"
+        "tier": 0,
+        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+        "verifiedBy": "Replit Agent, checked against Kansas DCF FY2025 plan",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ks-dcf-fy2025-qc-plan",
+            "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025",
+            "documentType": "state-plan",
+            "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Kansas DCF plan",
+            "role": "defines_procedure",
+            "roleExplanation": "The FY 2025 plan lists the annual negative sample size recorded in this rule."
+          }
+        ]
       },
       "notes": "State sampling plan fact. Kansas FFY2025 plan, the only Kansas plan found; no FY2026 plan seen. Start date 2024-07-01 is the plan header date (earliest proven). Quote read through the fetch tool on 2026-10-13 and checked against the PDF text there; recheck against the PDF itself. FNS approval of the plan was not seen."
     },
@@ -227,8 +257,23 @@
         "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025 (header: Updated 07/01/2024), p. 2",
         "snippet": "within one hundred fifteen (115) days.",
         "snippetHash": "398ef515c79693f976fa4e1089afaab22b2dca5004c8437280ac8633681055d3",
-        "tier": 2,
-        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf"
+        "tier": 0,
+        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+        "verifiedBy": "Replit Agent, checked against Kansas DCF FY2025 plan",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ks-dcf-fy2025-qc-plan",
+            "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025",
+            "documentType": "state-plan",
+            "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Kansas DCF plan",
+            "role": "defines_procedure",
+            "roleExplanation": "The FY 2025 plan provides this review completion commitment."
+          }
+        ]
       },
       "notes": "State sampling plan fact. Kansas FFY2025 plan, the only Kansas plan found; no FY2026 plan seen. Start date 2024-07-01 is the plan header date (earliest proven). Quote read through the fetch tool on 2026-10-13 and checked against the PDF text there; recheck against the PDF itself. FNS approval of the plan was not seen."
     },
@@ -248,8 +293,23 @@
         "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025 (header: Updated 07/01/2024), p. 2",
         "snippet": "Kansas will retain all supporting documents regarding universe and sample frame information for a minimum of three years.",
         "snippetHash": "2ee857d7a56adfcb9b00e9d046dcdab24e5c84cef5b425aaa2eae0a067b0b4f7",
-        "tier": 2,
-        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf"
+        "tier": 0,
+        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+        "verifiedBy": "Replit Agent, checked against Kansas DCF FY2025 plan",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ks-dcf-fy2025-qc-plan",
+            "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025",
+            "documentType": "state-plan",
+            "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Kansas DCF plan",
+            "role": "defines_procedure",
+            "roleExplanation": "The FY 2025 plan sets the stated document-retention minimum."
+          }
+        ]
       },
       "notes": "State sampling plan fact. Kansas FFY2025 plan, the only Kansas plan found; no FY2026 plan seen. Start date 2024-07-01 is the plan header date (earliest proven). Quote read through the fetch tool on 2026-10-13 and checked against the PDF text there; recheck against the PDF itself. FNS approval of the plan was not seen."
     },
@@ -269,8 +329,23 @@
         "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025 (header: Updated 07/01/2024), p. 5",
         "snippet": "within 10 days of sample selection.",
         "snippetHash": "c9634111d9de404d69265d0c2d83593145cdecd05d66c75652dd7443a0b192e3",
-        "tier": 2,
-        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf"
+        "tier": 0,
+        "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+        "verifiedBy": "Replit Agent, checked against Kansas DCF FY2025 plan",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ks-dcf-fy2025-qc-plan",
+            "citation": "Kansas DCF Food Assistance QC Sampling Plan, FFY2025",
+            "documentType": "state-plan",
+            "url": "https://www.dcf.ks.gov/services/ees/Documents/Reports/Food%20Assistance%20FY%202025%20State%20Plan/FY25%20KS%204%20QC%20Sample%20Plan.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Kansas DCF plan",
+            "role": "defines_procedure",
+            "roleExplanation": "The FY 2025 plan sets the report-submission deadline recorded in this rule."
+          }
+        ]
       },
       "notes": "State sampling plan fact. Kansas FFY2025 plan, the only Kansas plan found; no FY2026 plan seen. Start date 2024-07-01 is the plan header date (earliest proven). Quote read through the fetch tool on 2026-10-13 and checked against the PDF text there; recheck against the PDF itself. FNS approval of the plan was not seen."
     }

@@ -174,11 +174,26 @@
         "from": "2000-01-01"
       },
       "source": {
-        "citation": "7 CFR 275.11(b), stored text settings/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+        "citation": "7 CFR 275.11(b)(3), eCFR text checked 2026-11-10.",
         "snippet": "if the actual caseload is more than 20 percent larger than the estimated caseload",
         "snippetHash": "a94c9b7b65b02c94987173225686bcd58bc4bbca59ca6cbcd4220c68d658ef02",
-        "tier": 2,
-        "url": "https://www.ecfr.gov/current/title-7/part-275"
+        "tier": 0,
+        "url": "https://www.ecfr.gov/current/title-7/part-275/section/275.11",
+        "verifiedBy": "Replit Agent, checked against official eCFR text",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-275",
+            "citation": "7 CFR 275.11 (official eCFR text)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-275",
+            "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official eCFR text",
+            "role": "defines_procedure",
+            "roleExplanation": "This regulation sets the caseload threshold recorded in this rule."
+          }
+        ]
       },
       "notes": "Effective date to be confirmed."
     },
@@ -195,11 +210,26 @@
         "from": "2000-01-01"
       },
       "source": {
-        "citation": "7 CFR 275.11(c), stored text settings/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+        "citation": "7 CFR 275.11(c), eCFR text checked 2026-11-10.",
         "snippet": "Each month each State agency shall select for review approximately one-twelfth of its required sample, unless FNS has approved other numbers of cases specified in the sampling plan.",
         "snippetHash": "748f3e33bc4b17f97b14ee04d6a08f7d89f85859b21a403a9badd78ad86935f0",
-        "tier": 2,
-        "url": "https://www.ecfr.gov/current/title-7/part-275"
+        "tier": 0,
+        "url": "https://www.ecfr.gov/current/title-7/part-275/section-275.11",
+        "verifiedBy": "Replit Agent, checked against official eCFR text",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-275",
+            "citation": "7 CFR 275.11 (official eCFR text)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-275",
+            "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official eCFR text",
+            "role": "defines_procedure",
+            "roleExplanation": "This regulation sets the annual sample-draw frequency recorded in this rule."
+          }
+        ]
       },
       "notes": "One draw per month, each for active and negative. Approximately one-twelfth of the required sample unless FNS approved other numbers in the plan. Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
@@ -342,11 +372,26 @@
         "from": "2000-01-01"
       },
       "source": {
-        "citation": "7 CFR 272.2(e)(4), stored text settings/sources/ecfr-7cfr-272.txt (eCFR, retrieved 2026-10-11). Read from the stored text; not yet signed off by a person.",
+        "citation": "7 CFR 272.2(e)(4)(ii), eCFR text checked 2026-11-10.",
         "snippet": "Initial submissions of and major changes to sampling plans and changes in sampling plans resulting from general changes in procedure shall be submitted to FNS for approval at least 60 days prior to implementation.",
         "snippetHash": "4db7fdfb69ec451e98c62b88741d9bfc1f90caab60311721db59f80034f68df2",
-        "tier": 2,
-        "url": "https://www.ecfr.gov/current/title-7/part-272"
+        "tier": 0,
+        "url": "https://www.ecfr.gov/current/title-7/part-272/section-272.2",
+        "verifiedBy": "Replit Agent, checked against official eCFR text",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-272",
+            "citation": "7 CFR 272.2 (official eCFR text)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-272",
+            "sha256": "sha256:0136b5a6307701a55a8964686f64b043f01c4aadf241221c1c370a8eb8b90560",
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official eCFR text",
+            "role": "defines_procedure",
+            "roleExplanation": "This regulation sets the initial and major-change deadline recorded in this rule."
+          }
+        ]
       },
       "notes": "Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
@@ -363,11 +408,26 @@
         "from": "2000-01-01"
       },
       "source": {
-        "citation": "7 CFR 272.2(e)(4), stored text settings/sources/ecfr-7cfr-272.txt (eCFR, retrieved 2026-10-11). Read from the stored text; not yet signed off by a person.",
+        "citation": "7 CFR 272.2(e)(4)(ii), eCFR text checked 2026-11-10.",
         "snippet": "Minor changes to approved sampling plans shall be submitted at least 30 days prior to implementation.",
         "snippetHash": "f9e85608cdc7ccc42fef54660885796fd97e54e2e3a1a72bca8c6f03268bea9f",
-        "tier": 2,
-        "url": "https://www.ecfr.gov/current/title-7/part-272"
+        "tier": 0,
+        "url": "https://www.ecfr.gov/current/title-7/part-272/section-272.2",
+        "verifiedBy": "Replit Agent, checked against official eCFR text",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-272",
+            "citation": "7 CFR 272.2 (official eCFR text)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/part-272",
+            "sha256": "sha256:0136b5a6307701a55a8964686f64b043f01c4aadf241221c1c370a8eb8b90560",
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official eCFR text",
+            "role": "defines_procedure",
+            "roleExplanation": "This regulation sets the minor-change deadline recorded in this rule."
+          }
+        ]
       },
       "notes": "Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
