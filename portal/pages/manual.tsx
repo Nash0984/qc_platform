@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The policy manual: any loaded policy document read as a book, with the rules built from each section shown under its text, a question box on each section, and a button to flag a section that is unclear or wrong. Also the director's list of flags and edition changes, and the setup for split profiles and new editions.
+ * @file The living policy manual: source text and linked rules alongside one persistent streaming conversation, with section context, case-engine figures, flags, edition changes and setup.
  * @module pages/manual
  * @see X-19.1; X-19.4
  * @remarks
@@ -11,7 +11,7 @@
  */
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, roleName} from '@/lib/api';
+import {api, has, fmtD, roleName, canOpen} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Copy, Search, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -33,6 +33,7 @@ import {
 } from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import ManualSetup from '@/components/app/manual_setup';
+import PolicyChat from '@/pages/policy_chat';
 
 const err = (e: unknown) => toast.error((e as Error).message);
 
@@ -43,31 +44,97 @@ export default function Manual({
   go?: (to: string) => void;
   caseId?: string;
 }) {
+  const mayRead = canOpen('manual');
+  const [chatContext, setChatContext] = useState<
+    {section: string; title: string} | undefined
+  >();
   const [tab, setTab] = useUrlTab('read', [
     'read',
-    'flags',
+    ...(mayRead ? ['flags'] : []),
     ...(has('param:propose') ? ['setup'] : []),
   ]);
+  const askSection = (page?: ManualPage) => {
+    setChatContext(
+      page ? {section: page.section, title: page.title} : undefined,
+    );
+    window.requestAnimationFrame(() => {
+      document.getElementById('manual-conversation')?.scrollIntoView({
+        block: 'nearest',
+        behavior: 'smooth',
+      });
+      document.getElementById('chat-q')?.focus({preventScroll: true});
+    });
+  };
   return (
     <>
       <PageHead
-        title="Policy manual"
-        sub="Read the policy manual and the rules built from each section."
+        title="Living policy manual"
+        sub="Read the source, ask questions, and see the same rules and case calculations used throughout QC Platform."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
-          <TabsTrigger value="read">Read</TabsTrigger>
-          <TabsTrigger value="flags">Flags and changes</TabsTrigger>
+          <TabsTrigger value="read">Read and ask</TabsTrigger>
+          {mayRead && (
+            <TabsTrigger value="flags">Flags and changes</TabsTrigger>
+          )}
           {has('param:propose') && (
             <TabsTrigger value="setup">Set up</TabsTrigger>
           )}
         </TabsList>
         <TabsContent value="read">
-          <Reader caseId={caseId} toSetup={() => setTab('setup')} />
+          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,1fr)]">
+            <div className="min-w-0">
+              {mayRead ? (
+                <Reader
+                  caseId={caseId}
+                  toSetup={() => setTab('setup')}
+                  onAsk={askSection}
+                />
+              ) : (
+                <Banner>
+                  You can ask about policy here. Reading loaded manual editions
+                  requires your agency’s manual access permission.
+                </Banner>
+              )}
+            </div>
+            <aside
+              id="manual-conversation"
+              aria-label="Living policy manual conversation"
+              className="order-first min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4 xl:order-last"
+            >
+              <h2 className="text-xl font-bold">Ask the manual</h2>
+              <p className="mb-3 mt-1 text-sm text-muted-foreground">
+                Case figures come from QC Platform’s rules engine, not the
+                language model. Answers do not change a case.
+              </p>
+              {chatContext && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary p-3 text-sm">
+                  <span>
+                    Reading section {chatContext.section}: {chatContext.title}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setChatContext(undefined)}
+                  >
+                    Clear section context
+                  </Button>
+                </div>
+              )}
+              <PolicyChat
+                key={caseId ?? 'general'}
+                embedded
+                contextCaseId={caseId}
+                sectionContext={chatContext}
+              />
+            </aside>
+          </div>
         </TabsContent>
-        <TabsContent value="flags">
-          <Flags />
-        </TabsContent>
+        {mayRead && (
+          <TabsContent value="flags">
+            <Flags />
+          </TabsContent>
+        )}
         {has('param:propose') && (
           <TabsContent value="setup">
             <ManualSetup />
@@ -109,10 +176,6 @@ interface ManualBook {
   pages: ManualPage[];
   notPlaced: {id: string; title: string}[];
 }
-interface Answer {
-  answer?: string | null;
-  passages: {id: string; citation?: string; label?: string; text: string}[];
-}
 interface ManualFlag {
   id: string;
   book: string;
@@ -153,7 +216,15 @@ function sectionMatches(p: ManualPage, query: string) {
   return searchable.includes(term);
 }
 
-function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
+function Reader({
+  caseId,
+  toSetup,
+  onAsk,
+}: {
+  caseId?: string;
+  toSetup: () => void;
+  onAsk: (page?: ManualPage) => void;
+}) {
   const books =
     useApi<{id: string; family: string; edition: string; status: string}[]>(
       '/api/manual/books',
@@ -192,7 +263,10 @@ function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
         <PickField
           label="Manual"
           value={cur}
-          onChange={(v: string) => setId(v)}
+          onChange={(v: string) => {
+            setId(v);
+            onAsk();
+          }}
           className="w-full sm:max-w-md"
           options={books.data.map(b => ({
             value: b.id,
@@ -200,12 +274,20 @@ function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
           }))}
         />
       </div>
-      <Book key={cur} id={cur} caseId={caseId} />
+      <Book key={cur} id={cur} caseId={caseId} onAsk={onAsk} />
     </>
   );
 }
 
-function Book({id, caseId}: {id: string; caseId?: string}) {
+function Book({
+  id,
+  caseId,
+  onAsk,
+}: {
+  id: string;
+  caseId?: string;
+  onAsk: (page?: ManualPage) => void;
+}) {
   const {data, error, loading, reload} = useApi<ManualBook>(
     `/api/manual/books/${id}`,
     [id],
@@ -318,7 +400,7 @@ function Book({id, caseId}: {id: string; caseId?: string}) {
         </div>
       </header>
 
-      <div className="grid gap-5 p-3 sm:p-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-7">
+      <div className="grid gap-5 p-3 sm:p-5 2xl:grid-cols-[12rem_minmax(0,1fr)] 2xl:gap-7">
         <aside className="h-fit rounded-xl border border-border bg-secondary/35 p-3 lg:sticky lg:top-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="font-bold">Contents</h3>
@@ -424,6 +506,7 @@ function Book({id, caseId}: {id: string; caseId?: string}) {
                   p={p}
                   reload={reload}
                   caseId={caseId}
+                  onAsk={() => onAsk(p)}
                   onCopyLink={() => copySectionLink(p.section)}
                 />
               ))}
@@ -467,13 +550,14 @@ function Section({
   reload,
   caseId,
   onCopyLink,
+  onAsk,
 }: {
   p: ManualPage;
   reload: () => void;
   caseId?: string;
   onCopyLink: () => void;
+  onAsk: () => void;
 }) {
-  const [ask, setAsk] = useState(false);
   const [flag, setFlag] = useState(false);
   return (
     <section
@@ -572,11 +656,10 @@ function Section({
           <Button
             variant="outline"
             size="sm"
-            aria-expanded={ask}
-            aria-controls={`manual-ask-${p.section}`}
+            aria-controls="manual-conversation"
             onClick={() => {
-              setAsk(!ask);
-              if (!ask) setFlag(false);
+              onAsk();
+              setFlag(false);
             }}
           >
             Ask about this section
@@ -588,23 +671,12 @@ function Section({
             aria-controls={`manual-flag-${p.section}`}
             onClick={() => {
               setFlag(!flag);
-              if (!flag) setAsk(false);
             }}
           >
             Flag as unclear or wrong
           </Button>
         </Actions>
       </div>
-      {ask && (
-        <div
-          id={`manual-ask-${p.section}`}
-          role="region"
-          aria-label={`Ask about section ${p.section}`}
-          className="mt-4 rounded-xl border border-border bg-secondary/30 p-4"
-        >
-          <AskBox p={p} caseId={caseId} />
-        </div>
-      )}
       {flag && (
         <div
           id={`manual-flag-${p.section}`}
@@ -731,60 +803,6 @@ function Links({p, reload}: {p: ManualPage; reload: () => void}) {
             </Form>
           )}
         </>
-      )}
-    </div>
-  );
-}
-
-function AskBox({p, caseId}: {p: ManualPage; caseId?: string}) {
-  const [q, setQ] = useState('');
-  const [a, setA] = useState<Answer | null>(null);
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    setBusy(true);
-    try {
-      setA(
-        await api<Answer>('POST', '/api/policy-chat/ask', {
-          question: `About section ${p.section} ${p.title}: ${q}`,
-          caseId,
-        }),
-      );
-    } catch (e) {
-      err(e);
-    }
-    setBusy(false);
-  };
-  return (
-    <div className="mt-3">
-      <AreaField
-        label="Your question about this section"
-        hint="The answer is advice from the manual and the rules. It does not change any case. Do not enter a Social Security number."
-        value={q}
-        onChange={e => setQ(e.target.value)}
-        rows={2}
-      />
-      <div className="mt-2">
-        <Button size="sm" disabled={busy || q.trim().length < 3} onClick={go}>
-          {busy ? 'Looking…' : 'Ask'}
-        </Button>
-      </div>
-      {a && (
-        <div className="mt-3 text-sm">
-          {a.answer ? (
-            <p className="max-w-prose">{a.answer}</p>
-          ) : (
-            <p className="text-muted-foreground">
-              No model is connected, so these are the passages found.
-            </p>
-          )}
-          <ul className="mt-2 list-disc pl-5">
-            {a.passages.map(x => (
-              <li key={x.id}>
-                <b>{x.citation ?? x.label}</b>: {x.text.slice(0, 220)}…
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
     </div>
   );
