@@ -2,39 +2,6 @@ modules = ["nodejs-20", "web", "python-3.12", "bash"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["alsa-lib", "at-spi2-atk", "at-spi2-core", "atk", "cairo", "cups", "dbus", "file", "fontconfig", "freetype", "gcc-unwrapped", "glib", "libgbm", "libxkbcommon", "mesa", "nspr", "nss", "pango", "patchelf", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb"]
 
 [agent]
 expertMode = true
-
-[workflows]
-runButton = "Project"
-
-[[workflows.workflow]]
-name = "Project"
-mode = "parallel"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Start application"
-
-[[workflows.workflow]]
-name = "Start application"
-author = "agent"
-
-[workflows.workflow.metadata]
-outputType = "webview"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "bash scripts/replit_owner.sh start"
-waitForPort = 5000
-
-[[ports]]
-localPort = 5000
-externalPort = 80
-
-[postMerge]
-path = "scripts/replit_post_merge.sh"
-timeoutMs = 240000
