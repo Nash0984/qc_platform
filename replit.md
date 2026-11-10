@@ -13,9 +13,19 @@ the repository's setup hook downloaded Node 26.13.0 from nodejs.org and checked
 its published SHA-256 checksum. The Replit Nix packages in `.replit` provide
 the native libraries required by Node and Chromium.
 
-Build the portal, then run the configured **Start application** workflow. It
-explicitly ignores injected database URLs, uses the Replit preview host for
-passkey registration, and points to a fresh local demo database:
+Build the portal, then run the configured **Start application** workflow:
+
+```sh
+bash scripts/replit_owner.sh start
+```
+
+It explicitly ignores injected database URLs, uses the Replit preview host for
+passkey registration, and serves the actual portal using the local owner
+database at `data/replit-owner`. The owner account uses native QC Platform
+sign-in, not Clerk. No personal account details belong in this document.
+
+The previous demo database is preserved. To return to that separate demo copy,
+replace the workflow command with:
 
 ```sh
 unset DATABASE_URL DATABASE_URL_DIRECT
@@ -25,8 +35,8 @@ export QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview-clean
 npm run dev
 ```
 
-The preview uses a separate local database seeded with fictional demo accounts
-and synthetic sample cases. The seed is under the ignored `data/` directory;
+The demo copy has fictional accounts and synthetic sample cases; these were
+not copied into the owner database. Both databases are under ignored `data/`;
 never put real household or medical information in it. To create another
 synthetic copy, use `npm run demo:seed -- <new-empty-folder>`.
 
@@ -60,10 +70,9 @@ Running setup again refuses to create another administrator while an active
 administrator exists. The underlying bootstrap is also the documented recovery
 path if every administrator has been disabled; workspace access is trusted.
 
-To use this account in the preview, stop the current workflow, change its
-**Start application** command to `bash scripts/replit_owner.sh start`, then
-start it again. To return to the untouched demo database, restore the demo
-workflow command above. Do not run both copies on port 5000.
+The configured preview already uses `bash scripts/replit_owner.sh start`.
+To return to the untouched demo database, stop it, restore the demo workflow
+command above, then start it again. Do not run both copies on port 5000.
 
 A different person must hold the security manager role to approve privileged
 role requests. Set up that first account in the same private Shell:
