@@ -2,3 +2,4 @@
 - [Replit toolchain persistence](replit-toolchain.md) — Verify pinned Node/npm separately and reload the Nix shell after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — The user chose native QC Platform owner sign-in; a connected Clerk service does not authorize migration.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
+- [Living policy manual](manual-experience.md) — Modernization and streaming chat belong in the actual application; mockups are supporting material only.

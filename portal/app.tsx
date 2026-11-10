@@ -65,7 +65,6 @@ import CallCenter from '@/pages/call_center';
 import Configuration from '@/pages/configuration';
 import Reports from '@/pages/reports';
 import PaymentRate from '@/pages/payment_rate';
-import PolicyChat from '@/pages/policy_chat';
 import {Users, Audit, How, Account} from '@/pages/admin';
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
@@ -220,7 +219,7 @@ export default function App() {
     configuration: Configuration,
     reports: Reports,
     'payment-error-rate': PaymentRate,
-    chat: PolicyChat,
+    chat: Manual,
     board: Board,
     ops: Ops,
     alerts: Alerts,

@@ -142,11 +142,16 @@ export function navGroups(
   const out: {group: string; items: Item[]}[] = [];
   for (const p of S.me?.pages ?? []) {
     if (!p.group) continue;
+    // Keep legacy chat access without advertising a second policy product.
+    if (p.key === 'chat' && canOpen('manual')) continue;
     let g = out.find(x => x.group === p.group);
     if (!g) out.push((g = {group: p.group, items: []}));
     g.items.push({
       to: '/' + p.key,
-      label: p.label,
+      label:
+        p.key === 'manual' || p.key === 'chat'
+          ? 'Living policy manual'
+          : p.label,
       icon: ICONS[p.key],
       show: true,
       badge: badgeFor(p.key, counts),

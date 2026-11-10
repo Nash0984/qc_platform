@@ -11,6 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {usd} from '../server/domain/lines.js';
 import {bootWorld, openTestDb} from './support.js';
 import {
   embeddingDimensions,
@@ -373,6 +374,36 @@ test('X-19.6: the figures given to the chat for a case are amounts and codes wit
     const v = (names as Record<string, unknown> | undefined)?.[k];
     if (typeof v === 'string') assert.ok(!given.includes(v));
   }
+});
+
+test('the living manual conversation quotes the same case-engine figures and streams sources before its answer', async () => {
+  const w = await world();
+  const actor = await w.P('reviewer1@demo.example');
+  const caseId = w.seeded.caseIds[0];
+  const c = await w.svc.get(actor, caseId);
+  assert.ok(c.variance);
+  const v = c.variance;
+  const events: string[] = [];
+  const answer = await w.chat.ask(
+    actor,
+    {question: 'Why is this case an error?', caseId},
+    event => events.push(event.type),
+  );
+  const figures = new Map(answer.computed.map(fact => [fact.id, fact.value]));
+  assert.equal(figures.get(`case:${caseId}:allotB`), usd(v.b.allot));
+  assert.equal(figures.get(`case:${caseId}:amount`), usd(v.amt));
+  assert.equal(figures.get(`case:${caseId}:item8`), String(v.item8));
+  assert.equal(
+    figures.get(`case:${caseId}:counts`),
+    v.over === null ? 'cannot be decided' : v.over ? 'yes' : 'no',
+  );
+  assert.equal(
+    figures.get(`case:${caseId}:tolerance`),
+    c.toleranceCents === null
+      ? 'not yet published by FNA'
+      : usd(c.toleranceCents),
+  );
+  assert.deepEqual(events, ['sources', 'answer']);
 });
 
 test('X-19.6: a person who may not read the case cannot ask about it', async () => {
