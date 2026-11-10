@@ -495,7 +495,10 @@
       "source": {
         "citation": "SNAP FY 2027 COLA information, Food and Nutrition Administration (eff. 2026-10-01 through 2027-09-30)",
         "snippet": "18+ $3,887 $4,965 $6,331 $7,705 $5,729 $6,289 $4,997",
-        "tier": 2,
+        "tier": 0,
+        "url": "https://www.fna.usda.gov/snap/allotment/cola",
+        "verifiedBy": "Replit Agent, checked against official FY 2027 FNA table",
+        "verifiedAt": "2026-11-10",
         "governing": [
           {
             "identity": "fna-snap-cola-fy2027",

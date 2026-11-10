@@ -5,7 +5,7 @@
  * @file Case document service: stores uploaded files as hashed, versioned content after type and virus checks, lists and downloads them, records human verification against each requirement, and builds the per-case checklist. It also holds the case and document visibility checks and the audit helpers that `DocumentRequirementService` (requirements.ts) and `DocumentRetentionService` (retention.ts) use.
  * @module domain/documents/service
  * @remarks
- * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a virus scan by the jurisdiction's ClamAV server before anything is saved (a virus or a silent scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
+ * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a required virus scan by the jurisdiction's ClamAV server before anything is saved (a missing scanner, virus or unavailable scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
  * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify.
  */
 import {createHash, randomUUID} from 'node:crypto';
@@ -128,10 +128,15 @@ export class DocumentService {
     return Math.ceil(this.maxBytes() / 3) * 4 + JSON_ROOM;
   }
 
-  /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. With no scanner set (test and training copies only; production refuses to start), the file is not scanned. */
+  /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. Missing configuration fails closed in every environment. */
   private async virusCheck(p: Principal, caseId: string, bytes: Buffer) {
     const setting = this.cfg.documents.virusScan;
-    if (!setting) return;
+    if (!setting)
+      throw new DomainError(
+        'scan_unavailable',
+        'The virus scanner is not configured, so the file was not saved. Ask the platform administrator to configure the agency-approved scanner.',
+        503,
+      );
     const r = await scanForViruses(bytes, setting, this.cfg.outboundHosts);
     if (r.outcome === 'clean') return;
     if (r.outcome === 'virus_found') {

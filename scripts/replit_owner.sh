@@ -62,5 +62,8 @@ else
   fi
   # The running app does not need the temporary bootstrap credential.
   unset QCP_OWNER_INITIAL_PASSWORD
-  exec node --import tsx server/server.ts
+  # The synthetic development copy may start without a scanner; upload service
+  # refuses to save any file until scanning is configured. Production still
+  # refuses to start without a TLS scanner.
+  exec npm run dev
 fi

@@ -31,10 +31,23 @@ if [ ! -x "$node_dir/bin/node" ]; then
     rm "$archive"
   )
 fi
-# The upstream executable needs the C++ runtime supplied by Replit's Nix package.
-if command -v patchelf >/dev/null && command -v gcc >/dev/null; then
-  patchelf --set-rpath "$(dirname "$(gcc -print-file-name=libstdc++.so.6)"):$(dirname "$(gcc -print-file-name=libgcc_s.so.1)")" "$node_dir/bin/node"
+# The official Node archive uses Nix-provided C++ and atomic runtimes. Keep the
+# archive unchanged and expose the exact libraries via the loader search path.
+if ! command -v gcc >/dev/null; then
+  echo "The Nix GCC runtime is missing; install gcc-unwrapped before starting Node." >&2
+  exit 1
 fi
+runtime_dirs=()
+for soname in libstdc++.so.6 libgcc_s.so.1 libatomic.so.1; do
+  library="$(gcc -print-file-name="$soname")"
+  if [ "$library" = "$soname" ] || [ ! -f "$library" ]; then
+    echo "The Nix GCC runtime does not provide $soname." >&2
+    exit 1
+  fi
+  runtime_dirs+=("$(dirname "$library")")
+done
+runtime_path="$(IFS=:; echo "${runtime_dirs[*]}")"
+export LD_LIBRARY_PATH="$runtime_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # Replit's installed npm/pnpm are separate from the npm bundled in the archive.
 export PATH="$PWD/.config/npm/node_global/bin:$node_dir/bin:$PATH"
 node --input-type=module -e '
@@ -43,3 +56,8 @@ node --input-type=module -e '
     throw new Error("QC Platform requires Node 26.13 or newer.");
   }
 '
+expected_npm="$(node -p 'require("./package.json").devEngines.packageManager.version')"
+if [ "$(npm --version)" != "$expected_npm" ]; then
+  echo "Expected npm $expected_npm; restore the pinned package manager before starting." >&2
+  exit 1
+fi

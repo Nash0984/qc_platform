@@ -356,6 +356,28 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
   try {
     const docs = docsWith(c.url, c.host);
     const before = await stored();
+    const withoutScanner = {...cfg, documents: {...cfg.documents}};
+    delete withoutScanner.documents.virusScan;
+    const noScannerDocs = new DocumentService(
+      db,
+      withoutScanner,
+      audit,
+      () => '2026-10-14',
+    );
+    await assert.rejects(
+      noScannerDocs.upload(r1, caseId, file('clean')),
+      (e: Error) => {
+        assert.equal((e as {code?: string}).code, 'scan_unavailable');
+        assert.equal((e as {status?: number}).status, UNAVAILABLE);
+        return true;
+      },
+    );
+    assert.equal(
+      await stored(),
+      before,
+      'a file is not saved when no scanner is configured',
+    );
+
     await docs.upload(r1, caseId, file('clean'));
     assert.equal(await stored(), before + 1, 'a clean file is saved');
 
@@ -404,6 +426,7 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
 test('a production deployment must name its scanner, reach it over TLS, and list its host', () => {
   const c = loadStateConfig('demo');
   c.environment = 'production';
+  delete c.documents.virusScan;
   assert.ok(
     validateInvariants(c).some(m => m.includes('must name its ClamAV server')),
   );
