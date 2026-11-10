@@ -1,5 +1,4 @@
-- [Preview database isolation](preview-database-isolation.md) — Keep the imported QC Platform on synthetic PGlite; don't inspect or reverse an unknown initial seed without explicit direction.
-- [Preview database isolation](preview-database-isolation.md) — Keep the imported QC Platform on synthetic PGlite; don't inspect or reverse an unknown initial seed without explicit direction.
+- [Preview database isolation](preview-database-isolation.md) — Keep preview data isolated; the owner chose to retain the existing seeded rules unless cleanup is separately approved.
 - [Replit toolchain persistence](replit-toolchain.md) — Verify pinned Node/npm separately and reload the Nix shell after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — The user chose native QC Platform owner sign-in; a connected Clerk service does not authorize migration.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
