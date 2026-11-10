@@ -24,5 +24,8 @@ qcp-secrets.env
 
 # Session notes written by /handoff:save; they stay on the machine that wrote them.
 .claude/handoff/
+
+# Browser verification evidence, not application source.
+/generated-artifacts/
 # The Python lint tools from requirements-dev.txt (npm run tools:python).
 .venv
