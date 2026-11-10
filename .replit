@@ -28,7 +28,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "unset DATABASE_URL DATABASE_URL_DIRECT; export PATH=\"$HOME/.cache/qc-platform/node-v26.13.0-linux-x64/bin:$PATH\"; export HOST=0.0.0.0 PORT=5000 QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview; npm run dev"
+args = "unset DATABASE_URL DATABASE_URL_DIRECT; export PATH=\"$HOME/.cache/qc-platform/node-v26.13.0-linux-x64/bin:$PATH\"; export HOST=0.0.0.0 PORT=5000 BASE_URL=\"https://${REPLIT_DEV_DOMAIN}\" QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview-clean; npm run dev"
 waitForPort = 5000
 
 [[ports]]

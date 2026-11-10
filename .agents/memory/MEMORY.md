@@ -1,0 +1,1 @@
+- [Preview database isolation](preview-database-isolation.md) — Keep the imported QC Platform on synthetic PGlite; don't inspect or reverse an unknown initial seed without explicit direction.

@@ -14,12 +14,15 @@ its published SHA-256 checksum. The Replit Nix packages in `.replit` provide
 the native libraries required by Node and Chromium.
 
 Build the portal, then run the configured **Start application** workflow. It
-uses:
+explicitly ignores injected database URLs, uses the Replit preview host for
+passkey registration, and points to a fresh local demo database:
 
 ```sh
-PATH="$HOME/.cache/qc-platform/node-v26.13.0-linux-x64/bin:$PATH"
-HOST=0.0.0.0 PORT=5000 QCP_ALLOW_DEV_KEY=1 \
-  QCP_DB_DIR=data/replit-preview npm run dev
+unset DATABASE_URL DATABASE_URL_DIRECT
+export PATH="$HOME/.cache/qc-platform/node-v26.13.0-linux-x64/bin:$PATH"
+export HOST=0.0.0.0 PORT=5000 BASE_URL="https://${REPLIT_DEV_DOMAIN}"
+export QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview-clean
+npm run dev
 ```
 
 The preview uses a separate local database seeded with fictional demo accounts
