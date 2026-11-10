@@ -22,6 +22,14 @@ import {Audit} from '../server/audit/chain.js';
 import {AuthService} from '../server/auth/service.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {z} from 'zod';
+
+/** Operator-supplied values are validated before any database work or account write. */
+const firstAccountInput = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  name: z.string().trim().min(1).max(120),
+  securityManager: z.boolean(),
+});
 
 /** How many users one agency has. Filtered by agency, because the migration login sees every agency's rows. */
 export async function usersInAgency(
@@ -65,6 +73,7 @@ export async function createFirstAccount(
   auth: AuthService,
   a: {email: string; name: string; securityManager: boolean},
 ): Promise<{password: string; role: string} | {refused: string}> {
+  a = firstAccountInput.parse(a);
   const adminRoles = Object.entries(cfg.roles)
     .filter(([, def]) => def.permissions.includes('user:admin'))
     .map(([id]) => id);
@@ -120,6 +129,12 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     );
     process.exit(2);
   }
+  // Do not even open/migrate the destination for malformed operator input.
+  const input = firstAccountInput.parse({
+    email,
+    name,
+    securityManager: process.argv.includes('--security-manager'),
+  });
   const cfg = loadStateConfig();
   const db = await openDbFromEnv();
   try {
@@ -131,11 +146,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       new Audit(db, cfg.agencyId),
       loadDataKey(cfg.environment),
     );
-    const r = await createFirstAccount(cfg, auth, {
-      email,
-      name,
-      securityManager: process.argv.includes('--security-manager'),
-    });
+    const r = await createFirstAccount(cfg, auth, input);
     if ('refused' in r) {
       console.error(r.refused);
       process.exitCode = 1;

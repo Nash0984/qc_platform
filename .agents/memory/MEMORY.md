@@ -1,1 +1,2 @@
 - [Preview database isolation](preview-database-isolation.md) — Keep the imported QC Platform on synthetic PGlite; don't inspect or reverse an unknown initial seed without explicit direction.
+- [Replit toolchain persistence](replit-toolchain.md) — Home-cache runtimes can disappear; restoring Node alone does not restore the required npm version.
