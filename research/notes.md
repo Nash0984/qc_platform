@@ -1,6 +1,6 @@
 # Research Notes: QC Platform competitive analysis
 
-**Status:** cross-checking
+**Status:** complete
 **Depth:** Standard
 
 ## Plan
@@ -22,16 +22,16 @@
 
 ## Coverage Checklist
 
-- [ ] Which named products directly address SNAP QC, and what do they publicly claim?
-- [ ] Which parts of the QC workflow are already covered by the federal SNAP-QCS and official forms?
-- [ ] What can states build or buy from adjacent eligibility/case-management vendors instead?
-- [ ] Which security, integration and implementation requirements matter to government buyers?
-- [ ] Where does QC Platform have evidenced differentiation, and where is it only an unproven design claim?
-- [ ] Which product gaps most affect readiness, buyer value or competitive differentiation?
+- [x] Which named products directly address SNAP QC, and what do they publicly claim?
+- [x] Which parts of the QC workflow are already covered by the federal SNAP-QCS and official forms?
+- [x] What can states build or buy from adjacent eligibility/case-management vendors instead?
+- [x] Which security, integration and implementation requirements matter to government buyers?
+- [x] Where does QC Platform have evidenced differentiation, and where is it only an unproven design claim?
+- [x] Which product gaps most affect readiness, buyer value or competitive differentiation?
 
 ## Findings Log
 
-_[@key] markers reference sources in research/sources.json; they become numbered citations in the final report._
+_[@key] markers are the draft citation keys; the report renders them as numbered links._
 
 ### Direct SNAP QC vendors and products
 
@@ -86,3 +86,11 @@ _[@key] markers reference sources in research/sources.json; they become numbered
 - Confirm implementation status, procurement and outcomes for Alaska's funded QC system.
 - Trace every PM 26-06 revision to active rules/tests/screens and confirm the current FNS-380-1 / OMB approval before real-data use.
 - Obtain live state references, awards, service levels and total cost for packaged vendors; the public evidence did not settle these.
+
+## Deliverable and QA
+
+- `research/qc-platform-competitive-analysis.md` contains the cited written report and 15 numbered public-source references.
+- `research/sources.json` registers 21 unique evidence sources; all 15 source keys used in the report resolved.
+- The PDF is 7 A4 pages; extracted text was checked for readable content, and inline citations render as short reference numbers.
+- The browser preview is a self-contained React page with a responsive contents rail, section navigation, printable layout and linked references.
+- Generated PDF and HTML outputs are kept in the ignored `generated-artifacts/` directory; source report and source notes remain in `research/`.
