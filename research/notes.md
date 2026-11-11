@@ -6,7 +6,7 @@
 ## Plan
 
 - **Question:** Which alternatives compete for SNAP QC work, where does QC Platform lead or lag, and which changes would most improve buyer value?
-- **Scope:** Whole product: case review, rules, sampling, reporting, workflow, integrations, security, usability, support, machine learning and predictive analytics; exclude unsupported claims about private vendor deployments.
+- **Scope:** Whole product: case review, rules, sampling, reporting, workflow, integrations, security, usability, support, machine learning, predictive analytics, and clear provenance for code/features in this repository versus separate projects; exclude unsupported claims about private vendor deployments.
 - **Audience:** QC Platform product owner and engineering team.
 - **Deliverable:** Sourced written report with a feature matrix, positioning, evidence limits and prioritized product actions.
 
@@ -20,6 +20,8 @@
 | 4 | Security, interoperability and implementation expectations | done | 8 unique; federal/state standards and program guidance |
 | 5 | QC Platform strengths, gaps and buyer-value priorities | done | repository docs and code paths; public alternatives above |
 | 6 | Existing ML and predictive analytics | done | repository model register, code, UI and tests |
+| 7 | Project boundaries and code-transfer implications | done | current repository, registered mockup artifact, and research-only JAWN extracts |
+| 8 | Potential sibling-product code reuse | done | current QC Platform implementation compared with dated JAWN research notes; current sibling source not available |
 
 ## Coverage Checklist
 
@@ -30,6 +32,8 @@
 - [x] Where does QC Platform have evidenced differentiation, and where is it only an unproven design claim?
 - [x] Which product gaps most affect readiness, buyer value or competitive differentiation?
 - [x] Which ML/predictive features are implemented, which remain seeded or experimental, and what should come next?
+- [x] Which code is in this QC Platform repository, what belongs only to the mockup or other research, and what would a cross-project transfer require?
+- [x] Which sibling code areas could add value, which are already covered here, and which are too stale or risky to transfer?
 
 ## Findings Log
 
@@ -73,6 +77,10 @@ _[@key] markers are the draft citation keys; the report renders them as numbered
 - FNS-380-1 remains a current-version/OMB-approval question: the local manifest identifies a source copy with an OMB expiration of 2026-09-30, while the April 2026 Federal Register notice was a request for comments. [@fns-380-notice] [@fns-380-form]
 - The most defensible positioning is auditable, human-governed QC operations with rule-linked calculations, not a claim of being the best platform or a proven AI model.
 - Biggest product actions: trace every PM 26-06 revision to rule records, tests and screens; confirm current approved FNS-380-1; close QC sample-draw and complete-form gaps; pass SNAP-QCS test upload; prove a real read-only eligibility mapping; publish deployment/security/accessibility evidence; measure turnaround and reviewer workload in a pilot.
+- The current app repository is `Nash0984/qc_platform`. `artifacts/mockup-sandbox` is a separate design artifact in the same checkout, while `research/jawn-rule-cards` and `research/rules-mining` are research-only notes/extracts about a separate JAWN codebase and uploaded sources. Current runtime-path searches did not find imports from those research folders. No outside app code, database, or session was merged during this review.
+- Any recommendation to reuse code must name its source project/revision and explain ownership/license, compatibility, required adaptation, data/auth/database boundaries, rule validation, tests, and maintenance. Mockup presentation does not supply product behavior; public vendor claims do not supply vendor code.
+- QC Platform currently has source-manifest and quoted-passage digest checks, effective-dated jurisdiction-aware rules, independent rule evaluation and Z3 proofs with hashes, and fail-closed handling for missing/ambiguous/out-of-range rules. These are implemented in current code, so similar JAWN utilities may be redundant.
+- The most plausible sibling-code candidate to inspect is the source-to-rule reconciliation/coverage-report tooling named in the dated JAWN notes. It could help find policy changes not mapped to QC rules, tests, or screens, but the live sibling implementation and its license/tests were not available for current verification. Risk scores and a prediction service mentioned in the notes are not safe reuse candidates: some weights were reported as unsourced and one service was explicitly unread. No code was imported.
 
 ### Existing ML and predictive analytics
 
@@ -104,7 +112,8 @@ _[@key] markers are the draft citation keys; the report renders them as numbered
 
 - `research/qc-platform-competitive-analysis.md` contains the cited written report and 15 numbered public-source references.
 - `research/sources.json` registers 21 unique evidence sources; all 15 source keys used in the report resolved.
-- The PDF is 12 A4 pages; extracted text was checked for readable content, and inline citations render as short reference numbers.
+- The PDF is 14 A4 pages; extracted text was checked for readable content, and inline citations render as short reference numbers.
 - The browser preview is a self-contained React page with a responsive contents rail, section navigation, printable layout and linked references.
 - The revised report distinguishes live rule-based flags and simple forecasts from seeded candidate training, and records model-governance gaps without claiming predictive accuracy.
+- The report now names the QC Platform repository, distinguishes it from the separately registered mockup and JAWN research material, labels proposed work as not implemented, and explains what a future code transfer would entail.
 - Generated PDF and HTML outputs are kept in the ignored `generated-artifacts/` directory; source report and source notes remain in `research/`.
