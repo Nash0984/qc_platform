@@ -166,5 +166,77 @@
     "publishedDate": "Version date not established",
     "tier": 1,
     "evidencePath": "research/sources/federal-workflow-snippets.md"
+  },
+  {
+    "key": "github-giannella-snap-qc",
+    "title": "Better Government Lab SNAP QC rule-list research repository",
+    "url": "https://github.com/giannella/snap_qc/tree/428e618c85bf86e3fbefa35df196d7aefc2ad2ef",
+    "publishedDate": "Main revision 2026-11-08; checked 2026-11-10; Apache-2.0",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-policyengine-snap-qc-sim",
+    "title": "PolicyEngine SNAP QC sample-uncertainty simulator",
+    "url": "https://github.com/PolicyEngine/snap-qc-sim/tree/718fac92da2508ed6e04405fbd4d52d7172adeb1",
+    "publishedDate": "Main revision 2026-10-30; checked 2026-11-10; Apache-2.0",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-policyengine-snap-targets",
+    "title": "PolicyEngine SNAP error-rate target calculator",
+    "url": "https://github.com/PolicyEngine/snap-error-rate-targets/tree/968abc8f3f0095ac33fdc9e610881a99a29fe2c5",
+    "publishedDate": "Main revision 2026-11-07; checked 2026-11-10; MIT",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-samplics-svy",
+    "title": "Samplics svy complex-survey analysis library",
+    "url": "https://github.com/samplics-org/svy/tree/6df9543f963f20406c51f1e164544de637469b5a",
+    "publishedDate": "Main revision and release 0.37.0 on 2026-11-10; MIT",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-rti-sampleselectr",
+    "title": "RTI International SampleSelectR survey-sampling package",
+    "url": "https://github.com/RTIInternational/SampleSelectR/tree/65df748dba0f0cf45140c88c9c34bce6dbeac1a2",
+    "publishedDate": "Main revision 2026-09-01; GPL-3.0",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-nava-strata-rules",
+    "title": "Nava PBC Strata Rules Engine documentation",
+    "url": "https://github.com/navapbc/strata-sdk-rails/blob/fab9c6b09a2266164eabd41a607b13058b19b25a/docs/strata-rules-engine.md",
+    "publishedDate": "Revision checked 2026-11-10; Apache-2.0; feature documented as work in progress",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-fairlearn",
+    "title": "Fairlearn group-fairness assessment toolkit",
+    "url": "https://github.com/fairlearn/fairlearn/tree/4b2aa83bddf0b0e7ae1202e787a6ec6050a24204",
+    "publishedDate": "Main revision 2026-11-07; release 0.15.0; MIT",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-nava-snap-qc-experiments",
+    "title": "Nava PBC SNAP QC payment-error experiments",
+    "url": "https://github.com/navapbc/snap-qc-per-experiments/tree/220bdad936b0ecc7a32bce26e9fd52df58aa364d",
+    "publishedDate": "Main revision 2026-10-30; no license file found",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "github-snap-qc-analysis",
+    "title": "Public SNAP QC preregistered analysis",
+    "url": "https://github.com/JakPot42/snap-qc-analysis/tree/81b3e19712ee4490007812e6a7e53a562367be3a",
+    "publishedDate": "Main revision 2026-10-11; MIT",
+    "tier": 2,
+    "evidencePath": "research/sources/github-solutions-2026-11-10.md"
   }
 ]
