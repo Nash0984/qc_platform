@@ -43,7 +43,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="rail-foot">Evidence cutoff<br /><b>November 10, 2026</b></div>
+        <div className="rail-foot">Evidence cutoff<br /><b>November 11, 2026</b></div>
       </aside>
       <main id="report-content">
         <header className="topbar">
@@ -60,7 +60,7 @@ function App() {
           <div className="hero-mark" aria-hidden="true"><div className="orbit orbit-a" /><div className="orbit orbit-b" /><div className="orbit orbit-c" /><div className="core">QC</div></div>
         </section>
         <div className="stats">
-          <div><b>24</b><span>cited public sources</span></div>
+          <div><b>26</b><span>cited public sources</span></div>
           <div><b>8</b><span>market alternatives</span></div>
           <div><b>4</b><span>priority roadmap stages</span></div>
         </div>
@@ -79,7 +79,7 @@ function App() {
             </article>
           ))}
         </div>
-        <footer className="footer"><span>QC PLATFORM · COMPETITIVE REVIEW</span><span>Evidence cutoff · November 10, 2026</span></footer>
+        <footer className="footer"><span>QC PLATFORM · COMPETITIVE REVIEW</span><span>Evidence cutoff · November 11, 2026</span></footer>
       </main>
     </div>
   );

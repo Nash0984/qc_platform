@@ -4,4 +4,4 @@
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Living policy manual](manual-experience.md) — Modernization and streaming chat belong in the actual application; mockups are supporting material only.
 - [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
-- [Project boundaries and code provenance](project-boundaries-and-code-provenance.md) — Distinguish outside products from current code; assess beneficial reuse and transfer costs against verified target behavior.
+- [Project boundaries and code provenance](project-boundaries-and-code-provenance.md) — Build a white-label benefits/tax accuracy platform with SNAP focus; reuse existing ML without crossing data boundaries.

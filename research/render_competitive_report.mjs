@@ -185,7 +185,7 @@ for (let page = 1; page <= totalPages; page += 1) {
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7.5);
   pdf.setTextColor(...colors.muted);
-  pdf.text("QC Platform  •  Competitive review  •  November 10, 2026", margin, pageHeight - 18);
+  pdf.text("QC Platform  •  Competitive review  •  November 11, 2026", margin, pageHeight - 18);
   pdf.text(`${page} / ${totalPages}`, pageWidth - margin, pageHeight - 18, { align: "right" });
 }
 

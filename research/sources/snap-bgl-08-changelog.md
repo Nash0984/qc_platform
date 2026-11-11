@@ -1,0 +1,388 @@
+Source: https://raw.githubusercontent.com/giannella/snap_qc/eedb3f5027d1e22905c69734a96635c46d031033/CHANGELOG.md
+Title: 
+Fetched: 2026-11-11T10:21:37.342Z
+
+# Changelog
+
+All notable changes to this repository are recorded here, newest first.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+version numbers follow the policy in [VERSIONING.md](VERSIONING.md).
+
+If you only read one thing before updating: the **Changed** and **Removed**
+sections of each release tell you whether anything you currently run or read
+moved or behaves differently.
+
+## [Unreleased]
+
+## [2.7.0] - 2026-10-06
+
+If you use the delivery lists or the state workbooks, re-download them:
+every list was re-mined, so rules and rule numbers differ from v2.6.0. The
+workbooks are on the v2.7.0 release page.
+
+### Changed
+- **Rule cutoffs on dollar amounts are in 2026 dollars.** This covers
+  income, deductions, rent and utilities. The workbooks adjust pasted
+  amounts automatically, based on each case's fiscal year. If you apply
+  the rules outside the workbook, or build features from your own case file
+  for `INCL_mine_internal_and_blend_with_national_v2.R`, convert amounts the
+  way the munging script's CPI step does (the `cpi_inflate_vars` block; CPI
+  values in `additional_data/year_data.csv`). On rules applied three years
+  after their data, this raised precision about 7% and error dollars caught
+  14-16% (findings section 41).
+- **Total deductions include the standard and homeless deductions**, so
+  rules on `total_deductions_by_hh_size` are not comparable with v2.6.0
+  rules on the same variable.
+- **The SUA tier counts utility costs within $10 of the state standard as
+  at the standard.**
+- **All delivery lists re-mined** on the updated data: 98 blended lists, 98
+  national-only lists, and the rule sheet.
+- **Every state gets a national-only list at both budgets**, beside its
+  blended list (v2.6.0 shipped national-only lists only where a
+  one-year-ahead test favored them). The blended list stays the default and
+  the workbooks use it; check both against your own newer cases (see
+  `state_delivery_lists/README.md`).
+
+### Added
+- Workbooks for every state except DC and Georgia, as `.xlsb` files, with
+  federal tables through FY2027. Illinois is included.
+
+### Moved
+- The national pool artifact is now
+  `state_delivery_lists/national_rule_pool_2022_2024_v270.rds`; the v2.5.0
+  pool moved to `archive/`. `INCL_mine_internal_and_blend_with_national_v2.R`
+  reads the new one.
+
+## [2.6.0] - 2026-08-24
+
+If you use the ready-built blended lists, re-download them: every blended
+list was replaced with the SUA-tier vocabulary version. Filenames and
+columns are unchanged. The per-state Excel workbooks debut in this release
+as downloadable release assets.
+
+### Changed
+- **All 98 blended delivery lists replaced with the SUA-tier vocabulary
+  versions**: `utilities_sua` (a three-level standard-utility-allowance
+  tier) replaces raw `utilities` dollars among the mined features, so
+  utility rules keep meaning the same thing when SUA levels reset each
+  October. The one-year-ahead benchmark behind the swap is
+  `methods/v250_benchmark_2024_utilrel/result_2026-08-22.md` (the utility
+  family's held-out reach-collapse fell from about 3.0x the non-utilities
+  reference to 0.16x, list medians non-inferior at both budgets).
+  Filenames, schema, walk, and gates are unchanged.
+- **`utilities_sua` is redefined to an external anchor**: the tier now
+  compares a case's utility amount to the state's published
+  heating/cooling standard for the review year (new
+  `additional_data/state_sua.csv`), replacing the modal anchor computed
+  from the data and its $200 band. A state-year with no published
+  standard yields a missing tier. The benchmark above ran under the
+  earlier definition; its replication under this one is pending.
+- **Feature construction consolidated into `features.R`**
+  (`add_external_data`, `standardize_data`): the error threshold and
+  flag, standard medical deduction, Medicare Part B premium, maximum
+  shelter deduction, and child-support standardization moved out of the
+  munging script. Gross income is now recomputed as earned plus unearned
+  for every row (previously only for child-support-exclusion rows); the
+  frame's row universe and error rate are unchanged.
+- **Delivery-transform gates in the workbook build** (2026-08-22): the
+  rule list a workbook carries is the state's delivery list after four
+  quality gates. Rules conditioning on `count_divisible_by_100` are
+  dropped; `bbce_state_i` conditions trivially true for the state are
+  stripped (a single state's data is single-regime), with rules that
+  then never fire dropped; rules whose `medical_deductions` threshold
+  falls in the state's standard-medical-deduction dead zone (between the
+  training-era and current SMD, where meaning silently shifts when the
+  SMD moves) are dropped; rules testing a dollar interval with
+  relative width under 5% are dropped (pre-registered bar in
+  `methods/width_floor_rewalk/`); and rules whose interval on
+  `rawben_rel_max` or `unc_rawben_rel_max` spans less than 0.10 absolute
+  are dropped unless the interval contains 1.0, the at/over-maximum
+  boundary (2026-08-24; the relative floor cannot see thin ratio slices
+  near 1.0); and rules with a two-sided dollar interval sitting entirely
+  at or below $5 (e.g. earned income per person between $0.06 and $1.27)
+  are dropped — the crumbs-not-income region, an artifact signature
+  under investigation, held out pending a pipeline fix (2026-08-24).
+  The delivery CSVs themselves are untransformed.
+- The Step 3 tab of the state workbooks drops its sort/overlap note row
+  (headers move up one row), and instruction text throughout the
+  workbook was rewritten for clarity.
+
+### Added
+- **Per-state Excel workbooks as release assets**: one
+  `SNAP_flagging_rules_<ST>.xlsx` per state with a delivery list,
+  downloadable from this release's Assets section (46 states at release;
+  Illinois's workbook joined the same Assets on 2026-09-15 once its
+  formulas carried the state's standard-deduction offset, see Unreleased;
+  the District of Columbia and Georgia are held back pending review of
+  their unusually short rule lists). Paste internal cases
+  into the yellow columns and every figure recomputes; rules are kept or
+  dropped in the Include? column. Built by
+  `methods/excel_rules_for_states/make_state.py`; the workbook carries
+  the new `utilities_sua` definition with the state's per-year standard
+  on a hidden reference sheet.
+- **National-only delivery lists** (`national_delivery_<State>_2022_2024_budgetXX.csv`)
+  in `state_delivery_lists/`, for the 43 states (5% budget; 36 at 10%)
+  where a three-arm one-year-ahead evaluation showed the national pool
+  alone matching or beating the blend. Same schema, walk, artifact
+  gates, and characterization columns as the blended lists; the folder
+  README documents the selection rule and its single-test-year limit.
+  Four more cells (Michigan at both budgets, California and Maine at
+  10%) carry one because their national-vs-blended verdict reversed
+  between the July study and the current evaluation - not stable, so
+  both list types ship. Blended lists are unchanged and remain the
+  default.
+- `additional_data/state_sua.csv`: the per-state, per-year heating/cooling
+  standard utility allowance table that anchors `utilities_sua`.
+- `INCL_mine_internal_and_blend_with_national_v2.R` (2026-08-18): mines a
+  state's INTERNAL case file with the shipped recipe and blends the
+  result with the published national pool artifact
+  (`state_delivery_lists/national_rule_pool_2022_2024_v250.rds`); no
+  public frame needed, with validity judged only by the state's held-out
+  internal period.
+
+### Fixed
+- The munging script's tail referenced `df` before it was assigned after
+  the feature-construction refactor; the feature output now lands in
+  `df` directly.
+
+### Removed
+- `first5_splits_by_state.csv` (unused).
+
+## [2.5.0] - 2026-08-14
+
+If you use the ready-built lists, re-download them: every list was rebuilt
+from a fresh mine on corrected data. Filenames are unchanged; every
+previous column is still present with its previous name and meaning, with
+new columns appended and `rank`/`role` moved to the front.
+
+### Fixed
+- **The benefit-reconstruction defect behind the near-maximum artifact**
+  (findings section 28) was repaired in the munging script: unreversed
+  sub-threshold benefit corrections, an earned-income deduction flooring
+  difference, two shelter-deduction floors, and an Illinois-specific
+  standard-deduction offset. Cases where the recorded benefit sits at or
+  above the maximum while the reconstruction lands below (the failure
+  signature) fell from 4,011 to 571 on 2022-24, and clean-case agreement
+  within $1 rose from 95.6% to 97.9% (findings section 38). The frame,
+  and everything mined from it, is rebuilt on the corrected code.
+
+### Changed
+- **All 49 states' delivery lists rebuilt with a fresh 2022-24 mine on
+  the corrected frame.** On the one-year-ahead benchmark (recipe mined on
+  2022-23, walked on each state's 2024), the new lists beat the shipped
+  v2.4.0 lists paired per state: median delivered precision +0.0232 at
+  the 5% review budget (mean +0.0124; 8 of 49 states worse than -0.05,
+  14 better than +0.05) and +0.0300 at 10% (mean +0.0227; 3 worse, 15
+  better), with dollar recall also up at both budgets (findings
+  section 39).
+- **The mining vocabulary adds per-household-size income amounts and
+  replaces the case-level categorical-eligibility code with a state-level
+  BBCE regime flag** (`bbce_state_i`: does the state run broad-based
+  categorical eligibility). The case-level code was recoded in the
+  FY2024 public file, which made rules built on it read the data era
+  instead of the case; the regime flag is stable across 2022-24 and
+  agrees with the USDA state-options file in 98 of 98 state-years.
+- **Rules that key on the remaining reconstruction-failure cases are
+  dropped before the fill.** Any rule with at least 25% of its training
+  flags or caught errors on those cases is removed: 21 of 60,920
+  national rules (0.03%) trip the flag-share trigger, 1,864 more the
+  caught-errors trigger, about 2.7% of the median blended pool in all.
+  No tagged rule reaches any list's top 10; re-walking every list with
+  the tagged rules removed changes the median state's benchmark
+  precision by 0.000 (findings section 38).
+- Indicator-variable conditions in rule text are canonicalized to
+  `>= 1` / `<= 0` (previously they rendered with arbitrary split points
+  such as `>= 0.5030899`), collapsing 194 cosmetic variants of the same
+  conditions.
+
+### Added
+- **Rule-characterization columns on every delivery list** (findings
+  section 29): what each rule's error cases look like nationally --
+  `n_error_cases_national`, element and nature group headlines,
+  `found_in_case_record`, `share_overissuance`,
+  `timing_at_certification`, `cause_agency`. The full sheet (every share
+  with its Wilson interval) ships alongside as
+  `state_delivery_lists/rule_characterization.csv`, joinable on
+  (`hh`, `rule`).
+- Measurement-artifact audit columns on every list (`mm_share_flags`,
+  `mm_share_errors`, `mm_inflation`), so the residue of the
+  reconstruction defect stays visible per rule.
+- Findings 38-39: the reconstruction fix and artifact-gate record, and
+  the v2.5.0 benchmark behind this release.
+
+### Notes
+- The state pools are mined per household-size stratum on the same
+  19-feature vocabulary as the national pool; 23 of 49 states contribute
+  their own rules to at least one core list.
+- As with v2.4.0, the lists are one fresh mine of the current recipe
+  (findings 31: the deep pool is stable across mining draws; the top of
+  any one list is one of many near-equivalent orderings).
+
+## [2.4.0] - 2026-08-07
+
+If you use the ready-built lists, re-download them: every list was rebuilt.
+Filenames, columns, and script interfaces are unchanged.
+
+### Changed
+- **The delivery builder's fill walk applies a fresh-share floor.** A rule
+  now earns its list slot only if at least half of the cases it flags are
+  not already flagged by higher-ranked rules (fresh share
+  f = new cases / flagged cases >= 0.50); slots that would have gone to
+  mostly-redundant rules refill from deeper ranks at unchanged review
+  workload. Validated on two independent eras with pre-registered bars at
+  every stage (`methods/modeling_findings.md` sections 33-34). On the
+  deployment benchmark (mined 2022-23, scored on each state's 2024) the
+  floor improves the median state's delivered precision by +0.012 at the
+  5% review budget (mean across states +0.015) and +0.006 at 10% (mean
+  +0.009), at review workload unchanged by construction and dollar recall
+  essentially unchanged at both budgets; 3 of 49 states move worse than
+  -0.05 at the 5% budget. Two new builder knobs:
+  `SORT_WALK_USE_FRESH_SHARE` (TRUE by default; FALSE restores the
+  previous walk exactly and ignores the threshold) and
+  `SORT_WALK_MIN_FRESH_SHARE` (0.50, the threshold that cleared both eras'
+  pre-registered bars; the section 34 addendum records why the
+  higher-median 0.60 alternative was not shipped).
+- **All 49 states' delivery lists rebuilt with the fresh-share walk**,
+  under the existing filenames, from the same cached rule pools as the
+  previous lists: the vocabulary, admission, and ranking are unchanged;
+  only which rules earn list slots moved.
+- State delivery lists rebuilt with a uniform 13-column schema (carried
+  from the pre-release period): every list carries
+  `dollars_per_flag_train`, and 14 states still built under the
+  pre-v2.3.0 raw-precision admission now use the v2.3.0
+  Benjamini-Hochberg admission (findings 19), matching every other state.
+
+### Added
+- Findings 27-34: the studies behind this release, including the
+  evaluation-cost certificate (27), the near-max reconstruction artifact
+  (28), rule characterization (29), the ordering and seed-stability
+  studies (30-31), the marginal-precision diagnostic that motivated the
+  floor (32), and the floor's two-era validation (33-34).
+- `methods/findings_ledger.md` (one row per claim: status and tested
+  scope), `methods/known_constraints.md`, and GUIDANCE.md rebuilt as a
+  rendering of the ledger's deployment-relevant rows.
+
+### Notes
+- The lists are one fresh mine of the current recipe. The ranger forest is
+  not thread-pinned, so re-mining on a different machine gives a different
+  draw; xgboost and the filters are deterministic. Findings 31 measured
+  this directly: different mining draws cover 96% the same errors by depth
+  20,000, while any single budget-sized list catches about half the same
+  errors as another draw's - the deep pool is stable, the top of any one
+  list is one of many near-equivalent orderings.
+
+## [2.3.0] - 2026-07-17
+
+No action needed: filenames, columns, and script interfaces are unchanged.
+
+### Changed
+- **The delivery builder's admission test.** A candidate rule was
+  previously admitted if it flagged at least 30 training cases, had raw
+  precision of at least 0.05, and was above its stratum's base error
+  rate. It is now admitted if a Benjamini-Hochberg test (false-discovery
+  rate 10%) rejects "precision at or below the stratum base rate" and it
+  flags at least 30 training cases. The new test sets its own bar from
+  the number of candidates and the strength of their evidence, which
+  matters when the code runs on data of a different size than ours. On
+  two held-out years it matched the previous filter at the 5% review
+  budget and was slightly better at 10% (`methods/modeling_findings.md`
+  section 19). The previous filter remains available (`ADMISSION <-
+  "legacy"` in the builder).
+- **All 19 states' delivery lists rebuilt with the new admission test**,
+  under the existing filenames. Differences from the previous lists are
+  small; the evidence for the change is in the findings file, not in
+  large deliverable movements.
+
+### Added
+- Findings 17-22: the selection-method studies behind this release,
+  including the approaches that were tested and not adopted.
+
+## [2.2.0] - 2026-07-16
+
+No action needed: filenames, columns, and script interfaces are unchanged.
+
+### Changed
+- **All 19 states' delivery lists refreshed onto one recipe and one
+  schema**: the any-error vocabulary with the 12-column provenance schema,
+  under the existing filenames. This replaces the 10 lists briefly
+  published from five-frame mining, a vocabulary change that a
+  train-2022-23/test-2024 benchmark showed was worse at the 5% review
+  budget (median precision 0.306 vs 0.324) and that three rescue attempts
+  (higher stringency, near-duplicate collapse, shrinkage estimates) did
+  not repair. Details in `methods/design_selection_layers_v3.md`.
+
+### Added
+- The machinery/goal separation made explicit: a "Statistics and goal
+  metrics" section in the README and breadcrumbs in the driver scripts.
+  The mining and evidence machinery is general purpose; the ranking
+  statistic + goal metric are a module the user chooses. The default,
+  validated pairing keeps the plain filenames; any future non-default
+  pairing will carry its label in the filename, so an unlabeled file
+  always means "the recommended list."
+- Pipeline and process figures in the README
+  (`presentation_figures/pipeline_option_B.png`, `refinement_loop.png`).
+- Measured: per-rule error-dollar size persists from training to a future
+  year more strongly than precision does (`dollar_persistence_check_v2.R`),
+  which is groundwork for a dollar-prioritizing pairing.
+
+Work in progress on a revised rule-selection method (see
+`methods/design_selection_layers_v3.md`): admission by false-discovery-rate
+control instead of a fixed confidence cutoff, grouping of near-duplicate
+rules into families with labeled substitutes, and shrinkage-based precision
+estimates. Nothing ships until it passes validation on held-out years;
+current scripts and lists are unaffected.
+
+## [2.1.0] - 2026-07-14
+
+### Added
+- `state_delivery_lists/`: ready-built, ranked rule lists per state (5% and
+  10% review budgets), with a README defining every column. This folder is
+  the recommended starting point for states.
+- Rule provenance columns in newly built delivery lists: which engine(s) and
+  which mining pass(es) produced each rule, plus per-state flag counts
+  (`pool`, `engines`, `mined_frames`, `n_flagged_state`, `n_new_at_rank`).
+- `INCL_build_blended_delivery_list_v2.R` promoted to a top-level script:
+  it is self-contained (mines its own rule pools) and is the recommended
+  v2 entry point.
+
+### Changed
+- Repository layout: v1 output folders moved to `archive/`
+  (`inclusion_rules_by_hh_size`, `exclusion_rules`,
+  `inclusion_rules_combined_hh_sizes`, `code_for_single_model_combined_HH_sizes`,
+  `state_rules_v2`); two v1-era study folders moved into `methods/`
+  (`compare_models_by_HHsize_vs_pooled`, `parameter_tuning`). File contents
+  are unchanged; only locations moved, and all in-repo references were
+  updated.
+- `state_delivery_lists/` currently contains two column layouts (10 states
+  on the newer provenance schema, 9 on the original 8-column schema); the
+  folder README documents both. A single-schema rebuild will follow the
+  selection-method validation.
+
+### Deprecated
+- Per-state threshold tuning (`state_threshold_gridsearch_v2.R`) as a default
+  workflow: an 18-state test on a future year showed it does not beat
+  deploying the national ranking as-is for the median state. The script
+  remains available; treat tuning as a fallback and validate on your own
+  held-out year.
+
+## [2.0.0] - 2026-07-06
+
+### Added
+- The v2 rule-mining pipeline: `rule_mining_helpers.R` (shared five-stage
+  machinery), `INCL_find_inclusion_rules_by_hh_size_v2.R`,
+  `EXCL_find_exclusion_rules_by_hh_size_v2.R`, regression test, and the
+  validation studies under `methods/` with results in
+  `methods/modeling_findings.md`.
+- Selection on the Wilson lower confidence bound of training precision,
+  which fixed the overstatement in raw-precision shortlists (a nominal
+  "20% precision" list had delivered ~10% out of sample).
+
+### Changed
+- v1 remains fully intact and documented; nothing v1 was removed or renamed
+  in this release. New projects should start with v2.
+
+## [1.x] - 2026-03 through 2026-06
+
+The original RuleFit/{pre}-based pipeline (initial commit 2026-03-16),
+preserved as documented in the README's legacy section. Changes in this
+period predate this changelog and are visible in the git history.

@@ -11,6 +11,7 @@
  */
 import {createHash} from 'node:crypto';
 import {wilson, type LabelledCase} from './second_look_backtest.js';
+import {canonicalizeBglRuleConditions} from './bgl_rule_normalization.js';
 import {FEATURE_NAMES, type FeatureName} from './second_look_features.js';
 import {
   STRATA,
@@ -132,7 +133,7 @@ function growRule(
   floor: number,
 ): Condition[] | null {
   let cover = [...cs];
-  const conds: Condition[] = [];
+  let conds: Condition[] = [];
   let best = wilson(cover.filter(c => c.error).length, cover.length).low ?? 0;
   // Broad rules generalise: a rule must cover at least 3% of the group's cases, and each added test must raise the lower bound by at least 0.02.
   const support = Math.max(
@@ -142,27 +143,40 @@ function growRule(
   // The gain a test must add scales down for rare outcomes: 2 points suits a 15 percent rate, and would rule out every test for a 1 percent rate.
   const baseRate = cover.filter(c => c.error).length / (cover.length || 1);
   const minGain = Math.min(TRAIN_LIMITS.minGain, 0.13 * baseRate);
-  while (conds.length < TRAIN_LIMITS.maxDepth) {
-    let pick: {k: Condition; cover: LabelledCase[]; low: number} | null = null;
+  let depth = 0;
+  while (depth < TRAIN_LIMITS.maxDepth) {
+    let pick: {
+      conditions: Condition[];
+      cover: LabelledCase[];
+      low: number;
+    } | null = null;
     for (const f of FEATURE_NAMES) {
       if (f === 'HH_size_n') continue;
       for (const t of cutPoints(cover, f)) {
         for (const op of ['>', '<='] as const) {
           const k: Condition = {feature: f, op, value: t};
-          if (conds.some(x => x.feature === f && x.op === op)) continue;
-          const sub = cover.filter(c => holds(c, k));
+          const conditions = canonicalizeBglRuleConditions([...conds, k]);
+          if (
+            !conditions ||
+            JSON.stringify(conditions) === JSON.stringify(conds)
+          )
+            continue;
+          const sub = cover.filter(c =>
+            conditions.every(condition => holds(c, condition)),
+          );
           if (sub.length < support) continue;
           const low =
             wilson(sub.filter(c => c.error).length, sub.length).low ?? 0;
           if (low > best + minGain && (!pick || low > pick.low))
-            pick = {k, cover: sub, low};
+            pick = {conditions, cover: sub, low};
         }
       }
     }
     if (!pick) break;
-    conds.push(pick.k);
+    conds = pick.conditions;
     cover = pick.cover;
     best = pick.low;
+    depth += 1;
   }
   return conds.length && best >= floor ? conds : null;
 }

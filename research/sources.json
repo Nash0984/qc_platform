@@ -238,5 +238,21 @@
     "publishedDate": "Main revision 2026-10-11; MIT",
     "tier": 2,
     "evidencePath": "research/sources/github-solutions-2026-11-10.md"
+  },
+  {
+    "key": "bgl-snap-qc-resource-page",
+    "title": "Better Government Lab SNAP QC resource page",
+    "url": "https://www.bettergovernmentlab.org/resources/snap",
+    "publishedDate": "Checked 2026-11-11",
+    "tier": 2,
+    "evidencePath": "research/sources/bgl-snap-qc-integration-2026-11-11.md"
+  },
+  {
+    "key": "bgl-snap-qc-v270-canonicalizer",
+    "title": "Better Government Lab snap_qc v2.7.0 canonicalizer source",
+    "url": "https://github.com/giannella/snap_qc/blob/eedb3f5027d1e22905c69734a96635c46d031033/rule_mining_helpers.R",
+    "publishedDate": "v2.7.0; commit eedb3f5027d1e22905c69734a96635c46d031033; Apache-2.0",
+    "tier": 2,
+    "evidencePath": "research/sources/bgl-snap-qc-integration-2026-11-11.md"
   }
 ]
