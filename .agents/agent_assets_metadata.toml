@@ -34,13 +34,13 @@ id = "izwsqt6MsTIGm8p20yur_"
 uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
 type = "pdf"
 title = "QC Platform competitive assessment"
-description = "Updated 34-page source-verified assessment with current product capabilities, live-manual changes, engineering verification, security findings, and a clear distinction between QC Platform and sibling projects."
+description = "Updated to match current application code, with eight prioritized build tracks, source boundaries, test results, and current UX corrections."
 logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
-content_hash = "sha256:e5dd6fddbadf28e8209e428eb8fe9c29429f6fcb974b5d561fb57c0cb2394bdc"
-size = 105236
-mtime_ms = 1794414004840
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/85f6feba-08b0-482f-9403-ed81d4c5d488"
-storage_version_token = "1794414191645806"
+content_hash = "sha256:26d4832ed300853a0bd5c883941dddedc085ed447f421baa58c4c2c6b98974c7"
+size = 114619
+mtime_ms = 1794438135341
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/6e060c99-8d09-4bbe-b093-6922e4c4ed45"
+storage_version_token = "1794438285323584"
 content_type = "application/pdf"
 
 [[outputs]]
