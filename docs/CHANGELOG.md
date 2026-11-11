@@ -12,6 +12,12 @@ How to read an entry:
 - Folders before 2026-10-20 use the old names `src/` and `web/`. They are now `server/` and `portal/`. The rename commit `e371214` left this file alone on purpose.
 - Rule ids such as X-19.1 name rows in the spec. `HG-` ids name human decision gates.
 
+## 2026-11-11 BGL rule normalization adapted under Apache-2.0
+
+- Added a typed adaptation of Better Government Lab `snap_qc` v2.7.0 rule canonicalization and wired it into the existing candidate trainer. Candidates are scored after threshold rounding; binary predicates are normalized without dynamic rule-string evaluation.
+- Synthetic learner tests now mark generated labels as seeded, so they cannot claim real accuracy.
+- Recorded the upstream source, release, license, modification scope, and exclusions. No R runtime, external package, model file, dataset, or household record was added.
+
 ## 2026-11-09 Case review walkthrough fixes and review findings, branch build/case
 
 - QC figures start as copies of the agency figure and must each be entered or confirmed. Until then no result shows, the computation cannot be accepted and the case cannot leave Determination.

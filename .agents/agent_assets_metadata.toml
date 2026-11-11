@@ -19,14 +19,14 @@ content_type = "image/png"
 id = "6UTeC6Pcw5o8WW1xPBHwu"
 uri = "file://research/notes.md"
 type = "text"
-title = "Research Notes: QC Platform Competitors"
-description = "Scope, evidence checklist and live findings log for the competitive review."
+title = "Research Notes: QC Platform benefits and tax accuracy"
+description = "The research plan and coverage checklist for expanding the QC Platform competitive assessment beyond SNAP QC."
 logical_id = "9feb1b3f-d2c9-4154-af00-9f035a3dda07"
-content_hash = "sha256:67c4b17bd73bd114c73c7201ec83f9599da59ef86bc6edd4e2d2a363cbb313db"
-size = 3816
-mtime_ms = 1794365343269
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9feb1b3f-d2c9-4154-af00-9f035a3dda07/47347193-e783-4d3b-b734-d9e2f3b322d6"
-storage_version_token = "1794365350655041"
+content_hash = "sha256:56ae20fbb6382d9ef18b9746dc74f01c99eb32d24c8ae0ed455f1797ca748cad"
+size = 4641
+mtime_ms = 1794392290419
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9feb1b3f-d2c9-4154-af00-9f035a3dda07/ff50d6cb-9f00-4ff5-8a92-b8fcc52a6bd5"
+storage_version_token = "1794392299794272"
 content_type = "text/markdown"
 
 [[outputs]]
