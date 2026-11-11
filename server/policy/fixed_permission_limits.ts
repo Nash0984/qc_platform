@@ -7,7 +7,7 @@
  * @see docs/ROLE_MODEL.md; QC Policy Memo 16-02; QC Policy Memo 17-01; 7 CFR 277.18(m)
  * @remarks
  * Data handled: none - role and permission names only.
- * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:reopen, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
+ * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: software:own, access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:reopen, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
 import {type AgencyConfig, rolesFor, validateInvariants} from '../config.js';
 
@@ -78,6 +78,13 @@ export function applyChanges(
   const out: AgencyConfig['roles'] = JSON.parse(JSON.stringify(roles));
   const problems: string[] = [];
   for (const c of changes) {
+    if (
+      c.role === 'software_owner' ||
+      [...c.add, ...c.remove].includes('software:own')
+    )
+      problems.push(
+        'Software ownership is reserved for trusted operator setup and cannot be changed through agency access settings.',
+      );
     const r = out[c.role];
     if (!r) {
       problems.push(`unknown role ${c.role}`);

@@ -319,22 +319,26 @@ export function Auth({onDone}: {onDone: () => void}) {
             {providerButtons}
           </>
         )}
-        {mode === 'break_glass_only' && (
+        {(mode === 'break_glass_only' ||
+          (mode === 'off' && S.pub?.ownerLocalSignIn)) && (
           <details
             className="mt-8 border-t pt-4 text-sm"
             open={providers.length === 0 || !!err}
           >
             <summary className="cursor-pointer text-muted-foreground">
-              Emergency administrator sign-in
+              {S.pub?.ownerLocalSignIn
+                ? 'Software owner or emergency administrator sign-in'
+                : 'Emergency administrator sign-in'}
             </summary>
             <p className="mt-2 mb-2 text-muted-foreground">
-              For emergencies only. Two people must approve before this account
-              works, and every use is logged.
+              {S.pub?.ownerLocalSignIn
+                ? 'For the operator-assigned software owner, or the approved emergency administrator. A passkey or security key is required; use is logged.'
+                : 'For emergencies only. Two people must approve before this account works, and every use is logged.'}
             </p>
             {passwordForm}
           </details>
         )}
-        {mode === 'off' && Err()}
+        {mode === 'off' && !S.pub?.ownerLocalSignIn && Err()}
       </Frame>
     );
   }

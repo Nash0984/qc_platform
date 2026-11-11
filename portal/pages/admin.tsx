@@ -192,7 +192,9 @@ export function Users() {
   ]);
   if (u.loading || h.loading) return <Loading />;
   if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
-  const roles = Object.keys(h.data!.roles).filter(r => r !== 'service_adapter');
+  const roles = Object.keys(h.data!.roles).filter(
+    r => r !== 'service_adapter' && r !== 'software_owner',
+  );
   /** Who decides privileged role requests, in the agency's own words, from gate HG-14 in the settings. */
   const decider = roleWords(
     h.data!.gates.find(g => g.id === 'HG-14')?.requiredRole ?? '',

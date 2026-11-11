@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, roleName} from '@/lib/api';
+import {api, has, fmtD, roleName, S} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -184,8 +184,10 @@ export default function BreakGlass() {
         sub="Use only when normal sign-in is not possible. Every sign-in with this account is recorded."
       />
       <Banner tone="warn">
-        Two people other than the requester must approve. The account then turns
-        on {limit} and switches itself off.
+        {S.me?.softwareOwner?.soloApproval
+          ? 'Your explicitly authorized solo software-owner approval can enable this account; it is recorded as a single-owner exception, not two independent approvals.'
+          : 'Two people other than the requester must approve.'}{' '}
+        The account then turns on {limit} and switches itself off.
       </Banner>
       {s && !s.configured && (
         <Banner tone="info">
@@ -248,7 +250,10 @@ export default function BreakGlass() {
                 </Chip>{' '}
                 <span className="ml-1">{r.reason}</span>
                 <div className="text-sm text-muted-foreground">
-                  Asked {fmtD(r.createdAt)} · {r.approvals} of 2 approvals
+                  Asked {fmtD(r.createdAt)} · {r.approvals} of{' '}
+                  {S.me?.softwareOwner?.soloApproval
+                    ? '1 authorized software-owner approval'
+                    : '2 approvals'}
                   {r.expiresAt ? ` · switches off ${fmtD(r.expiresAt)}` : ''}
                 </div>
                 {approving === r.id && (

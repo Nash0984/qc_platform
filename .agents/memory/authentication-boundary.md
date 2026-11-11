@@ -1,16 +1,19 @@
 ---
 name: QC Platform authentication boundary
-description: The owner account uses native QC Platform sign-in, not the connected Clerk service.
+description: Preserve application-owned authorization and identity isolation when introducing Clerk.
 ---
 
-Keep the owner's account on the existing QC Platform sign-in and agency role
-model. Connecting Clerk is not authorization to migrate this product's
-authentication or share another product's users or sessions.
+Keep ownership and application permissions in QC Platform's agency role model,
+independent of the identity provider. The user later explicitly authorized
+adding or migrating QC Platform sign-in to Clerk; the earlier native-only choice
+is not a standing prohibition on that work.
 
-**Why:** On 2026-11-10, after being offered Clerk development sign-in or native
-QC Platform sign-in for the owner account, the user explicitly selected the
-existing QC Platform sign-in.
+**Why:** The initial native-sign-in choice was followed by an explicit Clerk
+migration choice. A connected integration alone does not prove the application
+uses it, and changing sign-in must not lose the software owner's privileges.
 
-**How to apply:** Use the native first-administrator bootstrap and preserve
-separation of duties. Obtain an explicit new migration request before changing
-authentication providers. Do not infer such a request from a connector chip.
+**How to apply:** Verify current runtime authentication before changing it.
+Preserve existing credentials and explicit ownership during any staged migration;
+verify identity linking and MFA. Do not share sibling-product users or sessions,
+or assume development identities exist in production. Apply the authorized solo
+owner exception from software-ownership.md, not a blanket agency-admin bypass.

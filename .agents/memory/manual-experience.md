@@ -5,8 +5,8 @@ description: Product scope for modernization of the living policy manual.
 
 Modernize the actual QC Platform manual experience, including a streaming chat interface. Mockups can support review but are not the deliverable.
 
-The manual and chat are one product experience, not separate destinations. All policy calculations must use the same rules engine as the rest of QC Platform; a model may explain supported results, not invent a parallel calculator.
+The manual and chat are one product experience, not separate destinations. The shared neurosymbolic rules engine is authoritative for policy information, calculations and citations, not just numerical answers. Its rule records, effective-date/jurisdiction resolution, derivation traces and registered primary sources must ground the manual and chat. A model may explain supported results, not invent a parallel calculator or policy knowledge base.
 
-**Why:** The user explicitly approved the newer visual direction, reiterated that it must be built into the application rather than only a mockup, and specified that manual/chat must be one experience using the same rules engine as everything else.
+**Why:** The user explicitly approved the newer visual direction, reiterated that it must be built into the application rather than only a mockup, and specified that manual/chat must be one experience using the same rules engine as everything else. The user identifies this unified neurosymbolic foundation as the product's true competitive advantage.
 
-**How to apply:** Prioritize the existing application's screens and working behavior. Preserve the separate QC Platform product identity, policy sources, and existing authorization boundaries.
+**How to apply:** Prioritize the actual application's screens and behavior. Trace policy statements and citations back to the shared engine's records, registered sources or computed trace; never substitute an independent citation dictionary or an LLM's unsupported knowledge for that authority. Verify the current code instead of assuming a disconnected manual from old reports. Preserve QC Platform's separate identity and authorization boundaries.
