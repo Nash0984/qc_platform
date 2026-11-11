@@ -96,7 +96,7 @@ function RouteNotice({
       <h1>{heading}</h1>
       <p>
         {unavailable
-          ? 'Your account is not allowed to open this page. Your access has not changed. Contact your system administrator if you think you need access.'
+          ? 'Your account is not allowed to open this page. Your access has not changed. Contact your agency administrator if you think you need access.'
           : 'We could not find a page at this address. Check the link or return to Home.'}
       </p>
       <a
