@@ -3,3 +3,4 @@
 - [Authentication boundary](authentication-boundary.md) — The user chose native QC Platform owner sign-in; a connected Clerk service does not authorize migration.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Living policy manual](manual-experience.md) — Modernization and streaming chat belong in the actual application; mockups are supporting material only.
+- [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
