@@ -33,14 +33,14 @@ content_type = "text/markdown"
 id = "izwsqt6MsTIGm8p20yur_"
 uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
 type = "pdf"
-title = "Updated QC Platform Benefits and Tax Accuracy Assessment"
-description = "Revised to separate live implementation from stale readiness/parity reports. Includes current code evidence, 50 cited sources, SNAP and broader benefits/tax competition, and the product roadmap. Report preview and 518 targeted application tests were verified."
+title = "QC Platform competitive and deployment assessment"
+description = "Updated 28-page report with the current Replit deployment status, required production configuration, build checks, and deployment blockers."
 logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
-content_hash = "sha256:bd16f579a577730db80862096ae2ee2eb1be5a0467871cdd18308d4dccc6cbbd"
-size = 82810
-mtime_ms = 1794404129708
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/2e5451dd-7f35-493b-91b0-9e31d91e5233"
-storage_version_token = "1794404190954611"
+content_hash = "sha256:939b34e75d82307febe6442e4a4155fdaa87f2a54b1207b4d9675c002828b37a"
+size = 85418
+mtime_ms = 1794404794768
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/7eb031ef-b947-45e6-80a0-8f487b7e52d4"
+storage_version_token = "1794404841397027"
 content_type = "application/pdf"
 
 [[outputs]]
