@@ -62,8 +62,8 @@ else
   fi
   # The running app does not need the temporary bootstrap credential.
   unset QCP_OWNER_INITIAL_PASSWORD
-  # The synthetic development copy may start without a scanner; upload service
-  # refuses to save any file until scanning is configured. Production still
-  # refuses to start without a TLS scanner.
-  exec npm run dev
+  # The preview scanner is local, TLS-wrapped, version-checked and tested with
+  # synthetic clean and EICAR content before the app starts. Uploads still fail
+  # closed if the optional scanner cannot be started.
+  exec bash scripts/start-preview-with-clamav.sh
 fi
