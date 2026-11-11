@@ -13,3 +13,9 @@ Solo exceptions must agree across authorization, interface and database integrit
 **Why:** Sole-operator authority is intentional, but it does not constitute two-person assurance. Backend-only permission changes can still leave the actual workflow blocked by database independence constraints.
 
 **How to apply:** Exercise real approval transactions with an owner-only synthetic principal and verify ordinary staff still cannot self-approve.
+
+The user reports that they can access the owner account, but the owner experience is clunky, disjointed and incomplete.
+
+**Why:** Successful authentication and role access do not establish that the owner's end-to-end workflow is usable or complete.
+
+**How to apply:** Treat owner UX as a distinct product concern. Assess the connected owner journey and its missing or fragmented steps; do not infer that account access alone resolves usability.
