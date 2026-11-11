@@ -33,14 +33,14 @@ content_type = "text/markdown"
 id = "izwsqt6MsTIGm8p20yur_"
 uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
 type = "pdf"
-title = "QC Platform Benefits and Tax Accuracy Competitive Assessment"
-description = "Completed 27-page assessment with 50 cited sources, a SNAP QC analysis, benefits and VITA/tax market coverage, current-vs-roadmap capability boundaries, sibling-product reuse, and isolated multi-program ML recommendations."
+title = "Updated QC Platform Benefits and Tax Accuracy Assessment"
+description = "Revised to separate live implementation from stale readiness/parity reports. Includes current code evidence, 50 cited sources, SNAP and broader benefits/tax competition, and the product roadmap. Report preview and 518 targeted application tests were verified."
 logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
-content_hash = "sha256:e7cc9392053b4a81ca609f140a9a3a6ca3485c4fa891eef49aa50e6cee26d0b4"
-size = 84155
-mtime_ms = 1794402756277
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/d6ac9a3a-9dec-47c8-b406-b99cbb8ca484"
-storage_version_token = "1794402793255797"
+content_hash = "sha256:bd16f579a577730db80862096ae2ee2eb1be5a0467871cdd18308d4dccc6cbbd"
+size = 82810
+mtime_ms = 1794404129708
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/2e5451dd-7f35-493b-91b0-9e31d91e5233"
+storage_version_token = "1794404190954611"
 content_type = "application/pdf"
 
 [[outputs]]
