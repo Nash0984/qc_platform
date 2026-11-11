@@ -135,8 +135,14 @@ async function world(trustIdpMfa = false) {
     return r;
   };
   /** Starts a sign-in the way a browser does and returns the id of the request the platform sent to the provider. */
-  const start = async () => {
-    const r = await call('GET', '/api/auth/saml/okta/login');
+  const start = async (returnTo?: string) => {
+    const r = await call(
+      'GET',
+      '/api/auth/saml/okta/login' +
+        (returnTo === undefined
+          ? ''
+          : '?return=' + encodeURIComponent(returnTo)),
+    );
     assert.equal(r.statusCode, 302);
     const loc = new URL(String(r.headers.location));
     assert.equal(loc.origin + loc.pathname, IDP + '/sso');
@@ -154,6 +160,39 @@ async function world(trustIdpMfa = false) {
   const who = async () => (await call('GET', '/api/auth/me')).json();
   return {...w, call, start, acs, who};
 }
+
+test('SAML start uses the configured IdP and ACS accepts only safe local return paths', async () => {
+  const w = await world();
+  const candidates = [
+    {input: '/cases/abc?tab=income', expected: '/#/cases/abc?tab=income'},
+    {input: 'https://evil.example/', expected: '/'},
+    {input: '//evil.example/x', expected: '/'},
+    {input: '/%2f%2fevil.example/x', expected: '/'},
+    {input: '/%252f%252fevil.example/x', expected: '/'},
+    {input: '/x\\y', expected: '/'},
+    {input: '/%5cy', expected: '/'},
+    {input: '/%255cy', expected: '/'},
+    {input: '/x\n//evil.example', expected: '/'},
+    {input: '/x%0a//evil.example', expected: '/'},
+    {input: '/x%250a//evil.example', expected: '/'},
+    {input: '/x%0d%0aLocation:%20https://evil.example', expected: '/'},
+    {input: '/%ZZ', expected: '/'},
+  ];
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    const reqId = await w.start(candidate.input);
+    const done = await w.acs(
+      response({
+        inResponseTo: reqId,
+        email: 'return.test@state.example',
+        groups: ['qc-sups'],
+        assertionId: `_return${i}`,
+      }),
+    );
+    assert.equal(done.statusCode, 302, done.body);
+    assert.equal(done.headers.location, candidate.expected, candidate.input);
+  }
+});
 
 test('S-1.1: a signed SAML answer creates the account on first sign-in and gives the role mapped from the group', async () => {
   const w = await world();
