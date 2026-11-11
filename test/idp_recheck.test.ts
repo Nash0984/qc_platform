@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import {createServer, type Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
-import {apiEnv} from './support.js';
+import {apiEnv, BASE_URL} from './support.js';
 import {loadStateConfig, AgencyConfigSchema} from '../server/config.js';
 import type {AgencyConfig} from '../server/config.js';
 import type {AddressInfo} from 'node:net';
@@ -34,6 +34,7 @@ const idpState: {sub: string; refuse: boolean} = {
   refuse: false,
 };
 const codes = new Map<string, {nonce: string; sub: string}>();
+let alternateAuthorizationEndpoint: string | undefined;
 
 /** A stand-in OpenID provider: discovery, keys, an authorization endpoint that answers at once, and a token endpoint. */
 const idp: Server = createServer(async (req, res) => {
@@ -44,7 +45,8 @@ const idp: Server = createServer(async (req, res) => {
     return res.end(
       JSON.stringify({
         issuer: base,
-        authorization_endpoint: `${base}/auth`,
+        authorization_endpoint:
+          alternateAuthorizationEndpoint ?? `${base}/auth`,
         token_endpoint: `${base}/token`,
         jwks_uri: `${base}/jwks`,
         response_types_supported: ['code'],
@@ -199,6 +201,14 @@ async function world() {
   ) => {
     const s = await req(b, 'GET', start);
     assert.equal(s.status, 302);
+    const authorize = new URL(s.location!);
+    assert.equal(authorize.origin, ISSUER, 'only the configured IdP origin');
+    assert.equal(authorize.pathname, '/auth');
+    assert.equal(
+      authorize.searchParams.get('redirect_uri'),
+      `${BASE_URL}/api/auth/oidc/test/callback`,
+      'the callback stays on the configured platform route',
+    );
     const atIdp = await fetch(s.location!, {redirect: 'manual'});
     const cb = new URL(atIdp.headers.get('location')!);
     return req(carry ?? b, 'GET', cb.pathname + cb.search);
@@ -427,10 +437,19 @@ test('only a page path inside the app is kept as the place to return to', async 
   idpState.refuse = false;
   const w = await world();
   for (const bad of [
-    '//evil.example/x',
     'https://evil.example',
+    '//evil.example/x',
+    '/%2f%2fevil.example/x',
+    '/%252f%252fevil.example/x',
     '/x\\y',
+    '/%5cy',
+    '/%255cy',
     'javascript:alert(1)',
+    '/x\n//evil.example',
+    '/x%0a//evil.example',
+    '/x%250a//evil.example',
+    '/x%0d%0aLocation:%20https://evil.example',
+    '/%ZZ',
     '/' + 'a'.repeat(400),
   ]) {
     const b = new Browser();
@@ -439,6 +458,38 @@ test('only a page path inside the app is kept as the place to return to', async 
       '/api/auth/oidc/test/start?return=' + encodeURIComponent(bad),
     );
     assert.equal(back.location, '/', bad);
+  }
+});
+
+test('OIDC ignores a callback-supplied return path and refuses an unapproved IdP endpoint', async () => {
+  idpState.sub = 'sub-reviewer1';
+  idpState.refuse = false;
+  const w = await world();
+  const b = new Browser();
+  const start = await w.req(
+    b,
+    'GET',
+    '/api/auth/oidc/test/start?return=' + encodeURIComponent('/cases/approved'),
+  );
+  assert.equal(start.status, 302);
+  const atIdp = await fetch(start.location!, {redirect: 'manual'});
+  const callback = new URL(atIdp.headers.get('location')!);
+  callback.searchParams.set('return', 'https://evil.example/');
+  const done = await w.req(b, 'GET', callback.pathname + callback.search);
+  assert.equal(done.location, '/#/cases/approved');
+
+  alternateAuthorizationEndpoint = 'http://127.0.0.1:9/auth';
+  try {
+    const blockedWorld = await world();
+    const blocked = await blockedWorld.req(
+      new Browser(),
+      'GET',
+      '/api/auth/oidc/test/start',
+    );
+    assert.equal(blocked.location, undefined);
+    assert.ok(blocked.status >= 500, 'unapproved discovery target is refused');
+  } finally {
+    alternateAuthorizationEndpoint = undefined;
   }
 });
 
