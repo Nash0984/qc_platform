@@ -3,8 +3,8 @@ name: Current code is source of truth
 description: Reconcile repository documentation and snapshots with the checked-out implementation and runtime.
 ---
 
-Do not assume repository documentation, imported-project snapshots, or previous conversation summaries describe the current implementation. Inspect the checked-out code, tests, configuration, and runtime behavior; treat written docs as context to verify, and call out discrepancies.
+Do not assume repository documentation, imported-project snapshots, readiness assessments, parity tables, or previous conversation summaries describe the current implementation. The user explicitly says the gaps in older reports are stale. Inspect the checked-out code, tests, configuration, and runtime behavior before repeating any gap or readiness claim; treat written docs as historical context to verify, and call out discrepancies.
 
-**Why:** The user explicitly instructed that outdated information or documentation must not distort understanding of the actual live code.
+**Why:** The user has repeatedly said outdated documentation must not distort understanding of live code and clarified that reported project gaps are stale. Repeating a document's limitation without current implementation evidence misrepresents the product.
 
-**How to apply:** Before describing or changing a capability, inspect its current implementation and relevant tests; use runtime checks where they clarify actual behavior, then distinguish verified code from claims in older docs.
+**How to apply:** Before describing or changing a capability, inspect its current implementation, tests, configuration, and runtime behavior. Do not label a capability missing or partial based only on README, parity, readiness, or review documents; verify it and distinguish current evidence from historical claims.
