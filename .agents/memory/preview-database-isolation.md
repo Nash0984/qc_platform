@@ -18,3 +18,8 @@ seeded. Removing them could affect a database in use.
 **How to apply:** Keep preview and tests on isolated synthetic stores. Never
 query or mutate an unknown connection without explicit user direction. Preserve
 the existing seeded rules unless a separate cleanup is explicitly approved.
+
+Run Chromium checks separately from the full embedded-database regression suite.
+**Why:** Running both concurrently in this workspace exhausted browser resources;
+the same reviewer journey passed when run serially. Keep database safety guards
+enabled and remove ambient database variables only from isolated test subprocesses.

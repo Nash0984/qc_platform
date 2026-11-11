@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
 # @file Verifies the Replit preview scanner over trusted TLS with clean and EICAR test content.
-# @module scripts/verify_preview_clamav
+# @module scripts/verify-preview-clamav
 # @remarks
 # Data handled: clean synthetic bytes and the harmless EICAR test string, uploaded only into a throwaway embedded test database.
 # Access: synthetic-only check after scripts/start-preview-with-clamav.sh starts the local scanner; external database URLs are cleared.

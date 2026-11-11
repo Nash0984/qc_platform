@@ -37,6 +37,10 @@ test('every source file carries current top matter', () => {
 });
 test('every tracked source file is checked, and REUSE.toml covers none of them', () => {
   const files = sourceFiles();
+  assert.ok(
+    !files.some(f => f.startsWith('artifacts/mockup-sandbox/')),
+    'the independent mockup artifact is outside QC Platform source checks',
+  );
   for (const f of [
     '.githooks/pre-commit',
     'portal/vite.config.ts',

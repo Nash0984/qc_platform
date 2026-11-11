@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The reviewer's own task list, grouped by case with the case due soonest first.
+ * @file The reviewer's task list, grouped by case with the earliest open task first.
  * @see DB-9
  * @module pages/my_tasks
  * @remarks
@@ -33,22 +33,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {daysText} from '@/lib/terms';
-
-interface Task {
-  key: string;
-  caseId: string;
-  reviewNo: string;
-  head: string;
-  kind: string;
-  label: string;
-  status: string;
-  due: string;
-  dueFrom: 'task' | 'case';
-}
+import {
+  groupReviewerTasks,
+  reviewerTaskAction,
+  type ReviewerTask,
+} from '@/lib/reviewer_tasks';
 
 /** One short status per task: what kind of item it is and where it stands. */
 const STATUS = (
-  t: Task,
+  t: ReviewerTask,
 ): {text: string; tone: 'bad' | 'warn' | 'neutral' | 'info'} => {
   if (t.kind === 'document')
     return t.status === 'Missing'
@@ -61,28 +54,15 @@ const STATUS = (
 };
 
 export default function MyTasks({go}: {go: (t: string) => void}) {
-  const {data, error, loading} = useApi<Task[]>('/api/my-tasks');
+  const {data, error, loading} = useApi<ReviewerTask[]>('/api/my-tasks');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const groups = new Map<string, Task[]>();
-  for (const t of data ?? [])
-    groups.set(t.caseId, [...(groups.get(t.caseId) ?? []), t]);
-  const cases = [...groups.values()]
-    .map(ts => ({
-      ts,
-      first: ts[0],
-      caseDue: ts.find(t => t.dueFrom === 'case')?.due ?? ts[0].due,
-    }))
-    .sort(
-      (a, b) =>
-        a.caseDue.localeCompare(b.caseDue) ||
-        a.first.reviewNo.localeCompare(b.first.reviewNo),
-    );
+  const cases = groupReviewerTasks(data ?? []);
   return (
     <div>
       <PageHead
         title="My tasks"
-        sub="Open tasks on the cases assigned to you, grouped by case. The case due soonest is first."
+        sub="Open tasks on your assigned cases. The earliest task deadline comes first, even when its case is due later."
       />
       <Panel>
         {!cases.length ? (
@@ -91,13 +71,13 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
             assigned to you.
           </Empty>
         ) : (
-          cases.map(({ts, first, caseDue}) => {
-            const d = daysLeft(caseDue);
-            const when = d < 0 ? daysText(d) : `due ${fmtD(caseDue)}`;
+          cases.map(({ts, first, caseDue, nextDue}) => {
+            const d = daysLeft(nextDue);
+            const when = d < 0 ? daysText(d) : `due ${fmtD(nextDue)}`;
             return (
               <Disclosure
                 key={first.caseId}
-                summary={`${first.head}, review ${first.reviewNo}: ${ts.length} open ${ts.length === 1 ? 'task' : 'tasks'}, ${when}`}
+                summary={`${first.head}, review ${first.reviewNo}: ${ts.length} open ${ts.length === 1 ? 'task' : 'tasks'}, next task ${when}`}
               >
                 <p className="mb-2 text-base">
                   <a
@@ -128,11 +108,13 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                       <TableHead>Task</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Due</TableHead>
+                      <TableHead>Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {ts.map(t => {
                       const s = STATUS(t);
+                      const action = reviewerTaskAction(t);
                       return (
                         <TableRow key={t.key}>
                           <TableCell>{t.label}</TableCell>
@@ -140,9 +122,21 @@ export default function MyTasks({go}: {go: (t: string) => void}) {
                             <Chip tone={s.tone}>{s.text}</Chip>
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
-                            {t.dueFrom === 'task'
-                              ? fmtD(t.due)
-                              : 'With the case'}
+                            {fmtD(t.due)}
+                            {t.dueFrom === 'case' && ' (case deadline)'}
+                          </TableCell>
+                          <TableCell>
+                            <a
+                              className="usa-link"
+                              href={`#${action.to}`}
+                              aria-label={`${action.label}: ${t.label}, review ${t.reviewNo}`}
+                              onClick={e => {
+                                e.preventDefault();
+                                go(action.to);
+                              }}
+                            >
+                              {action.label}
+                            </a>
                           </TableCell>
                         </TableRow>
                       );

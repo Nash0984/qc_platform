@@ -11,6 +11,10 @@ set -euo pipefail
 NAME="${1:?usage: first_admin.sh \"Full Name\" email}"
 EMAIL="${2:?usage: first_admin.sh \"Full Name\" email}"
 ROLE="${3:-}"
+if [ -z "${QCP_OWNER_INITIAL_PASSWORD:-}" ]; then
+  echo "Set QCP_OWNER_INITIAL_PASSWORD securely before setup. No account was created." >&2
+  exit 2
+fi
 if [ -n "$ROLE" ] && [ "$ROLE" != "--security-manager" ]; then
   echo "The third word may only be --security-manager." >&2
   exit 2
@@ -52,9 +56,9 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 if [ -n "$ROLE" ]; then
-  npm run -s admin:create -- --email "$EMAIL" --name "$NAME" --security-manager
+  npm run -s admin:create -- --email "$EMAIL" --name "$NAME" --security-manager --password-from-env
 else
-  npm run -s admin:create -- --email "$EMAIL" --name "$NAME"
+  npm run -s admin:create -- --email "$EMAIL" --name "$NAME" --password-from-env
   echo "Next: make the agency's first security manager, who approves privileged roles (gate HG-14), with another person's name and email:"
   echo "  bash scripts/first_admin.sh \"Full Name\" email --security-manager"
 fi

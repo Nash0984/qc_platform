@@ -1,0 +1,244 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Exercises task-first guidance and case handoffs in the built app.
+ * @module reviewer_tasks_ui.browser
+ * @remarks
+ * Data handled: isolated synthetic fixtures only.
+ * Access: normal test sign-in; never bypasses application authentication.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cpSync, mkdirSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import type {CaseData} from '../server/domain/cases.js';
+import {
+  prioritizeReviewerTasks,
+  reviewerTaskAction,
+  type ReviewerTask,
+} from '../portal/lib/reviewer_tasks.js';
+
+test('home and worklist guide a reviewer to the existing case section on desktop and phone', async () => {
+  assert.ok(
+    [
+      'DATABASE_URL',
+      'DATABASE_URL_DIRECT',
+      'TEST_DATABASE_URL',
+      'TEST_DATABASE_URL_DIRECT',
+    ].every(key => !process.env[key]),
+    'Browser checks require isolated synthetic storage.',
+  );
+  const e = await apiEnv();
+  cpSync('public', WEB_ROOT, {recursive: true});
+  const browser = await chromium.launch(pdfBrowserOptions());
+  try {
+    const jar = await e.signin('reviewer1@demo.example');
+    const reviewer = e.seeded.ids['reviewer1@demo.example'];
+    const fixtures = (
+      await e.db.query<{id: string; data: string}>(
+        'SELECT id, data FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
+        [reviewer],
+      )
+    ).rows;
+    assert.ok(fixtures.length >= 2);
+    for (const [i, row] of fixtures.entries()) {
+      const data = JSON.parse(row.data) as CaseData;
+      delete data.returnComment;
+      for (const task of data.tasks)
+        task.due = i === 1 ? '2026-01-01' : '2027-01-20';
+      await e.db.query('UPDATE cases SET data=$2, due_date=$3 WHERE id=$1', [
+        row.id,
+        JSON.stringify(data),
+        i === 1 ? '2027-02-28' : '2027-01-30',
+      ]);
+    }
+    await e.db.query(
+      "INSERT INTO hitl_tasks (id,agency_id,gate_id,kind,case_id,required_role,assignee_id,payload) VALUES ($1,$2,'HG-2','suggestion',$3,'qc_reviewer',$4,$5)",
+      [
+        'synthetic-reviewer-decision',
+        e.cfg.agencyId,
+        fixtures[1].id,
+        reviewer,
+        JSON.stringify({
+          note: 'Synthetic suggestion: verify income evidence.',
+          rules: ['Check the synthetic source before deciding.'],
+        }),
+      ],
+    );
+    const r = await e.app.inject({
+      method: 'GET',
+      url: '/api/my-tasks',
+      headers: {cookie: jar.cookie!},
+    });
+    assert.equal(r.statusCode, 200);
+    const next = prioritizeReviewerTasks(r.json<ReviewerTask[]>())[0];
+    assert.ok(next);
+    assert.equal(
+      next.caseId,
+      fixtures[1].id,
+      'earlier task wins despite later case deadline',
+    );
+    const action = reviewerTaskAction(next);
+    await e.app.listen({port: 3999, host: '127.0.0.1'});
+    const context = await browser.newContext();
+    const cut = jar.cookie!.indexOf('=');
+    await context.addCookies([
+      {
+        name: jar.cookie!.slice(0, cut),
+        value: jar.cookie!.slice(cut + 1),
+        url: BASE_URL,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+    for (const [width, height] of [
+      [1280, 900],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({width, height});
+      await page.goto(`${BASE_URL}/#/`);
+      await page
+        .getByText(`${next.label} — ${next.head}`, {exact: true})
+        .waitFor();
+      await page.getByRole('button', {name: action.label, exact: true}).click();
+      await page
+        .getByRole('tab', {name: 'Field investigation', exact: true})
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole('tab', {name: 'Field investigation', exact: true})
+          .getAttribute('aria-selected'),
+        'true',
+      );
+      await page.goto(`${BASE_URL}/#/my-tasks`);
+      await page
+        .getByRole('heading', {name: 'My tasks', exact: true})
+        .waitFor();
+      const summary = page.locator('summary').first();
+      await summary.waitFor();
+      assert.match(await summary.innerText(), new RegExp(next.reviewNo));
+      await summary.click();
+      const link = page.locator(`a[href="#${action.to}"]`).first();
+      await link.waitFor();
+      assert.equal(
+        await page.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth + 1',
+        ),
+        true,
+      );
+      mkdirSync('generated-artifacts/reports/verification', {recursive: true});
+      await page.screenshot({
+        path: `generated-artifacts/reports/verification/reviewer-tasks-${width}.png`,
+        fullPage: true,
+      });
+      await link.click();
+      await page
+        .getByRole('tab', {name: 'Field investigation', exact: true})
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole('tab', {name: 'Field investigation', exact: true})
+          .getAttribute('aria-selected'),
+        'true',
+      );
+    }
+    // A waiting decision now leads to actual, authorized controls.
+    await page.goto(`${BASE_URL}/#/my-tasks`);
+    await page.locator('summary').first().click();
+    await page.getByRole('link', {name: /Review the case suggestion:/}).click();
+    await page
+      .getByRole('button', {name: 'Reject model suggestion', exact: true})
+      .waitFor();
+    await page
+      .getByRole('button', {name: 'Reject model suggestion', exact: true})
+      .click();
+    await page
+      .getByText('Enter the reason for your decision.', {exact: true})
+      .first()
+      .waitFor();
+    const other = await e.signin('reviewer2@demo.example');
+    const denied = await e.call(
+      other,
+      'POST',
+      '/api/hitl/synthetic-reviewer-decision/decide',
+      {accept: true, reason: 'Synthetic cross-user attempt'},
+    );
+    assert.equal(denied.status, 403);
+    await page
+      .getByLabel('Reason for this model suggestion decision', {exact: true})
+      .fill(
+        'Synthetic source reviewed; suggestion rejected after evidence check.',
+      );
+    await page
+      .getByRole('button', {name: 'Reject model suggestion', exact: true})
+      .click();
+    await page.getByText('Model suggestion rejected', {exact: true}).waitFor();
+    const decided = (
+      await e.db.query<{status: string; decision: string}>(
+        'SELECT status,decision FROM hitl_tasks WHERE id=$1',
+        ['synthetic-reviewer-decision'],
+      )
+    ).rows[0];
+    assert.deepEqual(decided, {status: 'decided', decision: 'rejected'});
+    const remaining = await e.call(jar, 'GET', '/api/my-tasks');
+    assert.ok(
+      !(remaining.json as ReviewerTask[]).some(task =>
+        task.key.includes('synthetic-reviewer-decision'),
+      ),
+    );
+    await e.db.query(
+      "INSERT INTO hitl_tasks (id,agency_id,gate_id,kind,case_id,required_role,assignee_id,payload) VALUES ($1,$2,'HG-4','intake-exception',$3,'qc_reviewer',$4,$5)",
+      [
+        'synthetic-intake-decision',
+        e.cfg.agencyId,
+        fixtures[1].id,
+        reviewer,
+        JSON.stringify({note: 'Synthetic incoming record requires review.'}),
+      ],
+    );
+    await page.goto(`${BASE_URL}/#/case/${fixtures[1].id}?tab=overview`);
+    await page
+      .getByLabel('Reason for this intake exception decision', {exact: true})
+      .fill('Synthetic incoming record verified against its source.');
+    await page
+      .getByRole('button', {name: 'Accept intake exception', exact: true})
+      .click();
+    await page.getByText('Intake exception accepted', {exact: true}).waitFor();
+    const intake = (
+      await e.db.query<{status: string; decision: string}>(
+        'SELECT status,decision FROM hitl_tasks WHERE id=$1',
+        ['synthetic-intake-decision'],
+      )
+    ).rows[0];
+    assert.deepEqual(intake, {status: 'decided', decision: 'accepted'});
+    // A supervisor return remains more important than either task deadline.
+    const returned = fixtures[0];
+    const data = JSON.parse(returned.data) as CaseData;
+    data.returnComment =
+      'Verify synthetic income evidence before resubmitting.';
+    await e.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+      returned.id,
+      JSON.stringify(data),
+    ]);
+    await page.goto(`${BASE_URL}/#/`);
+    await page
+      .getByText(`A supervisor returned ${data.face.head} to you`, {
+        exact: true,
+      })
+      .waitFor();
+    await page
+      .getByRole('button', {name: 'Open the case', exact: true})
+      .click();
+    assert.ok(page.url().includes(`/case/${returned.id}`));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await e.app.close();
+  }
+});

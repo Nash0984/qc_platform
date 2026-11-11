@@ -25,11 +25,16 @@ TEST FIXTURE ONLY. ${first} No policy guidance or case decisions.
 TEST FIXTURE ONLY. This section exercises a linked engine expression only.
 `;
 
-test('the live manual keeps source identity, rules, edition history and streaming chat together', async t => {
-  assert.equal(process.env.DATABASE_URL, undefined);
-  assert.equal(process.env.DATABASE_URL_DIRECT, undefined);
-  assert.equal(process.env.TEST_DATABASE_URL, undefined);
-  assert.equal(process.env.TEST_DATABASE_URL_DIRECT, undefined);
+test('the live manual keeps source identity, rules, edition history and streaming chat together', async () => {
+  assert.ok(
+    [
+      'DATABASE_URL',
+      'DATABASE_URL_DIRECT',
+      'TEST_DATABASE_URL',
+      'TEST_DATABASE_URL_DIRECT',
+    ].every(key => !process.env[key]),
+    'Browser checks require isolated synthetic storage; remove inherited database configuration from the test process.',
+  );
 
   const out = 'generated-artifacts/reports/verification';
   mkdirSync(out, {recursive: true});
@@ -97,30 +102,44 @@ test('the live manual keeps source identity, rules, edition history and streamin
     await page
       .getByRole('heading', {name: 'Living policy manual'})
       .waitFor({timeout: 30_000});
-    await page.getByText('TEST FIXTURE ONLY.', {exact: false}).first().waitFor();
+    await page
+      .getByText('TEST FIXTURE ONLY.', {exact: false})
+      .first()
+      .waitFor();
     await page.getByRole('tab', {name: 'Read and ask'}).focus();
     await page.keyboard.press('ArrowRight');
+    await page
+      .locator('[role="tab"]:focus')
+      .filter({hasText: 'Flags and changes'})
+      .waitFor();
     assert.match(
       await page.locator(':focus').innerText(),
       /Flags and changes/,
       'arrow keys move through manual tabs',
     );
     await page.keyboard.press('End');
+    await page
+      .locator('[role="tab"]:focus')
+      .filter({hasText: 'Set up'})
+      .waitFor();
     assert.match(await page.locator(':focus').innerText(), /Set up/);
     await page.keyboard.press('Home');
+    await page
+      .locator('[role="tab"]:focus')
+      .filter({hasText: 'Read and ask'})
+      .waitFor();
     assert.match(await page.locator(':focus').innerText(), /Read and ask/);
     assert.equal(
-      await page
-        .locator(':focus')
-        .evaluate(
-          element =>
-            element.ownerDocument.defaultView?.getComputedStyle(element)
-              .outlineWidth,
-        ),
+      await page.evaluate<string>(
+        'getComputedStyle(document.activeElement).outlineWidth',
+      ),
       '3px',
       'keyboard focus stays visible',
     );
-    assert.match(await page.locator('.pm-manual').innerText(), /Current edition/);
+    assert.match(
+      await page.locator('.pm-manual').innerText(),
+      /Current edition/,
+    );
     const fingerprint = page.locator('.pm-source-fingerprint');
     await fingerprint.locator('summary').click();
     assert.match(
@@ -142,45 +161,40 @@ test('the live manual keeps source identity, rules, edition history and streamin
     await page.getByRole('button', {name: 'Edition history'}).click();
     const history = page.locator('#manual-edition-history');
     await history.getByRole('button', {name: /Edition 2025/}).click();
-    assert.match(await page.locator('.pm-edition-status').innerText(), /Older edition/);
+    assert.match(
+      await page.locator('.pm-edition-status').innerText(),
+      /Older edition/,
+    );
 
     await page.setViewportSize({width: 390, height: 844});
     await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
     const menu = page.getByRole('button', {name: /Contents/});
-    assert.ok(await menu.isVisible(), 'phone has a collapsible contents control');
+    assert.ok(
+      await menu.isVisible(),
+      'phone has a collapsible contents control',
+    );
     await menu.click();
     assert.ok(
       await page.getByRole('navigation', {name: 'Manual contents'}).isVisible(),
       'the contents control opens the real section list',
     );
-    const beforeSize = await page
-      .locator('.pm-section-source-text')
-      .first()
-      .evaluate(
-        element =>
-          element.ownerDocument.defaultView?.getComputedStyle(element)
-            .fontSize,
-      );
+    const beforeSize = await page.evaluate<string>(
+      'getComputedStyle(document.querySelector(".pm-section-source-text")).fontSize',
+    );
     await page.getByRole('button', {name: 'Increase policy text size'}).click();
-    const afterSize = await page
-      .locator('.pm-section-source-text')
-      .first()
-      .evaluate(
-        element =>
-          element.ownerDocument.defaultView?.getComputedStyle(element)
-            .fontSize,
-      );
-    assert.notEqual(afterSize, beforeSize, 'text sizing control changes source text');
+    const afterSize = await page.evaluate<string>(
+      'getComputedStyle(document.querySelector(".pm-section-source-text")).fontSize',
+    );
+    assert.notEqual(
+      afterSize,
+      beforeSize,
+      'text sizing control changes source text',
+    );
     await page.getByRole('button', {name: 'Wide text'}).click();
     assert.equal(
-      await page
-        .locator('.pm-section-source-text')
-        .first()
-        .evaluate(
-          element =>
-            element.ownerDocument.defaultView?.getComputedStyle(element)
-              .maxWidth,
-        ),
+      await page.evaluate<string>(
+        'getComputedStyle(document.querySelector(".pm-section-source-text")).maxWidth',
+      ),
       'none',
       'wide-reading control expands the source text',
     );
@@ -209,7 +223,10 @@ test('the live manual keeps source identity, rules, edition history and streamin
     const tabletNoOverflow = await page.evaluate<boolean>(
       'document.documentElement.scrollWidth <= innerWidth + 1',
     );
-    assert.ok(tabletNoOverflow, 'tablet layout has no horizontal page overflow');
+    assert.ok(
+      tabletNoOverflow,
+      'tablet layout has no horizontal page overflow',
+    );
     assert.ok(
       await page.getByRole('button', {name: /contents/i}).isVisible(),
       'tablet keeps its section contents collapsible',
