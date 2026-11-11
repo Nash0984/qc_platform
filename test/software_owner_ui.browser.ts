@@ -129,7 +129,7 @@ test('every advertised page opens for an owner-only account, with usable desktop
       .innerText();
     assert.match(
       ownerStatus,
-      /^(No privileged-role requests or access changes are waiting for your action\.|Pending owner work needs attention\.)$/,
+      /^(No privileged-role requests or access changes are pending\.|Pending owner work needs attention\.)$/,
       'the owner dashboard finishes loading a valid work status',
     );
     for (const target of pages) {
@@ -171,6 +171,42 @@ test('every advertised page opens for an owner-only account, with usable desktop
         'phone navigation is available',
       );
     }
+    e.cfg.softwareOwnership.soloApproval = false;
+    await e.db.query(
+      'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
+      [
+        '00000000-0000-4000-8000-000000000105',
+        e.cfg.agencyId,
+        e.seeded.ids['policy@demo.example'],
+        JSON.stringify(['policy_staff', 'security_manager']),
+        JSON.stringify(['policy_staff']),
+        owner,
+      ],
+    );
+    await page.goto(`${BASE_URL}/?approval-mode=independent#/`);
+    await page
+      .getByText(
+        'Pending work is available to review. Independent approval applies where required.',
+        {exact: true},
+      )
+      .waitFor({timeout: 15_000});
+    assert.equal(
+      await page
+        .getByText(
+          /privileged role requests? (?:is|are) waiting for your decision/,
+        )
+        .count(),
+      0,
+      'read-only owner queues do not advertise decision authority',
+    );
+    await page.goto(`${BASE_URL}/?approval-mode=independent#/security-notices`);
+    await page
+      .getByText(
+        'Decision controls are unavailable because independent approval is required.',
+        {exact: true},
+      )
+      .waitFor({timeout: 15_000});
+    assert.deepEqual(errors, []);
     await context.close();
   } finally {
     await browser.close();

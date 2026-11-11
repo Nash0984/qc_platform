@@ -743,8 +743,13 @@ export class AuthService {
           'SELECT id FROM users WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [r.user_id, this.cfg.agencyId],
         );
+        // The marker describes an actual self-request approval, not merely
+        // that the owner's solo-approval mode is enabled. Independent owner
+        // decisions and refusals must retain their ordinary classification.
         const soloOwnerApproval =
-          decision === 'approve' && this.policy.soloOwner(p);
+          decision === 'approve' &&
+          this.policy.soloOwner(p) &&
+          r.requested_by === p.id;
         const moved = await tx.query(
           "UPDATE role_grant_requests SET status=$3, decided_by=$4, decided_at=now(), reason=$5, solo_owner_approval=$6 WHERE id=$1 AND agency_id=$2 AND status='pending'",
           [
@@ -790,7 +795,7 @@ export class AuthService {
               reason,
               roles,
               gate: 'HG-14',
-              ...(this.policy.soloOwner(p)
+              ...(soloOwnerApproval
                 ? {
                     soloApprovalEnabled: true,
                     ownerException: 'SOFTWARE-OWNER-SOLO',

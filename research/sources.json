@@ -478,5 +478,13 @@
     "publishedDate": "December 2025; retrieved 2026-11-11",
     "tier": 1,
     "evidencePath": "research/sources/verification-fns-risk-assessment-study.md"
+  },
+  {
+    "key": "jawnarch-current-source",
+    "title": "JAWN sibling source: current model approval, tenant/product binding and Clerk identity review",
+    "url": "https://github.com/Nash0984/jawnarch/tree/a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+    "publishedDate": "Main verified 2026-11-11; exact source revision pinned",
+    "tier": 2,
+    "evidencePath": "research/competitive-verification-ledger.md"
   }
 ]
