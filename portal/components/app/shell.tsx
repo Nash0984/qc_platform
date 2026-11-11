@@ -308,6 +308,14 @@ export function Shell({
   const navFoot = (
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
+      {S.me?.softwareOwner?.enabled && (
+        <p className="mt-1 text-xs">
+          Software owner ·{' '}
+          {S.me.softwareOwner.soloApproval
+            ? 'solo approval enabled'
+            : 'independent approvals'}
+        </p>
+      )}
       <div>{S.me?.user?.roles?.map(roleName).join(', ')}</div>
       <a
         href="#/account"

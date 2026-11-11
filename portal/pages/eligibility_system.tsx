@@ -234,7 +234,9 @@ export default function EligibilitySystem() {
   if (!data) return null;
 
   const mine = S.me?.user?.id;
-  const isDirector = !!S.me?.user?.roles?.includes('qc_director');
+  const isDirector =
+    S.me?.softwareOwner?.enabled === true ||
+    S.me?.user?.roles?.includes('qc_director') === true;
   const states = Object.keys(data.active)
     .filter(s => data.active[s])
     .sort();
@@ -481,7 +483,8 @@ export default function EligibilitySystem() {
                   <div className="mt-2 flex flex-wrap gap-2">
                     {c.status === 'proposed' &&
                       isDirector &&
-                      c.proposedBy !== mine && (
+                      (c.proposedBy !== mine ||
+                        S.me?.softwareOwner?.soloApproval) && (
                         <>
                           <Button
                             size="sm"

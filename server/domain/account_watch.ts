@@ -1068,9 +1068,9 @@ export class AccountWatch {
               a.display_name AS "acknowledgedBy", s.display_name AS "subject",
               (SELECT count(*)::int FROM security_notice_recipients r WHERE r.notice_id=n.id) AS "told"
          FROM security_notices n LEFT JOIN users a ON a.id=n.acknowledged_by LEFT JOIN users s ON s.id=n.subject_user_id
-        WHERE n.agency_id=$1 AND (n.subject_user_id IS NULL OR n.subject_user_id <> $2) AND ($3::boolean = false OR n.acknowledged_at IS NULL)
+        WHERE n.agency_id=$1 AND ($4::boolean OR n.subject_user_id IS NULL OR n.subject_user_id <> $2) AND ($3::boolean = false OR n.acknowledged_at IS NULL)
         ORDER BY n.created_at DESC LIMIT 500`,
-      [this.cfg.agencyId, p.id, open],
+      [this.cfg.agencyId, p.id, open, this.auth.policy.isSoftwareOwner(p)],
     );
   }
   async acknowledge(p: Principal, id: string) {
@@ -1082,7 +1082,7 @@ export class AccountWatch {
       [id, this.cfg.agencyId],
     );
     if (!n) throw new DomainError('not_found', 'Notice not found', 404);
-    if (n.subject_user_id === p.id)
+    if (n.subject_user_id === p.id && !this.auth.policy.soloOwner(p))
       return this.deny(
         p,
         'security.notice.acknowledge',
@@ -1171,7 +1171,7 @@ export class AccountWatch {
   ) {
     if (!this.can(p, 'access:review'))
       return this.deny(p, 'access_review.decide');
-    if (userId === p.id) {
+    if (userId === p.id && !this.auth.policy.soloOwner(p)) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
@@ -1235,8 +1235,15 @@ export class AccountWatch {
       throw new DomainError('closed', 'This review is finished', 409);
     const hit = await one<{user_id: string}>(
       this.db,
-      'UPDATE access_review_items SET decision=$3, decided_by=$4, decided_at=now(), note=$5 WHERE review_id=$1 AND user_id=$2 AND decision IS NULL RETURNING user_id',
-      [reviewId, userId, decision, p.id, note ?? null],
+      'UPDATE access_review_items SET decision=$3, decided_by=$4, decided_at=now(), note=$5, solo_owner_approval=$6 WHERE review_id=$1 AND user_id=$2 AND decision IS NULL RETURNING user_id',
+      [
+        reviewId,
+        userId,
+        decision,
+        p.id,
+        note ?? null,
+        userId === p.id && this.auth.policy.soloOwner(p),
+      ],
     );
     if (!hit)
       throw new DomainError(
@@ -1251,7 +1258,11 @@ export class AccountWatch {
       resourceType: 'user',
       resourceId: userId,
       outcome: 'success',
-      detail: {review: reviewId, decision},
+      detail: {
+        review: reviewId,
+        decision,
+        soloOwnerApproval: userId === p.id && this.auth.policy.soloOwner(p),
+      },
     });
     if (decision === 'remove')
       await this.auth.disableAccount(userId, {

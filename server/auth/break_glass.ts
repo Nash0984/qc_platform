@@ -237,7 +237,7 @@ export class BreakGlassService {
         'breakglass.approve',
         'no permission to approve break-glass access',
       );
-    if ((await this.requesterOf(id)) === p.id)
+    if ((await this.requesterOf(id)) === p.id && !this.policy.soloOwner(p))
       return this.deny(
         p,
         'breakglass.approve',
@@ -262,9 +262,16 @@ export class BreakGlassService {
     ).toISOString();
     const done = await this.commit(p, 'breakglass.approve', async tx => {
       const apps = await this.approvalsWith(tx, p, id, why.data);
-      if (apps.length >= 2) {
+      if (apps.length >= 2 || this.policy.soloOwner(p)) {
         const r = await this.enable(tx, id, apps, expiresAt);
-        return {...r, detail: {...r.detail, reason: why.data}};
+        return {
+          ...r,
+          detail: {
+            ...r.detail,
+            reason: why.data,
+            soloOwnerApproval: this.policy.soloOwner(p),
+          },
+        };
       }
       await this.move(tx, id, 'pending', 'pending', ', approvals=$5', [
         JSON.stringify(apps),

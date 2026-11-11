@@ -26,6 +26,7 @@ export interface Me {
   keyOnly?: boolean;
   notices?: {id: string; kind: string; message: string; createdAt: string}[];
   permissions?: string[];
+  softwareOwner?: {enabled: boolean; soloApproval: boolean};
   pages?: PageView[];
   stepUpValid?: boolean;
   /** The person signed in with a password an administrator set and must choose their own first. */
@@ -61,6 +62,7 @@ interface PublicConfig {
   providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
+  ownerLocalSignIn?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
   agencyTimeZone: string;
 }

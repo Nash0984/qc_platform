@@ -75,7 +75,8 @@ export default function Home({go}: {go: (t: string) => void}) {
   );
   const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
   const grants = useApi<unknown[]>(
-    decider && S.me?.user?.roles.includes(decider)
+    decider &&
+      (S.me?.softwareOwner?.enabled || S.me?.user?.roles.includes(decider))
       ? '/api/admin/role-grants'
       : null,
   );

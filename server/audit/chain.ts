@@ -78,6 +78,7 @@ export class Audit {
   constructor(
     private db: Db,
     private agencyId: string,
+    private soloOwnerMode = false,
   ) {}
   /** Called after each entry is safely written. A listener that throws never affects the audit write. */
   subscribe(
@@ -97,6 +98,15 @@ export class Audit {
   /** Writes one entry inside a transaction the caller already holds, so a change and its audit entry commit together or not at all.
    *  Returns a function to call after the commit that tells listeners (SIEM export, alerts). */
   async appendIn(tx: Queryable, e: AuditEntry): Promise<() => void> {
+    // In explicit solo-owner mode, identify owner activity even when a caller omitted actorRoles.
+    const owner =
+      this.soloOwnerMode && e.actorId
+        ? !!(await one(
+            tx,
+            'SELECT 1 FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.agency_id=$2 AND ur.role_id=$3',
+            [e.actorId, this.agencyId, 'software_owner'],
+          ))
+        : false;
     // The lock is held to the end of the transaction, so writers in any process take turns and the chain cannot fork.
     // (The unique index in 006 stays as the database's own backstop.)
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
@@ -117,7 +127,10 @@ export class Audit {
       rtype: e.resourceType ?? '',
       rid: e.resourceId ?? '',
       outcome: e.outcome,
-      detail: canonical(e.detail ?? {}),
+      detail: canonical({
+        ...e.detail,
+        ...(owner ? {softwareOwnership: {soloApprovalEnabled: true}} : {}),
+      }),
     };
     await tx.query(
       'INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',

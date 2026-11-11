@@ -685,7 +685,12 @@ export class SecondLookSettingsService {
         );
       ev = await this.evidence.assertFits(r.evidence_id, r.list_file, r.roles);
       const failed = this.evidence
-        .check(ev, p.id, (await this.current(scope))?.enabled === true)
+        .check(
+          ev,
+          p.id,
+          (await this.current(scope))?.enabled === true,
+          this.policy.soloOwner(p),
+        )
         .gates.filter(g => !g.pass);
       if (failed.length) {
         const why = `The evidence does not pass: ${failed.map(g => `${g.id} (${g.detail})`).join('; ')}`;

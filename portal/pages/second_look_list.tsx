@@ -390,7 +390,7 @@ function WorkTab() {
   const reviewers = useApi<{id: string; name: string}[]>(
     canAssign ? '/api/second-look/reviewers' : null,
   );
-  const id = runId || runs.data?.[0]?.id || '';
+  const id = runId || (runs.data?.[0]?.id ?? '');
   const work = useApi<Item[]>(id ? `/api/second-look/runs/${id}/work` : null, [
     id,
   ]);
@@ -820,7 +820,9 @@ function SettingsTab() {
       err(e);
     }
   };
-  const isDirector = !!S.me?.user?.roles?.includes('qc_director');
+  const isDirector =
+    S.me?.softwareOwner?.enabled === true ||
+    S.me?.user?.roles?.includes('qc_director') === true;
   const emergencyOff = ochk.submit(async () => {
     try {
       await stepUp(() =>
@@ -1032,7 +1034,13 @@ function SettingsTab() {
                       <Chip tone={g.pass ? 'ok' : 'bad'}>
                         {g.pass ? 'Pass' : 'Fails'}
                       </Chip>{' '}
-                      <b>{GATE[g.id] ?? g.id}</b>: {g.detail}
+                      <b>
+                        {g.id === 'separation' &&
+                        S.me?.softwareOwner?.soloApproval
+                          ? 'Solo software-owner authorization'
+                          : (GATE[g.id] ?? g.id)}
+                      </b>
+                      : {g.detail}
                     </li>
                   ))}
                 </ul>
@@ -1158,20 +1166,22 @@ function SettingsTab() {
                     />
                   )}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {c.status === 'proposed' && c.proposedBy !== mine && (
-                    <>
-                      <Button size="sm" onClick={() => decide(c, true)}>
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => decide(c, false)}
-                      >
-                        Reject
-                      </Button>
-                    </>
-                  )}
+                  {c.status === 'proposed' &&
+                    (c.proposedBy !== mine ||
+                      S.me?.softwareOwner?.soloApproval) && (
+                      <>
+                        <Button size="sm" onClick={() => decide(c, true)}>
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => decide(c, false)}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
                   {c.status === 'proposed' && c.proposedBy === mine && (
                     <Button
                       size="sm"
