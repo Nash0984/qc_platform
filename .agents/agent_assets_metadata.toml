@@ -33,14 +33,14 @@ content_type = "text/markdown"
 id = "izwsqt6MsTIGm8p20yur_"
 uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
 type = "pdf"
-title = "QC Platform competitive and deployment assessment"
-description = "Updated 28-page report with the current Replit deployment status, required production configuration, build checks, and deployment blockers."
+title = "QC Platform competitive assessment"
+description = "32-page written assessment with verified competitor evidence, current product and sibling-code boundaries, a finding-to-implementation plan, deployment assessment, and exact verification results."
 logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
-content_hash = "sha256:939b34e75d82307febe6442e4a4155fdaa87f2a54b1207b4d9675c002828b37a"
-size = 85418
-mtime_ms = 1794404794768
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/7eb031ef-b947-45e6-80a0-8f487b7e52d4"
-storage_version_token = "1794404841397027"
+content_hash = "sha256:376aa3a5be64060b143ecb090e39e08c6d8d07c6dc4c5a00de4fe4867552be90"
+size = 98124
+mtime_ms = 1794408740717
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/ec3a7a0e-7fd4-4e1b-b8c0-967095273a8c"
+storage_version_token = "1794408797644332"
 content_type = "application/pdf"
 
 [[outputs]]

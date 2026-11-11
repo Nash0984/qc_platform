@@ -91,9 +91,9 @@
     "key": "gainwell-integrity",
     "title": "Gainwell Advances SNAP Accuracy with Predictive Analytics and Data Intelligence",
     "url": "https://www.gainwelltechnologies.com/resources/news/gainwell-technologies-advances-snap-accuracy-with-predictive-analytics-and-data-intelligence",
-    "publishedDate": "2025-12 per page image; publication date not independently confirmed",
+    "publishedDate": "2025-12-11; full page rechecked 2026-11-11",
     "tier": 3,
-    "evidencePath": "research/sources/news-gainwell-snap-accuracy.md"
+    "evidencePath": "research/sources/verification-gainwell-current.md"
   },
   {
     "key": "deloitte-accuracy",
@@ -277,7 +277,7 @@
     "url": "https://kyyba.com/solutions/platforms/kqc",
     "publishedDate": "Date not shown; checked 2026-11-11",
     "tier": 3,
-    "evidencePath": "research/sources/snap-bgl-12-kyyba-platform.md"
+    "evidencePath": "research/sources/verification-kyyba-current.md"
   },
   {
     "key": "alpha-veritygov",
@@ -413,7 +413,7 @@
     "url": "https://github.com/giannella/snap_qc/releases/tag/v2.7.0",
     "publishedDate": "2026-10-06; commit eedb3f5027d1e22905c69734a96635c46d031033; Apache-2.0",
     "tier": 2,
-    "evidencePath": "research/sources/gapfill-01-github-release-v270.md"
+    "evidencePath": "research/sources/verification-bgl-release-metadata.json"
   },
   {
     "key": "bgl-snap-qc-delivery-lists-v270",
@@ -435,16 +435,48 @@
     "key": "taxslayer-return-review",
     "title": "TaxSlayer ProWeb Return Review",
     "url": "https://support.taxslayerpro.com/hc/en-us/articles/4405316443674-ProWeb-Return-Review",
-    "publishedDate": "Date not established; search result checked 2026-11-11",
+    "publishedDate": "Date not established; full documentation retrieved 2026-11-11",
     "tier": 3,
-    "evidencePath": "research/sources/gapfill-snippets.md"
+    "evidencePath": "research/sources/verification-taxslayer-return-review.md"
   },
   {
     "key": "irs-vita-quality-statistical-sample",
     "title": "IRS Publication 5347 Quality Statistical Sample Review Results",
     "url": "https://www.irs.gov/pub/irs-pdf/p5347.pdf",
-    "publishedDate": "2026; retrieved as search-result evidence only",
+    "publishedDate": "September 2026; full publication retrieved 2026-11-11",
     "tier": 1,
-    "evidencePath": "research/sources/gapfill-snippets.md"
+    "evidencePath": "research/sources/verification-irs-qss.md"
+  },
+  {
+    "key": "maximus-current-accuracy-assistant",
+    "title": "Accuracy Assistant: Compliance Chat, Case Navigator and Automated QA",
+    "url": "https://maximus.com/technology-capabilities/artificial-intelligence-advanced-analytics/accuracy-assistant",
+    "publishedDate": "Date not shown; retrieved 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/verification-maximus-current.md"
+  },
+  {
+    "key": "maximus-current-snap",
+    "title": "Maximus SNAP Solutions",
+    "url": "https://maximus.com/state-and-local-government/snap",
+    "publishedDate": "Date not shown; retrieved 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/verification-maximus-snap-current.md"
+  },
+  {
+    "key": "sas-nevada-snap",
+    "title": "Nevada selects SAS to help reduce SNAP error rates with AI",
+    "url": "https://www.sas.com/en_us/news/press-releases/2026/june/nevada-snap-payment-integrity.html",
+    "publishedDate": "2026-06-24; retrieved 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/verification-sas-nevada.md"
+  },
+  {
+    "key": "fns-risk-assessment-final",
+    "title": "Understanding Risk Assessment in Supplemental Nutrition Assistance Program Payment Accuracy",
+    "url": "https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-SRAFinalReport.pdf",
+    "publishedDate": "December 2025; retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/sources/verification-fns-risk-assessment-study.md"
   }
 ]

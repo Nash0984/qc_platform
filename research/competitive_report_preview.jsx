@@ -1,3 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+/**
+ * @file Renders the read-only competitive report with section navigation.
+ * @module research/competitive_report_preview
+ * @remarks
+ * Data handled: escaped static report content only; no household records or credentials.
+ * Access: no sign-in, application API or database access.
+ */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import report from "./competitive_report_preview_data.json";

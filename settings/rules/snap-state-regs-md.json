@@ -51,6 +51,7 @@
       "source": {
         "citation": "Maryland DHS Action Transmittal 26-09 (H.R. 1 modifications to SNAP work requirements for ABAWDs); FNS ABAWD implementation memo, 2025-10-03",
         "snippet": "Individuals aged 65 or older are not considered ABAWD.",
+        "snippetHash": "f151ade25928fbe5b484a530c0398dd1aa55789c49f8d98d6b488f456bf06543",
         "tier": 0,
         "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-09%20AT%20H.R.%201%202025%20Modifications%20to%20SNAP%20Work%20Requirements%20for%20ABAWD%20combined%20new.pdf",
         "verifiedBy": "Replit Agent, checked against Maryland DHS AT 26-09",

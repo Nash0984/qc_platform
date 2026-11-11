@@ -236,17 +236,17 @@ const SAMPLE_CASES = JSON.stringify(
 );
 const sampleHref = `data:application/json;charset=utf-8,${encodeURIComponent(SAMPLE_CASES)}`;
 
-/** A short note on what the list is, shown wherever people act on it (the training copy the design asks for). */
-function Training() {
+/** Advisory guidance for reviewers, shown wherever people act on the list. */
+function ReviewerGuidance() {
   return (
     <Banner tone="info">
-      <b>How to read this.</b> This list is a starting point, not a finding. It
-      was built from public data in other jurisdictions and has not yet been
-      checked against this jurisdiction's own results, so a case being on the
-      list says nothing about the household. It never changes which cases are
-      sampled or what a household receives. Some cases are on the list by
-      chance, so the QC team can see whether the list picks out more problems
-      than chance; you will not be told which until you record your decision.
+      <b>Reviewer guidance.</b> Consult the evidence for the list used when
+      considering a flag. A flag is a prompt for extra review, not a finding
+      about a household. It does not change which cases are sampled or what a
+      household receives. Some cases are included by chance in a blinded
+      comparison so the QC team can see whether the list identifies more
+      problems than chance; you will not be told which cases are in that
+      comparison until you record your decision.
     </Banner>
   );
 }
@@ -463,7 +463,7 @@ function WorkTab() {
     a ? `${a.corrected} of ${a.reviewed} reviewed cases corrected` : '';
   return (
     <>
-      <Training />
+      <ReviewerGuidance />
       {has('second_look:run') && (
         <Panel
           title="Start a run"

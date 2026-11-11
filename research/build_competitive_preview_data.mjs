@@ -1,3 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+/**
+ * @file Converts the written assessment into escaped, sectioned report-preview data.
+ * @module research/build_competitive_preview_data
+ * @remarks
+ * Data handled: public-source research and repository assessment notes, not household records or credentials.
+ * Access: local report files only; no application sessions or databases.
+ */
 import { readFileSync, writeFileSync } from "node:fs";
 
 const reportPath = "research/qc-platform-competitive-analysis.md";

@@ -3,7 +3,7 @@
 
 /**
  * @file Checks the real policy chat transport with synthetic event streams only.
- * @module test/policy_stream
+ * @module policy_stream.test
  * @remarks
  * Data handled: synthetic public policy text; no database or external service.
  * Access: local tests only.

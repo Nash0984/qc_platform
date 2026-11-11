@@ -1,3 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+/**
+ * @file Builds the separate written-report preview, not the product application.
+ * @module research/competitive_report_vite.config
+ * @remarks
+ * Data handled: static report files only; no household records or credentials.
+ * Access: local build files only; no application sessions or databases.
+ */
 import { resolve } from "node:path";
 
 const workspace = process.cwd();
