@@ -28,3 +28,45 @@ mtime_ms = 1794365343269
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9feb1b3f-d2c9-4154-af00-9f035a3dda07/47347193-e783-4d3b-b734-d9e2f3b322d6"
 storage_version_token = "1794365350655041"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "izwsqt6MsTIGm8p20yur_"
+uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
+type = "pdf"
+title = "SNAP QC competitive analysis (PDF)"
+description = "Seven-page, source-cited competitive review with product gaps and a prioritized roadmap."
+logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
+content_hash = "sha256:13027ec365cde18e8ba267d085fbd397176819c84487eebe1f4b28cae26e2f70"
+size = 23273
+mtime_ms = 1794366698716
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/2f73e87e-1ece-405f-995e-a9f0aabaef5f"
+storage_version_token = "1794367266649890"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "JlcbpqnpdCJLxNQ3MiqUf"
+uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.html"
+type = "html"
+title = "SNAP QC competitive analysis (interactive preview)"
+description = "Responsive, self-contained report with section navigation and linked citations."
+logical_id = "24de501f-cda8-4251-a227-aa4d703ecaec"
+content_hash = "sha256:25e401d5e0bab615bd32913ad7eb2a7a70a037208da752febe483cb32c9d0eaa"
+size = 356529
+mtime_ms = 1794367208012
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/24de501f-cda8-4251-a227-aa4d703ecaec/0ba42d44-35cb-4b1a-b5c3-bc2f7f7d15b4"
+storage_version_token = "1794367268079708"
+content_type = "text/html"
+
+[[outputs]]
+id = "fhdPTx8fGHCieqHSb5tYg"
+uri = "file://research/qc-platform-competitive-analysis.md"
+type = "text"
+title = "SNAP QC competitive analysis (source report)"
+description = "Markdown source with 15 numbered citations and the complete evidence-based report."
+logical_id = "9b7251be-9e67-4437-ab16-398a90b809b8"
+content_hash = "sha256:9b1d13c18ff7ee804c65e02c3058e2c175da5ac5f106375b1d4b68b3e1362abc"
+size = 30702
+mtime_ms = 1794366410074
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9b7251be-9e67-4437-ab16-398a90b809b8/e6abdc2b-9f79-4186-b413-3585da0e0fd6"
+storage_version_token = "1794367269375399"
+content_type = "text/markdown"
