@@ -80,6 +80,7 @@ export function registerAuthRoutes(h: Hub): void {
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
     ownerLocalSignIn: d.cfg.softwareOwnership.localSignIn,
+    clerkEnabled: !!process.env.CLERK_SECRET_KEY || !!d.clerkVerifier,
     // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
     agencyTimeZone: d.cfg.accountManagement.workHours.timeZone,
   }));

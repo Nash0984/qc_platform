@@ -523,6 +523,7 @@ export const BASE_URL = 'http://localhost:3999';
 export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   state?: string,
+  clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
 ) {
   const cfg = loadStateConfig(state);
   const scanner = await testScanner();
@@ -537,13 +538,15 @@ export async function bootWorld(
     key: randomBytes(32),
     baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
+    clerkVerifier,
   });
   return {cfg, db, ...built};
 }
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
+  clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
 ) {
-  const {cfg, db, ...built} = await bootWorld(mut);
+  const {cfg, db, ...built} = await bootWorld(mut, undefined, clerkVerifier);
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (
     jar: Jar,

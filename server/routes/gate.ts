@@ -27,6 +27,7 @@ import {DomainError} from '../domain/cases.js';
 import {S_ERROR, ScimError} from '../auth/scim.js';
 import type {Deps} from './hub.js';
 import helmet from '@fastify/helmet';
+import {parsePublishableKey} from '@clerk/shared/keys';
 
 /**
  * Style sources for the web app. 'unsafe-inline' stays: without it, a Playwright load of the built app on 2026-10-30 found 2 CSP violations on
@@ -45,6 +46,10 @@ export async function installGate(
   auth: AuthService,
   secure: boolean,
 ) {
+  const clerkHost = parsePublishableKey(
+    process.env.CLERK_PUBLISHABLE_KEY,
+  )?.frontendApi;
+  const clerkSources = clerkHost ? [`https://${clerkHost}`] : [];
   // Over https the cookie takes the __Host- prefix: the browser then refuses any cookie of that name set by a sibling site or for a wider path.
   const cookieName = (secure ? '__Host-' : '') + d.cfg.auth.session.cookie;
   // Security headers on every reply, set by @fastify/helmet 13.2.0 (helmet 8.3.0). Only the choices that differ from helmet's defaults are listed.
@@ -55,9 +60,29 @@ export async function installGate(
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', ...clerkSources, 'https://img.clerk.com'],
         styleSrc: STYLE_SRC,
-        scriptSrc: ["'self'"],
+        scriptSrc: [
+          "'self'",
+          ...clerkSources,
+          'https://challenges.cloudflare.com',
+          'https://cdn.protect.clerk.com',
+          'https://*.client.protect.clerk.com',
+        ],
+        connectSrc: [
+          "'self'",
+          ...clerkSources,
+          'https://challenges.cloudflare.com',
+          'https://*.protect.clerk.com',
+          // Clerk Protect's browser checks use instance-specific hosts and non-default TLS ports.
+          'https://*.client.protect.clerk.com:*',
+        ],
+        frameSrc: [
+          "'self'",
+          ...clerkSources,
+          'https://challenges.cloudflare.com',
+        ],
+        workerSrc: ["'self'", 'blob:'],
         frameAncestors: ["'none'"],
         baseUri: ["'none'"],
         formAction: ["'self'"],

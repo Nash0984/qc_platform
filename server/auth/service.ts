@@ -1965,8 +1965,8 @@ export class AuthService {
       must_change_password: boolean;
     }>(
       this.db,
-      'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1',
-      [s.user_id],
+      'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1 AND agency_id=$2',
+      [s.user_id, this.cfg.agencyId],
     );
     if (!user || user.status !== 'active') return null;
     const mfaAt = s.mfa_at ? new Date(s.mfa_at) : null;
@@ -1999,8 +1999,9 @@ export class AuthService {
       this.db,
       `SELECT s.idp_checked_at FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash=$1 AND s.revoked_at IS NULL AND s.stage='full' AND s.absolute_expires > now()
-          AND s.last_seen > now() - make_interval(mins => $2) AND u.status='active'`,
-      [idHash, this.cfg.auth.session.idleMinutes],
+          AND s.last_seen > now() - make_interval(mins => $2) AND u.status='active'
+          AND u.agency_id=$3 AND (s.clerk_session_id IS NULL OR s.clerk_verified_until > now())`,
+      [idHash, this.cfg.auth.session.idleMinutes, this.cfg.agencyId],
     );
     if (!s) return false;
     return (

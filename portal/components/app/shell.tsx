@@ -13,6 +13,7 @@ import {useEffect, useState, type ReactNode} from 'react';
 import {
   S,
   api,
+  signOut,
   has,
   supervisoryReviewQueue,
   isOpen,
@@ -334,9 +335,7 @@ export function Shell({
           type="button"
           onClick={async () => {
             try {
-              await api('POST', '/api/auth/logout', {});
-              location.hash = '';
-              location.reload();
+              await signOut();
             } catch (e) {
               toast.error((e as Error).message);
             }
