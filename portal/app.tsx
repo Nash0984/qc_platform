@@ -81,6 +81,38 @@ const MOVED: Record<string, string> = {
   users: 'accounts',
 };
 
+function RouteNotice({
+  unavailable = false,
+  go,
+}: {
+  unavailable?: boolean;
+  go: (to: string) => void;
+}) {
+  const heading = unavailable
+    ? 'You don’t have access to this page'
+    : 'Page not found';
+  return (
+    <section className="usa-prose maxw-tablet">
+      <h1>{heading}</h1>
+      <p>
+        {unavailable
+          ? 'Your account is not allowed to open this page. Your access has not changed. Contact your system administrator if you think you need access.'
+          : 'We could not find a page at this address. Check the link or return to Home.'}
+      </p>
+      <a
+        className="usa-button"
+        href="#/"
+        onClick={event => {
+          event.preventDefault();
+          go('/');
+        }}
+      >
+        Return to Home
+      </a>
+    </section>
+  );
+}
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
@@ -248,19 +280,28 @@ export default function App() {
     account: Account,
   };
   let view;
-  if (seg[0] === 'case' && seg[1] && /^[\w-]+$/.test(seg[1]) && canOpen('case'))
-    view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
-  else if (seg[0] === 'manual' && canOpen('manual'))
-    view = (
+  if (seg[0] === 'case') {
+    if (!canOpen('case')) view = <RouteNotice unavailable go={go} />;
+    else if (seg[1] && /^[\w-]+$/.test(seg[1]))
+      view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
+    else view = <RouteNotice go={go} />;
+  } else if (seg[0] === 'manual') {
+    view = canOpen('manual') ? (
       <Manual
         go={go}
         caseId={seg[1] && /^[\w-]+$/.test(seg[1]) ? seg[1] : undefined}
       />
+    ) : (
+      <RouteNotice unavailable go={go} />
     );
-  else {
+  } else {
     const key = seg[0] ?? '';
-    const C = Object.hasOwn(P, key) ? P[key] : Home;
-    view = canOpen(key) ? <C go={go} /> : <Home go={go} />;
+    if (!Object.hasOwn(P, key)) view = <RouteNotice go={go} />;
+    else if (!canOpen(key)) view = <RouteNotice unavailable go={go} />;
+    else {
+      const C = P[key];
+      view = <C go={go} />;
+    }
   }
   void S;
   return (

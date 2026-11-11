@@ -8,14 +8,14 @@ Checked on November 11, 2026. This ledger supports the complete written assessme
 - **Known import baseline:** `a648c15854a1ece720727159fc4665a963f85633`, previously verified in this workspace.
 - **Local baseline before the current manual-design integration:** checkout `29ffea662f73d17de3efca68e00a3516e76db77a`.
 - **Baseline source tree identifiers:** server `c9ee921f64f0685c351f729f9fb220d4372ce38d`; portal `ca7d012c313b6368e92e99ecc6c156c7048b6bda`; ML pipeline `e1192fce6873cc41906b73b0c66671f401c3db69`. These identify the pre-improvement code independently of later report-only checkpoints.
-- The configured `origin/main` is an internal mirror; read-only `git ls-remote` returned the imported revision `a648c15854a1ece720727159fc4665a963f85633`. Application code `HEAD` is `d605b31cdedf801409908c7721b84c933fe98e2f`, 43 commits after the import; the current upstream GitHub main for QC Platform remains unverified.
+- The configured `origin/main` is an internal mirror; it returned import revision `a648c15854a1ece720727159fc4665a963f85633`. The owner-workflow baseline is `0d8ef1780ec1d938d53cf51a76c207c527a72299`; subsequent setup and approval fixes are included in the current file fingerprints below. QC Platform's upstream GitHub main remains unverified.
 - The focused sibling-source review separately verified public `Nash0984/jawnarch` main at `a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89` using public GitHub metadata and read-only `git ls-remote`; a shallow checkout was used to inspect selected files. It was not installed, run, or copied into this project.
 - **Changes assessed after the pre-improvement baseline:** reviewer guidance; PDF-browser selection and tests; Replit runtime setup; production-refusal test environment; source-quote fingerprints; development test tools; authenticated UI checks; the live manual/chat screen, responsive styling, browser checks, federation return-path regression test, and report rebuild. The current code head also adds a per-agency/list advisory transaction lock to second-look settings approval and a concurrency regression test. No rule value, quoted passage, eligibility calculation, model-promotion evidence gate, sampling boundary, authentication boundary, database, or account record was changed by that lock.
 - No sibling source, database, credentials or sessions were transferred. The existing narrow Apache-2.0 BGL helper remains the only BGL adaptation described here.
 
 ## Current remote-source verification
 
-The configured Replit `origin` remote is an internal mirror; `git ls-remote --heads origin main` returned `a648c15854a1ece720727159fc4665a963f85633`, matching the known import commit. The assessed application-code commit `d605b31cdedf801409908c7721b84c933fe98e2f` descends from that revision and is 43 commits ahead. The Replit GitHub connector did not return a usable connection for this session, so QC Platform's upstream GitHub main was not verified. Separately, public GitHub API and `git ls-remote` verified current `Nash0984/jawnarch` main at `a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89`.
+The internal mirror returned the import baseline. This assessment includes the later owner-workflow merge, post-merge runtime correction and approval-review fixes, not just the imported source. The Replit GitHub connector did not return a usable connection, so QC Platform's upstream main remains unverified. Separately, public GitHub API and `git ls-remote` verified sibling `Nash0984/jawnarch` main at `a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89`.
 
 The mirror result is not an independent current-GitHub-main check for QC Platform. The JAWN revision is current as of the verification date, but only selected model-approval, tenant/product binding, and Clerk identity files/tests were inspected; the sibling app was not installed or run. Its root package metadata says MIT, GitHub reports no detected repository license, no root `LICENSE` was found, and the JAWN QC artifact is package-private without its own license declaration. No sibling code was copied. These observations do not establish an absence of other sibling capabilities or a legal determination.
 
@@ -87,13 +87,15 @@ A subsequent source-header inventory, after correcting the one test module name 
 - `npm run ml:test`: **12 passed** on generated DataFrames and temporary files, without a dataset/model download.
 - `npm run test:reviewer-ui`: **three passed** (parent plus desktop/phone subtests), and exited normally under the test harness. The real built extra-check work list was checked at 1280×900 and 390×844; source-neutral guidance, sampling/blinding safeguards, no horizontal page overflow and no JavaScript page errors were confirmed. Screenshots and result JSON are ignored generated output.
 - `npm run test:manual-ui`: **one passed** against the built portal with an authenticated synthetic fixture and no external database variables. Chromium confirmed source editions/history, the fingerprint disclaimer, linked rules/citations/expression, keyboard tab navigation/focus, search/contents, text sizing, wide reading, flags/setup, streamed source-only chat, section-to-chat focus, and the `/chat` alias. No horizontal overflow or browser errors at phone 390×844, tablet 768×1024, and desktop 1280×900. The automated source-only response is expected because no external model provider was configured or called.
-- After the second-look concurrency lock, `source scripts/replit_env.sh` verified **Node 26.13.0 and npm 12.2.1**. `npm run typecheck`, ESLint on the two changed files, and `test/second_look_settings.test.ts` plus `test/second_look_fairness.test.ts` passed: **23 tests, 0 failures**. The full suite was not rerun after this narrow code change.
+- Latest verification used **Node 26.13.0 and working npm 12.2.1**, without an exact npm pin. Typecheck, portal build, changed-file ESLint and `git diff --check` passed. **70 unit/API tests passed** across software ownership, settings, fairness, emergency shutoff, account watch and agency separation. **One authenticated owner browser test passed**, opening every advertised page on desktop/phone and checking pending requests remain read-only and accurately described with solo approval disabled. These are focused results, not a fresh full-suite pass.
+- Independent review fixes: ordinary owner approval of another administrator's request no longer sets the self-request exception marker; refusals no longer claim that exception; emergency shutoff takes the same agency/list transaction lock as approval; Home and owner-workspace copy no longer offer decision authority in independent mode. Ordinary self-role mutation remains deliberately denied; ownership already grants all human capabilities. No applied migration was edited or loosened.
+- Post-merge setup initially rejected an obsolete exact npm requirement. The redundant check was removed; supported post-merge setup then completed dependency restore, build, typecheck and workflow reconciliation successfully.
 - `node --import tsx --test test/federation_return_path.test.ts`: **one passed**.
 - The focused policy/manual/chat suites passed **50 tests**. They cover manual-source links, shared rules calculations, edition flags, PII removal, safe no-provider behavior and streaming.
 
 ### Final full application suite
 
-`npm test` completed after the application repairs. **It exited nonzero only because `test/headers.test.ts` failed its repository-wide source-header gate.** Directly running the checker found 272 metadata problems in 68 files, all inside the separate `artifacts/mockup-sandbox/`; none are in QC Platform's changed files. The sandbox was not edited or excluded from the gate, consistent with the separate product boundary. The rest of the test run reported no failed application test. Four PostgreSQL tests remained skipped because no disposable external test database was configured; the existing single policy-retrieval TODO remains.
+The **earlier full `npm test` run**, before the latest owner-workflow/review fixes, exited nonzero only at `test/headers.test.ts`. The checker found 272 metadata problems in 68 files inside the separate `artifacts/mockup-sandbox/`. The sandbox was not edited or excluded. The rest of that run reported no failed application test; four hosted-PostgreSQL checks were skipped without a disposable test database and one policy-retrieval TODO remained. The focused 70-test/API and browser checks above are newer; the full suite was not rerun after those changes.
 
 The full suite is therefore **not all-green**. This is a source-metadata issue in a separate design artifact, not evidence of a missing or failing QC Platform policy, manual, ML or case workflow. The import/development DB was the isolated synthetic setup; no production/shared database was used.
 
@@ -105,35 +107,43 @@ The three scanners ran against the full workspace; findings were reviewed agains
 |---|---|
 | Dependency audit | Two HIGH entries point to the same Zod advisory in the separate sandbox's Zod 3.25.76 dependency tree. It needs at least Zod 4.6.6 and therefore a major update there. QC Platform's root dependency is Zod 4.6.7, outside the affected range. No dependency was added or changed for the manual. |
 | SAST | Four MEDIUM alerts identify OIDC/SAML redirects in `server/routes/auth_routes.ts`. The start endpoints redirect to configured identity providers; the post-authentication return path passes the strict local-path `safeReturnTo` validator. The new test rejects external and protocol-relative paths. Manual review did not demonstrate an open redirect; findings remain visible, not suppressed. |
-| HoundDog dataflow | Two CRITICAL alerts identify password output in owner bootstrap/demo tooling. The standard owner setup deliberately requires a private interactive terminal when it displays a generated one-time password; `setup-secret` supplies `QCP_OWNER_INITIAL_PASSWORD` and does not print it. The demo-seed helper is restricted to an empty synthetic database but prints its shared demo credential. These are real CLI output patterns requiring careful handling; they were not treated as production application flows or silently suppressed. No Replit secret was read or printed during this work. |
+| HoundDog dataflow | Latest full-workspace scan: **zero findings**. Earlier critical CLI-output alerts are historical results, not current findings. No secret was read or printed; a clean scan is not proof of the absence of every sensitive-data flow. |
 
-An independent reviewer was unavailable in this environment. The changed UI, tests, routes and source boundaries were reviewed directly, but no second-person approval is claimed. Tavily supplied read-only W3C disclosure-pattern and official GitHub Advisory references; it was not wired into app runtime. The disconnected GitHub integration could not provide an independent upstream-main check.
+An independent code reviewer examined the owner merge, settings lock and setup changes. Its approval-classification, emergency-shutoff coordination and queue-wording findings led to the fixes and regressions above. Fixes were self-verified, not independently re-reviewed; no production certification is claimed. Tavily supplied read-only W3C and advisory references, not an app runtime dependency. GitHub public access verified the sibling revision but not QC Platform upstream main.
 
 ## Runtime, dependencies and boundaries
 
-- Node **26.13.0**, npm **12.2.1**, Python **3.12.12**, installed system Chromium **155.0.8059.79**. Node/npm requirements were not lowered.
+- Node **26.13.0**, working npm **12.2.1**, Python **3.12.12**, installed system Chromium **155.0.8059.79**. The Node requirement was preserved; npm is intentionally not exact-version pinned.
 - New development dependency license metadata was checked: NumPy's BSD-3-Clause/0BSD/MIT/Zlib/CC0 expression; pandas BSD-3-Clause; pytest, charset-normalizer, iniconfig and pluggy MIT; packaging Apache-2.0 or BSD-2-Clause; Pygments BSD-2-Clause; python-dateutil BSD-3-Clause; tzdata Apache-2.0.
 - Existing REUSE is GPL-licensed development tooling, not a production application dependency. Its encoding extra is MIT. No copyleft library was added to the application runtime or browser bundle.
 - No real household, medical, benefit or taxpayer records were used. The synthetic browser account is unrelated to the owner's account.
 - No credentials were displayed, no production database was queried and no sibling database/session was connected.
-- Development logs correctly state uploads are refused without the approved scanner. Production scanner approval remains separate; no real-data upload was attempted.
+- Latest preview restart verified TLS ClamAV 1.4.6 with current signatures and **10 passing scanner/upload checks**, including clean synthetic content, EICAR rejection, timeout/untrusted-certificate failures and production scanner configuration gates. Production/agency scanner approval remains separate; no real-data upload was attempted.
 - The final `Start application` workflow restart served the signed-out QC Platform page on port 5000; `/api/health` returned `{"ok":true}`. The visitor screenshot shows the real login screen. Signed-in manual and chat states were tested separately in the authenticated synthetic browser harness, not inferred from that signed-out screenshot.
 - No publish or deployment action was performed. Successful production-mode startup, disposable hosted-PostgreSQL checks and agency production/data-use approval remain distinct from a working preview.
 
 ## How findings continue into development
 
-The report's implementation-plan table is the controlling mapping: source → current coverage → specific change or preservation decision → owning product → acceptance tests. The next functional extension is aggregate capture-versus-review-burden evidence in the existing evaluation card, including compatibility with older evidence records. The known definition-ranking TODO and source-header gate are explicit verification follow-through items. Sibling reuse remains component-specific and conditional on exact authorized source and provenance; it never authorizes merging products.
+The report now consolidates **eight code-building tracks**: governed training workflow; capture/review-burden evidence; policy-change impact; conformance replay; onboarding; ground-truth/drift monitoring; forecast/capacity scenarios; and deployment/acceptance automation. The first two close verified integration gaps; the others extend or productize existing services. Existing capabilities are not relabeled as missing. Sibling reuse stays component-specific, provenance-checked and product-isolated.
 
 ## Reproducibility fingerprints
 
-These SHA-256 values identify the final files assessed here; the two report files and final manual-browser assertion are worktree changes, while the main manual implementation is in local commit `cbda7e151caace312a14e73c2d789433437fb886`.
+These SHA-256 values identify assessed source and generated-report files. The owner-workflow baseline is identified above; the approval/setup corrections and the refreshed report are included by fingerprint rather than a moving workspace HEAD.
 
 | File | SHA-256 |
 |---|---|
 | `portal/pages/manual.tsx` | `abf85d1dec24ab9fcafcdff0c5226e7bfff60bcf9d025caa2a82f6584f7b25c3` |
 | `portal/pages/manual.css` | `975e1c0b9e12749a4afcf84df1c27040bea6a418a5ec3965d7d42ee72b009c8` |
-| `test/manual_ui.browser.ts` | `859dc658cf2de3df3fbf1ccc7e632ca3e060385735212f516d37547c9736e5fc` |
-| `test/federation_return_path.test.ts` | `17ab4138d9606d57a5e428384a1226215f94d3917484efbf8271b120254406ef` |
-| `.replit` | `81d44d4121a5eeb259f1a8ef68b7d4e060755a8fe8b7a90f11f5fdaeb38ace8d` |
-| `research/qc-platform-competitive-analysis.md` | `e33833bf0530d36ea6a5b498e6f61b3d38ddf4b7771db570f28218d10dbdf71b` |
-| `generated-artifacts/reports/qc-platform-competitive-analysis.pdf` | `e5dd6fddbadf28e8209e428eb8fe9c29429f6fcb974b5d561fb57c0cb2394bdc` |
+| `test/manual_ui.browser.ts` | `c9081aa5fdf3c359f1bfb6f9df9348ff1150aaf0fcb5ac86ac1c9d0b9d6415ec` |
+| `test/federation_return_path.test.ts` | `54a6695403f2cf2b1928c5abe680b0472e189217859ba9ce8e7432ce92699fe6` |
+| `.replit` | `881310fa587a5290adb90641bb0974b098301b695ac646d3dd1899fe40234f88` |
+| `server/auth/service.ts` | `acb547e3c830d8acc552484a8f8675b7149d2c899be083b87b73d00d208f3e22` |
+| `server/domain/second_look_settings.ts` | `56308d2417e7f6f809ee5075195fd766c8c81ebe4e2f7cfa1b488abe0d978670` |
+| `portal/pages/home.tsx` | `5f2e96fde26f68c117307f2d6e65e4c2efd346b21656d157d621777c81587243` |
+| `portal/components/app/owner_workspace.tsx` | `2b34f8eb9765dfd72540d7ac347783d97e42ce8d3e231ccdcee644dc0e6127ac` |
+| `test/software_owner.test.ts` | `9f5a05bcd987d4367c1699c16d10cef3a968a3eb41ccd6d03a5819c7655a17ef` |
+| `test/software_owner_ui.browser.ts` | `f81758f023e218a8d3c1a0b53423c7ddca781e17268b8b2f9bc9cce9dcd33fcc` |
+| `test/second_look_settings.test.ts` | `dd1ddaf473e479a0391f6c9be1775483637c9475d148c1c74f8400371c31e797` |
+| `scripts/replit_post_merge.sh` | `8964364afa2c7dd372e0a045030c53efbd11a27debf6621fa3fbf1dd158fed86` |
+| `research/qc-platform-competitive-analysis.md` | `c994d29776c7a71c3592138556ee2190b07e61c64063554dddc4898dd01115c8` |
+| `generated-artifacts/reports/qc-platform-competitive-analysis.pdf` | `626029aff24fcd93618790c8c415bc26a2d36b44bdf259a20e37c8e9d9d4731b` |

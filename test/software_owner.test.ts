@@ -254,6 +254,160 @@ test('explicit solo owner role-grant approval records one actor and the exceptio
   }
 });
 
+test('owner decisions distinguish independent approvals, refusals and protected self-role changes', async () => {
+  const e = await apiEnv(cfg => {
+    cfg.softwareOwnership.soloApproval = true;
+    cfg.softwareOwnership.localSignIn = true;
+  });
+  try {
+    await claimSoftwareOwner(
+      e.db,
+      e.audit,
+      e.cfg.agencyId,
+      'admin@demo.example',
+    );
+    const ownerId = e.seeded.ids['admin@demo.example'];
+    await e.db.query(
+      'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
+      [ownerId, 'software_owner'],
+    );
+    const owner = await e.signin('admin@demo.example');
+    const requester = 'synthetic-other-administrator';
+    await e.db.query(
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,'other-admin@example.test','Synthetic other administrator','human','active')",
+      [requester, e.cfg.agencyId],
+    );
+    await e.db.query(
+      "INSERT INTO user_roles (user_id, role_id) VALUES ($1,'system_admin')",
+      [requester],
+    );
+    const target = e.seeded.ids['policy@demo.example'];
+    const request = async (
+      id: string,
+      userId: string,
+      requestedBy: string,
+      roles: string[],
+      before: string[],
+    ) =>
+      e.db.query(
+        'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
+        [
+          id,
+          e.cfg.agencyId,
+          userId,
+          JSON.stringify(roles),
+          JSON.stringify(before.sort()),
+          requestedBy,
+        ],
+      );
+    const independent = '00000000-0000-4000-8000-000000000102';
+    await request(
+      independent,
+      target,
+      requester,
+      ['policy_staff', 'security_manager'],
+      ['policy_staff'],
+    );
+    const approved = await e.call(
+      owner,
+      'POST',
+      `/api/admin/role-grants/${independent}/decide`,
+      {
+        decision: 'approve',
+        reason:
+          'Synthetic owner independently reviews another administrator request',
+      },
+    );
+    assert.equal(approved.status, 200, JSON.stringify(approved.json));
+    const refused = '00000000-0000-4000-8000-000000000103';
+    await request(
+      refused,
+      target,
+      ownerId,
+      ['policy_staff'],
+      ['policy_staff', 'security_manager'],
+    );
+    assert.equal(
+      (
+        await e.call(
+          owner,
+          'POST',
+          `/api/admin/role-grants/${refused}/decide`,
+          {
+            decision: 'refuse',
+            reason: 'Synthetic owner declines this requested role change',
+          },
+        )
+      ).status,
+      200,
+    );
+    for (const id of [independent, refused]) {
+      const row = (
+        await e.db.query<{solo_owner_approval: boolean}>(
+          'SELECT solo_owner_approval FROM role_grant_requests WHERE id=$1',
+          [id],
+        )
+      ).rows[0];
+      assert.equal(row.solo_owner_approval, false);
+      const events = await e.db.query<{detail: string}>(
+        "SELECT detail FROM audit_log WHERE action='role_grant.decide' AND outcome='success' AND detail::jsonb->>'request'=$1",
+        [id],
+      );
+      assert.equal(events.rows.length, 1);
+      assert.equal(
+        (JSON.parse(events.rows[0].detail) as {ownerException?: string})
+          .ownerException,
+        undefined,
+      );
+    }
+    // Ownership already supplies every human capability. Ordinary role grants
+    // must not mutate the owner's own roles or replace trusted ownership setup.
+    const self = '00000000-0000-4000-8000-000000000104';
+    await request(
+      self,
+      ownerId,
+      requester,
+      ['software_owner', 'security_manager'],
+      ['software_owner'],
+    );
+    const selfDecision = await e.call(
+      owner,
+      'POST',
+      `/api/admin/role-grants/${self}/decide`,
+      {
+        decision: 'approve',
+        reason: 'Synthetic attempt to change the owner own roles',
+      },
+    );
+    assert.equal(selfDecision.status, 403);
+    assert.match(
+      JSON.stringify(selfDecision.json),
+      /self_role_change|Another administrator/,
+    );
+    assert.deepEqual(
+      (
+        await e.db.query<{role_id: string}>(
+          'SELECT role_id FROM user_roles WHERE user_id=$1 ORDER BY role_id',
+          [ownerId],
+        )
+      ).rows.map(r => r.role_id),
+      ['software_owner'],
+    );
+    assert.equal(
+      (
+        await e.db.query<{status: string}>(
+          'SELECT status FROM role_grant_requests WHERE id=$1',
+          [self],
+        )
+      ).rows[0].status,
+      'pending',
+    );
+  } finally {
+    await e.app.close();
+    await e.db.close();
+  }
+});
+
 test('trusted owner claim preserves credentials, is idempotent and agency-bound, and enables real solo approval routes', async () => {
   const e = await apiEnv(cfg => {
     cfg.softwareOwnership.soloApproval = true;

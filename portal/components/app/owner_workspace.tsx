@@ -35,8 +35,10 @@ export function OwnerWorkspace({
       : status === 'error'
         ? 'Pending work could not be checked. Counts are not available.'
         : (pendingRoleRequests ?? 0) + (pendingAccessChanges ?? 0) === 0
-          ? 'No privileged-role requests or access changes are waiting for your action.'
-          : 'Pending owner work needs attention.';
+          ? 'No privileged-role requests or access changes are pending.'
+          : soloApproval
+            ? 'Pending owner work needs attention.'
+            : 'Pending work is available to review. Independent approval applies where required.';
 
   const countLabel = (count: number | undefined, label: string) => {
     if (status === 'loading') return 'Checking';

@@ -146,8 +146,14 @@ export default function Home({go}: {go: (t: string) => void}) {
     const asks = grants.data?.length ?? 0;
     if (asks)
       return {
-        text: `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
-        why: 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
+        text:
+          isOwner && !S.me?.softwareOwner?.soloApproval
+            ? `${asks} privileged role ${asks === 1 ? 'request awaits' : 'requests await'} independent approval`
+            : `${asks} privileged role ${asks === 1 ? 'request is' : 'requests are'} waiting for your decision`,
+        why:
+          isOwner && !S.me?.softwareOwner?.soloApproval
+            ? 'You can review request status. The required independent approver must decide; solo approval is not enabled.'
+            : 'An administrator asked for a privileged role, or to turn an account back on. Approve or refuse each one with a reason.',
         label: 'Open security notices',
         to: '/security-notices',
       };
