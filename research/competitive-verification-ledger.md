@@ -126,6 +126,14 @@ An independent code reviewer examined the owner merge, settings lock and setup c
 
 The report now consolidates **eight code-building tracks**: governed training workflow; capture/review-burden evidence; policy-change impact; conformance replay; onboarding; ground-truth/drift monitoring; forecast/capacity scenarios; and deployment/acceptance automation. The first two close verified integration gaps; the others extend or productize existing services. Existing capabilities are not relabeled as missing. Sibling reuse stays component-specific, provenance-checked and product-isolated.
 
+## Neurosymbolic architecture assessment extension
+
+- Rechecked the actual typed rule representation, jurisdiction/date resolver, deterministic evaluator, SMT-LIB compilation, Z3 checks, eligibility evaluation, policy-chat output checks and exchange/audit persistence. The report distinguishes those existing components from proposed solver-mediated agent orchestration.
+- Reviewed the version-pinned full FAccT CalFresh paper, including its methods and limitations; primary Beeck Center research summaries; Maximus's current product description; the IRS Direct File README and its explicit archived/not-for-production warning; and current eCFR notice, hearing, disclosure and retention text. No reference implementation was imported.
+- Identified the difference between current exchange metadata and a reconstructable immutable case-run envelope. The report does not claim that citation/number checks validate every legal proposition, that a satisfying model proves a conclusion, or that a solver establishes federal compliance.
+- Incorporated the user's mandatory human approval requirement for every favorable or adverse eligibility decision, including server/job/API bypass and stale-approval acceptance tests. This report update does not claim that new agent orchestration or new approval gates were implemented.
+- Rebuilt the 41-page PDF and static preview; checked 64 consecutive numbered references, 68 unique registry entries and their evidence paths, PDF text and the rendered assessment page. The static preview rendered without browser errors and its temporary verification server was stopped. No application code, data, identity, rule value or deployment was changed in this extension.
+
 ## Reproducibility fingerprints
 
 These SHA-256 values identify assessed source and generated-report files. The owner-workflow baseline is identified above; the approval/setup corrections and the refreshed report are included by fingerprint rather than a moving workspace HEAD.
@@ -145,7 +153,8 @@ These SHA-256 values identify assessed source and generated-report files. The ow
 | `test/software_owner_ui.browser.ts` | `f81758f023e218a8d3c1a0b53423c7ddca781e17268b8b2f9bc9cce9dcd33fcc` |
 | `test/second_look_settings.test.ts` | `dd1ddaf473e479a0391f6c9be1775483637c9475d148c1c74f8400371c31e797` |
 | `scripts/replit_post_merge.sh` | `8964364afa2c7dd372e0a045030c53efbd11a27debf6621fa3fbf1dd158fed86` |
-| `research/qc-platform-competitive-analysis.md` | `23a5102ddb2ce95a6d7ee7d340f571e504a1b4f47af0a2898af6da1ad90e614d` |
-| `generated-artifacts/reports/qc-platform-competitive-analysis.pdf` | `26d4832ed300853a0bd5c883941dddedc085ed447f421baa58c4c2c6b98974c7` |
+| `research/qc-platform-competitive-analysis.md` | `e80329d6010d42a36d97c3cd8172ab0bc9d44ba3230d61543678bb4eb14f558f` |
+| `generated-artifacts/reports/qc-platform-competitive-analysis.pdf` | `d3217d53b9eef91548848cec8c32dba24387b7470475c7cf3b4cb43ae3448aa2` |
+| `research/sources.json` | `9a55f45846ca1b5e904cf99a49b9385d7eb96861aca70541ea017200e7adeede` |
 | `portal/app.tsx` | `fa8e4bf7da9f47d1679b4c406d4fe961e3cc0c67504dd6e964c23096def7db33` |
 | `test/reviewer_tasks_ui.browser.ts` | `c7cc11e49fd5cb87cd0481b648b59c62bb511081244c17d2cc31fedb4bbd1298` |
