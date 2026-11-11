@@ -72,7 +72,7 @@ function App() {
           <div className="hero-mark" aria-hidden="true"><div className="orbit orbit-a" /><div className="orbit orbit-b" /><div className="orbit orbit-c" /><div className="core">QC</div></div>
         </section>
         <div className="stats">
-          <div><b>50</b><span>cited public sources</span></div>
+          <div><b>{report.sourceCount}</b><span>cited public sources</span></div>
           <div><b>6</b><span>research areas assessed</span></div>
           <div><b>6</b><span>whole-platform roadmap steps</span></div>
         </div>

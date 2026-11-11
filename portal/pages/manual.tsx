@@ -34,6 +34,7 @@ import {
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import ManualSetup from '@/components/app/manual_setup';
 import PolicyChat from '@/pages/policy_chat';
+import './manual.css';
 
 const err = (e: unknown) => toast.error((e as Error).message);
 
@@ -66,13 +67,13 @@ export default function Manual({
     });
   };
   return (
-    <>
+    <div className="pm-manual">
       <PageHead
         title="Living policy manual"
         sub="Read the source, ask questions, and see the same rules and case calculations used throughout QC Platform."
       />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4">
+        <TabsList className="pm-manual-tabs mb-4">
           <TabsTrigger value="read">Read and ask</TabsTrigger>
           {mayRead && (
             <TabsTrigger value="flags">Flags and changes</TabsTrigger>
@@ -82,7 +83,7 @@ export default function Manual({
           )}
         </TabsList>
         <TabsContent value="read">
-          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,1fr)]">
+          <div className="pm-read-workspace grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,1fr)]">
             <div className="min-w-0">
               {mayRead ? (
                 <Reader
@@ -100,7 +101,7 @@ export default function Manual({
             <aside
               id="manual-conversation"
               aria-label="Living policy manual conversation"
-              className="order-first min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4 xl:order-last"
+              className="min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4"
             >
               <h2 className="text-xl font-bold">Ask the manual</h2>
               <p className="mb-3 mt-1 text-sm text-muted-foreground">
@@ -132,16 +133,20 @@ export default function Manual({
         </TabsContent>
         {mayRead && (
           <TabsContent value="flags">
-            <Flags />
+            <div className="pm-manual-subpage">
+              <Flags />
+            </div>
           </TabsContent>
         )}
         {has('param:propose') && (
           <TabsContent value="setup">
-            <ManualSetup />
+            <div className="pm-manual-subpage">
+              <ManualSetup />
+            </div>
           </TabsContent>
         )}
       </Tabs>
-    </>
+    </div>
   );
 }
 
@@ -151,6 +156,10 @@ interface ManualRule {
   kind: string;
   tier: string | number;
   value?: unknown;
+  expr?: unknown;
+  citation?: string | null;
+  jurisdiction?: string;
+  status?: string;
   unit?: string | null;
   effective: {from: string; to?: string | null};
 }
@@ -170,6 +179,7 @@ interface ManualPage {
   links: ManualLink[];
 }
 interface ManualBook {
+  sha256: string;
   title: string;
   edition: string;
   effectiveOn?: string | null;
@@ -249,6 +259,8 @@ function Reader({
     );
   const cur =
     id || books.data.find(b => b.status === 'current')?.id || books.data[0].id;
+  const currentBook = books.data.find(b => b.id === cur) ?? books.data[0];
+  const editions = books.data.filter(b => b.family === currentBook.family);
   return (
     <>
       <div className="mb-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -274,7 +286,19 @@ function Reader({
           }))}
         />
       </div>
-      <Book key={cur} id={cur} caseId={caseId} onAsk={onAsk} />
+      <Book
+        key={cur}
+        id={cur}
+        caseId={caseId}
+        onAsk={onAsk}
+        family={currentBook.family}
+        status={currentBook.status}
+        editions={editions}
+        onSelectEdition={editionId => {
+          setId(editionId);
+          onAsk();
+        }}
+      />
     </>
   );
 }
@@ -283,16 +307,28 @@ function Book({
   id,
   caseId,
   onAsk,
+  family,
+  status,
+  editions,
+  onSelectEdition,
 }: {
   id: string;
   caseId?: string;
   onAsk: (page?: ManualPage) => void;
+  family: string;
+  status: string;
+  editions: {id: string; family: string; edition: string; status: string}[];
+  onSelectEdition: (id: string) => void;
 }) {
   const {data, error, loading, reload} = useApi<ManualBook>(
     `/api/manual/books/${id}`,
     [id],
   );
   const [query, setQuery] = useState('');
+  const [contentsOpen, setContentsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [fontScale, setFontScale] = useState(1);
+  const [wideText, setWideText] = useState(false);
   const sectionInUrl = new URLSearchParams(
     window.location.hash.split('?')[1] ?? '',
   ).get('section');
@@ -372,8 +408,8 @@ function Book({
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <header className="flex flex-col gap-4 border-b border-border bg-secondary/60 px-5 py-5 sm:flex-row sm:items-end sm:justify-between">
+    <div className="pm-book-card overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <header className="pm-book-header flex flex-col gap-4 border-b border-border bg-secondary/60 px-5 py-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
             Policy source
@@ -397,11 +433,122 @@ function Book({
             {book.pages.reduce((total, p) => total + p.rules.length, 0)} linked
             rules
           </span>
+          <span className="pm-edition-status rounded-full border border-border bg-background px-3 py-1.5 text-muted-foreground">
+            {status === 'current' ? 'Current edition' : 'Older edition'}
+          </span>
         </div>
       </header>
 
-      <div className="grid gap-5 p-3 sm:p-5 2xl:grid-cols-[12rem_minmax(0,1fr)] 2xl:gap-7">
-        <aside className="h-fit rounded-xl border border-border bg-secondary/35 p-3 lg:sticky lg:top-4">
+      <details className="pm-source-fingerprint">
+        <summary>Source text fingerprint · SHA-256</summary>
+        <code>{book.sha256}</code>
+        <p>
+          This fingerprint identifies the exact text loaded. It does not verify
+          who issued the source or approve its policy content.
+        </p>
+      </details>
+
+      <section className="pm-reading-controls" aria-label="Reading controls">
+        <fieldset className="pm-control-group">
+          <legend className="sr-only">Text size</legend>
+          <span className="text-xs font-bold uppercase tracking-wide">
+            Reading
+          </span>
+          <button
+            type="button"
+            className="pm-reading-control"
+            aria-label="Decrease policy text size"
+            disabled={fontScale <= 0.9}
+            onClick={() =>
+              setFontScale(value => Math.max(0.9, +(value - 0.1).toFixed(1)))
+            }
+          >
+            A−
+          </button>
+          <button
+            type="button"
+            className="pm-reading-control"
+            aria-label="Increase policy text size"
+            disabled={fontScale >= 1.3}
+            onClick={() =>
+              setFontScale(value => Math.min(1.3, +(value + 0.1).toFixed(1)))
+            }
+          >
+            A+
+          </button>
+        </fieldset>
+        <div className="pm-control-group">
+          <button
+            type="button"
+            className="pm-reading-control"
+            aria-pressed={wideText}
+            onClick={() => setWideText(value => !value)}
+          >
+            {wideText ? 'Standard text width' : 'Wide text'}
+          </button>
+          <button
+            type="button"
+            className="pm-reading-control"
+            aria-expanded={historyOpen}
+            aria-controls="manual-edition-history"
+            onClick={() => setHistoryOpen(value => !value)}
+          >
+            {historyOpen ? 'Hide edition history' : 'Edition history'}
+          </button>
+        </div>
+      </section>
+
+      <section
+        id="manual-edition-history"
+        hidden={!historyOpen}
+        className="pm-edition-history"
+        aria-label={`Loaded editions of ${family}`}
+      >
+        <h3 className="font-bold text-foreground">Loaded editions</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Select an edition to read its stored source text and linked rules.
+        </p>
+        {editions.length > 1 ? (
+          <ul className="pm-edition-history-list">
+            {editions.map(edition => (
+              <li key={edition.id}>
+                <button
+                  type="button"
+                  className="pm-edition-option w-full"
+                  aria-pressed={edition.id === id}
+                  onClick={() => onSelectEdition(edition.id)}
+                >
+                  <span>Edition {edition.edition}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {edition.status === 'current' ? 'Current' : 'Older edition'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground">
+            No other editions are loaded for this manual.
+          </p>
+        )}
+      </section>
+
+      <div className="grid gap-5 p-3 sm:p-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-7">
+        <button
+          type="button"
+          className="pm-contents-toggle lg:hidden"
+          aria-expanded={contentsOpen}
+          aria-controls="manual-contents-panel"
+          onClick={() => setContentsOpen(value => !value)}
+        >
+          {contentsOpen ? 'Hide contents' : `Contents · ${pages.length}`}
+        </button>
+        <aside
+          id="manual-contents-panel"
+          className={`pm-contents-panel h-fit rounded-xl border border-border bg-secondary/35 p-3 ${
+            contentsOpen ? 'block' : 'hidden'
+          } lg:block`}
+        >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="font-bold">Contents</h3>
             <span className="text-xs text-muted-foreground">
@@ -499,7 +646,9 @@ function Book({
             <span>{book.pages.length} total sections</span>
           </div>
           {pages.length ? (
-            <div className="divide-y divide-border">
+            <div
+              className={`mx-auto divide-y divide-border ${wideText ? 'max-w-none' : 'max-w-4xl'}`}
+            >
               {pages.map(p => (
                 <Section
                   key={p.id}
@@ -508,6 +657,8 @@ function Book({
                   caseId={caseId}
                   onAsk={() => onAsk(p)}
                   onCopyLink={() => copySectionLink(p.section)}
+                  fontScale={fontScale}
+                  wideText={wideText}
                 />
               ))}
             </div>
@@ -551,12 +702,16 @@ function Section({
   caseId,
   onCopyLink,
   onAsk,
+  fontScale,
+  wideText,
 }: {
   p: ManualPage;
   reload: () => void;
   caseId?: string;
   onCopyLink: () => void;
   onAsk: () => void;
+  fontScale: number;
+  wideText: boolean;
 }) {
   const [flag, setFlag] = useState(false);
   return (
@@ -564,7 +719,7 @@ function Section({
       id={`s-${p.section}`}
       data-manual-section={p.section}
       aria-labelledby={`manual-section-${p.section}`}
-      className="scroll-mt-6 py-7 sm:py-8"
+      className="pm-section scroll-mt-6 py-7 sm:py-8"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
@@ -595,11 +750,16 @@ function Section({
           Copy section link
         </Button>
       </div>
-      <div className="mt-4 max-w-3xl whitespace-pre-line text-base leading-8 text-foreground sm:text-[1.0625rem]">
+      <div
+        className={`pm-section-source-text mt-4 whitespace-pre-line text-base leading-8 text-foreground ${
+          wideText ? 'max-w-none' : 'max-w-3xl'
+        }`}
+        style={{fontSize: `${1.0625 * fontScale}rem`}}
+      >
         {p.text}
       </div>
       {p.rules.length > 0 && (
-        <div className="mt-5 overflow-hidden rounded-xl border border-primary/20 bg-secondary/30">
+        <div className="pm-rule-card mt-5 overflow-hidden rounded-xl border border-primary/20 bg-secondary/30">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/70 px-4 py-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-primary">
@@ -621,6 +781,7 @@ function Section({
               >
                 <div className="min-w-0">
                   <p className="font-semibold">{r.title}</p>
+                  <code className="pm-rule-id mt-1 block">{r.id}</code>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {r.kind === 'parameter' ? 'Value' : 'Formula'}
                     {r.kind === 'parameter' &&
@@ -628,6 +789,28 @@ function Section({
                       ? ` · ${String(r.value)}${r.unit ? ` ${r.unit}` : ''}`
                       : ''}
                   </p>
+                  {r.citation ? (
+                    <p className="mt-2 text-sm text-foreground">
+                      <span className="font-semibold">Source citation: </span>
+                      {r.citation}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-sm text-warn">
+                      No source citation is recorded for this rule.
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    {r.jurisdiction && (
+                      <span>Jurisdiction {r.jurisdiction}</span>
+                    )}
+                    {r.status && <span>Rule status {r.status}</span>}
+                  </div>
+                  {r.kind !== 'parameter' && r.expr != null && (
+                    <details className="pm-rule-details mt-2">
+                      <summary>View the rules-engine expression</summary>
+                      <pre>{JSON.stringify(r.expr, null, 2)}</pre>
+                    </details>
+                  )}
                 </div>
                 <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <div>

@@ -162,11 +162,18 @@ for (const line of markdown.split(/\r?\n/)) {
   }
 }
 
+const sourcesSection = sections.find(({ title }) => title === "Sources");
+const sourceCount = sourcesSection?.lines.filter((line) =>
+  /^\d+\.\s+\[[^\]]+\]\(https?:\/\//.test(line),
+).length ?? 0;
+if (sourceCount === 0) throw new Error("The report has no numbered sources section");
+
 const data = {
+  sourceCount,
   sections: sections.map(({ title, lines: sectionLines }) => ({
     title,
     html: renderBlocks(sectionLines),
   })),
 };
 writeFileSync(outputPath, JSON.stringify(data));
-console.log(JSON.stringify({ outputPath, sections: data.sections.length }));
+console.log(JSON.stringify({ outputPath, sections: data.sections.length, sourceCount }));
