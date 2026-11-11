@@ -66,14 +66,41 @@ class Refused extends Error {}
 /**
  * Creates the agency's first administrator (a role holding user:admin, from the settings) while no active account holds such a role, or, with `securityManager`, its first security manager (the role that decides gate HG-14, from the settings) while no active account holds that role.
  * Either can run first. The same runs recover an agency whose administrators or security managers were all turned off.
- * The lock, the count and the new account share one transaction (a per-agency advisory lock), so two runs at once cannot both pass. Returns the one-time password, or the reason it refused.
+ * The lock, the count and the new account share one transaction (a per-agency advisory lock), so two runs at once cannot both pass. Generated passwords are returned once for private interactive setup. A supplied password is never returned; refusal returns its reason.
  */
+interface CreateAccountRefusal {
+  refused: string;
+}
+interface CreatedAccountWithGeneratedPassword {
+  password: string;
+  role: string;
+}
+interface CreatedAccountWithSuppliedPassword {
+  role: string;
+}
+
+export function createFirstAccount(
+  cfg: AgencyConfig,
+  auth: AuthService,
+  a: {email: string; name: string; securityManager: boolean},
+  initialPassword: string,
+): Promise<CreatedAccountWithSuppliedPassword | CreateAccountRefusal>;
+export function createFirstAccount(
+  cfg: AgencyConfig,
+  auth: AuthService,
+  a: {email: string; name: string; securityManager: boolean},
+  initialPassword?: undefined,
+): Promise<CreatedAccountWithGeneratedPassword | CreateAccountRefusal>;
 export async function createFirstAccount(
   cfg: AgencyConfig,
   auth: AuthService,
   a: {email: string; name: string; securityManager: boolean},
   initialPassword?: string,
-): Promise<{password: string; role: string} | {refused: string}> {
+): Promise<
+  | CreatedAccountWithGeneratedPassword
+  | CreatedAccountWithSuppliedPassword
+  | CreateAccountRefusal
+> {
   a = firstAccountInput.parse(a);
   const adminRoles = Object.entries(cfg.roles)
     .filter(([, def]) => def.permissions.includes('user:admin'))
@@ -113,7 +140,9 @@ export async function createFirstAccount(
     if (e instanceof Refused) return {refused: e.message};
     throw e;
   }
-  return {password, role};
+  // A caller supplying a secret gets only the non-sensitive result. In
+  // particular, the environment-backed CLI cannot accidentally log it.
+  return initialPassword !== undefined ? {role} : {password, role};
 }
 
 // Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
@@ -157,17 +186,21 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       new Audit(db, cfg.agencyId),
       loadDataKey(cfg.environment),
     );
-    const r = await createFirstAccount(cfg, auth, input, initialPassword);
+    const r = fromEnv
+      ? await createFirstAccount(cfg, auth, input, initialPassword!)
+      : await createFirstAccount(cfg, auth, input);
     if ('refused' in r) {
       console.error(r.refused);
       process.exitCode = 1;
-    } else if (fromEnv)
+    } else if ('password' in r && typeof r.password === 'string')
+      // This generated credential is printed only by the private interactive
+      // admin:create path; the environment-backed setup returns no password.
       console.log(
-        `Created the account with the role ${roleName(cfg, r.role)}. The initial password was supplied securely and was not printed. Change it and enroll a passkey at first sign-in.`,
+        `Created ${email} with the role ${roleName(cfg, r.role)}.\nOne-time password (shown once, change it at first sign-in): ${r.password}`,
       );
     else
       console.log(
-        `Created ${email} with the role ${roleName(cfg, r.role)}.\nOne-time password (shown once, change it at first sign-in): ${r.password}`,
+        `Created the account with the role ${roleName(cfg, r.role)}. The initial password was supplied securely and was not printed. Change it and enroll a passkey at first sign-in.`,
       );
   } catch (e) {
     console.error((e as Error).message);

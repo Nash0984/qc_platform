@@ -434,7 +434,7 @@ test('a securely supplied initial password is subject to policy and still requir
     input,
     fixturePassword,
   );
-  assert.ok('password' in created);
+  assert.ok('role' in created && !('password' in created));
   const login = await w.auth.login(input.email, fixturePassword, {});
   assert.equal(login.mustChangePassword, true);
   assert.equal(login.stage, 'enroll');
