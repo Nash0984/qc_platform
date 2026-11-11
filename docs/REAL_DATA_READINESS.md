@@ -60,11 +60,13 @@ and no later plan or its FNS approval was found.
 
 ## Upload scanner
 
-The owner preview is a synthetic-only development copy and does not start a
-local scanner. It may run with the scanner warning, but the document service
-refuses to save any upload when a scanner is missing, unavailable, or rejects a
-file. Do not put household records, medical records, or other personal data in
-the preview.
+The owner preview is a synthetic-only development copy. Its Replit startup
+uses the Nix-provided ClamAV 1.4.6 engine, refreshes signatures, and exposes the
+local daemon only through a loopback TLS proxy. Startup verifies the engine
+version and runs clean-file and EICAR checks over trusted TLS before starting
+the app. If the local scanner tools are unavailable, the preview may still
+start without a scanner; document uploads remain fail-closed. Do not put
+household records, medical records, or other personal data in the preview.
 
 Production requires a configured `tls://` scanner and an allowed outbound host;
 it refuses to start without them. The TLS client validates certificates using
@@ -72,11 +74,10 @@ Node's trust configuration. Before real-data use, production must use an
 agency-managed scanner endpoint and approved certificate authority. Do not
 disable certificate validation or send documents to a public scanning API.
 
-A local ClamAV 1.4.3 TLS smoke test was completed earlier: it accepted a clean
-synthetic file and detected EICAR. That local scanner is not part of the preview
-workflow and does not count as agency approval. Local ClamAV is not critical to
-the synthetic preview; an agency-managed scanner remains mandatory before
-production or real-data use.
+A local ClamAV 1.4.6 TLS smoke test passes at preview startup: it accepts a
+clean synthetic file and detects `Eicar-Test-Signature`. This local scanner
+does not count as agency approval. An agency-managed scanner remains mandatory
+before production or real-data use.
 
 Verification command, run with external database URLs unset:
 
@@ -87,10 +88,10 @@ node --import tsx --test test/virus_scan.test.ts
 The protocol tests cover clean and EICAR responses, missing, unavailable, and
 hanging scanners, chunked uploads, incomplete replies, rejection of untrusted
 TLS certificates, SNI handling, refusal to store infected or unscanned uploads,
-and production configuration requirements. The previous local live check
-confirmed ClamAV accepted a clean synthetic document and detected
-`Eicar-Test-Signature`; rerun an equivalent test against the agency endpoint
-before production use.
+and production configuration requirements. The preview check is repeatable
+with `bash scripts/verify-preview-clamav.sh` while Replit scanner startup is
+running. Rerun equivalent checks against the agency endpoint before production
+use.
 
 ## Required before real-data use
 

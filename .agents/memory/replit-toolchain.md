@@ -19,12 +19,13 @@ not silently use the archive's bundled npm.
 
 Nix system-package changes can remain absent from the active runtime PATH even
 after the package list and install callback report success. Restarting only the
-app workflow may not reload the Nix shell.
+app workflow may not reload the Nix shell; Replit documents restarting compute
+from the command palette (Cmd/Ctrl+K → “Restart compute”) to apply the change.
 
 **Why:** The ClamAV package was configured on the current Nix channel, but the
 workflow still could not find `freshclam` until the shell environment is
 reloaded.
 
-**How to apply:** After changing Nix channels or packages, reload the Replit
-shell/runtime and verify required commands with `command -v` in the environment
-that starts the app.
+**How to apply:** After changing Nix channels or packages, restart compute from
+the command palette, then verify required commands with `command -v` in the
+environment that starts the app.
