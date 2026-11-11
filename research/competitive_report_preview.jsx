@@ -55,12 +55,12 @@ function App() {
             <span className="kicker">PRODUCT STRATEGY BRIEF · NOVEMBER 2026</span>
             <h1>SNAP Quality Control<br /><em>Competitive Analysis</em></h1>
             <p className="hero-deck">Where QC Platform can win, where it is behind buyer expectations, and what to prove before claiming superiority.</p>
-            <div className="hero-meta"><span>Prepared for QC Platform</span><span>Public-source research</span><span>Synthetic-data product review</span></div>
+            <div className="hero-meta"><span>Prepared for QC Platform</span><span>Public-source and repository analysis</span><span>Synthetic-data product review</span></div>
           </div>
           <div className="hero-mark" aria-hidden="true"><div className="orbit orbit-a" /><div className="orbit orbit-b" /><div className="orbit orbit-c" /><div className="core">QC</div></div>
         </section>
         <div className="stats">
-          <div><b>15</b><span>cited public sources</span></div>
+          <div><b>24</b><span>cited public sources</span></div>
           <div><b>8</b><span>market alternatives</span></div>
           <div><b>4</b><span>priority roadmap stages</span></div>
         </div>

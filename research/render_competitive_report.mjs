@@ -6,7 +6,7 @@ const outputDir = "generated-artifacts/reports";
 const markdown = readFileSync(reportPath, "utf8");
 mkdirSync(outputDir, { recursive: true });
 
-const pdf = new jsPDF({ format: "a4", unit: "pt", compress: true });
+const pdf = new jsPDF({ format: "letter", unit: "pt", compress: true });
 const pageWidth = pdf.internal.pageSize.getWidth();
 const pageHeight = pdf.internal.pageSize.getHeight();
 const margin = 48;
