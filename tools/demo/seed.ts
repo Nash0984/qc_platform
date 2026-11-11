@@ -786,7 +786,7 @@ if (
     todayYmd(cfg.accountManagement.workHours.timeZone),
   );
   console.log(
-    `Seeded ${DEMO_USERS.length + DEMO_IEE_STAFF.length} users and ${r.caseIds.length} synthetic cases into ${dir}. Demo password for every demo user: ${DEMO_PASSWORD}`,
+    `Seeded ${DEMO_USERS.length + DEMO_IEE_STAFF.length} users and ${r.caseIds.length} synthetic cases into ${dir}. Demo accounts use the shared synthetic-only training credential.`,
   );
   await db.close();
 }
