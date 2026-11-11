@@ -190,8 +190,8 @@ for (let page = 1; page <= totalPages; page += 1) {
 }
 
 pdf.setProperties({
-  title: "SNAP Quality Control Platform Competitive Analysis",
-  subject: "Public-evidence competitive analysis and product roadmap",
+  title: "QC Platform Public-Benefit and Tax Accuracy Competitive Assessment",
+  subject: "Public-evidence competitive assessment, product strategy, and roadmap",
   author: "QC Platform research",
   creator: "jsPDF",
 });

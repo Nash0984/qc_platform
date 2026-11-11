@@ -254,5 +254,197 @@
     "publishedDate": "v2.7.0; commit eedb3f5027d1e22905c69734a96635c46d031033; Apache-2.0",
     "tier": 2,
     "evidencePath": "research/sources/bgl-snap-qc-integration-2026-11-11.md"
+  },
+  {
+    "key": "cms-medicaid-tech-pledges",
+    "title": "Medicaid Technology Companies Pledge $600M in Savings",
+    "url": "https://www.cms.gov/newsroom/press-releases/medicaid-technology-companies-pledge-600m-savings-support-community-engagement-related-state",
+    "publishedDate": "2026-01-29",
+    "tier": 1,
+    "evidencePath": "research/sources/benefits-competitors-02-cms-medicaid-vendor-pledges.md"
+  },
+  {
+    "key": "sas-social-benefit-integrity",
+    "title": "SAS Payment Integrity for Social Benefits",
+    "url": "https://www.sas.com/en_us/software/payment-integrity-for-social-benefits.html",
+    "publishedDate": "Date not shown; checked 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/benefits-competitors-03-sas-social-benefit-integrity.md"
+  },
+  {
+    "key": "kyyba-kqc",
+    "title": "KQC Quality Control Solution",
+    "url": "https://kyyba.com/solutions/platforms/kqc",
+    "publishedDate": "Date not shown; checked 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/snap-bgl-12-kyyba-platform.md"
+  },
+  {
+    "key": "alpha-veritygov",
+    "title": "VerityGov Assure SNAP Participant Verification",
+    "url": "https://alphait.us/platforms/veritygov-assure",
+    "publishedDate": "Date not shown; checked 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/snap-bgl-06-veritygov.md"
+  },
+  {
+    "key": "gainwell-integrated-eligibility",
+    "title": "Gainwell Integrated Eligibility overview",
+    "url": "https://www.gainwelltechnologies.com/wp-content/uploads/2024/03/integrated-eligibility-gainwellassist-overview.pdf",
+    "publishedDate": "URL indicates 2024-03 upload; exact date not established",
+    "tier": 3,
+    "evidencePath": "research/sources/benefits-competitors-04-search-snippets.md"
+  },
+  {
+    "key": "maximus-texas-eligibility-case-study",
+    "title": "Integrating Eligibility Support Across Programs in Texas",
+    "url": "https://maximus.com/case-studies/streamlined-services-in-texas",
+    "publishedDate": "2024-10-07",
+    "tier": 3,
+    "evidencePath": "research/sources/benefits-competitors-04-search-snippets.md"
+  },
+  {
+    "key": "aegis-medicaid-integrity",
+    "title": "AEGIS ISD Medicaid Program Integrity Software",
+    "url": "https://aegisisd.com/government/medicaid-program-integrity",
+    "publishedDate": "Date not shown; search snippet checked 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/benefits-competitors-04-search-snippets.md"
+  },
+  {
+    "key": "vimo-medicaid-express",
+    "title": "Vimo Medicaid Express",
+    "url": "https://www.vimo.com/medicaid-express",
+    "publishedDate": "Date not shown; search snippet checked 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/benefits-competitors-04-search-snippets.md"
+  },
+  {
+    "key": "irs-vita-site-coordinator-handbook",
+    "title": "IRS Publication 5683 VITA/TCE Handbook for Partners and Site Coordinators",
+    "url": "https://www.irs.gov/pub/irs-pdf/p5683.pdf",
+    "publishedDate": "Revision 2026-10",
+    "tier": 1,
+    "evidencePath": "research/sources/gapfill-02-irs-vita-handbook.md"
+  },
+  {
+    "key": "irs-taxslayer-2026-provider",
+    "title": "IRS Publication 5361 TaxSlayer Procedural Updates",
+    "url": "https://www.irs.gov/pub/irs-pdf/p5361.pdf",
+    "publishedDate": "Revision 2025-08; describes filing season 2026",
+    "tier": 1,
+    "evidencePath": "research/sources/tax-accuracy-02-taxslayer-vita.md"
+  },
+  {
+    "key": "irs-vita-quality-review",
+    "title": "IRS Publication 5838 VITA/TCE Intake/Interview and Quality Review Handbook",
+    "url": "https://www.irs.gov/pub/irs-pdf/p5838.pdf",
+    "publishedDate": "Revision 2026-10",
+    "tier": 1,
+    "evidencePath": "research/sources/tax-accuracy-01-vita-quality-review-handbook.md"
+  },
+  {
+    "key": "irs-publication-4299",
+    "title": "IRS Publication 4299 Privacy, Confidentiality, and Civil Rights",
+    "url": "https://www.irs.gov/pub/irs-access/p4299_accessible.pdf",
+    "publishedDate": "Revision 2026-10",
+    "tier": 1,
+    "evidencePath": "research/sources/tax-accuracy-03-privacy-7216.md"
+  },
+  {
+    "key": "irc-7216",
+    "title": "26 U.S.C. § 7216 Disclosure or Use of Information by Preparers",
+    "url": "https://uscode.house.gov/us/usc/119-124/t26/s7216",
+    "publishedDate": "Current U.S. Code page; retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/sources/ml-governance-04-uscode-7216.md"
+  },
+  {
+    "key": "texas-eligibility-support-rfp",
+    "title": "Texas HHS Eligibility Support Services RFP HHS0015514",
+    "url": "https://media.governmentnavigator.com/media/bid/1755200712_2025-08-14_HHS0015514.pdf",
+    "publishedDate": "2025-08-14",
+    "tier": 1,
+    "evidencePath": "research/sources/gov-procurement-01-texas-eligibility-rfp.md"
+  },
+  {
+    "key": "guam-iee-rfp",
+    "title": "Guam DPHSS Integrated Eligibility and Enrollment Pre-Bid Conference",
+    "url": "https://go.opengovguam.com/uploads/ggbids/packet_1790040608_Prebid_Conference_Deck_9.22.2026_GuamDPHSS.pdf",
+    "publishedDate": "2026-09-22; procurement schedule shown in source",
+    "tier": 1,
+    "evidencePath": "research/sources/gov-procurement-02-guam-integrated-eligibility.md"
+  },
+  {
+    "key": "sam-etsa-solicitation",
+    "title": "IRS Electronic Tax Software Application (ETSA) Solicitation 2043FY-26-R-00007",
+    "url": "https://sam.gov/opp/e5bbfc479e814961a48229224e287ecc/view",
+    "publishedDate": "Solicitation published 2026-05-13; offers due 2026-05-28; award not verified",
+    "tier": 1,
+    "evidencePath": "research/sources/gapfill-02-etsa-sam-solicitation.md"
+  },
+  {
+    "key": "section508-procurement-guide",
+    "title": "Section 508 Accessibility in Procurement: Pre-Solicitation",
+    "url": "https://www.section508.gov/buy/accessibility-in-procurement-pre-solicitation-1",
+    "publishedDate": "Reviewed 2026-07",
+    "tier": 1,
+    "evidencePath": "research/sources/gov-procurement-03-section508-procurement.md"
+  },
+  {
+    "key": "nist-ai-rmf",
+    "title": "NIST Artificial Intelligence Risk Management Framework 1.0",
+    "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf?categoryid=2849319",
+    "publishedDate": "2023-01",
+    "tier": 1,
+    "evidencePath": "research/sources/ml-governance-01-nist-ai-rmf.md"
+  },
+  {
+    "key": "nist-ai-monitoring",
+    "title": "NIST AI 800-4 Challenges to Monitoring Deployed AI Systems",
+    "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.800-4.pdf?categoryid=2849319",
+    "publishedDate": "2024-12",
+    "tier": 1,
+    "evidencePath": "research/sources/ml-governance-06-nist-monitoring.md"
+  },
+  {
+    "key": "bgl-snap-qc-v270-release",
+    "title": "Better Government Lab snap_qc v2.7.0 Release and Workbook Assets",
+    "url": "https://github.com/giannella/snap_qc/releases/tag/v2.7.0",
+    "publishedDate": "2026-10-06; commit eedb3f5027d1e22905c69734a96635c46d031033; Apache-2.0",
+    "tier": 2,
+    "evidencePath": "research/sources/gapfill-01-github-release-v270.md"
+  },
+  {
+    "key": "bgl-snap-qc-delivery-lists-v270",
+    "title": "Better Government Lab snap_qc v2.7.0 State Delivery Lists README",
+    "url": "https://raw.githubusercontent.com/giannella/snap_qc/eedb3f5027d1e22905c69734a96635c46d031033/state_delivery_lists/README.md",
+    "publishedDate": "v2.7.0 pinned commit eedb3f5027d1e22905c69734a96635c46d031033; Apache-2.0",
+    "tier": 2,
+    "evidencePath": "research/sources/gapfill-02-state-delivery-lists-readme.md"
+  },
+  {
+    "key": "hhs-public-benefits-ai",
+    "title": "HHS Public Benefits and AI",
+    "url": "https://www.hhs.gov/sites/default/files/public-benefits-and-ai.pdf",
+    "publishedDate": "Date not established; retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/sources/ml-governance-02-hhs-public-benefits-ai.md"
+  },
+  {
+    "key": "taxslayer-return-review",
+    "title": "TaxSlayer ProWeb Return Review",
+    "url": "https://support.taxslayerpro.com/hc/en-us/articles/4405316443674-ProWeb-Return-Review",
+    "publishedDate": "Date not established; search result checked 2026-11-11",
+    "tier": 3,
+    "evidencePath": "research/sources/gapfill-snippets.md"
+  },
+  {
+    "key": "irs-vita-quality-statistical-sample",
+    "title": "IRS Publication 5347 Quality Statistical Sample Review Results",
+    "url": "https://www.irs.gov/pub/irs-pdf/p5347.pdf",
+    "publishedDate": "2026; retrieved as search-result evidence only",
+    "tier": 1,
+    "evidencePath": "research/sources/gapfill-snippets.md"
   }
 ]
