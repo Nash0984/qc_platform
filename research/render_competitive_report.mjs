@@ -1,3 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+/**
+ * @file Builds the written competitive assessment as a PDF.
+ * @module research/render_competitive_report
+ * @remarks
+ * Data handled: public-source research and repository assessment notes, not household records or credentials.
+ * Access: local report files only; no application sessions or databases.
+ */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { jsPDF } from "jspdf";
 

@@ -50,6 +50,11 @@ runtime_path="$(IFS=:; echo "${runtime_dirs[*]}")"
 export LD_LIBRARY_PATH="$runtime_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # Replit's installed npm/pnpm are separate from the npm bundled in the archive.
 export PATH="$PWD/.config/npm/node_global/bin:$node_dir/bin:$PATH"
+# Use Replit's installed system Chromium explicitly, without pretending it is
+# a downloaded Playwright browser. A supplied override is never replaced.
+if [ -z "${QCP_PDF_BROWSER_EXECUTABLE+x}" ] && command -v chromium >/dev/null; then
+  export QCP_PDF_BROWSER_EXECUTABLE="$(command -v chromium)"
+fi
 node --input-type=module -e '
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 26 || (major === 26 && minor < 13)) {

@@ -87,16 +87,28 @@ development-only setup, not a production onboarding procedure.
 ## Verification
 
 Replit's supported Python package setup installs the repository-required
-`reuse==6.3.0` license checker from `pyproject.toml` into `.pythonlibs`.
-The Nix `file` package supplies libmagic, which its encoding detector needs.
+`reuse[charset-normalizer]==6.3.0` license checker from `pyproject.toml` into
+`.pythonlibs`. The explicit encoding extra avoids depending on a discoverable
+libmagic shared library in this Nix environment.
 REUSE is GPL-licensed development tooling, not an application library or part
 of the browser bundle. `npm run check:headers` uses it; other full-verification
-Python tools are still listed in `requirements-dev.txt`.
+Python tools are still listed in `requirements-dev.txt`. The pinned NumPy,
+pandas and pytest packages in `pyproject.toml` also support `npm run ml:test`;
+they are development tools, not a production model-serving dependency.
 
 The project documents `npm run verify` as its full check and test gate. Run
 commands with the required Node version on `PATH`; the PDF and browser tests
-also need `PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/qc-platform/pw"`, and the
-Python tools installed from `requirements-dev.txt` on `PATH`.
+also need a browser. `scripts/replit_env.sh` explicitly selects the installed
+system Chromium with `QCP_PDF_BROWSER_EXECUTABLE` when no override is supplied.
+Other environments can use an absolute system-browser path or install the
+Playwright browser and configure `PLAYWRIGHT_BROWSERS_PATH`. An invalid explicit
+executable fails rather than silently using a different browser.
 
-This prototype is not for production use. Do not connect it to another
-product's database or sign-in, and do not publish it as a production service.
+`npm run test:reviewer-ui` rebuilds the real portal and checks the signed-in
+extra-check work list on desktop and phone in an isolated synthetic fixture.
+It refuses external test database settings, uses normal native authentication,
+and writes screenshots only under ignored `generated-artifacts/`.
+
+This Replit environment is development-only; production readiness is assessed
+separately. Do not connect it to another product's database or sign-in, and do
+not publish it as a production service.
