@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the upload virus scan against a stand-in ClamAV server on a local port: clean files are saved, the EICAR test file is refused and logged, a scanner that does not answer refuses the upload, and production must name a TLS scanner on outboundHosts.
+ * @file Tests uploads against a stand-in ClamAV server and, during the verified preview startup, the real loopback ClamAV TLS scanner: clean files are stored, EICAR is refused before storage, unavailable scanners fail closed, and production must name a TLS scanner on outboundHosts.
  * @module virus_scan.test
  * @remarks
- * Data handled: synthetic test data only (fabricated document bytes and the harmless EICAR test string).
- * Access: enforced by the document service under test; uploads run as a demo reviewer.
+ * Data handled: synthetic test records and fabricated document bytes only, including the harmless EICAR test string.
+ * Access: uploads run as a seeded demo reviewer in an isolated test database; live scanner integration is restricted to the local preview TLS endpoint.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer, type Server, type Socket} from 'node:net';
 import {once} from 'node:events';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createSecureContext, createServer as createTlsServer} from 'node:tls';
@@ -422,6 +422,122 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
     await silent.close();
   }
 });
+
+test(
+  'live preview ClamAV stores a clean synthetic upload and rejects EICAR before storage',
+  {
+    skip: !process.env.QCP_PREVIEW_CLAMAV_URL
+      ? 'only runs from the verified local preview-scanner startup'
+      : false,
+  },
+  async () => {
+    const url = process.env.QCP_PREVIEW_CLAMAV_URL;
+    const host = process.env.QCP_PREVIEW_CLAMAV_HOST;
+    assert.equal(
+      url,
+      'tls://127.0.0.1:3310',
+      'the integration test may only send synthetic data to the local TLS scanner',
+    );
+    assert.equal(host, '127.0.0.1:3310');
+    assert.ok(
+      process.env.NODE_EXTRA_CA_CERTS &&
+        existsSync(process.env.NODE_EXTRA_CA_CERTS),
+      'the local preview scanner certificate must be trusted',
+    );
+    assert.equal(
+      process.env.DATABASE_URL,
+      undefined,
+      'the test must not use an application database',
+    );
+    assert.equal(
+      process.env.TEST_DATABASE_URL,
+      undefined,
+      'the test must use its isolated embedded database',
+    );
+
+    const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+      c.documents.virusScan = {url, timeoutMs: PROD_MS};
+      c.outboundHosts = [...new Set([...c.outboundHosts, host])];
+    }, 'demo');
+    const seeded = await seedDemo(db, cfg, auth, svc, SEED_CASES);
+    const reviewer = await auth.principalOf(
+      seeded.ids['reviewer1@demo.example'],
+      SIGN_IN_LEVEL,
+      new Date(),
+    );
+    const caseId = (await svc.list(reviewer))[0]?.id;
+    assert.ok(caseId, 'the synthetic reviewer must have a synthetic case');
+    const docs = new DocumentService(db, cfg, audit, () => '2026-10-14');
+    const cleanBytes = Buffer.from(
+      '%PDF-1.4\nQC Platform synthetic clean scanner upload\n',
+    );
+    const upload = (
+      fileName: string,
+      bytes: Buffer,
+      mediaType: 'application/pdf' | 'text/plain' = 'application/pdf',
+    ) =>
+      docs.upload(reviewer, caseId, {
+        docType: 'PAYSTUB',
+        title: 'Synthetic scanner check',
+        fileName,
+        mediaType,
+        contentBase64: bytes.toString('base64'),
+        periodEnd: '2026-10-01',
+      });
+    const counts = async () => {
+      const documents = await db.query<{n: number}>(
+        'SELECT count(*)::int AS n FROM case_documents WHERE case_id=$1',
+        [caseId],
+      );
+      const versions = await db.query<{n: number}>(
+        'SELECT count(*)::int AS n FROM case_document_versions WHERE agency_id=$1',
+        [cfg.agencyId],
+      );
+      return {
+        documents: Number(documents.rows[0].n),
+        versions: Number(versions.rows[0].n),
+      };
+    };
+
+    const before = await counts();
+    const clean = await upload('synthetic-clean.pdf', cleanBytes);
+    assert.equal(clean.version, 1);
+    assert.deepEqual(await counts(), {
+      documents: before.documents + 1,
+      versions: before.versions + 1,
+    });
+    const downloaded = await docs.download(reviewer, clean.documentId);
+    assert.ok(
+      Buffer.from(downloaded.contentBase64, 'base64').equals(cleanBytes),
+      'the clean file must be retrievable from application storage',
+    );
+
+    const afterClean = await counts();
+    await assert.rejects(
+      upload('synthetic-eicar.txt', Buffer.from(EICAR), 'text/plain'),
+      (error: Error) => {
+        assert.equal((error as {code?: string}).code, 'virus_found');
+        assert.equal((error as {status?: number}).status, UNPROCESSABLE);
+        return true;
+      },
+    );
+    assert.deepEqual(
+      await counts(),
+      afterClean,
+      'the rejected EICAR upload must create neither a document nor a version',
+    );
+    const stored = await db.query<{content: Buffer}>(
+      'SELECT v.content FROM case_document_versions v JOIN case_documents d ON d.id=v.document_id WHERE d.case_id=$1',
+      [caseId],
+    );
+    assert.ok(
+      stored.rows.every(
+        row => !Buffer.from(row.content).includes(Buffer.from(EICAR)),
+      ),
+      'the harmless EICAR test string must never be stored',
+    );
+  },
+);
 
 test('a production deployment must name its scanner, reach it over TLS, and list its host', () => {
   const c = loadStateConfig('demo');

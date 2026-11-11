@@ -5,8 +5,8 @@
 # @file Verifies the Replit preview scanner over trusted TLS with clean and EICAR test content.
 # @module scripts/verify_preview_clamav
 # @remarks
-# Data handled: one in-memory clean text buffer and the harmless EICAR test string; no document is written or uploaded.
-# Access: synthetic-only Replit preview check, after scripts/start-preview-with-clamav.sh starts the scanner.
+# Data handled: clean synthetic bytes and the harmless EICAR test string, uploaded only into a throwaway embedded test database.
+# Access: synthetic-only check after scripts/start-preview-with-clamav.sh starts the local scanner; external database URLs are cleared.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,3 +50,9 @@ console.log(
   `ClamAV ${process.env.CLAMAV_EXPECTED_VERSION ?? '1.4.6'} TLS checks passed: clean content accepted; Eicar-Test-Signature detected.`,
 );
 NODE
+
+# The service-level test must never inherit a development or production database.
+unset DATABASE_URL DATABASE_URL_DIRECT TEST_DATABASE_URL TEST_DATABASE_URL_DIRECT
+export QCP_PREVIEW_CLAMAV_URL='tls://127.0.0.1:3310'
+export QCP_PREVIEW_CLAMAV_HOST='127.0.0.1:3310'
+node --import tsx --test test/virus_scan.test.ts
