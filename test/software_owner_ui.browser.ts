@@ -101,6 +101,37 @@ test('every advertised page opens for an owner-only account, with usable desktop
     });
     const pages = me.pages as {key: string; label: string}[];
     assert.ok(pages.length > 35);
+    await page.goto(`${BASE_URL}/#/`);
+    await page
+      .getByRole('heading', {name: 'Owner workspace'})
+      .waitFor({timeout: 15_000});
+    const mainNav = page.getByRole('navigation', {name: 'Main'});
+    assert.ok(
+      await mainNav.getByText('Owner workspace', {exact: true}).count(),
+      'owner navigation has a dedicated workspace group',
+    );
+    for (const label of [
+      'Accounts',
+      'Access settings',
+      'Security notices',
+      'Access reviews',
+      'Emergency access',
+      'System health',
+      'Audit log',
+    ]) {
+      assert.ok(
+        await mainNav.getByRole('link', {name: label}).count(),
+        `owner workspace links to ${label}`,
+      );
+    }
+    const ownerStatus = await page
+      .locator('[aria-labelledby="owner-workspace-title"] .usa-alert__text')
+      .innerText();
+    assert.match(
+      ownerStatus,
+      /^(No privileged-role requests or access changes are waiting for your action\.|Pending owner work needs attention\.)$/,
+      'the owner dashboard finishes loading a valid work status',
+    );
     for (const target of pages) {
       const route = target.key === 'case' ? `case/${fixture.id}` : target.key;
       await page.goto(`${BASE_URL}/#/${route}`);

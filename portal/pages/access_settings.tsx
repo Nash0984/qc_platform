@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Access settings: what each role may do now and what the agency has changed from its policy files, plus propose, approve, concur, reject, withdraw and roll back a change.
+ * @file Access settings: what each role may do now and what the agency has changed from its policy files, plus propose, approve, concur, reject, withdraw and roll back a change. A configured software-owner solo approval is identified as a single-owner exception, not an independent review.
  * @module pages/access_settings
  * @see docs/ROLE_MODEL.md (Changing who sees what)
  * @remarks
@@ -30,6 +30,7 @@ import {
   Empty,
   ErrorBox,
   Loading,
+  Banner,
   PageHead,
   Panel,
   SummaryBox,
@@ -611,6 +612,14 @@ export default function AccessSettings() {
         title="Access settings"
         sub="What each role may do in this agency, and who signed off every change."
       />
+      {S.me?.softwareOwner?.enabled && (
+        <Banner tone="info">
+          <b>Software owner approval mode.</b>{' '}
+          {S.me.softwareOwner.soloApproval
+            ? 'Explicitly authorized solo approval is enabled. Any such action is recorded as a single-owner exception, not an independent review.'
+            : 'Independent approval requirements remain in force. Owner actions do not replace the required independent approval.'}
+        </Banner>
+      )}
       <SummaryBox title="Limits this page cannot change">
         <ul className="usa-list">
           <li>Federal reviewers' access cannot be taken away.</li>

@@ -61,8 +61,7 @@ node --input-type=module -e '
     throw new Error("QC Platform requires Node 26.13 or newer.");
   }
 '
-expected_npm="$(node -p 'require("./package.json").devEngines.packageManager.version')"
-if [ "$(npm --version)" != "$expected_npm" ]; then
-  echo "Expected npm $expected_npm; restore the pinned package manager before starting." >&2
+if ! command -v npm >/dev/null || ! npm --version >/dev/null 2>&1; then
+  echo "A working npm package manager is required before starting." >&2
   exit 1
 fi

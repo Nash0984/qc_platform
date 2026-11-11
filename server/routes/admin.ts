@@ -6,7 +6,7 @@
  * @module routes/admin
  * @remarks
  * Data handled: Account details (names, emails, roles, reviewer grades), role requests with the decider's reason, and the audit log, shown with the name of the person behind each entry and what it is about (a person's name, or a case's review number). No other case data.
- * Access: user:admin for accounts and roles. A privileged role an administrator gives here waits for the role of gate HG-14 (security manager), who does not hold user:admin, is neither the requester nor the person, and confirmed a second factor recently (checked in AuthService.decideRoleGrant); the decision needs a reason of 3 to 500 characters. The list of waiting requests needs user:admin or HG-14's role. A turned-off account with a privileged role is not turned back on here; the administrator sends a role request for it (the roles route), and approval turns it on. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ * Access: user:admin for accounts and roles. A privileged role an administrator gives here waits for the role of gate HG-14 (security manager), who does not hold user:admin, is neither the requester nor the person, and confirmed a second factor recently; an explicitly authorized solo software owner can use the single-actor exception, recorded in the request row and audit log. The decision needs a reason of 3 to 500 characters, checked in AuthService.decideRoleGrant. The list of waiting requests needs user:admin, HG-14's role or the software-owner role; owner decisions still pass through the configured solo-approval and database checks. A turned-off account with a privileged role is not turned back on here; the administrator sends a role request for it (the roles route), and approval turns it on. The break-glass account is turned on, given roles and has its sign-in reset only through the break-glass routes, so those routes here refuse it; turning it off here goes through BreakGlassService.stop, which ends its open request. Turning any account off or back on needs a reason of 3 to 500 characters, kept on the audit row. user:reset_sign_in with gate HG-13 for the sign-in reset (checked in AuthService.resetSignIn), config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type {FastifyRequest} from 'fastify';
 import type {Hub} from './hub.js';
@@ -172,7 +172,7 @@ async function setRoles(h: Hub, req: FastifyRequest) {
   return {ok: true as const, ...(await h.auth.setRoles(id, b.roles, p.id))};
 }
 
-// ---------- privileged role requests: the role of gate HG-14 decides (SEC-101(c), NIST 800-53 AC-5) ----------
+// ---------- privileged role requests: gate HG-14 or the configured owner exception decides (SEC-101(c), NIST 800-53 AC-5) ----------
 const RoleGrant = z.object({
   id: z.string(),
   userId: z.string().describe('The account the roles are for.'),
@@ -211,7 +211,7 @@ const GrantDecision = z.object({
 const decideGrantSchema = {
   operationId: 'admin.decideRoleGrant',
   summary:
-    'Approve or refuse a privileged role request at gate HG-14, as a person other than the requester and the person; approval turns a turned-off account back on',
+    'Approve or refuse a privileged role request at gate HG-14 or, when configured, as an explicitly audited solo software owner; approval turns a turned-off account back on',
   params: GrantParams,
   // Every field is optional here so a caller who is not signed in gets "sign in required"; both are required and checked after sign-in.
   body: z
@@ -238,14 +238,18 @@ const decideGrantSchema = {
   },
 };
 
-/** Administrators, who send requests, and the role that decides them at gate HG-14 see the waiting list. */
+/** Administrators, the role that decides at gate HG-14, and the software owner can read the waiting list. */
 async function listRoleGrants(h: Hub, req: FastifyRequest) {
   const p = await h.principalOf(req);
   const decider = h.auth.policy.gate('HG-14').requiredRole;
-  if (!h.auth.policy.has(p, 'user:admin') && !p.roles.includes(decider))
+  if (
+    !h.auth.policy.has(p, 'user:admin') &&
+    !p.roles.includes(decider) &&
+    !h.auth.policy.isSoftwareOwner(p)
+  )
     throw new AuthError(
       'forbidden',
-      `Only administrators and ${h.auth.deciderWords()} see role requests.`,
+      'This queue is only available to administrators, the configured role approver, and the software owner.',
       403,
     );
   return h.auth.pendingRoleGrants();
