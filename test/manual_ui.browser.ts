@@ -193,9 +193,9 @@ test('the live manual keeps source identity, rules, edition history and streamin
       .first()
       .click();
     assert.equal(
-      await page
-        .locator('#chat-q')
-        .evaluate(element => element === document.activeElement),
+      await page.evaluate(
+        'document.activeElement === document.getElementById("chat-q")',
+      ),
       true,
       'asking about a section moves focus to the embedded conversation on phone',
     );
