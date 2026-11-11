@@ -38,12 +38,20 @@ import {
 import {canCases} from '@/components/app/shell';
 import {useEffect, useState} from 'react';
 import {deadlineNotes, type Note} from '@/pages/notifications';
+import {
+  prioritizeReviewerTasks,
+  reviewerTaskAction,
+  type ReviewerTask,
+} from '@/lib/reviewer_tasks';
 
 export default function Home({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
     canCases() ? '/api/cases' : null,
   );
   const tasks = useApi<HitlTask[]>(has('case:clear') ? '/api/hitl' : null);
+  const work = useApi<ReviewerTask[]>(
+    has('case:work:assigned') ? '/api/my-tasks' : null,
+  );
   const canRules = hasAny('config:read', 'param:propose');
   const changes = useApi<unknown[]>(
     canRules ? '/api/rule-changes?status=proposed' : null,
@@ -71,8 +79,9 @@ export default function Home({go}: {go: (t: string) => void}) {
       ? '/api/admin/role-grants'
       : null,
   );
-  if (loading) return <Loading />;
+  if (loading || work.loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  if (work.error) return <ErrorBox e={work.error} />;
   const open = (data ?? []).filter(isOpen);
   const next = [...open].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const late = open.filter(isLate).length;
@@ -96,6 +105,15 @@ export default function Home({go}: {go: (t: string) => void}) {
         label: 'Open the case',
         to: `/case/${back.id}`,
       };
+    const task = prioritizeReviewerTasks(work.data ?? [])[0];
+    if (task) {
+      const d = daysLeft(task.due);
+      return {
+        text: `${task.label} — ${task.head}`,
+        why: `${task.reviewNo}. ${task.status}. ${task.dueFrom === 'task' ? 'Task' : 'Case'} due ${fmtD(task.due)}. ${d < 0 ? `${plural(-d, 'day')} overdue.` : d === 0 ? 'Due today.' : `Due in ${plural(d, 'day')}.`}`,
+        ...reviewerTaskAction(task),
+      };
+    }
     if (has('case:work:assigned') && mine[0]) {
       const d = daysLeft(mine[0].due);
       return {

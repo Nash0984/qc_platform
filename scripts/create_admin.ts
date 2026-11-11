@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first agency administrator (a role holding user:admin, from the settings), only while no active account in the agency holds such a role. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only while no active account in the agency holds that role, so a role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
+ * @file Creates the first agency administrator or security manager under a per-agency advisory lock. Existing active holders prevent duplicate bootstrap accounts. The CLI requires a securely supplied initial password, never prints it, and requires password change and second-factor enrollment at first sign-in. Creation is audited.
  * @module scripts/create_admin
  * @see HG-14; docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: the administrator's or security manager's name and email address; an initial password stored only as a hash. Generated passwords print once in interactive setup; --password-from-env reads QCP_OWNER_INITIAL_PASSWORD and never prints it.
- * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates the first administrator or the agency's first security manager, so it is not exposed over the network.
+ * Data handled: the administrator's or security manager's name and email address; an initial password stored only as a hash. The CLI requires --password-from-env and never prints credentials.
+ * Access: trusted operator only; creates the first role holding user:admin or the security manager for HG-14. Uses the server's database and data key; not exposed over the network.
  */
 import {randomBytes} from 'node:crypto';
 import {
@@ -155,7 +155,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     name = arg('name');
   if (!email || !name) {
     console.error(
-      'usage: npm run admin:create -- --email <address> --name "<full name>" [--security-manager]',
+      'usage: npm run admin:create -- --email <address> --name "<full name>" --password-from-env [--security-manager]',
     );
     process.exit(2);
   }
@@ -163,9 +163,9 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const initialPassword = fromEnv
     ? process.env.QCP_OWNER_INITIAL_PASSWORD
     : undefined;
-  if (fromEnv && !initialPassword) {
+  if (!fromEnv || !initialPassword) {
     console.error(
-      'The initial password secret is missing. No account was created.',
+      'Use --password-from-env with the QCP_OWNER_INITIAL_PASSWORD secret. No account was created.',
     );
     process.exit(2);
   }
@@ -186,19 +186,11 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       new Audit(db, cfg.agencyId),
       loadDataKey(cfg.environment),
     );
-    const r = fromEnv
-      ? await createFirstAccount(cfg, auth, input, initialPassword!)
-      : await createFirstAccount(cfg, auth, input);
+    const r = await createFirstAccount(cfg, auth, input, initialPassword);
     if ('refused' in r) {
       console.error(r.refused);
       process.exitCode = 1;
-    } else if ('password' in r && typeof r.password === 'string')
-      // This generated credential is printed only by the private interactive
-      // admin:create path; the environment-backed setup returns no password.
-      console.log(
-        `Created ${email} with the role ${roleName(cfg, r.role)}.\nOne-time password (shown once, change it at first sign-in): ${r.password}`,
-      );
-    else
+    } else
       console.log(
         `Created the account with the role ${roleName(cfg, r.role)}. The initial password was supplied securely and was not printed. Change it and enroll a passkey at first sign-in.`,
       );

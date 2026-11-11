@@ -31,6 +31,8 @@ export interface ReviewerTask {
   status: string;
   /** The task's own date when it has one, otherwise the case deadline. */
   due: string;
+  /** The case deadline, kept distinct from an individual task's due date. */
+  caseDue: string;
   dueFrom: 'task' | 'case';
 }
 const ymd = (d: unknown) =>
@@ -80,6 +82,7 @@ export class ReviewerTaskService {
         caseId: c.id,
         reviewNo: c.review_no,
         head: d.face?.head ?? '',
+        caseDue: ymd(c.due_date),
       };
       for (const t of d.tasks ?? [])
         if (t.st === 'Open' || t.st === 'Scheduled')
@@ -111,7 +114,7 @@ export class ReviewerTaskService {
       kind: string;
     }>(
       this.db,
-      "SELECT id, case_id, gate_id, kind FROM hitl_tasks WHERE agency_id=$1 AND status='open' AND assignee_id=$2 AND case_id IS NOT NULL",
+      "SELECT id, case_id, gate_id, kind FROM hitl_tasks WHERE agency_id=$1 AND status='open' AND assignee_id=$2 AND case_id IS NOT NULL AND gate_id IN ('HG-2','HG-4')",
       [this.cfg.agencyId, p.id],
     );
     for (const w of waiting) {
@@ -122,9 +125,13 @@ export class ReviewerTaskService {
         caseId: c.id,
         reviewNo: c.review_no,
         head: d.face?.head ?? '',
+        caseDue: ymd(c.due_date),
         key: `${c.id}:hitl:${w.id}`,
         kind: 'decision',
-        label: 'Decide on the model suggestion',
+        label:
+          w.gate_id === 'HG-4'
+            ? 'Decide on the intake exception'
+            : 'Decide on the model suggestion',
         status: 'Waiting',
         due: ymd(c.due_date),
         dueFrom: 'case',

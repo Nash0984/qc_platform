@@ -6,7 +6,7 @@
 # @module scripts/replit_owner
 # @see scripts/create_admin.ts
 # @remarks
-# Data handled: account name, email and an initial password stored only as a hash. setup prints a generated password to a private terminal; setup-secret reads a Replit Secret without printing it.
+# Data handled: account name, email and an initial password stored only as a hash. Both setup modes read a Replit Secret without printing it.
 # Access: trusted workspace operator, not a public registration endpoint. Development only; cannot select an external database.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,13 +34,11 @@ start)
   exit 2
   ;;
 esac
-if [ "$mode" = setup ] && [ ! -t 1 ]; then
-  echo "Run setup in a private interactive Shell so the one-time password is not saved in workflow logs." >&2
-  exit 1
-fi
-if [ "$mode" = setup-secret ] && [ -z "${QCP_OWNER_INITIAL_PASSWORD:-}" ]; then
-  echo "Set the initial password using Replit Secrets before running setup-secret." >&2
-  exit 1
+if [ "$mode" = setup ] || [ "$mode" = setup-secret ]; then
+  if [ -z "${QCP_OWNER_INITIAL_PASSWORD:-}" ]; then
+    echo "Set the initial password using Replit Secrets before running setup." >&2
+    exit 1
+  fi
 fi
 # Fixed destination: neither injected credentials nor a caller's QCP_DB_DIR may redirect this command.
 unset DATABASE_URL DATABASE_URL_DIRECT TEST_DATABASE_URL
@@ -51,7 +49,7 @@ source scripts/replit_env.sh
 if [ "$mode" = setup ] || [ "$mode" = setup-secret ]; then
   extra=()
   if [ "$#" -eq 4 ]; then extra=(--security-manager); fi
-  if [ "$mode" = setup-secret ]; then extra+=(--password-from-env); fi
+  extra+=(--password-from-env)
   node --import tsx scripts/create_admin.ts --name "$2" --email "$3" "${extra[@]}"
   echo 'This copy uses data/replit-owner. It did not change the demo preview.'
   echo 'To use it in preview, change Start application to: bash scripts/replit_owner.sh start'

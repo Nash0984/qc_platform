@@ -28,6 +28,29 @@ const seed = (env: Record<string, string>) =>
     timeout: 120_000,
   });
 
+test('administrator setup refuses credential output before opening a database', () => {
+  const result = spawnSync(
+    'node',
+    [
+      '--import',
+      'tsx',
+      'scripts/create_admin.ts',
+      '--email',
+      'synthetic@setup.example',
+      '--name',
+      'Synthetic administrator',
+    ],
+    {
+      env: {...process.env, QCP_OWNER_INITIAL_PASSWORD: ''},
+      encoding: 'utf8',
+      timeout: 30_000,
+    },
+  );
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Use --password-from-env/);
+  assert.equal(result.stdout, '');
+});
+
 test('seeding fills an empty folder from QCP_DB_DIR, and a second run refuses and says why', () => {
   const dir = join(mkdtempSync(join(tmpdir(), 'seedcli-')), 'db');
   try {

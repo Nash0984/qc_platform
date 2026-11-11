@@ -2118,6 +2118,12 @@ export class CaseService {
       this.cfg.agencyId,
     ]);
     if (!t) throw new DomainError('not_found', 'Task not found', 404);
+    if (!['HG-2', 'HG-4'].includes(t.gate_id))
+      throw new DomainError(
+        'wrong_gate',
+        'Use the dedicated workflow for this decision',
+        400,
+      );
     const r = await this.row(t.case_id!);
     const dec = this.policy.canDecide(p, t.gate_id, {case: this.ref(r)});
     const g = this.cfg.humanGates.find(x => x.id === t.gate_id)!;
@@ -2138,7 +2144,7 @@ export class CaseService {
     this.hist(
       s.data,
       p,
-      `Model suggestion ${accept ? 'accepted' : 'rejected'}: ${reason}`,
+      `${t.gate_id === 'HG-4' ? 'Intake exception' : 'Model suggestion'} ${accept ? 'accepted' : 'rejected'}: ${reason}`,
     );
     // The decision and the case history go together, on the version read above: a save in between is refused and the task stays open.
     await this.db.transaction(async tx => {

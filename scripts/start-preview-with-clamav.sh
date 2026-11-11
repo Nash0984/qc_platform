@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
 # @file Starts the synthetic Replit preview with a version-checked local ClamAV scanner behind a trusted local TLS proxy.
-# @module scripts/start_preview_with_clamav
+# @module scripts/start-preview-with-clamav
 # @remarks
 # Data handled: ClamAV signatures and synthetic clean/EICAR test bytes in the local cache; no user documents are used by the smoke test.
 # Access: Replit development workflow only. Production must use an agency-managed scanner and certificate.
