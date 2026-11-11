@@ -6,7 +6,7 @@
 ## Plan
 
 - **Question:** Which alternatives compete for SNAP QC work, where does QC Platform lead or lag, and which changes would most improve buyer value?
-- **Scope:** Whole product: case review, rules, sampling, reporting, workflow, integrations, security, usability, support and AI; exclude unsupported claims about private vendor deployments.
+- **Scope:** Whole product: case review, rules, sampling, reporting, workflow, integrations, security, usability, support, machine learning and predictive analytics; exclude unsupported claims about private vendor deployments.
 - **Audience:** QC Platform product owner and engineering team.
 - **Deliverable:** Sourced written report with a feature matrix, positioning, evidence limits and prioritized product actions.
 
@@ -19,6 +19,7 @@
 | 3 | Adjacent state case-management alternatives | done | 9 unique; state procurement, awards and vendor context |
 | 4 | Security, interoperability and implementation expectations | done | 8 unique; federal/state standards and program guidance |
 | 5 | QC Platform strengths, gaps and buyer-value priorities | done | repository docs and code paths; public alternatives above |
+| 6 | Existing ML and predictive analytics | done | repository model register, code, UI and tests |
 
 ## Coverage Checklist
 
@@ -28,6 +29,7 @@
 - [x] Which security, integration and implementation requirements matter to government buyers?
 - [x] Where does QC Platform have evidenced differentiation, and where is it only an unproven design claim?
 - [x] Which product gaps most affect readiness, buyer value or competitive differentiation?
+- [x] Which ML/predictive features are implemented, which remain seeded or experimental, and what should come next?
 
 ## Findings Log
 
@@ -72,12 +74,23 @@ _[@key] markers are the draft citation keys; the report renders them as numbered
 - The most defensible positioning is auditable, human-governed QC operations with rule-linked calculations, not a claim of being the best platform or a proven AI model.
 - Biggest product actions: trace every PM 26-06 revision to rule records, tests and screens; confirm current approved FNS-380-1; close QC sample-draw and complete-form gaps; pass SNAP-QCS test upload; prove a real read-only eligibility mapping; publish deployment/security/accessibility evidence; measure turnaround and reviewer workload in a pilot.
 
+### Existing ML and predictive analytics
+
+- The current extra-check list is a deterministic, fixed public-data prior; the application does not train the live list on jurisdiction labels. It is a human-review prompt, not a QC finding or benefit decision. [repository: `server/domain/second_look_rules.ts`, `server/domain/second_look_service.ts`, `docs/ML_PIPELINE_REVIEW_2026-10-14.md`]
+- Candidate model trainers learn short interpretable rule lists by household-size group and by FNS element; reviewed runs are seeded and support no real-accuracy claim. The model register says no final test has run for any model, promotion gates remain pending, and no learned list is live. [repository: `server/domain/second_look_train.ts`, `server/domain/second_look_elements.ts`, `ml_pipeline/PIPELINE.md`]
+- Existing governance includes a blind random comparison group, precision/recall/lift/dollar-recall reporting, subgroup false-flag-burden reporting, separate approver gates, list/code hashes, and monthly accuracy-monitor logic. Fairness is currently report-only, hold-out reuse is warned about but not prevented, and monitoring is manually invoked; recalibration is not built. [repository: `server/domain/second_look_service.ts`, `server/domain/second_look_fairness.ts`, `server/domain/model_monitoring.ts`, `docs/ML_PIPELINE_REVIEW_2026-10-14.md`]
+- A simple next-month error-rate forecast selects among last-month, pooled-three-month, and pooled-six-month baselines and shows uncertainty. It is a planning forecast, not a trained ML model, and its internal register calls for a 36-month rehearsal. [repository: `server/domain/error_rate_forecast.ts`, `portal/components/app/error_rate_forecast.tsx`, `ml_pipeline/PIPELINE.md`]
+- Existing operational analytics also include jurisdiction-weighted error rates, review and office trends, Regional Office agreement, cost-share what-if scenarios, reviewer stage time, overdue work, and training trends. The broader reporting suite is partial, and these descriptive/planning outputs are not machine-learned predictions. [repository: `portal/pages/payment_rate.tsx`, `server/routes/analytics.ts`, `server/domain/reviewer_reports.ts`, `server/domain/training.ts`, `docs/COMPETITOR_PARITY.md`]
+- The public USDA QC research pipeline is separate from the live second-look path. It documents public-data limitations and the risk of training on post-review outcomes that differ from pre-review prediction inputs. [repository: `ml_pipeline/build_public_qc.py`, `ml_pipeline/guard.py`, `ml_pipeline/PIPELINE.md`]
+- Strong next bets: validate locally on a State-approved random QC sample; enforce an unused final hold-out and agency-defined fairness gate; automate monitoring without auto-promotion; forecast workload/deadline risk; and feed only aggregate, human-confirmed findings into policy coaching and training.
+
 ## Conflicts & Open Questions
 
 - Public vendor marketing describes capabilities but does not establish state deployments, procurement terms, measured outcomes or parity at the feature level.
 - The Alaska award establishes funded state intent, not an implementation, product vendor or successful production outcome.
 - Maine's documented PCG contract is services/process improvement, not a software license; its future SharePoint migration is an option, not a completed project.
 - The current handbook text is present in the repository, but this review did not prove the operational implementation of all changed sections; current exact form and OMB approval status need agency verification before real-data use.
+- The Oct. 23, 2026 internal ML pipeline review may be stale; this report cross-checked its model-status claims against current code files and UI components, but did not run a new state-data evaluation.
 - Vendor pricing and independent comparative outcomes were not public in the sources reviewed.
 - Distinguish SNAP-QCS (federal data collection/reporting) from a state QC case-management product.
 
@@ -91,6 +104,7 @@ _[@key] markers are the draft citation keys; the report renders them as numbered
 
 - `research/qc-platform-competitive-analysis.md` contains the cited written report and 15 numbered public-source references.
 - `research/sources.json` registers 21 unique evidence sources; all 15 source keys used in the report resolved.
-- The PDF is 7 A4 pages; extracted text was checked for readable content, and inline citations render as short reference numbers.
+- The PDF is 12 A4 pages; extracted text was checked for readable content, and inline citations render as short reference numbers.
 - The browser preview is a self-contained React page with a responsive contents rail, section navigation, printable layout and linked references.
+- The revised report distinguishes live rule-based flags and simple forecasts from seeded candidate training, and records model-governance gaps without claiming predictive accuracy.
 - Generated PDF and HTML outputs are kept in the ignored `generated-artifacts/` directory; source report and source notes remain in `research/`.
