@@ -26,15 +26,18 @@ const {values} = parseArgs({
     'transfer-from': {type: 'string'},
     help: {type: 'boolean'},
     'confirm-software-ownership': {type: 'boolean'},
+    agency: {type: 'string'},
+    environment: {type: 'string'},
   },
 });
 if (values.help) {
   console.log(
     'Existing account: npm run owner:claim -- --email account@example.org --confirm-software-ownership\n' +
-      'First account: npm run owner:setup -- --email account@example.org --name "Software Owner" --confirm-software-ownership\n' +
+      'First account: npm run owner:claim -- --email account@example.org --name "Software Owner" --confirm-software-ownership\n' +
       'First-account creation reads QCP_OWNER_INITIAL_PASSWORD securely and requires password change and MFA.\n' +
       'Recovery: add --transfer-from former-owner@example.org to explicitly move ownership to the existing destination account. This revokes both accounts’ sessions but preserves credentials and records.\n' +
-      'Run separately against each intended client database. Set QCP_SOFTWARE_OWNER_LOCAL=1 for owner password sign-in and QCP_SOFTWARE_OWNER_SOLO=1 only when solo self-approval is authorized.',
+      'Run separately against each intended client database. In production, supply --agency matching-agency --environment production to confirm the target. Set QCP_SOFTWARE_OWNER_LOCAL=1 for owner password sign-in and QCP_SOFTWARE_OWNER_SOLO=1 only when solo self-approval is authorized.\n' +
+      'Clerk: bootstrap the native owner first, change its initial password and complete passkey MFA. Sign in to the target environment’s Clerk instance, then explicitly link both accounts in My account. No signup, email match or metadata can claim ownership.',
   );
 } else if (!values.email || !values['confirm-software-ownership']) {
   console.error(
@@ -43,6 +46,17 @@ if (values.help) {
   process.exitCode = 2;
 } else {
   const cfg = loadStateConfig();
+  if (
+    (values.agency && values.agency !== cfg.agencyId) ||
+    (values.environment && values.environment !== cfg.environment) ||
+    ((cfg.environment === 'production' ||
+      process.env.NODE_ENV === 'production') &&
+      (values.agency !== cfg.agencyId ||
+        values.environment !== cfg.environment))
+  )
+    throw new Error(
+      'Confirm the exact target with --agency and --environment before claiming a production/client owner.',
+    );
   const db = await openDbFromEnv(process.env, {
     production:
       cfg.environment === 'production' || process.env.NODE_ENV === 'production',

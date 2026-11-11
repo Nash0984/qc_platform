@@ -1,0 +1,285 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Branded Clerk routes, explicit linking controls, and cookie-only session exchange.
+ * @module components/app/clerk_auth
+ * @remarks
+ * Data handled: Clerk SDK owns its cookies; QC authorization stays in the existing in-memory profile.
+ * Access: public sign-in; linking appears only in the authenticated account screen.
+ */
+import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {ClerkProvider, SignIn, SignUp, useClerk, useUser} from '@clerk/react';
+import {publishableKeyFromHost} from '@clerk/react/internal';
+import {shadcn} from '@clerk/themes';
+import {Switch, Route, Router as WouterRouter, useLocation} from 'wouter';
+import {api, ApiError, S, registerClerkSignOut} from '@/lib/api';
+import {useStepUp} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
+
+declare global {
+  interface ImportMetaEnv {
+    readonly VITE_CLERK_PUBLISHABLE_KEY?: string;
+    readonly VITE_CLERK_PROXY_URL?: string;
+  }
+}
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+const enabled = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
+const appearance = {
+  theme: shadcn,
+  cssLayerName: 'clerk',
+  options: {
+    logoPlacement: 'inside' as const,
+    logoLinkUrl: basePath || '/',
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
+  variables: {
+    colorPrimary: '#005ea2',
+    colorForeground: '#1b1b1b',
+    colorMutedForeground: '#565c65',
+    colorBackground: '#ffffff',
+    colorInput: '#ffffff',
+    colorInputForeground: '#1b1b1b',
+    colorDanger: '#b50909',
+    colorNeutral: '#1b1b1b',
+    fontFamily: 'Public Sans Web, Helvetica Neue, Arial, sans-serif',
+    borderRadius: '0.25rem',
+  },
+  elements: {
+    rootBox: 'w-full flex justify-center',
+    cardBox: 'bg-white rounded-md w-[440px] max-w-full overflow-hidden',
+    card: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    headerTitle: 'text-gray-950',
+    headerSubtitle: 'text-gray-700',
+    socialButtonsBlockButtonText: 'text-gray-950',
+    formFieldLabel: 'text-gray-950',
+    footerActionLink: 'text-blue-800',
+    footerActionText: 'text-gray-700',
+    dividerText: 'text-gray-700',
+    identityPreviewEditButton: 'text-blue-800',
+    formFieldSuccessText: 'text-green-800',
+    alertText: 'text-red-800',
+  },
+};
+
+function SessionLifecycle() {
+  const clerk = useClerk();
+  const previous = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    registerClerkSignOut(() => clerk.signOut({redirectUrl: basePath || '/'}));
+    const off = clerk.addListener(({user}) => {
+      const id = user?.id ?? null;
+      if (previous.current !== undefined && previous.current !== id) {
+        S.me = null;
+        S.csrf = null;
+        S.ref = null;
+        window.dispatchEvent(new Event('qc:signed-out'));
+      }
+      previous.current = id;
+    });
+    return () => {
+      off();
+      registerClerkSignOut(null);
+    };
+  }, [clerk]);
+  return null;
+}
+
+function ProviderRoutes({children}: {children: ReactNode}) {
+  const [, setLocation] = useLocation();
+  const clerkPubKey = publishableKeyFromHost(
+    window.location.hostname,
+    import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+  );
+  const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+  const stripBase = (path: string) =>
+    basePath && path.startsWith(basePath)
+      ? path.slice(basePath.length) || '/'
+      : path;
+  const page = (signup: boolean) => (
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-6">
+      <h1 className="text-2xl font-semibold">QC Platform secure sign-in</h1>
+      <p className="max-w-md text-center text-muted-foreground">
+        For authorized staff. Creating a Clerk account does not grant QC
+        Platform access or ownership. Existing accounts must be explicitly
+        linked.
+      </p>
+      {signup ? (
+        <SignUp
+          routing="path"
+          path={`${basePath}/sign-up`}
+          signInUrl={`${basePath}/sign-in`}
+          forceRedirectUrl="/"
+        />
+      ) : (
+        <SignIn
+          routing="path"
+          path={`${basePath}/sign-in`}
+          signUpUrl={`${basePath}/sign-up`}
+          forceRedirectUrl="/"
+        />
+      )}
+      <a className="usa-link" href="/">
+        Return to QC Platform or use existing platform credentials
+      </a>
+    </main>
+  );
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      appearance={appearance}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
+      localization={{
+        signIn: {
+          start: {
+            title: 'Sign in to QC Platform',
+            subtitle: 'Continue with your linked staff identity',
+          },
+        },
+        signUp: {
+          start: {
+            title: 'Create a sign-in identity',
+            subtitle: 'Platform access requires an explicit account link',
+          },
+        },
+      }}
+      routerPush={to => setLocation(stripBase(to))}
+      routerReplace={to => setLocation(stripBase(to), {replace: true})}
+    >
+      <SessionLifecycle />
+      <Switch>
+        <Route path="/sign-in/*?">{page(false)}</Route>
+        <Route path="/sign-up/*?">{page(true)}</Route>
+        <Route>{children}</Route>
+      </Switch>
+    </ClerkProvider>
+  );
+}
+
+export function ClerkRoot({children}: {children: ReactNode}) {
+  if (!enabled) return children;
+  return (
+    <WouterRouter base={basePath}>
+      <ProviderRoutes>{children}</ProviderRoutes>
+    </WouterRouter>
+  );
+}
+
+/** Mount only in the public first-factor screen; never silently switch an existing QC session. */
+function SignInControl({onDone}: {onDone: () => void}) {
+  const {isLoaded, isSignedIn} = useUser();
+  const [message, setMessage] = useState('');
+  const attempted = useRef(false);
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || attempted.current) return;
+    attempted.current = true;
+    void (async () => {
+      const me = await api<{authenticated: boolean}>('GET', '/api/auth/me');
+      if (!me.authenticated) {
+        const s = await api<{csrf: string}>(
+          'POST',
+          '/api/auth/clerk/session',
+          {},
+        );
+        S.csrf = s.csrf;
+      }
+      onDone();
+    })().catch(e => setMessage((e as Error).message));
+  }, [isLoaded, isSignedIn, onDone]);
+  return (
+    <div className="my-4 space-y-3">
+      <a className="usa-button" href="/sign-in">
+        Sign in with Clerk
+      </a>
+      {message && <p role="status">{message}</p>}
+      {message && (
+        <p>
+          After signing in below, open My account and select Link this Clerk
+          identity.
+        </p>
+      )}
+    </div>
+  );
+}
+export function ClerkSignIn({onDone}: {onDone: () => void}) {
+  return enabled && S.pub?.clerkEnabled ? (
+    <SignInControl onDone={onDone} />
+  ) : null;
+}
+
+function IdentityControl() {
+  const {user} = useUser();
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const stepUp = useStepUp();
+  useEffect(() => {
+    void api<{linked: boolean}>('GET', '/api/auth/clerk/link')
+      .then(r => setLinked(r.linked))
+      .catch(e => setMessage((e as Error).message));
+  }, []);
+  return (
+    <section
+      className="mb-4 space-y-3 rounded-md border p-4"
+      aria-label="Clerk identity"
+    >
+      <h2 className="text-lg font-semibold">Clerk sign-in</h2>
+      <p>
+        Your QC Platform roles, password and passkeys stay unchanged. Linking
+        requires your current platform MFA.
+      </p>
+      {linked ? (
+        <p>
+          Clerk identity linked. Future Clerk sign-ins still require your
+          platform second sign-in step.
+        </p>
+      ) : user ? (
+        <>
+          <p>
+            Link Clerk identity{' '}
+            {user.primaryEmailAddress?.emailAddress ?? user.id} to{' '}
+            {S.me?.user?.email}?
+          </p>
+          <Button
+            disabled={busy || linked === null}
+            onClick={() =>
+              void (async () => {
+                setBusy(true);
+                try {
+                  await stepUp(() => api('POST', '/api/auth/clerk/link', {}));
+                  setLinked(true);
+                  setMessage(
+                    'Identity linked. Your existing credentials were preserved.',
+                  );
+                } catch (e) {
+                  setMessage(
+                    e instanceof ApiError
+                      ? e.message
+                      : 'Could not link this identity. Try again.',
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              })()
+            }
+          >
+            Link this Clerk identity
+          </Button>
+        </>
+      ) : (
+        <a className="usa-link" href="/sign-in">
+          Sign in to Clerk, then return to My account to link
+        </a>
+      )}
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+}
+export function ClerkIdentityPanel() {
+  return enabled && S.pub?.clerkEnabled ? <IdentityControl /> : null;
+}

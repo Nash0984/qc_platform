@@ -1,3 +1,10 @@
+# Unlicense dedicates wouter to the public domain and permits unrestricted proprietary use.
+[[PackageOverrides]]
+name = "wouter"
+ecosystem = "npm"
+license.ignore = true
+reason = "Unlicense public-domain dedication with unrestricted use; reviewed before Clerk routing integration"
+
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 # Exceptions for osv-scanner, which the dependency-check step in scripts/verify.sh runs on package-lock.json and portal/pnpm-lock.yaml.

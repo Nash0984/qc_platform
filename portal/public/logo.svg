@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="52" viewBox="0 0 220 52" role="img" aria-label="QC Platform">
+  <path fill="#005ea2" d="M8 6 26 0l18 6v18c0 13-18 24-18 24S8 37 8 24Z"/>
+  <path fill="none" stroke="#fff" stroke-width="4" d="m17 22 7 7 12-14"/>
+  <text x="56" y="32" font-family="sans-serif" font-weight="700" font-size="24" fill="#1b1b1b">QC Platform</text>
+</svg>

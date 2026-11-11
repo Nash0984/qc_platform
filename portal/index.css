@@ -11,7 +11,8 @@
 /* Tailwind's own parts, imported one by one so USWDS can share the base layer with Tailwind's reset. Inside one
    layer the more specific rule wins, so .usa-alert keeps its border over the reset's "* { border: 0 }", as it did
    when main.tsx loaded uswds.min.css before this file. Utility classes sit in a later layer and win over both. */
-@layer theme, base, components, utilities;
+@layer theme, base, clerk, components, utilities;
+@import '@clerk/themes/shadcn.css';
 @import 'tailwindcss/theme.css' layer(theme);
 @import '@uswds/uswds/css/uswds.min.css' layer(base);
 @import 'tailwindcss/preflight.css' layer(base);
