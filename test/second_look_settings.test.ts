@@ -436,6 +436,37 @@ test('the audit entries record the settings and the people, not any case data', 
   assert.equal(d.list, FILE);
 });
 
+test('concurrent approvals based on one version cannot activate two settings', async () => {
+  const {e, admin, director, director2, settings} = await world();
+  const propose = () =>
+    settings.propose(admin, {
+      enabled: false,
+      listFile: FILE,
+      roles: 'core',
+      reason: 'Keep the extra check list off',
+    });
+  const [first, second] = await Promise.all([propose(), propose()]);
+  const outcomes = await Promise.allSettled([
+    settings.decide(director, first.id, {
+      approve: true,
+      note: 'Approve the first off-state proposal',
+    }),
+    settings.decide(director2, second.id, {
+      approve: true,
+      note: 'Approve the second off-state proposal',
+    }),
+  ]);
+  assert.equal(outcomes.filter(x => x.status === 'fulfilled').length, 1);
+  const rejected = outcomes.find(x => x.status === 'rejected');
+  assert.ok(rejected?.status === 'rejected');
+  assert.equal((rejected.reason as {code?: string}).code, 'stale');
+  const active = await e.db.query<{count: number; version: number}>(
+    "SELECT count(*)::int AS count, max(version)::int AS version FROM second_look_settings WHERE agency_id=$1 AND status='active' AND element_code IS NULL",
+    [e.cfg.agencyId],
+  );
+  assert.deepEqual(active.rows[0], {count: 1, version: 1});
+});
+
 test('turning a list on needs an open record for its source in the model source register, at proposal and again at approval', async () => {
   const {e, admin, director, settings, evidence} = await world();
   const evidenceId = await evidence();

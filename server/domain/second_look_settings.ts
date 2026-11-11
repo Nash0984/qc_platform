@@ -723,6 +723,16 @@ export class SecondLookSettingsService {
         'Or reject this change if the list cannot be used',
       );
     const done = await this.db.transaction(async tx => {
+      // Serialize approvals for this agency/list so a competing proposal
+      // rechecks the new base version instead of racing its version assignment.
+      const lockKey = JSON.stringify([
+        this.cfg.agencyId,
+        'second_look_settings',
+        scope,
+      ]);
+      await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        lockKey,
+      ]);
       const live = (
         await tx.query<{v: number}>(
           "SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE agency_id=$1 AND status='active' AND element_code IS NOT DISTINCT FROM $2",
