@@ -1,0 +1,170 @@
+[
+  {
+    "key": "ecfr-275",
+    "title": "7 CFR Part 275—Performance Reporting System",
+    "url": "https://www.ecfr.gov/current/title-7/part-275",
+    "publishedDate": "Current eCFR text; retrieved 2026-11-10",
+    "tier": 1,
+    "evidencePath": "research/sources/federal-workflow-02-ecfr-part-275.md"
+  },
+  {
+    "key": "handbook-310",
+    "title": "FNS Handbook 310 Through QC Policy Memo 26-04",
+    "url": "https://snapqcs.fns.usda.gov/Welcome/Doc/FNS310Handbook.pdf",
+    "publishedDate": "October 2025; Change 2 dated 2026-01-13",
+    "tier": 1,
+    "evidencePath": "research/sources/federal-workflow-04-handbook-310.md"
+  },
+  {
+    "key": "fna-pm-2606",
+    "title": "Quality Control Policy Memo 26-06—Updates to Handbook 310",
+    "url": "https://www.usda.gov/sites/default/files/guidance-documents/fna.snapQCpm26-06handbook310.pdf",
+    "publishedDate": "2026-09-17",
+    "tier": 1,
+    "evidencePath": "research/sources/news-fna-policy-memo-26-06.md"
+  },
+  {
+    "key": "usda-qc",
+    "title": "SNAP Quality Control",
+    "url": "https://www.fns.usda.gov/snap/qc",
+    "publishedDate": "Date not shown",
+    "tier": 1,
+    "evidencePath": "research/sources/federal-workflow-05-usda-qc-process.md"
+  },
+  {
+    "key": "fns-380-notice",
+    "title": "Agency Information Collection Activities: FNS-380-1 SNAP QC Review Schedule",
+    "url": "https://www.federalregister.gov/documents/2026/04/29/2026-08326/agency-information-collection-activities-fns-380-1-supplemental-nutrition-assistance-programs",
+    "publishedDate": "2026-04-29",
+    "tier": 1,
+    "evidencePath": "research/sources/federal-workflow-03-fns-380-1-notice.md"
+  },
+  {
+    "key": "usda-ptig",
+    "title": "FY 2026 SNAP Process and Technology Improvement Grants",
+    "url": "https://www.fns.usda.gov/grant/snap/ptig-2026",
+    "publishedDate": "Updated 2026-09-22",
+    "tier": 1,
+    "evidencePath": "research/sources/state-system-alternatives-03-usda-ptig-2026.md"
+  },
+  {
+    "key": "delaware-rfi",
+    "title": "Delaware RFI HSS-25-050: SNAP Quality Control Data Automation",
+    "url": "https://bidcondocs.delaware.gov/HSS/HSS25050-SNAPQTYCTL-ad1.pdf",
+    "publishedDate": "2025-06-06; Addendum 2025-06-09",
+    "tier": 1,
+    "evidencePath": "research/sources/vendor-evidence-02-delaware-snap-qc-rfi.md"
+  },
+  {
+    "key": "maine-procurement",
+    "title": "Maine Procurement Justification: Rapid Deployment of Quality Assurance Infrastructure",
+    "url": "https://www11.maine.gov/dafs/bbm/procurementservices/sites/maine.gov.dafs.bbm.procurementservices/files/noi-docs/NOI%200520260328.pdf",
+    "publishedDate": "2026-05",
+    "tier": 1,
+    "evidencePath": "research/sources/state-system-alternatives-02-maine-qa-procurement.md"
+  },
+  {
+    "key": "alabama-rfp",
+    "title": "Alabama SNAP Quality Control Review Assessment and Training RFP",
+    "url": "https://dhr.alabama.gov/snap-quality-control-review-assessment-and-training-rfp/",
+    "publishedDate": "Page date not shown; historical RFP",
+    "tier": 1,
+    "evidencePath": "research/sources/state-system-alternatives-01-alabama-qc-rfp.md"
+  },
+  {
+    "key": "iowa-hhs",
+    "title": "Strengthening Eligibility Integrity in Iowa",
+    "url": "https://hhs.iowa.gov/media/7972/download?inline",
+    "publishedDate": "2022-12",
+    "tier": 1,
+    "evidencePath": "research/sources/vendor-evidence-03-iowa-eligibility-integrity.md"
+  },
+  {
+    "key": "maximus-launch",
+    "title": "Maximus Launches Error Prevention Solution for State SNAP Programs",
+    "url": "https://maximus.com/news/maximus-launches-error-prevention-solution-for-state-supplemental-nutrition-assistance-programs-snap",
+    "publishedDate": "2026-01-27",
+    "tier": 3,
+    "evidencePath": "research/sources/vendor-evidence-01-maximus-accuracy-assistant-launch.md"
+  },
+  {
+    "key": "gainwell-integrity",
+    "title": "Gainwell Advances SNAP Accuracy with Predictive Analytics and Data Intelligence",
+    "url": "https://www.gainwelltechnologies.com/resources/news/gainwell-technologies-advances-snap-accuracy-with-predictive-analytics-and-data-intelligence",
+    "publishedDate": "2025-12 per page image; publication date not independently confirmed",
+    "tier": 3,
+    "evidencePath": "research/sources/news-gainwell-snap-accuracy.md"
+  },
+  {
+    "key": "deloitte-accuracy",
+    "title": "SNAP Payment Accuracy",
+    "url": "https://www.deloitte.com/us/en/Industries/government-public/about/snap-payment-accuracy.html",
+    "publishedDate": "Date not shown",
+    "tier": 3,
+    "evidencePath": "research/sources/direct-vendors-03-deloitte-snap-payment-accuracy.md"
+  },
+  {
+    "key": "conduent-verisight",
+    "title": "Conduent Introduces VeriSight Identity Validation and Bank Account Owner Verification",
+    "url": "https://www.news.conduent.com/news/conduent-introduces-verisight-identity-validation-and-bank-account-owner-verification-solutions-to-combat-fraud-and-strengthen-government-aid-programs",
+    "publishedDate": "2022-12-01",
+    "tier": 3,
+    "evidencePath": "research/sources/direct-vendors-02-conduent-verisight.md"
+  },
+  {
+    "key": "pcg-snap",
+    "title": "PCG SNAP Accuracy Improvement and Consulting Services",
+    "url": "https://publicconsultinggroup.com/human-services/public-assistance/snap-accuracy-improvement-and-consulting-services",
+    "publishedDate": "Date not shown",
+    "tier": 3,
+    "evidencePath": "research/sources/direct-vendors-snippets.md"
+  },
+  {
+    "key": "pcg-autoies",
+    "title": "PCG Auto.IES",
+    "url": "https://publicconsultinggroup.com/products/health/autoies/",
+    "publishedDate": "Date not shown",
+    "tier": 3,
+    "evidencePath": "research/sources/direct-vendors-snippets.md"
+  },
+  {
+    "key": "cfr277-security",
+    "title": "7 CFR Part 277, Appendix A—Security Requirements",
+    "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title7-vol4/pdf/CFR-2025-title7-vol4-part277-appA.pdf",
+    "publishedDate": "2025 CFR compilation",
+    "tier": 1,
+    "evidencePath": "research/sources/govtech-buyer-requirements-01-snap-state-system-security.md"
+  },
+  {
+    "key": "section508-buy",
+    "title": "Section 508 Standards and Exceptions Chart & Examples",
+    "url": "https://www.section508.gov/buy/standards-exceptions",
+    "publishedDate": "Date not shown",
+    "tier": 1,
+    "evidencePath": "research/sources/govtech-buyer-requirements-02-section508-purchasing.md"
+  },
+  {
+    "key": "snap-ldp",
+    "title": "SNAP Longitudinal Data Project Parameters for Participation",
+    "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-ldp-pfp-version2.pdf",
+    "publishedDate": "Version 2; date not shown",
+    "tier": 1,
+    "evidencePath": "research/sources/govtech-buyer-requirements-03-snap-data-exchange.md"
+  },
+  {
+    "key": "maine-qc",
+    "title": "Maine SNAP Quality Control Review",
+    "url": "https://www.maine.gov/dhhs/ofi/programs-services/food-supplement/QC",
+    "publishedDate": "Date not shown",
+    "tier": 1,
+    "evidencePath": "research/sources/direct-vendors-snippets.md"
+  },
+  {
+    "key": "fns-380-form",
+    "title": "FNS-380-1 Quality Control Review Schedule with Instructions",
+    "url": "https://snapqcs.fns.usda.gov/Welcome/Doc/FNS380-1WithInstructions.pdf",
+    "publishedDate": "Version date not established",
+    "tier": 1,
+    "evidencePath": "research/sources/federal-workflow-snippets.md"
+  }
+]
