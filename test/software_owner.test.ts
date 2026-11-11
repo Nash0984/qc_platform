@@ -92,6 +92,168 @@ test('software ownership grants every human capability without bypassing MFA or 
   );
 });
 
+test('an owner-only account can review privileged-role requests without solo approval authority', async () => {
+  const e = await apiEnv(cfg => {
+    cfg.softwareOwnership.soloApproval = false;
+    cfg.softwareOwnership.localSignIn = true;
+  });
+  try {
+    await claimSoftwareOwner(
+      e.db,
+      e.audit,
+      e.cfg.agencyId,
+      'admin@demo.example',
+    );
+    const ownerId = e.seeded.ids['admin@demo.example'];
+    await e.db.query(
+      'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
+      [ownerId, 'software_owner'],
+    );
+    const owner = await e.signin('admin@demo.example');
+    const targetId = e.seeded.ids['policy@demo.example'];
+    const requestId = '00000000-0000-4000-8000-000000000099';
+    await e.db.query(
+      'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
+      [
+        requestId,
+        e.cfg.agencyId,
+        targetId,
+        JSON.stringify(['policy_staff', 'security_manager']),
+        JSON.stringify(['policy_staff']),
+        ownerId,
+      ],
+    );
+
+    assert.equal(
+      (await e.call(owner, 'GET', '/api/admin/role-grants')).status,
+      200,
+      'the owner can read the queue shown on the owner screens',
+    );
+    const decision = await e.call(
+      owner,
+      'POST',
+      `/api/admin/role-grants/${requestId}/decide`,
+      {
+        decision: 'refuse',
+        reason: 'Independent review is required',
+      },
+    );
+    assert.equal(
+      decision.status,
+      403,
+      'reading the queue does not grant a solo decision',
+    );
+    const denied = await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE actor_id=$1 AND action='role_grant.decide' AND outcome='deny' ORDER BY seq DESC LIMIT 1",
+      [ownerId],
+    );
+    assert.equal(
+      (JSON.parse(denied.rows[0].detail) as {reason: string}).reason,
+      'holds user:admin',
+      'the server records the actual denial reason',
+    );
+    assert.equal(
+      (
+        await e.db.query<{status: string}>(
+          'SELECT status FROM role_grant_requests WHERE id=$1',
+          [requestId],
+        )
+      ).rows[0].status,
+      'pending',
+      'a denied owner decision leaves the request untouched',
+    );
+  } finally {
+    await e.app.close();
+    await e.db.close();
+  }
+});
+
+test('explicit solo owner role-grant approval records one actor and the exception', async () => {
+  const e = await apiEnv(cfg => {
+    cfg.softwareOwnership.soloApproval = true;
+    cfg.softwareOwnership.localSignIn = true;
+  });
+  try {
+    await claimSoftwareOwner(
+      e.db,
+      e.audit,
+      e.cfg.agencyId,
+      'admin@demo.example',
+    );
+    const ownerId = e.seeded.ids['admin@demo.example'];
+    await e.db.query(
+      'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
+      [ownerId, 'software_owner'],
+    );
+    const owner = await e.signin('admin@demo.example');
+    const targetId = e.seeded.ids['policy@demo.example'];
+    const requestId = '00000000-0000-4000-8000-000000000101';
+    await e.db.query(
+      'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
+      [
+        requestId,
+        e.cfg.agencyId,
+        targetId,
+        JSON.stringify(['policy_staff', 'security_manager']),
+        JSON.stringify(['policy_staff']),
+        ownerId,
+      ],
+    );
+
+    const result = await e.call(
+      owner,
+      'POST',
+      `/api/admin/role-grants/${requestId}/decide`,
+      {
+        decision: 'approve',
+        reason: 'Synthetic owner approval with the explicit solo exception',
+      },
+    );
+    assert.equal(result.status, 200, JSON.stringify(result.json));
+    const stored = await e.db.query<{
+      status: string;
+      requested_by: string;
+      decided_by: string;
+      solo_owner_approval: boolean;
+    }>(
+      'SELECT status, requested_by, decided_by, solo_owner_approval FROM role_grant_requests WHERE id=$1',
+      [requestId],
+    );
+    assert.deepEqual(stored.rows[0], {
+      status: 'approved',
+      requested_by: ownerId,
+      decided_by: ownerId,
+      solo_owner_approval: true,
+    });
+    const audit = await e.db.query<{detail: string}>(
+      "SELECT detail FROM audit_log WHERE actor_id=$1 AND action='role_grant.decide' AND resource_id=$2 AND outcome='success' ORDER BY seq DESC LIMIT 1",
+      [ownerId, targetId],
+    );
+    assert.ok(audit.rows[0], 'the decision has an audit record');
+    assert.deepEqual(JSON.parse(audit.rows[0].detail), {
+      request: requestId,
+      decision: 'approve',
+      reason: 'Synthetic owner approval with the explicit solo exception',
+      roles: ['policy_staff', 'security_manager'],
+      gate: 'HG-14',
+      soloApprovalEnabled: true,
+      ownerException: 'SOFTWARE-OWNER-SOLO',
+      softwareOwnership: {soloApprovalEnabled: true},
+    });
+    await assert.rejects(
+      e.db.query('UPDATE role_grant_requests SET decided_by=$2 WHERE id=$1', [
+        requestId,
+        targetId,
+      ]),
+      /solo role-grant approval requires the active agency software owner/i,
+      'the database refuses to substitute the target account for the owner',
+    );
+  } finally {
+    await e.app.close();
+    await e.db.close();
+  }
+});
+
 test('trusted owner claim preserves credentials, is idempotent and agency-bound, and enables real solo approval routes', async () => {
   const e = await apiEnv(cfg => {
     cfg.softwareOwnership.soloApproval = true;

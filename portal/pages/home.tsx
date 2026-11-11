@@ -36,6 +36,7 @@ import {
   CaseRow,
 } from '@/components/app/bits';
 import {canCases} from '@/components/app/shell';
+import {OwnerWorkspace} from '@/components/app/owner_workspace';
 import {useEffect, useState} from 'react';
 import {deadlineNotes, type Note} from '@/pages/notifications';
 import {
@@ -43,6 +44,14 @@ import {
   reviewerTaskAction,
   type ReviewerTask,
 } from '@/lib/reviewer_tasks';
+
+interface OwnerAccessSummary {
+  changes: {status: string}[];
+}
+
+interface OwnerRoleGrant {
+  id: string;
+}
 
 export default function Home({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
@@ -74,12 +83,22 @@ export default function Home({go}: {go: (t: string) => void}) {
     has('access:notices') ? '/api/how-it-works' : null,
   );
   const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
-  const grants = useApi<unknown[]>(
+  const grants = useApi<OwnerRoleGrant[]>(
     decider &&
       (S.me?.softwareOwner?.enabled || S.me?.user?.roles.includes(decider))
       ? '/api/admin/role-grants'
       : null,
   );
+  const isOwner = S.me?.softwareOwner?.enabled === true;
+  const ownerAccess = useApi<OwnerAccessSummary>(
+    isOwner ? '/api/access' : null,
+  );
+  const ownerStatus: 'loading' | 'ready' | 'error' =
+    how.error || ownerAccess.error || grants.error || (how.data && !decider)
+      ? 'error'
+      : !how.data || !decider || ownerAccess.loading || grants.loading
+        ? 'loading'
+        : 'ready';
   if (loading || work.loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   if (work.error) return <ErrorBox e={work.error} />;
@@ -197,6 +216,19 @@ export default function Home({go}: {go: (t: string) => void}) {
         title="Home"
         sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
       />
+      {isOwner && (
+        <OwnerWorkspace
+          soloApproval={S.me?.softwareOwner?.soloApproval === true}
+          status={ownerStatus}
+          pendingRoleRequests={grants.data?.length}
+          pendingAccessChanges={
+            ownerAccess.data?.changes.filter(change =>
+              ['proposed', 'approved'].includes(change.status),
+            ).length
+          }
+          onNavigate={go}
+        />
+      )}
       {step ? (
         <section aria-labelledby="next-step" className="usa-summary-box mb-6">
           <div className="usa-summary-box__body">

@@ -141,12 +141,24 @@ export function navGroups(
   counts: Record<string, number>,
 ): {group: string; items: Item[]}[] {
   const out: {group: string; items: Item[]}[] = [];
+  const ownerPages = new Set([
+    'accounts',
+    'audit',
+    'access',
+    'security-notices',
+    'access-reviews',
+    'emergency',
+    'ops',
+  ]);
+  const isOwner = S.me?.softwareOwner?.enabled === true;
   for (const p of S.me?.pages ?? []) {
     if (!p.group) continue;
     // Keep legacy chat access without advertising a second policy product.
     if (p.key === 'chat' && canOpen('manual')) continue;
-    let g = out.find(x => x.group === p.group);
-    if (!g) out.push((g = {group: p.group, items: []}));
+    const group =
+      isOwner && ownerPages.has(p.key) ? 'Owner workspace' : p.group;
+    let g = out.find(x => x.group === group);
+    if (!g) out.push((g = {group, items: []}));
     g.items.push({
       to: '/' + p.key,
       label:
@@ -310,11 +322,11 @@ export function Shell({
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
       {S.me?.softwareOwner?.enabled && (
-        <p className="mt-1 text-xs">
+        <p className="mt-1 text-xs leading-5">
           Software owner ·{' '}
           {S.me.softwareOwner.soloApproval
-            ? 'solo approval enabled'
-            : 'independent approvals'}
+            ? 'explicitly authorized solo approval'
+            : 'independent approval required'}
         </p>
       )}
       <div>{S.me?.user?.roles?.map(roleName).join(', ')}</div>

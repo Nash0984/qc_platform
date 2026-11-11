@@ -3,19 +3,20 @@ name: Replit toolchain persistence
 description: Why the required Node and npm must be checked separately after environment recreation.
 ---
 
-Do not assume a previously downloaded toolchain under the home cache survives
-environment recreation. Keep reproducible runtime downloads in an ignored
-workspace folder, and check both Node and npm before verification.
+Do not assume a previously downloaded Node runtime under the home cache
+survives environment recreation. Keep reproducible runtime downloads in an
+ignored workspace folder, preserve the Node baseline in `.nvmrc`, and verify
+that a working npm is available. Do not require an exact npm version.
 
-**Why:** A later session had only the default Node 20 available even though
-earlier setup had run Node 26.13 from the home cache. The official Node 26.13
-archive also bundles npm 11.20, not this repository's required npm 12.2.1.
-Restoring Node alone is insufficient.
+**Why:** The project requires Node 26.13 or newer, but the user clarified on
+2026-11-11 that the repository does not need to pin npm to an exact version.
+The official Node 26.13 archive bundles npm 11.20, while the workspace also
+provides a separately installed npm.
 
 **How to apply:** Use the Replit runtime setup when starting or rebuilding this
-project. Preserve the repository's version requirements; do not lower them to
-match the default module. A missing pinned package manager must fail clearly,
-not silently use the archive's bundled npm.
+project. Keep the Node minimum; allow any available working npm. Put the
+workspace npm directory before Node's bundled npm when intentionally choosing
+the workspace package-manager executable.
 
 Nix system-package changes can remain absent from the active runtime PATH even
 after the package list and install callback report success. Restarting only the
