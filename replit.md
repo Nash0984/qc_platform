@@ -7,11 +7,12 @@ another product's services.
 
 ## Run the app
 
-This repository requires Node.js 26.13.0, npm 12.2.1, and pnpm 12.16.1. The
-Replit-managed Node modules available during setup did not include Node 26, so
-the repository's setup hook downloaded Node 26.13.0 from nodejs.org and checked
-its published SHA-256 checksum. The Replit Nix packages in `.replit` provide
-the native libraries required by Node and Chromium.
+This repository requires Node.js 26.13.0 or newer and a working npm. The
+repository's setup hook downloads the pinned Node version from nodejs.org and
+checks its published SHA-256 checksum. npm is intentionally not pinned to an
+exact release; setup verifies that the available package manager runs. The
+Replit Nix packages in `.replit` provide the native libraries required by Node
+and Chromium.
 
 Build the portal, then run the configured **Start application** workflow:
 
@@ -19,10 +20,10 @@ Build the portal, then run the configured **Start application** workflow:
 bash scripts/replit_owner.sh start
 ```
 
-It explicitly ignores injected database URLs, uses the Replit preview host for
-passkey registration, and serves the actual portal using the local owner
-database at `data/replit-owner`. The owner account uses native QC Platform
-sign-in, not Clerk. No personal account details belong in this document.
+It explicitly ignores injected database URLs and serves the actual portal using
+the local owner database at `data/replit-owner`. The owner signs in through the
+configured Clerk identity provider; application-owned roles and permissions
+remain separate. No personal account details belong in this document.
 
 The previous demo database is preserved. To return to that separate demo copy,
 replace the workflow command with:
