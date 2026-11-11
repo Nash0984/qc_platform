@@ -33,14 +33,14 @@ content_type = "text/markdown"
 id = "izwsqt6MsTIGm8p20yur_"
 uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
 type = "pdf"
-title = "QC Platform assessment — neurosymbolic agent and human approval"
-description = "Updated 41-page assessment with 64 references, current-code mapping, LLM/SMT architecture, case-audit requirements and mandatory human approval for every eligibility decision. The new section starts on page 16."
+title = "QC Platform assessment — what is built here"
+description = "Updated 43-page report. Page 17 compares built, partial and not-yet-built neurosymbolic features in this QC Platform checkout and distinguishes separate sister products."
 logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
-content_hash = "sha256:d3217d53b9eef91548848cec8c32dba24387b7470475c7cf3b4cb43ae3448aa2"
-size = 128285
-mtime_ms = 1794439660133
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/4fac3428-e5e0-474a-9b4f-2512ee44a486"
-storage_version_token = "1794439758368416"
+content_hash = "sha256:27364dff76d019eeb487021c524b8ad5cc655ef6988de7f2ced2e3e7f6d7cb36"
+size = 134623
+mtime_ms = 1794440729017
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/b4ccee61-ddad-43b3-8e4b-be0b979c7cc4"
+storage_version_token = "1794440858119978"
 content_type = "application/pdf"
 
 [[outputs]]
