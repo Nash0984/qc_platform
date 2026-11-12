@@ -33,14 +33,14 @@ content_type = "text/markdown"
 id = "izwsqt6MsTIGm8p20yur_"
 uri = "file://generated-artifacts/reports/qc-platform-competitive-analysis.pdf"
 type = "pdf"
-title = "QC Platform assessment — what is built here"
-description = "Updated 43-page report. Page 17 compares built, partial and not-yet-built neurosymbolic features in this QC Platform checkout and distinguishes separate sister products."
+title = "QC Platform — independent eligibility and end-to-end QC assessment"
+description = "Updated 45-page assessment. Page 19 explains independent eligibility/tax and lifecycle validation, separates current QC Platform code from sibling implementations, and records the limit on fresh GitHub verification."
 logical_id = "d0f947c6-ccb9-4b17-b62b-6b9578c1134a"
-content_hash = "sha256:27364dff76d019eeb487021c524b8ad5cc655ef6988de7f2ced2e3e7f6d7cb36"
-size = 134623
-mtime_ms = 1794440729017
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/b4ccee61-ddad-43b3-8e4b-be0b979c7cc4"
-storage_version_token = "1794440858119978"
+content_hash = "sha256:5c85ea094a4fb292c8f3e7fbe7184f73449f5c0ba1cb5aa503964c17c2ddf51d"
+size = 141037
+mtime_ms = 1794442053481
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d0f947c6-ccb9-4b17-b62b-6b9578c1134a/c007600d-fc8f-4b80-89ea-0c408e96f1f1"
+storage_version_token = "1794442210305891"
 content_type = "application/pdf"
 
 [[outputs]]

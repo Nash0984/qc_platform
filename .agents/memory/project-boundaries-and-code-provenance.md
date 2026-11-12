@@ -18,3 +18,9 @@ For workflow and product-improvement requests, deliver application code and test
 **Why:** The user describes a wider white-label public-benefit/tax-filing accuracy product with a dedicated SNAP QC focus, and explicitly welcomes technically justified improvements during this new build.
 
 **How to apply:** Design a shared white-label core with program- and jurisdiction-specific rules, data contracts, branding, and governance; keep SNAP QC specialized rather than assuming tax and benefit targets are interchangeable. Inspect current QC Platform and available sibling capabilities first. Prefer sound architecture over legacy assumptions, while preserving product and data boundaries. Before transferring code, identify the exact source/revision, verify behavior and license, explain compatibility and required changes, and keep sessions/databases separate. Do not move code without explicit direction.
+
+The user expects end-to-end quality control across agency eligibility/application and tax-filing processes, not only QC-specific sampling rules or an advisory screener.
+
+**Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
+
+**How to apply:** Assess complete reference eligibility, calculations and lifecycle conformance by program, jurisdiction and period. Distinguish that capability from operating a replacement agency system or an authorized filing transmitter. Read-only integration is current behavior, not a ceiling on product scope. Identify existing sibling implementation before proposing new work, and distinguish historical inventory from currently verified source.
