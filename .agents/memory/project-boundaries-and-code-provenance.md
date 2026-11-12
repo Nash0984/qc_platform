@@ -19,6 +19,12 @@ For workflow and product-improvement requests, deliver application code and test
 
 **How to apply:** Design a shared white-label core with program- and jurisdiction-specific rules, data contracts, branding, and governance; keep SNAP QC specialized rather than assuming tax and benefit targets are interchangeable. Inspect current QC Platform and available sibling capabilities first. Prefer sound architecture over legacy assumptions, while preserving product and data boundaries. Before transferring code, identify the exact source/revision, verify behavior and license, explain compatibility and required changes, and keep sessions/databases separate. Do not move code without explicit direction.
 
+The user operates as a solo shop and says substantial policy, rules, and product work already exists across their applications and repositories. Record discovered rules and capabilities as they are found; do not make the user repeat work or treat “not found in QC Platform” as “does not exist in the portfolio.”
+
+**Why:** The user explicitly expects the existing portfolio work to be gathered and reused because one person has already built it across products.
+
+**How to apply:** Maintain the source inventory incrementally, capturing repository and commit, file or data layer, stable IDs, program, jurisdiction, effective period, exceptions, citations, logic form, and verification status. Link duplicate representations rather than counting or importing them as independent rules.
+
 The user expects end-to-end quality control across agency eligibility/application and tax-filing processes, not only QC-specific sampling rules or an advisory screener.
 
 **Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
