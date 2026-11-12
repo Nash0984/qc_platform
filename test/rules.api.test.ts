@@ -13,6 +13,26 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {currentJurisdictions} from '../server/rules/index.js';
 
+interface CoverageApiResponse {
+  asOf: string;
+  programCount: number;
+  jurisdictionCount: number;
+  limitations: {completenessCertified: boolean};
+  programs: {program: string}[];
+  rows: {
+    program: string;
+    jurisdiction: string;
+    status: string;
+    directRules: number;
+    inheritedRules: number;
+  }[];
+  islandAreas: {
+    source: string;
+    baselineCount: number;
+    missing: {code: string; name: string}[];
+  };
+}
+
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
@@ -73,6 +93,47 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.equal(ev.status, 200);
   assert.equal(ev.json.values['snap.param.tolerance'], 5800);
   assert.equal(ev.json.trace[0].tier, 0);
+});
+
+test('rules coverage API: inventory is signed-in, date-aware, and explicit about its limits', async () => {
+  const e = await apiEnv();
+  assert.equal((await e.call({}, 'GET', '/api/rules/coverage')).status, 401);
+  const jar = await e.signin('reviewer1@demo.example');
+  const response = await e.call(
+    jar,
+    'GET',
+    '/api/rules/coverage?asOf=2026-10-01',
+  );
+  assert.equal(response.status, 200, JSON.stringify(response.json));
+  const coverage = response.json as CoverageApiResponse;
+  assert.equal(coverage.asOf, '2026-10-01');
+  assert.equal(coverage.programCount, 2);
+  assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
+  assert.equal(coverage.limitations.completenessCertified, false);
+  assert.equal(coverage.islandAreas.baselineCount, 5);
+  assert.deepEqual(
+    coverage.islandAreas.missing.map(area => area.code),
+    ['AS', 'MP', 'PR'],
+  );
+  assert.ok(coverage.programs.some(x => x.program === 'SNAP'));
+  const ca = coverage.rows.find(
+    x => x.program === 'SNAP' && x.jurisdiction === 'CA',
+  );
+  assert.ok(ca);
+  assert.equal(ca.status, 'rules_found');
+  assert.ok(ca.directRules > 0);
+  assert.ok(ca.inheritedRules > 0);
+  const inheritedRules = coverage.rows.find(
+    x => x.program === 'SNAP-QC' && x.jurisdiction === 'NYC',
+  );
+  assert.ok(inheritedRules);
+  assert.equal(inheritedRules.status, 'rules_found');
+  assert.equal(inheritedRules.directRules, 0);
+  assert.ok(inheritedRules.inheritedRules > 0);
+  assert.equal(
+    (await e.call(jar, 'GET', '/api/rules/coverage?asOf=2026-02-30')).status,
+    400,
+  );
 });
 
 test('rules API: bad input is rejected and a missing fact is a 422 that names the rule', async () => {

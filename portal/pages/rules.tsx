@@ -19,6 +19,7 @@ import {TryIt} from './rules/try_it';
 import {Codes} from './rules/codes';
 import {ChangeForm} from './rules/change_form';
 import {ChangesTab} from './rules/changes_tab';
+import {CoverageTab} from './rules/coverage_tab';
 import {has, hasAny} from '@/lib/api';
 import type {
   Health,
@@ -36,6 +37,7 @@ export default function Rules() {
   const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useUrlTab('rules', [
     'rules',
+    'coverage',
     'try',
     'el',
     'na',
@@ -63,6 +65,7 @@ export default function Rules() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger>
+          <TabsTrigger value="coverage">Coverage and gaps</TabsTrigger>
           <TabsTrigger value="try">Try it</TabsTrigger>
           {canSee && (
             <TabsTrigger value="changes">
@@ -75,6 +78,9 @@ export default function Rules() {
         </TabsList>
         <TabsContent value="rules">
           <RulesList rows={data.rows} health={data.health} onOpen={setOpen} />
+        </TabsContent>
+        <TabsContent value="coverage">
+          <CoverageTab />
         </TabsContent>
         <TabsContent value="try">
           <TryIt ids={[...new Set(data.rows.map(r => r.id))].sort()} />
