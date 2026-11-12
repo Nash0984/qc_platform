@@ -24,11 +24,13 @@ import {
   currentJurisdictions,
 } from '../rules/index.js';
 import {summarizeRuleCoverage} from '../rules/coverage.js';
+import {buildRulesInventory} from '../rules/inventory.js';
 import {utilityStandard} from '../domain/utility.js';
 
 export interface RuleRouteDeps {
   db: Db;
   need: (req: FastifyRequest) => unknown;
+  needInventory: (req: FastifyRequest) => Promise<void>;
   today: () => string;
 }
 
@@ -132,6 +134,12 @@ export function registerRuleRoutes(
   app.get('/api/rules', async req => {
     d.need(req);
     return summarize(await loadRuleRecords(d.db), d.today());
+  });
+
+  app.get('/api/rules/inventory', async req => {
+    d.need(req);
+    await d.needInventory(req);
+    return buildRulesInventory(await loadRuleRecords(d.db));
   });
 
   // A visible inventory of stored rules by configured jurisdiction. This

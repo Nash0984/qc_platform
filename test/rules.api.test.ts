@@ -36,12 +36,21 @@ interface CoverageApiResponse {
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
+  assert.equal((await e.call({}, 'GET', '/api/rules/inventory')).status, 401);
   const jar = await e.signin('reviewer1@demo.example');
 
   const list = await e.call(jar, 'GET', '/api/rules');
   assert.equal(list.status, 200);
   assert.ok(list.json.rows.length >= 50);
   assert.equal(list.json.health.total, list.json.rows.length);
+  assert.equal((await e.call(jar, 'GET', '/api/rules/inventory')).status, 403);
+  const inventoryJar = await e.signin('director@demo.example');
+  const inventory = await e.call(inventoryJar, 'GET', '/api/rules/inventory');
+  assert.equal(inventory.status, 200);
+  assert.equal(inventory.json.schemaVersion, 1);
+  assert.equal(inventory.json.installed.totalRecords, list.json.health.total);
+  assert.ok(inventory.json.scope.includes('tax preparation and filing'));
+  assert.ok(inventory.json.sources.length > 0);
   assert.equal(list.json.health.hashMismatch, 0);
   assert.equal(list.json.health.lintProblems, 0);
   assert.deepEqual(list.json.health.overlaps, []);

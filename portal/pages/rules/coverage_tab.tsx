@@ -21,6 +21,8 @@ import {
 import {Field} from '@/components/app/form';
 import {Input} from '@/components/ui/input';
 import {useApi} from '@/lib/hooks';
+import {has} from '@/lib/api';
+import {SourceInventory} from './source_inventory';
 
 interface CoverageRow {
   program: string;
@@ -132,6 +134,7 @@ export function CoverageTab() {
           tone={summary?.jurisdictionsWithoutRules ? 'warn' : 'ok'}
         />
       </div>
+      {has('config:read') && <SourceInventory />}
       <Panel
         title={`U.S. Census Island Areas (${data.islandAreas.missing.length} missing from tree)`}
       >
