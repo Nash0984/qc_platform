@@ -32,6 +32,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The SCIM provisioning token for the State identity provider (RFC 7644). Used on /scim/v2 only."
+      },
+      "clerkSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__session",
+        "description": "A Clerk session cookie verified by the backend SDK, including its signature, issuer, expiry and authorized party. Clerk-configured suffixed __session cookies are also accepted. Used only to exchange a linked provider identity for a QC Platform session; browser bearer tokens are not accepted."
       }
     },
     "responses": {
@@ -147,9 +153,11 @@
     "/api/auth/clerk/session": {
       "post": {
         "tags": ["auth"],
-        "security": [],
+        "security": [{"clerkSession": []}],
         "responses": {
           "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
         }

@@ -4,7 +4,9 @@
 /**
  * @file Owner workflow entry points for the Home page.
  * @module components/app/owner_workspace
- * @remarks The owner can continue operational workflows here; approval rules remain server-enforced.
+ * @remarks
+ * Data handled: pending privileged-role and access-change counts only.
+ * Access: rendered in the software-owner workspace; navigation does not grant permissions, and approval rules remain server-enforced.
  */
 import {
   Activity,

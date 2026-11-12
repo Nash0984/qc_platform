@@ -1,0 +1,2892 @@
+{
+  "schemaVersion": 1,
+  "sourceLocator": "research/rules-mining/recovered-jawnarch/helium-schema-columns.csv",
+  "sourceSha256": "ff59708e8588f01015a2f9f1f990066ce2ae9b53e71d692134076b7ae4c36dd3",
+  "registerDate": "2026-10-16",
+  "queryObservedAt": null,
+  "inspection": "metadata_read",
+  "tableCount": 567,
+  "columnRows": 9281,
+  "distinctColumnIdentities": 9281,
+  "duplicateColumnOccurrences": 0,
+  "schemas": [
+    {
+      "schema": "jawn_architecture_review",
+      "tableCount": 13,
+      "columnRows": 75
+    },
+    {
+      "schema": "jawn_canvas",
+      "tableCount": 6,
+      "columnRows": 33
+    },
+    {
+      "schema": "jawn_iee",
+      "tableCount": 496,
+      "columnRows": 8718
+    },
+    {
+      "schema": "jawn_mobile",
+      "tableCount": 7,
+      "columnRows": 39
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "tableCount": 9,
+      "columnRows": 51
+    },
+    {
+      "schema": "jawn_portal",
+      "tableCount": 7,
+      "columnRows": 39
+    },
+    {
+      "schema": "jawn_qc",
+      "tableCount": 10,
+      "columnRows": 91
+    },
+    {
+      "schema": "jawn_vita",
+      "tableCount": 19,
+      "columnRows": 235
+    }
+  ],
+  "tables": [
+    {
+      "schema": "jawn_architecture_review",
+      "table": "approval",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "audit_event",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "boundary_metadata",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "check_definition",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "check_observation",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "check_run",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "evidence_capture",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "finding",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "migration_history",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "owner_response",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "release_package",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "review_revision",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_architecture_review",
+      "table": "review_subject",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_canvas",
+      "table": "audit_event",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_canvas",
+      "table": "boundary_metadata",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_canvas",
+      "table": "canvas_session",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_canvas",
+      "table": "component_preview",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_canvas",
+      "table": "component_variant",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_canvas",
+      "table": "migration_history",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "__drizzle_migrations",
+      "columnRows": 3
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "abawd_exemption_verifications",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "abawd_month_tracker",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "abawd_time_limit_waivers",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "abawd_work_requirement_tracking",
+      "columnRows": 32
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "accessibility_features",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ada_compliance_deadlines",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_assessments",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_components",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_config",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_doc_requirements",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_equity_metrics",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_initiatives",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_staff_feedback",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_burden_uncertainty_factors",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "admin_config_settings",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "adverse_action_notices",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "agent_call_status",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ai_fairness_reports",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ai_intake_sessions",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "aive_evaluations",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "aive_test_cases",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "aive_test_runs",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "alert_history",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "alert_rules",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "analytics_aggregations",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "analytics_snapshots",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "anonymous_screening_sessions",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "api_keys",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "api_usage_logs",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "application_progress",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "appointments",
+      "columnRows": 46
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "apt_reports",
+      "columnRows": 32
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "assistive_tech_requirements",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "assistive_tech_testing",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "audit_event",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "audit_logs",
+      "columnRows": 39
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "audit_logs_archive",
+      "columnRows": 40
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "authority_appointments",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "authority_lifecycle_events",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "bar_reviews",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "benefit_freeze_records",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "benefit_programs",
+      "columnRows": 28
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "benefits_access_reviews",
+      "columnRows": 42
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "call_center_metrics_daily",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "call_logs",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "call_queue_entries",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "call_queues",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "call_recording_consents",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "call_scripts",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "callback_requests",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cap_action_items",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_activity_events",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_assertions",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_compliance_flags",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_delegations",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_events",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_lifecycle_events",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_machine_status_map",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_notes",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_state_transitions",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_status_machine_map",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "case_transition_rules",
+      "columnRows": 4
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "caseload_twin_results",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "caseload_twin_runs",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "caseload_twin_snapshots",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cases",
+      "columnRows": 49
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "categorical_eligibility_rules",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ccdf_copay_schedule",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ccdf_referrals",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cejst_tract_cache",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "certification_period_config",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "change_reports",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "chipra_options",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "churn_retraining_history",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "churn_tracking",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "client_cases",
+      "columnRows": 31
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "client_consents",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "client_interaction_sessions",
+      "columnRows": 33
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cliff_counseling_sessions",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cms_bb_tokens",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_navigator_badge_awards",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_navigator_badge_definitions",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_navigator_kpis",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_navigator_referrals",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_partner_orgs",
+      "columnRows": 33
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_referrals",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "community_resource_search_terms",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "compliance_rules",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "compliance_trust_badges",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "consent_forms",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "contact_submissions",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "contextual_help",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "corrective_action_plans",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "counties",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "county_metrics",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "county_users",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "coverage_gap_reports",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_enrollment_audit_events",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_enrollment_opportunities",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_enrollment_outcomes",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_enrollment_predictions",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_enrollment_recommendations",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_enrollment_triggers",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "cross_state_rules",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ctc_rules",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "data_disposal_logs",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "data_governance_audit_log",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "data_provenance",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "data_sharing_agreements",
+      "columnRows": 34
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "demo_sessions",
+      "columnRows": 4
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "desk_aid_generations",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "desk_aid_sections",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "desk_aid_templates",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "digital_twin_configs",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "direct_submission_queue",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_chunks",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_classification_feedback",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_processing_states",
+      "columnRows": 29
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_requests",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_requirement_rules",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_requirement_templates",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_review_queue",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_types",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_verifications",
+      "columnRows": 31
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "document_versions",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "documents",
+      "columnRows": 62
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "dss_offices",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "due_process_rights",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "dynamic_document_requirements",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ebt_theft_claims",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "education_credit_config",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ee_clients",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ee_dataset_files",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ee_datasets",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ee_synthetic_abawd",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ee_synthetic_cases",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "efile_acknowledgments",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "eitc_tables",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "eligibility_calculations",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "eligibility_determinations",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "eligibility_review_nudges",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "eligibility_worker_activity",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "encryption_keys",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "energy_benefit_tiers",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "energy_income_limits",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "energy_seasonal_factors",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "engine_runs",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "engine_runs_archive",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "enterprise_data_policies",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "env_health_checks",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "error_reports",
+      "columnRows": 40
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "et_opportunity_programs",
+      "columnRows": 37
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "et_program_recommendations",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "evaluation_results",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "evaluation_runs",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "evaluation_test_cases",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ex_parte_renewal_configs",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ex_parte_renewal_logs",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "explanation_assertions",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "explanation_clauses",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "external_api_sources",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "external_integration_readiness",
+      "columnRows": 28
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "external_integration_readiness_revisions",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "extraction_jobs",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fair_hearing_content",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fair_hearing_requests",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "feature_flags",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_benefit_params",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_bills",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_compliance_grants",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_poverty_levels",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_standard_deductions",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_tax_brackets",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "federal_tax_returns",
+      "columnRows": 41
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "feedback_submissions",
+      "columnRows": 36
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fhir_resource_log",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "flagged_cases",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_310_arbitration",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_310_error_elements",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_310_field_procedures",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_310_negative_reviews",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_310_sampling",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_error_reports",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fns_state_options",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "formal_rules",
+      "columnRows": 46
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fti_access_logs",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "fti_access_logs_archive",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "gdpr_breach_incidents",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "gdpr_consents",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "gdpr_data_processing_activities",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "gdpr_data_subject_requests",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "gdpr_privacy_impact_assessments",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "generated_notices",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "good_cause_exception_types",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_authorized_representatives",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_compliance_deadlines",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_continuances",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_decisions",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_dockets",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_interpreter_requests",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_officer_program_grants",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_partner_outcomes",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_program_config",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hearing_referral_consents",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hipaa_audit_logs",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hipaa_business_associate_agreements",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hipaa_phi_access_logs",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hipaa_risk_assessments",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hipaa_security_incidents",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hitl_override_logs",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hitl_review_queue",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "household_members",
+      "columnRows": 37
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "household_profiles",
+      "columnRows": 71
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "household_scenarios",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "households",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hsds_sync_log",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "hybrid_gateway_audit_logs",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "immigration_notices",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "immigration_status_configs",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "improper_payment_rates",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "improper_payment_state_breakdowns",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "income_limits",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "income_records",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "intake_sessions",
+      "columnRows": 29
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "intake_telemetry",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "interpreter_bookings",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ivr_menu_options",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ivr_menus",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jawn_qc_assignments",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jawn_qc_identity_lifecycle_audit",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "job_runs",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_closure_reasons",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_configurations",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_eitc_rates",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_localities",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_offices",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_onboard_approvals",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_profiles",
+      "columnRows": 46
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_routing_config",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdiction_waivers",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "jurisdictions",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "law_provisions",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "legal_holds",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "legislature_session_windows",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "lesson_plans",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "lesson_verifications",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "life_events",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "lifeline_nlad_queue",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "liheap_benefit_caps",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "liheap_benefit_tiers",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "liheap_lpiwg_metrics",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "liheap_seasonal_factors",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "local_tax_rates",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "manual_section_revisions",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "manual_sections",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "maryland_bills",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "maryland_county_tax_rates",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "maryland_state_credits",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "maryland_state_option_status",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "maryland_tax_rates",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "maryland_tax_returns",
+      "columnRows": 38
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mco_encounter_discrepancies",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mco_encounter_records",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mco_encounter_submissions",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "medicaid_categories",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "medicaid_magi_rules",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "medicaid_non_magi_rules",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "medicaid_work_hours_tracking",
+      "columnRows": 28
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mef_session_pool",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mef_submission_queue",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "meqc_reviews",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mes_apd_documents",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "mes_rfp_checklist",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "migration_history",
+      "columnRows": 3
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ml_models",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "model_activation_history",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "model_performance_metrics",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "model_versions",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "monitoring_cost_snapshots",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "monitoring_metrics",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "multi_program_test_cases",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "multi_state_households",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "navigation_config",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "neuro_symbolic_audit_logs",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_acknowledgements",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_content_config",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_generation_log",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_generation_templates",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_languages",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_logs",
+      "columnRows": 31
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_template_sections",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notice_templates",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notification_preferences",
+      "columnRows": 29
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notification_templates",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notification_type_preferences",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "notifications",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "offices",
+      "columnRows": 32
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ohep_income_limits",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ontology_concepts",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ontology_publication_versions",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ontology_relationships",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ontology_rules",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ontology_terms",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ops_settings",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "outreach_contacts",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "overpayment_claims",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "page_role_overrides",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "partner_activity_submissions",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "partner_certification_submissions",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "partner_organizations",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_audit_logs",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_configurations",
+      "columnRows": 47
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_consistency_checks",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_correction_deadlines",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_duplicate_claims",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_error_type_mappings",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_income_verifications",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_perm_samples",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_priority_thresholds",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "per_review_queue",
+      "columnRows": 28
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "perm_sample_cases",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "pha_waiting_list",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "phone_call_records",
+      "columnRows": 36
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "phone_system_configs",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_audits",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_dictionary",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_form_assessments",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_header_analysis",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_policy_catalog",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_review_queue",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "plain_language_user_tests",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "platform_documentation",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_changes",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_citations",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_documents",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_embedding_backfill_checkpoints",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_query_audits",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_snapshots",
+      "columnRows": 32
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_sources",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_variables",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "policy_variances",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "poverty_levels",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "prediction_history",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "predictive_profiles",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "privacy_notices",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "profiling_opportunities",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_agency_mappings",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_catalog",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_enrollments",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_jargon_glossary",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_jurisdiction_citations",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_legal_disclosures",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_parameters",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "program_rules",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "provision_ontology_mappings",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ptig_error_analysis",
+      "columnRows": 28
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "public_faq",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "public_laws",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "public_notice_templates",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_anomaly_thresholds",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_arithmetic_computation",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_audit_log",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_data_questions",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_drift_outcome_checks",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_error_elements",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_error_patterns",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_framework_config",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_gateway_submissions",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_income_entries",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_reviews",
+      "columnRows": 45
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_state_risk_coefficients",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qc_verification_standards",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "qualifying_activity_logs",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rac_rule_drafts",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rac_rule_reviews",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rac_rules",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rbac_audit_schedules",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "reciprocity_agreements",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "referral_partners",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "remediation_actions",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "renewal_reminders_sent",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "review_samples",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "reviewer_feedback",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "risk_assessments",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rmp_eligibility_events",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rmp_locator_engagement",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rmp_sms_log",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rule_calibration_flags",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rule_change_logs",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rule_extraction_logs",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rule_fragments",
+      "columnRows": 30
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "rule_versions",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "runbook_checklist_state",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "runbook_checklist_steps",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "scenario_calculations",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "scheduler_configs",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "screener_sessions",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "search_queries",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "sebt_program_limits",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "section8_dispatch_outbox",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "section8_income_schedule",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "section_cross_references",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "security_events",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "security_exception_alert_log",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "self_employment_tax_config",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "sessions",
+      "columnRows": 4
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "signature_audit_logs",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "signature_requests",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "smc_modules",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "smi_thresholds",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "sms_outreach_log",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "snap_allotments",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "snap_asset_limits",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "snap_deductions",
+      "columnRows": 22
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "snap_drift_outcome_checks",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "solver_runs",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ssi_program_limits",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ssi_state_supplements",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "standard_deductions",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "standard_utility_allowances",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_benefit_programs",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_option_adoptions",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_options_waivers",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_policy_rules",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_tax_brackets",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_tax_credits",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "state_work_requirement_config",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "statutory_sources",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "supervisor_alerts",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "supervisor_equity_snapshots",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tanf_asset_limits",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tanf_tdp_submissions",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tanf_time_limits",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tanf_work_requirements",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tax_documents",
+      "columnRows": 19
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tax_year_ctc_config",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tax_year_eitc_config",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "taxpayer_messages",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "taxpayer_signature_consents",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "taxslayer_returns",
+      "columnRows": 29
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tenant_ai_configs",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tenant_branding",
+      "columnRows": 37
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tenant_configs",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tenant_configurations",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tenant_partner_org_contracts",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tenants",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "tmsis_compliance_status",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "training_completions",
+      "columnRows": 20
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "training_jobs",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "training_modules",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "transaction_logs",
+      "columnRows": 25
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "unified_intake_sessions",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "user_consents",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "user_profiles",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "user_program_scopes",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "users",
+      "columnRows": 58
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "utility_assistance_programs",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ux_test_findings",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "ux_test_sessions",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "verification_records",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "verification_requirements_met",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "version_check_logs",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "veteran_verifications",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "violation_traces",
+      "columnRows": 27
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_benefit_referral_events",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_benefit_referrals",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_coordinator_overrides",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_ero_attestations",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_intake_sessions",
+      "columnRows": 178
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_knowledge_topics",
+      "columnRows": 11
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_preparer_certifications",
+      "columnRows": 24
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_return_summaries",
+      "columnRows": 68
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_session_documents",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_site_statistics",
+      "columnRows": 36
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_sites",
+      "columnRows": 44
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_sponsors",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "vita_state_support",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "wcag_compliance_audits",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "wcag_issue_tracking",
+      "columnRows": 21
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "wcag_success_criteria",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "webauthn_credentials",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "webhook_delivery_logs",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "webhooks",
+      "columnRows": 17
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "wic_income_limits",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "wizard_flow_configs",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "work_notice_template_sections",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "work_notice_template_versions",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "work_notice_templates",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "work_requirement_notice_types",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "worker_production_metrics",
+      "columnRows": 23
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "workflow_gates",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "workflow_instances",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "x12_transaction_log",
+      "columnRows": 18
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "z3_rule_skip_events",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_iee",
+      "table": "zen_decision_tables",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "audit_event",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "boundary_metadata",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "migration_history",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "mobile_capture_session",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "mobile_session",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "mobile_sync_state",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_mobile",
+      "table": "mobile_upload_workflow",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "audit_event",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "citation",
+      "columnRows": 4
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "comparison_snapshot",
+      "columnRows": 4
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "content_fragment",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "migration_history",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "publication",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "publication_limit",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "publication_revision",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_policy_reference",
+      "table": "source_locator",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "audit_event",
+      "columnRows": 8
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "boundary_metadata",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "migration_history",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "portal_interaction",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "portal_preference",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "portal_session",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_portal",
+      "table": "portal_upload_workflow",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "_jawn_migrations",
+      "columnRows": 2
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "audit_event",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "migration_history",
+      "columnRows": 3
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_batch_records",
+      "columnRows": 10
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_case_batches",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_cms_connections",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_policy_control_thresholds",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_results",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_submission_audit_log",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_qc",
+      "table": "qc_tenant_api_keys",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "_migration_runner_history",
+      "columnRows": 3
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "audit_event",
+      "columnRows": 5
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "audit_logs",
+      "columnRows": 13
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "benefit_programs",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "consent_records",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "county_tax_rates",
+      "columnRows": 6
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "document_chunks",
+      "columnRows": 7
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "documents",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "efile_transmissions",
+      "columnRows": 16
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "ero_attestations",
+      "columnRows": 9
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "federal_tax_returns",
+      "columnRows": 29
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "fti_access_logs",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "maryland_tax_returns",
+      "columnRows": 26
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "migration_history",
+      "columnRows": 3
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "session",
+      "columnRows": 3
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "signature_records",
+      "columnRows": 14
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "statutory_sources",
+      "columnRows": 15
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "users",
+      "columnRows": 12
+    },
+    {
+      "schema": "jawn_vita",
+      "table": "vita_intake_sessions",
+      "columnRows": 34
+    }
+  ],
+  "limitation": "Historical schema metadata, not current database contents, table-row inspection, rule counts or policy coverage. No table was excluded by name."
+}

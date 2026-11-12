@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 5,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "iee_schedules",
+      "signature": "iee_schedules_last_status_check",
+      "definition": "CHECK (last_status = ANY (ARRAY['ok'::text, 'unchanged'::text, 'failed'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "iee_schedules",
+      "signature": "iee_schedules_run_at_check",
+      "definition": "CHECK (run_at ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "iee_schedules",
+      "signature": "iee_schedules_state_code_check",
+      "definition": "CHECK (state_code ~ '^[A-Z]{2}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_consents",
+      "signature": "income_consents_method_check",
+      "definition": "CHECK (method = ANY (ARRAY['written'::text, 'verbal'::text, 'electronic'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_consents",
+      "signature": "income_consents_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['active'::text, 'withdrawn'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_settings",
+      "signature": "income_settings_conflict_tolerance_cents_check",
+      "definition": "CHECK (conflict_tolerance_cents >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_settings",
+      "signature": "income_settings_default_window_days_check",
+      "definition": "CHECK (default_window_days IS NULL OR default_window_days > 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_settings",
+      "signature": "income_settings_wage_threshold_cents_check",
+      "definition": "CHECK (wage_threshold_cents IS NULL OR wage_threshold_cents >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_sources",
+      "signature": "income_sources_amount_cents_check",
+      "definition": "CHECK (amount_cents >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_sources",
+      "signature": "income_sources_data_source_check",
+      "definition": "CHECK (data_source = ANY (ARRAY['case'::text, 'irs'::text, 'ssa'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_sources",
+      "signature": "income_sources_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['earned'::text, 'unearned'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_sources",
+      "signature": "income_sources_origin_check",
+      "definition": "CHECK (origin = ANY (ARRAY['reviewer'::text, 'extract'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_verifications",
+      "signature": "income_verifications_check",
+      "definition": "CHECK (method <> 'data_match'::text OR matched_amount_cents IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_verifications",
+      "signature": "income_verifications_check1",
+      "definition": "CHECK (method <> 'document'::text OR document_id IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_verifications",
+      "signature": "income_verifications_matched_amount_cents_check",
+      "definition": "CHECK (matched_amount_cents >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "income_verifications",
+      "signature": "income_verifications_method_check",
+      "definition": "CHECK (method = ANY (ARRAY['document'::text, 'employer_payroll'::text, 'data_match'::text, 'collateral_contact'::text, 'client_statement'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "interpreter_options",
+      "signature": "interpreter_options_list_kind_check",
+      "definition": "CHECK (list_kind = ANY (ARRAY['service_type'::text, 'context'::text, 'status'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "interpreter_requests",
+      "signature": "interpreter_requests_booking_check",
+      "definition": "CHECK (booking = ANY (ARRAY['not_booked'::text, 'booked'::text, 'declined'::text, 'unavailable'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "language_preferences",
+      "signature": "language_preferences_source_check",
+      "definition": "CHECK (source = ANY (ARRAY['self_reported'::text, 'state_system'::text, 'worker_entered'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "letter_settings",
+      "signature": "letter_settings_max_grade_check",
+      "definition": "CHECK (max_grade >= 3 AND max_grade <= 16)",
+      "redactionCount": 0
+    }
+  ]
+}

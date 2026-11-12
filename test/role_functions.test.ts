@@ -28,9 +28,12 @@ async function world() {
   return {...w, seeded};
 }
 
-test('the reviewer job is the agency roles, not a fixed id', async () => {
+test('the reviewer job follows agency roles while preserving the software owner’s full workflow access', async () => {
   const {cfg} = await world();
-  assert.deepEqual(rolesFor(cfg, 'reviewer'), ['case_examiner']);
+  assert.deepEqual(rolesFor(cfg, 'reviewer'), [
+    'case_examiner',
+    'software_owner',
+  ]);
 });
 
 test('only a role named for the reviewer job may report to a supervisor', async () => {

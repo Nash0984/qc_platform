@@ -13,6 +13,12 @@ import {resolve, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import type {RuleRecord} from './types.js';
+import {
+  captureSupplementalAssets,
+  linkInventoryProvenance,
+  summarizeWorkbookCapture,
+  summarizeHistoricalSchema,
+} from './inventory_assets.js';
 
 export const INVENTORY_SCOPE =
   'The entire U.S. social safety net and tax preparation and filing, across federal, state, DC, territorial, tribal, county, city and other local jurisdictions, including historical policy periods. Discovery is not limited to programs currently installed.';
@@ -36,6 +42,7 @@ const ruleShape = z.object({
   kind: z.string(),
   status: z.string(),
   effective: z.object({from: z.string(), to: z.string().optional()}),
+  taxYear: z.union([z.string(), z.number().int()]).optional(),
 });
 const priorRegisterSchema = z.object({
   date: z.string(),
@@ -61,6 +68,19 @@ const nativeRuleShape = z.object({
   expirationDate: z.string().nullable().optional(),
   ownerProduct: z.string(),
   representation: z.string(),
+  taxYear: z.union([z.string(), z.number().int()]).optional(),
+});
+const snapshotRuleShape = z.object({
+  rule_key: z.string(),
+  record: ruleShape.extend({status: z.string().optional()}),
+});
+const ontologyRuleShape = z.object({
+  ruleId: z.string(),
+  program: z.string(),
+  jurisdiction: z.string(),
+  hasLogic: z.string(),
+  hasText: z.string(),
+  taxYear: z.union([z.string(), z.number().int()]).optional(),
 });
 const repositoryCensusSchema = z.object({
   observedAt: z.string(),
@@ -84,17 +104,56 @@ const driveCensusSchema = z.object({
   types: z.record(z.string(), z.number().int()),
 });
 
+export interface ProjectedCapturedRule {
+  id: string;
+  jurisdiction: string;
+  program: string;
+  kind: string;
+  status: string;
+  effective: {from: string | null; to?: string};
+  taxYear?: string | number;
+  declaredTaxYear: string | number | null;
+  sourceDeclaredProduct: string | null;
+  representation: string;
+}
+
 /** Shape projection preserves native codes; it neither translates nor executes logic. */
-export function projectCapturedRule(candidate: unknown) {
+export function projectCapturedRule(
+  candidate: unknown,
+): ProjectedCapturedRule | null {
   const local = ruleShape.safeParse(candidate);
   if (local.success)
     return {
       ...local.data,
+      declaredTaxYear: local.data.taxYear ?? null,
       sourceDeclaredProduct: null,
       representation: 'qc_rule_record',
     };
   const native = nativeRuleShape.safeParse(candidate);
-  if (!native.success) return null;
+  if (!native.success) {
+    const snapshot = snapshotRuleShape.safeParse(candidate);
+    if (snapshot.success)
+      return {
+        ...snapshot.data.record,
+        status: snapshot.data.record.status ?? 'not_recorded_in_source',
+        declaredTaxYear: snapshot.data.record.taxYear ?? null,
+        sourceDeclaredProduct: null,
+        representation: 'qc_database_snapshot_record',
+      };
+    const ontology = ontologyRuleShape.safeParse(candidate);
+    if (!ontology.success) return null;
+    return {
+      id: ontology.data.ruleId,
+      program: ontology.data.program,
+      jurisdiction: ontology.data.jurisdiction,
+      kind: 'ontology_predicate',
+      effective: {from: null},
+      status: 'not_recorded_in_source',
+      declaredTaxYear: ontology.data.taxYear ?? null,
+      sourceDeclaredProduct: null,
+      representation: 'ontology_predicate',
+    };
+  }
   const r = native.data;
   return {
     id: r.id,
@@ -107,6 +166,7 @@ export function projectCapturedRule(candidate: unknown) {
       ...(r.expirationDate ? {to: r.expirationDate} : {}),
     },
     sourceDeclaredProduct: r.ownerProduct,
+    declaredTaxYear: r.taxYear ?? null,
     representation: r.representation,
   };
 }
@@ -177,7 +237,14 @@ export function countStructuredRecords(value: unknown): number | null {
   if (Array.isArray(value)) return value.length;
   if (typeof value !== 'object' || value === null) return null;
   const obj = value as Record<string, unknown>;
-  for (const key of ['rules', 'entries', 'sources', 'files']) {
+  for (const key of [
+    'rules',
+    'records',
+    'objects',
+    'entries',
+    'sources',
+    'files',
+  ]) {
     if (Array.isArray(obj[key])) return obj[key].length;
   }
   return null;
@@ -343,6 +410,7 @@ export function inventoryRuleIdentity(record: {
   program: string;
   jurisdiction: string;
   effective: {from: string | null; to?: string};
+  declaredTaxYear?: string | number | null;
 }) {
   return canonicalJson([
     record.program,
@@ -350,41 +418,81 @@ export function inventoryRuleIdentity(record: {
     record.id,
     record.effective.from,
     record.effective.to ?? null,
+    record.declaredTaxYear ?? null,
   ]);
 }
 
-function captureLocalRuleMetadata(
+/** Preserve every source occurrence, including identical and conflicting payloads. */
+export function captureLocalRuleMetadata(
   sources: InventorySource[],
   installed: RuleRecord[],
   parsedSnapshots: ReadonlyMap<string, unknown>,
 ) {
   const installedHashes = new Set(installed.map(r => digest(canonicalJson(r))));
-  const records = [];
+  const records: (NonNullable<ReturnType<typeof projectCapturedRule>> & {
+    identity: string;
+    occurrenceId: string;
+    contentSha256: string;
+    sourceId: string;
+    locator: string;
+    jsonPointer: string;
+    matchesInstalledPayload: boolean;
+    inspection: InventorySource['inspection'];
+    authorityVerified: false;
+    interpretation: string;
+  })[] = [];
   const extractionCoverage = [];
   for (const source of sources.filter(s => s.extraction === 'parsed')) {
     // Reuse the exact bytes hashed during collection, never a later file version.
     const value = parsedSnapshots.get(source.locator);
-    const candidates = Array.isArray(value)
+    const envelope =
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : null;
+    const arrayKey = ['rules', 'records'].find(key =>
+      Array.isArray(envelope?.[key]),
+    );
+    const candidates: unknown[] = Array.isArray(value)
       ? value
-      : typeof value === 'object' &&
-          value !== null &&
-          'rules' in value &&
-          Array.isArray(value.rules)
-        ? value.rules
+      : arrayKey
+        ? (envelope![arrayKey] as unknown[])
         : [];
     let projectedItems = 0;
     for (const [index, candidate] of candidates.entries()) {
-      const rule = projectCapturedRule(candidate);
+      const wrapper =
+        candidate !== null &&
+        typeof candidate === 'object' &&
+        !Array.isArray(candidate)
+          ? (candidate as Record<string, unknown>)
+          : null;
+      // Native records also carry payload fields. Preserve their envelope
+      // rather than mistaking them for reconstructed workbook wrappers.
+      const envelopeRule = projectCapturedRule(candidate);
+      const hasPayload =
+        envelopeRule === null &&
+        wrapper !== null &&
+        Object.hasOwn(wrapper, 'payload');
+      const payload = hasPayload ? wrapper.payload : candidate;
+      const rule = envelopeRule ?? projectCapturedRule(payload);
       if (!rule) continue;
       projectedItems++;
-      const contentSha256 = digest(canonicalJson(candidate));
+      const contentSha256 = digest(canonicalJson(payload));
+      const jsonPointer = `${Array.isArray(value) ? '' : `/${arrayKey}`}/${index}${hasPayload ? '/payload' : ''}`;
       records.push({
         ...rule,
+        sourceDeclaredProduct:
+          rule.sourceDeclaredProduct ??
+          (typeof envelope?.sourcePlatform === 'string'
+            ? envelope.sourcePlatform
+            : null),
         identity: inventoryRuleIdentity(rule),
+        occurrenceId: digest(
+          canonicalJson([source.id, source.sha256, jsonPointer, contentSha256]),
+        ),
         contentSha256,
         sourceId: source.id,
         locator: source.locator,
-        jsonPointer: `${Array.isArray(value) ? '' : '/rules'}/${index}`,
+        jsonPointer,
         matchesInstalledPayload: installedHashes.has(contentSha256),
         inspection: source.inspection,
         authorityVerified: false,
@@ -399,7 +507,7 @@ function captureLocalRuleMetadata(
         structuredItems: candidates.length,
         projectedItems,
         unmappedItems: candidates.length - projectedItems,
-        note: 'Unmapped items are retained in their source; no conclusion about rule content or scope is implied.',
+        note: 'Items not projected as rule records remain in their source and may appear as supplemental assets. No scope exclusion is implied.',
       });
   }
   const byIdentity = new Map<string, Set<string>>();
@@ -408,8 +516,21 @@ function captureLocalRuleMetadata(
       byIdentity.set(record.identity, new Set());
     byIdentity.get(record.identity)!.add(record.contentSha256);
   }
+  const programs = [...new Set(records.map(r => r.program))]
+    .sort()
+    .map(program => {
+      const group = records.filter(r => r.program === program);
+      return {
+        program,
+        occurrences: group.length,
+        distinctPayloads: new Set(group.map(r => r.contentSha256)).size,
+        jurisdictions: new Set(group.map(r => r.jurisdiction)).size,
+        undated: group.filter(r => r.effective.from === null).length,
+      };
+    });
   return {
     records,
+    byProgram: programs,
     extractionCoverage,
     totalOccurrences: records.length,
     distinctPayloads: new Set(records.map(r => r.contentSha256)).size,
@@ -424,7 +545,13 @@ function captureLocalRuleMetadata(
 /** Read-only reconciliation. Installed counts always come from the caller's scoped DB. */
 export async function buildRulesInventory(records: RuleRecord[], root = ROOT) {
   const parsedSnapshots = new Map<string, unknown>();
-  const sources = await collectInventorySources(root, parsedSnapshots);
+  const collected = await collectInventorySources(root, parsedSnapshots);
+  const {sources, captures} = linkInventoryProvenance(
+    collected,
+    parsedSnapshots.get(
+      'research/rules-mining/recovered-jawnarch/provenance.json',
+    ),
+  );
   const externalCatalog = catalogSchema.parse(
     parsedSnapshots.get('research/rules-mining/neon-catalog.json'),
   );
@@ -474,6 +601,21 @@ export async function buildRulesInventory(records: RuleRecord[], root = ROOT) {
       unresolved: priorRegister.unresolved,
     },
     captured: captureLocalRuleMetadata(sources, records, parsedSnapshots),
+    supplemental: captureSupplementalAssets(sources, parsedSnapshots, value =>
+      digest(canonicalJson(value)),
+    ),
+    sourceCaptures: captures,
+    workbookCapture: summarizeWorkbookCapture(
+      parsedSnapshots.get(
+        'research/rules-mining/recovered-jawnarch/workbook-capture.json',
+      ),
+    ),
+    databaseSchemaCapture: summarizeHistoricalSchema(
+      parsedSnapshots.get(
+        'research/rules-mining/recovered-jawnarch/database-schema-capture.json',
+      ),
+      sources,
+    ),
     sources,
     discovery,
     externalCatalog,

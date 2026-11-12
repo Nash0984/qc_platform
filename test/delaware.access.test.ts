@@ -1550,12 +1550,13 @@ test('the break-glass account is created turned off in the same INSERT, and its 
   );
 });
 
-/** A privileged role a person may hold alone that does not receive security notices, from the settings. */
+/** An assignable agency role a person may hold alone; software ownership is granted only by trusted operator setup, never by the identity provider. */
 function lonePrivilegedRole(w: Awaited<ReturnType<typeof twoAdmins>>): string {
   const am = w.e.cfg.accountManagement;
   const watch = [...am.notifyRoles, ...am.fallbackRoles];
   return am.privilegedRoles.find(
     r =>
+      r !== 'software_owner' &&
       roleDef(w.e.cfg, r).kind === 'human' &&
       !roleDef(w.e.cfg, r).staffScoped &&
       !watch.includes(r) &&

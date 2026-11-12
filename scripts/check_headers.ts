@@ -10,7 +10,8 @@
  * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access (write access with --fix) and no credentials.
  */
 import {execSync, spawnSync} from 'node:child_process';
-import {readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import ts from 'typescript';
 
 /** How a file type writes a comment: a line prefix, or an opening and closing mark around a block. */
@@ -260,6 +261,54 @@ function leading(text: string, c: Syntax): string {
   return out.join('\n');
 }
 
+/** Numbered migrations remain byte-immutable after application, including comments. */
+function isMigration(file: string): boolean {
+  return /(?:^|\/)\d+_[^/]+\.sql$/.test(file.replaceAll('\\', '/'));
+}
+
+/** Read hash-bound descriptive metadata without editing an immutable migration. */
+function migrationMetadata(file: string, text: string): string {
+  const path = `${file}.metadata.json`;
+  if (!existsSync(path)) return '';
+  if (!isMigration(file))
+    throw new Error(
+      'Metadata sidecars are supported only for numbered SQL migrations.',
+    );
+  const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('Migration metadata must be a JSON object.');
+  const metadata = value as Record<string, unknown>;
+  const fields = ['description', 'module', 'dataHandled', 'access'];
+  if (
+    metadata.schemaVersion !== 1 ||
+    fields.some(
+      key =>
+        typeof metadata[key] !== 'string' ||
+        !metadata[key].trim() ||
+        /[\r\n]/.test(metadata[key]),
+    )
+  )
+    throw new Error('Migration metadata fields are missing or invalid.');
+  if (metadata.sourceSha256 !== createHash('sha256').update(text).digest('hex'))
+    throw new Error(
+      'Migration metadata source digest does not match the immutable SQL bytes.',
+    );
+  const see = metadata.see ?? [];
+  if (
+    !Array.isArray(see) ||
+    see.some(item => typeof item !== 'string' || /[\r\n]/.test(item))
+  )
+    throw new Error('Migration metadata references are invalid.');
+  return [
+    `-- @file ${metadata.description}`,
+    `-- @module ${metadata.module}`,
+    ...see.map(item => `-- @see ${item}`),
+    '-- @remarks',
+    `-- Data handled: ${metadata.dataHandled}`,
+    `-- Access: ${metadata.access}`,
+  ].join('\n');
+}
+
 export function checkFile(
   file: string,
   perms: Set<string>,
@@ -267,9 +316,19 @@ export function checkFile(
 ): Problem[] {
   const text = readFileSync(file, 'utf8');
   const c = syntaxOf(file, text)!;
-  const head = leading(text, c);
+  let head = leading(text, c);
+  const bodyStart = head.length;
   const bad = (message: string): Problem => ({file, message});
   const out: Problem[] = [];
+  try {
+    head += `\n${migrationMetadata(file, text)}`;
+  } catch (error) {
+    out.push(
+      bad(
+        error instanceof Error ? error.message : 'Invalid migration metadata.',
+      ),
+    );
+  }
   // The first line of the top matter that carries each @tag, with its comment marks taken off.
   const tags = new Map<string, string>();
   for (const [, name, rest] of head.matchAll(
@@ -296,7 +355,7 @@ export function checkFile(
     out.push(bad('"Access:" is missing or still a TODO'));
   // A permission the code names but the header does not is a header that has gone stale.
   if (!file.startsWith('test/') && !file.startsWith('portal/')) {
-    const body = text.slice(head.length);
+    const body = text.slice(bodyStart);
     const used = new Set<string>();
     for (const x of body.matchAll(/['"`]([a-z][a-z_]*:[a-z_:]+)['"`]/g))
       if (perms.has(x[1])) used.add(x[1]);
@@ -329,7 +388,7 @@ export function checkFile(
   }
   // Personal data the code touches must be named on the "Data handled" line. Tests use synthetic data and are not checked.
   if (data && /\.(ts|tsx)$/.test(file) && !file.startsWith('test/')) {
-    const words = codeWords(file, text.slice(head.length));
+    const words = codeWords(file, text.slice(bodyStart));
     const missing = PERSONAL_DATA.filter(
       k => [...words].some(w => k.uses.test(w)) && !k.named.test(data),
     ).map(k => k.kind);
@@ -351,6 +410,10 @@ export function checkHeaders(files = sourceFiles()): Problem[] {
 
 /** Adds what can be added mechanically. Anything that needs a person's judgment is left as a TODO that fails the check. */
 function fix(file: string): void {
+  if (isMigration(file))
+    throw new Error(
+      'Numbered SQL migrations are immutable. Use a hash-bound .metadata.json sidecar; never rewrite applied migration bytes for header fixes.',
+    );
   let text = readFileSync(file, 'utf8');
   const c = syntaxOf(file, text)!;
   const sb = text.startsWith('#!') ? text.slice(0, text.indexOf('\n') + 1) : '';

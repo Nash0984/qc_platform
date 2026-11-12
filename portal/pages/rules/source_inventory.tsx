@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Presents policy source provenance separately from installed runtime rules.
+ * @module pages/rules/source_inventory
+ * @remarks
+ * Data handled: policy metadata only.
+ * Access: requires config:read; the API independently enforces that permission.
+ */
 import {useMemo, useState} from 'react';
 import {
   Banner,
@@ -15,119 +22,8 @@ import {Field} from '@/components/app/form';
 import {Input} from '@/components/ui/input';
 import {api, errText, saveText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
-
-/**
- * @file Presents policy source provenance separately from installed runtime rules.
- * @module pages/rules/source_inventory
- * @remarks
- * Data handled: policy metadata only.
- * Access: requires config:read; the API independently enforces that permission.
- */
-interface Inventory {
-  schemaVersion: 1;
-  scope: string;
-  generatedAt: string;
-  limitations: string[];
-  installed: {
-    totalRecords: number;
-    byProgram: {
-      program: string;
-      records: number;
-      kinds: Record<string, number>;
-      statuses: Record<string, number>;
-    }[];
-  };
-  captured: {
-    totalOccurrences: number;
-    distinctPayloads: number;
-    identitiesWithDifferentPayloads: string[];
-    limitation: string;
-    records: {
-      identity: string;
-      contentSha256: string;
-      id: string;
-      program: string;
-      jurisdiction: string;
-      kind: string;
-      status: string;
-      effective: {from: string | null; to?: string};
-      locator: string;
-      jsonPointer: string;
-      matchesInstalledPayload: boolean;
-      inspection: string;
-      sourceDeclaredProduct: string | null;
-      representation: string;
-    }[];
-  };
-  priorRegisters: {
-    sourceDate: string;
-    completion: string;
-    reportedFindings: number;
-    reportedDecisionEvidenceEntries: number;
-    sourceFamilies: {
-      name: string;
-      path: string;
-      kind: string;
-      content: string;
-      authority: string;
-    }[];
-  };
-  discovery: {
-    github: {
-      observedAt: string;
-      repositories: {
-        repository: string;
-        revision?: string;
-        files?: number;
-        recursiveTreeTruncated?: boolean;
-        status: string;
-        inspection: string;
-      }[];
-    };
-    drive: {
-      observedAt: string;
-      pages: number;
-      count: number;
-      censusComplete: boolean;
-      contentInspection: string;
-      types: Record<string, number>;
-    };
-  };
-  sources: {
-    id: string;
-    locator: string;
-    origin: string;
-    sha256: string | null;
-    inspection: string;
-    classification: string;
-    recordCount: number | null;
-    countsAs: string;
-    note: string;
-  }[];
-  externalCatalog: {
-    observedAt: string;
-    projects: number;
-    branches: number;
-    databases: number;
-    entries: {
-      projectId: string;
-      projectName: string;
-      branchId: string;
-      branchName: string;
-      database: string;
-      state: string;
-      inspection: string;
-      tableCount: number | null;
-      note: string;
-    }[];
-  };
-  summary: {
-    sources: number;
-    contentReviewed: number;
-    contentReadComplete: number;
-    discoveredUnread: number;
-  };
-}
+import {SourceInventoryAssets} from './source_inventory_assets';
+import type {Inventory} from './source_inventory_types';
 
 const readable = (value: string) =>
   value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -168,6 +64,12 @@ export function SourceInventory() {
           source.countsAs,
           source.note,
           source.sha256 ?? '',
+          source.extraction,
+          source.reviewFreshness,
+          source.provenanceFreshness,
+          source.upstream?.repository ?? '',
+          source.upstream?.revision ?? '',
+          source.upstream?.path ?? '',
         ]
           .join(' ')
           .toLowerCase()
@@ -204,6 +106,9 @@ export function SourceInventory() {
           record.locator,
           record.kind,
           record.status,
+          record.declaredTaxYear ?? 'unknown',
+          record.representation,
+          record.contentSha256,
         ]
           .join(' ')
           .toLowerCase()
@@ -504,6 +409,12 @@ export function SourceInventory() {
                     product: {record.sourceDeclaredProduct ?? 'not specified'}.
                   </p>
                   <p>
+                    Tax year declared in source:{' '}
+                    {record.declaredTaxYear === null
+                      ? 'Unknown / not recorded'
+                      : record.declaredTaxYear}
+                  </p>
+                  <p>
                     Effective {record.effective.from ?? 'date not recorded'}{' '}
                     through {record.effective.to ?? 'open ended'}
                   </p>
@@ -515,6 +426,13 @@ export function SourceInventory() {
                       ? 'Exact payload also present in this runtime'
                       : 'No exact payload match in this runtime'}
                     . Inspection: {readable(record.inspection)}.
+                  </p>
+                  <p className="break-all font-mono text-xs">
+                    Payload SHA-256: {record.contentSha256}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Extracted source metadata only; authority is not verified
+                    and this record is not treated as current policy approval.
                   </p>
                 </li>
               ))}
@@ -536,6 +454,7 @@ export function SourceInventory() {
               </button>
             )}
           </section>
+          <SourceInventoryAssets data={data} search={search} />
           <details className="rounded border p-3">
             <summary className="cursor-pointer font-semibold">
               Recovered sibling source families ({priorFamilies.length} match)
@@ -592,6 +511,18 @@ export function SourceInventory() {
                       <dd>{readable(source.inspection)}</dd>
                     </div>
                     <div>
+                      <dt className="font-semibold">Extraction</dt>
+                      <dd>{readable(source.extraction)}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">Review freshness</dt>
+                      <dd>{readable(source.reviewFreshness)}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">Upstream hash binding</dt>
+                      <dd>{readable(source.provenanceFreshness)}</dd>
+                    </div>
+                    <div>
                       <dt className="font-semibold">Record count</dt>
                       <dd>
                         {number(source.recordCount)}
@@ -616,6 +547,21 @@ export function SourceInventory() {
                         {source.note || 'No note provided.'}
                       </dd>
                     </div>
+                    <div className="sm:col-span-2">
+                      <dt className="font-semibold">Captured file size</dt>
+                      <dd>{number(source.bytes)} bytes</dd>
+                    </div>
+                    {source.upstream && (
+                      <div className="sm:col-span-2">
+                        <dt className="font-semibold">
+                          Hash-matched upstream anchor
+                        </dt>
+                        <dd className="break-all">
+                          {source.upstream.repository}@
+                          {source.upstream.revision}/{source.upstream.path}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
                 </li>
               ))}

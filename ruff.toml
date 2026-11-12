@@ -3,7 +3,12 @@
 # Python lint rules for every script in the repo. Run with npm run lint:py.
 line-length = 80
 target-version = "py311"
-extend-exclude = ["archive", "portal/node_modules", "node_modules", "data"]
+# Replit-managed skill implementations are tooling supplied outside this Git
+# project, not application source. Project-owned scripts remain checked.
+extend-exclude = [
+    "archive", "portal/node_modules", "node_modules", "data",
+    ".local/skills", ".local/secondary_skills", ".local/integration_skills",
+]
 
 [lint]
 # D: pydocstyle, every public function has a docstring. ARG: no unused

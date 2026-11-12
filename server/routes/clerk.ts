@@ -92,7 +92,10 @@ export function installClerk(h: Hub, verify?: ClerkVerifier) {
   };
   app.post(
     '/api/auth/clerk/session',
-    {config: {public: true, rateLimit: {max: 20, timeWindow: '1 minute'}}},
+    {
+      config: {public: true, rateLimit: {max: 20, timeWindow: '1 minute'}},
+      schema: {security: [{clerkSession: []}]},
+    },
     async (req, reply) => {
       sameOrigin(req);
       const i = identity(req);

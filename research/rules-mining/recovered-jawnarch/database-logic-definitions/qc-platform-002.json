@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 2,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_chat_facts",
+      "signature": "case_chat_facts_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'rejected'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_documents",
+      "signature": "case_documents_state_check",
+      "definition": "CHECK (state = ANY (ARRAY['received'::text, 'under_review'::text, 'accepted'::text, 'rejected'::text, 'superseded'::text, 'disposed'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_events",
+      "signature": "case_events_how_check",
+      "definition": "CHECK (how = ANY (ARRAY['normal'::text, 'skip'::text, 'return'::text, 'system'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_events",
+      "signature": "case_events_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['stage'::text, 'assignment'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_results",
+      "signature": "case_results_error_amount_cents_check",
+      "definition": "CHECK (error_amount_cents >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_results",
+      "signature": "case_results_input_hash_check",
+      "definition": "CHECK (input_hash ~ '^[0-9a-f]{64}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_results",
+      "signature": "case_results_item71_check",
+      "definition": "CHECK (item71 >= 1 AND item71 <= 5)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_results",
+      "signature": "case_results_item8_check",
+      "definition": "CHECK (item8 >= 1 AND item8 <= 4)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "case_results",
+      "signature": "case_results_rule_set_hash_check",
+      "definition": "CHECK (rule_set_hash ~ '^[0-9a-f]{64}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "cases",
+      "signature": "cases_case_type_check",
+      "definition": "CHECK (case_type = ANY (ARRAY['Active'::text, 'Negative'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "cases",
+      "signature": "cases_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['qc'::text, 'qa'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "clearances",
+      "signature": "clearances_decision_check",
+      "definition": "CHECK (decision = ANY (ARRAY['cleared'::text, 'returned'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "consent_events",
+      "signature": "consent_events_event_check",
+      "definition": "CHECK (event = ANY (ARRAY['granted'::text, 'revoked'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "contact_preferences",
+      "signature": "contact_preferences_channel_check",
+      "definition": "CHECK (channel = ANY (ARRAY['sms'::text, 'email'::text, 'voice'::text, 'mail'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "contact_preferences",
+      "signature": "contact_preferences_consent_check",
+      "definition": "CHECK (consent = ANY (ARRAY['granted'::text, 'revoked'::text, 'none'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "contacts",
+      "signature": "contacts_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['Phone call'::text, 'Letter drafted'::text, 'Letter sent'::text, 'Letter returned'::text, 'Interpreter request'::text, 'Email'::text, 'Interview'::text, 'Collateral contact'::text, 'Data match'::text, 'Household document'::text, 'State system record'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "corrective_actions",
+      "signature": "corrective_actions_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['draft'::text, 'submitted'::text, 'approved'::text, 'in_progress'::text, 'closed'::text, 'withdrawn'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "data_dictionary",
+      "signature": "data_dictionary_charset_check",
+      "definition": "CHECK (charset = ANY (ARRAY['digits'::text, 'letters_digits'::text, 'letters_digits_dash'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "data_dictionary",
+      "signature": "data_dictionary_check",
+      "definition": "CHECK (min_length <= max_length)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "data_dictionary",
+      "signature": "data_dictionary_identifier_check",
+      "definition": "CHECK (identifier = ANY (ARRAY['case_number'::text, 'household_id'::text, 'client_id'::text]))",
+      "redactionCount": 0
+    }
+  ]
+}

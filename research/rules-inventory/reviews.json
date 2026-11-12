@@ -21,6 +21,27 @@
       "inspection": "classified_after_review",
       "classification": "historical_processing_manifest",
       "note": "Entire manifest read. Its counts describe past automated extraction, not completed semantic inspection or current runtime policy. Retained workbook hashes, row counts and processing issues as source locators. In particular 638221 compressed records is the manifest's reported figure; no unique-rule or completeness interpretation."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-001.json",
+      "sha256": "f3c1ad01a85c75a2fb2473901f225eb778a1c347e4d73870842c46190dcca548",
+      "inspection": "classified_after_review",
+      "classification": "historical_database_integrity_and_workflow_constraints",
+      "note": "All 20 captured CHECK definitions read in full. They constrain access-change states, review decision consistency, notice/alert/contact workflow enums and related integrity. This is a historical database snapshot, not current application behavior or independently verified eligibility policy. Its older self-review constraint must not overwrite the application's authorized software-owner exception. No source or runtime rule was changed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-rule-source-counts.json",
+      "sha256": "6403a166523167e9301bf2a50a5bb83384ee773ba3d770d3cdbe41e6d2af92c8",
+      "inspection": "classified_after_review",
+      "classification": "historical_database_count_observations",
+      "note": "Entire file read, including all Neon and Helium observations. The dated 971-row QC count and zero-row observations are historical aggregate query results, not full table-content inspection or evidence that current/sibling policy is absent. No status filter was reported. Keep separate from current database catalogs and actual runtime counts."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/validation.json",
+      "sha256": "ec1eb535ff4c42745b49639b0fd788f363fab97a072372c06f20fc3f8ea556af",
+      "inspection": "classified_after_review",
+      "classification": "historical_report_packaging_validation",
+      "note": "Entire validation file read. It reports workbook ZIP/row/formula checks, segmented-payload round trips, HTML structure and a text-disguised-as-PDF issue. Its explicit scope excludes application/browser/database verification. These packaging claims are not semantic policy inspection, authority, legal approval or current runtime evidence."
     }
   ]
 }

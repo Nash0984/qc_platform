@@ -1,0 +1,3705 @@
+{
+  "sourcePlatform": "qc-platform",
+  "sourceDatabase": "qcplatform",
+  "ownerApprovalForReuse": true,
+  "sourceRecordStatusFieldsExcluded": true,
+  "records": [
+    {
+      "rule_key": "snap.state.phone_allowance|state|NY||2025-10-01",
+      "id": "snap.state.phone_allowance",
+      "layer": "state",
+      "jurisdiction": "NY",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.phone_allowance",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file.",
+        "title": "Telephone utility allowance, Rest of State (FFY2026)",
+        "value": 3200,
+        "source": {
+          "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "tier": 0,
+          "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Rest of State $877 $355 $32",
+          "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+          "governing": [
+            {
+              "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+              "role": "adds_or_changes_requirement",
+              "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+              "identity": "ny-otda-gis-25dc059",
+              "readOnline": true,
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+          "snippetHash": "d011e33c844705404e3088944305dc8470098601a0cf52639c4227ba28000164"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "NY"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.phone_allowance|state|PA||2001-10-01",
+      "id": "snap.state.phone_allowance",
+      "layer": "state",
+      "jurisdiction": "PA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2001-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.phone_allowance",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session).",
+        "title": "Pennsylvania telephone utility standard as printed in 55 Pa. Code 501.7 (Oct 1, 2001 figure; current Bulletin notice not yet held)",
+        "value": 2600,
+        "source": {
+          "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+          "tier": 0,
+          "snippet": "The telephone allowance is $26 per month effective October 1, 2001",
+          "citation": "55 Pa. Code § 501.7(a)(3)",
+          "governing": [
+            {
+              "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+              "role": "defines_procedure",
+              "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
+              "citation": "55 Pa. Code ch. 501",
+              "identity": "pa-55-501",
+              "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "The chapter prints the 2001 telephone allowance and says later amounts are published as notices"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+          "snippetHash": "acad266bf4081a2091743ced3a83a4dcb21a295b0a4b49a7639de9230b4759e4"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2001-10-01"
+        },
+        "jurisdiction": "PA"
+      },
+      "seeded_from": "snap-state-regs-pa.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.phone_allowance|state|VA||2024-10-01",
+      "id": "snap.state.phone_allowance",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": "2025-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.phone_allowance",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "FFY2025 value, kept so cases with a sample month from October 2024 to September 2025 are read against the allowance in force then. Superseded October 1, 2025 (Transmittal 36).",
+        "title": "Virginia telephone standard (FFY2025)",
+        "value": 5200,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+          "tier": 0,
+          "snippet": "must use a telephone standard of $52, or the appropriate percentage of the standard",
+          "citation": "Virginia SNAP Manual Part X (10/24), telephone standard",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:c798c4cf312717faa0880ea313ffb9f9d3d7b464c940bc3d32f3c0ee6e3d6173",
+              "citation": "Virginia DSS SNAP Manual, Vol. V, Part X (10/24)",
+              "identity": "va-snap-part-x-2024-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Part X (Transmittal 35, 10/24) sets the telephone standard for households using actual utility costs"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "17aacfd9caec1650378d4a21dcfd39a76683d472d5ef41e3b9dc00f2bcb4606c"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2025-09-30",
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.phone_allowance|state|VA||2025-10-01",
+      "id": "snap.state.phone_allowance",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.phone_allowance",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "The utility standard includes the basic telephone fee, so the telephone standard applies only to households using actual utility costs.",
+        "title": "Virginia telephone standard (FFY2026)",
+        "value": 5400,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+          "tier": 0,
+          "snippet": "must use a telephone standard of $54, or the appropriate percentage of the standard",
+          "citation": "Virginia SNAP Manual Part X, telephone standard",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "The manual sets the telephone standard for a household that uses actual utility costs and has a basic telephone expense"
+            },
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:ea169ac67dcec17f36a88214b89cf1721d748f39b92b053570b54b266eb9bec8",
+              "citation": "Virginia DSS SNAP Manual Transmittal #36",
+              "identity": "va-snap-transmittal-36",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Transmittal 36 announced the change of the standards from $369 and $467 to $375 and $476 and of the telephone standard to $54, effective October 1, 2025"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "d6bdce8eba1b57e8a54564cb4bd0806a46880f631b2d9c908d8f2ba83a360b73"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua.hh1_3|state|AZ||2025-10-01",
+      "id": "snap.state.sua.hh1_3",
+      "layer": "state",
+      "jurisdiction": "AZ",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 2,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua.hh1_3",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "title": "Limited utility allowance, households of 1 to 3 (FFY2026)",
+        "value": 14900,
+        "source": {
+          "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
+          "tier": 2,
+          "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
+          "citation": "AZ DES FAA6 Utility Allowance Current Amount",
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
+          "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "AZ"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua.hh1_3|state|AZ||2026-10-01",
+      "id": "snap.state.sua.hh1_3",
+      "layer": "state",
+      "jurisdiction": "AZ",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 2,
+      "effective_from": "2026-10-01T00:00:00.000Z",
+      "effective_to": "2027-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua.hh1_3",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "title": "Limited utility allowance, households of 1 to 3 (FFY2027)",
+        "value": 15400,
+        "source": {
+          "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
+          "tier": 2,
+          "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
+          "citation": "AZ DES FAA6 Utility Allowance Current Amount",
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
+          "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2027-09-30",
+          "from": "2026-10-01"
+        },
+        "jurisdiction": "AZ"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua.hh4plus|state|AZ||2025-10-01",
+      "id": "snap.state.sua.hh4plus",
+      "layer": "state",
+      "jurisdiction": "AZ",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 2,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua.hh4plus",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "title": "Limited utility allowance, households of 4 or more (FFY2026)",
+        "value": 20100,
+        "source": {
+          "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
+          "tier": 2,
+          "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
+          "citation": "AZ DES FAA6 Utility Allowance Current Amount",
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
+          "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "AZ"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua.hh4plus|state|AZ||2026-10-01",
+      "id": "snap.state.sua.hh4plus",
+      "layer": "state",
+      "jurisdiction": "AZ",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 2,
+      "effective_from": "2026-10-01T00:00:00.000Z",
+      "effective_to": "2027-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua.hh4plus",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "title": "Limited utility allowance, households of 4 or more (FFY2027)",
+        "value": 20800,
+        "source": {
+          "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
+          "tier": 2,
+          "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
+          "citation": "AZ DES FAA6 Utility Allowance Current Amount",
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
+          "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2027-09-30",
+          "from": "2026-10-01"
+        },
+        "jurisdiction": "AZ"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua_nassau_suffolk|state|NY||2025-10-01",
+      "id": "snap.state.sua_nassau_suffolk",
+      "layer": "state",
+      "jurisdiction": "NY",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua_nassau_suffolk",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file.",
+        "title": "Limited utility allowance, Nassau and Suffolk (FFY2026)",
+        "value": 38800,
+        "source": {
+          "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "tier": 0,
+          "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Nassau & Suffolk $988 $388 $32",
+          "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+          "governing": [
+            {
+              "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+              "role": "adds_or_changes_requirement",
+              "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+              "identity": "ny-otda-gis-25dc059",
+              "readOnline": true,
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+          "snippetHash": "0efd2fd6aeab816fe656ad6dabb834ddfbebe51321ac6f7c4c3dc568baee0b1a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "NY"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|office|NY|NYC|2025-10-01",
+      "id": "snap.state.sua",
+      "layer": "office",
+      "jurisdiction": "NY",
+      "office": "NYC",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "office",
+        "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file.",
+        "title": "Limited utility allowance, New York City (FFY2026)",
+        "value": 41900,
+        "office": "NYC",
+        "source": {
+          "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "tier": 0,
+          "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA NYC $1,062 $419 $32",
+          "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+          "governing": [
+            {
+              "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+              "role": "adds_or_changes_requirement",
+              "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+              "identity": "ny-otda-gis-25dc059",
+              "readOnline": true,
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+          "snippetHash": "378f2c4b91ac5368fcfee9d3fa12bcb6099fbb28ef63d4e8b86370e02a50a1ba"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "NY"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|CA||2023-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "CA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2023-10-01T00:00:00.000Z",
+      "effective_to": "2024-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Applies to households that do not qualify for the SUA but incur expenses for at least two separate utilities other than heating and cooling.",
+        "title": "Limited utility allowance (LUA) (FFY2024)",
+        "value": 15800,
+        "source": {
+          "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2023/I-48-23.pdf",
+          "tier": 0,
+          "snippet": "The LUA amount increased from $150 to $158",
+          "citation": "CDSS ACIN I-48-23, FFY 2024 Limited Utility Allowance",
+          "governing": [
+            {
+              "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2023/I-48-23.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:f55441a1137a54ca88150a45b843ca120ca3c63b3c83d558b31b8307ed9b7d99",
+              "citation": "CDSS ACIN I-48-23",
+              "identity": "cdss-acin-i-48-23",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice releases the utility allowances for FFY 2024, October 1 to September 30"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "9b1fb0ed39ad31b9bd5eb395dfa5bb9036aaff233461002d379cc5ae23fd6382"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2024-09-30",
+          "from": "2023-10-01"
+        },
+        "jurisdiction": "CA"
+      },
+      "seeded_from": "snap-state-regs-ca.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|CA||2024-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "CA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": "2025-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Applies to households that do not qualify for the SUA but incur expenses for at least two separate utilities other than heating and cooling.",
+        "title": "Limited utility allowance (LUA) (FFY2025)",
+        "value": 16600,
+        "source": {
+          "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2024/I-45_24.pdf",
+          "tier": 0,
+          "snippet": "The LUA amount increased from $158 to $166",
+          "citation": "CDSS ACIN I-45-24, FFY 2025 Limited Utility Allowance",
+          "governing": [
+            {
+              "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2024/I-45_24.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:ec4e43d0f8cac1f7b9194acf497329a71466e90466ee1d65751bd16a4531ec4c",
+              "citation": "CDSS ACIN I-45-24",
+              "identity": "cdss-acin-i-45-24",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice releases the utility allowances for FFY 2025, October 1 to September 30"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "544d1739752614dd27b4cdb6da0210bfdb9c020056a0de709d99fa1b7413c181"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2025-09-30",
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "CA"
+      },
+      "seeded_from": "snap-state-regs-ca.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|CA||2025-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "CA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Notice: applies to households that do not qualify for the SUA but have expenses for at least two separate utilities other than heating and cooling. Copy hosted by UC Merced. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file.",
+        "title": "Limited utility allowance (FFY2026)",
+        "value": 17000,
+        "source": {
+          "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
+          "tier": 0,
+          "snippet": "LUA $170",
+          "citation": "CDSS All County Information Notice I-46-25 (2025-09-03), FFY 2026 CalFresh COLA",
+          "governing": [
+            {
+              "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:f4df2be42cf027b6b141d94ac9b19968176bbb7d7a351c74cb39b28a98ff258f",
+              "citation": "CDSS All County Information Notice I-46-25 (2025-09-03), FFY 2026 CalFresh COLA",
+              "identity": "cdss-acin-i-46-25-original",
+              "reviewedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
+          "snippetHash": "89178dee5d1227c6068d0fa0cafc417f088b894220dfc6f0cfa8de09d6bd9c26"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "CA"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|CA||2026-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "CA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2026-10-01T00:00:00.000Z",
+      "effective_to": "2027-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Applies to households that do not qualify for the SUA but incur expenses for at least two separate utilities other than heating and cooling.",
+        "title": "Limited utility allowance (LUA) (FFY2027)",
+        "value": 17600,
+        "source": {
+          "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2026/I-40_26.pdf",
+          "tier": 0,
+          "snippet": "The LUA amount increased from $170 to $176",
+          "citation": "CDSS ACIN I-40-26, FFY 2027 Limited Utility Allowance",
+          "governing": [
+            {
+              "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2026/I-40_26.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:73f2ff38b2af68e8a2cbb4998190b3505b5289aba5754047f8710ce4ede8a960",
+              "citation": "CDSS ACIN I-40-26",
+              "identity": "cdss-acin-i-40-26",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice releases the utility allowances for FFY 2027, October 1 to September 30"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "ce0b36b0684591499613b8c09397fa991642eb94fc301fbd9e08718d87bb6890"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2027-09-30",
+          "from": "2026-10-01"
+        },
+        "jurisdiction": "CA"
+      },
+      "seeded_from": "snap-state-regs-ca.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|IL||2026-02-24",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "IL",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2026-02-24T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. ",
+        "title": "Illinois: limited utility standard allowance, two or more other utilities (FFY2026)",
+        "value": 45700,
+        "source": {
+          "url": "https://www.ilga.gov/commission/jcar/admincode/089/089001210D00630R.html",
+          "tier": 0,
+          "snippet": "must use the limited utility standard allowance of $457",
+          "citation": "89 Ill. Adm. Code 121.63(g)(3)",
+          "governing": [
+            {
+              "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
+              "role": "implements_requirement",
+              "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
+              "citation": "89 Ill. Adm. Code 121 (121.63)",
+              "identity": "il-89-121-ilga",
+              "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "The Illinois rule sets this SNAP amount for the federal fiscal year"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from ilga.gov (JCAR) 2026-10-12",
+          "snippetHash": "e570981e78e87c9cdafae2fd4af3cabbbd42fda33e7a706c8ce3d620d6cd5294"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2026-02-24"
+        },
+        "jurisdiction": "IL"
+      },
+      "seeded_from": "snap-state-regs-il.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|MD||2025-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "MD",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file.",
+        "title": "Limited utility allowance (FFY2026)",
+        "value": 35000,
+        "source": {
+          "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-05%20AT%20SNAP%20Mass%20Changes%20for%20October%202025.pdf",
+          "tier": 0,
+          "snippet": "Limited Utility Allowance (LUA) $350",
+          "citation": "MD DHS Action Transmittal 26-05 (2025-10-03), SNAP Mass Changes for October 2025",
+          "governing": [
+            {
+              "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-05%20AT%20SNAP%20Mass%20Changes%20for%20October%202025.pdf",
+              "role": "adds_or_changes_requirement",
+              "citation": "MD DHS Action Transmittal 26-05 (2025-10-03), SNAP Mass Changes for October 2025",
+              "identity": "md-dhs-at-26-05",
+              "readOnline": true,
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State transmittal sets the utility allowances for October 2025 recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+          "snippetHash": "c3e0e395add8a43086642140b97bcb9e8e9dacf8d98955f8c69c2bd615c5a00b"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "MD"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|ME||2023-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "ME",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2023-10-01T00:00:00.000Z",
+      "effective_to": "2024-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. This is a historical row in the current chart; the adopting filing for that year is not held. ",
+        "title": "Non-heat utility allowance (NHUA) (FFY2024)",
+        "value": 34100,
+        "source": {
+          "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+          "tier": 0,
+          "snippet": "ffy 2024 10/1/23 - $672 $1,011 $341 $58 $179.66 9/30/24",
+          "citation": "Maine 10-144 CMR ch. 301 s. 999-3, Chart 8 (FFY 2024)",
+          "governing": [
+            {
+              "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+              "role": "establishes_requirement",
+              "sha256": "sha256:3315fac8fd3463611c8ba36777eb10a2cca6a5b9fd3be6b5c8be11667b0e8104",
+              "citation": "Maine SNAP Rule #244A, 10-144 CMR ch. 301 s. 999-3",
+              "identity": "me-snap-rule-244a-pages",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "Chart 8 of the adopted Maine rule sets the standard utility allowances by federal fiscal year"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "1475fe779c0b8d199041b4a0c021b0ed3ca0fd1e1288e4f12eb998ad2bab62fa"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2024-09-30",
+          "from": "2023-10-01"
+        },
+        "jurisdiction": "ME"
+      },
+      "seeded_from": "snap-state-regs-me.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|ME||2024-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "ME",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": "2025-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. This is a historical row in the current chart; the adopting filing for that year is not held. ",
+        "title": "Non-heat utility allowance (NHUA) (FFY2025)",
+        "value": 35300,
+        "source": {
+          "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+          "tier": 0,
+          "snippet": "ffy 2025 10/1/24 - $712 $1,047 $353 $60 $190.30 9/30/25",
+          "citation": "Maine 10-144 CMR ch. 301 s. 999-3, Chart 8 (FFY 2025)",
+          "governing": [
+            {
+              "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+              "role": "establishes_requirement",
+              "sha256": "sha256:3315fac8fd3463611c8ba36777eb10a2cca6a5b9fd3be6b5c8be11667b0e8104",
+              "citation": "Maine SNAP Rule #244A, 10-144 CMR ch. 301 s. 999-3",
+              "identity": "me-snap-rule-244a-pages",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "Chart 8 of the adopted Maine rule sets the standard utility allowances by federal fiscal year"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "5698327731e761a11df566901ff0ab44d29d615814e84550646fb11c564087cf"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2025-09-30",
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "ME"
+      },
+      "seeded_from": "snap-state-regs-me.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|ME||2025-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "ME",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. Adopted by Rule #244A (effective May 17, 2026), retroactive to October 1, 2025. The Basis Statement says FNS approved the Maine utility allowances on April 21, 2026, and that the allowances are reset every 5 years from typical low-income Maine utility expenses and indexed to the CPI for fuel and utilities in the years between. The FFY2026 non-heat and phone figures are far above the FFY2025 ones ($598 vs $353, $114 vs $60); the rule gives no reason. ",
+        "title": "Non-heat utility allowance (NHUA) (FFY2026)",
+        "value": 59800,
+        "source": {
+          "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+          "tier": 0,
+          "snippet": "ffy 2026 $744 $1,096 $598 $114 $198.99 10/1/25 -",
+          "citation": "Maine 10-144 CMR ch. 301 s. 999-3, Chart 8 (FFY 2026)",
+          "governing": [
+            {
+              "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+              "role": "establishes_requirement",
+              "sha256": "sha256:3315fac8fd3463611c8ba36777eb10a2cca6a5b9fd3be6b5c8be11667b0e8104",
+              "citation": "Maine SNAP Rule #244A, 10-144 CMR ch. 301 s. 999-3",
+              "identity": "me-snap-rule-244a-pages",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "Chart 8 of the adopted Maine rule sets the standard utility allowances by federal fiscal year"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "40a3f912b8f52bda696f38fd99366a5f072c520266f35b412b69fd496872eed0"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "ME"
+      },
+      "seeded_from": "snap-state-regs-me.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|ME||2026-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "ME",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2026-10-01T00:00:00.000Z",
+      "effective_to": "2027-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. DRAFT: PROPOSED Rule #248P (posted 2026-09-30, comments to 2026-11-02, no hearing), not yet adopted. It would be retroactive to October 1, 2026 and says the allowances are based on CPI increases and approved by FNS. Make active when the adoption notice and filing number are found. ",
+        "title": "Non-heat utility allowance (NHUA) (FFY2027)",
+        "value": 64600,
+        "source": {
+          "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-09/SNAP%20248%20Rule%20Pages%20%28TC%29.pdf",
+          "tier": 0,
+          "snippet": "ffy 2027 $769 $1,183 $646 $123 $205.66 10/1/26 -",
+          "citation": "Maine 10-144 CMR ch. 301 s. 999-3, Chart 8 (FFY 2027)",
+          "governing": [
+            {
+              "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-09/SNAP%20248%20Rule%20Pages%20%28TC%29.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:5aa1c31eb0670eb084f15f9ce03abfcdb49cf110a02f78716fd30132081a1a62",
+              "citation": "Maine SNAP Rule #248P (proposed), 10-144 CMR ch. 301 s. 999-3",
+              "identity": "me-snap-rule-248p-pages",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "The proposed rule would add the FFY 2027 row to Chart 8, effective October 1, 2026"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "acfce6858e3f338856d8a81573f64532d7c1a840364f133b22e936275fea2510"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2027-09-30",
+          "from": "2026-10-01"
+        },
+        "jurisdiction": "ME"
+      },
+      "seeded_from": "snap-state-regs-me.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|NY||2025-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "NY",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file.",
+        "title": "Limited utility allowance, Rest of State (FFY2026)",
+        "value": 35500,
+        "source": {
+          "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+          "tier": 0,
+          "snippet": "Geographic Area HT/AC SUA* UTIL SUA* Phone SUA Rest of State $877 $355 $32",
+          "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+          "governing": [
+            {
+              "url": "https://www.otda.ny.gov/policy/gis/2025/25DC059.pdf",
+              "role": "adds_or_changes_requirement",
+              "citation": "NY OTDA GIS 25DC059 (2025-09-10), SNAP Standards for FFY 2026",
+              "identity": "ny-otda-gis-25dc059",
+              "readOnline": true,
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+          "snippetHash": "d011e33c844705404e3088944305dc8470098601a0cf52639c4227ba28000164"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "NY"
+      },
+      "seeded_from": "snap-state-utility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.sua|state|PA||2001-10-01",
+      "id": "snap.state.sua",
+      "layer": "state",
+      "jurisdiction": "PA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2001-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.sua",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "This is the only Pennsylvania primary source we hold. 55 Pa. Code 501.7 prints this figure effective 2001-10-01 and says later adjustments are issued by notice in the Pennsylvania Bulletin; those notices have not been found, so the figure is probably out of date. Made active on instruction so the utility standard resolves for Pennsylvania; replace it with a later-dated rule when the current notice is stored. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session).",
+        "title": "Pennsylvania non-heating utility standard as printed in 55 Pa. Code 501.7 (Oct 1, 2001 figure; current Bulletin notice not yet held)",
+        "value": 18100,
+        "source": {
+          "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+          "tier": 0,
+          "snippet": "The nonheating SUA amount is $181 and the heating SUA amount is $333 per month effective October 1, 2001",
+          "citation": "55 Pa. Code § 501.7(a)(2)",
+          "governing": [
+            {
+              "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+              "role": "defines_procedure",
+              "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
+              "citation": "55 Pa. Code ch. 501",
+              "identity": "pa-55-501",
+              "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "regulation",
+              "roleExplanation": "The chapter prints the 2001 allowance amounts and says later amounts are published as notices"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from pacodeandbulletin.gov 2026-10-12",
+          "snippetHash": "5e106daeb88ecc1459fb7e6739f10a18a2014bfdb2dcc5d4b86f471b76f80cea"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2001-10-01"
+        },
+        "jurisdiction": "PA"
+      },
+      "seeded_from": "snap-state-regs-pa.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.liheap_requires_elderly_disabled|state|VA||2025-11-01",
+      "id": "snap.state.va.liheap_requires_elderly_disabled",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-11-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.va.liheap_requires_elderly_disabled",
+        "kind": "parameter",
+        "unit": "bool",
+        "layer": "state",
+        "notes": "Authority: FEDERAL MANDATORY (7 U.S.C. 2014(e)(6)(C)(iv)(I), as amended by P.L. 119-21); this is a restatement, not an override. Transmittal 36 says P.L. 119-21 provisions are effective 2025-11-01 for Virginia, after FNS's 2025-07-04 date (the 120-day hold-harmless ended 2025-11-01). The manual words the first test as energy assistance 'at the current residence during the previous 12 months'; the federal test is a payment in the current month or the preceding 12 months, and the manual wording is narrower. Reviewer: confirm whether that residence condition is Virginia policy or stale wording.",
+        "title": "Virginia: energy assistance qualifies a household for the utility standard only if a member is 60 or older or disabled",
+        "value": true,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+          "tier": 0,
+          "snippet": "Recipients of Low-Income Home Energy Assistance payments may claim the utility standard, even if they do not incur direct utility costs, if: 1) they received energy assistance at the current residence during the previous 12 months; and 2) the SNAP household contains a household member who is 60 years of age or older or is disabled",
+          "citation": "Virginia SNAP Manual Vol. V, Part X, p. 3 (Transmittal 36)",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+              "role": "implements_requirement",
+              "sha256": "sha256:ea169ac67dcec17f36a88214b89cf1721d748f39b92b053570b54b266eb9bec8",
+              "citation": "Virginia DSS SNAP Manual Transmittal #36",
+              "identity": "va-snap-transmittal-36",
+              "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Virginia's manual applies the federal limit from 2025-11-01, the date Transmittal 36 gives for the P.L. 119-21 provisions"
+            }
+          ],
+          "verifiedAt": "2026-10-13",
+          "verifiedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+          "snippetHash": "62237a308cf523f51124bce74d80e57d4e25e70584b72bcb21cb59a70029d29a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2025-11-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.medical_opt_out_threshold|state|VA||2024-10-01",
+      "id": "snap.state.va.medical_opt_out_threshold",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.va.medical_opt_out_threshold",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Same sentence in the 10/24 Part X and the 10/1/2025 manual.",
+        "title": "Virginia medical expenses above which a household may opt out of the standard deduction",
+        "value": 23500,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+          "tier": 0,
+          "snippet": "Households that incur more than $235 in allowable medical expenses per month may opt out of using the medical standard deduction",
+          "citation": "Virginia SNAP Manual Part X, Medical Expenses",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:c798c4cf312717faa0880ea313ffb9f9d3d7b464c940bc3d32f3c0ee6e3d6173",
+              "citation": "Virginia DSS SNAP Manual, Vol. V, Part X (10/24)",
+              "identity": "va-snap-part-x-2024-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Part X (10/24) sets the threshold"
+            },
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "The entire manual effective 10/1/2025 repeats the same threshold"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "12d6e0497120e4933a21de93646461d0dc7ccdc5c64a5d5f2b705278d2c31707"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.medical_standard_deduction|state|VA||2024-10-01",
+      "id": "snap.state.va.medical_standard_deduction",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": "2025-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.va.medical_standard_deduction",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Households with more than $235 a month in allowable medical expenses may opt out and claim actual expenses. Text of Virginia Part X (10/24).",
+        "title": "Virginia medical standard deduction (FFY2025)",
+        "value": 20000,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+          "tier": 0,
+          "snippet": "A medical standard deduction of $200 has been established",
+          "citation": "Virginia SNAP Manual Part X (10/24), Medical Expenses",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:c798c4cf312717faa0880ea313ffb9f9d3d7b464c940bc3d32f3c0ee6e3d6173",
+              "citation": "Virginia DSS SNAP Manual, Vol. V, Part X (10/24)",
+              "identity": "va-snap-part-x-2024-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Part X sets the medical standard deduction for households with an elderly or disabled member who verify more than $35 of monthly medical expenses"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "3d5361cd29116c4683400628d477bb0a42caa89a021b8a7765b0b238bda1a2af"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2025-09-30",
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.medical_standard_deduction|state|VA||2025-10-01",
+      "id": "snap.state.va.medical_standard_deduction",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": "2026-09-30T00:00:00.000Z",
+      "record": {
+        "id": "snap.state.va.medical_standard_deduction",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "The deduction is $200. The manual (eff. 10/1/2025) says a standard of $235 has been established, that a household must verify more than $35 of monthly medical expenses to get a medical deduction of $200, and that a household with more than $235 may opt out and claim actual expenses; $235 is the opt-out threshold, not a second deduction, as in the 10/24 text. Written confirmation from Virginia DSS has not been received. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session).",
+        "title": "Virginia medical standard deduction (FFY2026)",
+        "value": 20000,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+          "tier": 0,
+          "snippet": "A medical standard deduction of $235 has been established. Households must verify that eligible members incur more than $35 in allowable medical expenses per month to get a medical deduction of $200.",
+          "citation": "Virginia SNAP Manual Part X, Medical Expenses (eff. 10/1/2025)",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "The manual sets the medical standard deduction ($200 once more than $35 is verified) and the $235 opt-out threshold"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "e4c11cef25f2688b8820c98e1eabf78da64bfe9d704a0e2e02e08fadb6d118be"
+        },
+        "program": "SNAP",
+        "effective": {
+          "to": "2026-09-30",
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.qc_error_committee_decision_days|state|VA||2024-10-01",
+      "id": "snap.state.va.qc_error_committee_decision_days",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.va.qc_error_committee_decision_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "state",
+        "notes": "State internal procedure. The committee is the SNAP Corrective Action Coordinator, the QC Supervisor, Benefit Programs Training staff and other designated staff.",
+        "title": "Virginia SNAP Error Committee days to give a formal decision on a disputed QC error finding",
+        "value": 30,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+          "tier": 0,
+          "snippet": "The SNAP Error Committee will provide a formal decision within 30 days",
+          "citation": "Virginia SNAP Manual Part XXVI, Resolution of a Disagreement",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Part XXVI sets the state's internal timeline for the SNAP Error Committee"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "1bc4cc89ed05dbbb3b12fc7ef6394260ac2efe8bc5ab7cea18d5bbb1c38469af"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.qc_scar_response_days|state|VA||2024-10-01",
+      "id": "snap.state.va.qc_scar_response_days",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2024-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.va.qc_scar_response_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "state",
+        "notes": "State internal procedure, not a federal rule. Failure to respond within the time frame defaults to concurrence with the error finding.",
+        "title": "Virginia local department days to file a SNAP Corrective Action Report disagreeing with a QC error finding",
+        "value": 10,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+          "tier": 0,
+          "snippet": "The local department has ten (10) days from the email notification sent date",
+          "citation": "Virginia SNAP Manual Part XXVI, Time Frame for Responding",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Part XXVI sets the state's internal timeline for a local department to dispute a QC error finding"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "9e911c51fc953e76edade634efe7831c9a4e4b32bdf8000b6a49f17d5158c522"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2024-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.vacap_high_benefit|state|VA||2025-10-01",
+      "id": "snap.state.va.vacap_high_benefit",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.va.vacap_high_benefit",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Transmittal 36 raised the VaCAP amounts from $87 and $157 to $128 and $198 for October 1, 2025. VaCAP participants receive a set benefit, not a computed allotment.",
+        "title": "Virginia Combined Application Project (VaCAP) high benefit",
+        "value": 19800,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+          "tier": 0,
+          "snippet": "High benefit - $198 - shelter expenses total $500 or more",
+          "citation": "Virginia SNAP Manual Part II, Appendix II (VaCAP allotment)",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "The manual sets the VaCAP benefit by declared monthly shelter expense"
+            },
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:ea169ac67dcec17f36a88214b89cf1721d748f39b92b053570b54b266eb9bec8",
+              "citation": "Virginia DSS SNAP Manual Transmittal #36",
+              "identity": "va-snap-transmittal-36",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Transmittal 36 announced the change of the standards from $369 and $467 to $375 and $476 and of the telephone standard to $54, effective October 1, 2025"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "ad15a0a232824c80e8f6f9a73628834777f483da94205f49751f8bb5d442087c"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.state.va.vacap_low_benefit|state|VA||2025-10-01",
+      "id": "snap.state.va.vacap_low_benefit",
+      "layer": "state",
+      "jurisdiction": "VA",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-10-01T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.state.va.vacap_low_benefit",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "state",
+        "notes": "Transmittal 36 raised the VaCAP amounts from $87 and $157 to $128 and $198 for October 1, 2025. VaCAP participants receive a set benefit, not a computed allotment.",
+        "title": "Virginia Combined Application Project (VaCAP) low benefit",
+        "value": 12800,
+        "source": {
+          "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+          "tier": 0,
+          "snippet": "Low benefit - $128 - shelter expenses total $499 or less",
+          "citation": "Virginia SNAP Manual Part II, Appendix II (VaCAP allotment)",
+          "governing": [
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+              "role": "defines_procedure",
+              "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+              "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+              "identity": "va-snap-manual-2025-10",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "The manual sets the VaCAP benefit by declared monthly shelter expense"
+            },
+            {
+              "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+              "role": "adds_or_changes_requirement",
+              "sha256": "sha256:ea169ac67dcec17f36a88214b89cf1721d748f39b92b053570b54b266eb9bec8",
+              "citation": "Virginia DSS SNAP Manual Transmittal #36",
+              "identity": "va-snap-transmittal-36",
+              "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+              "retrievedAt": "2026-10-12",
+              "documentType": "manual",
+              "roleExplanation": "Transmittal 36 announced the change of the standards from $369 and $467 to $375 and $476 and of the telephone standard to $54, effective October 1, 2025"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
+          "snippetHash": "a749d66fe6341f8f9309f0edb378a40bb5055d963c97518bdd09241a0e84edd4"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2025-10-01"
+        },
+        "jurisdiction": "VA"
+      },
+      "seeded_from": "snap-state-regs-va.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.caregiver_child_age_under|federal|US||2016-12-22",
+      "id": "snap.student.caregiver_child_age_under",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.caregiver_child_age_under",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Student responsible for a dependent member under this age is exempt",
+        "value": 6,
+        "source": {
+          "tier": 0,
+          "snippet": "Be responsible for the care of a dependent household member under the age of 6",
+          "citation": "7 CFR 273.5(b)(8)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "ced6b6e9acfa26ae1a219c9b1cb5ca4368780c911e52368daecc2a38dd42c6bb"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.childcare_unavailable_child_age_under|federal|US||2016-12-22",
+      "id": "snap.student.childcare_unavailable_child_age_under",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.childcare_unavailable_child_age_under",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Student caring for a child who has reached 6 but is under this age is exempt when adequate child care is unavailable",
+        "value": 12,
+        "source": {
+          "tier": 0,
+          "snippet": "Be responsible for the care of a dependent household member who has reached the age of 6 but is under age 12 when the State agency has determined that adequate child care is not available",
+          "citation": "7 CFR 273.5(b)(9)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "0539c68ad1f57abb4a7aa2366e177a7099b7c553a6150c9ba14c7777dc253ed7"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.enrollment_continues_through_breaks|federal|US||2016-12-22",
+      "id": "snap.student.enrollment_continues_through_breaks",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.enrollment_continues_through_breaks",
+        "kind": "parameter",
+        "unit": "bool",
+        "layer": "federal",
+        "notes": "Summer school is excluded when judging whether the student will register for the next term.",
+        "title": "Student enrollment status continues through normal attendance, vacation and recess unless the student graduates, is suspended or expelled, drops out, or will not register for the next term",
+        "value": true,
+        "source": {
+          "tier": 0,
+          "snippet": "Such enrollment shall be deemed to continue through normal periods of class attendance, vacation and recess",
+          "citation": "7 CFR 273.5(c)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "6315820deef2a0d66cbfaad5a984f366726d12f042bcfaf7a9f44e4b6e9eed28"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.exempt_age_max|federal|US||2016-12-22",
+      "id": "snap.student.exempt_age_max",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.exempt_age_max",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "A student age this or younger is exempt from the student rule",
+        "value": 17,
+        "source": {
+          "tier": 0,
+          "snippet": "Be age 17 or younger or age 50 or older",
+          "citation": "7 CFR 273.5(b)(1)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "89326eac25ab2af9154848d0c6383b2ebaebfbd1c6b96a7a5d7e0c0c16faa289"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.exempt_age_min|federal|US||2016-12-22",
+      "id": "snap.student.exempt_age_min",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.exempt_age_min",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "A student age this or older is exempt from the student rule",
+        "value": 50,
+        "source": {
+          "tier": 0,
+          "snippet": "Be age 17 or younger or age 50 or older",
+          "citation": "7 CFR 273.5(b)(1)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "89326eac25ab2af9154848d0c6383b2ebaebfbd1c6b96a7a5d7e0c0c16faa289"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.single_parent_child_age_under|federal|US||2016-12-22",
+      "id": "snap.student.single_parent_child_age_under",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.single_parent_child_age_under",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Full-time student single parent is exempt if the child is under this age",
+        "value": 12,
+        "source": {
+          "tier": 0,
+          "snippet": "Be a single parent enrolled in an institution of higher education on a full-time basis (as determined by the institution) and be responsible for the care of a dependent child under age 12",
+          "citation": "7 CFR 273.5(b)(10)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "fe1530aee60d4b6e9b7576d86ac9b64db14ec529051dc12ab3f1fb66768f736f"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.student.work_hours_per_week|federal|US||2016-12-22",
+      "id": "snap.student.work_hours_per_week",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.student.work_hours_per_week",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Self-employed students need weekly earnings at least the Federal minimum wage times 20 hours.",
+        "title": "Student employment exemption: at least this many paid hours a week",
+        "value": 20,
+        "source": {
+          "tier": 0,
+          "snippet": "Be employed for a minimum of 20 hours per week and be paid for such employment",
+          "citation": "7 CFR 273.5(b)(5)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "91f8d21b0d3b5284aab1b225edf1278026dca5167370acca33fd2fcfd3237b0c"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.household_election_at_certification_end|federal|US||2016-12-22",
+      "id": "snap.sua.household_election_at_certification_end",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.household_election_at_certification_end",
+        "kind": "parameter",
+        "unit": "bool",
+        "layer": "federal",
+        "notes": "Applies only when snap.opt.sua_mandatory is false.",
+        "title": "Where the SUA is not mandatory, a household may switch between the SUA and actual utility costs at the end of a certification period",
+        "value": true,
+        "source": {
+          "tier": 0,
+          "snippet": "shall allow a household to switch, at the end of a certification period, between the standard utility allowance and a deduction based on the actual utility costs of the household",
+          "citation": "7 U.S.C. 2014(e)(6)(C)(iii)(II)",
+          "governing": [
+            {
+              "url": "https://www.law.cornell.edu/uscode/text/7/2014",
+              "role": "establishes_requirement",
+              "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
+              "citation": "7 U.S.C. 2014",
+              "identity": "usc-7-2014",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-11",
+              "documentType": "statute",
+              "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "370e08d1e8224aa7c98b83de427571002a2f14cfa16b19c784d5b4c81d233fc5"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.individual_standards_no_overlap|federal|US||2016-12-22",
+      "id": "snap.sua.individual_standards_no_overlap",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.individual_standards_no_overlap",
+        "kind": "parameter",
+        "unit": "bool",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "A State may not give a household two standards that include the same expense",
+        "value": true,
+        "source": {
+          "tier": 0,
+          "snippet": "cannot allow households the use of two standards that include the same expense",
+          "citation": "7 CFR 273.9(d)(6)(iii)(A)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "56ce988bb6ed15654757304bed65016f00a16d03bbd12625b6f0974451ba8817"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.liheap_prorated_over_season|federal|US||2016-12-22",
+      "id": "snap.sua.liheap_prorated_over_season",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.liheap_prorated_over_season",
+        "kind": "parameter",
+        "unit": "bool",
+        "layer": "federal",
+        "notes": "Applies to assistance under the Low-Income Home Energy Assistance Act of 1981.",
+        "title": "Home energy assistance is treated as prorated over the heating or cooling season for which it was provided",
+        "value": true,
+        "source": {
+          "tier": 0,
+          "snippet": "shall be considered to be prorated over the entire heating or cooling season for which the assistance was provided",
+          "citation": "7 U.S.C. 2014(e)(6)(C)(iv)(IV)",
+          "governing": [
+            {
+              "url": "https://www.law.cornell.edu/uscode/text/7/2014",
+              "role": "establishes_requirement",
+              "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
+              "citation": "7 U.S.C. 2014",
+              "identity": "usc-7-2014",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-11",
+              "documentType": "statute",
+              "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "a530fd51359724aaa57fd918bdc6073cb115ddad18607c96498e4454fabc97c5"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.liheap_requires_elderly_disabled|federal|US||2025-07-04",
+      "id": "snap.sua.liheap_requires_elderly_disabled",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2025-07-04T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.liheap_requires_elderly_disabled",
+        "kind": "parameter",
+        "unit": "bool",
+        "layer": "federal",
+        "notes": "Effective 2025-07-04, enactment of P.L. 119-21 (stored usc-7-2014 amendment note: 'Pub. L. 119-21, s. 10103(a), inserted \"with an elderly or disabled member\" after \"households\"', and the Code prints no delayed-effective-date note). FNS's memo of 2025-08-29 (WebFetch summary, not stored verbatim) says s. 10103 was effective upon enactment and gives States a 120-day quality control variance exclusion ending 2025-11-01; the stored CDSS ACL 25-68 repeats both dates. OPEN: store the FNS memo (usda.gov guidance document fns.SNAP-admin-energy-assistance-payments.pdf; the shell cannot fetch it) so the effective date rests on a stored primary. Before the amendment the LIHEAP route applied to any household (7 CFR 273.9(d)(6)(iii)). Households without an elderly or disabled member can still use the heating/cooling allowance on their own heating or cooling costs. No State in the stored sources has elected a separate allowance for these households under 7 U.S.C. 2014(e)(6)(C)(iv)(II).",
+        "title": "Energy-assistance (LIHEAP) route to the heating/cooling standard utility allowance is limited to households with an elderly or disabled member",
+        "value": true,
+        "source": {
+          "tier": 0,
+          "snippet": "if a State agency elects to use a standard utility allowance that reflects heating and cooling costs, the standard utility allowance shall be made available to households with an elderly or disabled member that received a payment",
+          "citation": "7 U.S.C. 2014(e)(6)(C)(iv)(I), as amended by P.L. 119-21",
+          "governing": [
+            {
+              "url": "https://www.law.cornell.edu/uscode/text/7/2014",
+              "role": "establishes_requirement",
+              "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
+              "citation": "7 U.S.C. 2014",
+              "identity": "usc-7-2014",
+              "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+              "retrievedAt": "2026-10-11",
+              "documentType": "statute",
+              "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
+            },
+            {
+              "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2025/25-68.pdf",
+              "role": "interprets_requirement",
+              "sha256": "sha256:de611c9ce915b22be341aecb935384bf9583d46f3c45ce1c5ac786622f298a88",
+              "citation": "CDSS ACL 25-68",
+              "identity": "cdss-acl-25-68",
+              "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+              "retrievedAt": "2026-10-12",
+              "documentType": "notice",
+              "roleExplanation": "California's letter quotes the amended statute and states FNS's implementation date of July 4, 2025, with a 120-day quality control hold-harmless ending November 1, 2025"
+            }
+          ],
+          "verifiedAt": "2026-10-13",
+          "verifiedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+          "snippetHash": "9bece0a168965dcffba796f4da8ea09ce516d6356e58dfa605d37905f9bcf936"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2025-07-04"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.lua_min_utilities|federal|US||2016-12-22",
+      "id": "snap.sua.lua_min_utilities",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.lua_min_utilities",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "A limited utility allowance must include expenses for at least this many utilities",
+        "value": 2,
+        "source": {
+          "tier": 0,
+          "snippet": "The LUA must include expenses for at least two utilities",
+          "citation": "7 CFR 273.9(d)(6)(iii)(A)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "abf8640edef4528b54b00d9b31a6e427e4358bf71f6c81151bef30e330cab605"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.methodology_resubmit_months|federal|US||2016-12-22",
+      "id": "snap.sua.methodology_resubmit_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.methodology_resubmit_months",
+        "kind": "parameter",
+        "unit": "months",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "State submits its standard utility allowance methodology for FNS approval at least this often",
+        "value": 60,
+        "source": {
+          "tier": 0,
+          "snippet": "The State agency must submit for FNS approval their methodologies at least every five years",
+          "citation": "7 CFR 273.9(d)(6)(iii)(C)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "02e86dd9e7180940606dd775bb9166becfc9833afb85ab08408212e7aba9af64"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.sua.review_frequency_months|federal|US||2016-12-22",
+      "id": "snap.sua.review_frequency_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.sua.review_frequency_months",
+        "kind": "parameter",
+        "unit": "months",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "State reviews its standard utility allowances at least this often",
+        "value": 12,
+        "source": {
+          "tier": 0,
+          "snippet": "The State agency must review the standards annually and make adjustments to reflect changes in costs, rounded to the nearest whole dollar",
+          "citation": "7 CFR 273.9(d)(6)(iii)(B)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "9d3734379d04dbc41c78e2af0915e041345dbf39b278fe6681be4b3b5d243ca9"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.suspension.convert_to_issuance_days|federal|US||2016-12-22",
+      "id": "snap.suspension.convert_to_issuance_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.suspension.convert_to_issuance_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Suspended 3+ person household that reports a change is converted to issuance within this many days, without a new interview",
+        "value": 10,
+        "source": {
+          "tier": 0,
+          "snippet": "within ten days of the date the household reports the change",
+          "citation": "7 CFR 273.10(e)(2)(iii)(B)(5)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "5a60d7e6f9efd797015a4ad190d5961b9659124891795e7494b7111348b4194b"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.transitional.max_months|federal|US||2016-12-22",
+      "id": "snap.transitional.max_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.transitional.max_months",
+        "kind": "parameter",
+        "unit": "months",
+        "layer": "federal",
+        "notes": "Pinpoint of paragraph (a) is the opening paragraph of the section; confirm.",
+        "title": "A State electing transitional benefits may freeze a household's allotment for up to this many months after it leaves TANF, MOE or a SFCA program",
+        "value": 5,
+        "source": {
+          "tier": 0,
+          "snippet": "shall freeze the household's benefit allotment for up to 5 months after making an adjustment for the loss of TANF, MOE, or the SFCA",
+          "citation": "7 CFR 273.27(a)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "bf9e2742f5dba6469d96e372a44033bfad3f4b31801668f29a6b0137adb2209a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.transitional.recert_decision_days|federal|US||2016-12-22",
+      "id": "snap.transitional.recert_decision_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.transitional.recert_decision_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Household recertifying during the transitional period is notified of eligibility within this many calendar days of filing",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "shall be notified of their eligibility or ineligibility as soon as possible, but no later than 30 calendar days following the date the application was filed",
+          "citation": "7 CFR 273.28",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "f0886034c595c0e337f7274e1e9d5aa2a2920aea41ee725b0cc0377f40502f0a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.verif.expense_change_threshold_cents|federal|US||2016-12-22",
+      "id": "snap.verif.expense_change_threshold_cents",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.verif.expense_change_threshold_cents",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "federal",
+        "notes": "Unchanged expenses or changes of $25 or less are not verified unless information is incomplete, inaccurate, inconsistent or outdated. Same $25 for mid-certification changes. Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Medical or utility expense change that must be verified: more than this amount",
+        "value": 2500,
+        "source": {
+          "tier": 0,
+          "snippet": "Previously unreported medical expenses, actual utility expenses and total recurring medical expenses which have changed by more than $25 shall also be verified at recertification.",
+          "citation": "7 CFR 273.2",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "9e4184c2ea80fd8669f4b3c7e043058412d96fda855dd6c173944ae588149a0f"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.verif.ievs_discrepancy_response_days|federal|US||2016-12-22",
+      "id": "snap.verif.ievs_discrepancy_response_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.verif.ievs_discrepancy_response_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "State chooses whether to contact the household; if so it must be in writing, stating the information received. Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Household contacted in writing about IEVS information is asked to respond within this many days",
+        "value": 10,
+        "source": {
+          "tier": 0,
+          "snippet": "requesting that the household respond within 10 days",
+          "citation": "7 CFR 273.2",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "ee858f5c66c9843f7f3b624a043ca794bc8264f6b590218f5427494418fe7f19"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.verif.income_change_threshold_cents|federal|US||2016-12-22",
+      "id": "snap.verif.income_change_threshold_cents",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.verif.income_change_threshold_cents",
+        "kind": "parameter",
+        "unit": "cents",
+        "layer": "federal",
+        "notes": "The State does not verify income if the source is unchanged and the amount is unchanged or changed by $50 or less, unless the information is incomplete, inaccurate, inconsistent or outdated. Same $50 for changes reported during the certification period (273.2(f)(8)(ii)). Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Income change that must be verified at recertification or mid-certification when the source is unchanged: more than this amount",
+        "value": 5000,
+        "source": {
+          "tier": 0,
+          "snippet": "At recertification the State agency shall verify a change in income if the source has changed or the amount has changed by more than $50.",
+          "citation": "7 CFR 273.2",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "3fb4a14a3d997285ab4f043fbdb4811d25ef22e29543487d90dac2b59ff3e3ad"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.verif.min_days_to_provide|federal|US||2016-12-22",
+      "id": "snap.verif.min_days_to_provide",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.verif.min_days_to_provide",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Households must be given at least this many days to provide required verification",
+        "value": 10,
+        "source": {
+          "tier": 0,
+          "snippet": "The State agency must give households at least 10 days to provide required verification",
+          "citation": "7 CFR 273.2(f)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "dfd87174bac8ea82c8e4ecc889efb95930bd8a5bde5ddd67e8973afc0ca0cdc0"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.verif.unverified_expense_days|federal|US||2016-12-22",
+      "id": "snap.verif.unverified_expense_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.verif.unverified_expense_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "If the State failed to give the household sufficient time (at least 10 days) the household is entitled to restoration of benefits back to the month of application. A standard utility allowance is used when actual utility costs cannot be verified in 30 days and the household is entitled to the standard. Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Expense not verified within this many days of the application date is dropped from the deduction for the eligibility and benefit determination",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "If the expense cannot be verified within 30 days of the date of application, the State agency shall determine the household's eligibility and benefit level without providing a deduction of the unverified expense.",
+          "citation": "7 CFR 273.2",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "7b39f33c344b757d6cd2f465d189bff1333f3cc39e7afaf056fe3cdb7b7d3904"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.winnings.substantial|federal|US||2016-12-22",
+      "id": "snap.winnings.substantial",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "test",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.winnings.substantial",
+        "expr": {
+          "op": "ge",
+          "args": [
+            {
+              "fact": "hh.single_game_cash_prize_share_cents"
+            },
+            {
+              "ref": "snap.param.resource_limit_ed"
+            }
+          ]
+        },
+        "kind": "test",
+        "unit": "bool",
+        "layer": "federal",
+        "notes": "The elderly/disabled limit applies to all households. Only the household member's share of a shared ticket counts. Eligibility resumes when the household meets the resource and income tests (273.11(r)(1)).",
+        "title": "A single-game cash prize share at or above the elderly/disabled resource limit is substantial lottery or gambling winnings",
+        "inputs": [
+          "fact:hh.single_game_cash_prize_share_cents",
+          "snap.param.resource_limit_ed"
+        ],
+        "source": {
+          "tier": 0,
+          "snippet": "Substantial lottery or gambling winnings are defined as a cash prize equal to or greater than the maximum allowable financial resource limit for elderly or disabled households",
+          "citation": "7 CFR 273.11(r)(2)(i)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "5d25b200f94c76bb80492589b5167bd5b79deb877bfaed73b7b5064526debc56"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.disq_first_months|federal|US||2016-12-22",
+      "id": "snap.work.disq_first_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.disq_first_months",
+        "kind": "parameter",
+        "unit": "json",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation. Ends at the later of the date the individual complies or the minimum; the State agency sets a date up to the maximum.",
+        "title": "Work-requirement disqualification, first violation (months, minimum and maximum)",
+        "value": {
+          "max": 3,
+          "min": 1
+        },
+        "source": {
+          "tier": 0,
+          "snippet": "the date that is 1 month after the date the individual became ineligible",
+          "citation": "7 U.S.C. 2015(d)(1)(C)(i)",
+          "governing": [
+            {
+              "url": "https://www.law.cornell.edu/uscode/text/7/2015",
+              "role": "establishes_requirement",
+              "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
+              "citation": "7 U.S.C. 2015",
+              "identity": "usc-7-2015",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-11",
+              "documentType": "statute",
+              "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "ee48ab382b4e4bd1f4a8e2341642059381de8b07c39a471db7edcb1dc1798c2a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.disq_second_months|federal|US||2016-12-22",
+      "id": "snap.work.disq_second_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.disq_second_months",
+        "kind": "parameter",
+        "unit": "json",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation. ",
+        "title": "Work-requirement disqualification, second violation (months, minimum and maximum)",
+        "value": {
+          "max": 6,
+          "min": 3
+        },
+        "source": {
+          "tier": 0,
+          "snippet": "the date that is 3 months after the date the individual became ineligible",
+          "citation": "7 U.S.C. 2015(d)(1)(C)(ii)",
+          "governing": [
+            {
+              "url": "https://www.law.cornell.edu/uscode/text/7/2015",
+              "role": "establishes_requirement",
+              "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
+              "citation": "7 U.S.C. 2015",
+              "identity": "usc-7-2015",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-11",
+              "documentType": "statute",
+              "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "55c232d389ab85811a1bd93b0982ecef331fc5cdd4c3350bdcbb45ebf42e748a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.disq_third_months|federal|US||2016-12-22",
+      "id": "snap.work.disq_third_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.disq_third_months",
+        "kind": "parameter",
+        "unit": "json",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency may choose permanent disqualification.",
+        "title": "Work-requirement disqualification, third or later violation (months, minimum)",
+        "value": {
+          "max": null,
+          "min": 6,
+          "permanent_at_state_option": true
+        },
+        "source": {
+          "tier": 0,
+          "snippet": "the date that is 6 months after the date the individual became ineligible",
+          "citation": "7 U.S.C. 2015(d)(1)(C)(iii)",
+          "governing": [
+            {
+              "url": "https://www.law.cornell.edu/uscode/text/7/2015",
+              "role": "establishes_requirement",
+              "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
+              "citation": "7 U.S.C. 2015",
+              "identity": "usc-7-2015",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-11",
+              "documentType": "statute",
+              "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "a7f575556696eff604127052aee5b210e213a87c700e6781c6fce293ef32a696"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-eligibility.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.exempt_caregiver_child_age|federal|US||2016-12-22",
+      "id": "snap.work.exempt_caregiver_child_age",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.exempt_caregiver_child_age",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Caregiver of a dependent child under this age is exempt from work requirements",
+        "value": 6,
+        "source": {
+          "tier": 0,
+          "snippet": "A parent or other household member responsible for the care of a dependent child under 6 or an incapacitated person",
+          "citation": "7 CFR 273.7(b)(1)(iv)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "3e8bc15bf8ded139638c4fecf8bbe547608d0205b3c58c523405ecaf8ad3dddb"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.exempt_hours_per_week|federal|US||2016-12-22",
+      "id": "snap.work.exempt_hours_per_week",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.exempt_hours_per_week",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Employed or self-employed person working at least this many hours a week (or earning the minimum-wage equivalent) is exempt",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "An employed or self-employed person working a minimum of 30 hours weekly or earning weekly wages at least equal to the Federal minimum wage multiplied by 30 hours",
+          "citation": "7 CFR 273.7(b)(1)(vii)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "8f91237ed4fad18e872d68e1676eefc0e0e8161d2ca54b2e955b0f89ad2cf8ed"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.exempt_under_age|federal|US||2016-12-22",
+      "id": "snap.work.exempt_under_age",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.exempt_under_age",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Persons younger than this age are exempt from work requirements",
+        "value": 16,
+        "source": {
+          "tier": 0,
+          "snippet": "A person younger than 16 years of age or a person 60 years of age or older",
+          "citation": "7 CFR 273.7(b)(1)(i)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "141839873a44ba58c3ddde8387545631fdce14104a0be4d16b5dd8b3209e8f7e"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.good_cause_child_age_max|federal|US||2016-12-22",
+      "id": "snap.work.good_cause_child_age_max",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.good_cause_child_age_max",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Lack of adequate child care is good cause for a child under this age",
+        "value": 12,
+        "source": {
+          "tier": 0,
+          "snippet": "the lack of adequate child care for children who have reached age six but are under age 12",
+          "citation": "7 CFR 273.7",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "c970a0be5700cdc0efc9d83b8e7e7f8db8c40393561947df561c447cd5b77a90"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.good_cause_child_age_min|federal|US||2016-12-22",
+      "id": "snap.work.good_cause_child_age_min",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.good_cause_child_age_min",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Children under 6 are covered by the caregiver exemption. Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Lack of adequate child care is good cause for a child at least this old",
+        "value": 6,
+        "source": {
+          "tier": 0,
+          "snippet": "the lack of adequate child care for children who have reached age six but are under age 12",
+          "citation": "7 CFR 273.7",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "c970a0be5700cdc0efc9d83b8e7e7f8db8c40393561947df561c447cd5b77a90"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.household_disqualification_max_days|federal|US||2016-12-22",
+      "id": "snap.work.household_disqualification_max_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.household_disqualification_max_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Lesser of the individual disqualification period or 180 days. Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Household disqualification for a head-of-household work violation lasts at most this many days",
+        "value": 180,
+        "source": {
+          "tier": 0,
+          "snippet": "The State agency may disqualify the household for a period that does not exceed the lesser of: (A) The duration of the ineligibility of the noncompliant individual under paragraph (f)(2) of this section; or (B) 180 days",
+          "citation": "7 CFR 273.7",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "1b25c79ce506aa7311eba84d07d1e822e4261724f97e0ef2d26fa8f0bc036838"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.noncompliance_notice_days|federal|US||2016-12-22",
+      "id": "snap.work.noncompliance_notice_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.noncompliance_notice_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Notice of adverse action is due within this many days of establishing noncompliance without good cause",
+        "value": 10,
+        "source": {
+          "tier": 0,
+          "snippet": "within 10 days of establishing that the noncompliance was without good cause",
+          "citation": "7 CFR 273.7",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "94ac8a1db1c5d6df65112abe09e3de85b4dbf921b8f759fce183cdc8224e6b96"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.registration_renewal_months|federal|US||2016-12-22",
+      "id": "snap.work.registration_renewal_months",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.registration_renewal_months",
+        "kind": "parameter",
+        "unit": "months",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Work registration is made at application and renewed at least this often",
+        "value": 12,
+        "source": {
+          "tier": 0,
+          "snippet": "Register for work or be registered by the State agency at the time of application and every 12 months after initial registration",
+          "citation": "7 CFR 273.7(a)(1)(i)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "d26a82051d8f169c174a43e617d11b40ebd3a2110fbc3b6673537c108e0e3c97"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.suitable_commute_max_hours_per_day|federal|US||2016-12-22",
+      "id": "snap.work.suitable_commute_max_hours_per_day",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.suitable_commute_max_hours_per_day",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Excludes time transporting a child to and from child care.",
+        "title": "Employment is not suitable if daily commuting time exceeds this many hours",
+        "value": 2,
+        "source": {
+          "tier": 0,
+          "snippet": "Employment will not be considered suitable if daily commuting time exceeds 2 hours per day",
+          "citation": "7 CFR 273.7(h)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "899e2248f6808418fe5b506508457896c53d6deb61c9dafec67be550d6ab0a7a"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.suitable_major_field_days|federal|US||2016-12-22",
+      "id": "snap.work.suitable_major_field_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.suitable_major_field_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Employment offered within this many days of registration need not be in the member's major field of experience",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "The employment offered within the first 30 days of registration is not in the member's major field of experience",
+          "citation": "7 CFR 273.7(h)(1)(iii)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "90e2e8443a9caff9016a2aee85984bcae56141ecf2b3929f7aa4c17529308f2d"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.suitable_wage_pct_of_federal_min|federal|US||2016-12-22",
+      "id": "snap.work.suitable_wage_pct_of_federal_min",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.suitable_wage_pct_of_federal_min",
+        "kind": "parameter",
+        "unit": "percent",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "Where no federal or State minimum wage applies, offered employment is unsuitable below this percent of the Federal minimum wage",
+        "value": 80,
+        "source": {
+          "tier": 0,
+          "snippet": "eighty percent (80%) of the Federal minimum wage if neither the Federal nor State minimum wage is applicable",
+          "citation": "7 CFR 273.7(h)(1)(i)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "4ce166e77ce9eb431b342c51652f3d6bc8dbd07ec0b5fc6c123619d539e9dcd8"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.vq_lookback_max_days|federal|US||2016-12-22",
+      "id": "snap.work.vq_lookback_max_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.vq_lookback_max_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "State chooses a voluntary-quit lookback before application of at most this many days",
+        "value": 60,
+        "source": {
+          "tier": 0,
+          "snippet": "a State agency may, at its option, choose a period between 30 and 60 days before application in which to determine voluntary quit or reduction in work effort",
+          "citation": "7 CFR 273.7(j)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "6f04a4fec668a52a484fa4c83a06d97bc32153d7869709fcfc62602b0e2a8a27"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.work.vq_lookback_min_days|federal|US||2016-12-22",
+      "id": "snap.work.vq_lookback_min_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.work.vq_lookback_min_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Start date: the earliest date proven by a stored source; see the citation.",
+        "title": "State chooses a voluntary-quit lookback before application of at least this many days",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "a State agency may, at its option, choose a period between 30 and 60 days before application in which to determine voluntary quit or reduction in work effort",
+          "citation": "7 CFR 273.7(j)",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "6f04a4fec668a52a484fa4c83a06d97bc32153d7869709fcfc62602b0e2a8a27"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.workfare.job_search_max_days|federal|US||2016-12-22",
+      "id": "snap.workfare.job_search_max_days",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.workfare.job_search_max_days",
+        "kind": "parameter",
+        "unit": "days",
+        "layer": "federal",
+        "notes": "Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "Workfare job search period before assignment lasts at most this many days after certification",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "the State agency may establish a job search period of up to 30 days following certification prior to making a workfare assignment",
+          "citation": "7 CFR 273.7",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "8786ad1199fd39b6ffedcda625a0f94f774214f30fd6676680338d85e20dc377"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    },
+    {
+      "rule_key": "snap.workfare.max_hours_per_week|federal|US||2016-12-22",
+      "id": "snap.workfare.max_hours_per_week",
+      "layer": "federal",
+      "jurisdiction": "US",
+      "office": "",
+      "program": "SNAP",
+      "kind": "parameter",
+      "tier": 0,
+      "effective_from": "2016-12-22T00:00:00.000Z",
+      "effective_to": null,
+      "record": {
+        "id": "snap.workfare.max_hours_per_week",
+        "kind": "parameter",
+        "unit": "count",
+        "layer": "federal",
+        "notes": "Pinpoint paragraph not confirmed; section-level cite.",
+        "title": "A workfare participant may be required to work at most this many hours a week (monthly weekly-average)",
+        "value": 30,
+        "source": {
+          "tier": 0,
+          "snippet": "A participant may be required to work a maximum of 30 hours per week",
+          "citation": "7 CFR 273.7",
+          "governing": [
+            {
+              "url": "https://www.ecfr.gov/current/title-7/part-273",
+              "role": "implements_requirement",
+              "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
+              "citation": "7 CFR Part 273",
+              "identity": "ecfr-7cfr-273",
+              "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+              "retrievedAt": "2026-10-07",
+              "documentType": "regulation",
+              "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
+            }
+          ],
+          "verifiedAt": "2026-10-12",
+          "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+          "snippetHash": "14c74fa22b06a47dffbbb6709a3f55c9839ed5374960072ba021960ec0da3489"
+        },
+        "program": "SNAP",
+        "effective": {
+          "from": "2016-12-22"
+        },
+        "jurisdiction": "US"
+      },
+      "seeded_from": "snap-procedure.json",
+      "created_at": "2026-10-16T18:53:30.920Z",
+      "updated_at": "2026-10-16T18:53:30.920Z",
+      "agency_id": "demo-state"
+    }
+  ]
+}

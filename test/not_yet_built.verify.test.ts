@@ -98,8 +98,20 @@ test('X-19.14: filed chat exchanges carry a retention date and a hold', async ()
 
 test('X-21.1: the deployment file lists the outbound hosts the deployment may call', async () => {
   assert.ok('outboundHosts' in AgencyConfigSchema.shape);
-  // Nothing may leave until the State lists a host.
-  assert.deepEqual(loadStateConfig('demo').outboundHosts, []);
+  // The demo explicitly permits its local document scanner, not arbitrary
+  // outbound services. Even a loopback scanner must be on the allowlist.
+  const demo = loadStateConfig('demo');
+  const scanner = demo.documents.virusScan;
+  assert.deepEqual(
+    demo.outboundHosts,
+    scanner ? [new URL(scanner.url).host] : [],
+  );
+  if (scanner)
+    assert.ok(
+      validateInvariants({...demo, outboundHosts: []}).some(m =>
+        m.includes('documents.virusScan'),
+      ),
+    );
   for (const bad of [
     'https://api.state.example',
     '*.state.example',
@@ -114,7 +126,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
   const c = loadStateConfig('demo');
   c.policyChat = {...c.policyChat!, enabled: true, provider: 'anthropic'};
   assert.ok(validateInvariants(c).some(m => m.includes('api.anthropic.com')));
-  c.outboundHosts = ['api.anthropic.com'];
+  c.outboundHosts.push('api.anthropic.com');
   assert.ok(!validateInvariants(c).some(m => m.includes('outboundHosts')));
   // An entry with the scheme's default port matches an address that leaves the port out, and only on that scheme.
   assert.ok(
