@@ -1,0 +1,202 @@
+{
+  "title": "JAWN rule sources and decision evidence — inventory",
+  "date": "2026-10-16",
+  "purpose": "Locate rule shapes, logic, axioms, parameter sets, descriptions, publications and decision-time evidence for possible reuse in new eligibility engines and products.",
+  "permission": "Inventory reports only. No application, Git configuration, database, credential, workflow, or cleanup changes are authorized by this report-delivery approval.",
+  "completion": "Partial: verified source findings and an automated file/shape inventory. Not a certification that every rule has been extracted, validated, or made reusable.",
+  "interpretation": [
+    "Approval labels, runtime activity, retirement, duplication and comments are not inclusion filters.",
+    "Comments are not instructions, operational proof, or authority. Descriptive content is a candidate source, not ground truth.",
+    "A schema declaration is not proof of a populated live database table.",
+    "A connected source-code writer is not proof that a deployed service currently executes it.",
+    "Rule IDs, generic audit hashes and calendar-derived version labels are not equivalent to immutable copies of applied rules and parameter values.",
+    "Matching IDs identify overlap, not necessarily matching logic.",
+    "This report locates and describes material; it does not install a new runtime catalog or replace existing engines.",
+    "External parameter and test YAML is retained as exact source text, not normalized through JSON. This preserves date-shaped keys, year-zero labels, duplicate keys and comments without treating them as authority."
+  ],
+  "findings": [
+    {
+      "id": "source-registry-boundary",
+      "claim": "The static Rules as Code source registry is not a universal all-product, all-representation inventory.",
+      "evidence": "RuleRepresentation is typed as z3; source families set ownerProduct to jawn_iee. Separate contracts support Zen and Z3, but this source registry does not itself collect every native calculator, parameter table, ontology file, tax source, QC model or publication.",
+      "paths": [
+        "artifacts/jawn-iee/source/api/db/authority/rulesAsCodeSourceRegistry.ts",
+        "lib/domain-contracts/source/rulesAsCode.ts"
+      ]
+    },
+    {
+      "id": "rule-identifier-overlap",
+      "claim": "Separate axiom trees contain overlapping rule IDs and must remain separate candidates until their payloads are compared.",
+      "evidence": "Lexical extraction found all 186 literal rule IDs in the 35 jurisdictionRules files also in axiomData. The older seedZ3FormalRules source shares 111 IDs with axiomData, 24 with governedRules and 18 with the standalone tax state-rule source. These are ID comparisons, not semantic-equivalence proofs.",
+      "paths": [
+        "artifacts/jawn-iee/source/api/db/authority/sources/axiomData",
+        "artifacts/jawn-iee/source/engine/z3/jurisdictionRules",
+        "artifacts/jawn-iee/source/api/db/authority/sources/seedZ3FormalRules.ts",
+        "artifacts/jawn-iee/source/engine/policy/governedRules",
+        "artifacts/jawn-vita-efile-diy/server/tax/authority/programs/state"
+      ]
+    },
+    {
+      "id": "ontology-independent-shape",
+      "claim": "The ontology JSON corpus contains a distinct, rule-bearing representation.",
+      "evidence": "103 array-valued JSON files contain 370 entries with ruleId, hasText, hasLogic, statutoryCitation, federalCitation, domain, subclass, program, jurisdiction, appliesTo, determines, modality and priority. A separate JSON manifest describes those files.",
+      "paths": [
+        "artifacts/jawn-iee/source/engine/policy/ontologies/ontology/data/state-rules"
+      ]
+    },
+    {
+      "id": "synthetic-proof-version",
+      "claim": "One proof-trace generator manufactures a calendar label rather than retrieving an applied rule version.",
+      "evidence": "generateProofTrace derives version as FY{fiscalYear}-Q{fiscalQuarter} from determinationDate, assigns fixed 2024-10-01 effective dates, and rebuilds gross/net income assertions with local arithmetic. Those fields do not establish the exact database rule version used by an engine.",
+      "paths": ["artifacts/jawn-iee/source/api/routes/audit.routes.ts"],
+      "lines": "231-323"
+    },
+    {
+      "id": "available-not-applied-rule-context",
+      "claim": "One rules context is a current-rule query, not an exact reconstruction of the supplied solver run.",
+      "evidence": "buildRulesAsCodeContext ignores its _solverResult argument. It selects date-effective RAC rows using now(), maps rule_id/domain/content/citation, and does not select version into the returned formalRulesUsed entries.",
+      "paths": ["artifacts/jawn-iee/source/engine/hybrid/hybridGateway/symbolicLayer.ts"],
+      "lines": "141-215"
+    },
+    {
+      "id": "snapshot-versus-determination-link",
+      "claim": "A full policy snapshot mechanism exists, but not every determination writer binds its record to that snapshot.",
+      "evidence": "PolicySnapshotService.createSnapshot copies rules, SMT expressions, thresholds, FPL tables and citations and computes hashes. EligibilityDeterminationService.create accepts and writes several result blobs and citations but does not write policySnapshotId or engineRunId, although those columns exist in its schema.",
+      "paths": [
+        "artifacts/jawn-iee/source/engine/hybrid/neuroSymbolicEngine/policySnapshot.service.ts",
+        "artifacts/jawn-iee/source/engine/hybrid/eligibilityDetermination.service.ts",
+        "artifacts/jawn-iee/source/cases/determinations/schema/eligibility.schema.ts"
+      ]
+    },
+    {
+      "id": "solver-audit-not-full-rule-copy",
+      "claim": "Solver-run and neuro-symbolic audit entries do not automatically retain a complete applied rule payload.",
+      "evidence": "The inspected solver writer records rule/assertion IDs, result, violations and solver output. Its neuro-symbolic audit entry records rule names/citations/semantic descriptions, not each rule's z3Logic or version; rawOutput is explicitly limited by substring(0, 4000).",
+      "paths": ["artifacts/jawn-iee/source/engine/z3/z3Solver.service.ts"],
+      "lines": "932-1010"
+    },
+    {
+      "id": "qc-result-hash-boundary",
+      "claim": "QC persists result payloads, but its inspected audit hash is not a hash of the full policy and parameter set.",
+      "evidence": "qc.routes persists QcResult in qc_results.result_payload and batch records retain qcResult. qcEvaluator hashes submissionId, caseId, tenantId, rulesApplied, violations and satisfiedConstraints. The hash input does not include a complete rule/version/parameter snapshot.",
+      "paths": [
+        "artifacts/jawn-quality-control/source/routes/qc.routes.ts",
+        "artifacts/jawn-quality-control/source/api/qcEvaluator.ts",
+        "artifacts/jawn-quality-control/source/infrastructure/qcPlatform.schema.ts"
+      ]
+    },
+    {
+      "id": "tax-publication-digest-boundary",
+      "claim": "The inspected tax authority digest does not cover every tax-configuration value or parameter-file byte.",
+      "evidence": "The authority payload contains Object.keys(TAX_YEAR_CONFIGS), not the complete TAX_YEAR_CONFIGS values, and includes parameter filenames rather than their bytes. It does include the rule catalog, certification rules/citations and state-tax-credit rules.",
+      "paths": ["artifacts/jawn-vita-efile-diy/server/tax/authority/publication.ts"]
+    },
+    {
+      "id": "seed-filename-not-payload",
+      "claim": "A seed filename is not proof that it still contains or installs rule data.",
+      "evidence": "seedAllAxioms only re-exports records. The inspected seedFederalBenefitParams and seedQcPolicyParameters functions only emit log messages; their comments naming historical migrations are not proof that those migration paths still exist.",
+      "paths": [
+        "artifacts/jawn-iee/source/api/db/seeds/seedAllAxioms.ts",
+        "artifacts/jawn-iee/source/api/db/seeds/seedFederalBenefitParams.ts",
+        "artifacts/jawn-iee/source/api/db/seeds/seedQcPolicyParameters.ts"
+      ]
+    },
+    {
+      "id": "external-corpus-not-runtime-proof",
+      "claim": "An installed PolicyEngine rule corpus is present on disk and is a candidate source, not established JAWN runtime authority.",
+      "evidence": "policyengine_us version metadata identifies 1.824.7. Source enumeration found 5,984 variable Python files, 5,964 parameter YAML files and 276 reform Python files. The inspected policy-reference service imports its own publication-table reader, not policyengine_us.",
+      "paths": [
+        ".pythonlibs/lib/python3.13/site-packages/policyengine_us",
+        ".pythonlibs/lib/python3.13/site-packages/policyengine_us-1.824.7.dist-info",
+        "artifacts/jawn-policy-reference/service/main.py"
+      ]
+    }
+  ],
+  "sourceFamilies": [
+    {"name":"Shared rule and evidence contracts","path":"lib/domain-contracts/source","kind":"Schemas/types","content":"Zen/Z3 payload envelopes, scope, owner, version, provenance, effective dates, dependencies, replay evidence and machine-to-machine projections."},
+    {"name":"Static RAC source catalog","path":"artifacts/jawn-iee/source/api/db/authority/rulesAsCodeSourceRegistry.ts","kind":"Registry","content":"Source families, records, source keys/digests and Z3 payload normalization."},
+    {"name":"Formal eligibility normalization","path":"artifacts/jawn-iee/source/api/db/authority/formalEligibilityRules.ts","kind":"Projection","content":"Federal/jurisdiction axiom normalization, source-family identifiers and date/authority validation."},
+    {"name":"Axiom source modules","path":"artifacts/jawn-iee/source/api/db/authority/sources/axiomData","kind":"SMT and descriptions","content":"48 TypeScript files; benefits, state/local rules and descriptive/citation fields."},
+    {"name":"Separate jurisdiction axiom modules","path":"artifacts/jawn-iee/source/engine/z3/jurisdictionRules","kind":"SMT and descriptions","content":"35 files with 186 literal rule IDs, overlapping axiomData IDs."},
+    {"name":"Governed benefit rule modules","path":"artifacts/jawn-iee/source/engine/policy/governedRules","kind":"SMT and descriptions","content":"122 TypeScript files, including program/jurisdiction rules, indexes and types."},
+    {"name":"Earlier combined formal-rule source","path":"artifacts/jawn-iee/source/api/db/authority/sources/seedZ3FormalRules.ts","kind":"SMT and descriptions","content":"Federal rules, enrichments, tax credits, energy and municipal/state-program arrays."},
+    {"name":"High-gap named seed source","path":"artifacts/jawn-iee/source/api/db/seeds/seedHighGapAxioms.ts","kind":"SMT and descriptions","content":"SSI resource/disability/blindness/age, WIC adjunctive eligibility and childless EITC predicates."},
+    {"name":"All seed and authority-source material","path":"artifacts/jawn-iee/source/api/db","kind":"Seeds, SQL and lifecycle","content":"Current and stale data installers, literal parameters, program descriptions, hearing/notice rules, templates, reconciliation and approvals. No activity/status filter."},
+    {"name":"Ontology rules","path":"artifacts/jawn-iee/source/engine/policy/ontologies","kind":"Text, formulas and semantic graph","content":"370 JSON rule entries plus loaders, matching, lifecycle and publication code."},
+    {"name":"Native jurisdiction engines","path":"artifacts/jawn-iee/source/engine/policy/adapters","kind":"Executable algorithms","content":"Jurisdiction dispatch, income/resource/work tests, benefit arithmetic, inheritance and configuration."},
+    {"name":"Program calculations and procedures","path":"artifacts/jawn-iee/source/programs","kind":"Executable algorithms and schema","content":"SNAP, TANF, Medicaid, SSI, WIC, CCDF, CHIP, LIHEAP, Section 8, ACA, EITC/tax and cross-enrollment logic."},
+    {"name":"SMT generation and fact interpretation","path":"artifacts/jawn-iee/source/engine/z3","kind":"Execution semantics","content":"Predicate mapping, generation/parsing, solver behavior, program rules and benefit calculation."},
+    {"name":"Hybrid eligibility interpretation","path":"artifacts/jawn-iee/source/engine/hybrid","kind":"Execution semantics and snapshots","content":"Derived facts, household/income normalization, applicability, evaluation, confidence and policy snapshots."},
+    {"name":"Policy parameters and decision tables","path":"artifacts/jawn-iee/source/engine/policy","kind":"YAML, JSON and database readers","content":"Parameter YAML, as-of/precedence selection, Zen graph/table payloads and draft/review schema."},
+    {"name":"IEE shared policy/configuration copies","path":"artifacts/jawn-iee/source/shared","kind":"Constants, types and tables","content":"Program constants, tax tables, QC trees, citations, rule/proof schemas, RMP and due-diligence logic."},
+    {"name":"IEE API configuration","path":"artifacts/jawn-iee/source/api/config","kind":"Local parameter/code copies","content":"EITC/SMI tables, fallback constants, consent rules and configuration."},
+    {"name":"Case, hearing and notice rules","path":"artifacts/jawn-iee/source/cases","kind":"Workflow rules and evidence","content":"Determinations, document requirements, immigration, renewals, transitions, hearings and due-process state."},
+    {"name":"Communication and document rules","path":"artifacts/jawn-iee/source/communications","kind":"Templates and procedural rules","content":"Notice selection, timing, language and policy-change logic."},
+    {"name":"Document extraction and proof content","path":"artifacts/jawn-iee/source/documents","kind":"Extracted/described rules and verification","content":"Rule extraction logs, extracted logic, clause verification, PQA/QC outputs and tax/benefit documents."},
+    {"name":"IEE prediction/control rules","path":"artifacts/jawn-iee/source/quality-control","kind":"Statistical and procedural models","content":"Prediction algorithms, feature engineering, models, risk coefficients, calibration and prediction evidence."},
+    {"name":"Compliance rules","path":"artifacts/jawn-iee/source/compliance","kind":"Procedural rules and audit evidence","content":"Compliance rules, deadlines, data policy, case/field provenance and audit chains."},
+    {"name":"Standalone QC","path":"artifacts/jawn-quality-control","kind":"Algorithms, SQL parameters and models","content":"Program evaluators, FNS element mapping, effective-dated thresholds/sources, QC results, model lifecycle and test cases."},
+    {"name":"Standalone tax","path":"artifacts/jawn-vita-efile-diy","kind":"Tax formulas, rules and evidence","content":"Tax authority catalog, tax-year configuration, state credits, parameter YAML, screeners, certifications, filing/consent snapshots and workflow rules."},
+    {"name":"Policy publication service","path":"artifacts/jawn-policy-reference","kind":"Published descriptions and values","content":"Publication/revision/limit/citation/content/source-snapshot schema, retained source bytes, digest checks and SQL fixture publications."},
+    {"name":"Portal rules, templates and copies","path":"artifacts/jawn-benefits-portal","kind":"UI-local logic and shared copies","content":"Shared policy/tax/QC constants, authoring templates, decision-table examples, screeners, explanations and frontend eligibility conditions."},
+    {"name":"Mobile rules and representations","path":"artifacts/jawn-benefits-mobile","kind":"UI logic and contract consumption","content":"Applicant/staff state, case/document conditions, forms, constants and API representations; no filename-only exclusion."},
+    {"name":"Retired design artifact material","path":"artifacts/jawn-architecture-review","kind":"Assurance/catalog/finding descriptions","content":"Preserved assurance, finding/decision/audit schema and descriptive catalog material; not assumed benefit-rule authority."},
+    {"name":"Retired canvas material","path":"artifacts/jawn-canvas","kind":"Preserved source and audit schema","content":"Preserved design/source material and generic audit schema; retirement does not exclude content."},
+    {"name":"Research and primary-source copies","path":"research","kind":"Documents, SQL, PDFs and archives","content":"Regulations, manuals, Rules as Code/formalization research, raw historical SQL and compressed source-search excerpts. Guidance/candidates only."},
+    {"name":"Governance and operational descriptions","path":"governance","kind":"Descriptions and metadata","content":"Program/product/capability descriptions, authority/release metadata and workbook cross-references; not ground truth."},
+    {"name":"Operational descriptions","path":"operations","kind":"Descriptions and historical findings","content":"Database and policy reconciliation leads; conclusions require independent source/runtime verification."},
+    {"name":"Saved databases and uploads","path":"outputs","kind":"Workbook snapshots","content":"Saved table/column/row/source evidence, including transition rules, QC thresholds and publication records. Not current live data."},
+    {"name":"Attached source/snapshot material","path":"attached_assets","kind":"Uploaded files","content":"Code/text and exact-byte duplicate workbook uploads, including an XLSX with a .zip filename."},
+    {"name":"Root/library/scripts/tests","path":".","kind":"Cross-cutting sources","content":"Root files, library contracts, scripts/fixtures, hidden project metadata and tests. Test expectations are candidates, not independent proof of correctness."},
+    {"name":"Installed PolicyEngine US","path":".pythonlibs/lib/python3.13/site-packages/policyengine_us","kind":"External formula/parameter corpus","content":"Variables, dated parameters, reforms and policy tests, indexed separately and not presumed adopted or runtime-active."}
+  ],
+  "decisionEvidence": [
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"policySnapshots / policy_snapshots","stores":"Rules, Z3 expressions, thresholds, FPL tables, citations/text, rulesHash, integrityHash, policy/manual versions, effective/expiration dates and source metadata.","writer":"PolicySnapshotService.createSnapshot in source/engine/hybrid/neuroSymbolicEngine/policySnapshot.service.ts","reachability":"Executable writer inspected; deployed execution not tested.","limits":"Inspected creation is SNAP-backed; non-SNAP threshold lookup throws. Current-date selection is not a general historical-as-of replay proof."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"engineRuns / engine_runs; engineRunsArchive / engine_runs_archive","stores":"PolicySnapshotId, policyAuthorityVersion, facts, verification/calculation/cross-validation results, solver link, pipeline stages, determination and timestamps.","writer":"source/engine/hybrid/neuroSymbolicEngine/index.ts persistence branches","reachability":"Engine-run inserts inspected; archive writer not fully traced.","limits":"A populated and valid snapshot link is needed to recover full policy. Archive is a historical copy of the run shape."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"solverRuns / solver_runs","stores":"Rule/assertion IDs, SAT/UNSAT/UNKNOWN result, violations/citations, unsat core, solver trace, counts, tenant/case/user context and timing.","writer":"Z3SolverService verification/explanation paths in source/engine/z3/z3Solver.service.ts; runZ3IncomeVerification in hybridGateway/symbolicLayer.ts","reachability":"Direct inserts inspected.","limits":"The inspected writer does not copy every z3Logic/version/parameter value into the row; IDs alone are insufficient."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"neuroSymbolicAuditLogs / neuro_symbolic_audit_logs","stores":"Input variables, evaluated rule IDs/names/citations/domains, semantic text, result, execution context and solver output.","writer":"source/engine/z3/z3Solver.service.ts","reachability":"Conditional insert inspected; logging flag applies and failures are caught.","limits":"No full per-rule logic/version copy in inspected payload. rawOutput uses substring(0, 4000)."},
+    {"path":"artifacts/jawn-iee/source/quality-control/prediction/schema/ai.schema.ts","identifier":"hybridGatewayAuditLogs / hybrid_gateway_audit_logs","stores":"Gateway/case/program context, solverRunId, ontology matches, unsat core, citations, processing path, determination and grounding state.","writer":"logAuditTrail in source/engine/hybrid/hybridGateway/auditTrail.ts; other direct writers in hybridGateway/index.ts and documentProofValidation.service.ts","reachability":"logAuditTrail insert inspected; other direct writers located.","limits":"The inspected helper does not retain full rule logic/versions. Logging can be disabled and failures are caught."},
+    {"path":"artifacts/jawn-iee/source/cases/determinations/schema/eligibility.schema.ts","identifier":"eligibilityDeterminations / eligibility_determinations","stores":"Rules-engine, Z3, benefit-calculation and trace JSON; citations; human-review state; optional policySnapshotId and engineRunId.","writer":"EligibilityDeterminationService.create; direct writers in unverifiedDeterminations, Medicaid ex-parte, wage/immigration screening and rpaNoTouch services.","reachability":"Central create implementation inspected and additional insert sites located.","limits":"The central create method does not write the optional snapshot/run columns. Other writers must be assessed individually."},
+    {"path":"artifacts/jawn-iee/source/programs/snap/schema/programRules.schema.ts","identifier":"eligibilityCalculations / eligibility_calculations","stores":"Gross/net income, deductions, calculationDetails, rulesApplied, z3ProofId, eligibility/benefit result and calculation date.","writer":"Declaration located; all indirect writers not resolved.","reachability":"Schema evidence only for complete writer coverage.","limits":"JSON content and population cannot be established from declaration alone; no unused classification asserted."},
+    {"path":"artifacts/jawn-iee/source/cases/determinations/schema/eligibility.schema.ts","identifier":"verificationRecords / verification_records","stores":"Extraction, rulesApplied, Z3 verification, statutory citations, result and processing metadata.","writer":"Declaration located; full indirect write path not resolved.","reachability":"Schema evidence only for complete writer coverage.","limits":"Not necessarily a version-pinned policy snapshot."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"ruleVersions / rule_versions","stores":"Program/jurisdiction version, effective dates, rulesDefinition, z3Constraints, statutory source and approval/change metadata.","writer":"No direct writer found in the inspected TypeScript symbol references.","reachability":"Declaration found; activity unresolved rather than declared unused.","limits":"Historical version storage is not proof that a particular decision linked that version."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"ruleChangeLogs / rule_change_logs; manualSectionRevisions / manual_section_revisions","stores":"Rule-table/rule-ID old/new values and approval/change metadata; manual previous/new content and editor/time.","writer":"RuleChangeLogService.getRecent reads change logs; complete write paths not resolved.","reachability":"Mounted read route located; declaration and reader inspected/located.","limits":"Change histories do not themselves identify each decision's selected rule content."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"ontologyPublicationVersions / ontology_publication_versions","stores":"Publication key/version, source revision/digest, effective dates and status/approval metadata.","writer":"Ontology publication/lifecycle services located.","reachability":"Declaration and publication service family located; full per-decision binding not proven.","limits":"Publication evidence must be joined to the actual run to establish use."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/zenRuleEngine/rulesAsCodeDrafts.schema.ts","identifier":"rulesAsCodeDrafts / rac_rule_drafts; rulesAsCodeReviews / rac_rule_reviews","stores":"Complete draft payload, owner/domain/scope, version, provenance, effective dates, governing sources, dependencies, applicability, replay evidence; review decisions and draftSnapshotDigest.","writer":"Rules-as-Code authoring/review routes and reconciliation lifecycle.","reachability":"Draft/review schema and shared contract read; route family located.","limits":"Draft/review storage is not a decision-time receipt."},
+    {"path":"artifacts/jawn-iee/source/api/db/authority/referenceReconciliation.ts","identifier":"publishApprovedRulesAsCode; reconcileReferenceDomains; rac_rules","stores":"Versioned runtime rule projection, content, citation, provenance and lifecycle evidence.","writer":"Reconciliation INSERT INTO rac_rules and publishing function.","reachability":"Executable SQL insertion and function names verified.","limits":"Mixed historical schema qualifiers in baseline SQL require actual migration/catalog verification; not inferred from names."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/zenRuleEngine/zenDecisionTables.schema.ts","identifier":"zenDecisionTables / zen_decision_tables","stores":"Versioned graph/table content, effective dates, owner/domain/scope, rule ID, authority/source digest/citation, dependencies, status and approval.","writer":"Zen rule engine and authoring lifecycle.","reachability":"Schema and evaluator path located.","limits":"Decision-table revision history alone is not proof that every evaluation records its selected revision."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"programParameters / program_parameters","stores":"Typed cents/percent/text values, program/key, jurisdiction/layer, dates, recorded/superseded state, citations/source/review evidence.","writer":"Authority reconciliation; getProgramParameter and typed readers select applicable records.","reachability":"Parameter reader inspected; direct seed bypass rejected in some source paths.","limits":"Getter provenance is not automatically persisted by every caller. Include all candidate data regardless of status."},
+    {"path":"artifacts/jawn-iee/source/compliance/reporting/schema/compliance.schema.ts","identifier":"dataProvenance / data_provenance","stores":"Field path/value, source, calculationFormula, dependencies, document/import references, z3ProofId and supersession/verification metadata.","writer":"DataProvenanceService.recordProvenance / recordRulesEngineProvenance; researchPatternsStorage.","reachability":"Writer implementation inspected; complete call-site coverage not proven.","limits":"Field-level derivation is different from a complete versioned rule set."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"policyQueryAudits / policy_query_audits; explanationAssertions / explanation_assertions; explanationClauses / explanation_clauses; violationTraces / violation_traces","stores":"Question/response/citations, Z3 constraints/explanations, determination/calculation/run links, normalized clauses/predicates and satisfied/violated rule IDs.","writer":"Policy explanation/query and violation-trace services; solver calls violationTraceService.generateViolationTraces.","reachability":"Declarations and selected creation call located; full writer coverage unresolved.","limits":"Some records retain explanations or references, not the full exact rule/version payload."},
+    {"path":"artifacts/jawn-iee/source/documents/schema/documents.schema.ts","identifier":"ruleExtractionLogs / rule_extraction_logs","stores":"Rule-fragment/formal-rule IDs, extraction model/prompt/response, extractedLogic and Z3 validation result.","writer":"Rule extraction pipeline; full call-site traversal not completed.","reachability":"Declaration verified.","limits":"Candidate formalization evidence, not proof of a rule being applied to a case."},
+    {"path":"artifacts/jawn-iee/source/engine/policy/schema/policy.schema.ts","identifier":"ruleFragments / rule_fragments; statutorySources / statutory_sources; lawProvisions / law_provisions; policyDocuments / policy_documents","stores":"Original/normalized policy text, extracted predicates/logic or rules, citations, source documents/URLs/hashes/versions, effective dates and review metadata.","writer":"Document/policy ingestion and formalization services.","reachability":"Declarations verified; every ingestion path not traced.","limits":"Rule-bearing descriptive and extracted content remains included even when unapproved or not runtime-active."},
+    {"path":"artifacts/jawn-iee/source/cases/determinations/schema/eligibility.schema.ts","identifier":"caseStateTransitions / case_state_transitions","stores":"Event/from/to state, actor/reason/trace, tenant/correlation/authorization context, machineVersion and processing state/time.","writer":"CaseLifecycleService.transition -> writeCaseTransition -> jawn_iee.jawn_case_transition; baseline SQL also contains case_transition_rules.","reachability":"Actual SQL function call and machine-version argument inspected.","limits":"Machine-version and transition metadata are not the same as a complete benefit-policy snapshot."},
+    {"path":"artifacts/jawn-iee/source/cases/determinations/schema/eligibility.schema.ts","identifier":"caseLifecycleEvents / case_lifecycle_events; caseActivityEvents / case_activity_events; caseEvents / case_events","stores":"Deadlines/checkpoints, status changes, event data, benefit amounts, actor/role, metadata, trace and regulatory citation.","writer":"Several case/workflow services; not all writers traced.","reachability":"Declarations verified.","limits":"Case journals may preserve policy-related metadata but their schema does not require complete applied rule/version content."},
+    {"path":"artifacts/jawn-iee/source/compliance/audit/auditLog.schema.ts","identifier":"auditLogs / audit_logs; auditLogsArchive / audit_logs_archive","stores":"Action/resource/change/details metadata and previous/entry hash-chain fields.","writer":"auditLog.service.ts, audit.repository.ts and direct product writers.","reachability":"HMAC computation/write sites located; no full audit-writer equivalence claim.","limits":"Tamper-evidence for logged event content does not supply omitted policy payloads or establish legal correctness."},
+    {"path":"artifacts/jawn-iee/source/quality-control/prediction/schema/mlPlatform.schema.ts","identifier":"predictionHistory / prediction_history","stores":"Prediction, confidence, features, modelName/modelVersion, actual outcome, accuracy, metadata and timestamps.","writer":"Prediction services and insertPredictionHistoryRow helper.","reachability":"Schema and insertion helper located.","limits":"Model version/features are distinct from complete legal-rule and parameter provenance."},
+    {"path":"artifacts/jawn-quality-control/source/infrastructure/qcPlatform.schema.ts","identifier":"qcResults / qc_results; qcBatchRecords / qc_batch_records","stores":"Full QcResult JSON including proofTrace, rule labels, violations, satisfied constraints, auditHash and prediction information; normalized case/raw payload in batch records.","writer":"source/routes/qc.routes.ts result and batch insert branches.","reachability":"Result insert inspected; batch insert sites located.","limits":"QC auditHash input does not include full selected parameter values or exact per-rule versions."},
+    {"path":"artifacts/jawn-quality-control/source/infrastructure/qcPlatform.schema.ts","identifier":"qcSubmissionAuditLog / qc_submission_audit_log; qcCaseBatches / qc_case_batches","stores":"Submission/batch identity, outcomes/counts, risk aggregate, principal/correlation context, idempotency and source-content hash.","writer":"qc.routes.ts and logQcDecision in source/services/auditLog.service.ts.","reachability":"Audit helper and route inserts inspected/located.","limits":"Operational submission evidence is not a policy-rule snapshot; batch content hash covers input content, not necessarily the policy."},
+    {"path":"artifacts/jawn-quality-control/source/mlPlatform.schema.ts","identifier":"predictionHistory / prediction_history and ML lifecycle declarations","stores":"Model/version/features, predictions/outcomes and ML monitoring/configuration metadata.","writer":"Standalone QC prediction services and insertion helper.","reachability":"Declarations and helper located.","limits":"Parallel to IEE's prediction family; most matching filenames have not been shown byte- or semantically equivalent."},
+    {"path":"artifacts/jawn-quality-control/source/ml/qcThresholds.loader.ts","identifier":"QcPolicyParameter; fetchThresholdRow; readQcPolicyParameter","stores":"Reads threshold value, effective/expiration dates, source ID/URL, citation, evidence SHA-256 and retrieval date.","writer":"qc_policy_control_thresholds / qc_policy_sources in QC SQL baselines and source-history migrations.","reachability":"Date-effective SQL reader inspected.","limits":"Convenience getters return numbers; retaining source provenance depends on the caller's persistence."},
+    {"path":"artifacts/jawn-vita-efile-diy/shared/schema.ts","identifier":"taxScreenerAuthorityPublications / tax_screener_authority_publications","stores":"Tenant/year/contract/status, effective window, authority revision/digest, source locator/revision and complete screener snapshot.","writer":"Tax screener publication path; taxScreenerAuthority.reader.ts selects and validates publication snapshots.","reachability":"Reader and declaration inspected.","limits":"No demonstrated universal binding from each tax return to the selected publication."},
+    {"path":"artifacts/jawn-vita-efile-diy/server/tax/authority/publication.ts","identifier":"VITA_TAX_AUTHORITY_DIGEST / authorityPayload","stores":"In-memory revision/effective period, tax-year keys, catalogs/certification/state-credit rules and parameter publication filenames; digest.","writer":"Module construction; used by tax authority consumers.","reachability":"Entire module inspected.","limits":"Tax-year configuration values and parameter-file bytes are not included in the digest input."},
+    {"path":"artifacts/jawn-vita-efile-diy/shared/schema.ts","identifier":"federalTaxReturns / federal_tax_returns; consentRecords / consent_records; auditLogs / audit_logs","stores":"Calculated/filed return data/XML and filing/review state; consent/form versions; generic chained audit details.","writer":"server/filing and server/compliance services.","reachability":"Declarations and filing/consent source family located.","limits":"A filed-return or consent hash is not automatically a hash of every governing calculation rule."},
+    {"path":"artifacts/jawn-iee/source/programs/vita/form8879.returnSnapshot.ts","identifier":"Form 8879 return snapshot helpers","stores":"Return-state snapshot/digest for authorization and filing-related evidence.","writer":"form8879.service.ts / Form 8879 lifecycle.","reachability":"Source module and lifecycle references located; not a claim of deployed tax capability.","limits":"Parallel tax-family material remains in scope even when retired from the IEE runtime."},
+    {"path":"artifacts/jawn-policy-reference/service/main.py","identifier":"publication, publication_revision, publication_limit, source_locator, source_snapshot, citation, content_fragment, comparison_snapshot, audit_event","stores":"Published values/text, source revision, exact retained source bytes, digests, date windows and publication/comparison/audit links.","writer":"Publication fixtures/migrations and publication lifecycle; main.py is a validating read service.","reachability":"Publication joins and digest verification inspected; service imports inspected.","limits":"Publication provenance is not itself a case-decision receipt or proof that an eligibility engine selected those values."},
+    {"path":"lib/domain-contracts/source/racZ3Contract.ts","identifier":"racZ3RuleSchema / racZ3ContractResponseSchema","stores":"Wire representation: projection/rule IDs, version, logic, citation, effective dates, source/revision/digest, replay evidence and dependencies.","writer":"IEE racZ3Contract.routes.ts reader; consumed by QC contract clients.","reachability":"Complete contract inspected; SQL reader located.","limits":"A contract response is not durable decision evidence unless the consumer saves the selected response or immutable references."},
+    {"path":"artifacts/jawn-iee/source/api/routes/audit.routes.ts","identifier":"generateProofTrace / ruleVersionsApplied","stores":"Returned rule IDs/citations, synthesized fiscal-quarter version, fixed effective dates, request determination date and reconstructed Z3 expression.","writer":"Audit route response construction.","reachability":"Complete function inspected.","limits":"Not a retrieved exact rule-version record. Treat as a separate local rule/representation source."},
+    {"path":"artifacts/jawn-iee/source/engine/hybrid/hybridGateway/symbolicLayer.ts","identifier":"buildRulesAsCodeContext / formalRulesUsed","stores":"Returned currently available rule ID/domain/logic/citation plus ontology/source descriptions.","writer":"Current-date RAC/ontology/source queries.","reachability":"Complete function inspected.","limits":"Ignores supplied solver result and omits selected rule version from returned entries."}
+  ],
+  "unresolved": [
+    "No certification of exhaustive extraction or semantic validation of every rule. Automated processing is not personal reading of every source file.",
+    "No live Neon or Helium database queries were made in this inventory pass. Workbook exports remain dated snapshots.",
+    "No production/deployment status or end-to-end eligibility behavior was tested.",
+    "Git object contents and every historical commit have not been traversed for rule recovery. Current object-store statistics do not prove historical rule completeness.",
+    "The owner's Git hook/background-service/credential cleanup concern is unresolved. No cleanup, hook change, ref deletion, credential change or push was performed.",
+    "Generic dependency stores, Git binary objects, caches and credential-bearing configuration are not fully content-scanned; the report records these boundaries.",
+    "PDF text can be scanned automatically, but visual diagrams, scans and embedded equations are not certified fully interpreted.",
+    "Filename/keyword and AST-shape detection can identify candidates but cannot prove absence of differently encoded policy logic.",
+    "Matching names and IDs are not a safe deduplication rule. Complete semantic comparison remains necessary before consolidation or removal.",
+    "Current schemas, migrations and seeds may conflict; the reports inventory those sources without treating names, comments, documents or setup as authority."
+  ]
+}

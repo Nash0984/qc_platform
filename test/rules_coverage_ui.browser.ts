@@ -34,7 +34,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
   const errors: string[] = [];
   const results: object[] = [];
   try {
-    const jar = await e.signin('reviewer1@demo.example');
+    const jar = await e.signin('director@demo.example');
     await e.app.listen({port: 3999, host: '127.0.0.1'});
     const context = await browser.newContext();
     const cut = jar.cookie!.indexOf('=');
@@ -67,6 +67,36 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
           'This is a rule-record inventory, not a completeness certification.',
         )
         .waitFor();
+      await page
+        .getByRole('heading', {name: 'Source inventory', exact: true})
+        .waitFor();
+      await page
+        .getByRole('heading', {
+          name: 'Captured rule-shaped records',
+          exact: true,
+        })
+        .waitFor();
+      const sourceSearch = page.getByLabel(
+        'Search sources and external catalog',
+      );
+      await sourceSearch.fill('neon-catalog');
+      await page
+        .getByRole('heading', {
+          name: 'research/rules-mining/neon-catalog.json',
+          exact: true,
+        })
+        .waitFor();
+      await sourceSearch.fill('synthetic-no-match-zz');
+      await page
+        .getByText('No sources match this search.', {exact: true})
+        .waitFor();
+      await sourceSearch.fill('');
+      const downloaded = page.waitForEvent('download');
+      await page
+        .getByRole('button', {name: 'Download JSON', exact: true})
+        .click();
+      const download = await downloaded;
+      assert.equal(download.suggestedFilename(), 'rules-inventory.json');
       assert.match(
         await page.locator('body').innerText(),
         /neither list is the complete U\.S\. program or jurisdiction universe/i,

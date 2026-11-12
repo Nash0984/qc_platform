@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-11-12T17:12:53.471Z",
+  "sources": [
+    {
+      "connector": "GitHub",
+      "status": "cli_fallback_catalog_read",
+      "note": "Authorized connector attached; SDK returned no usable connection. Read-only GitHub CLI succeeded. Recorded current main revisions and complete, nontruncated recursive tree listings for seven known repositories. Recovered prior registers at exact commit and blob hashes. This is not full-content inspection of those repositories."
+    },
+    {
+      "connector": "Semaphore CI",
+      "status": "access_blocked",
+      "note": "Organization listed, but project read tools are disabled for this organization. No pipeline executed."
+    },
+    {
+      "connector": "Braintrust",
+      "status": "catalog_read",
+      "note": "Recent projects query returned an empty list. No dataset or evaluation run was created; this is not a claim about all historical or inaccessible evaluations."
+    },
+    {
+      "connector": "Notion",
+      "status": "discovery_partial",
+      "note": "Rules inventory search returned nine source locators. Page bodies remain unread."
+    },
+    {
+      "connector": "Google Drive",
+      "status": "discovery_catalog_read",
+      "note": "All 58 result pages saved locally; 26,599 entries. Content remains unread; titles do not determine scope."
+    },
+    {
+      "connector": "Google Sheets",
+      "status": "connected_not_inspected",
+      "note": "367 native spreadsheet locators found in Drive. Sheet grids, hidden sheets, formulas and cells remain unread."
+    },
+    {
+      "connector": "Neon",
+      "status": "metadata_read",
+      "note": "18 projects, 18 listed branches, 27 databases. Visible table catalogs recorded; content review remains incomplete."
+    }
+  ],
+  "notionLocators": [
+    {
+      "id": "414c68c9-e882-817b-b7de-cb55b3034a44",
+      "url": "https://app.notion.com/p/414c68c9e882817bb7decb55b3034a44?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "40fc68c9-e882-8154-a5c6-cccacf1949f5",
+      "url": "https://app.notion.com/p/40fc68c9e8828154a5c6cccacf1949f5?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8131-b602-fa84319dd178",
+      "url": "https://app.notion.com/p/409c68c9e8828131b602fa84319dd178?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-81aa-ad84-efb95e2be72c",
+      "url": "https://app.notion.com/p/409c68c9e88281aaad84efb95e2be72c?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8130-ab57-fdb405e770a7",
+      "url": "https://app.notion.com/p/409c68c9e8828130ab57fdb405e770a7?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-819c-800d-eaba0d77c3a4",
+      "url": "https://app.notion.com/p/409c68c9e882819c800deaba0d77c3a4?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8164-bd89-eac6b0abf1e2",
+      "url": "https://app.notion.com/p/409c68c9e8828164bd89eac6b0abf1e2?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-812a-b456-def9b9e5970d",
+      "url": "https://app.notion.com/p/409c68c9e882812ab456def9b9e5970d?pvs=204",
+      "inspection": "discovered_unread"
+    },
+    {
+      "id": "409c68c9-e882-8111-9ca4-e1add45dce88",
+      "url": "https://app.notion.com/p/409c68c9e88281119ca4e1add45dce88?pvs=204",
+      "inspection": "discovered_unread"
+    }
+  ]
+}

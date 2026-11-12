@@ -28,6 +28,7 @@ import {
 import {registerApiDocsRoutes} from './routes/api_docs.js';
 import {Audit} from './audit/chain.js';
 import {AuthService} from './auth/service.js';
+import {DomainError} from './domain/errors.js';
 import {Federation} from './auth/federation.js';
 import {WebAuthn} from './auth/webauthn.js';
 import {BreakGlassService} from './auth/break_glass.js';
@@ -376,7 +377,20 @@ async function createCoreServices(d: Deps) {
     preApproval,
   });
 
-  registerRuleRoutes(app, {db: d.db, need, today});
+  registerRuleRoutes(app, {
+    db: d.db,
+    need,
+    today,
+    needInventory: async req => {
+      const p = await principalOf(req);
+      if (!auth.policy.has(p, 'config:read'))
+        throw new DomainError(
+          'forbidden',
+          'Configuration access is required for the portfolio source inventory.',
+          403,
+        );
+    },
+  });
   registerPolicyDocumentRoutes(app, {
     svc: new PolicyDocumentService(d.db, d.cfg, audit, alertSvc),
     principalOf,

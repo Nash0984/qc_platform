@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/processing-manifest.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/processing-manifest.json",
+      "blobSha": "7e068c1ef726ee1781e9bdf79adc87d5202f22b5",
+      "sha256": "2e62c144f81d9213d635db2ca3d7af74362809172e14f42ed7e86af36a868e05",
+      "inspection": "discovered_unread",
+      "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/findings.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/findings.json",
+      "blobSha": "7254f3ea92e2efc81f36d07d255d548da92c27eb",
+      "sha256": "35b2a810fa825bd069bf5a4a2f7e37053621a93ae839353bf37a2c070ef0474a",
+      "inspection": "discovered_unread",
+      "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-rule-source-counts.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/database-rule-source-counts.json",
+      "blobSha": "1d02bd9151b5301229b69be81b48b0aa7fd2c33c",
+      "sha256": "6403a166523167e9301bf2a50a5bb83384ee773ba3d770d3cdbe41e6d2af92c8",
+      "inspection": "discovered_unread",
+      "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/validation.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/validation.json",
+      "blobSha": "837ca99675ec76c13b447d9a5886b63fc02a00f8",
+      "sha256": "ec1eb535ff4c42745b49639b0fd788f363fab97a072372c06f20fc3f8ea556af",
+      "inspection": "discovered_unread",
+      "note": "Recovered exact previous register bytes; historical claims not yet reconciled to current code."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/all-database-schema-catalog.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/all-database-schema-catalog.json",
+      "blobSha": "4543492d77631e04e052a30851d6e390bc910e3b",
+      "sha256": "51ca2983d1e6f2c6d85455294fa5562becb2364b4ae068d9ab4b6c698319dbfe",
+      "inspection": "discovered_unread",
+      "note": "Recovered exact prior database extract; not assumed current or installed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-001.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-001.json",
+      "blobSha": "8e9e55a794822f1a26c2d8b62fbeef9ea3eae205",
+      "sha256": "710dfe6a252d16a86ce62ce2581f89b92d7279059804771205ff23cdabf99a8d",
+      "inspection": "discovered_unread",
+      "note": "Recovered exact prior database extract; not assumed current or installed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-002.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-002.json",
+      "blobSha": "70e034e554953b934daea19483e6c512fe869b1b",
+      "sha256": "d1d3b4c3ee65946fd590db25cffbdb044241d34e39f4d1b34db1c05d983922e8",
+      "inspection": "discovered_unread",
+      "note": "Exact historical registry extract; not assumed current, correct, approved, fully reviewed or installed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-003.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-003.json",
+      "blobSha": "0942b683507a1f11bfcc4b73b03da6cdd1e5076e",
+      "sha256": "78ae78e3815a8b1ff98681ff7f2587d186de9fb2d157f7d984d25d0f76117de8",
+      "inspection": "discovered_unread",
+      "note": "Exact historical registry extract; not assumed current, correct, approved, fully reviewed or installed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-004.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-004.json",
+      "blobSha": "c2551f1533320ce9d8c80ad778fad6badfb469f8",
+      "sha256": "390ff0aab45c1171d741b9185b69c6b98277520edb3a648a07b2731578dc5738",
+      "inspection": "discovered_unread",
+      "note": "Exact historical registry extract; not assumed current, correct, approved, fully reviewed or installed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-005.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-005.json",
+      "blobSha": "768abdd4bd9c61379809efddf56c18f88efbad3d",
+      "sha256": "c41d402215b7732e147a5d34c5b50df23384196c909647e7aa3ff263b9e9bed3",
+      "inspection": "discovered_unread",
+      "note": "Exact historical registry extract; not assumed current, correct, approved, fully reviewed or installed."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-006.json",
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-iee/rules-006.json",
+      "blobSha": "4f7f14a2587c5d928cf294a067e19718f5fb665d",
+      "sha256": "753815a335b82e23e926aea2b587a20cbfc6ef576800fb7aa6a65b52174a96e0",
+      "inspection": "discovered_unread",
+      "note": "Exact historical registry extract; not assumed current, correct, approved, fully reviewed or installed."
+    }
+  ]
+}

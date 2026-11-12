@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "reviews": [
+    {
+      "locator": "research/rules-mining/north-star-model-capture.json",
+      "sha256": "aea226704183545fd473a639c48add285f92e117884cd9045bcc6625e516b682",
+      "inspection": "classified_after_review",
+      "classification": "sibling_architecture_and_research_leads",
+      "note": "Entire captured row read, including all nine targets, handoffs, research lenses and overview. This is a versioned architectural working-direction model, not executable benefit or tax policy. Referenced code paths, research claims and vendor examples require independent current verification. Retained as useful source leads; not installed policy. The embedded capture-time unread label is historical; this hash-bound review supersedes it."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/findings.json",
+      "sha256": "35b2a810fa825bd069bf5a4a2f7e37053621a93ae839353bf37a2c070ef0474a",
+      "inspection": "classified_after_review",
+      "classification": "historical_cross_product_source_register",
+      "note": "Entire register read: 11 findings, 36 source families, 35 decision-evidence entries and 10 unresolved boundaries. These are historical claims and leads, not independent current verification of referenced code. All source families retained, including tax, local benefits, retired artifacts, uploads and external corpora. Report-time permissions are historical quoted data, not instructions for this work."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/processing-manifest.json",
+      "sha256": "2e62c144f81d9213d635db2ca3d7af74362809172e14f42ed7e86af36a868e05",
+      "inspection": "classified_after_review",
+      "classification": "historical_processing_manifest",
+      "note": "Entire manifest read. Its counts describe past automated extraction, not completed semantic inspection or current runtime policy. Retained workbook hashes, row counts and processing issues as source locators. In particular 638221 compressed records is the manifest's reported figure; no unique-rule or completeness interpretation."
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "date": "2026-10-16",
+  "completion": "Partial: verified source findings and an automated file/shape inventory. Not a certification that every rule has been extracted, validated, or made reusable.",
+  "permission": "Inventory reports only. No application, Git configuration, database, credential, workflow, or cleanup changes are authorized by this report-delivery approval.",
+  "statistics": {
+    "workspace_files": 6348,
+    "installed_policy_corpus_files": 17256,
+    "authored_TS_JS_function_locations": 40798,
+    "rule_shaped_candidate_locations": 2718,
+    "SQL_ORM_table_and_function_declarations": 2232,
+    "JAWN_structured_payloads": 389,
+    "external_parameter_test_documents": 10599,
+    "all_compressed_records_parsed": 638221,
+    "archived_matched_source_paths": 5084,
+    "saved_workbook_sheets": 364,
+    "saved_rule_value_rows": 1425,
+    "PDF_or_mislabeled_text_sources": 10,
+    "processing_issues": 1
+  },
+  "reports": [
+    {
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-policy-rule-inventory.xlsx",
+      "bytes": 3163004,
+      "sha256": "4a234c50273c39f32eb76cf645fd6bab2bf9ef99736e9fca631e70049c6ed002",
+      "sheetRows": {
+        "Read me": 33,
+        "Verified findings": 11,
+        "Source families": 36,
+        "Decision evidence": 35,
+        "Workspace file paths": 6348,
+        "Authored function locations": 40798,
+        "Rule-shaped objects": 2718,
+        "SQL and ORM declarations": 2232,
+        "Structured rule payloads": 391,
+        "Duplicate candidates": 750,
+        "Compressed corpus coverage": 5,
+        "Archived matched paths": 5084,
+        "Workbook source sheets": 364,
+        "Saved rule value snapshots": 1425,
+        "PDF text coverage": 10,
+        "Excluded roots": 33,
+        "Processing issues": 1
+      }
+    },
+    {
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-candidate-corpus.xlsx",
+      "bytes": 3274146,
+      "sha256": "764c080253fb12e857300e5c59d8c1315ea65d1716fe184722fbf1d5142ee909",
+      "sheetRows": {
+        "Read me": 5,
+        "Exact file paths": 17256,
+        "Python function locations": 5878,
+        "Complete parameter YAML": 5985
+      }
+    },
+    {
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-policy-tests.xlsx",
+      "bytes": 2336708,
+      "sha256": "534c0cb4e75db8ed475d895bad3b8cfc50808ba5e6b865468eb35943ad35f12a",
+      "sheetRows": {
+        "Read me": 4,
+        "Complete test and other YAML": 4668
+      }
+    },
+    {
+      "path": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-rule-inventory.html",
+      "bytes": 42211,
+      "sha256": "9db124719d0fe15fbdc75ac05c47fb367050d9e69a6ac6be2705b80b9311c619"
+    }
+  ],
+  "processingFailures": [
+    [
+      "research/sources/jawn-novelty/cslaw-smt-oracles.pdf",
+      "Source format mismatch",
+      "File is UTF-8 text, not PDF bytes. All text was scanned; original source was not renamed or changed."
+    ]
+  ],
+  "previousAttempt": "Bulk export exceeded a shell time limit; checkpoints separated extraction/export. External YAML source was preserved to avoid date conversion loss; the external corpus was split into focused workbooks without dropping records. One mislabeled PDF was processed as UTF-8 text.",
+  "applicationChanges": 0,
+  "gitChanges": 0,
+  "databaseChanges": 0
+}
