@@ -45,11 +45,17 @@ The user expects end-to-end quality control across agency eligibility/applicatio
 
 **How to apply:** Assess complete reference eligibility, calculations and lifecycle conformance by program, jurisdiction and period. Distinguish that capability from operating a replacement agency system or an authorized filing transmitter. Read-only integration is current behavior, not a ceiling on product scope. Identify existing sibling implementation before proposing new work, and distinguish historical inventory from currently verified source.
 
-The required scope is a complete, source-backed rules system for every public-benefit and tax program across every U.S. jurisdiction, in addition to the specialized SNAP and SNAP-QC rule sets. An empty or unverified rule set is an uncovered area, never evidence that a jurisdiction has no applicable policy; every eligibility decision remains with a human.
+The required scope is a complete, source-backed rules system for the U.S. social safety net and tax-policy domain across every applicable jurisdiction: federal, state, local (including New York City), DC, Tribal Nations, territories, and other program-specific jurisdictions. Include current and historical rule/regulation versions already captured across the portfolio, in addition to specialized SNAP and SNAP-QC rule sets. An empty or unverified rule set is an uncovered area, never evidence that a jurisdiction has no applicable policy; every eligibility decision remains with a human.
 
 **Why:** The user explicitly states that QC cannot assess what the platform does not know, requires all relevant programs and jurisdictions to be represented, and clarifies that nationwide all-program scope complements rather than replaces SNAP and SNAP-QC specialization.
 
-**How to apply:** Build an auditable coverage inventory and fail closed when applicable rules are absent, stale, or unverified. Expand program and jurisdiction coverage from authoritative sources with effective dates and tests; do not imply that a populated rule count is complete policy coverage.
+**How to apply:** Build an auditable coverage inventory and fail closed when applicable rules are absent, stale, or unverified. Expand program and jurisdiction coverage from authoritative sources with effective dates and tests; preserve historical versions and source registries. Do not imply that a populated rule count is complete policy coverage.
+
+Do not classify discovered files as in or out of scope before reading their complete usable content. First record every discovered file as a candidate, inspect it with a type-appropriate method, then make and document the scope decision; a path, extension, age, or generated/vendor label alone is not grounds for exclusion.
+
+**Why:** The user wants the review to remain open enough to find relevant rules across all programs, jurisdictions, repositories, Drive folders, and historical registries, and specifically says file scope must follow content inspection.
+
+**How to apply:** Reconcile all discovered files and records, including older regulations and machine-readable artifacts. Extract full content from documents, databases, workbooks, archives, scans, and other relevant formats before excluding any item; keep the inspected-content status and exclusion reason auditable.
 
 Rules as Code is a project-wide methodology for QC Platform, not a SNAP-only feature. Authoritative policy sources should become versioned, machine-readable, testable rules, axioms, and parameters scoped to program, jurisdiction, and effective period; execution and explanations must retain provenance, citations, exceptions, and an auditable trace through the shared rules engine.
 
