@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the OpenAPI contract: it is OpenAPI 3.2.1, every operation lists the error replies the gate sends and each points at a shared reply, a request without a session gets the 401 the contract declares, it lists every route the server registers with the same method, every operation has a tag and either security or a place on the public list, the four sign-in schemes exist, and the checked-in openapi.json equals a fresh build.
+ * @file Tests the OpenAPI contract: it is OpenAPI 3.2.1, every operation lists the error replies the gate sends and each points at a shared reply, a request without a session gets the 401 the contract declares, it lists every route the server registers with the same method, every operation has a tag and either security or a place on the public list, the sign-in schemes exist, and the checked-in openapi.json equals a fresh build.
  * @module api_contract.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -64,6 +64,8 @@ test('every operation has a known tag, and security unless the gate lets it thro
         assert.deepEqual(op.security, [], `${m} ${path} is public`);
       else if (path.startsWith('/scim/'))
         assert.deepEqual(op.security, [{scimToken: []}]);
+      else if (path === '/api/auth/clerk/session')
+        assert.deepEqual(op.security, [{clerkSession: []}]);
       else
         assert.equal(
           op.security,
@@ -83,6 +85,7 @@ test('every operation has a known tag, and security unless the gate lets it thro
     "only the gate's public routes skip sign-in",
   );
   assert.deepEqual(Object.keys(doc.components.securitySchemes).sort(), [
+    'clerkSession',
     'csrf',
     'scimToken',
     'serviceKey',

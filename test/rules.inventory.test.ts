@@ -20,7 +20,13 @@ import {
   canonicalJson,
   inventoryRuleIdentity,
   projectCapturedRule,
+  captureLocalRuleMetadata,
 } from '../server/rules/inventory.js';
+import {
+  captureSupplementalAssets,
+  linkInventoryProvenance,
+  summarizeHistoricalSchema,
+} from '../server/rules/inventory_assets.js';
 
 test('structured counts describe actual arrays, not filenames or comments', () => {
   assert.equal(countStructuredRecords({rules: [{}, {}]}), 2);
@@ -73,6 +79,228 @@ test('native sibling projection retains codes and never invents approval or exec
     null,
     'Undated source records must not be silently dropped or assigned invented dates',
   );
+});
+
+test('explicit tax years are part of identity, never inferred from an effective date', () => {
+  const rule = {
+    id: 'synthetic-credit',
+    jurisdiction: 'US',
+    program: 'synthetic_tax',
+    effective: {from: '2025-01-01'},
+  };
+  assert.notEqual(
+    inventoryRuleIdentity({...rule, declaredTaxYear: 2025}),
+    inventoryRuleIdentity({...rule, declaredTaxYear: 2026}),
+  );
+  assert.equal(
+    projectCapturedRule({...rule, kind: 'credit', status: 'candidate'})
+      ?.declaredTaxYear,
+    null,
+  );
+});
+
+test('database, ontology, tax and parameter captures stay separate from runtime approval', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'qcp-representations-'));
+  try {
+    await mkdir(join(root, 'research/rules-mining'), {recursive: true});
+    await writeFile(
+      join(root, 'research/rules-mining/arbitrary.data'),
+      JSON.stringify({
+        sourcePlatform: 'synthetic-sibling',
+        records: [
+          {
+            rule_key: 'synthetic',
+            record: {
+              id: 'housing-limit',
+              jurisdiction: 'synthetic-tribal',
+              program: 'housing',
+              kind: 'parameter',
+              effective: {from: '2026-01-01'},
+            },
+          },
+          {
+            payload: {
+              ruleId: 'tax-credit',
+              jurisdiction: 'synthetic-city',
+              program: 'synthetic_tax',
+              hasLogic: 'credit >= 0',
+              hasText: 'Synthetic fixture',
+              taxYear: 2025,
+            },
+          },
+          {
+            payload: {
+              'synthetic_tax.credit': {
+                values: [
+                  {
+                    jurisdiction_code: 'US',
+                    start_date: '2025-01-01',
+                    end_date: '2025-12-31',
+                    status: 'approved',
+                    value_cents: 10000,
+                  },
+                  {
+                    jurisdiction_code: 'US',
+                    start_date: '2026-01-01',
+                    end_date: null,
+                    status: 'approved',
+                    value_cents: 12000,
+                  },
+                ],
+              },
+            },
+          },
+          {
+            payload: {
+              id: 'synthetic-node',
+              type: 'decisionTableNode',
+              content: {inputs: []},
+            },
+          },
+          {
+            id: 'native-tax',
+            jurisdictionCode: 'US',
+            programCode: 'native_tax',
+            ruleType: 'predicate',
+            effectiveDate: null,
+            ownerProduct: 'synthetic-native',
+            representation: 'z3',
+            payload: {assertion: '(assert true)'},
+          },
+        ],
+      }),
+    );
+    await writeFile(
+      join(root, 'research/rules-mining/unrelated-name.txt'),
+      JSON.stringify({
+        sourceDatabase: 'synthetic-only',
+        objects: [
+          {
+            object_kind: 'function',
+            schema_name: 'public',
+            object_name: 'synthetic',
+            definition: 'SELECT 1 /* NEVER_EXECUTE_SOURCE */',
+          },
+        ],
+      }),
+    );
+    const snapshots = new Map<string, unknown>();
+    const sources = await collectInventorySources(root, snapshots);
+    const captured = captureLocalRuleMetadata(sources, [], snapshots);
+    assert.equal(captured.totalOccurrences, 3);
+    assert.deepEqual(
+      captured.byProgram.map(p => p.program),
+      ['housing', 'native_tax', 'synthetic_tax'],
+    );
+    assert.ok(
+      captured.records.some(
+        r =>
+          r.jsonPointer === '/records/1/payload' && r.declaredTaxYear === 2025,
+      ),
+    );
+    const assets = captureSupplementalAssets(sources, snapshots, value =>
+      createHash('sha256').update(canonicalJson(value)).digest('hex'),
+    );
+    assert.equal(assets.totalOccurrences, 4);
+    assert.equal(assets.byKind.parameter_value, 2);
+    assert.equal(assets.byKind.database_definition, 1);
+    assert.equal(assets.byKind.decision_graph_node, 1);
+    assert.ok(assets.records.every(r => !r.authorityVerified && !r.installed));
+    assert.equal(new Set(assets.records.map(r => r.occurrenceId)).size, 4);
+    assert.ok(!JSON.stringify(assets).includes('NEVER_EXECUTE_SOURCE'));
+    assert.ok(!JSON.stringify(assets).includes('value_cents'));
+    const source = sources.find(s => s.sha256)!;
+    const capture = {
+      locator: source.locator,
+      repository: 'synthetic/repo',
+      revision: 'a'.repeat(40),
+      path: 'source.data',
+      blobSha: 'b'.repeat(40),
+      sha256: source.sha256,
+    };
+    const linked = linkInventoryProvenance([source], {
+      schemaVersion: 1,
+      sources: [capture, {...capture, repository: 'synthetic/overlap'}],
+    });
+    assert.equal(linked.sources[0]!.upstreamCaptures.length, 2);
+    const changed = linkInventoryProvenance(
+      [{...source, sha256: 'c'.repeat(64)}],
+      {schemaVersion: 1, sources: [capture]},
+    );
+    assert.equal(changed.sources[0]!.upstream, null);
+    assert.equal(
+      changed.sources[0]!.provenanceFreshness,
+      'changed_since_capture',
+    );
+    const schema = {
+      schemaVersion: 1,
+      sourceLocator: source.locator,
+      sourceSha256: source.sha256,
+      registerDate: null,
+      queryObservedAt: null,
+      inspection: 'metadata_read',
+      tableCount: 2,
+      columnRows: 3,
+      distinctColumnIdentities: 2,
+      duplicateColumnOccurrences: 1,
+      schemas: [{schema: 'synthetic_tax', tableCount: 2, columnRows: 3}],
+      limitation: 'Synthetic historical metadata only',
+    };
+    const historical = summarizeHistoricalSchema(schema, [source])!;
+    assert.equal(historical.matchesSourceBytes, true);
+    assert.equal(historical.queryObservedAt, null);
+    assert.equal(
+      summarizeHistoricalSchema({...schema, sourceSha256: '0'.repeat(64)}, [
+        source,
+      ])!.matchesSourceBytes,
+      false,
+    );
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
+});
+
+test('overlapping source records are retained with their own provenance, not silently merged', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'qcp-overlap-'));
+  try {
+    await mkdir(join(root, 'settings/rules'), {recursive: true});
+    await mkdir(join(root, 'research/rules-staging'), {recursive: true});
+    const record = {
+      id: 'synthetic-income-disregard',
+      jurisdiction: 'synthetic-tribal-jurisdiction',
+      program: 'housing_assistance',
+      kind: 'parameter',
+      status: 'candidate',
+      effective: {from: '2026-01-01'},
+      value: 12000,
+    };
+    await writeFile(
+      join(root, 'settings/rules/synthetic.json'),
+      JSON.stringify([record]),
+    );
+    await writeFile(
+      join(root, 'research/rules-staging/synthetic.json'),
+      JSON.stringify({rules: [record, {...record, value: 12500}]}),
+    );
+    const snapshots = new Map<string, unknown>();
+    const sources = await collectInventorySources(root, snapshots);
+    const captured = captureLocalRuleMetadata(sources, [], snapshots);
+    assert.equal(captured.totalOccurrences, 3);
+    assert.equal(captured.distinctPayloads, 2);
+    assert.equal(captured.identitiesWithDifferentPayloads.length, 1);
+    assert.equal(new Set(captured.records.map(r => r.sourceId)).size, 2);
+    assert.equal(
+      new Set(captured.records.map(r => `${r.locator}#${r.jsonPointer}`)).size,
+      3,
+    );
+    assert.ok(
+      captured.records.every(
+        r => !r.authorityVerified && !r.matchesInstalledPayload,
+      ),
+    );
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
 });
 
 test('hash and parse do not certify inspection; reviews expire on content change', async () => {

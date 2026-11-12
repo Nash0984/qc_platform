@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The OpenAPI 3.2.1 document head for the platform's API: version, title, contact, license, servers, tags, the four ways a caller proves who it is, the shared error replies the gate sends, and the step that lists those replies on every operation. It imports no routes, services or database, so the contract generator can load it without starting the platform.
+ * @file The OpenAPI 3.2.1 document head for the platform's API: version, title, contact, license, servers, tags, the ways a caller proves who it is, the shared error replies the gate sends, and the step that lists those replies on every operation. It imports no routes, services or database, so the contract generator can load it without starting the platform.
  * @module api/openapi
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -176,6 +176,13 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
           scheme: 'bearer',
           description:
             'The SCIM provisioning token for the State identity provider (RFC 7644). Used on /scim/v2 only.',
+        },
+        clerkSession: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: '__session',
+          description:
+            'A Clerk session cookie verified by the backend SDK, including its signature, issuer, expiry and authorized party. Clerk-configured suffixed __session cookies are also accepted. Used only to exchange a linked provider identity for a QC Platform session; browser bearer tokens are not accepted.',
         },
       },
       responses: {

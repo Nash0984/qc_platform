@@ -8,7 +8,7 @@
  * Data handled: fabricated rule records and the seeded synthetic demo account only; screenshots are ignored generated output.
  * Access: a normal test session; refuses external database configuration.
  */
-import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
@@ -76,6 +76,15 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
           exact: true,
         })
         .waitFor();
+      for (const name of [
+        'Captured records by source program code',
+        'Supplemental database and decision assets',
+        'Workbook extraction',
+        'Upstream repository captures',
+        'Historical Replit / Helium CSV schema capture',
+      ]) {
+        await page.getByRole('heading', {name, exact: true}).waitFor();
+      }
       const sourceSearch = page.getByLabel(
         'Search sources and external catalog',
       );
@@ -90,13 +99,59 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       await page
         .getByText('No sources match this search.', {exact: true})
         .waitFor();
+      await page
+        .getByText('No supplemental assets match this search.', {exact: true})
+        .waitFor();
+      await sourceSearch.fill('parameter_value');
+      const supplements = page.locator(
+        'section[aria-labelledby="supplemental-heading"]',
+      );
+      await supplements
+        .getByText(/parameter value snapshot/)
+        .first()
+        .waitFor();
+      assert.match(await supplements.innerText(), /not current approval/);
+      await sourceSearch.fill('Complete parameter YAML');
+      await page
+        .locator('section[aria-labelledby="workbooks-heading"]')
+        .getByRole('heading', {name: /\/ Complete parameter YAML$/})
+        .waitFor();
       await sourceSearch.fill('');
+      const assetPages = page.getByRole('navigation', {
+        name: 'Supplemental assets pages',
+      });
+      await assetPages.getByRole('button', {name: 'Next', exact: true}).click();
+      await assetPages.getByText(/Showing 21–40 of/).waitFor();
+      await assetPages
+        .getByRole('button', {name: 'Previous', exact: true})
+        .click();
+      const upstream = page.locator(
+        'section[aria-labelledby="upstream-captures-heading"]',
+      );
+      const anchor = upstream.getByRole('link').first();
+      const url = new URL((await anchor.getAttribute('href'))!);
+      assert.equal(url.origin, 'https://github.com');
+      assert.match(url.pathname, /^\/Nash0984\/jawnarch\/blob\/[a-f0-9]{40}\//);
+      assert.match((await anchor.getAttribute('rel'))!, /noopener/);
       const downloaded = page.waitForEvent('download');
       await page
         .getByRole('button', {name: 'Download JSON', exact: true})
         .click();
       const download = await downloaded;
       assert.equal(download.suggestedFilename(), 'rules-inventory.json');
+      const exported = JSON.parse(
+        readFileSync((await download.path())!, 'utf8'),
+      );
+      assert.ok(
+        exported.installed.totalRecords > 0,
+        'the signed-in export includes its isolated runtime',
+      );
+      assert.ok(exported.supplemental.byKind.database_definition > 0);
+      assert.ok(exported.supplemental.byKind.parameter_value > 0);
+      assert.ok(exported.workbookCapture.workbooks.length > 0);
+      assert.ok(exported.databaseSchemaCapture.tableCount > 0);
+      assert.equal(exported.databaseSchemaCapture.matchesSourceBytes, true);
+      assert.equal(exported.databaseSchemaCapture.queryObservedAt, null);
       assert.match(
         await page.locator('body').innerText(),
         /neither list is the complete U\.S\. program or jurisdiction universe/i,
@@ -105,7 +160,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         await page.locator('body').innerText(),
         /American Samoa \(AS\).*Northern Mariana Islands \(MP\).*Puerto Rico \(PR\)/s,
       );
-      await page.getByLabel('Program').selectOption('SNAP');
+      await page.getByLabel('Program', {exact: true}).selectOption('SNAP');
       await page.getByLabel('As-of date').fill('2026-10-01');
       await page.getByRole('heading', {name: 'California'}).waitFor();
       await page.getByLabel('Find a jurisdiction').fill('Guam');
@@ -119,9 +174,10 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         'document.documentElement.scrollWidth <= innerWidth + 1',
       );
       assert.ok(noOverflow, `${label} layout has no horizontal overflow`);
+      await page.locator('#supplemental-heading').scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${out}/rule-coverage-${label}.png`,
-        fullPage: true,
+        fullPage: false,
       });
       results.push({viewport: label, noOverflow, program: 'SNAP'});
     }

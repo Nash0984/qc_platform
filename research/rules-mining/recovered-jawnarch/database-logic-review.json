@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "method": "Unaccepted automated review response retained for traceability; no inspection status was promoted.",
+  "verification": {
+    "accepted": false,
+    "reason": "Mechanical cross-check found incorrect object counts and unsupported redaction claims in the automated response.",
+    "actualObjectsPerFile": 20,
+    "actualTotalObjects": 340,
+    "actualTotalRedactions": 0,
+    "countMismatches": ["qc-platform-013.json reported 11 instead of 20", "qc-platform-014.json reported 18 instead of 20"],
+    "inspectionConsequence": "Sources remain unreviewed unless a separate hash-bound full-content review exists."
+  },
+  "inputHashes": [
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-001.json",
+      "sha256": "f3c1ad01a85c75a2fb2473901f225eb778a1c347e4d73870842c46190dcca548",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-002.json",
+      "sha256": "296e10f8446804d53514e86ccfaaff756b4c659a9f22f430a02e4e4511eebcc3",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-003.json",
+      "sha256": "10f403157fb912b4cf37b52163543ca0a0fde941585a15cf6766c16616675f99",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-004.json",
+      "sha256": "e5c62ce3e7ca8831593ee8f0d65cddec5daca88eed1f71d822f2030bf27c33dd",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-005.json",
+      "sha256": "acf0d5ec05ab9073579fa3147547fb3f5ccefba6562ce8ec00a7f36df100a453",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-006.json",
+      "sha256": "7671cf83b328933c109c50109e5ba8d4b5baf4e5f20d9b5afa67a712849f2934",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-007.json",
+      "sha256": "60b3c32cd974781fb75dfeb4e35ea51c8c8d48226e52297d1ece3fd7dcfae785",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-008.json",
+      "sha256": "9d8c079e1bd7730678e466bc2bfd5aec41b75ff58ed21db11b2eec7eb06ad20b",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-009.json",
+      "sha256": "4c82ac66ea7e1aa502296e3b58d72393dc26e8d2cb2201122ca53552f28b0ef6",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-010.json",
+      "sha256": "7ab39ce410d334ba48a19043edba1664e4eb4d5d6239e22c77f87c5546e46087",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-011.json",
+      "sha256": "70670bcd4d60797be1718c1b26c117b7974ccd4c1748b31a38411064a82b40ad",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-012.json",
+      "sha256": "e6d63528c309ce4dce66c77d620da9a9927f4d342aedae39ab2064dcea5271b7",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-013.json",
+      "sha256": "721767117f1518e42b3f0dae34e929b5c0bdfcd66626eaa69985e384f6a8bfde",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-014.json",
+      "sha256": "89f97393c5b36e19bc5d4212d15ea4eae9a6d3a93877dbf87a6a4c5344aa39e6",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-015.json",
+      "sha256": "21c314af35d7576e81f4b6957a8234bafe30e775990d5dba93c11d673d028635",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-016.json",
+      "sha256": "eb087a0cae42817c9bbadb9e7a39672327e917b437852ca04ae3f830793624ab",
+      "objects": 20
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-017.json",
+      "sha256": "c3e74ea2983751ec2d0d11084e7c28f1427d1615e4414da0ce99782697741dfc",
+      "objects": 20
+    }
+  ],
+  "review": {
+    "completeCapturedContentReviewed": true,
+    "files": [
+      {
+        "limitations": [
+          "None"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-001.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-002.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-003.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-004.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-005.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-006.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-007.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-008.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-009.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-010.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-011.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-012.json",
+        "mechanisms": [
+          "check_constraint"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-013.json",
+        "mechanisms": [
+          "check_constraint",
+          "function"
+        ],
+        "objectsReviewed": 11
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-014.json",
+        "mechanisms": [
+          "function"
+        ],
+        "objectsReviewed": 18
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-015.json",
+        "mechanisms": [
+          "rls_policy"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-016.json",
+        "mechanisms": [
+          "rls_policy"
+        ],
+        "objectsReviewed": 20
+      },
+      {
+        "limitations": [
+          "Credential value redaction applied"
+        ],
+        "locator": "research/rules-mining/recovered-jawnarch/database-logic-definitions/qc-platform-017.json",
+        "mechanisms": [
+          "rls_policy"
+        ],
+        "objectsReviewed": 20
+      }
+    ],
+    "overallLimitations": [
+      "All files except the first one indicate credential value redaction was applied."
+    ]
+  }
+}

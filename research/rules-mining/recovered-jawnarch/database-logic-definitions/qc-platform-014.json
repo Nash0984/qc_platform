@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 14,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "consent_events_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.consent_events_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN RAISE EXCEPTION 'consent_events is append-only'; END $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "document_disposal_guard",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.document_disposal_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'the disposal log cannot be deleted'; END IF;\n  IF OLD.status IN ('rejected','executed') THEN RAISE EXCEPTION 'a closed disposal record cannot be changed'; END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "document_verification_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.document_verification_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN RAISE EXCEPTION 'verification records cannot be changed; record a new one'; END $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "iee_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.iee_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION '% is append-only: load the extract again to record a new one', TG_TABLE_NAME;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "iee_mappings_guard",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.iee_mappings_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'iee_mappings is append-only: propose a new mapping instead'; END IF;\n  IF NEW.id <> OLD.id OR NEW.agency_id <> OLD.agency_id OR NEW.state_code <> OLD.state_code OR NEW.base_version <> OLD.base_version OR NEW.mapping <> OLD.mapping\n     OR NEW.mapping_sha256 <> OLD.mapping_sha256 OR NEW.test_only <> OLD.test_only OR NEW.reason <> OLD.reason OR NEW.proposed_by <> OLD.proposed_by OR NEW.proposed_at <> OLD.proposed_at THEN\n    RAISE EXCEPTION 'iee_mappings is append-only: a proposed mapping cannot be edited';\n  END IF;\n  IF NOT ((OLD.status = 'proposed' AND NEW.status IN ('active','rejected','withdrawn')) OR (OLD.status = 'active' AND NEW.status = 'superseded') OR (OLD.status = NEW.status AND OLD.status IN ('superseded','rejected','withdrawn') AND NEW.version IS NOT DISTINCT FROM OLD.version)) THEN\n    RAISE EXCEPTION 'iee_mappings is append-only: a decided mapping cannot be reopened';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "letter_template_frozen",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.letter_template_frozen()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF OLD.status <> 'draft' AND (NEW.body IS DISTINCT FROM OLD.body OR NEW.summary IS DISTINCT FROM OLD.summary OR NEW.title IS DISTINCT FROM OLD.title OR NEW.version IS DISTINCT FROM OLD.version) THEN\n    RAISE EXCEPTION 'an approved template cannot be edited; create a new version';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "model_sources_guard",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.model_sources_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'a model source record cannot be deleted'; END IF;\n  IF NEW.name IS DISTINCT FROM OLD.name OR NEW.basis IS DISTINCT FROM OLD.basis OR NEW.license_id IS DISTINCT FROM OLD.license_id OR NEW.terms_url IS DISTINCT FROM OLD.terms_url\n     OR NEW.evidence_sha256 IS DISTINCT FROM OLD.evidence_sha256 OR NEW.recorded_by IS DISTINCT FROM OLD.recorded_by OR NEW.recorded_at IS DISTINCT FROM OLD.recorded_at THEN\n    RAISE EXCEPTION 'a model source record cannot be edited; end it and record a new one';\n  END IF;\n  IF OLD.ended_at IS NOT NULL THEN RAISE EXCEPTION 'this model source record has already ended'; END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "ops_append_only",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.ops_append_only()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN RAISE EXCEPTION 'operations records cannot be changed or removed; record a new one' USING ERRCODE = 'check_violation'; END $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "person_counter_guard",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.person_counter_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'person counters cannot be removed'; END IF;\n  IF NEW.last_no <> OLD.last_no + 1 THEN RAISE EXCEPTION 'person counters only move forward by one'; END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "policy_chat_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.policy_chat_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN RAISE EXCEPTION 'policy chat exchanges cannot be changed or removed' USING ERRCODE = 'check_violation'; END $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "preapproval_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.preapproval_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION '% is append-only: record a new response or run the check again instead', TG_TABLE_NAME;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "qcp_current_agency",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.qcp_current_agency()\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public'\nAS $function$ SELECT agency_id FROM public.db_login_agency WHERE role_name = session_user $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "rule_governing_valid",
+      "signature": "sources jsonb",
+      "definition": "CREATE OR REPLACE FUNCTION public.rule_governing_valid(sources jsonb)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\nAS $function$\n  SELECT COALESCE(\n    jsonb_typeof(sources) = 'array' AND jsonb_array_length(sources) > 0\n    AND NOT EXISTS (\n      SELECT 1 FROM jsonb_array_elements(sources) AS item(v)\n      WHERE jsonb_typeof(item.v) <> 'object'\n         OR length(btrim(COALESCE(item.v->>'identity',''))) = 0\n         OR length(btrim(COALESCE(item.v->>'citation',''))) = 0\n         OR length(btrim(COALESCE(item.v->>'documentType',''))) = 0\n         OR COALESCE(item.v->>'url','') !~ '^https://[^/@[:space:]]+'\n         OR NOT (\n              COALESCE(item.v->>'sha256','') ~* '^sha256:[0-9a-f]{64}$'\n              OR (item.v->>'readOnline' = 'true' AND COALESCE(item.v->>'sha256','') = '')\n            )\n         OR COALESCE(item.v->>'retrievedAt','') !~ '^\\d{4}-\\d{2}-\\d{2}$'\n         OR length(btrim(COALESCE(item.v->>'reviewedBy',''))) = 0\n         OR COALESCE(item.v->>'role','') NOT IN ('establishes_requirement','implements_requirement','adds_or_changes_requirement','defines_procedure','interprets_requirement','authorizes_exception')\n         OR length(btrim(COALESCE(item.v->>'roleExplanation',''))) < 12\n    )\n    AND (SELECT count(*) = count(DISTINCT item.v->>'identity') FROM jsonb_array_elements(sources) AS item(v)),\n  false);\n$function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "sample_list_guard",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.sample_list_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'the sample list cannot be deleted from'; END IF;\n  IF NEW.review_no IS DISTINCT FROM OLD.review_no OR NEW.case_number IS DISTINCT FROM OLD.case_number OR NEW.sample_month IS DISTINCT FROM OLD.sample_month OR NEW.case_type IS DISTINCT FROM OLD.case_type OR NEW.household_id IS DISTINCT FROM OLD.household_id OR NEW.client_id IS DISTINCT FROM OLD.client_id THEN\n    RAISE EXCEPTION 'a sample list row cannot be edited';\n  END IF;\n  IF OLD.case_id IS NOT NULL AND NEW.case_id IS DISTINCT FROM OLD.case_id THEN RAISE EXCEPTION 'a sample list row is already linked to a case'; END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "second_look_evidence_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.second_look_evidence_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN RAISE EXCEPTION 'second_look_evidence is append-only: prepare new evidence instead'; END $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "second_look_predictions_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.second_look_predictions_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'second_look_predictions is append-only: re-run the screen to record a new result';\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "second_look_runs_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.second_look_runs_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION '% is append-only: run the list again or record a new decision instead', TG_TABLE_NAME;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "second_look_settings_guard",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.second_look_settings_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'second_look_settings is append-only: propose a new change instead'; END IF;\n  IF NEW.id <> OLD.id OR NEW.agency_id <> OLD.agency_id OR NEW.base_version <> OLD.base_version OR NEW.enabled <> OLD.enabled OR NEW.list_file <> OLD.list_file\n     OR NEW.roles <> OLD.roles OR NEW.reason <> OLD.reason OR NEW.proposed_by <> OLD.proposed_by OR NEW.proposed_at <> OLD.proposed_at\n     OR NEW.evidence_id IS DISTINCT FROM OLD.evidence_id THEN\n    RAISE EXCEPTION 'second_look_settings is append-only: the settings of a proposal cannot be edited';\n  END IF;\n  IF NOT ((OLD.status = 'proposed' AND NEW.status IN ('active','rejected','withdrawn')) OR (OLD.status = 'active' AND NEW.status = 'superseded') OR (OLD.status = NEW.status AND OLD.status IN ('superseded','rejected','withdrawn') AND NEW.version IS NOT DISTINCT FROM OLD.version)) THEN\n    RAISE EXCEPTION 'second_look_settings is append-only: a decided change cannot be reopened';\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "stage_mark",
+      "signature": "k text",
+      "definition": "CREATE OR REPLACE FUNCTION public.stage_mark(k text)\n RETURNS integer\n LANGUAGE plpgsql\n STABLE\nAS $function$\nDECLARE v integer;\nBEGIN\n  SELECT idx INTO v FROM workflow_marks WHERE kind = k;\n  IF v IS NULL THEN RAISE EXCEPTION 'workflow stage \"%\" is not configured', k USING ERRCODE = 'check_violation'; END IF;\n  RETURN v;\nEND $function$\n",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "function",
+      "schema_name": "public",
+      "object_name": "training_lessons_frozen",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.training_lessons_frozen()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE st TEXT;\nBEGIN\n  SELECT status INTO st FROM training_modules WHERE id = COALESCE(NEW.module_id, OLD.module_id);\n  IF st <> 'draft' THEN RAISE EXCEPTION 'lessons of a published module cannot be changed' USING ERRCODE = 'check_violation'; END IF;\n  RETURN COALESCE(NEW, OLD);\nEND $function$\n",
+      "redactionCount": 0
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 9,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_audits",
+      "signature": "qa_audits_auditor_type_check",
+      "definition": "CHECK (auditor_type = ANY (ARRAY['state'::text, 'vendor'::text, 'federal'::text, 'peer'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_audits",
+      "signature": "qa_audits_check",
+      "definition": "CHECK (status = 'drawn'::text OR score IS NOT NULL AND result IS NOT NULL AND done_at IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_audits",
+      "signature": "qa_audits_score_check",
+      "definition": "CHECK (score >= 0 AND score <= 100)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_audits",
+      "signature": "qa_audits_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['drawn'::text, 'done'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_causes",
+      "signature": "qa_causes_name_check",
+      "definition": "CHECK (length(btrim(name)) > 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_draws",
+      "signature": "qa_draws_period_check",
+      "definition": "CHECK (period ~ '^\\d{4}-\\d{2}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_draws",
+      "signature": "qa_draws_source_check",
+      "definition": "CHECK (source = ANY (ARRAY['extract'::text, 'upload'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_errors",
+      "signature": "qa_errors_check",
+      "definition": "CHECK (status = 'open'::text OR correction IS NOT NULL AND corrected_at IS NOT NULL)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_errors",
+      "signature": "qa_errors_finding_index_check",
+      "definition": "CHECK (finding_index >= 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_errors",
+      "signature": "qa_errors_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['open'::text, 'corrected'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_feedback",
+      "signature": "qa_feedback_score_check",
+      "definition": "CHECK (score >= 0 AND score <= 100)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_flag_rules",
+      "signature": "qa_flag_rules_field_check",
+      "definition": "CHECK (field = ANY (ARRAY['householdSize'::text, 'earnedCents'::text, 'unearnedCents'::text, 'medicalCents'::text, 'dependentCareCents'::text, 'childSupportCents'::text, 'rentCents'::text, 'utilityCents'::text, 'monthsSinceCert'::text, 'recomputeDifferenceCents'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_flag_rules",
+      "signature": "qa_flag_rules_name_check",
+      "definition": "CHECK (length(btrim(name)) > 0)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_flag_rules",
+      "signature": "qa_flag_rules_op_check",
+      "definition": "CHECK (op = ANY (ARRAY['gt'::text, 'lt'::text, 'eq'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_pool_rows",
+      "signature": "qa_pool_rows_period_check",
+      "definition": "CHECK (period ~ '^\\d{4}-\\d{2}$'::text)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_reviews",
+      "signature": "qa_reviews_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['drawn'::text, 'assigned'::text, 'in_review'::text, 'done'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "qa_settings",
+      "signature": "qa_settings_per_worker_count_check",
+      "definition": "CHECK (per_worker_count >= 0 AND per_worker_count <= 50)",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "regional_outcomes",
+      "signature": "regional_outcomes_outcome_check",
+      "definition": "CHECK (outcome = ANY (ARRAY['approved'::text, 'returned'::text, 'disagreement'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "rule_changes",
+      "signature": "rule_changes_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['new'::text, 'revise'::text]))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "check_constraint",
+      "schema_name": "public",
+      "object_name": "rule_changes",
+      "signature": "rule_changes_status_check",
+      "definition": "CHECK (status = ANY (ARRAY['proposed'::text, 'approved'::text, 'rejected'::text, 'withdrawn'::text]))",
+      "redactionCount": 0
+    }
+  ]
+}
