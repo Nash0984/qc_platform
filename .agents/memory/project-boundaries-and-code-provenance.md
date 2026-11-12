@@ -27,6 +27,12 @@ The user operates as a solo shop and says substantial policy, rules, and product
 
 Before creating another inventory or rules catalog, search prior attempts in the current workspace, all relevant GitHub repositories, and the owner's separately organized Drive source folders. Reuse and reconcile prior work where sound; screen source material for provenance, authority, freshness, completeness, corruption, duplicates, conflicts, and synthetic/test status before allowing it into executable policy.
 
+Maintain a centralized human-readable and machine-readable view of already captured rules and coverage depth, built on the existing registers rather than a parallel inventory. Consult it before repeating discovery or extraction and update it incrementally; keep product origin, source capture, runtime installation, and verification depth separate.
+
+**Why:** The user explicitly requires reuse of registers already created, wants both people and AI to see the sum of captured work, and wants to avoid spending effort rediscovering unchanged material.
+
+**How to apply:** Reconcile existing records without losing stable identities or inspection history. Derive both views from shared data; use revision/hash and review-scope evidence to reuse applicable work while invalidating stale claims.
+
 **Why:** The user says analogous inventories and rule work have been attempted repeatedly across Replit projects, GitHub, and Drive, and expects existing work to be found rather than replaced; some collected files may be unreliable or noisy.
 
 **How to apply:** Start by locating existing catalogs, source manifests, inventories, crosswalks, rule cards, coverage reports, workbooks, and snapshots. Preserve exact origins and versions. Mark material verified, candidate, or excluded with reasons; never equate file presence, a source manifest, a matching identifier, or an extracted claim with a validated rule. Call a repository or source fully inspected only when every in-scope file and content unit has been read or extracted with a type-appropriate method and reviewed; track partial/unreadable files and exclusions. When comments or documentation conflict with executable code, configuration, tests, or observed behavior, trust the latter. Before cross-project/source work, use Skill Finder and search the integration catalog regardless of current connection status; connect only relevant, authorized, preferably read-only services and preserve each product's data boundary.
