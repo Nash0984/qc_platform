@@ -24,3 +24,9 @@ The user expects end-to-end quality control across agency eligibility/applicatio
 **Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
 
 **How to apply:** Assess complete reference eligibility, calculations and lifecycle conformance by program, jurisdiction and period. Distinguish that capability from operating a replacement agency system or an authorized filing transmitter. Read-only integration is current behavior, not a ceiling on product scope. Identify existing sibling implementation before proposing new work, and distinguish historical inventory from currently verified source.
+
+The required scope is a complete, source-backed rules system for public-benefit and tax programs across U.S. jurisdictions. An empty or unverified rule set is an uncovered area, never evidence that a jurisdiction has no applicable policy; every eligibility decision remains with a human.
+
+**Why:** The user explicitly states that QC cannot assess what the platform does not know, and requires all relevant programs and jurisdictions to be represented.
+
+**How to apply:** Build an auditable coverage inventory and fail closed when applicable rules are absent, stale, or unverified. Expand program and jurisdiction coverage from authoritative sources with effective dates and tests; do not imply that a populated rule count is complete policy coverage.
