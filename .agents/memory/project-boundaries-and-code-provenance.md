@@ -45,6 +45,12 @@ The user confirms that all data in the development repositories and dumps is syn
 
 **How to apply:** Treat inspected development data as synthetic unless evidence contradicts this statement; do not delay full-content review because of presumed client PII. Keep synthetic provenance clear and continue protecting credentials and secrets.
 
+Read-only discovery and inspection of the owner's Replit and Neon databases across the tax-and-benefits portfolio is authorized as source research, including prior inventories, database-resident rules, axioms, parameters, ontologies, and SQL/engine logic. This is distinct from connecting QC Platform's runtime to a sibling database or merging product stores/sessions, which remain prohibited.
+
+**Why:** The user explicitly requires database sources and prior database work to be gathered into the same existing registers, not limited to this checkout's rules. The user also corrected an assumption that a stored `test` marker classified the Replit development sources as test-only.
+
+**How to apply:** Enumerate accessible source identities and inspect content read-only across the portfolio. Treat database/environment names and stored labels as metadata to reconcile, never authoritative scope exclusions. Do not infer portfolio scale or completeness from the first reachable connection; keep source provenance and runtime installation separate and protect credentials.
+
 The user expects end-to-end quality control across agency eligibility/application and tax-filing processes, not only QC-specific sampling rules or an advisory screener.
 
 **Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
