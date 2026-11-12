@@ -25,6 +25,12 @@ The user operates as a solo shop and says substantial policy, rules, and product
 
 **How to apply:** Maintain the source inventory incrementally, capturing repository and commit, file or data layer, stable IDs, program, jurisdiction, effective period, exceptions, citations, logic form, and verification status. Link duplicate representations rather than counting or importing them as independent rules.
 
+Before creating another inventory or rules catalog, search prior attempts in the current workspace, all relevant GitHub repositories, and the owner's separately organized Drive source folders. Reuse and reconcile prior work where sound; screen source material for provenance, authority, freshness, completeness, corruption, duplicates, conflicts, and synthetic/test status before allowing it into executable policy.
+
+**Why:** The user says analogous inventories and rule work have been attempted repeatedly across Replit projects, GitHub, and Drive, and expects existing work to be found rather than replaced; some collected files may be unreliable or noisy.
+
+**How to apply:** Start by locating existing catalogs, source manifests, inventories, crosswalks, rule cards, coverage reports, workbooks, and snapshots. Preserve exact origins and versions. Mark material verified, candidate, or excluded with reasons; never equate file presence, a source manifest, a matching identifier, or an extracted claim with a validated rule.
+
 The user expects end-to-end quality control across agency eligibility/application and tax-filing processes, not only QC-specific sampling rules or an advisory screener.
 
 **Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
