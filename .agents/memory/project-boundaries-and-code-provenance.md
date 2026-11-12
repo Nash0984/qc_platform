@@ -33,6 +33,12 @@ Before creating another inventory or rules catalog, search prior attempts in the
 
 **Why:** The user defines inspection as useful reading of all contents across every in-scope file type and explicitly wants implementation evidence to outweigh comments; discovery, counts, samples, and generated summaries are insufficient.
 
+The user confirms that all data in the development repositories and dumps is synthetic and that there are no client records or PII.
+
+**Why:** The user directly confirmed the development-data status and wants complete content inspection without a false client-data blocker.
+
+**How to apply:** Treat inspected development data as synthetic unless evidence contradicts this statement; do not delay full-content review because of presumed client PII. Keep synthetic provenance clear and continue protecting credentials and secrets.
+
 The user expects end-to-end quality control across agency eligibility/application and tax-filing processes, not only QC-specific sampling rules or an advisory screener.
 
 **Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
