@@ -36,3 +36,9 @@ The required scope is a complete, source-backed rules system for every public-be
 **Why:** The user explicitly states that QC cannot assess what the platform does not know, requires all relevant programs and jurisdictions to be represented, and clarifies that nationwide all-program scope complements rather than replaces SNAP and SNAP-QC specialization.
 
 **How to apply:** Build an auditable coverage inventory and fail closed when applicable rules are absent, stale, or unverified. Expand program and jurisdiction coverage from authoritative sources with effective dates and tests; do not imply that a populated rule count is complete policy coverage.
+
+Rules as Code is a project-wide methodology for QC Platform, not a SNAP-only feature. Authoritative policy sources should become versioned, machine-readable, testable rules, axioms, and parameters scoped to program, jurisdiction, and effective period; execution and explanations must retain provenance, citations, exceptions, and an auditable trace through the shared rules engine.
+
+**Why:** The user explicitly says Rules as Code is followed across the entire project and that the same policy logic must support all programs and jurisdictions, while SNAP and SNAP QC remain specialized areas.
+
+**How to apply:** Apply the methodology across eligibility, quality-control, policy/manual chat, analytics, and other product workflows. Reuse the existing neurosymbolic engine rather than creating isolated rule stores or parallel logic. Keep LLMs from inventing policy or making final eligibility decisions; enforce effective-date, exception, source, and human-review requirements in executable tests.
