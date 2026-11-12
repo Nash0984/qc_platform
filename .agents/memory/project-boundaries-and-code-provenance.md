@@ -42,3 +42,9 @@ Rules as Code is a project-wide methodology for QC Platform, not a SNAP-only fea
 **Why:** The user explicitly says Rules as Code is followed across the entire project and that the same policy logic must support all programs and jurisdictions, while SNAP and SNAP QC remain specialized areas.
 
 **How to apply:** Apply the methodology across eligibility, quality-control, policy/manual chat, analytics, and other product workflows. Reuse the existing neurosymbolic engine rather than creating isolated rule stores or parallel logic. Keep LLMs from inventing policy or making final eligibility decisions; enforce effective-date, exception, source, and human-review requirements in executable tests.
+
+Rules as Code also includes the organizational and operational lifecycle: policy staff and technical staff need clear, maintainable ways to author, review, test, approve, release, monitor, and retire policy and engine changes. The product should account for guidance and practice from relevant national and international Rules as Code organizations and communities, while distinguishing verified standards from proposed design choices.
+
+**Why:** The user clarifies that Rules as Code is not only a data format or solver implementation; it includes how organizations and their policy and engineering staff maintain the rules and engine over time.
+
+**How to apply:** Build role-appropriate policy and technical maintenance workflows with provenance, version history, effective-date scheduling, review and approval gates, regression evidence, audit trails, and safe rollback. Research relevant national and international Rules as Code guidance before claiming conformance, and turn applicable findings into product behavior and tests.
