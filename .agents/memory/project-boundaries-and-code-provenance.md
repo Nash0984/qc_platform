@@ -29,7 +29,9 @@ Before creating another inventory or rules catalog, search prior attempts in the
 
 **Why:** The user says analogous inventories and rule work have been attempted repeatedly across Replit projects, GitHub, and Drive, and expects existing work to be found rather than replaced; some collected files may be unreliable or noisy.
 
-**How to apply:** Start by locating existing catalogs, source manifests, inventories, crosswalks, rule cards, coverage reports, workbooks, and snapshots. Preserve exact origins and versions. Mark material verified, candidate, or excluded with reasons; never equate file presence, a source manifest, a matching identifier, or an extracted claim with a validated rule.
+**How to apply:** Start by locating existing catalogs, source manifests, inventories, crosswalks, rule cards, coverage reports, workbooks, and snapshots. Preserve exact origins and versions. Mark material verified, candidate, or excluded with reasons; never equate file presence, a source manifest, a matching identifier, or an extracted claim with a validated rule. Call a repository or source fully inspected only when every in-scope file and content unit has been read or extracted with a type-appropriate method and reviewed; track partial/unreadable files and exclusions. When comments or documentation conflict with executable code, configuration, tests, or observed behavior, trust the latter.
+
+**Why:** The user defines inspection as useful reading of all contents across every in-scope file type and explicitly wants implementation evidence to outweigh comments; discovery, counts, samples, and generated summaries are insufficient.
 
 The user expects end-to-end quality control across agency eligibility/application and tax-filing processes, not only QC-specific sampling rules or an advisory screener.
 
