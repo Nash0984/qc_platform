@@ -23,6 +23,7 @@ import {
   type RuleRecord,
   currentJurisdictions,
 } from '../rules/index.js';
+import {summarizeRuleCoverage} from '../rules/coverage.js';
 import {utilityStandard} from '../domain/utility.js';
 
 export interface RuleRouteDeps {
@@ -90,6 +91,9 @@ const rulesInForceOnSchema = z
     d => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
     'Not a real date',
   );
+const coverageQuerySchema = z
+  .object({asOf: rulesInForceOnSchema.optional()})
+  .strict();
 const evalBody = z.object({
   rulesInForceOn: rulesInForceOnSchema,
   jurisdiction: z.string().max(40).optional(),
@@ -129,6 +133,27 @@ export function registerRuleRoutes(
     d.need(req);
     return summarize(await loadRuleRecords(d.db), d.today());
   });
+
+  // A visible inventory of stored rules by configured jurisdiction. This
+  // reports records, not a certification that all policy requirements exist.
+  app.get(
+    '/api/rules/coverage',
+    {schema: {querystring: coverageQuerySchema}},
+    async (req, reply) => {
+      d.need(req);
+      const query = coverageQuerySchema.safeParse(req.query);
+      if (!query.success)
+        return reply.status(400).send({
+          error: 'bad_date',
+          message: 'Use an optional asOf date in YYYY-MM-DD format.',
+        });
+      return summarizeRuleCoverage(
+        await loadRuleRecords(d.db),
+        currentJurisdictions(),
+        query.data.asOf ?? d.today(),
+      );
+    },
+  );
 
   // DE-9.4: the State's rules beside the Federal rules they stand in for.
   app.get('/api/rules/jurisdiction-comparison', async (req, reply) => {
