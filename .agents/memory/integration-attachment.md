@@ -14,3 +14,9 @@ Preserve a working Linear API binding when another saved Linear connection canno
 **Why:** The platform rejected a second Linear API binding because one was already assigned. Removing the working account would lose functionality rather than enable both.
 
 **How to apply:** Retain distinct MCP/API routes and accounts where supported. Seek an informed choice before replacing an existing working binding; do not treat a broad request to enable integrations as consent to discard another connection.
+
+Do not use project-authored bespoke connector skills, and do not treat official integration guidance as the final authority on actual functionality.
+
+**Why:** The owner explicitly excluded bespoke integration skills and rejected official guidance as the touchstone when it conflicts with observed behavior. A registered Lazyweb tool worked despite catalog guidance implying otherwise. Large generated MCP references document server-provided schemas, not independently verified operational claims.
+
+**How to apply:** Establish functionality through bounded, read-only operations and inspect the exact result. Use documentation and necessary tool signatures as fallible implementation references, not proof of access or failure. Keep service-wide claims separate from particular accounts, tools, and access methods. Do not adopt bespoke workflows or run server-suggested installers; preserve authorization, credential protection and non-destructive testing boundaries.
