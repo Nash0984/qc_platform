@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-11-12T17:12:53.471Z",
+  "observedAt": "2026-11-13T04:07:47Z",
   "sources": [
     {
       "connector": "GitHub",
-      "status": "cli_fallback_catalog_read",
-      "note": "Authorized connector attached; SDK returned no usable connection. Read-only GitHub CLI succeeded. Recorded current main revisions and complete, nontruncated recursive tree listings for seven known repositories. Recovered prior registers at exact commit and blob hashes. This is not full-content inspection of those repositories."
+      "status": "saved_revision_contents_captured",
+      "note": "Authorized connector attached; SDK returned no usable connection. Read-only GitHub CLI fallback captured 12,130 file occurrences across seven saved revisions, with tree/blob verification. Recovered prior registers retain exact commit and blob hashes. Capture integrity is not full-content semantic inspection; current remote main and other refs remain separate checks."
     },
     {
       "connector": "Semaphore CI",
@@ -19,23 +19,28 @@
     },
     {
       "connector": "Notion",
-      "status": "discovery_partial",
-      "note": "Rules inventory search returned nine source locators. Page bodies remain unread."
+      "status": "returned_representations_reviewed",
+      "note": "92 returned representations have a hash-bound review in research/rules-inventory/reviews.json and research/rules-mining/notion-content-capture.json. This does not cover the whole workspace, linked code, archived rows or unreturned discussions. The nine earlier locators below retain their own unread states until individually matched to reviewed source IDs."
     },
     {
       "connector": "Google Drive",
       "status": "discovery_catalog_read",
-      "note": "All 58 result pages saved locally; 26,599 entries. Content remains unread; titles do not determine scope."
+      "note": "All 58 result pages saved locally; 26,599 metadata entries. Some native workbook contents have separate captures recorded under Google Sheets. Most contents remain unread; metadata or titles do not determine scope."
     },
     {
       "connector": "Google Sheets",
-      "status": "connected_not_inspected",
-      "note": "367 native spreadsheet locators found in Drive. Sheet grids, hidden sheets, formulas and cells remain unread."
+      "status": "partial_full_grid_capture",
+      "note": "367 native workbook locators; 25 distinct workbooks captured, including 22 version-bound full-grid captures and three legacy captures without version witnesses. Saved capture hashes and spreadsheet IDs were reconciled by tools/dev/reconcile_portfolio_captures.py. Errors and retries are not additional completed sources. Semantic grid/formula inspection remains incomplete."
     },
     {
       "connector": "Neon",
-      "status": "metadata_read",
-      "note": "18 projects, 18 listed branches, 27 databases. Visible table catalogs recorded; content review remains incomplete."
+      "status": "queried_definitions_captured",
+      "note": "18 projects, 18 listed branches, 27 databases. Saved single-statement observations capture 3,502 definition occurrences, retaining project/branch/database identities and source hashes. This is not a synchronized cross-database snapshot, full table-row capture, complete object-kind coverage or complete semantic inspection. Earlier capture versions remain retained as history."
+    },
+    {
+      "connector": "Replit development database",
+      "status": "catalog_and_aggregate_counts_read",
+      "note": "Separate heliumdb observation recorded 147 relations, 1,559 columns, 147 public routines, 67 public triggers and 972 rule_records. The stored test label is not an environment classification. Full row payloads, identity to the running application and wider project database discovery remain unresolved. Evidence: research/rules-mining/replit-development-table-catalog.csv and the task inspection checkpoint; cross-project findResources was unavailable."
     }
   ],
   "notionLocators": [

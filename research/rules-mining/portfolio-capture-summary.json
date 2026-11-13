@@ -492,8 +492,8 @@
   ],
   "workbooks": {
     "knownNativeWorkbooks": 367,
-    "capturedNativeWorkbooks": 14,
-    "versionBoundNativeWorkbooks": 11,
+    "capturedNativeWorkbooks": 25,
+    "versionBoundNativeWorkbooks": 22,
     "inspection": "discovered_unread",
     "scope": "Full-grid capture is not semantic review; legacy captures have no before/after version witness. Other Drive file types remain in the original census."
   },
