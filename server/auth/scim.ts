@@ -224,11 +224,11 @@ export class ScimService {
 
   // ---------- visibility and shape ----------
 
-  /** People the State's SCIM client may see: humans, never the break-glass administrator (DE-7.7) and never service accounts. */
+  /** Agency-managed humans only: neither recovery owner nor break-glass identity can be taken over by userName matching. */
   private visible(alias = 'u'): {sql: string; params: string[]} {
     const bg = this.cfg.breakGlass?.email.toLowerCase() ?? '';
     return {
-      sql: `${alias}.agency_id=$1 AND ${alias}.kind='human' AND lower(${alias}.email)<>$2`,
+      sql: `${alias}.agency_id=$1 AND ${alias}.kind='human' AND lower(${alias}.email)<>$2 AND NOT EXISTS (SELECT 1 FROM user_roles own WHERE own.user_id=${alias}.id AND own.role_id='software_owner')`,
       params: [this.cfg.agencyId, bg],
     };
   }

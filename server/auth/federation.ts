@@ -107,11 +107,33 @@ const PHISHING_RESISTANT_ACR = ['phr', 'phrh'];
 
 /** A page path inside the web app, or undefined. The finish always redirects to "/#" plus this path, so it can never leave the platform's own address. */
 export function safeReturnTo(v: unknown): string | undefined {
-  return typeof v === 'string' &&
-    v.length <= 300 &&
-    /^\/(?!\/)[A-Za-z0-9._~/%?=&-]*$/.test(v)
-    ? v
-    : undefined;
+  if (
+    typeof v !== 'string' ||
+    v.length > 300 ||
+    !/^\/(?!\/)[A-Za-z0-9._~/%?=&-]*$/.test(v)
+  )
+    return undefined;
+
+  // Check repeated decoding too: a browser/router may decode a value more
+  // than once, turning encoded slashes, backslashes or line breaks into a
+  // different destination after this boundary.
+  let decoded = v;
+  for (let i = 0; i < 8; i++) {
+    if (
+      !decoded.startsWith('/') ||
+      decoded.startsWith('//') ||
+      /[\\\p{Cc}]/u.test(decoded)
+    )
+      return undefined;
+    if (!decoded.includes('%')) return v;
+    if (/%(?![0-9a-f]{2})/i.test(decoded)) return undefined;
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -241,6 +263,14 @@ export class Federation {
     await this.purgeExpired();
     const p = this.oidcProvider(id);
     const cfg = await this.oidcConfig(p);
+    const authorizationEndpoint = cfg.serverMetadata().authorization_endpoint;
+    if (typeof authorizationEndpoint !== 'string')
+      throw new AuthError(
+        'idp_invalid',
+        'Identity provider has no authorization endpoint',
+        503,
+      );
+    checkOutbound(authorizationEndpoint, this.cfg.outboundHosts);
     const verifier = client.randomPKCECodeVerifier();
     const challenge = await client.calculatePKCECodeChallenge(verifier);
     const state = client.randomState();

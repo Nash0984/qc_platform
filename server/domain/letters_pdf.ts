@@ -9,6 +9,7 @@
  * Access: none - helper code; the callers in domain/letters check `letter:send` and case access before asking for a PDF.
  */
 import {createHash} from 'node:crypto';
+import {isAbsolute} from 'node:path';
 import {PDFDocument, PDFName} from 'pdf-lib';
 import {chromium, type Browser, type BrowserContext} from 'playwright-core';
 import {DomainError} from './errors.js';
@@ -98,6 +99,22 @@ export function browserEnv(
   );
 }
 
+/** Explicit system-browser configuration, or Playwright's bundled browser when unset. Never silently falls back from a bad override. */
+export function pdfBrowserOptions(from: NodeJS.ProcessEnv = process.env) {
+  const executablePath = from.QCP_PDF_BROWSER_EXECUTABLE;
+  if (executablePath !== undefined && !isAbsolute(executablePath))
+    throw new DomainError(
+      'pdf_unavailable',
+      'The PDF browser configuration needs an absolute executable path. Ask your administrator to correct QCP_PDF_BROWSER_EXECUTABLE.',
+      HTTP_SERVICE_UNAVAILABLE,
+    );
+  return {
+    headless: true,
+    env: browserEnv(from),
+    ...(executablePath !== undefined ? {executablePath} : {}),
+  };
+}
+
 /**
  * A page context for letters: JavaScript off, offline, and every request aborted except the page's own content
  * (`about:` and `data:` addresses). A letter that names an outside picture, font or style sheet still prints, without it.
@@ -120,8 +137,9 @@ async function browser(): Promise<Browser> {
     if (b?.isConnected()) return b;
     browserPromise = undefined;
   }
-  // Playwright finds the browser itself, in PLAYWRIGHT_BROWSERS_PATH when that is set.
-  browserPromise = chromium.launch({headless: true, env: browserEnv()});
+  // An explicit system browser is supported; otherwise Playwright uses its
+  // own installed browser (and PLAYWRIGHT_BROWSERS_PATH, when configured).
+  browserPromise = chromium.launch(pdfBrowserOptions());
   try {
     return await browserPromise;
   } catch (e) {

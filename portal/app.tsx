@@ -65,7 +65,6 @@ import CallCenter from '@/pages/call_center';
 import Configuration from '@/pages/configuration';
 import Reports from '@/pages/reports';
 import PaymentRate from '@/pages/payment_rate';
-import PolicyChat from '@/pages/policy_chat';
 import {Users, Audit, How, Account} from '@/pages/admin';
 
 /** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
@@ -134,7 +133,7 @@ export default function App() {
       // Within 10 minutes of the hourly sign-in check, a page change is the moment to take it: nothing is half typed.
       if (recheckSoon() && recheckTrip(next)) return;
       const doc = document as Document & {
-        startViewTransition?: (cb: () => void) => unknown;
+        startViewTransition?: (cb: () => void) => {ready: Promise<void>};
       };
       // A short cross-fade of the page body; skipped when the browser lacks it or the user asked for less motion.
       if (
@@ -142,7 +141,14 @@ export default function App() {
         matchMedia('(prefers-reduced-motion: reduce)').matches
       )
         setRoute(next);
-      else doc.startViewTransition(() => flushSync(() => setRoute(next)));
+      else {
+        const transition = doc.startViewTransition(() =>
+          flushSync(() => setRoute(next)),
+        );
+        // A newer navigation may cancel only the cross-fade. The route still updates;
+        // consume the visual ready rejection rather than producing an unhandled page error.
+        void transition.ready.catch(() => undefined);
+      }
     };
     const out = () => setAuthed(false);
     window.addEventListener('hashchange', h);
@@ -220,7 +226,7 @@ export default function App() {
     configuration: Configuration,
     reports: Reports,
     'payment-error-rate': PaymentRate,
-    chat: PolicyChat,
+    chat: Manual,
     board: Board,
     ops: Ops,
     alerts: Alerts,

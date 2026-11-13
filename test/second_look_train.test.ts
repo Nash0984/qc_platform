@@ -70,7 +70,7 @@ test('finds a planted pattern and keeps it because it holds on later cases', () 
   const res = learnRules({
     train: build(M1, 200, p, 1),
     validation: build(M2, 200, p, 2),
-    provenance: 'real',
+    provenance: 'seeded',
   });
   assert.ok(res.list.rules.length >= 1);
   assert.ok(
@@ -79,7 +79,15 @@ test('finds a planted pattern and keeps it because it holds on later cases', () 
     ),
   );
   assert.ok(res.card.rules.every(r => r.validation.n >= 0));
-  assert.equal(res.card.claimAllowed, true);
+  assert.equal(res.card.claimAllowed, false);
+  assert.ok(res.card.warnings.some(w => w.startsWith('Seeded labels')));
+  assert.ok(
+    res.list.rules
+      .flatMap(rule => rule.conditions)
+      .every(
+        condition => Number(condition.value.toPrecision(3)) === condition.value,
+      ),
+  );
 });
 
 test('drops a pattern that vanishes on later cases', () => {
@@ -87,7 +95,7 @@ test('drops a pattern that vanishes on later cases', () => {
   const res = learnRules({
     train: build(M1, 200, early, 3),
     validation: build(M2, 200, () => 0.06, 4),
-    provenance: 'real',
+    provenance: 'seeded',
   });
   assert.equal(res.list.rules.length, 0);
   assert.ok(
@@ -102,7 +110,7 @@ test('admits a planted pattern through the false-discovery pass with a tiny p va
   const res = learnRules({
     train: build(M1, 200, p, 11),
     validation: build(M2, 200, p, 12),
-    provenance: 'real',
+    provenance: 'seeded',
   });
   const kept = res.card.rules.filter(r => r.kept);
   assert.ok(kept.length >= 1);
@@ -147,7 +155,7 @@ test('finds nothing in noise', () => {
   const res = learnRules({
     train: build(M1, 200, () => 0.1, 5),
     validation: build(M2, 200, () => 0.1, 6),
-    provenance: 'real',
+    provenance: 'seeded',
   });
   assert.equal(res.list.rules.length, 0);
 });

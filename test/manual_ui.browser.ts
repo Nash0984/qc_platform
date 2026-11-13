@@ -1,0 +1,315 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Exercises the live manual workspace in Chromium using isolated synthetic source text and normal sign-in.
+ * @module manual_ui.browser
+ * @remarks
+ * Data handled: fabricated manual sections, editions and the seeded demo staff account only. Screenshots are ignored generated output.
+ * Access: the browser receives a normal test session; the test refuses configured external databases.
+ */
+import {randomUUID} from 'node:crypto';
+import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {chromium} from 'playwright-core';
+import {AlertService} from '../server/domain/alerts.js';
+import {ManualService} from '../server/domain/manual.js';
+import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+
+const fixture = (first: string) =>
+  `1220 Synthetic source review
+TEST FIXTURE ONLY. ${first} No policy guidance or case decisions.
+1231 Synthetic calculation review
+TEST FIXTURE ONLY. This section exercises a linked engine expression only.
+`;
+
+test('the live manual keeps source identity, rules, edition history and streaming chat together', async () => {
+  assert.ok(
+    [
+      'DATABASE_URL',
+      'DATABASE_URL_DIRECT',
+      'TEST_DATABASE_URL',
+      'TEST_DATABASE_URL_DIRECT',
+    ].every(key => !process.env[key]),
+    'Browser checks require isolated synthetic storage; remove inherited database configuration from the test process.',
+  );
+
+  const out = 'generated-artifacts/reports/verification';
+  mkdirSync(out, {recursive: true});
+  const e = await apiEnv();
+  const user = await e.db.query<{id: string}>(
+    'SELECT id FROM users WHERE email=$1',
+    ['policy@demo.example'],
+  );
+  assert.ok(user.rows[0], 'synthetic policy staff account exists');
+  const policy = await e.auth.principalOf(user.rows[0].id, 2, new Date());
+  const manuals = new ManualService(
+    e.db,
+    e.cfg,
+    e.audit,
+    new AlertService(e.db, e.cfg, e.audit),
+  );
+  const profile = await manuals.saveProfile(policy, {
+    name: `Synthetic UI profile ${randomUUID()}`,
+    profile: {
+      mode: 'heading',
+      pattern: '^(?<section>\\d+(?:\\.\\d+)*)\\s+(?<title>.+)$',
+    },
+  });
+  const family = `Synthetic UI manual ${randomUUID()}`;
+  await manuals.loadBook(policy, {
+    family,
+    title: 'Synthetic policy source for UI verification',
+    edition: '2025',
+    effectiveOn: '2025-01-01',
+    profileId: profile.id,
+    text: fixture('This is the original synthetic edition.'),
+  });
+  await manuals.loadBook(policy, {
+    family,
+    title: 'Synthetic policy source for UI verification',
+    edition: '2026',
+    effectiveOn: '2026-07-01',
+    profileId: profile.id,
+    text: fixture('This is the changed synthetic edition.'),
+  });
+
+  cpSync('public', WEB_ROOT, {recursive: true});
+  const browser = await chromium.launch(pdfBrowserOptions());
+  const errors: string[] = [];
+  const results: object[] = [];
+  try {
+    const jar = await e.signin('policy@demo.example');
+    await e.app.listen({port: 3999, host: '127.0.0.1'});
+    const context = await browser.newContext();
+    const cut = jar.cookie!.indexOf('=');
+    await context.addCookies([
+      {
+        name: jar.cookie!.slice(0, cut),
+        value: jar.cookie!.slice(cut + 1),
+        url: BASE_URL,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+
+    await page.setViewportSize({width: 1280, height: 900});
+    await page.goto(`${BASE_URL}/#/manual`);
+    await page
+      .getByRole('heading', {name: 'Living policy manual'})
+      .waitFor({timeout: 30_000});
+    await page
+      .getByText('TEST FIXTURE ONLY.', {exact: false})
+      .first()
+      .waitFor();
+    await page.getByRole('tab', {name: 'Read and ask'}).focus();
+    await page.keyboard.press('ArrowRight');
+    await page
+      .locator('[role="tab"]:focus')
+      .filter({hasText: 'Flags and changes'})
+      .waitFor();
+    assert.match(
+      await page.locator(':focus').innerText(),
+      /Flags and changes/,
+      'arrow keys move through manual tabs',
+    );
+    await page.keyboard.press('End');
+    await page
+      .locator('[role="tab"]:focus')
+      .filter({hasText: 'Set up'})
+      .waitFor();
+    assert.match(await page.locator(':focus').innerText(), /Set up/);
+    await page.keyboard.press('Home');
+    await page
+      .locator('[role="tab"]:focus')
+      .filter({hasText: 'Read and ask'})
+      .waitFor();
+    assert.match(await page.locator(':focus').innerText(), /Read and ask/);
+    assert.equal(
+      await page.evaluate<string>(
+        'getComputedStyle(document.activeElement).outlineWidth',
+      ),
+      '3px',
+      'keyboard focus stays visible',
+    );
+    assert.match(
+      await page.locator('.pm-manual').innerText(),
+      /Current edition/,
+    );
+    const fingerprint = page.locator('.pm-source-fingerprint');
+    await fingerprint.locator('summary').click();
+    assert.match(
+      await fingerprint.innerText(),
+      /SHA-256[\s\S]*sha256:[a-f0-9]{64}[\s\S]*does not verify/i,
+    );
+
+    const ruleCards = page.locator('.pm-rule-card');
+    assert.ok((await ruleCards.count()) > 0, 'linked rules appear in the book');
+    const ruleText = await ruleCards.allInnerTexts();
+    assert.match(ruleText.join('\n'), /qc\.(chosen_allot|diff)/);
+    assert.match(ruleText.join('\n'), /Source citation:/);
+    const formula = page.locator('.pm-rule-details').first();
+    if (await formula.count()) {
+      await formula.locator('summary').click();
+      assert.ok((await formula.locator('pre').innerText()).length > 0);
+    }
+
+    await page.getByRole('button', {name: 'Edition history'}).click();
+    const history = page.locator('#manual-edition-history');
+    await history.getByRole('button', {name: /Edition 2025/}).click();
+    assert.match(
+      await page.locator('.pm-edition-status').innerText(),
+      /Older edition/,
+    );
+
+    await page.setViewportSize({width: 390, height: 844});
+    await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
+    const menu = page.getByRole('button', {name: /Contents/});
+    assert.ok(
+      await menu.isVisible(),
+      'phone has a collapsible contents control',
+    );
+    await menu.click();
+    assert.ok(
+      await page.getByRole('navigation', {name: 'Manual contents'}).isVisible(),
+      'the contents control opens the real section list',
+    );
+    const beforeSize = await page.evaluate<string>(
+      'getComputedStyle(document.querySelector(".pm-section-source-text")).fontSize',
+    );
+    await page.getByRole('button', {name: 'Increase policy text size'}).click();
+    const afterSize = await page.evaluate<string>(
+      'getComputedStyle(document.querySelector(".pm-section-source-text")).fontSize',
+    );
+    assert.notEqual(
+      afterSize,
+      beforeSize,
+      'text sizing control changes source text',
+    );
+    await page.getByRole('button', {name: 'Wide text'}).click();
+    assert.equal(
+      await page.evaluate<string>(
+        'getComputedStyle(document.querySelector(".pm-section-source-text")).maxWidth',
+      ),
+      'none',
+      'wide-reading control expands the source text',
+    );
+    const noOverflow = await page.evaluate<boolean>(
+      'document.documentElement.scrollWidth <= innerWidth + 1',
+    );
+    assert.ok(noOverflow, 'phone layout has no horizontal page overflow');
+    await page
+      .getByRole('button', {name: 'Ask about this section'})
+      .first()
+      .click();
+    assert.equal(
+      await page.evaluate(
+        'document.activeElement === document.getElementById("chat-q")',
+      ),
+      true,
+      'asking about a section moves focus to the embedded conversation on phone',
+    );
+    await page.evaluate('window.scrollTo(0, 0)');
+    await page.screenshot({
+      path: `${out}/living-policy-manual-phone.png`,
+    });
+    results.push({viewport: 'phone', noOverflow, editionHistory: true});
+
+    await page.setViewportSize({width: 768, height: 1024});
+    const tabletNoOverflow = await page.evaluate<boolean>(
+      'document.documentElement.scrollWidth <= innerWidth + 1',
+    );
+    assert.ok(
+      tabletNoOverflow,
+      'tablet layout has no horizontal page overflow',
+    );
+    assert.ok(
+      await page.getByRole('button', {name: /contents/i}).isVisible(),
+      'tablet keeps its section contents collapsible',
+    );
+    await page.screenshot({
+      path: `${out}/living-policy-manual-tablet.png`,
+    });
+    results.push({viewport: 'tablet', noOverflow: tabletNoOverflow});
+
+    await page.getByRole('tab', {name: 'Flags and changes'}).click();
+    assert.ok(
+      (await page.locator('.pm-manual-subpage').innerText()).length > 0,
+      'the live review queue remains inside the manual',
+    );
+    assert.match(
+      await page.locator('.pm-manual-subpage').innerText(),
+      /director decides|No open flags/i,
+    );
+    await page.getByRole('tab', {name: 'Set up'}).click();
+    assert.match(
+      await page.locator('.pm-manual-subpage').innerText(),
+      /How each kind of document is cut into pages/i,
+    );
+    await page.getByRole('tab', {name: 'Read and ask'}).click();
+
+    const question = page.getByLabel('Your question');
+    await question.fill('What does the loaded synthetic policy say?');
+    await question.press('Enter');
+    const conversation = page.locator('#manual-conversation');
+    await conversation
+      .getByText(
+        /^(Sources only|No answer|Drafted by the policy assistant\. Check the sources\.)$/i,
+      )
+      .waitFor({timeout: 30_000});
+    assert.match(
+      await conversation.innerText(),
+      /FNS SNAP QC Policy Memo 25-01/,
+    );
+    assert.match(
+      await conversation.innerText(),
+      /Advice only: a person decides/,
+    );
+
+    await page.setViewportSize({width: 1280, height: 900});
+    const desktopNoOverflow = await page.evaluate<boolean>(
+      'document.documentElement.scrollWidth <= innerWidth + 1',
+    );
+    assert.ok(desktopNoOverflow, 'desktop layout has no horizontal overflow');
+    await page.screenshot({
+      path: `${out}/living-policy-manual-desktop.png`,
+    });
+    assert.deepEqual(errors, [], 'the browser reported no page errors');
+    await page.goto(`${BASE_URL}/#/chat`);
+    await page
+      .getByRole('heading', {name: 'Living policy manual'})
+      .waitFor({timeout: 30_000});
+    assert.ok(
+      await page.getByLabel('Your question').isVisible(),
+      'the legacy chat address opens the same living manual experience',
+    );
+    assert.ok(
+      await page.locator('.pm-book-card').isVisible(),
+      'the chat address also retains source and rule context',
+    );
+    results.push({
+      viewport: 'desktop',
+      noOverflow: desktopNoOverflow,
+      sourceAndRules: true,
+      sharedStreamingChat: true,
+      flagsAndSetup: true,
+      legacyChatRouteUsesManual: true,
+      pageErrors: errors,
+    });
+    writeFileSync(
+      `${out}/living-policy-manual-browser.json`,
+      JSON.stringify(
+        {data: 'isolated synthetic fixtures', results, pageErrors: errors},
+        null,
+        2,
+      ),
+    );
+  } finally {
+    await browser.close();
+    await e.app.close();
+  }
+});

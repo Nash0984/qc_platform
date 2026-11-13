@@ -550,7 +550,8 @@ export default function AccessSettings() {
               <div className="mt-2 flex flex-wrap gap-2">
                 {c.status === 'proposed' &&
                   has('access:approve') &&
-                  c.proposed_by !== mine && (
+                  (c.proposed_by !== mine ||
+                    S.me?.softwareOwner?.soloApproval) && (
                     <Button size="sm" onClick={() => decide(c.id, 'approve')}>
                       Approve
                     </Button>

@@ -13,6 +13,7 @@ import {useEffect, useState, type ReactNode} from 'react';
 import {
   S,
   api,
+  signOut,
   has,
   supervisoryReviewQueue,
   isOpen,
@@ -142,11 +143,16 @@ export function navGroups(
   const out: {group: string; items: Item[]}[] = [];
   for (const p of S.me?.pages ?? []) {
     if (!p.group) continue;
+    // Keep legacy chat access without advertising a second policy product.
+    if (p.key === 'chat' && canOpen('manual')) continue;
     let g = out.find(x => x.group === p.group);
     if (!g) out.push((g = {group: p.group, items: []}));
     g.items.push({
       to: '/' + p.key,
-      label: p.label,
+      label:
+        p.key === 'manual' || p.key === 'chat'
+          ? 'Living policy manual'
+          : p.label,
       icon: ICONS[p.key],
       show: true,
       badge: badgeFor(p.key, counts),
@@ -303,6 +309,14 @@ export function Shell({
   const navFoot = (
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
+      {S.me?.softwareOwner?.enabled && (
+        <p className="mt-1 text-xs">
+          Software owner ·{' '}
+          {S.me.softwareOwner.soloApproval
+            ? 'solo approval enabled'
+            : 'independent approvals'}
+        </p>
+      )}
       <div>{S.me?.user?.roles?.map(roleName).join(', ')}</div>
       <a
         href="#/account"
@@ -321,9 +335,7 @@ export function Shell({
           type="button"
           onClick={async () => {
             try {
-              await api('POST', '/api/auth/logout', {});
-              location.hash = '';
-              location.reload();
+              await signOut();
             } catch (e) {
               toast.error((e as Error).message);
             }

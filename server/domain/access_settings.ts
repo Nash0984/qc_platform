@@ -349,7 +349,7 @@ export class AccessSettingsService {
         409,
       );
     const involved = [r.proposed_by, r.approved_by].filter(Boolean);
-    if (involved.includes(p.id))
+    if (involved.includes(p.id) && !this.policy.soloOwner(p))
       return this.deny(
         p,
         action,

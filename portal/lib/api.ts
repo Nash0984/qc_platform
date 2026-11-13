@@ -26,6 +26,7 @@ export interface Me {
   keyOnly?: boolean;
   notices?: {id: string; kind: string; message: string; createdAt: string}[];
   permissions?: string[];
+  softwareOwner?: {enabled: boolean; soloApproval: boolean};
   pages?: PageView[];
   stepUpValid?: boolean;
   /** The person signed in with a password an administrator set and must choose their own first. */
@@ -61,6 +62,8 @@ interface PublicConfig {
   providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
   mfaMethods: string[];
   localSignIn: 'off' | 'break_glass_only' | 'demo';
+  ownerLocalSignIn?: boolean;
+  clerkEnabled?: boolean;
   /** IANA time zone of the agency (accountManagement.workHours.timeZone). */
   agencyTimeZone: string;
 }
@@ -154,6 +157,20 @@ export class ApiError extends Error {
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 const inflight = new Map<string, Promise<unknown>>();
+let clerkSignOut: (() => Promise<void>) | null = null;
+export function registerClerkSignOut(fn: (() => Promise<void>) | null) {
+  clerkSignOut = fn;
+}
+/** Revoke the QC session before ending the Clerk browser session; native-only sign-in remains supported. */
+export async function signOut(): Promise<void> {
+  await api('POST', '/api/auth/logout', {});
+  S.me = null;
+  S.csrf = null;
+  S.ref = null;
+  inflight.clear();
+  if (clerkSignOut) await clerkSignOut();
+  else location.assign('/');
+}
 /** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
 export function api<T = unknown>(
   method: ApiMethod,

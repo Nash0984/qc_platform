@@ -186,12 +186,18 @@ export function expectedModule(file: string): string {
   return p;
 }
 
-/** Every source file git tracks (or would track), except third-party files, which keep their own license (REUSE.toml). */
+/** QC Platform sources only; the independent mockup artifact has its own tooling. Third-party files keep their own license. */
 export function sourceFiles(): string[] {
   const lic = licensing();
   return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
     .split('\n')
-    .filter(f => f && syntaxOf(f) && !thirdParty(lic.get(f)));
+    .filter(
+      f =>
+        f &&
+        !f.startsWith('artifacts/mockup-sandbox/') &&
+        syntaxOf(f) &&
+        !thirdParty(lic.get(f)),
+    );
 }
 
 /** REUSE.toml carries license lines only for files that are not source code. A source file it also covers has two places to keep current. */

@@ -1,0 +1,9 @@
+- [Preview database isolation](preview-database-isolation.md) — Keep preview data isolated; the owner chose to retain the existing seeded rules unless cleanup is separately approved.
+- [Replit toolchain persistence](replit-toolchain.md) — Verify pinned Node/npm separately and reload the Nix shell after system-package changes.
+- [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.
+- [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
+- [BGL reuse authorization](bgl-reuse-authorization.md) — User confirmed intended BGL reuse, including commercial use; retain attribution and validate model quality separately.
+- [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
+- [Living policy manual](manual-experience.md) — Manual/chat policy facts and citations must come from the shared neurosymbolic engine; this is the core competitive advantage.
+- [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
+- [Project boundaries and engineering posture](project-boundaries-and-code-provenance.md) — Treat QC Platform as a new active build; optimize against current evidence while preserving product and data boundaries.

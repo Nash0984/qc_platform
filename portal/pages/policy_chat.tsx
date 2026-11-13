@@ -9,15 +9,8 @@
  * Access: Any signed-in user; case questions need access to the case; the administrator can turn the feature off.
  */
 import {useEffect, useRef, useState} from 'react';
-import {
-  announceSignIn,
-  api,
-  ApiError,
-  errText,
-  S,
-  fmtD,
-  type Case,
-} from '@/lib/api';
+import {api, errText, fmtD, type Case} from '@/lib/api';
+import {askPolicyStream as askStream} from '@/lib/policy_stream';
 import {useApi} from '@/lib/hooks';
 import {PageHead, Banner, Chip, Loading} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
@@ -59,20 +52,6 @@ interface Turn {
   state: 'waiting' | 'sources' | 'done' | 'failed';
   problem?: string;
 }
-/** What the answer stream sends with each event. */
-interface StreamData {
-  passages?: Passage[];
-  computed?: Computed[];
-  threadId?: string;
-  id?: string;
-  answer?: string | null;
-  mode?: string;
-  provider?: string;
-  modelRejected?: string;
-  notCoveredBySources?: string[];
-  auditHead?: string;
-  message?: string;
-}
 interface ThreadRow {
   id: string;
   title: string;
@@ -95,53 +74,6 @@ const DECISIONS: {key: 'used' | 'not_useful' | 'wrong'; label: string}[] = [
   {key: 'not_useful', label: 'Not useful'},
   {key: 'wrong', label: 'Wrong'},
 ];
-
-/** Reads the server's event stream: sources first, the finished answer last, or a problem. */
-async function askStream(
-  body: object,
-  on: (event: string, data: StreamData) => void,
-): Promise<void> {
-  const url = '/api/policy-chat/ask-stream';
-  const res = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
-      'content-type': 'application/json',
-      ...(S.csrf ? {'x-csrf-token': S.csrf} : {}),
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok || !res.body) {
-    let j: {message?: string; error?: string} | null = null;
-    try {
-      j = await res.json();
-    } catch {
-      /* empty */
-    }
-    announceSignIn(res.status, j?.error, url);
-    throw new ApiError(
-      j?.message || 'The policy chat did not answer. Try again in a minute.',
-      res.status,
-      j?.error,
-    );
-  }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, {stream: true});
-    let i: number;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, i);
-      buf = buf.slice(i + 2);
-      const event = /^event: (.+)$/m.exec(block)?.[1];
-      const data = /^data: (.+)$/m.exec(block)?.[1];
-      if (event && data) on(event, JSON.parse(data));
-    }
-  }
-}
 
 /** One cited source as a numbered chip; it opens the whole quote in the side panel. */
 function SourceChip({
@@ -310,12 +242,20 @@ function Message({
 }
 
 /** Ask about policy. A conversation, not a form: follow-ups are read in context, every answer shows its sources, and the eligibility rules do the calculating. */
-export default function PolicyChat() {
+export default function PolicyChat({
+  embedded = false,
+  contextCaseId,
+  sectionContext,
+}: {
+  embedded?: boolean;
+  contextCaseId?: string;
+  sectionContext?: {section: string; title: string};
+}) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [caseId, setCaseId] = useState('');
+  const [caseId, setCaseId] = useState(contextCaseId ?? '');
   const [src, setSrc] = useState<Passage | null>(null);
   const [showList, setShowList] = useState(false);
   const status = useApi<{
@@ -330,9 +270,14 @@ export default function PolicyChat() {
   const cases = useApi<Case[]>('/api/cases');
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    end.current?.scrollIntoView({behavior: 'smooth', block: 'end'});
-  }, [turns]);
+    if (embedded && transcript.current)
+      transcript.current.scrollTop = transcript.current.scrollHeight;
+    else end.current?.scrollIntoView({behavior: 'smooth', block: 'end'});
+  }, [turns, embedded]);
   useEffect(() => {
     const el = box.current;
     if (el) {
@@ -341,12 +286,25 @@ export default function PolicyChat() {
     }
   }, [q]);
   const off = status.data?.enabled === false;
+  const prefix = sectionContext
+    ? `About section ${sectionContext.section} ${sectionContext.title}: `
+    : '';
+  const maxQuestion = Math.max(0, 1000 - prefix.length);
   const patch = (key: string, p: Partial<Turn>) =>
     setTurns(all => all.map(t => (t.key === key ? {...t, ...p} : t)));
 
   const send = async (text = q) => {
     const question = text.trim();
-    if (question.length < 3 || busy || off) return;
+    if (
+      question.length < 3 ||
+      question.length > maxQuestion ||
+      busy ||
+      off ||
+      request.current
+    )
+      return;
+    const controller = new AbortController();
+    request.current = controller;
     const key = crypto.randomUUID();
     setQ('');
     setBusy(true);
@@ -355,8 +313,12 @@ export default function PolicyChat() {
     let ended = false;
     try {
       await askStream(
-        {question, ...(threadId ? {threadId} : caseId ? {caseId} : {})},
+        {
+          question: prefix + question,
+          ...(threadId ? {threadId} : caseId ? {caseId} : {}),
+        },
         (event, d) => {
+          if (ended || controller.signal.aborted) return;
           if (event === 'answer' || event === 'problem') ended = true;
           if (event === 'sources')
             patch(key, {
@@ -379,24 +341,36 @@ export default function PolicyChat() {
               auditHead: d.auditHead,
             });
           } else if (event === 'problem')
-            patch(key, {state: 'failed', problem: d.message});
+            patch(key, {
+              state: 'failed',
+              passages: undefined,
+              computed: undefined,
+              problem: d.message,
+            });
         },
+        controller.signal,
       );
       if (!ended)
         patch(key, {
           state: 'failed',
+          passages: undefined,
+          computed: undefined,
           problem:
             'The answer stopped before it was finished. Ask the question again.',
         });
     } catch (e) {
       patch(key, {
         state: 'failed',
-        problem:
-          e instanceof TypeError
+        passages: undefined,
+        computed: undefined,
+        problem: controller.signal.aborted
+          ? 'Stopped receiving. The server may still record the question.'
+          : e instanceof TypeError
             ? 'The question did not reach the server. Check your connection and ask again.'
             : errText(e),
       });
     }
+    request.current = null;
     setBusy(false);
     box.current?.focus();
   };
@@ -430,6 +404,7 @@ export default function PolicyChat() {
     }
   };
   const fresh = () => {
+    if (busy) return;
     setTurns([]);
     setThreadId(undefined);
     setQ('');
@@ -437,8 +412,13 @@ export default function PolicyChat() {
     box.current?.focus();
   };
   const openThread = async (id: string) => {
+    if (busy) return;
     try {
       const t = await api<Thread>('GET', `/api/policy-chat/threads/${id}`);
+      if (contextCaseId && t.caseId !== contextCaseId) {
+        toast.error('This conversation is not about the case in view.');
+        return;
+      }
       setThreadId(t.id);
       setCaseId(t.caseId ?? '');
       setShowList(false);
@@ -466,10 +446,12 @@ export default function PolicyChat() {
 
   return (
     <>
-      <PageHead
-        title="Policy chat"
-        sub="Ask what the rules say. Every answer shows the sources it came from, and the eligibility rules do all the calculating."
-      />
+      {!embedded && (
+        <PageHead
+          title="Living policy manual"
+          sub="Ask what the rules say. Every answer shows its sources, and the existing eligibility rules do all the calculating."
+        />
+      )}
       {off && (
         <div className="mb-4">
           <Banner tone="warn">
@@ -477,12 +459,23 @@ export default function PolicyChat() {
           </Banner>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+      <div
+        className={
+          embedded
+            ? 'grid min-w-0 gap-3'
+            : 'grid gap-6 lg:grid-cols-[16rem_1fr]'
+        }
+      >
         <aside
           aria-label="Your conversations"
-          className={`${showList ? 'block' : 'hidden'} lg:block`}
+          className={`${showList ? 'block' : 'hidden'} ${embedded ? '' : 'lg:block'}`}
         >
-          <Button className="mb-3 w-full" variant="outline" onClick={fresh}>
+          <Button
+            className="mb-3 w-full"
+            variant="outline"
+            onClick={fresh}
+            disabled={busy}
+          >
             New chat
           </Button>
           {threads.loading ? (
@@ -498,6 +491,7 @@ export default function PolicyChat() {
                   <button
                     type="button"
                     onClick={() => openThread(t.id)}
+                    disabled={busy}
                     aria-current={t.id === threadId ? 'true' : undefined}
                     className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? 'bg-muted font-bold' : ''}`}
                   >
@@ -513,48 +507,61 @@ export default function PolicyChat() {
         </aside>
         <section aria-label="Conversation" className="min-w-0">
           <Button
-            className="mb-3 lg:hidden"
+            className={embedded ? 'mb-3' : 'mb-3 lg:hidden'}
             variant="outline"
             size="sm"
             onClick={() => setShowList(v => !v)}
           >
             {showList ? 'Hide conversations' : 'Your conversations'}
           </Button>
-          {!turns.length ? (
-            <div className="mb-6 rounded-lg border bg-card p-6">
-              <h2 className="mb-1 text-xl font-bold">
-                What do you want to know?
-              </h2>
-              <p className="mb-4 text-muted-foreground">
-                Ask in your own words. You can pick a case below to ask with its
-                figures in view.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {SUGGESTIONS.map(s => (
-                  <Button
-                    key={s}
-                    variant="outline"
-                    size="sm"
-                    disabled={off || busy}
-                    onClick={() => send(s)}
-                  >
-                    {s}
-                  </Button>
-                ))}
+          <div
+            ref={transcript}
+            className={
+              embedded
+                ? 'max-h-[55vh] overflow-y-auto overscroll-contain pr-1'
+                : ''
+            }
+            role="log"
+            aria-label="Policy conversation"
+            aria-live="polite"
+            aria-relevant="additions text"
+          >
+            {!turns.length ? (
+              <div className="mb-6 rounded-lg border bg-card p-6">
+                <h2 className="mb-1 text-xl font-bold">
+                  What do you want to know?
+                </h2>
+                <p className="mb-4 text-muted-foreground">
+                  Ask in your own words. You can pick a case below to ask with
+                  its figures in view.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {SUGGESTIONS.map(s => (
+                    <Button
+                      key={s}
+                      variant="outline"
+                      size="sm"
+                      disabled={off || busy || s.length > maxQuestion}
+                      onClick={() => send(s)}
+                    >
+                      {s}
+                    </Button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : (
-            turns.map(t => (
-              <Message
-                key={t.key}
-                t={t}
-                open={setSrc}
-                decide={decide}
-                onCopy={copy}
-              />
-            ))
-          )}
-          <div ref={end} />
+            ) : (
+              turns.map(t => (
+                <Message
+                  key={t.key}
+                  t={t}
+                  open={setSrc}
+                  decide={decide}
+                  onCopy={copy}
+                />
+              ))
+            )}
+            <div ref={end} />
+          </div>
           <form
             onSubmit={e => {
               e.preventDefault();
@@ -570,6 +577,7 @@ export default function PolicyChat() {
                 id="chat-q"
                 ref={box}
                 rows={1}
+                maxLength={maxQuestion}
                 value={q}
                 onChange={e => setQ(e.target.value)}
                 disabled={off}
@@ -599,7 +607,7 @@ export default function PolicyChat() {
                     id="chat-case"
                     value={caseId}
                     onChange={e => setCaseId(e.target.value)}
-                    disabled={!!threadId || off}
+                    disabled={!!threadId || off || busy || !!contextCaseId}
                     className="max-w-48 rounded-md border bg-background px-2 py-1"
                   >
                     <option value="">None</option>
@@ -610,18 +618,36 @@ export default function PolicyChat() {
                     ))}
                   </select>
                 </div>
-                <Button
-                  type="submit"
-                  disabled={busy || q.trim().length < 3 || off}
-                >
-                  {busy ? 'Working…' : 'Ask'}
-                </Button>
+                {busy ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => request.current?.abort()}
+                  >
+                    Stop receiving
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    disabled={
+                      q.trim().length < 3 ||
+                      q.trim().length > maxQuestion ||
+                      maxQuestion < 3 ||
+                      off
+                    }
+                  >
+                    Ask
+                  </Button>
+                )}
               </div>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               Press Enter to send, Shift and Enter for a new line. Do not enter
               a Social Security number; it is removed before the question is
               stored. Answers are advice only and never change a case.
+              {embedded
+                ? ' The reading section is reference context. Applicable rules use the case sample month, or today when no case is selected.'
+                : ''}
               {status.data && !status.data.modelConfigured
                 ? ' Answers show sources only. No summary is written.'
                 : ''}

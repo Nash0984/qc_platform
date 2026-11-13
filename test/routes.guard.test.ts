@@ -16,6 +16,7 @@ import {randomBytes} from 'node:crypto';
 import {apiEnv, BASE_URL, bootWorld, openTestDb, WEB_ROOT} from './support.js';
 import {loadStateConfig} from '../server/config.js';
 import {buildApp} from '../server/app.js';
+import {parsePublishableKey} from '@clerk/shared/keys';
 
 /** Public on purpose: sign-in itself, the health check, the sign-in provider list, and the three callers that carry their own credential (provider signature, SCIM token, identity-provider redirect). */
 const PUBLIC = [
@@ -24,6 +25,7 @@ const PUBLIC = [
   /^\/api\/auth\/login$/,
   /^\/api\/auth\/me$/,
   /^\/api\/auth\/providers$/,
+  /^\/api\/auth\/clerk\/session$/,
   /^\/api\/auth\/(oidc|saml)\//,
   /^\/api\/notifications\/inbound$/,
   /^\/scim\/v2\//,
@@ -95,6 +97,10 @@ test('a made-up API key does not open any route', async () => {
 });
 
 test('every reply carries the security headers; HSTS is sent only over https', async () => {
+  const clerkHost = parsePublishableKey(
+    process.env.CLERK_PUBLISHABLE_KEY,
+  )?.frontendApi;
+  const source = clerkHost ? ` https://${clerkHost}` : '';
   const w = await bootWorld();
   try {
     for (const url of ['/api/health', '/api/nope', '/']) {
@@ -102,7 +108,7 @@ test('every reply carries the security headers; HSTS is sent only over https', a
       const h = r.headers;
       assert.equal(
         h['content-security-policy'],
-        "default-src 'self';img-src 'self' data:;style-src 'self' 'unsafe-inline';script-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",
+        `default-src 'self';img-src 'self' data:${source} https://img.clerk.com;style-src 'self' 'unsafe-inline';script-src 'self'${source} https://challenges.cloudflare.com https://cdn.protect.clerk.com https://*.client.protect.clerk.com;connect-src 'self'${source} https://challenges.cloudflare.com https://*.protect.clerk.com https://*.client.protect.clerk.com:*;frame-src 'self'${source} https://challenges.cloudflare.com;worker-src 'self' blob:;frame-ancestors 'none';base-uri 'none';form-action 'self'`,
         url,
       );
       assert.equal(h['x-frame-options'], 'DENY', url);

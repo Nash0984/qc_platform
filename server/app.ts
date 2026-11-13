@@ -152,6 +152,8 @@ import {registerScimRoutes} from './routes/scim.js';
 import {ScimService} from './auth/scim.js';
 import {Provisioning} from './auth/provisioning.js';
 import {registerStaffRoutes} from './routes/staff.js';
+import {installClerk} from './routes/clerk.js';
+import {installClerkProxy} from './auth/clerk_proxy.js';
 
 export type {Deps};
 
@@ -234,6 +236,7 @@ async function createCoreServices(d: Deps) {
     logController: new LogController({disableRequestLogging: true}),
     trustProxy: d.trustedProxies?.length ? d.trustedProxies : false,
   });
+  await installClerkProxy(app, d.baseUrl);
   // Identity providers post HTML forms: the SAML response (SAML 2.0 HTTP-POST binding) and the OIDC back-channel logout token.
   app.addContentTypeParser(
     'application/x-www-form-urlencoded',
@@ -243,7 +246,11 @@ async function createCoreServices(d: Deps) {
   );
   // The PDF browser for letters starts on first use; closing the app closes it, so no Chromium process is left running.
   app.addHook('onClose', closePdfBrowser);
-  const audit = new Audit(d.db, d.cfg.agencyId);
+  const audit = new Audit(
+    d.db,
+    d.cfg.agencyId,
+    d.cfg.softwareOwnership.soloApproval,
+  );
   // Every refused outbound call made with this app's outboundHosts list is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike. Another app in the same process audits its own.
   const stopOutboundAudit = onOutboundRefused(d.cfg.outboundHosts, ({host}) => {
     audit
@@ -329,6 +336,7 @@ async function createCoreServices(d: Deps) {
     openStream,
   };
 
+  installClerk(hub, d.clerkVerifier);
   registerAuthRoutes(hub);
   registerReferenceRoutes(hub);
   registerCaseRoutes(hub);

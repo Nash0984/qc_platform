@@ -173,7 +173,7 @@ export class DocumentRetentionService {
     if (!x) throw new DomainError('not_found', 'Disposal not found', 404);
     if (x.status !== 'proposed')
       throw new DomainError('wrong_state', 'Not open for a decision', 409);
-    if (x.proposed_by === p.id)
+    if (x.proposed_by === p.id && !this.docs.policy.soloOwner(p))
       return this.docs.deny(
         p,
         'document.disposal.decide',

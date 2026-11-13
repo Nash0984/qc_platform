@@ -34,6 +34,8 @@ declare module 'fastify' {
 }
 
 export interface Deps {
+  /** Injectable provider boundary for isolated tests; never supplied from a request or environment flag. */
+  clerkVerifier?: import('../auth/clerk.js').ClerkVerifier;
   db: Db;
   cfg: AgencyConfig;
   key: Buffer;

@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); X-21.1; settings/policy/base.json; settings/agencies
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin.
+ * Access: none - read at start-up. software:own is reserved to the unscoped human software-owner role. An agency's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the agency's grades and never lets a grade read itself. It checks that gate HG-14 (privileged role grant) exists and asks for a fresh second factor, that every role holding user:admin and the roles that decide gates HG-13 and HG-14 are in accountManagement.privilegedRoles, and that HG-14's role does not hold user:admin.
  */
 import {deliveredJurisdictions} from './rules/jurisdictions.js';
 import {readFileSync} from 'node:fs';
@@ -85,10 +85,13 @@ const RoleId = z
 
 /** The roles a agency has named for a job, as a list of ids. */
 export function rolesFor(
-  cfg: Pick<AgencyConfig, 'roleFunctions'>,
+  cfg: Pick<AgencyConfig, 'roleFunctions'> &
+    Partial<Pick<AgencyConfig, 'roles'>>,
   fn: keyof AgencyConfig['roleFunctions'],
 ): string[] {
-  return cfg.roleFunctions[fn];
+  return cfg.roles?.software_owner?.kind === 'human'
+    ? [...new Set([...cfg.roleFunctions[fn], 'software_owner'])]
+    : cfg.roleFunctions[fn];
 }
 
 /** A role's display name: the agency's own word for it in `vocabulary` when it has one, otherwise the role id made readable ("system_admin" becomes "System admin"). The portal's roleName in portal/lib/api.ts gives the same result. */
@@ -194,6 +197,13 @@ export const AgencyConfigSchema = z.object({
   }),
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
+  /** Reserved software ownership. Solo approval is an explicit exception, not an agency administrator privilege. */
+  softwareOwnership: z
+    .object({
+      soloApproval: z.boolean().default(false),
+      localSignIn: z.boolean().default(false),
+    })
+    .prefault({}),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
   /** Which of this agency's roles do each job the product needs done (for example, who counts as a reviewer). A agency renames or adds roles here, not in code. */
   roleFunctions: z.object({
@@ -870,6 +880,25 @@ export function validateInvariants(c: AgencyConfig): string[] {
 /** A privileged role is given only when a second person approves it at gate HG-14 (NIST 800-53 AC-5, AC-2(7)). The people who give accounts and roles, and the people who decide sign-in resets and role grants, hold privileged roles themselves. */
 function grantProblems(c: AgencyConfig): string[] {
   const errs: string[] = [];
+  if (
+    c.roles.software_owner?.kind !== 'human' ||
+    !c.roles.software_owner.permissions.includes('software:own')
+  )
+    errs.push(
+      'software_owner is a reserved human role and must retain software:own',
+    );
+  const owner = c.roles.software_owner;
+  if (
+    owner &&
+    (!owner.casework ||
+      owner.readOnly ||
+      owner.postTransmissionOnly ||
+      owner.officeScoped ||
+      owner.staffScoped)
+  )
+    errs.push(
+      'software_owner must retain full human workflow access without staff, office or post-transmission role restrictions',
+    );
   const grant = c.humanGates.find(g => g.id === 'HG-14');
   if (!grant)
     errs.push(
@@ -950,6 +979,24 @@ export function loadStateConfig(
     );
   }
   const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));
+  for (const [env, key] of [
+    ['QCP_SOFTWARE_OWNER_SOLO', 'soloApproval'],
+    ['QCP_SOFTWARE_OWNER_LOCAL', 'localSignIn'],
+  ] as const) {
+    const value = process.env[env];
+    if (value !== undefined) {
+      if (value !== '0' && value !== '1')
+        throw new Error(`${env} must be 0 or 1`);
+      c.softwareOwnership[key] = value === '1';
+    }
+  }
+  c.accountManagement.privilegedRoles = [
+    ...new Set([...c.accountManagement.privilegedRoles, 'software_owner']),
+  ];
+  if (c.softwareOwnership.soloApproval)
+    c.accountManagement.notifyRoles = [
+      ...new Set([...c.accountManagement.notifyRoles, 'software_owner']),
+    ];
   const errs = validateInvariants(c);
   if (errs.length)
     throw new Error('Invalid agency configuration:\n - ' + errs.join('\n - '));

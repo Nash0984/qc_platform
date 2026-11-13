@@ -1574,7 +1574,7 @@ export class CaseService {
       [reviewerId],
     );
     // A supervisor assigns cases to the reviewers who report to them.
-    if (nm[0]?.supervisor_id !== p.id)
+    if (nm[0]?.supervisor_id !== p.id && !this.policy.isSoftwareOwner(p))
       return this.deny(
         p,
         'case.assign',
@@ -2118,6 +2118,12 @@ export class CaseService {
       this.cfg.agencyId,
     ]);
     if (!t) throw new DomainError('not_found', 'Task not found', 404);
+    if (!['HG-2', 'HG-4'].includes(t.gate_id))
+      throw new DomainError(
+        'wrong_gate',
+        'Use the dedicated workflow for this decision',
+        400,
+      );
     const r = await this.row(t.case_id!);
     const dec = this.policy.canDecide(p, t.gate_id, {case: this.ref(r)});
     const g = this.cfg.humanGates.find(x => x.id === t.gate_id)!;
@@ -2138,7 +2144,7 @@ export class CaseService {
     this.hist(
       s.data,
       p,
-      `Model suggestion ${accept ? 'accepted' : 'rejected'}: ${reason}`,
+      `${t.gate_id === 'HG-4' ? 'Intake exception' : 'Model suggestion'} ${accept ? 'accepted' : 'rejected'}: ${reason}`,
     );
     // The decision and the case history go together, on the version read above: a save in between is refused and the task stays open.
     await this.db.transaction(async tx => {
@@ -2612,7 +2618,11 @@ export class CaseService {
     );
     const out = rows
       .filter(t => {
-        if (!p.roles.includes(t.required_role)) return false;
+        if (
+          !p.roles.includes(t.required_role) &&
+          !this.policy.isSoftwareOwner(p)
+        )
+          return false;
         if (rolesFor(this.cfg, 'reviewer').includes(t.required_role))
           return t.assignee_id === p.id || t.reviewer_id === p.id;
         return true;
@@ -3273,7 +3283,9 @@ export class CaseService {
    *  The team is the people the eligibility system names the supervisor as manager of (SCIM manager). It never shows who reviewed the case,
    *  and it never ranks or scores people: it lists cases and their findings only. */
   async staffFindings(p: Principal) {
-    const scope = this.policy.staffScope(p);
+    const scope = this.policy.isSoftwareOwner(p)
+      ? 'all'
+      : this.policy.staffScope(p);
     const need = scope === 'team' ? 'finding:read:team' : 'finding:read:own';
     if (!scope || !this.policy.has(p, need))
       return this.deny(
@@ -3282,14 +3294,14 @@ export class CaseService {
         undefined,
         'no permission to read findings about eligibility work',
       );
-    if (!p.staffRef)
+    if (!p.staffRef && scope !== 'all')
       throw new DomainError(
         'no_staff_ref',
         'Your sign-in did not carry your staff id from the eligibility system, so your cases cannot be found. Ask the eligibility system team to send it.',
         409,
       );
     const rows =
-      scope === 'self'
+      scope === 'all'
         ? await q<{
             id: string;
             review_no: string;
@@ -3300,22 +3312,36 @@ export class CaseService {
             data: string;
           }>(
             this.db,
-            'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref=$2 ORDER BY sample_month DESC, review_no',
-            [this.cfg.agencyId, p.staffRef],
+            'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL ORDER BY sample_month DESC, review_no',
+            [this.cfg.agencyId],
           )
-        : await q<{
-            id: string;
-            review_no: string;
-            case_number: string;
-            sample_month: string;
-            office: string;
-            ew_ref: string;
-            data: string;
-          }>(
-            this.db,
-            'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref IN (SELECT staff_ref FROM users WHERE agency_id=$1 AND staff_manager_ref=$2 AND staff_ref IS NOT NULL) ORDER BY sample_month DESC, review_no',
-            [this.cfg.agencyId, p.staffRef],
-          );
+        : scope === 'self'
+          ? await q<{
+              id: string;
+              review_no: string;
+              case_number: string;
+              sample_month: string;
+              office: string;
+              ew_ref: string;
+              data: string;
+            }>(
+              this.db,
+              'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref=$2 ORDER BY sample_month DESC, review_no',
+              [this.cfg.agencyId, p.staffRef],
+            )
+          : await q<{
+              id: string;
+              review_no: string;
+              case_number: string;
+              sample_month: string;
+              office: string;
+              ew_ref: string;
+              data: string;
+            }>(
+              this.db,
+              'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref IN (SELECT staff_ref FROM users WHERE agency_id=$1 AND staff_manager_ref=$2 AND staff_ref IS NOT NULL) ORDER BY sample_month DESC, review_no',
+              [this.cfg.agencyId, p.staffRef],
+            );
     const cases = rows.map(r => {
       const d = JSON.parse(r.data) as CaseData;
       return {
@@ -3324,7 +3350,7 @@ export class CaseService {
         caseNumber: r.case_number,
         sampleMonth: r.sample_month,
         office: r.office,
-        ...(scope === 'team' ? {workerRef: r.ew_ref} : {}),
+        ...(scope === 'team' || scope === 'all' ? {workerRef: r.ew_ref} : {}),
         // An excluded variance is not a worker error (7 CFR 275.12(d)(2)).
         findings: (d.findings ?? [])
           .filter(f => !f.exclusion)

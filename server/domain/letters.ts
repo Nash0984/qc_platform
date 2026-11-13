@@ -345,7 +345,7 @@ export class LetterService {
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft')
       throw new DomainError('wrong_state', 'Only a draft can be approved', 409);
-    if (t.authored_by === p.id)
+    if (t.authored_by === p.id && !this.policy.soloOwner(p))
       return this.deny(
         p,
         'letter.template.approve',
@@ -369,6 +369,7 @@ export class LetterService {
     await this.log(p, 'letter.template.approve', id, {
       kind: t.kind,
       version: t.version,
+      soloOwnerApproval: t.authored_by === p.id && this.policy.soloOwner(p),
     });
   }
   listTemplates(p: Principal) {
@@ -434,7 +435,7 @@ export class LetterService {
         'English letters do not need a translation review',
         409,
       );
-    if (t.authored_by === p.id)
+    if (t.authored_by === p.id && !this.policy.soloOwner(p))
       return this.deny(
         p,
         'letter.template.review',

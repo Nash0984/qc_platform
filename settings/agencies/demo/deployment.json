@@ -10,5 +10,11 @@
     "accent": "#2c608a"
   },
   "environment": "test",
-  "auth": {"localSignIn": "demo"}
+  "auth": {"localSignIn": "demo"},
+  "documents": {
+    "virusScan": {
+      "url": "tls://127.0.0.1:3310"
+    }
+  },
+  "outboundHosts": ["127.0.0.1:3310"]
 }

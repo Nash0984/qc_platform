@@ -59,6 +59,7 @@ const Respond = z
   .strict();
 
 type Scope =
+  | {kind: 'all'}
   | {kind: 'self'; ref: string}
   | {kind: 'team'; ref: string}
   | {kind: 'office'; office: string};
@@ -392,6 +393,7 @@ export class PreApprovalService {
     perm: string,
     action: string,
   ): Promise<Scope> {
+    if (this.policy.isSoftwareOwner(p)) return {kind: 'all'};
     if (p.kind !== 'human' || !this.policy.has(p, perm))
       return this.deny(
         p,
@@ -425,6 +427,8 @@ export class PreApprovalService {
   }
 
   private scopeSql(s: Scope, at: number): {sql: string; args: unknown[]} {
+    // Every caller also filters by this agency and the current approved run.
+    if (s.kind === 'all') return {sql: 'true', args: []};
     if (s.kind === 'self') return {sql: `f.worker_ref = $${at}`, args: [s.ref]};
     if (s.kind === 'team')
       return {

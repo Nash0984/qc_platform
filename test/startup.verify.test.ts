@@ -40,7 +40,16 @@ function stateFolder(brand: Record<string, unknown>): string {
 }
 const start = (env: Record<string, string>) =>
   spawnSync(process.execPath, ['--import', 'tsx', 'server/server.ts'], {
-    env: {PATH: process.env.PATH ?? '', NODE_ENV: 'production', ...env},
+    // Keep only the loader setting needed by the unmodified Node archive on
+    // Nix, not the application environment or any database/authentication keys.
+    env: {
+      PATH: process.env.PATH ?? '',
+      ...(process.env.LD_LIBRARY_PATH
+        ? {LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH}
+        : {}),
+      NODE_ENV: 'production',
+      ...env,
+    },
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 60_000,

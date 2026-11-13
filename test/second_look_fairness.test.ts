@@ -262,6 +262,26 @@ const good = (): PromotionEvidence => {
 const gate = (r: ReturnType<typeof evaluatePromotion>, id: string) =>
   r.gates.find(g => g.id === id)!;
 
+test('explicit solo-owner authorization changes only the approval-separation gate, never model quality or evidence requirements', () => {
+  const evidence = {...good(), approverId: 'u1'};
+  assert.equal(
+    gate(evaluatePromotion(evidence, policy), 'separation').pass,
+    false,
+  );
+  const solo = evaluatePromotion(evidence, policy, {soloOwnerApproval: true});
+  assert.equal(solo.pass, true);
+  assert.match(gate(solo, 'separation').detail, /not an independent review/);
+  const insufficient = evaluatePromotion(
+    {...evidence, holdout: null},
+    {...policy, minScored: 10_000, requireHealth: true},
+    {soloOwnerApproval: true},
+  );
+  assert.equal(insufficient.pass, false);
+  assert.equal(gate(insufficient, 'separation').pass, true);
+  for (const id of ['sample', 'holdout', 'health'])
+    assert.equal(gate(insufficient, id).pass, false, id);
+});
+
 test('promotion: good evidence passes every gate', () => {
   const r = evaluatePromotion(good(), policy);
   assert.equal(r.pass, true, JSON.stringify(r.gates.filter(g => !g.pass)));
