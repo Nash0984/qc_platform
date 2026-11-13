@@ -84,7 +84,7 @@ print("portable-segments: ok")
 
 test('repository bodies are content-inspected without filename filters and flagged credentials stay unexported', () => {
   const output = execFileSync('python3', ['-I', '-c', String.raw`
-import importlib.util, tempfile, json, hashlib
+import importlib.util, tempfile, json, hashlib, gzip
 from pathlib import Path
 def load(name):
     spec=importlib.util.spec_from_file_location(name,Path.cwd()/("tools/dev/"+name+".py"))
@@ -95,7 +95,9 @@ with tempfile.TemporaryDirectory() as tmp:
     bodies=[("no_extension",b'{"previousRegistry":{"unexpectedProgram":{"logic":"x > 0"}}}'),
             ("policy.sql",b"SELECT 1; -- synthetic policy source\n"),
             ("synthetic_auth.txt",("token = '"+ "ghp_"+"A"*24+"'").encode()),
-            ("diagram.bin",b"\xff\x00")]
+            ("diagram.bin",b"\xff\x00"),
+            ("existing.jsonl",b'{"a":null,"context":{"unknown":7}}\n{"b":false}\n'),
+            ("historical.jsonl.gz",gzip.compress(b'{"a":null,"context":{"unknown":7}}\n{"b":false}\n'))]
     for name,raw in bodies:
         blob=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
         (root/blob).write_bytes(raw)
@@ -109,9 +111,13 @@ with tempfile.TemporaryDirectory() as tmp:
     audit=r.scan_saved_repositories(ledger,root,[{"manifest":"manifest.json","revision":"a"*40}],bind,m.safe_path,m.sha)
     ledger.finish([])
     assert audit["counts"]["uniqueJsonBlobs"]==1
-    assert audit["counts"]["uniquePreservedTextBlobs"]==2
+    assert audit["counts"]["uniquePreservedTextBlobs"]==4
     assert audit["counts"]["uniqueWithheldBlobs"]==1
     assert audit["counts"]["uniqueBinaryBlobs"]==1
+    assert audit["counts"]["uniqueCompressedDecodedBlobs"]==1
+    assert audit["counts"]["compressedJsonlRecords"]==2
+    assert audit["counts"]["existingNativeBodiesReused"]==1
+    assert len(ledger.body_files)==3
     exported=b"".join((root/"out"/p).read_bytes() for p in ledger.body_files)
     assert ("ghp_"+"A"*24).encode() not in exported
     assert bodies[0][1] in exported and bodies[1][1] in exported
@@ -159,10 +165,16 @@ import importlib.util, gzip, io, tarfile
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("repo",Path.cwd()/"tools/dev/corpus_repository.py")
 r=importlib.util.module_from_spec(spec);spec.loader.exec_module(r)
+spec=importlib.util.spec_from_file_location("corpus",Path.cwd()/"tools/dev/unify_rules_corpus.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 raw=b'{"program":"synthetic","unknown":{"axiom":"x > 0","context":null}}\n'
 decoded,metadata=r.decode_saved_body(gzip.compress(raw),r.PATTERNS)
 assert decoded==raw and metadata["expandedBytes"]==len(raw)
 assert metadata["expandedByteSha256"]!=metadata["compressedByteSha256"]
+assert m.native_body_digest({**metadata,"originalByteSha256":metadata["compressedByteSha256"]})==m.sha(raw)
+try:m.native_body_digest({**metadata,"originalByteSha256":"a"*64})
+except ValueError:pass
+else:raise AssertionError("conflicting compressed provenance accepted")
 secret=("token = '"+ "ghp_"+"A"*24+"'").encode()
 assert r.decode_saved_body(gzip.compress(secret),r.PATTERNS)[0] is None
 assert r.decode_saved_body(gzip.compress(b"x"*100),[],limit=10)[1]["state"]=="expanded_size_limit_pending"

@@ -27,6 +27,8 @@ One operational inventory master must bind earlier registers as preserved source
 
 **Why:** The owner repeatedly challenged earlier single-source-of-truth claims that had not accounted for all saved registers and source bodies.
 
+**How to apply:** Preserve every captured element and its context—not only legal text, executable rules or file lists. The downloadable ZIP is a compressed snapshot of that same master, not a second inventory. Distinguish this export from historical compressed source captures; reconcile those by content and source-version identity before claiming additions. Resume from existing checkpoints and accepted reviews rather than repeating completed work.
+
 The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
 
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
