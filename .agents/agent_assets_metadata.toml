@@ -140,3 +140,17 @@ mtime_ms = 1794585316610
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d5687835-9ebc-43f8-ba5d-c769b0208f70/0bcef55a-6581-4c08-b967-5fe0558b27ee"
 storage_version_token = "1794585503761833"
 content_type = "text/html"
+
+[[outputs]]
+id = "PWcf7jhUTP5UrXa4_Q0a_"
+uri = "file://research/superhuman-communications-assessment-2026-11-13.html"
+type = "html"
+title = "Final cumulative report — all task findings"
+description = "One authoritative HTML report preserving and reconciling every available assessment version, the latest two-connection metadata test, QC notification findings, service-status updates, all eight repositories and both websites, safety gates, and the verified uncompleted work."
+logical_id = "620a48dd-026f-4ea2-89b0-bb00b2093592"
+content_hash = "sha256:a245413ae68e0ff3ebefec9457428652bc45dcdd2378395a8e99115c72d4bb91"
+size = 61732
+mtime_ms = 1794589152773
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/620a48dd-026f-4ea2-89b0-bb00b2093592/507999a0-7fd0-4caa-9950-5bf935e93825"
+storage_version_token = "1794589171821882"
+content_type = "text/html"
