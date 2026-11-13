@@ -23,6 +23,7 @@ import {Input} from '@/components/ui/input';
 import {api, errText, saveText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {SourceInventoryAssets} from './source_inventory_assets';
+import {SourceInventoryCaptures} from './source_inventory_captures';
 import type {Inventory} from './source_inventory_types';
 
 const readable = (value: string) =>
@@ -187,6 +188,7 @@ export function SourceInventory() {
           limited to SNAP.
         </Banner>
 
+        <SourceInventoryCaptures data={data} />
         <section
           aria-labelledby="inventory-scope-heading"
           className="space-y-3"

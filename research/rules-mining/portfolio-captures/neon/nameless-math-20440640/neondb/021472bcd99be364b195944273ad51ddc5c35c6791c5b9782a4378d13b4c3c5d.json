@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "nameless-math-20440640",
+    "branchId": "br-shy-river-b74zx6vc",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/nameless-math-20440640/neondb-021472bcd99be364b195944273ad51ddc5c35c6791c5b9782a4378d13b4c3c5d.json",
+  "rawCaptureSha256": "021472bcd99be364b195944273ad51ddc5c35c6791c5b9782a4378d13b4c3c5d",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": []
+}

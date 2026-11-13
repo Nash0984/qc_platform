@@ -139,7 +139,9 @@ export function registerRuleRoutes(
   app.get('/api/rules/inventory', async req => {
     d.need(req);
     await d.needInventory(req);
-    return buildRulesInventory(await loadRuleRecords(d.db));
+    return buildRulesInventory(await loadRuleRecords(d.db), undefined, {
+      inspectRuntimeEvidence: true,
+    });
   });
 
   // A visible inventory of stored rules by configured jurisdiction. This

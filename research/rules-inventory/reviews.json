@@ -42,6 +42,13 @@
       "inspection": "classified_after_review",
       "classification": "historical_report_packaging_validation",
       "note": "Entire validation file read. It reports workbook ZIP/row/formula checks, segmented-payload round trips, HTML structure and a text-disguised-as-PDF issue. Its explicit scope excludes application/browser/database verification. These packaging claims are not semantic policy inspection, authority, legal approval or current runtime evidence."
+    },
+    {
+      "locator": "research/rules-mining/notion-content-capture.json",
+      "sha256": "541ea528b43c11e5fad535a31e71240464ab5944d78f307c35a4cdbc80ec1f5a",
+      "inspection": "classified_after_review",
+      "classification": "historical_cross_product_notion_source_indexes",
+      "note": "All 92 returned representations reviewed: 86 harvest-task pages, five product/architecture/assessment pages and one virtual datasource schema. Every source ID, raw-capture hash and exact evidence quote was validated. The original rejected citation attempt and format corrections are retained. Historical feature, scope and legal claims are not current code verification. Linked code, archived rows and discussions outside returned bodies remain separate sources; this is not a claim that the entire Notion workspace was inspected."
     }
   ]
 }

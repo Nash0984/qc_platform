@@ -99,6 +99,7 @@ export function SourceInventoryAssets({
   const needle = search.trim().toLowerCase();
   const [programPage, setProgramPage] = useState(0);
   const [supplementPage, setSupplementPage] = useState(0);
+  const [supplementKind, setSupplementKind] = useState('all');
   const [workbookPage, setWorkbookPage] = useState(0);
   const [capturePage, setCapturePage] = useState(0);
 
@@ -127,28 +128,30 @@ export function SourceInventoryAssets({
   );
   const supplemental = useMemo(
     () =>
-      data.supplemental.records.filter(item =>
-        [
-          item.kind,
-          item.name,
-          item.representation,
-          item.programNamespace ?? '',
-          item.jurisdiction ?? '',
-          item.effectiveFrom ?? '',
-          item.effectiveTo ?? '',
-          item.sourceStatus ?? '',
-          item.sourceDatabase ?? '',
-          item.sourceId,
-          item.locator,
-          item.jsonPointer,
-          item.contentSha256,
-          item.inspection,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(needle),
+      data.supplemental.records.filter(
+        item =>
+          (supplementKind === 'all' || item.kind === supplementKind) &&
+          [
+            item.kind,
+            item.name,
+            item.representation,
+            item.programNamespace ?? '',
+            item.jurisdiction ?? '',
+            item.effectiveFrom ?? '',
+            item.effectiveTo ?? '',
+            item.sourceStatus ?? '',
+            item.sourceDatabase ?? '',
+            item.sourceId,
+            item.locator,
+            item.jsonPointer,
+            item.contentSha256,
+            item.inspection,
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle),
       ),
-    [data, needle],
+    [data, needle, supplementKind],
   );
   const workbookSheets = useMemo(
     () =>
@@ -291,6 +294,30 @@ export function SourceInventoryAssets({
             )}
           </p>
         </div>
+        <label
+          className="block space-y-1 text-sm font-medium"
+          htmlFor="supplement-kind"
+        >
+          <span>Supplemental asset type</span>
+          <select
+            id="supplement-kind"
+            value={supplementKind}
+            className="block min-h-11 w-full rounded border bg-background px-3 py-2 text-base sm:max-w-sm"
+            onChange={event => {
+              setSupplementKind(event.target.value);
+              setSupplementPage(0);
+            }}
+          >
+            <option value="all">All asset types</option>
+            {Object.keys(data.supplemental.byKind)
+              .sort()
+              .map(kind => (
+                <option key={kind} value={kind}>
+                  {readable(kind)}
+                </option>
+              ))}
+          </select>
+        </label>
         {supplementRows.length ? (
           <ul className="space-y-3">
             {supplementRows.map(item => (

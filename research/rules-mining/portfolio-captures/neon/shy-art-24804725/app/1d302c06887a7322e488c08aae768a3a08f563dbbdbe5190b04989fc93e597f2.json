@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "shy-art-24804725",
+    "branchId": "br-delicate-wind-b7h63n63",
+    "database": "app"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/shy-art-24804725/app-1d302c06887a7322e488c08aae768a3a08f563dbbdbe5190b04989fc93e597f2.json",
+  "rawCaptureSha256": "1d302c06887a7322e488c08aae768a3a08f563dbbdbe5190b04989fc93e597f2",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": []
+}
