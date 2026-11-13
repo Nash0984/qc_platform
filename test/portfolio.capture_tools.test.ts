@@ -77,6 +77,105 @@ print("guard-tests: ok")
 `);
 });
 
+test('SQL proposal reuse binds unchanged logic to its source and retains review limits', () => {
+  python(String.raw`
+import importlib.util, json, tempfile
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("reconcile", Path.cwd() / "tools/dev/reconcile_portfolio_captures.py")
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as directory:
+    m.ROOT = Path(directory)
+    m.CACHE = m.ROOT / "generated-artifacts/source-census"
+    m.OUTPUT = m.ROOT / "research/rules-mining"
+    m.SQL_REVIEW = m.CACHE / "sql-review"
+    base = m.OUTPUT / "portfolio-captures/neon/synthetic"
+    base.mkdir(parents=True)
+    register = m.ROOT / "research/rules-inventory/reviews.json"
+    register.parent.mkdir(parents=True)
+    register.write_text(json.dumps({"reviews": []}))
+    source = {"connector": "Neon", "projectId": "synthetic", "branchId": "br-one", "database": "one"}
+    obj = {"object_kind": "constraint", "schema_name": "public", "object_name": "amount",
+           "definition": "CHECK (amount >= 0)", "observedAt": "first", "transactionSnapshot": "one"}
+    (base / "first.json").write_text(json.dumps({"source": source, "objects": [obj]}))
+    m.prepare_sql_reviews()
+    old = m.SQL_REVIEW / m.load(m.SQL_REVIEW / "current.json")["run"]
+    original = {"fileIndices": [0], "units": [
+        {"index": 0, "category": "storage_integrity", "firstLine": 1, "lastLine": 1,
+         "summary": "Requires a nonnegative amount, without establishing benefit eligibility.",
+         "limitations": "Does not establish authority or semantic approval."}]}
+    m.emit(old / "output-000.json", original, False)
+    original_bytes = (old / "output-000.json").read_bytes()
+    (base / "second.json").write_text(json.dumps({
+        "source": source, "objects": [{**obj, "observedAt": "second", "transactionSnapshot": "two"}]}))
+    m.prepare_sql_reviews()
+    current = m.SQL_REVIEW / m.load(m.SQL_REVIEW / "current.json")["run"]
+    reused = m.load(current / "output-000.json")
+    assert len(reused["units"]) == 2
+    assert all(x["run"] == old.name for x in reused["reusedProposals"])
+    assert reused["completeSemanticInspectionAccepted"] is False
+    assert register.read_text() == json.dumps({"reviews": []})
+    assert (old / "output-000.json").read_bytes() == original_bytes
+    # Verification must reject invented provenance and semantic-acceptance claims.
+    good_output = (current / "output-000.json").read_bytes()
+    before_register = register.read_bytes()
+    for bad in (
+        {**reused, "completeSemanticInspectionAccepted": True},
+        {**reused, "reusedProposals": []},
+        {**reused, "reusedProposals": [
+            {**p, "outputSha256": "0" * 64} for p in reused["reusedProposals"]]},
+        {**reused, "reusedProposals": [
+            {**p, "sourceSha256": "0" * 64} for p in reused["reusedProposals"]]},
+        {**reused, "reusedProposals": [
+            {**p, "unit": 999} for p in reused["reusedProposals"]]},
+    ):
+        m.emit(current / "output-000.json", bad, False)
+        try:
+            m.verify_sql_reviews()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Tampered reuse or semantic acceptance passed")
+        assert register.read_bytes() == before_register
+    (current / "output-000.json").write_bytes(good_output)
+    m.verify_sql_reviews()
+    audit_path = m.ROOT / "research/rules-inventory/sql-proposal-accounting.json"
+    audit = m.load(audit_path)
+    assert audit["completeSemanticInspectionAccepted"] is False
+    assert sum(len(s["citations"]) for s in audit["sources"]) == 2
+    assert all(
+        r["evidence"]["sha256"] == m.sha256(audit_path.read_bytes())
+        for r in m.load(register)["reviews"]
+    )
+    register.write_bytes(before_register)
+    key = m.sql_proposal_key({"context": {"source": source}, "locator": "old"}, {"object": obj})
+    for changed_source, changed_obj in [
+        ({**source, "database": "another"}, obj),
+        ({**source, "branchId": "br-another"}, obj),
+        (source, {**obj, "definition": "CHECK (amount > 100)"}),
+        (source, {**obj, "object_name": "other_amount"}),
+    ]:
+        assert m.sql_proposal_key(
+            {"context": {"source": changed_source}, "locator": "new"},
+            {"object": changed_obj}) != key
+    (base / "changed.json").write_text(json.dumps({
+        "source": source, "objects": [{**obj, "definition": "CHECK (amount > 100)"}]}))
+    m.prepare_sql_reviews()
+    changed = m.SQL_REVIEW / m.load(m.SQL_REVIEW / "current.json")["run"]
+    assert not (changed / "output-000.json").exists()
+    assert register.read_text() == json.dumps({"reviews": []})
+    # A rejected source-relative citation must not be revived by reuse.
+    target = m.SQL_REVIEW / ("f" * 64)
+    m.emit(target / "manifest.json", {"batches": 1}, False)
+    m.emit(target / "input-000.json", m.load(old / "input-000.json"), False)
+    invalid = {**original, "units": [{**original["units"][0], "lastLine": 99}]}
+    m.emit(old / "output-000.json", invalid, False)
+    assert m.reuse_sql_proposals(old.name, target) == 0
+    assert not (target / "output-000.json").exists()
+print("guard-tests: ok")
+`);
+});
+
 test('SQL proposal gates reject omissions and never certify complete semantic inspection', () => {
   python(String.raw`
 import importlib.util, json, tempfile

@@ -323,8 +323,142 @@ def summarize_workbooks() -> dict:
     }
 
 
+def sql_proposal_key(source: dict, unit: dict) -> str:
+    """Reuse identical SQL only within the exact originating source boundary."""
+    identity = source["context"].get("source", source["locator"])
+    # Observation timestamps/snapshot IDs are capture metadata, not SQL logic.
+    # Everything else, including object identity and full SQL, must match.
+    obj = {
+        k: v
+        for k, v in unit["object"].items()
+        if k not in ("observedAt", "transactionSnapshot")
+    }
+    return sha256(json.dumps([identity, obj], sort_keys=True).encode())
+
+
+def reuse_sql_proposals(previous: str | None, directory: Path) -> int:
+    """Carry forward valid proposals, never promoting them to accepted review."""
+    if not previous or previous == directory.name:
+        return 0
+    if not re.fullmatch(r"[a-f0-9]{64}", previous):
+        raise ValueError("Invalid prior SQL review-run identifier")
+    prior = SQL_REVIEW / previous
+    manifest = load(prior / "manifest.json")
+    proposals, ambiguous = {}, set()
+    for index in range(manifest["batches"]):
+        output = prior / f"output-{index:03}.json"
+        if not output.exists():
+            continue
+        batch = load(prior / f"input-{index:03}.json")
+        response = load(output)
+        files = {f["index"]: f for f in batch["files"]}
+        if (
+            len(response["units"]) != len(batch["units"])
+            or set(response["fileIndices"]) != set(files)
+            or len(response["fileIndices"]) != len(files)
+        ):
+            continue
+        seen = set()
+        for proposal in response["units"]:
+            i = proposal.get("index")
+            if (
+                type(i) is not int
+                or i in seen
+                or not 0 <= i < len(batch["units"])
+            ):
+                raise ValueError("Prior proposal has invalid unit identities")
+            seen.add(i)
+            unit = batch["units"][i]
+            source = files[unit["fileIndex"]]
+            path = (ROOT / source["locator"]).resolve()
+            if not path.is_relative_to(OUTPUT.resolve()):
+                raise ValueError("Prior proposal source escapes capture roots")
+            if sha256(path.read_bytes()) != source["sha256"]:
+                continue
+            actual = load(path)
+            if (
+                source["context"]
+                != {k: v for k, v in actual.items() if k != "objects"}
+                or unit["object"] != actual["objects"][unit["objectIndex"]]
+                or unit["definitionLines"]
+                != (unit["object"]["definition"].splitlines() or [""])
+            ):
+                continue
+            first, last = proposal.get("firstLine"), proposal.get("lastLine")
+            if (
+                type(first) is not int
+                or type(last) is not int
+                or not 1 <= first <= last <= len(unit["definitionLines"])
+                or proposal.get("category") not in REVIEW_CATEGORIES
+                or not isinstance(proposal.get("summary"), str)
+                or not proposal["summary"].strip()
+                or not isinstance(proposal.get("limitations"), str)
+                or all(
+                    line.strip().startswith("--") or not line.strip()
+                    for line in unit["definitionLines"][first - 1 : last]
+                )
+            ):
+                continue
+            key = sql_proposal_key(source, unit)
+            value = {
+                k: proposal[k]
+                for k in (
+                    "category",
+                    "summary",
+                    "limitations",
+                    "firstLine",
+                    "lastLine",
+                )
+            }
+            if key in proposals and proposals[key]["proposal"] != value:
+                ambiguous.add(key)
+            proposals[key] = {
+                "proposal": value,
+                "origin": {
+                    "run": previous,
+                    "batch": index,
+                    "unit": i,
+                    "outputSha256": sha256(output.read_bytes()),
+                    "sourceSha256": source["sha256"],
+                },
+            }
+    reused = 0
+    current = load(directory / "manifest.json")
+    for index in range(current["batches"]):
+        destination = directory / f"output-{index:03}.json"
+        if destination.exists():
+            continue
+        batch = load(directory / f"input-{index:03}.json")
+        files = {f["index"]: f for f in batch["files"]}
+        keys = [
+            sql_proposal_key(files[u["fileIndex"]], u) for u in batch["units"]
+        ]
+        if any(key not in proposals or key in ambiguous for key in keys):
+            continue
+        emit(
+            destination,
+            {
+                "fileIndices": list(files),
+                "units": [
+                    {"index": i, **proposals[key]["proposal"]}
+                    for i, key in enumerate(keys)
+                ],
+                "reusedProposals": [
+                    {"index": i, **proposals[key]["origin"]}
+                    for i, key in enumerate(keys)
+                ],
+                "completeSemanticInspectionAccepted": False,
+            },
+            False,
+        )
+        reused += len(keys)
+    return reused
+
+
 def prepare_sql_reviews() -> None:
     """Package full source contents into bounded, resumable review inputs."""
+    previous_path = SQL_REVIEW / "current.json"
+    previous = load(previous_path)["run"] if previous_path.exists() else None
     reviews = load(ROOT / "research/rules-inventory/reviews.json")["reviews"]
     reviewed = {
         (r["locator"], r["sha256"])
@@ -411,6 +545,7 @@ def prepare_sql_reviews() -> None:
         "previouslyReviewedSourcesReused": skipped,
     }
     emit(directory / "manifest.json", manifest, False)
+    reused = reuse_sql_proposals(previous, directory)
     emit(SQL_REVIEW / "current.json", {"run": run}, False)
     print(
         json.dumps(
@@ -420,9 +555,96 @@ def prepare_sql_reviews() -> None:
                 "objects": len(units),
                 "files": len(files),
                 "previouslyReviewedFilesReused": len(skipped),
+                "modelProposalUnitsReused": reused,
             }
         )
     )
+
+
+def verify_reuse_origin(
+    origin: dict,
+    source: dict,
+    unit: dict,
+    proposal: dict,
+    visited: frozenset = frozenset(),
+) -> None:
+    """Verify the complete reuse chain rather than trusting model metadata."""
+    run, batch, index = (
+        origin.get("run"),
+        origin.get("batch"),
+        origin.get("unit"),
+    )
+    if (
+        not isinstance(run, str)
+        or not re.fullmatch(r"[a-f0-9]{64}", run)
+        or type(batch) is not int
+        or type(index) is not int
+        or batch < 0
+        or index < 0
+        or (run, batch, index) in visited
+    ):
+        raise ValueError("Invalid or cyclic SQL proposal reuse origin")
+    previous = SQL_REVIEW / run
+    input_value = load(previous / f"input-{batch:03}.json")
+    output_path = previous / f"output-{batch:03}.json"
+    if sha256(output_path.read_bytes()) != origin.get("outputSha256"):
+        raise ValueError("SQL proposal reuse output hash changed")
+    response = load(output_path)
+    if response.get("completeSemanticInspectionAccepted", False) is not False:
+        raise ValueError("A SQL proposal cannot assert semantic acceptance")
+    if not index < len(input_value["units"]):
+        raise ValueError("SQL proposal reuse unit is missing")
+    prior_unit = input_value["units"][index]
+    sources = [
+        f for f in input_value["files"] if f["index"] == prior_unit["fileIndex"]
+    ]
+    proposals = [p for p in response["units"] if p["index"] == index]
+    if len(sources) != 1 or len(proposals) != 1:
+        raise ValueError("SQL proposal reuse identity is ambiguous")
+    prior_source, prior_proposal = sources[0], proposals[0]
+    path = (ROOT / prior_source["locator"]).resolve()
+    if (
+        not path.is_relative_to(OUTPUT.resolve())
+        or origin.get("sourceSha256") != prior_source["sha256"]
+        or sha256(path.read_bytes()) != prior_source["sha256"]
+    ):
+        raise ValueError("SQL proposal reuse source hash changed")
+    actual = load(path)
+    if (
+        prior_source["context"]
+        != {k: v for k, v in actual.items() if k != "objects"}
+        or prior_unit["object"] != actual["objects"][prior_unit["objectIndex"]]
+        or prior_unit["definitionLines"]
+        != (prior_unit["object"]["definition"].splitlines() or [""])
+        or sql_proposal_key(prior_source, prior_unit)
+        != sql_proposal_key(source, unit)
+        or any(
+            proposal[key] != prior_proposal[key]
+            for key in (
+                "category",
+                "summary",
+                "limitations",
+                "firstLine",
+                "lastLine",
+            )
+        )
+    ):
+        raise ValueError(
+            "SQL proposal reuse does not match originating evidence"
+        )
+    if "reusedProposals" in response:
+        ancestors = [
+            p for p in response["reusedProposals"] if p["index"] == index
+        ]
+        if len(ancestors) != 1:
+            raise ValueError("SQL proposal reuse chain is incomplete")
+        verify_reuse_origin(
+            ancestors[0],
+            prior_source,
+            prior_unit,
+            prior_proposal,
+            visited | {(run, batch, index)},
+        )
 
 
 def verify_sql_reviews() -> None:
@@ -485,6 +707,19 @@ def verify_sql_reviews() -> None:
         response = load(directory / f"output-{index:03}.json")
         expected_files = {f["index"] for f in source["files"]}
         if (
+            response.get("completeSemanticInspectionAccepted", False)
+            is not False
+        ):
+            raise ValueError("A SQL proposal cannot assert semantic acceptance")
+        origins = response.get("reusedProposals")
+        if origins is not None and (
+            len(origins) != len(source["units"])
+            or {p["index"] for p in origins}
+            != {u["index"] for u in source["units"]}
+            or any(type(p["index"]) is not int for p in origins)
+        ):
+            raise ValueError("SQL proposal reuse provenance is incomplete")
+        if (
             len(response["fileIndices"]) != len(expected_files)
             or any(type(i) is not int for i in response["fileIndices"])
             or set(response["fileIndices"]) != expected_files
@@ -539,6 +774,14 @@ def verify_sql_reviews() -> None:
                 raise ValueError(
                     "Evidence must include actual SQL, not only comments"
                 )
+            if origins is not None:
+                origin = next(p for p in origins if p["index"] == unit_index)
+                envelope = next(
+                    f
+                    for f in source["files"]
+                    if f["index"] == unit["fileIndex"]
+                )
+                verify_reuse_origin(origin, envelope, unit, review)
             key = (unit["fileIndex"], unit["objectIndex"])
             if key in covered:
                 raise ValueError("Source object was counted twice")
@@ -579,6 +822,60 @@ def verify_sql_reviews() -> None:
                 "note": f"Proposals account for {source['objectCount']} definition identities with hash-bound inputs and SQL citations. Accounting and citations do not prove substantive review of every line. Complete semantic inspection has not been accepted. No policy correctness, legal authority, database completeness or installation is certified.",
             }
         )
+    # Keep compact source-relative citations alongside the tracked register.
+    # Large source/model responses remain in ignored local capture storage.
+    compact_sources = []
+    by_file = {}
+    for review in audit:
+        by_file.setdefault(review["fileIndex"], []).append(
+            [
+                review["objectIndex"],
+                review["category"],
+                review["firstLine"],
+                review["lastLine"],
+            ]
+        )
+    for source in manifest["files"]:
+        compact_sources.append(
+            {
+                "locator": source["locator"],
+                "sha256": source["sha256"],
+                "objectCount": source["objectCount"],
+                "citations": sorted(by_file.get(source["index"], [])),
+            }
+        )
+    compact = {
+        "schemaVersion": 1,
+        "run": run,
+        "accountingVerified": True,
+        "completeSemanticInspectionAccepted": False,
+        "citationColumns": [
+            "objectIndex",
+            "proposedCategory",
+            "firstLine",
+            "lastLine",
+        ],
+        "scope": "Partial model proposals only; categories are not accepted policy. Citations resolve against exact source file hashes and object indices.",
+        "sources": compact_sources,
+    }
+    audit_path = ROOT / "research/rules-inventory/sql-proposal-accounting.json"
+    emit(audit_path, compact, False)
+    audit_hash = sha256(audit_path.read_bytes())
+    for entry in register["reviews"]:
+        if (
+            entry["inspection"] == "content_read_partial"
+            and entry.get("classification")
+            == "model_assisted_sql_review_proposals"
+            and any(
+                f["locator"] == entry["locator"]
+                and f["sha256"] == entry["sha256"]
+                for f in manifest["files"]
+            )
+        ):
+            entry["evidence"] = {
+                "locator": str(audit_path.relative_to(ROOT)),
+                "sha256": audit_hash,
+            }
     emit(
         directory / "verified.json",
         {

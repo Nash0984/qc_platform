@@ -14,3 +14,16 @@ Keep impure calls inline in the current execution block, or define and invoke th
 **Why:** Reusing persisted wrappers failed with an internal `executeJs is not defined` error even though the notebook variables and authorized connections remained available. Running the impure call inline succeeded. This was an execution-context issue, not evidence of missing credentials.
 
 **How to apply:** Resume from saved checkpoints with a fresh inline impure call; do not reconnect providers or repeat completed discovery to address this error.
+
+Model-supplied citations can use wrapper-wide display line numbers even when
+asked for lines within an embedded SQL definition. Valid-looking summaries
+must not bypass source-relative citation checks or establish semantic review.
+
+**Why:** A resumed review contained plausible SQL summaries with citations
+outside their individual definitions. Accounting checks rejected them before
+they could be accepted as review evidence.
+
+**How to apply:** Bind evidence to exact source text programmatically when
+possible, retain rejected attempts, and distinguish valid accounting from
+substantive policy verification. Reuse unchanged source evidence without
+relabeling it as an accepted review.
