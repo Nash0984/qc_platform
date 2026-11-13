@@ -154,3 +154,45 @@ mtime_ms = 1794589152773
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/620a48dd-026f-4ea2-89b0-bb00b2093592/507999a0-7fd0-4caa-9950-5bf935e93825"
 storage_version_token = "1794589171821882"
 content_type = "text/html"
+
+[[outputs]]
+id = "tLOf4HGHSsmnacCX_mp4g"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-001"
+type = "unspecified"
+title = "Shared rules corpus — part 1 of 3"
+description = "Exact byte part of the same verified master ZIP. Download all three parts and concatenate them in numerical order; these are not separate inventories."
+logical_id = "f2d16e43-ec7f-4714-93c4-66d640320b54"
+content_hash = "sha256:ef2d2dc55643fed11a718ac04d97b9add25fa1aa183c9837e4f9d079b57f55b8"
+size = 94371840
+mtime_ms = 1794602379476
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f2d16e43-ec7f-4714-93c4-66d640320b54/381d7845-6784-49b5-9e10-5aa39fe1251f"
+storage_version_token = "1794602410067277"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "1f4HTksZkg2sqhZyznBU0"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-002"
+type = "unspecified"
+title = "Shared rules corpus — part 2 of 3"
+description = "Exact byte part of the same verified master ZIP. Download all three parts and concatenate them in numerical order; these are not separate inventories."
+logical_id = "4d58f7a0-d67b-4707-b510-633c38fd730f"
+content_hash = "sha256:35b99e4ddca25e9a22f6b77dc5c826eca9a67f572acaea65211bc961fbe2de13"
+size = 94371840
+mtime_ms = 1794602379720
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/4d58f7a0-d67b-4707-b510-633c38fd730f/c40aa800-1409-4cef-875b-40f424483eec"
+storage_version_token = "1794602412315394"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "1FVKTa3nEYqJ1dCAgC0l3"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-003"
+type = "unspecified"
+title = "Shared rules corpus — part 3 of 3"
+description = "Exact byte part of the same verified master ZIP. Download all three parts and concatenate them in numerical order; these are not separate inventories."
+logical_id = "70702464-1396-4ebc-b2ee-667854ad1152"
+content_hash = "sha256:b5d784b67347b81459d250e182f278f64374b1b5e44ca7c6e8f32628bf512e65"
+size = 59330964
+mtime_ms = 1794602379880
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/70702464-1396-4ebc-b2ee-667854ad1152/4e3fb797-5799-476f-b1fe-c88c5b0d9786"
+storage_version_token = "1794602414123148"
+content_type = "application/octet-stream"

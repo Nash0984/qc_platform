@@ -35,10 +35,10 @@
     ]
   },
   "historicalEvidenceRetention": "Previous evidence/content/source nodes and native body files are inherited on refresh; unchanged observations are not duplicated.",
-  "previousIndexSha256": "935445477fb241c05d0d65098ae0e3aa3855ab6173454a0932bc69d293de5ddb",
-  "evidenceOccurrences": 140989,
-  "distinctContentNodes": 140193,
-  "sourceSnapshots": 12610,
+  "previousIndexSha256": "7e24d366972a3fd74e17c771b5bfba78f1efbb1a42ae0eb1d8005c213222af1a",
+  "evidenceOccurrences": 144672,
+  "distinctContentNodes": 143871,
+  "sourceSnapshots": 12618,
   "sharedDefinitions": 23389,
   "sourceBodyFiles": 22348,
   "repositoryBodyAudit": {
@@ -1984,7 +1984,11 @@
     "typescriptObjects": 1744,
     "distinctObjectSourceBodies": 1582,
     "priorObjectLocationMatches": 1340,
-    "previousCompressedAccountingMatches": true
+    "previousCompressedAccountingMatches": true,
+    "indexedSourceUnits": {
+      "source_table_row_capture": 1939,
+      "source_object_capture": 1744
+    }
   },
   "byEvidenceKind": {
     "canonical_candidate": 3123,
@@ -2004,7 +2008,9 @@
     "source_asset:parameter_value": 322,
     "source_asset:portfolio_architecture_model": 1,
     "source_asset:source_index_metadata": 1,
+    "source_object_capture": 1744,
     "source_register_pending": 2,
+    "source_table_row_capture": 1939,
     "workbook_row": 94070,
     "workbook_sheet": 23
   },
@@ -2030,8 +2036,8 @@
   "inputFiles": [
     {
       "locator": "tools/dev/unify_rules_corpus.py",
-      "sha256": "9c8dbd5840fa872e156d56d1d1ad06129b5b7a6eea28171f832c2eaeaec2f3c7",
-      "bytes": 42280
+      "sha256": "f3092f5adb5f23544baac709698eb060c3e1fd47f284cd88a579da993d449862",
+      "bytes": 44960
     },
     {
       "locator": "tools/dev/extract_inventory_workbooks.py",
@@ -62620,8 +62626,8 @@
     },
     {
       "locator": "tools/dev/reconcile_compressed_sources.mjs",
-      "sha256": "8217fd233853a2bd162853cfa0503bc44fe4fd0dcd5e8e1586c92977b49b9f03",
-      "bytes": 16059
+      "sha256": "ae580c3a3ba12d5179522a3316584b216a74ed441f7064052110c5ede99934f2",
+      "bytes": 17716
     },
     {
       "locator": "research/rules-inventory/compressed-source-reconciliation.json",
@@ -63682,18 +63688,18 @@
   "outputFiles": [
     {
       "name": "contents.jsonl",
-      "sha256": "7e627a2fcac0dfe6754323f31d052f64ffe1736bdc7442c1306a623a07fdfa9f",
-      "bytes": 264034904
+      "sha256": "b4984cebe9d066dce90fdc652f38ea191ed64258125e947a2fc48cffd6d0d574",
+      "bytes": 269173704
     },
     {
       "name": "evidence.jsonl",
-      "sha256": "5e10e2ce28cde61dc5deb8768398f186366d8bbdfd2492d0535c11089c40739a",
-      "bytes": 150470471
+      "sha256": "952543ab091b0e33ea3e8fb4315c21f04f2c221e41394673cc8637e25f075154",
+      "bytes": 154076988
     },
     {
       "name": "sources.jsonl",
-      "sha256": "35cc21600d61e837a4807021824cab259aba990aedce7a5986e4d0b5b95b77b6",
-      "bytes": 8029448
+      "sha256": "4c311a4e49730dd66e7bafb7da9d43f707d21a0d558a47330ae436587fa3a76e",
+      "bytes": 8036347
     },
     {
       "name": "glossary.jsonl",
@@ -197795,8 +197801,8 @@
     },
     {
       "name": "overview.html",
-      "sha256": "ee0d8da48edc37b02339cb97a4025edce919b823df8cebe18cd223a9dad832d8",
-      "bytes": 5503
+      "sha256": "77dfb52ac97788b338ac2793bc909f96ef043f836847ffbef9db2155ab74d10d",
+      "bytes": 5636
     },
     {
       "name": "body-index.json",

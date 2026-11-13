@@ -6,7 +6,7 @@
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Living policy manual](manual-experience.md) — Manual/chat policy facts and citations must come from the shared neurosymbolic engine; this is the core competitive advantage.
 - [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
-- [Connector capture budget](connector-capture-budget.md) — Stream large response pages to workspace artifacts; retaining raw catalogs can reset the execution notebook and cancel jobs.
+- [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
 - [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate; optimize against current evidence and preserve source provenance.

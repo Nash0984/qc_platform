@@ -308,6 +308,59 @@ def workbook_observations(ledger, path, expected_hash, extractor):
     return {**dict(totals), "bodyDocuments": body_documents}
 
 
+def index_compressed_units(ledger, root, out, dataset):
+    """Index already inspected record shapes, retaining their complete native fields."""
+    classes = dataset.get("classes", {})
+    rule_rows = classes.get("stored_rule_row", 0) > 0
+    objects = "sourceObjectCandidates" in dataset
+    table_rows = dataset.get("arrayRecords", 0) > 0 and bool(dataset.get("tableRecordCounts"))
+    if not (rule_rows or objects or table_rows):
+        return collections.Counter()
+    raw = safe_path(out, dataset["nativeBody"]).read_bytes()
+    if sha(raw) != dataset["sha256"] or len(raw) != dataset["bytes"]:
+        raise ValueError("A source-unit parent differs from its captured identity.")
+    source = {
+        "locator": str((out / dataset["nativeBody"]).relative_to(root)),
+        "sha256": dataset["sha256"],
+        "archiveMember": dataset["nativeBody"],
+        "originalCompressedSha256": dataset["originalCompressedSha256"],
+        "originalSourceAliases": dataset["sourceAliases"],
+    }
+    if rule_rows:
+        records = [
+            ("jsonl/line/" + str(i), json.loads(line))
+            for i, line in enumerate(raw.decode("utf-8").splitlines(), 1)
+            if line.strip()
+        ]
+    else:
+        data = json.loads(raw)
+        values = data["objects"] if objects else data
+        records = [
+            (("/objects/" if objects else "/") + str(i), row)
+            for i, row in enumerate(values)
+        ]
+    counts = collections.Counter()
+    for pointer, value in records:
+        if not isinstance(value, dict):
+            raise ValueError("An inspected source-unit shape changed.")
+        if objects:
+            if not isinstance(value.get("sourceText"), str):
+                raise ValueError("A source object no longer contains its original text.")
+            kind = "source_object_capture"
+        else:
+            if not isinstance(value.get("source"), dict) or not isinstance(value.get("record"), dict):
+                raise ValueError("A table-row capture lost its original source or record.")
+            kind = "source_table_row_capture"
+        ledger.add(kind, source, pointer, value, {
+            "parentNativeBody": dataset["nativeBody"],
+            "parentSha256": dataset["sha256"],
+            "role": "Full original source unit, not an additional verified legal rule.",
+            "runtimeActivation": False,
+        })
+        counts[kind] += 1
+    return counts
+
+
 def build(root=ROOT):
     """Consolidate known evidence in-place without searching or mutating external sources."""
     global ROOT
@@ -413,6 +466,7 @@ def build(root=ROOT):
     )
     # This is derived accounting evidence inside the same master, not another rule register.
     population = None
+    population_unit_counts = collections.Counter()
     population_path = root / "research/rules-inventory/compressed-source-reconciliation.json"
     if population_path.exists():
         bind("tools/dev/reconcile_compressed_sources.mjs")
@@ -424,6 +478,8 @@ def build(root=ROOT):
             if not native or native["sha256"] != dataset["sha256"] or native["bytes"] != dataset["bytes"]:
                 raise ValueError("Compressed-population accounting refers to an unavailable native source.")
         ledger.add("compressed_population_reconciliation", identity, "", population)
+        for dataset in population["datasets"]:
+            population_unit_counts.update(index_compressed_units(ledger, root, out, dataset))
     # Include all three previous workbooks, all sheets and every original field.
     spec = importlib.util.spec_from_file_location("workbooks", root / "tools/dev/extract_inventory_workbooks.py")
     extractor = importlib.util.module_from_spec(spec)
@@ -521,6 +577,7 @@ def build(root=ROOT):
             "distinctObjectSourceBodies": population["typescript"]["distinctExactSourceBodies"],
             "priorObjectLocationMatches": population["typescript"]["priorLocationMatches"],
             "previousCompressedAccountingMatches": population["priorWorkReused"]["previousCompressedRecordAccountingMatches"],
+            "indexedSourceUnits": dict(population_unit_counts),
         },
         "byEvidenceKind": dict(sorted(ledger.kinds.items())),
         "workbooks": [{k: v for k, v in b.items() if k != "bodyDocuments"} for b in workbook_totals],
