@@ -6,8 +6,8 @@
  * @module routes/rules
  * @see DE-9.4 (named in this file)
  * @remarks
- * Data handled: Rule records and what-if inputs (household size and yes/no facts) supplied by the caller; the inputs are evaluated and not stored. Protection: none.
- * Access: any signed-in user with a completed sign-in (`need`); no specific permission is checked.
+ * Data handled: rule records and transient what-if inputs. Full captured source records are returned only by the inventory detail route.
+ * Access: signed-in rules access; source inventory routes additionally enforce `config:read`.
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
@@ -24,7 +24,11 @@ import {
   currentJurisdictions,
 } from '../rules/index.js';
 import {summarizeRuleCoverage} from '../rules/coverage.js';
-import {buildRulesInventory} from '../rules/inventory.js';
+import {
+  buildRulesInventory,
+  getCapturedRuleSourceDetail,
+  hasCapturedRuleSourceDetails,
+} from '../rules/inventory.js';
 import {utilityStandard} from '../domain/utility.js';
 
 export interface RuleRouteDeps {
@@ -96,6 +100,36 @@ const rulesInForceOnSchema = z
 const coverageQuerySchema = z
   .object({asOf: rulesInForceOnSchema.optional()})
   .strict();
+const capturedRuleDetailParams = z.object({
+  occurrenceId: z.string().regex(/^[a-f0-9]{64}$/),
+});
+const capturedRuleSourceFieldSchema = z.object({
+  path: z.string(),
+  key: z.string(),
+  value: z.unknown(),
+});
+const capturedRuleDetailError = z.object({
+  error: z.string(),
+  message: z.string(),
+});
+const capturedRuleDetailResponse = z.object({
+  occurrenceId: z.string(),
+  sourceId: z.string(),
+  locator: z.string(),
+  sourceSha256: z.string().nullable(),
+  jsonPointer: z.string(),
+  capturedValueJsonPointer: z.string(),
+  contentSha256: z.string(),
+  capturedValueSha256: z.string(),
+  capturedValueIsSourceRecord: z.boolean(),
+  policyPayloadIsCapturedValue: z.boolean(),
+  sourceDocumentMetadata: z.record(z.string(), z.unknown()).nullable(),
+  sourceRecord: z.unknown(),
+  capturedValue: z.unknown(),
+  policyPayload: z.unknown(),
+  citationFields: z.array(capturedRuleSourceFieldSchema),
+  logicFields: z.array(capturedRuleSourceFieldSchema),
+});
 const evalBody = z.object({
   rulesInForceOn: rulesInForceOnSchema,
   jurisdiction: z.string().max(40).optional(),
@@ -126,7 +160,7 @@ const utilityBody = z.object({
   }),
 });
 
-/** Read-only rules workspace API: list, versions with lint and hash status, and a what-if evaluation with its full trace. */
+/** Read-only rules workspace API, including individually requested source records for inventory reviewers. */
 export function registerRuleRoutes(
   app: FastifyInstance,
   d: RuleRouteDeps,
@@ -143,6 +177,39 @@ export function registerRuleRoutes(
       inspectRuntimeEvidence: true,
     });
   });
+
+  app.get(
+    '/api/rules/inventory/records/:occurrenceId',
+    {
+      schema: {
+        params: capturedRuleDetailParams,
+        response: {
+          200: capturedRuleDetailResponse,
+          400: capturedRuleDetailError,
+          404: capturedRuleDetailError,
+        },
+      },
+    },
+    async (req, reply) => {
+      d.need(req);
+      await d.needInventory(req);
+      const params = capturedRuleDetailParams.safeParse(req.params);
+      if (!params.success)
+        return reply.status(400).send({
+          error: 'invalid_occurrence_id',
+          message: 'Use a 64-character source occurrence identifier.',
+        });
+      if (!hasCapturedRuleSourceDetails())
+        await buildRulesInventory(await loadRuleRecords(d.db));
+      const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
+      if (!detail)
+        return reply.status(404).send({
+          error: 'not_found',
+          message: 'Captured source record not found.',
+        });
+      return detail;
+    },
+  );
 
   // A visible inventory of stored rules by configured jurisdiction. This
   // reports records, not a certification that all policy requirements exist.

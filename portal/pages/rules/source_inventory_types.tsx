@@ -59,6 +59,31 @@ export interface CapturedRecord {
   interpretation: string;
 }
 
+export interface CapturedRuleSourceField {
+  path: string;
+  key: string;
+  value: unknown;
+}
+
+export interface CapturedRuleSourceDetail {
+  occurrenceId: string;
+  sourceId: string;
+  locator: string;
+  sourceSha256: string | null;
+  jsonPointer: string;
+  capturedValueJsonPointer: string;
+  contentSha256: string;
+  capturedValueSha256: string;
+  capturedValueIsSourceRecord: boolean;
+  policyPayloadIsCapturedValue: boolean;
+  sourceDocumentMetadata: Record<string, unknown> | null;
+  sourceRecord: unknown;
+  capturedValue: unknown;
+  policyPayload: unknown;
+  citationFields: CapturedRuleSourceField[];
+  logicFields: CapturedRuleSourceField[];
+}
+
 export interface HistoricalDatabaseSchemaCapture {
   schemaVersion: 1;
   sourceLocator: string;

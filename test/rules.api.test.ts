@@ -37,6 +37,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const e = await apiEnv();
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
   assert.equal((await e.call({}, 'GET', '/api/rules/inventory')).status, 401);
+  assert.equal(
+    (await e.call({}, 'GET', `/api/rules/inventory/records/${'0'.repeat(64)}`))
+      .status,
+    401,
+  );
   const jar = await e.signin('reviewer1@demo.example');
 
   const list = await e.call(jar, 'GET', '/api/rules');
@@ -44,6 +49,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(list.json.rows.length >= 50);
   assert.equal(list.json.health.total, list.json.rows.length);
   assert.equal((await e.call(jar, 'GET', '/api/rules/inventory')).status, 403);
+  assert.equal(
+    (await e.call(jar, 'GET', `/api/rules/inventory/records/${'0'.repeat(64)}`))
+      .status,
+    403,
+  );
   const inventoryJar = await e.signin('director@demo.example');
   const inventory = await e.call(inventoryJar, 'GET', '/api/rules/inventory');
   assert.equal(inventory.status, 200);
@@ -51,6 +61,55 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.equal(inventory.json.installed.totalRecords, list.json.health.total);
   assert.ok(inventory.json.scope.includes('tax preparation and filing'));
   assert.ok(inventory.json.sources.length > 0);
+  const capturedRule = inventory.json.captured.records.find(
+    (record: {id: string}) => record.id === 'fr_al_snap_gross_income_130fpl',
+  );
+  assert.ok(capturedRule, 'the source register contains the Alabama SNAP rule');
+  assert.equal(
+    'sourceDetails' in inventory.json.captured,
+    false,
+    'the summary remains compact and fetches complete source records on demand',
+  );
+  const sourceDetail = await e.call(
+    inventoryJar,
+    'GET',
+    `/api/rules/inventory/records/${capturedRule.occurrenceId}`,
+  );
+  assert.equal(sourceDetail.status, 200);
+  assert.equal(sourceDetail.json.occurrenceId, capturedRule.occurrenceId);
+  assert.equal(
+    sourceDetail.json.sourceRecord.statutoryCitation,
+    'Ala. Code § 38-8-1; 7 CFR 273.10(e)(1)(i)',
+  );
+  assert.ok(sourceDetail.json.sourceRecord.z3Logic);
+  assert.ok(sourceDetail.json.sourceRecord.payload);
+  assert.ok(sourceDetail.json.citationFields.length > 0);
+  assert.ok(sourceDetail.json.logicFields.length > 0);
+  assert.ok(sourceDetail.json.sourceDocumentMetadata);
+  assert.ok(
+    'ownerApprovalForReuse' in sourceDetail.json.sourceDocumentMetadata,
+    'source-document provenance remains available beside the full rule record',
+  );
+  assert.equal(
+    (
+      await e.call(
+        inventoryJar,
+        'GET',
+        `/api/rules/inventory/records/${'0'.repeat(64)}`,
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await e.call(
+        inventoryJar,
+        'GET',
+        '/api/rules/inventory/records/not-a-hash',
+      )
+    ).status,
+    400,
+  );
   assert.equal(list.json.health.hashMismatch, 0);
   assert.equal(list.json.health.lintProblems, 0);
   assert.deepEqual(list.json.health.overlaps, []);

@@ -4,7 +4,8 @@
  * @file Reconciles existing source registers with current runtime rule counts.
  * @module rules/inventory
  * @remarks
- * Data handled: policy source metadata only. Source contents are never served.
+ * Data handled: source metadata and requested source-record details. Full inventories
+ * stay compact; original source objects are served individually behind config:read.
  * Access: the route requires sign-in; no remote databases are connected here.
  */
 import {createHash} from 'node:crypto';
@@ -426,6 +427,76 @@ export function inventoryRuleIdentity(record: {
   ]);
 }
 
+export interface CapturedRuleSourceField {
+  path: string;
+  key: string;
+  value: unknown;
+}
+
+export interface CapturedRuleSourceDetail {
+  occurrenceId: string;
+  sourceId: string;
+  locator: string;
+  sourceSha256: string | null;
+  jsonPointer: string;
+  capturedValueJsonPointer: string;
+  contentSha256: string;
+  capturedValueSha256: string;
+  capturedValueIsSourceRecord: boolean;
+  policyPayloadIsCapturedValue: boolean;
+  sourceDocumentMetadata: Record<string, unknown> | null;
+  sourceRecord: unknown;
+  capturedValue: unknown;
+  policyPayload: unknown;
+  citationFields: CapturedRuleSourceField[];
+  logicFields: CapturedRuleSourceField[];
+}
+
+const sourceFields = (
+  value: unknown,
+  keyPattern: RegExp,
+): CapturedRuleSourceField[] => {
+  const matches: CapturedRuleSourceField[] = [];
+  const stack: {value: unknown; path: string}[] = [{value, path: ''}];
+  while (stack.length) {
+    const current = stack.pop()!;
+    if (Array.isArray(current.value)) {
+      for (let index = current.value.length - 1; index >= 0; index--)
+        stack.push({
+          value: current.value[index],
+          path: `${current.path}/${index}`,
+        });
+    } else if (current.value !== null && typeof current.value === 'object') {
+      const entries = Object.entries(current.value);
+      for (let index = entries.length - 1; index >= 0; index--) {
+        const [key, child] = entries[index]!;
+        const path = `${current.path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+        if (keyPattern.test(key)) matches.push({path, key, value: child});
+        stack.push({value: child, path});
+      }
+    }
+  }
+  return matches;
+};
+
+let capturedSourceDetails = new Map<string, CapturedRuleSourceDetail>();
+let capturedSourceDetailsReady = false;
+
+function rememberCapturedSourceDetails(details: CapturedRuleSourceDetail[]) {
+  capturedSourceDetails = new Map(
+    details.map(detail => [detail.occurrenceId, detail]),
+  );
+  capturedSourceDetailsReady = true;
+}
+
+export function hasCapturedRuleSourceDetails() {
+  return capturedSourceDetailsReady;
+}
+
+export function getCapturedRuleSourceDetail(occurrenceId: string) {
+  return capturedSourceDetails.get(occurrenceId) ?? null;
+}
+
 /** Preserve every source occurrence, including identical and conflicting payloads. */
 export function captureLocalRuleMetadata(
   sources: InventorySource[],
@@ -447,6 +518,7 @@ export function captureLocalRuleMetadata(
     authorityVerified: false;
     interpretation: string;
   })[] = [];
+  const sourceDetails: CapturedRuleSourceDetail[] = [];
   const extractionCoverage = [];
   for (const source of sources.filter(s => s.extraction === 'parsed')) {
     // Reuse the exact bytes hashed during collection, never a later file version.
@@ -490,8 +562,12 @@ export function captureLocalRuleMetadata(
         ? (payload as Record<string, unknown>).record
         : payload;
       const contentSha256 = digest(canonicalJson(policyPayload));
+      const capturedValueSha256 = digest(canonicalJson(payload));
       const capturedValueJsonPointer = `${Array.isArray(value) ? '' : `/${arrayKey}`}/${index}${hasPayload ? '/payload' : ''}`;
       const jsonPointer = `${capturedValueJsonPointer}${databaseRow ? '/record' : ''}`;
+      const occurrenceId = digest(
+        canonicalJson([source.id, source.sha256, jsonPointer, contentSha256]),
+      );
       records.push({
         ...rule,
         sourceDeclaredProduct:
@@ -500,11 +576,9 @@ export function captureLocalRuleMetadata(
             ? envelope.sourcePlatform
             : null),
         identity: inventoryRuleIdentity(rule),
-        occurrenceId: digest(
-          canonicalJson([source.id, source.sha256, jsonPointer, contentSha256]),
-        ),
+        occurrenceId,
         contentSha256,
-        capturedValueSha256: digest(canonicalJson(payload)),
+        capturedValueSha256,
         capturedValueJsonPointer,
         sourceId: source.id,
         locator: source.locator,
@@ -514,6 +588,35 @@ export function captureLocalRuleMetadata(
         authorityVerified: false,
         interpretation:
           'Mechanically extracted rule-shaped record. No legal approval or policy completeness implied.',
+      });
+      sourceDetails.push({
+        occurrenceId,
+        sourceId: source.id,
+        locator: source.locator,
+        sourceSha256: source.sha256,
+        jsonPointer,
+        capturedValueJsonPointer,
+        contentSha256,
+        capturedValueSha256,
+        capturedValueIsSourceRecord: payload === candidate,
+        policyPayloadIsCapturedValue: policyPayload === payload,
+        sourceDocumentMetadata:
+          envelope && arrayKey
+            ? Object.fromEntries(
+                Object.entries(envelope).filter(([key]) => key !== arrayKey),
+              )
+            : null,
+        sourceRecord: candidate,
+        capturedValue: payload,
+        policyPayload,
+        citationFields: sourceFields(
+          candidate,
+          /citat|statute|regulation|authority/i,
+        ),
+        logicFields: sourceFields(
+          candidate,
+          /logic|expression|expr|axiom|predicate|condition|constraint|formula|solver|rule.?body/i,
+        ),
       });
     }
     if (candidates.length)
@@ -546,6 +649,7 @@ export function captureLocalRuleMetadata(
     });
   return {
     records,
+    sourceDetails,
     byProgram: programs,
     extractionCoverage,
     totalOccurrences: records.length,
@@ -603,6 +707,9 @@ export async function buildRulesInventory(
       root,
     );
   }
+  const captured = captureLocalRuleMetadata(sources, records, parsedSnapshots);
+  rememberCapturedSourceDetails(captured.sourceDetails);
+  const {sourceDetails: _sourceDetails, ...capturedInventory} = captured;
   return {
     schemaVersion: 1 as const,
     scope: INVENTORY_SCOPE,
@@ -630,7 +737,7 @@ export async function buildRulesInventory(
       reportedDecisionEvidenceEntries: priorRegister.decisionEvidence.length,
       unresolved: priorRegister.unresolved,
     },
-    captured: captureLocalRuleMetadata(sources, records, parsedSnapshots),
+    captured: capturedInventory,
     supplemental: captureSupplementalAssets(sources, parsedSnapshots, value =>
       digest(canonicalJson(value)),
     ),
