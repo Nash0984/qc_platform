@@ -10,3 +10,4 @@
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
 - [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate; optimize against current evidence and preserve source provenance.
+- [Superhuman connection identity](superhuman-connection-identity.md) — Treat each Superhuman handle's primary-account flag as local to that connection; compare linked-account metadata across handles separately.

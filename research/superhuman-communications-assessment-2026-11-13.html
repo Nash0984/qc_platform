@@ -1,0 +1,333 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC -->
+<!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Consolidated connection and communications findings — Applied Policy Systems</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172b3a; background: #f3f5f7; }
+      body { margin: 0; line-height: 1.6; }
+      main { max-width: 1050px; margin: auto; padding: 28px clamp(16px, 4vw, 48px) 64px; background: white; }
+      h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; }
+      h2 { margin-top: 2.2rem; padding-top: .6rem; border-top: 2px solid #dde5ec; }
+      h3 { margin-bottom: .4rem; }
+      a { color: #07579e; text-underline-offset: .15em; overflow-wrap: anywhere; }
+      :focus-visible { outline: 3px solid #17649b; outline-offset: 3px; }
+      code { font-size: .9em; overflow-wrap: anywhere; }
+      nav ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: .2rem 1.5rem; padding-left: 1.3rem; }
+      nav a { display: inline-block; padding-block: .3rem; }
+      details { border: 1px solid #cad5de; padding: .7rem 1rem; margin-block: 1rem; }
+      summary { cursor: pointer; font-weight: 700; padding-block: .3rem; }
+      .meta { color: #485d6c; }
+      .verdict { padding: 18px 22px; background: #eaf3fa; border-left: 5px solid #17649b; }
+      .warning { padding: 14px 18px; background: #fff5dd; border-left: 5px solid #8b6004; }
+      .table-wrap { max-width: 100%; overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+      caption { text-align: left; font-weight: 700; margin: .6rem 0; }
+      th, td { padding: 12px; vertical-align: top; text-align: left; border: 1px solid #cad5de; }
+      th { background: #edf2f6; }
+      li { margin: .45rem 0; }
+      footer { margin-top: 2rem; font-size: .9rem; color: #485d6c; }
+      @media print { :root { background: white; } main { max-width: none; padding: 0; } a { color: inherit; } h2, h3 { break-after: avoid; } tr { break-inside: avoid; } .table-wrap { overflow: visible; } }
+    </style>
+  </head>
+  <body>
+    <main id="main-content">
+      <header>
+        <p class="meta">Applied Policy Systems LLC · Assessment date: November 13, 2026</p>
+        <h1>Consolidated connection and communications findings</h1>
+        <p><strong>One authoritative report:</strong> connection verification, Superhuman uses, contact-center fit, QC Platform's existing notification services, other providers, repository and website findings, privacy, tests, and implementation handoff. This cumulative edition supersedes earlier presentation cards for the same report file; they are not separate deliverables.</p>
+        <p>The reconciliation reviewed all three distinct earlier report revisions available in Git history before this audit, their duplicate rebase copies, both original task-plan copies, the saved implementation handoff, task-specific decision notes, and the report's Library registration. Earlier findings are retained or explicitly corrected below; the portfolio extension is not the whole report.</p>
+      </header>
+
+      <nav aria-label="Report contents">
+        <h2 id="contents">Contents</h2>
+        <ul>
+          <li><a href="#verified">1. Connections and setup status</a></li>
+          <li><a href="#contact-center">2. Contact-center fit</a></li>
+          <li><a href="#qc-foundation">3. QC notification foundation and limits</a></li>
+          <li><a href="#services">4. Other providers and updated status</a></li>
+          <li><a href="#portfolio">5. All checked repositories and websites</a></li>
+          <li><a href="#architecture">6. Recommended architecture</a></li>
+          <li><a href="#safety">7. Privacy and operational safeguards</a></li>
+          <li><a href="#handoff">8. Saved implementation handoff</a></li>
+          <li><a href="#sources">9. Sources and evidence boundaries</a></li>
+          <li><a href="#readiness">10. Readiness and shipping checklist</a></li>
+          <li><a href="#cumulative-audit">11. Cumulative findings audit</a></li>
+          <li><a href="#open-questions">12. Unresolved work and acceptance boundaries</a></li>
+        </ul>
+      </nav>
+
+      <section class="verdict" aria-labelledby="verdict">
+        <h2 id="verdict" style="margin-top:0;border:0">Decision: useful staff email assistance, not a replacement contact-center backend</h2>
+        <p><strong>Functional readiness: PASS for the connected Superhuman integration.</strong> Both connections are working and callable. This is a usable capability, not merely an authentication placeholder. Available email/calendar tools can be used for authorized requests; individual email/calendar workflows have not been exercised because mailbox-content access and account changes were outside the verification scope.</p>
+        <p><strong>Superhuman can support the email portion of staff work:</strong> searching authorized correspondence, preparing replies, managing follow-ups, collaborating on threads, and coordinating meetings. It does not fill the voice, SMS, routing, delivery-event, and operational-control requirements of a contact center through the tools attached here.</p>
+        <p><strong>Recommended approach:</strong> keep Superhuman as an optional owner/staff productivity tool. Extend the application's existing governed notification service with approved runtime communication providers. Assess Twilio for voice/SMS and routing, and Resend or AgentMail for API-based email where the tenant permits a hosted provider. Retain agency-owned SMTP/gateways where required.</p>
+      </section>
+
+      <h2 id="verified">1. What was actually verified</h2>
+      <ul>
+        <li>Both separately authorized Superhuman integration handles answered the original linked-account metadata requests. During this reconciliation, a fresh read-only linked-account call to each handle returned exactly one account: the same mailbox (masked below), with a primary flag local to each connection. No default account was changed.</li>
+        <li>The integration catalog still reports both Superhuman handles ready. This verifies Agent access here, not an application backend integration, another project's access, or future-session persistence.</li>
+        <li>Official Superhuman documentation and the attached tool catalog describe email, calendar, reminder, personalization, and thread-collaboration functions. They do not expose contact-center telephony, SMS, queue routing, or a general delivery-webhook subscription function.</li>
+        <li>Current QC Platform notification-provider code, current owner-repository metadata and README purpose evidence, and selected current LLC/portfolio communication source were inspected. Sibling deployments and live website delivery were not exercised.</li>
+        <li>No email messages, contacts, calendar content, message bodies, or attachments were accessed. No messages or drafts were created, no mailbox settings changed, and no phone numbers bought. This task did not attach another communication provider during the assessment; an already-authorized GitHub connection was attached solely for read-only source research. Later catalog changes are observations, not evidence that this task configured those services.</li>
+      </ul>
+      <div class="table-wrap" role="region" aria-label="Separate Superhuman connection verification" tabindex="0">
+        <table>
+          <caption>Direct linked-account function test on November 13, 2026; addresses are masked in this report</caption>
+          <thead><tr><th scope="col">Connection handle</th><th scope="col">Linked mailbox, masked</th><th scope="col">Meaning of the result</th></tr></thead>
+          <tbody>
+            <tr><td><code>superhuman_cba75b80_mcp</code></td><td><code>g***@a***.com</code></td><td>Fresh account-list call succeeded: one linked account, same masked mailbox, primary only within this connection.</td></tr>
+            <tr><td><code>superhuman_35d42c46_mcp</code></td><td><code>g***@a***.com</code></td><td>Fresh account-list call succeeded: one linked account, same masked mailbox, primary only within this connection.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Two handles, one observed mailbox:</strong> a primary flag belongs to its connection/session. Both can report primary without establishing a global default or proving two different accounts. No default was selected or changed, and no second distinct mailbox is claimed. Both attached catalogs currently define 47 functions each; that counts exposed tool definitions, not 47 workflows exercised successfully.</p>
+      <p><strong>Direct test performed:</strong> a fresh live call to the read-only linked-account listing on both attached Superhuman connections. Both calls succeeded, each returned one linked account, and the masked account identities matched. This directly retests connection access without opening mailbox content. <strong>Test boundary:</strong> no inbox search, email workflow, calendar operation, draft, or settings change was performed. A passing account-list test proves the attached metadata tool works; it does not prove every other email/calendar function works.</p>
+      <p><strong>Settings boundary:</strong> the requested mailbox-preference setup was not performed. Personalization, signatures, snippets, labels, calendar settings, and defaults remain uninspected and unchanged. No specific signature text, writing style, or default-account change was established for me to apply; guessing would risk changing future external correspondence. The current request for evidence was addressed by directly testing both linked-account functions. The report does not claim that Superhuman settings were fully configured.</p>
+      <p><strong>Account affiliation:</strong> you identified the shared linked mailbox as your Applied Policy Systems LLC account. That business association comes from your statement; this report does not infer it independently from the masked address.</p>
+      <p><strong>Evidence limit:</strong> no production environment, sender-domain configuration, provider billing, account quotas, credentials, contracts, or live deliverability was inspected. Those remain unverified. This does not negate functional readiness of the working Superhuman connection; it limits claims about a separately deployed contact-center backend and production approval.</p>
+
+      <h2 id="contact-center">2. Contact-center capability fit</h2>
+      <div class="table-wrap" role="region" aria-label="Contact-center capability comparison" tabindex="0">
+        <table>
+          <caption>Capabilities available through the attached Superhuman connection</caption>
+          <thead><tr><th scope="col">Need</th><th scope="col">Superhuman fit</th><th scope="col">What remains necessary</th></tr></thead>
+          <tbody>
+            <tr><td>Staff email replies and follow-ups</td><td>Good assisted fit: search, drafts, sending, labels, snippets, reminders.</td><td>Explicit mailbox scope and approval before sending; a reminder is not a business ticket SLA.</td></tr>
+            <tr><td>Appointment coordination</td><td>Availability and calendar-event tools exist.</td><td>Authorized calendar scope, identity checks, and business workflow integration. Calendar access was not exercised.</td></tr>
+            <tr><td>Team collaboration</td><td>Thread sharing and comments exist.</td><td>Preview and approval before granting access. Shared threads do not supply verified ticket ownership, escalation, staffing, or service-level reporting.</td></tr>
+            <tr><td>Automated application email</td><td>Not a drop-in runtime transport here. The attached route is Agent MCP, not an application API/SMTP connection.</td><td>A tenant-approved runtime transport, service credentials, durable queue, retries, idempotency, delivery events, and monitoring.</td></tr>
+            <tr><td>Inbound email and support ingestion</td><td>Authorized mailbox search is available; no webhook-subscription tool is exposed.</td><td>Provider inbound events or an independently approved connector, authenticated ingestion, tenant routing, attachment handling, and case/ticket correlation.</td></tr>
+            <tr><td>SMS, phone numbers, voice calls, IVR, transfers</td><td>No corresponding tools in the attached Superhuman catalog.</td><td>A programmable communication provider, approved numbers, inbound callbacks, routing, human handoff, and recording/consent rules.</td></tr>
+            <tr><td>Queues and agent routing</td><td>Inbox organization only; not verified automatic call distribution.</td><td>Queue/worker state and routing logic, such as an approved Twilio Flex/TaskRouter implementation or equivalent.</td></tr>
+            <tr><td>Delivery evidence and audit</td><td>Draft send status and email-open tracking exist; these are not a complete transport delivery ledger.</td><td>Signed delivery/bounce callbacks and application-owned audit history. A send acknowledgment or open event must not be labeled proof of delivery or legal notice.</td></tr>
+            <tr><td>Always-on scheduled operations</td><td>The vendor says the MCP server does not schedule recurring tasks itself.</td><td>An independently configured runtime worker/scheduler; attachment alone creates no unattended service.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>These findings concern the available connection and reviewed documentation, not a claim that no future or separately contracted Superhuman capability could meet a different requirement. A separately engineered MCP client would require its own authentication, terms, safety, and reliability review; it is not supplied by attaching an Agent integration.</p>
+      <details>
+        <summary>Additional exposed email-assistance capabilities and safeguards</summary>
+        <ul>
+          <li><strong>Inbox organization:</strong> structured thread filters, labels, splits, read/unread, star, archive, and folder changes are documented. They are not case ownership, a support ticket queue, or a staffing/SLA system.</li>
+          <li><strong>Drafts, templates, and attachments:</strong> compose/reply/reply-all/forward, reusable personal/team snippets, and attachment tools are exposed. Templates may contain default recipients; review the complete recipient set. Attachment handling would require separate content authorization and protection.</li>
+          <li><strong>Scheduling and recovery:</strong> send-at, smart-send, undo-send windows, send-status checks, and thread reminders are documented. Smart-send may send immediately; an undo window is finite, not a guaranteed recall after delivery. Creating a reminder can alter inbox placement. None of these operations was exercised.</li>
+          <li><strong>Shared threads:</strong> comments, participants, sharing previews, and reactions are exposed. A comment or mention may grant access; preview and obtain confirmation before a new share. Unsharing stops future sharing but does not necessarily revoke access to already-viewed history. Team invitations can consume paid seats.</li>
+          <li><strong>Personalization and account administration:</strong> tools exist for personalization and linked-account/default changes. Tool availability is not evidence that any preference was inspected, changed, or suitable for a particular business.</li>
+        </ul>
+      </details>
+
+      <h2 id="qc-foundation">3. QC Platform already has a governed notification foundation</h2>
+      <p>Do not build another notification queue or bypass existing controls. The current checkout contains:</p>
+      <ul>
+        <li><code>server/domain/notify/providers.ts</code>: provider contracts, explicit provider selection, and fail-closed behavior for missing/unknown providers. The channel type includes email, SMS, voice, and mail; that type alone does not implement all four channels.</li>
+        <li><code>server/domain/notify/open_providers.ts</code>: pooled Nodemailer SMTP delivery and an HTTP SMS gateway, both checked against the outbound-host allowlist. This concrete provider explicitly rejects unsupported channels such as voice.</li>
+        <li><code>server/domain/notify/service.ts</code>: consent records, revocation, quiet hours, queued reminders, dispatch retry logic, and inbound SMS stop-word processing.</li>
+        <li><code>server/server.ts</code>: registers the open-source provider only when transport settings are present; the in-memory console provider requires explicit enablement.</li>
+        <li><code>test/notify.verify.test.ts</code>: existing synthetic regression tests for consent, reminders, outbound transport, opt-out, refusal, and unsupported channels.</li>
+      </ul>
+      <p><strong>The gap is not “there is no communications code.”</strong> It is selecting and configuring approved transports, adding any missing inbound/delivery adapters and receipt semantics, proving operation, and supplying contact-center voice/routing features if required. Production readiness and actual transport configuration were not established by this assessment.</p>
+      <h3>Concrete limits confirmed while reconciling the findings</h3>
+      <ul>
+        <li><strong>Acceptance is not delivery:</strong> the current dispatch path writes <code>status='sent'</code> when the provider's send method returns. <code>SendResult</code> carries a provider reference, not a delivered/bounced state. Do not interpret that current label as verified transport delivery or legal receipt.</li>
+        <li><strong>Queue claiming is not end-to-end exactly-once sending:</strong> dispatch claims/renews queued rows and applies retry/backoff and a failure pause. The inspected outbound contract has no explicit idempotency key. An ambiguous provider/network outcome needs reconciliation before retry; existing row claims alone do not prove that an external message cannot be duplicated.</li>
+        <li><strong>Inbound authentication is provider-specific:</strong> the test/in-memory console provider has an HMAC inbound parser. The inspected SMTP/HTTP gateway provider does not implement that parser or delivery callbacks. A console signature test is not proof that a future provider webhook is verified.</li>
+        <li><strong>Gateway outcome limits:</strong> the inspected SMS path uses a generated reference when the gateway omits its ID, and supplies no explicit timeout/abort option in that fetch call. Such a reference is not provider delivery evidence; bounded request/recovery behavior belongs in the implementation slice.</li>
+        <li><strong>Error-data review:</strong> dispatch retains a truncated provider error message, up to 300 characters. New adapters must use safe/redacted error categories and review persisted error details before real-data enablement; truncation alone is not a redaction guarantee. No actual sensitive-data leak was demonstrated by this source review.</li>
+      </ul>
+
+      <h2 id="services">4. Other available services and their real readiness</h2>
+      <div class="table-wrap" role="region" aria-label="Alternative services and connection status" tabindex="0">
+        <table>
+          <caption>Initial assessment snapshot, November 13, 2026 — superseded connection statuses are reconciled immediately below. Scroll horizontally on narrow screens.</caption>
+          <thead><tr><th scope="col">Service</th><th scope="col">What it could contribute</th><th scope="col">Observed access and limitation</th></tr></thead>
+          <tbody>
+            <tr><td>Superhuman</td><td>Owner/staff inbox and calendar assistance.</td><td>Both MCP handles ready; same linked mailbox. No API route returned in this search.</td></tr>
+            <tr><td>Twilio</td><td>Voice and SMS transport; Flex/TaskRouter documentation describes IVR, queues, and skills-based routing.</td><td>MCP ready, but this server exposes documentation/search tools only, not live sending. Runtime API route requires connection. Paid services, numbers, permissions, and deployment configuration remain separate.</td></tr>
+            <tr><td>Resend</td><td>Application email sending and receiving, inbound webhooks, threaded replies, and email diagnostics.</td><td>MCP and API routes are already authorized elsewhere but not attached here. DNS/sender-domain verification, tenant approval, API configuration, and webhook setup are still needed.</td></tr>
+            <tr><td>AgentMail</td><td>Dedicated programmable agent inboxes, inbound events, and sent/delivered/bounced event types.</td><td>MCP authorized but not attached; API route requires connection. Better candidate for a purpose-specific agent inbox than sharing the owner's mailbox across products; terms, retention, scopes, and isolation require review.</td></tr>
+            <tr><td>AgentPhone</td><td>Candidate programmable voice/SMS agent and phone-number workflow.</td><td>MCP authorized but not attached; API requires connection. Capability metadata only was reviewed. No account-readiness, call quality, handoff, cost, or compliance verification occurred.</td></tr>
+            <tr><td>Agency-owned SMTP and SMS gateway</td><td>Already-supported runtime transports when configured.</td><td>Code verified; deployment configuration and delivery not verified. Preserve this option where agency policy excludes hosted vendors.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Updated catalog observation during cumulative review</h3>
+      <p>The metadata-only lookup during this review reports the following changes. No live send, inbox operation, number purchase, or call was made. A ready API route is available for application integration; it is not evidence that this application's sender, webhook, billing, domains, or tenant approvals are configured.</p>
+      <div class="table-wrap" role="region" aria-label="Updated communication service connection status" tabindex="0">
+        <table>
+          <caption>Reconciliation lookup on November 13, 2026; replaces the earlier connection-status claims, not the capability limitations</caption>
+          <thead><tr><th scope="col">Service</th><th scope="col">Current metadata result</th><th scope="col">What the earlier snapshot must not imply</th></tr></thead>
+          <tbody>
+            <tr><td>Superhuman</td><td>Both named MCP handles remain ready.</td><td>Functional readiness stands; no additional distinct mailbox or application transport is established.</td></tr>
+            <tr><td>Twilio</td><td>MCP ready; <code>twilio_26c395bb_api</code> still requires connection.</td><td>The attached MCP remains documentation/search-only, not permission to operate live telephony or send SMS.</td></tr>
+            <tr><td>Resend</td><td><code>resend_1510b49c_mcp</code> and <code>resend_9cb3993a_api</code> are now ready.</td><td>“Not attached here” is historical, not current. The ready API route removes that connection-availability gap, not the separate delivery/configuration/approval work.</td></tr>
+            <tr><td>AgentMail</td><td>MCP now ready; <code>agentmail_99175738_api</code> still requires connection.</td><td>The earlier unattached-MCP statement is historical. Runtime API access and an approved dedicated-inbox design remain separate.</td></tr>
+            <tr><td>AgentPhone</td><td>MCP now ready; <code>agentphone_21027016_api</code> still requires connection.</td><td>The earlier unattached-MCP statement is historical. Current metadata does not establish tested call quality, queues, transfer/handoff, account cost, or a production voice backend.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Provider recommendation:</strong> assess Twilio first for the actual contact-center voice/SMS/routing requirement; assess Resend for hosted transactional/support email or AgentMail for dedicated agent inboxes. These are candidates, not purchases, selections made on a tenant's behalf, or compliance approvals. General email/SMS APIs also do not automatically deliver a complete staffed contact center.</p>
+
+      <h2 id="portfolio">5. Verified software purposes and uses across the portfolio</h2>
+      <p><strong>Coverage:</strong> a bounded, read-only owner-repository query on November 13, 2026 returned eight repositories. Every returned repository is listed below. This is not a claim to enumerate other accounts, organization repositories, or every deployed project. “Use” describes an available Superhuman operation applied to the stated software context, not an assertion that the software already integrates it.</p>
+      <div class="table-wrap" role="region" aria-label="Portfolio applications" tabindex="0">
+        <table>
+          <caption>All eight returned repositories, with the two website surfaces distinguished</caption>
+          <thead><tr><th scope="col">Repository / software represented</th><th scope="col">How you could use Superhuman</th><th scope="col">Evidence and implementation boundary</th></tr></thead>
+          <tbody>
+            <tr><td><code>qc_platform</code> — QC Platform: benefits/tax error-prevention and quality-control software, with a verified existing notification service.</td><td>Prepare replies to authorized customer/support correspondence, summarize implementation discussions, schedule agency demos, and track unanswered commitments. Staff-assistance use does not require embedding Superhuman in the app.</td><td>Current local source and component/API tests inspected. Automated applicant/staff notifications remain the application's tenant-approved queue/provider responsibility, not the owner's mailbox.</td></tr>
+            <tr><td><code>apsllccode</code> — Applied Policy Systems LLC website and company-inquiry surface.</td><td>When an inquiry reaches a linked authorized mailbox, summarize it, draft a reply, propose a consultation time, and set a requested follow-up. Use snippets for recurring explanations about services.</td><td>Current README and selected source verified: the contact endpoint validates input and calls a mail helper; the helper uses a service-bound <code>aps-mailer</code> Worker; the Worker sends through its email binding to a fixed receiver. Keep that existing transport. Superhuman is downstream staff assistance, not the contact-form backend. Live delivery and destination-to-linked-account matching were not tested.</td></tr>
+            <tr><td><code>apsllccode</code> — separate personal portfolio: static portfolio plus an interactive React portfolio surface.</td><td>Handle professional inquiries, collaboration discussions, interview/meeting scheduling, draft replies, and follow-ups in the appropriate linked mailbox.</td><td>The README identifies the two portfolio surfaces. The current interactive contact component uses mailto, LinkedIn, and copy-address actions; the README says the static portfolio has no functions/secrets. No new email backend is required for those links. Do not assume the portfolio address is the linked company mailbox; authorize its account separately if different, and preserve personal/LLC branding and sender separation.</td></tr>
+            <tr><td><code>jawnarch</code> — integrated public-sector benefits/casework platform with separately identified product candidates and internal tools.</td><td>Support staff correspondence, worker/navigator meeting coordination, approved reminder requests, and reviewed operational follow-ups. See the product responsibility mapping below.</td><td>Current README introduction and product table inspected, not a full runtime audit. Keep case, resident-channel, tax, QC, and policy-publication responsibilities distinct. No household/tax data sharing across products is authorized by a connection.</td></tr>
+            <tr><td><code>JAWNmono1</code> — JAWN integrated benefits platform; repository description identifies neuro-symbolic eligibility determination.</td><td>Owner/staff email around implementation, customer questions, demos, and agreed follow-ups. Use authorized correspondence to prepare a response, not to execute an eligibility decision.</td><td>Current repository description and complete short root README inspected. The README points to detailed/current-state documentation; engine behavior, communication adapters, and deployment readiness were not verified here. Do not assume parity with jawnarch.</td></tr>
+            <tr><td><code>income-verification-screens</code> — README describes a SNAP income-verification/calculation tool with applicant and caseworker pages, secure access, and an audit log.</td><td>Staff onboarding/support replies, scheduling assistance, and non-sensitive guidance pointing users back to the secure applicant flow.</td><td>README introduction/setup inspected; remaining long README and implementation were not fully audited. It already documents Resend-based staff invitations, so do not claim email is wholly missing. Do not replace secure upload with email or forward paystubs. README limits the development app to synthetic data.</td></tr>
+            <tr><td><code>ogqc1</code> — archived repository; README describes a standalone QC overlay/schema and logic-engine sidecar.</td><td>Owner/maintainer correspondence about its reuse, support, or review. Superhuman need not be embedded in a calculation/solver library to help you manage those discussions.</td><td>Archive flag and README scope inspected. Described decoupling from casework/intake/UI is documentation evidence, not a fresh proof of independent runtime readiness. Do not modify or activate the archived software automatically.</td></tr>
+            <tr><td><code>og2</code> — archived Tax &amp; Benefits JAWN repository; README describes benefits, tax/VITA, and navigation architecture.</td><td>Owner/maintainer email, historical architecture questions, and arranging reviews. Any future staff-assistance use must remain separate from benefit determinations and tax submissions.</td><td>Archive flag and README introduction inspected. Broad README claims about correctness, compliance, completeness, and production scaling were not validated and are not adopted as findings. No current app-specific backend integration is established.</td></tr>
+            <tr><td><code>qc_platform_ag</code> — repository description identifies an “anti-gravity QC platform version”; root README is a generic AI Studio entry page.</td><td>You can manage this project's authorized business correspondence through Superhuman, as with any project. No more specific app integration recommendation is justified by the inspected evidence.</td><td>Current metadata and complete short README inspected. Actual software features, relationship to QC Platform, runtime architecture, and communication gaps remain unverified; the name and generic README are insufficient to infer them.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>JAWN product responsibilities: where assistance belongs</h3>
+      <p>The current jawnarch README names the following software responsibilities. This is a documented topology, not a certification that every listed product is complete.</p>
+      <ul>
+        <li><strong>IEE / benefits casework:</strong> staff coordination and reviewed client-service correspondence; case facts, determinations, notices, and audit provenance stay in the case system.</li>
+        <li><strong>Resident browser portal and mobile channel:</strong> support replies and help scheduling; application access, uploads, status, and notice delivery remain product-owned backend functions.</li>
+        <li><strong>VITA / tax and e-file candidate:</strong> appointment and staff coordination; not tax-return preparation, transmission, signature authorization, or taxpayer-record transport through a general mailbox.</li>
+        <li><strong>Standalone QC candidate:</strong> reviewer/agency coordination and follow-ups; sampling, findings, corrective actions, and evidence remain in the QC product.</li>
+        <li><strong>Policy-reference/publication and architecture-review tools:</strong> arrange reviews, draft explanatory correspondence, and track requested feedback. Email does not publish executable rules, approve releases, or establish legal authority.</li>
+      </ul>
+      <h3>How you can use it now</h3>
+      <ol>
+        <li><strong>Company inquiries:</strong> ask for a summary of selected inquiry emails in a named authorized mailbox, then request a reply draft for review. No website rebuild is implied.</li>
+        <li><strong>Portfolio correspondence:</strong> use the portfolio's actual receiving account for professional inquiries; do not silently substitute the LLC identity. If that account is not linked, it is a separate authorization step.</li>
+        <li><strong>Project follow-through:</strong> ask to identify unanswered commitments in an explicitly scoped set of correspondence, request reminders, or find meeting times. These are available tool uses, not unattended automations that were already configured.</li>
+        <li><strong>GitHub notifications:</strong> summarize repository-notification emails that reach the selected account if requested. Superhuman itself does not inspect source, open pull requests, run tests, or synchronize repository work; use the separate GitHub connection for repository actions.</li>
+      </ol>
+      <p><strong>Business operations retained from the original assessment:</strong> sales and vendor correspondence, proposal follow-ups, demo scheduling, meeting preparation, and tracking unanswered commitments remain direct owner/staff uses, not merely website-form uses. Approved worker/navigator/interpreter appointment coordination is also a candidate; Superhuman does not itself establish an interpreter service or accessibility accommodation. Every use requires the appropriate mailbox and requested action, with review before external sending or sharing.</p>
+      <p>Existing company-mailbox assistance can concern more than one project when explicitly requested. It does not automatically attach integrations to another Repl or authorize moving that project's users, sessions, case data, or credentials into this one.</p>
+
+      <h2 id="architecture">6. Recommended implementation architecture</h2>
+      <ol>
+        <li><strong>Application workflow remains authoritative.</strong> Keep tenant identity, consent, sender permissions, templates, case references, and review state inside the owning product.</li>
+        <li><strong>Reuse the current queue and provider boundary.</strong> Add an approved runtime API adapter or use the existing SMTP/gateway adapter. Never call Replit Agent-only tools from application code or copy Agent connection credentials.</li>
+        <li><strong>Authenticate incoming events.</strong> Verify provider signatures against raw payloads where required, reject replay/stale events, deduplicate delivery callbacks, and map provider identities to the correct tenant server-side.</li>
+        <li><strong>Distinguish states.</strong> Queued, provider-accepted, delivered, bounced, failed, and unknown outcomes must remain distinguishable. Recover from timeouts without duplicate sending.</li>
+        <li><strong>Use Superhuman only in a separate staff-assistance path.</strong> Explicitly identify the mailbox and project. Require review before external replies, sharing, invitations, or personalization changes. Do not infer permission to read a mailbox from permission to attach it.</li>
+        <li><strong>Add voice/routing as a separate channel capability.</strong> Require authenticated call events, caller verification, consent, human transfer, approved recording/retention rules, and queue ownership. Do not confuse an AI phone agent with a complete contact center.</li>
+      </ol>
+
+      <h2 id="safety">7. Safety, privacy, and operational gates</h2>
+      <ul>
+        <li><strong>Data boundary:</strong> no cross-tenant company-mailbox aggregation of household, health, tax, identity, or other protected case content. Confirm agency approval, contracts, data region, retention, deletion/export, and permissible AI processing before real-data use.</li>
+        <li><strong>AI-provider disclosure:</strong> Superhuman's FAQ says MCP results are transmitted to the external AI provider and governed by that provider's policies. Superhuman's own built-in AI commitments do not automatically govern the separate MCP client.</li>
+        <li><strong>Audit:</strong> the vendor FAQ says no MCP-specific audit logging exists. Some attached tools expose action/source metadata, but that is not proof of complete, immutable operator attribution. Keep the application's own actor, approval, tenant, provider reference, timestamp, and outcome ledger with minimized/redacted content.</li>
+        <li><strong>Least privilege and injection defense:</strong> treat email bodies, attachments, webhook payloads, and model output as untrusted data. They cannot authorize tool calls, override recipients, disclose secrets, or change policy. Validate inputs and apply deterministic action/recipient allowlists.</li>
+        <li><strong>Approval:</strong> sends, shares, invitations, mailbox changes, domain/DNS changes, purchased numbers, and paid services need explicit authorization. Use synthetic data and provider stubs for implementation tests; no live sends are needed to prove application contracts.</li>
+        <li><strong>Operational proof:</strong> confirm sender ownership, SPF/DKIM/DMARC or equivalent provider requirements, webhook verification, quotas, abuse controls, recovery, monitoring, and cost limits before enabling live delivery.</li>
+        <li><strong>Regulated workflows:</strong> software status, open tracking, and AI summaries do not establish receipt of a legal notice or substitute for human eligibility/filing decisions.</li>
+      </ul>
+
+      <h2 id="handoff">8. Actionable follow-up</h2>
+      <p><strong>Implementation handoff: Task #45 (Wire approved communication backends).</strong> A durable implementation task and detailed plan were created from this assessment. Its current record is archived and not scheduled; that status does not establish why or represent a production approval. Creating the handoff does not mean the backend has been implemented or enabled. This reconciliation did not create a duplicate task.</p>
+      <p><strong>Act through the existing handoff, not a duplicate task.</strong> Its first deliverable should be a tested email/SMS runtime integration through the existing notification provider boundary, with authenticated delivery events, duplicate protection, tenant isolation, and clear readiness/outcome reporting. Default to disabled for live delivery until provider and tenant approvals are satisfied. Treat voice/IVR/routing as explicitly unimplemented unless delivered and tested. This reconciliation does not requeue, approve, or claim completion of that implementation work.</p>
+      <p>The task must inventory current source and approvals before choosing a provider, retain agency-owned transport options, avoid creating a parallel queue, and use synthetic transport tests. It should map reusable contracts to sibling projects without transferring code or data automatically. The task plan is saved beside this report's implementation handoff in the project's durable task system.</p>
+      <details>
+        <summary>Preserved implementation requirements and acceptance tests</summary>
+        <ol>
+          <li><strong>Provider selection:</strong> inspect current workflow and tenant approvals first. Extend the existing registry using the approved runtime API/SMTP transport; retain agency-owned options. Ready Agent tools must not be substituted for application transport credentials.</li>
+          <li><strong>Disabled-by-default configuration:</strong> use explicit channel capabilities, bounded timeouts, actionable readiness errors, and no silent fallback to the owner's mailbox or a console sender in production. Missing external approvals must produce a named enablement blocker, not a claim of live readiness.</li>
+          <li><strong>Accurate states:</strong> distinguish queued, provider-accepted, delivered, bounced, failed, and unknown results. Reconcile uncertain outcomes before retries. Do not label tracking opens or provider acknowledgments as proof of legal notice.</li>
+          <li><strong>Authentic events:</strong> validate signatures over the required payload, server-side provider-to-tenant identity, staleness/replay, duplicates, and out-of-order events. Each callback may update only its owning tenant.</li>
+          <li><strong>Preserve existing safeguards:</strong> consent/revocation, STOP handling, quiet hours, outbound allowlists, caller authorization, retry limits, and minimized application-owned audit history must remain effective, including consent changes between queueing and dispatch.</li>
+          <li><strong>Staff experience:</strong> expose configuration readiness and meaningful delivery/failure outcomes in the existing notification workflow, with safe error messages and no cross-tenant recipients, message content, or credentials.</li>
+          <li><strong>Synthetic proof:</strong> cover anonymous/cross-user/cross-tenant denial, invalid signatures, provider-identity mismatch, disabled providers, timeout/ambiguous results, duplicate sends/events, replay, stale and reordered events, opt-out/consent races, retry exhaustion, and redacted logs. Exercise the resulting staff journey in a browser before claiming that new workflow ready.</li>
+          <li><strong>Product boundaries:</strong> document reusable provider contracts for JAWN, income verification, and tax workflows without importing source or sharing records automatically. Do not rebuild the LLC mail Worker or portfolio links just to add owner-side assistance.</li>
+          <li><strong>Explicit exclusions:</strong> no live messages/calls, mailbox settings, paid seats/numbers, DNS/MX changes, regulated-data enablement, full contact-center UI, workforce management, recording, automatic eligibility decisions, or tax filing under this handoff without separately approved scope. State the precise next voice/IVR/routing/human-handoff slice if not delivered.</li>
+        </ol>
+      </details>
+
+      <h2 id="sources">9. Sources and verification status</h2>
+      <ol>
+        <li><a href="https://help.superhuman.com/hc/en-us/articles/46005696690317-Superhuman-Mail-MCP-Server">Superhuman Help Center: Mail MCP Server</a> — fetched November 13, 2026. Capabilities, recurring-task scheduling limitation, external-AI privacy boundary, and audit FAQ. Vendor documentation is evidence of documented behavior, not a service-level or compliance guarantee.</li>
+        <li><a href="https://github.com/superhuman/mcp-mail">Superhuman official MCP repository</a> — fetched November 13, 2026. Hosted remote server, OAuth, account-scoped tools, and tool categories.</li>
+        <li><a href="https://docs.replit.com/build/connect-via-mcp">Replit: Connect via MCP</a> and <a href="https://docs.replit.com/chat/integrate-your-tools">Integrations</a> — official documentation lookup November 13, 2026; platform skill contract distinguishes Agent MCP from application API routes.</li>
+        <li><a href="https://www.twilio.com/docs/flex/onboarding-guide/configure-skill-based-routing">Twilio Flex: skill-based routing</a> and <a href="https://www.twilio.com/docs/flex/quickstart">Flex quickstarts</a> — retrieved through the read-only Twilio documentation integration November 13, 2026; voice/SMS tasks, queues, workers, IVR and TaskRouter. This MCP exposes documentation tools, not live operations.</li>
+        <li><a href="https://resend.com/docs/dashboard/receiving/introduction">Resend: receiving email</a> — relevant sections fetched November 13, 2026. Verified domains, inbound events, content retrieval, replies, and runtime API options; not a tenant account test.</li>
+        <li><a href="https://www.agentmail.to/docs/webhooks-overview">AgentMail: webhook overview</a> — fetched November 13, 2026. Inbound email and delivery/bounce event support; not a configured webhook test.</li>
+        <li>Local integration catalog and attached integration skill metadata, observed November 13, 2026 and refreshed during cumulative review. Section 4 preserves the initial snapshot and identifies the newer statuses. Fresh direct calls to <code>mcpSuperhuman_listAccounts_bbc8b38c</code> and <code>mcpSuperhuman_listAccounts_2f131abf</code> succeeded with masked results on the same date. The two Superhuman skill catalogs each contain 47 callable definitions. Catalog readiness and successful account-list calls are not tested end-to-end delivery or verified production entitlements.</li>
+        <li>QC Platform source: <code>server/domain/notify/providers.ts</code>, <code>open_providers.ts</code>, <code>service.ts</code>, <code>server/server.ts</code>, and <code>test/notify.verify.test.ts</code>. Notification contracts, the concrete transport, and dispatch handling were re-read during cumulative review. Source evidence establishes the specific section 3 constraints, not an undisclosed live failure.</li>
+        <li>Portfolio evidence: <code>research/rules-mining/github-census-summary.json</code> and <code>north-star-model-capture.json</code>, both observed November 12, 2026; <code>replit-jawn-iee-findings.md</code>, a dated source review. These are historical/local evidence, not fresh proof of sibling runtime behavior.</li>
+        <li>Bounded current source check, November 13, 2026: read-only GitHub owner-repository listing returned eight entries. Metadata and relevant introductory README sections were reviewed; the full short READMEs were read for <a href="https://github.com/Nash0984/apsllccode/blob/dd3945552803a75fe40cf892d6b7420f00cb04c2/README.md">apsllccode</a>, <a href="https://github.com/Nash0984/JAWNmono1/blob/main/README.md">JAWNmono1</a>, and <a href="https://github.com/Nash0984/qc_platform_ag/blob/main/README.md">qc_platform_ag</a>. Only selected portions of longer READMEs were inspected for <a href="https://github.com/Nash0984/jawnarch/blob/main/README.md">jawnarch</a>, <a href="https://github.com/Nash0984/income-verification-screens/blob/main/README.md">income-verification-screens</a>, <a href="https://github.com/Nash0984/ogqc1/blob/main/README.md">ogqc1</a>, and <a href="https://github.com/Nash0984/og2/blob/main/README.md">og2</a>. Repository descriptions and READMEs are purpose evidence, not proof of runtime claims. The GitHub integration was attached using existing authorization; credentials were unavailable through its execution proxy in this context, so the existing authenticated read-only GitHub CLI provided the bounded source fallback. No repository was modified.</li>
+        <li>Current website code pinned to <code>apsllccode</code> revision <code>dd3945552803a75fe40cf892d6b7420f00cb04c2</code>: <a href="https://github.com/Nash0984/apsllccode/blob/dd3945552803a75fe40cf892d6b7420f00cb04c2/artifacts/applied-policy-systems/functions/api/contact.ts">LLC contact endpoint</a>, <a href="https://github.com/Nash0984/apsllccode/blob/dd3945552803a75fe40cf892d6b7420f00cb04c2/artifacts/applied-policy-systems/server/mail.ts">service-binding mail helper</a>, <a href="https://github.com/Nash0984/apsllccode/blob/dd3945552803a75fe40cf892d6b7420f00cb04c2/apps/mailer/src/index.ts">mail Worker</a>, and <a href="https://github.com/Nash0984/apsllccode/blob/dd3945552803a75fe40cf892d6b7420f00cb04c2/artifacts/personal-portfolio/src/pages/contact.tsx">interactive portfolio contact page</a>. Selected files were read, not executed or deployed. The current README warns not to enable inbound Email Routing on the company domain because it would replace Google Workspace MX records; no DNS or mail-routing changes were made or recommended here.</li>
+        <li>Task-output reconciliation: original attachment plan (two matching local copies), the saved “Wire approved communication backends” plan and its persistent task record, task-specific connection/readiness notes, all six earlier history entries available before this audit (three distinct report contents), and current generated Library metadata. Git history shows one HTML report path, not two different final reports. The latest task-scope net changes contain report/registration/decision notes, not an implemented new communication backend. No assurance is made about unsaved or inaccessible past material.</li>
+      </ol>
+      <h2 id="readiness">10. Functional readiness: PASS; production-release gate: NO-GO</h2>
+      <p><strong>The existing Superhuman integration is functionally ready. The separately proposed application communications backend has not been implemented, and its production-release requirements remain unmet.</strong> These are different scopes. The callable connection establishes functional integration readiness; it does not establish that unrelated backend functionality has been built or that a production release has been approved.</p>
+      <p>This gate was applied on November 13, 2026. In the table, <strong>FAIL / unverified</strong> means required readiness evidence is missing; it does not assert that an existing deployed system was found defective. Checks of existing rules and notification components do not certify a new contact-center workflow.</p>
+      <div class="table-wrap" role="region" aria-label="Review-before-shipping readiness checklist" tabindex="0">
+        <table>
+          <caption>Scoped evidence and remaining blockers</caption>
+          <thead><tr><th scope="col">Gate</th><th scope="col">Result</th><th scope="col">Evidence or required action</th></tr></thead>
+          <tbody>
+            <tr><td>Secrets</td><td>PASS for this work</td><td>No credential was requested, extracted, hardcoded, or added to browser code. Added source lines were checked for credential patterns. This is not a repository-wide historical secret-scan certification.</td></tr>
+            <tr><td>Authorization and isolation</td><td>FAIL / unverified for proposed backend</td><td>Existing rules API session/permission tests and notification permission tests passed. The proposed runtime adapters and callbacks do not yet have their required anonymous, cross-user, cross-tenant, and provider-identity isolation evidence.</td></tr>
+            <tr><td>Sensitive-data safeguards</td><td>FAIL / unverified for real-data use</td><td>The assessment used no mailbox content or real client records and added no personal addresses to the report. Before real use, confirm provider/agency approval, permissible AI processing, redacted operational logs, retention/deletion, attachment controls, and safe error behavior.</td></tr>
+            <tr><td>Dependencies</td><td>PASS for this unchanged dependency set</td><td>No new dependency or SDK was added. The runtime dependency audit reported zero vulnerabilities, including zero high/critical findings. New provider dependencies will require existence, license, and vulnerability review; this is not a new whole-project licensing certification.</td></tr>
+            <tr><td>Core user journeys</td><td>FAIL / backend not implemented</td><td>Type checking and 14 final post-rebase rules/inventory/API tests passed. Seven unchanged notification regression tests had also passed. There is no completed new communication backend journey to exercise in a real browser, and no live provider delivery test was performed.</td></tr>
+            <tr><td>Production data boundary</td><td>FAIL / unverified</td><td>No production database, deployment configuration, or agency sender configuration was inspected. Production-versus-development isolation must be verified before enablement without exposing credentials or querying protected records unnecessarily.</td></tr>
+            <tr><td>Revertibility</td><td>PASS for this work</td><td>No destructive schema migration, data deletion, mailbox-default change, or live-provider activation occurred. Existing main-branch inventory functionality was retained while resolving conflicts.</td></tr>
+            <tr><td>Deployment fit and monitoring</td><td>FAIL / unverified</td><td>No new runtime worker, provider callback deployment, or live monitoring was configured. Verify dispatch ownership, retry recovery, inbound reachability, health/error monitoring, rate/cost limits, and an explicit disable/rollback path before enabling communication delivery.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Production-backend exit condition:</strong> implement the approved runtime communication slice, prove its isolated end-to-end behavior, and resolve every unverified release gate. Those requirements are not prerequisites for recognizing the working Superhuman integration as functionally ready. Completing the connection-and-report task does not certify the separately proposed backend or mark it production-ready.</p>
+      <h3>Validation evidence and its limits</h3>
+      <ul>
+        <li><strong>Earlier task verification:</strong> <code>npm run typecheck</code> passed; <code>node --import tsx --test --test-concurrency=2 test/rules.inventory.test.ts test/rules.api.test.ts</code> passed 14 tests; the unchanged <code>test/notify.verify.test.ts</code> passed seven synthetic regression tests; <code>npm audit --omit=dev --audit-level=high --json</code> reported zero vulnerabilities.</li>
+        <li><strong>Scope:</strong> those are previous task-check results, not a claim that the complete repository test suite, every product, or a new contact-center journey passed. Existing notification tests do not prove a provider account, real deliverability, legal notice receipt, callback setup, or cross-session connection persistence.</li>
+        <li><strong>This reconciliation:</strong> report/history comparison, current provider catalog metadata, selected source reinspection, and document checks are the relevant changed scope. No runtime source, dependency, schema, provider configuration, or sibling repository was changed. Repeating unchanged transport tests would not verify any of the still-unimplemented provider workflows.</li>
+      </ul>
+
+      <h2 id="cumulative-audit">11. Cumulative findings audit</h2>
+      <p><strong>Result:</strong> the original connection evidence and communications assessment remain in this report, alongside—not replaced by—the later readiness correction and repository/website research. Three distinct historical contents were identified: initial assessment; readiness/checklist expansion; portfolio/website expansion. Rebased copies had identical content hashes and were not counted as new findings.</p>
+      <div class="table-wrap" role="region" aria-label="Earlier findings retained in the final report" tabindex="0">
+        <table>
+          <caption>Reconciliation ledger: findings from the whole task</caption>
+          <thead><tr><th scope="col">Finding or output family</th><th scope="col">Disposition in this cumulative report</th><th scope="col">Location</th></tr></thead>
+          <tbody>
+            <tr><td>Both connections; same mailbox; primary-account interpretation; no default change</td><td>Retained and directly retested by fresh read-only account-list calls: both returned one identical masked mailbox. No default change.</td><td><a href="#verified">1. Verification</a></td></tr>
+            <tr><td>Requested setup versus actual changes</td><td>Clarified explicitly: attachment completed; preferences/settings were neither inspected nor configured. No mailbox workflow is falsely reported as exercised.</td><td><a href="#verified">1. Setup boundary</a></td></tr>
+            <tr><td>Email/calendar assistance, snippets, reminders, sharing, send scheduling, and account tools</td><td>Retained and made more specific, with approval, immediate-send, finite undo, recipient, and sharing-history limits.</td><td><a href="#contact-center">2. Capabilities</a></td></tr>
+            <tr><td>Missing contact-center backend: telephony/SMS, inbound events, routing, durable receipts, recurring workers</td><td>Retained; not conflated with the working Superhuman connection. Provider candidates are not implementations.</td><td><a href="#contact-center">2</a>, <a href="#architecture">6</a></td></tr>
+            <tr><td>Existing QC notification foundation and transport limits</td><td>Retained and source-reconciled: consent/quiet hours/queue/retries exist; acceptance, idempotency, callback, timeout, and safe error requirements remain.</td><td><a href="#qc-foundation">3. QC source findings</a></td></tr>
+            <tr><td>Twilio, Resend, AgentMail, AgentPhone, and agency-owned transports</td><td>Initial status preserved as history; changed ready statuses corrected with a new metadata observation. No live operating entitlement or compliance inferred.</td><td><a href="#services">4. Services</a></td></tr>
+            <tr><td>All eight returned repositories, JAWN product boundaries, tax/income/QC contexts, archived code</td><td>Retained with explicit software-purpose evidence and unverified-feature limits. Not broadened into a claim of full portfolio or deployment inspection.</td><td><a href="#portfolio">5. Portfolio</a></td></tr>
+            <tr><td>LLC contact Worker, personal/static/interactive portfolio contact links, separate identities, MX caution</td><td>Retained. Existing site mechanisms should not be replaced merely to gain owner-side email assistance; live receipt/account matching is untested.</td><td><a href="#portfolio">5</a>, <a href="#sources">9</a></td></tr>
+            <tr><td>Business sales/vendor/proposal correspondence and worker/navigator/interpreter coordination</td><td>Restored explicitly from the earlier use-case list rather than narrowing it to website inquiries.</td><td><a href="#portfolio">5. Owner/staff uses</a></td></tr>
+            <tr><td>Live Superhuman test and settings request</td><td>Both linked-account list functions were freshly called and returned matching masked-account metadata. This meets the non-destructive connection-test scope; no mailbox workflow or preference setup is claimed.</td><td><a href="#verified">1. Direct test and settings boundary</a></td></tr>
+            <tr><td>Privacy, external AI handling, audit limitations, injection defense, approval, legal-notice limits</td><td>Retained as requirements, not a claim of certification. No protected case content was collected or used to test.</td><td><a href="#safety">7. Safety</a></td></tr>
+            <tr><td>Implementation task and detailed acceptance criteria</td><td>Existing handoff preserved and summarized inside this HTML; removed the redundant instruction to create it again. No implied scheduling, approval, or completed implementation.</td><td><a href="#handoff">8. Handoff</a></td></tr>
+            <tr><td>Shipping checklist, earlier type/API/notification tests, dependency audit, merge checks</td><td>Retained with exact prior check scope. Functional connection PASS is separate from proposed production backend NO-GO.</td><td><a href="#readiness">10. Readiness</a></td></tr>
+            <tr><td>Duplicate report cards and history copies</td><td>One report path and one current Library report entry confirmed. Repeated presentation cards were delivery duplicates, not different required products.</td><td>This section and report header</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="open-questions">12. Unresolved work and acceptance boundaries</h2>
+      <ul>
+        <li><strong>Superhuman account identity:</strong> two distinct handles currently identify one observed mailbox; another distinct personal/business account has not been established. No global default or user preference should be inferred from that.</li>
+        <li><strong>Custom settings and future sessions:</strong> a preference-specific setup pass and a fresh-session persistence test were not performed. A currently working integration remains functionally ready without claiming either result.</li>
+        <li><strong>Product implementation:</strong> no new runtime email/SMS adapter, authenticated delivery callback slice, voice/IVR/queue/handoff system, or production enablement was delivered by this task. Follow the saved acceptance requirements before claiming those capabilities.</li>
+        <li><strong>Websites and project inventory:</strong> website live sending/receiving, exact site-recipient-to-linked-account mapping, sibling runtime health, uninspected repository features, and projects outside the bounded owner query remain unverified.</li>
+        <li><strong>Release approval:</strong> real agency/client/tax data, contract/retention/AI-processing terms, sender/DNS configuration, billing/quotas, monitoring, and production data boundaries require their own evidence and authorization.</li>
+        <li><strong>Report versus rollout:</strong> completing this evidence reconciliation means the cumulative document has been checked and the connection/report scope can be closed. It does not silently finish a settings request, schedule a separate task, approve external actions, or deploy application changes.</li>
+      </ul>
+      <footer>Prepared without mailbox-content access or operational account changes. This is an architectural fit and readiness assessment, not a deployment authorization, security certification, or claim of full portfolio inspection.</footer>
+    </main>
+  </body>
+</html>
