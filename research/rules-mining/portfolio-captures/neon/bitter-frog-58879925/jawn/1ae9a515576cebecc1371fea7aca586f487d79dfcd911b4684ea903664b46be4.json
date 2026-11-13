@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "bitter-frog-58879925",
+    "branchId": "br-snowy-scene-b427x31r",
+    "database": "jawn"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/bitter-frog-58879925/jawn-200.json",
+  "rawCaptureSha256": "1ae9a515576cebecc1371fea7aca586f487d79dfcd911b4684ea903664b46be4",
+  "sourceObjectCount": 472,
+  "offset": 200,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "constraint",
+      "schema_name": "policy",
+      "object_name": "sources_url_not_null",
+      "signature": "24603",
+      "definition": "NOT NULL url",
+      "definitionSha256": "1362bebf73b3b72b4674b37869d43aa18da9c4382976eed4035c887d1e14e1db",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "schema_migrations_applied_at_not_null",
+      "signature": "24805",
+      "definition": "NOT NULL applied_at",
+      "definitionSha256": "a366ec330a9beda4715748e878e7bf4286dee8de71c60f56ef0b9de35f1055bd",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "schema_migrations_pkey",
+      "signature": "24809",
+      "definition": "PRIMARY KEY (version)",
+      "definitionSha256": "51b255af119395e0411b540c278a3474cac73a349d72c54e27ccb02cd4749b07",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "schema_migrations_version_not_null",
+      "signature": "24804",
+      "definition": "NOT NULL version",
+      "definitionSha256": "736415a195f08a4248373da5ce66ccf827e081def78b0d8b4c203dbc5c2a3be2",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "audit_log_pkey",
+      "signature": "24780",
+      "definition": "CREATE UNIQUE INDEX audit_log_pkey ON app.audit_log USING btree (seq)",
+      "definitionSha256": "708f9154dc9f35592ffa40142e8d71c5dcbfb7bc648e8ba635922c89cdb48b18",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "audit_tenant_seq",
+      "signature": "24787",
+      "definition": "CREATE INDEX audit_tenant_seq ON app.audit_log USING btree (tenant_id, seq)",
+      "definitionSha256": "8d08f68df9303d5a16b21efe7c9ff1458eaedafa35596e0bcaa81d2101a4efe9",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "cases_id_tenant_key",
+      "signature": "32902",
+      "definition": "CREATE UNIQUE INDEX cases_id_tenant_key ON app.cases USING btree (id, tenant_id)",
+      "definitionSha256": "6c8a02c7e4532af5ef28ef45f82b4a5a7ff4d063aa34f1c8264ca688b41fc708",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "cases_pkey",
+      "signature": "24749",
+      "definition": "CREATE UNIQUE INDEX cases_pkey ON app.cases USING btree (id)",
+      "definitionSha256": "0bf3f15409e850f471458cde8b6533b6ed20fc03a03d0ad92016ff53186f5467",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "determinations_case_idx",
+      "signature": "32977",
+      "definition": "CREATE INDEX determinations_case_idx ON app.determinations USING btree (tenant_id, case_id)",
+      "definitionSha256": "9166b51a943b43ec1d2770d1d674a5c00db6ecf4d44b3f75be99eb8e30f615a9",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "determinations_id_tenant_id_key",
+      "signature": "32931",
+      "definition": "CREATE UNIQUE INDEX determinations_id_tenant_id_key ON app.determinations USING btree (id, tenant_id)",
+      "definitionSha256": "f790802abbc5dea4a78356cd37b42ce382945261f617e5b348de3c1ef93bbfe5",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "determinations_pkey",
+      "signature": "32929",
+      "definition": "CREATE UNIQUE INDEX determinations_pkey ON app.determinations USING btree (id)",
+      "definitionSha256": "7a372a2a09ea5a701bfad6ee1fb0d93524d1b4cdb15922a34d6a74c00790014f",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "households_id_tenant",
+      "signature": "24725",
+      "definition": "CREATE UNIQUE INDEX households_id_tenant ON app.households USING btree (id, tenant_id)",
+      "definitionSha256": "6f71c108de7bbc57e602dd1b14ab2920ab3f99ad68b65d5f6a2e67b1e18b1521",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "households_pkey",
+      "signature": "24723",
+      "definition": "CREATE UNIQUE INDEX households_pkey ON app.households USING btree (id)",
+      "definitionSha256": "b68b19b6896101ad47034abd80d7a0f45902e78212d0acc2ea5ba3865ec6d124",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "notices_determination_idx",
+      "signature": "32978",
+      "definition": "CREATE INDEX notices_determination_idx ON app.notices USING btree (tenant_id, determination_id)",
+      "definitionSha256": "b865b896dc9a85c77ba4a2a8e8ddffdf43dc18085c563d7764dbbe17f5b888c3",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "notices_pkey",
+      "signature": "32965",
+      "definition": "CREATE UNIQUE INDEX notices_pkey ON app.notices USING btree (id)",
+      "definitionSha256": "52e5124392d80c5c6b2acd80b4c367b52f5ccd016a43c203647bce32647be58f",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "tenants_pkey",
+      "signature": "24707",
+      "definition": "CREATE UNIQUE INDEX tenants_pkey ON app.tenants USING btree (id)",
+      "definitionSha256": "157629b7b824f15decbf7b81094f15efbb2173df04ff1890335d75dd9d687497",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "app",
+      "object_name": "tenants_slug_key",
+      "signature": "24709",
+      "definition": "CREATE UNIQUE INDEX tenants_slug_key ON app.tenants USING btree (slug)",
+      "definitionSha256": "1db93109f48b902860c034152b9baf5d6e7f0d56c413c857ac77b7140fb96bf8",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "batch_sources_pkey",
+      "signature": "32804",
+      "definition": "CREATE UNIQUE INDEX batch_sources_pkey ON policy.batch_sources USING btree (batch_id, source_file_id)",
+      "definitionSha256": "1539c759a82b3df52be6f79df6d3714c296147e05aa6841f0e44b04bae427452",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "concepts_pkey",
+      "signature": "24680",
+      "definition": "CREATE UNIQUE INDEX concepts_pkey ON policy.concepts USING btree (concept_id)",
+      "definitionSha256": "f35f15664b76efeed355391b32b254c24bbb77fd16c31a39fb7a0d68d74842fc",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "documents_pkey",
+      "signature": "24692",
+      "definition": "CREATE UNIQUE INDEX documents_pkey ON policy.documents USING btree (key)",
+      "definitionSha256": "209e89c104c556640499c2f0c597522f4d3e6aa5035d5f4904062899c760794c",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "extraction_batches_pkey",
+      "signature": "32797",
+      "definition": "CREATE UNIQUE INDEX extraction_batches_pkey ON policy.extraction_batches USING btree (id)",
+      "definitionSha256": "d92f647d4d35c45b1732b932d6a103fc6f1ea8276856140271cfd446831cdf76",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "param_sets_ordinal_key",
+      "signature": "24594",
+      "definition": "CREATE UNIQUE INDEX param_sets_ordinal_key ON policy.param_sets USING btree (ordinal)",
+      "definitionSha256": "5f5a0e8de07b0f6afa136c2068a7665f704d662ca59e991d84e38c3abe6dd563",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "param_sets_pkey",
+      "signature": "24592",
+      "definition": "CREATE UNIQUE INDEX param_sets_pkey ON policy.param_sets USING btree (set_key)",
+      "definitionSha256": "256f39290a7b3cec3a929778b5a096eaff18a4bb9d8115bc0635496785e489fc",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "parameter_values_pkey",
+      "signature": "24646",
+      "definition": "CREATE UNIQUE INDEX parameter_values_pkey ON policy.parameter_values USING gist (parameter_id, valid_during)",
+      "definitionSha256": "22939207f424e9e20c31a4158fdc8ca1bbbe7889671d22417cfbc5b64646e2be",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "parameters_pkey",
+      "signature": "24623",
+      "definition": "CREATE UNIQUE INDEX parameters_pkey ON policy.parameters USING btree (id)",
+      "definitionSha256": "edb14e8dfc5203716a1a237cb47b4917c9c5f77dd4cba8cebe45ee1e8b5a393f",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "reference_history_pkey",
+      "signature": "32890",
+      "definition": "CREATE UNIQUE INDEX reference_history_pkey ON policy.reference_history USING btree (id)",
+      "definitionSha256": "119f880e261742f19af6745b7ab379478700e36758316a73cf179a76abbc88d9",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "rules_pkey",
+      "signature": "32841",
+      "definition": "CREATE UNIQUE INDEX rules_pkey ON policy.rules USING gist (rule_id, valid)",
+      "definitionSha256": "f8af9f7ab40affe7d9555a335517b510c33338c7a981751a545125981802fdcb",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "rules_program_jurisdiction",
+      "signature": "24671",
+      "definition": "CREATE INDEX rules_program_jurisdiction ON policy.rules USING btree (program, jurisdiction)",
+      "definitionSha256": "f687b75d17408949ffc21d9bccabeed0737e557ee55b679bce424242b62bbc7d",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "source_files_path_sha256_key",
+      "signature": "32782",
+      "definition": "CREATE UNIQUE INDEX source_files_path_sha256_key ON policy.source_files USING btree (path, sha256)",
+      "definitionSha256": "5a02d4e6b72885745bf459c79b9cc1279481654e52d5946d841355c168783536",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "source_files_pkey",
+      "signature": "32780",
+      "definition": "CREATE UNIQUE INDEX source_files_pkey ON policy.source_files USING btree (id)",
+      "definitionSha256": "28526ea3fcc3708137eba90c6839aa896e2ce9a44ea5e68640f42b87980a2f8b",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "policy",
+      "object_name": "sources_pkey",
+      "signature": "24607",
+      "definition": "CREATE UNIQUE INDEX sources_pkey ON policy.sources USING btree (key)",
+      "definitionSha256": "25b1c1edabd5323a9e4cc24e90434ee468c9128e0e532a5ed65986d3c17a465f",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "schema_migrations_pkey",
+      "signature": "24808",
+      "definition": "CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations USING btree (version)",
+      "definitionSha256": "4a4884b43c85251334d163d5c4c06bc2eda9642773c0416ebe135ff935b10675",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "app",
+      "object_name": "audit_before_insert",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION app.audit_before_insert()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ DECLARE v_prev text; BEGIN PERFORM pg_advisory_xact_lock(hashtextextended(NEW.tenant_id::text, 0)); SELECT entry_hash INTO v_prev FROM app.audit_log WHERE tenant_id = NEW.tenant_id ORDER BY seq DESC LIMIT 1; NEW.prev_hash := coalesce(v_prev, repeat('0', 64)); NEW.at := clock_timestamp(); NEW.entry_hash := encode(sha256(convert_to(concat_ws('|', NEW.tenant_id, to_char(NEW.at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US'), NEW.actor, NEW.action, NEW.entity, coalesce(NEW.entity_id, ''), NEW.detail::text, NEW.prev_hash), 'UTF8')), 'hex'); RETURN NEW; END $function$\n",
+      "definitionSha256": "870ef46c38c423109e368a426b9eb690995f2a5fdcf5895b8b2717a82e27f7c5",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "app",
+      "object_name": "audit_immutable",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION app.audit_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN RAISE EXCEPTION 'audit_log is append-only'; END $function$\n",
+      "definitionSha256": "6245f48b0db43e4df623b5b08b8c595f05b9be145f7d2b3e5b2719c381b604e8",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "app",
+      "object_name": "current_tenant",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION app.current_tenant()\n RETURNS uuid\n LANGUAGE sql\n STABLE\nAS $function$ SELECT nullif(current_setting('app.tenant_id', true), '')::uuid $function$\n",
+      "definitionSha256": "d45f6bd743fa8f1460ff969cb7b0a4850d49de89ff0d0545aa8e3427b4dcec3f",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "app",
+      "object_name": "deny_mutation",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION app.deny_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN RAISE EXCEPTION '% is append-only; % is not allowed', TG_TABLE_NAME, TG_OP USING ERRCODE = 'insufficient_privilege'; END $function$\n",
+      "definitionSha256": "78999bcad3e5e9da19b8cc7db0e34d749edcac2e5bc16d09c0cad28979e493be",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "app",
+      "object_name": "verify_audit_chain",
+      "signature": "p_tenant uuid",
+      "definition": "CREATE OR REPLACE FUNCTION app.verify_audit_chain(p_tenant uuid)\n RETURNS TABLE(checked bigint, first_bad_seq bigint)\n LANGUAGE plpgsql\n STABLE\nAS $function$ DECLARE r record; v_prev text := repeat('0', 64); v_calc text; BEGIN checked := 0; first_bad_seq := NULL; FOR r IN SELECT * FROM app.audit_log WHERE tenant_id = p_tenant ORDER BY seq LOOP checked := checked + 1; v_calc := encode(sha256(convert_to(concat_ws('|', r.tenant_id, to_char(r.at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US'), r.actor, r.action, r.entity, coalesce(r.entity_id, ''), r.detail::text, v_prev), 'UTF8')), 'hex'); IF r.prev_hash <> v_prev OR r.entry_hash <> v_calc THEN first_bad_seq := r.seq; EXIT; END IF; v_prev := r.entry_hash; END LOOP; RETURN NEXT; END $function$\n",
+      "definitionSha256": "081f702434333d3c33ec0a21c46f92c30ace408cb2f9c7b119b1ea18e5aa1fe5",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "policy",
+      "object_name": "deny_mutation",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION policy.deny_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN RAISE EXCEPTION '% is append-only; % is not allowed', TG_TABLE_NAME, TG_OP USING ERRCODE = 'insufficient_privilege'; END $function$\n",
+      "definitionSha256": "b20ad5e6027564452ecd417457c6dddbb8e1a869d1fbd470b812161b9c9ac020",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "policy",
+      "object_name": "log_reference_change",
+      "signature": "",
+      "definition": "CREATE OR REPLACE FUNCTION policy.log_reference_change()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'policy', 'public', 'pg_temp'\nAS $function$ BEGIN INSERT INTO policy.reference_history(table_name, op, old_row, new_row) VALUES (TG_TABLE_NAME, TG_OP, CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END, CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END); RETURN NULL; END $function$\n",
+      "definitionSha256": "c52cab19a8154133ac97e4f6de2ed63070830a424c4920735b2fd3dd3566bfaa",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "cash_dist",
+      "signature": "money, money",
+      "definition": "CREATE OR REPLACE FUNCTION public.cash_dist(money, money)\n RETURNS money\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$cash_dist$function$\n",
+      "definitionSha256": "87040621307dee827fc4243027f1a52fc0d6d0ec297925c35cc72de3a3d0be5c",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "date_dist",
+      "signature": "date, date",
+      "definition": "CREATE OR REPLACE FUNCTION public.date_dist(date, date)\n RETURNS integer\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$date_dist$function$\n",
+      "definitionSha256": "5e530968332b31191be6c72646da22c423bd2d396f6c028e45bb10ff5edbea2c",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "float4_dist",
+      "signature": "real, real",
+      "definition": "CREATE OR REPLACE FUNCTION public.float4_dist(real, real)\n RETURNS real\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$float4_dist$function$\n",
+      "definitionSha256": "bc6f1421ba46108116a49ccc9018357013b0f320b7cb49a877318a234e575264",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "float8_dist",
+      "signature": "double precision, double precision",
+      "definition": "CREATE OR REPLACE FUNCTION public.float8_dist(double precision, double precision)\n RETURNS double precision\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$float8_dist$function$\n",
+      "definitionSha256": "44ddbddbc0513bb5891b7920c48b51bd4bd5e9e13d8599a4df1c36a557306b32",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_compress",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_compress(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_compress$function$\n",
+      "definitionSha256": "3c8c26119ce9dd711fed06cc1faea97793053e47893eda38dc47fd4879ad44da",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_consistent",
+      "signature": "internal, bit, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_consistent(internal, bit, smallint, oid, internal)\n RETURNS boolean\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_consistent$function$\n",
+      "definitionSha256": "7e5d0bb53794a739dcdcace15cccd713dbb0d8d0ae4ec8d182e1057b36777d02",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_penalty",
+      "signature": "internal, internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_penalty(internal, internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_penalty$function$\n",
+      "definitionSha256": "beaa898c735626b7feeb8af85c1fc00f75ea47e1770cd75df8ab0f07d5dd1b7d",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_picksplit",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_picksplit(internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_picksplit$function$\n",
+      "definitionSha256": "57cf1cfa766ab9026232e762dd91410c6914c5215016e83b73cb325e7ffeeb26",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_same",
+      "signature": "gbtreekey_var, gbtreekey_var, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_same(gbtreekey_var, gbtreekey_var, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_same$function$\n",
+      "definitionSha256": "7a2f14a0ace61331448a5b2e49a25932802089ba55e400b815a2f2ea0a50d719",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_sortsupport",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_sortsupport(internal)\n RETURNS void\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_sortsupport$function$\n",
+      "definitionSha256": "99884db93ef4b390efc78a02fa493a981cd89f02430fed2b3aa4265b7f1f343d",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_bit_union",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_bit_union(internal, internal)\n RETURNS gbtreekey_var\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_bit_union$function$\n",
+      "definitionSha256": "15e4c688b10a4d56865a51ecd500fd6107efcdb2fae727e6a245b3e0b04cbb6b",
+      "observedAt": "2026-11-12T22:49:44.350Z",
+      "transactionSnapshot": "46081:46081:"
+    }
+  ]
+}

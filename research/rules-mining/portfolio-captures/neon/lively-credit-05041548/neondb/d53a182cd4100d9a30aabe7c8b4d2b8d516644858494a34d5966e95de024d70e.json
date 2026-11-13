@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "lively-credit-05041548",
+    "branchId": "br-broad-paper-b77v5vav",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/lively-credit-05041548/neondb-0.json",
+  "rawCaptureSha256": "d53a182cd4100d9a30aabe7c8b4d2b8d516644858494a34d5966e95de024d70e",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": []
+}

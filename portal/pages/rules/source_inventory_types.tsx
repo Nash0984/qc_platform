@@ -48,6 +48,8 @@ export interface CapturedRecord {
   identity: string;
   occurrenceId: string;
   contentSha256: string;
+  capturedValueSha256?: string;
+  capturedValueJsonPointer?: string;
   sourceId: string;
   locator: string;
   jsonPointer: string;
@@ -78,6 +80,38 @@ export interface HistoricalDatabaseSchemaCapture {
 }
 
 export interface Inventory {
+  portfolioCapture?: {
+    completePortfolioInspection: false;
+    repositories: {
+      repository: string;
+      revision: string;
+      filesCaptured: number;
+      filesExpected: number;
+      commitTree: string;
+      verifiedAt?: string | null;
+      evidenceState: string;
+      blobHashesReverifiedInRuntime: false;
+    }[];
+    databases: {
+      projectId: string;
+      branchId: string;
+      database: string;
+      capturedDefinitions: number;
+      captureConsistency:
+        'single_statement_snapshot' | 'separate_statement_observations';
+      completeDatabaseInspection: false;
+    }[];
+    workbooks: {
+      knownNativeWorkbooks: number;
+      capturedNativeWorkbooks: number;
+      versionBoundNativeWorkbooks: number;
+    };
+    notion: {
+      capturedRepresentations: number;
+      reviewedRepresentations: number;
+      reviewFreshness: string;
+    };
+  } | null;
   schemaVersion: 1;
   scope: string;
   generatedAt: string;

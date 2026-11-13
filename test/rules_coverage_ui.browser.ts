@@ -77,6 +77,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         })
         .waitFor();
       for (const name of [
+        'Captured portfolio contents',
         'Captured records by source program code',
         'Supplemental database and decision assets',
         'Workbook extraction',
@@ -103,6 +104,9 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         .getByText('No supplemental assets match this search.', {exact: true})
         .waitFor();
       await sourceSearch.fill('parameter_value');
+      await page
+        .getByLabel('Supplemental asset type')
+        .selectOption('parameter_value');
       const supplements = page.locator(
         'section[aria-labelledby="supplemental-heading"]',
       );
@@ -111,6 +115,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         .first()
         .waitFor();
       assert.match(await supplements.innerText(), /not current approval/);
+      await page.getByLabel('Supplemental asset type').selectOption('all');
       await sourceSearch.fill('Complete parameter YAML');
       await page
         .locator('section[aria-labelledby="workbooks-heading"]')

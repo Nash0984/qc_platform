@@ -14,6 +14,10 @@ import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import type {RuleRecord} from './types.js';
 import {
+  summarizePortfolioCapture,
+  withPortfolioCaptureEvidence,
+} from './inventory_portfolio.js';
+import {
   captureSupplementalAssets,
   linkInventoryProvenance,
   summarizeWorkbookCapture,
@@ -433,6 +437,8 @@ export function captureLocalRuleMetadata(
     identity: string;
     occurrenceId: string;
     contentSha256: string;
+    capturedValueSha256: string;
+    capturedValueJsonPointer: string;
     sourceId: string;
     locator: string;
     jsonPointer: string;
@@ -476,8 +482,16 @@ export function captureLocalRuleMetadata(
       const rule = envelopeRule ?? projectCapturedRule(payload);
       if (!rule) continue;
       projectedItems++;
-      const contentSha256 = digest(canonicalJson(payload));
-      const jsonPointer = `${Array.isArray(value) ? '' : `/${arrayKey}`}/${index}${hasPayload ? '/payload' : ''}`;
+      const databaseRow =
+        !ruleShape.safeParse(payload).success &&
+        !nativeRuleShape.safeParse(payload).success &&
+        snapshotRuleShape.safeParse(payload).success;
+      const policyPayload = databaseRow
+        ? (payload as Record<string, unknown>).record
+        : payload;
+      const contentSha256 = digest(canonicalJson(policyPayload));
+      const capturedValueJsonPointer = `${Array.isArray(value) ? '' : `/${arrayKey}`}/${index}${hasPayload ? '/payload' : ''}`;
+      const jsonPointer = `${capturedValueJsonPointer}${databaseRow ? '/record' : ''}`;
       records.push({
         ...rule,
         sourceDeclaredProduct:
@@ -490,6 +504,8 @@ export function captureLocalRuleMetadata(
           canonicalJson([source.id, source.sha256, jsonPointer, contentSha256]),
         ),
         contentSha256,
+        capturedValueSha256: digest(canonicalJson(payload)),
+        capturedValueJsonPointer,
         sourceId: source.id,
         locator: source.locator,
         jsonPointer,
@@ -543,7 +559,11 @@ export function captureLocalRuleMetadata(
 }
 
 /** Read-only reconciliation. Installed counts always come from the caller's scoped DB. */
-export async function buildRulesInventory(records: RuleRecord[], root = ROOT) {
+export async function buildRulesInventory(
+  records: RuleRecord[],
+  root = ROOT,
+  options: {inspectRuntimeEvidence?: boolean} = {},
+) {
   const parsedSnapshots = new Map<string, unknown>();
   const collected = await collectInventorySources(root, parsedSnapshots);
   const {sources, captures} = linkInventoryProvenance(
@@ -573,6 +593,16 @@ export async function buildRulesInventory(records: RuleRecord[], root = ROOT) {
       s.inspection === 'content_reviewed' ||
       s.inspection === 'classified_after_review',
   );
+  let portfolioCapture = summarizePortfolioCapture(
+    parsedSnapshots.get('research/rules-mining/portfolio-capture-summary.json'),
+    sources,
+  );
+  if (options.inspectRuntimeEvidence) {
+    portfolioCapture = await withPortfolioCaptureEvidence(
+      portfolioCapture,
+      root,
+    );
+  }
   return {
     schemaVersion: 1 as const,
     scope: INVENTORY_SCOPE,
@@ -619,6 +649,7 @@ export async function buildRulesInventory(records: RuleRecord[], root = ROOT) {
     sources,
     discovery,
     externalCatalog,
+    portfolioCapture,
     summary: {
       sources: sources.length,
       contentReviewed: reviewed.length,

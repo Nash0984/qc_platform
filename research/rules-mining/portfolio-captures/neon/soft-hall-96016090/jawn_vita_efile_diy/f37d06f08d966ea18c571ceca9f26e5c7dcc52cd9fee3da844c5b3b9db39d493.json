@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "soft-hall-96016090",
+    "branchId": "br-spring-silence-b8yashxy",
+    "database": "jawn_vita_efile_diy"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/soft-hall-96016090/jawn_vita_efile_diy-0.json",
+  "rawCaptureSha256": "f37d06f08d966ea18c571ceca9f26e5c7dcc52cd9fee3da844c5b3b9db39d493",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": []
+}

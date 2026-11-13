@@ -13,6 +13,7 @@ import {mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import type {RuleRecord} from '../server/rules/types.js';
 import {
   collectInventorySources,
   countStructuredRecords,
@@ -351,6 +352,73 @@ test('hash and parse do not certify inspection; reviews expire on content change
     assert.equal(source.classification, 'unclassified');
     assert.equal(source.recordCount, 0);
     assert.equal(summarizeInstalledRecords([]).totalRecords, 0);
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
+});
+
+test('database-row metadata does not create false policy differences or hide changed status', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'qcp-snapshot-payload-'));
+  try {
+    const record: RuleRecord = {
+      id: 'synthetic-parameter',
+      jurisdiction: 'US',
+      program: 'synthetic_tax',
+      kind: 'parameter',
+      title: 'Synthetic comparison fixture',
+      effective: {from: '2026-01-01'},
+      unit: 'json',
+      value: 12000,
+      source: {citation: 'Synthetic fixture, not legal authority', tier: 0},
+      status: 'draft',
+    };
+    const row = {rule_key: record.id, record, captured_at: '2026-01-01'};
+    const native = {
+      id: 'synthetic-native',
+      jurisdictionCode: 'US',
+      programCode: 'synthetic_tax',
+      ruleType: 'parameter',
+      effectiveDate: '2026-01-01',
+      ownerProduct: 'synthetic-sibling',
+      representation: 'qc_database_snapshot_record',
+      ...row,
+    };
+    await mkdir(join(root, 'research/rules-mining'), {recursive: true});
+    await writeFile(
+      join(root, 'research/rules-mining/rows.json'),
+      JSON.stringify({
+        records: [
+          row,
+          {...row, captured_at: '2026-02-01'},
+          {...row, record: {...record, value: 12001}},
+          {...row, record: {...record, status: 'active'}},
+          native,
+          {payload: {...row, captured_at: '2026-03-01'}},
+        ],
+      }),
+    );
+    const snapshots = new Map<string, unknown>();
+    const sources = await collectInventorySources(root, snapshots);
+    const captured = captureLocalRuleMetadata(sources, [record], snapshots);
+    assert.equal(captured.totalOccurrences, 6);
+    assert.equal(captured.distinctPayloads, 4);
+    assert.equal(
+      captured.records.filter(r => r.matchesInstalledPayload).length,
+      3,
+    );
+    assert.equal(new Set(captured.records.map(r => r.occurrenceId)).size, 6);
+    const [first, second, changedValue, changedStatus, nativeRecord, workbook] =
+      captured.records;
+    assert.equal(first.contentSha256, second.contentSha256);
+    assert.notEqual(first.capturedValueSha256, second.capturedValueSha256);
+    assert.equal(first.jsonPointer, '/records/0/record');
+    assert.equal(first.capturedValueJsonPointer, '/records/0');
+    assert.equal(workbook.jsonPointer, '/records/5/payload/record');
+    assert.equal(changedValue.matchesInstalledPayload, false);
+    assert.equal(changedStatus.matchesInstalledPayload, false);
+    assert.equal(nativeRecord.jsonPointer, '/records/4');
+    assert.equal(nativeRecord.matchesInstalledPayload, false);
+    assert.ok(captured.records.every(r => !r.authorityVerified));
   } finally {
     await rm(root, {recursive: true, force: true});
   }

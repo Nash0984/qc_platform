@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-2200.json",
+  "rawCaptureSha256": "6ee67ce5652373ab7dac7088d27e8e6a5f0a9ffb70e3f90dfd25fcb0550f283a",
+  "sourceObjectCount": 2493,
+  "offset": 2200,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "scim_groups_pkey",
+      "signature": "41022",
+      "definition": "CREATE UNIQUE INDEX scim_groups_pkey ON public.scim_groups USING btree (id)",
+      "definitionSha256": "3f87154f598a2076dc76a33bd2ce3eaddbea6f4940fe8e59ad47679d084c3e4f",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "screening_measurements_pkey",
+      "signature": "44052",
+      "definition": "CREATE UNIQUE INDEX screening_measurements_pkey ON public.screening_measurements USING btree (id)",
+      "definitionSha256": "34e0122fd52f9410a39266b3a3e00f1eee3205782cea76c38eca387c6bb46ea2",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_assignments_item",
+      "signature": "43204",
+      "definition": "CREATE INDEX second_look_assignments_item ON public.second_look_assignments USING btree (run_id, prediction_id, assigned_at)",
+      "definitionSha256": "ce9d58711e349343b0372a2a3b70c7693cc6a25c29d2a66d738babaf6913d7f8",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_assignments_person",
+      "signature": "43205",
+      "definition": "CREATE INDEX second_look_assignments_person ON public.second_look_assignments USING btree (assigned_to, run_id)",
+      "definitionSha256": "e9f4269a5070b9db4b875ceb44a14763793bf3342e1c6c1922428c44153630f3",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_assignments_pkey",
+      "signature": "43187",
+      "definition": "CREATE UNIQUE INDEX second_look_assignments_pkey ON public.second_look_assignments USING btree (id)",
+      "definitionSha256": "f16f900719e21b79bdcfdc7fcf1b4ba0a5fc3346938810241c187335325e43d8",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_dispositions_item",
+      "signature": "43166",
+      "definition": "CREATE INDEX second_look_dispositions_item ON public.second_look_dispositions USING btree (run_id, prediction_id, decided_at)",
+      "definitionSha256": "2ce6b94a0b11e11705dea9bd82d7fcdf7bd2c73fdbede242dfc6b37308cf84ff",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_dispositions_pkey",
+      "signature": "43159",
+      "definition": "CREATE UNIQUE INDEX second_look_dispositions_pkey ON public.second_look_dispositions USING btree (id)",
+      "definitionSha256": "5f399ce3fc9293a50726030af74ea0f7fff490e6f75d5667321a6ff2d5cc6d66",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_evidence_list",
+      "signature": "43236",
+      "definition": "CREATE INDEX second_look_evidence_list ON public.second_look_evidence USING btree (agency_id, list_file, prepared_at DESC)",
+      "definitionSha256": "3ccbb5f049c56e56442973215089ef868a3251bb5e6185b21ad7ea76a85fdf2f",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_evidence_pkey",
+      "signature": "43229",
+      "definition": "CREATE UNIQUE INDEX second_look_evidence_pkey ON public.second_look_evidence USING btree (id)",
+      "definitionSha256": "f310dc09b1421dad308cf21a371ae3fd56d946bb7d7cd91927275b82f0e277ef",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_evidence_prepared_by",
+      "signature": "43237",
+      "definition": "CREATE INDEX second_look_evidence_prepared_by ON public.second_look_evidence USING btree (prepared_by)",
+      "definitionSha256": "8f562a91592fe35c32bddffda4f6fc2a7ea2bd7f839db70c385ece8d750802d4",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_predictions_case",
+      "signature": "43070",
+      "definition": "CREATE INDEX second_look_predictions_case ON public.second_look_predictions USING btree (agency_id, case_id, created_at)",
+      "definitionSha256": "d76f5717a005fa36274b29c3ea3ba417ec722f78380d773d9e0b4bd80e403ee2",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_predictions_month",
+      "signature": "43071",
+      "definition": "CREATE INDEX second_look_predictions_month ON public.second_look_predictions USING btree (agency_id, sample_month, result)",
+      "definitionSha256": "aae78235ddb03029dac3437ee66290d09ca73934a0cae3c000ed7adf2d7f8bb4",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_predictions_pkey",
+      "signature": "43063",
+      "definition": "CREATE UNIQUE INDEX second_look_predictions_pkey ON public.second_look_predictions USING btree (id)",
+      "definitionSha256": "c2685d53d6268ed3574002d9dd16f9978697d2fc42a7bf6c61cfe992074a19eb",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_runs_month",
+      "signature": "43109",
+      "definition": "CREATE INDEX second_look_runs_month ON public.second_look_runs USING btree (agency_id, sample_month, created_at)",
+      "definitionSha256": "e6706fb37bc484a248235ba1a438dde94b24d3433edca07b3d62f7d7c2595c51",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_runs_pkey",
+      "signature": "43107",
+      "definition": "CREATE UNIQUE INDEX second_look_runs_pkey ON public.second_look_runs USING btree (id)",
+      "definitionSha256": "1d246e676818f96594d08228f98b65c37186b66bcb8b8696483cf124d4557d28",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_settings_decided_by",
+      "signature": "43287",
+      "definition": "CREATE INDEX second_look_settings_decided_by ON public.second_look_settings USING btree (decided_by) WHERE (decided_by IS NOT NULL)",
+      "definitionSha256": "364b41b3cceaf906462f31255e89cea5bdda3edecfa35d369e9ac32d075954fc",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_settings_evidence",
+      "signature": "43520",
+      "definition": "CREATE INDEX second_look_settings_evidence ON public.second_look_settings USING btree (evidence_id) WHERE (evidence_id IS NOT NULL)",
+      "definitionSha256": "e8784696892fa949784497ea7d399c6db6e399be38d500a37a6ae1290d49cd81",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_settings_pkey",
+      "signature": "43267",
+      "definition": "CREATE UNIQUE INDEX second_look_settings_pkey ON public.second_look_settings USING btree (id)",
+      "definitionSha256": "537be31b6e23cf92bab76d0e24bd0a4356835a48eb30da15f1db3107f2f0caac",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_settings_proposed_by",
+      "signature": "43286",
+      "definition": "CREATE INDEX second_look_settings_proposed_by ON public.second_look_settings USING btree (proposed_by)",
+      "definitionSha256": "6ab9438c87ba86f39787d7b6d85b3d67d7c256d58c4a8ee9f5464deda550493d",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_settings_status",
+      "signature": "43285",
+      "definition": "CREATE INDEX second_look_settings_status ON public.second_look_settings USING btree (agency_id, status)",
+      "definitionSha256": "1e322a8d697a76290c7192c7a8bb70e26e616ae091442f92023411482d04b56a",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_settings_version",
+      "signature": "43284",
+      "definition": "CREATE UNIQUE INDEX second_look_settings_version ON public.second_look_settings USING btree (agency_id, version) WHERE (version IS NOT NULL)",
+      "definitionSha256": "e3bd54e265b87f86efb509c61f35330385695295e134533c1354dabcf236ffd5",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_worklist_case",
+      "signature": "43142",
+      "definition": "CREATE INDEX second_look_worklist_case ON public.second_look_worklist USING btree (agency_id, case_id)",
+      "definitionSha256": "122929c5b3016c5848ec5d9a51fbad6e7365cda99c9ca27006fe3b3635f6ebd3",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_worklist_pkey",
+      "signature": "43123",
+      "definition": "CREATE UNIQUE INDEX second_look_worklist_pkey ON public.second_look_worklist USING btree (run_id, prediction_id)",
+      "definitionSha256": "dc66455020b54c0c6acc031651308369956a591eba403201d2e92a1e8cd9ce68",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_worklist_prediction",
+      "signature": "43143",
+      "definition": "CREATE INDEX second_look_worklist_prediction ON public.second_look_worklist USING btree (prediction_id)",
+      "definitionSha256": "0526eeaf611e8ec7da16d25d1cfb22824342468d3e5368c14c149f87bd9bc445",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "second_look_worklist_run_id_position_key",
+      "signature": "43125",
+      "definition": "CREATE UNIQUE INDEX second_look_worklist_run_id_position_key ON public.second_look_worklist USING btree (run_id, \"position\")",
+      "definitionSha256": "c19dc7e11eba5c0501aeb0918ca45d756c755fb4a7aa3b5e6393183b3d7ec670",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "security_notice_recipients_pkey",
+      "signature": "44461",
+      "definition": "CREATE UNIQUE INDEX security_notice_recipients_pkey ON public.security_notice_recipients USING btree (notice_id, user_id)",
+      "definitionSha256": "e1997d54885c97d86c5d80df061c794dc9e220a60fecbd391175ebce029bcecc",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "security_notices_agency_id_dedupe_key_key",
+      "signature": "44437",
+      "definition": "CREATE UNIQUE INDEX security_notices_agency_id_dedupe_key_key ON public.security_notices USING btree (agency_id, dedupe_key)",
+      "definitionSha256": "794584332ea20b6b844938cb306dd11b0c3a7f703731f90735c83941ff3e026f",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "security_notices_open",
+      "signature": "44449",
+      "definition": "CREATE INDEX security_notices_open ON public.security_notices USING btree (agency_id, created_at DESC) WHERE (acknowledged_at IS NULL)",
+      "definitionSha256": "2c155b3b9e5575af2c4d828824c1a843f2903f07048c1412f07cdc077bbb0a2f",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "security_notices_pkey",
+      "signature": "44435",
+      "definition": "CREATE UNIQUE INDEX security_notices_pkey ON public.security_notices USING btree (id)",
+      "definitionSha256": "f1b91e6521002bcd1d891a03e82c45d8e40ac1a807b09b2547dbe0720bd1e336",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "sessions_mfa_at",
+      "signature": "44510",
+      "definition": "CREATE INDEX sessions_mfa_at ON public.sessions USING btree (mfa_at)",
+      "definitionSha256": "b68dc7e2e86098b9eee2eb6cdb7a710d3025afc1869f190df3ea0d0a717a9f4b",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "sessions_pkey",
+      "signature": "41152",
+      "definition": "CREATE UNIQUE INDEX sessions_pkey ON public.sessions USING btree (id_hash)",
+      "definitionSha256": "85a3f5cd99e8804266a9be5eb629c041637530e4b94899fb8d829f584e141918",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "sessions_user",
+      "signature": "42972",
+      "definition": "CREATE INDEX sessions_user ON public.sessions USING btree (user_id)",
+      "definitionSha256": "99e32809c2e399d0887155bcd18d4e7d93c66b9ad2e56bb67388092eef67cc6c",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "sign_in_profiles_pkey",
+      "signature": "44487",
+      "definition": "CREATE UNIQUE INDEX sign_in_profiles_pkey ON public.sign_in_profiles USING btree (agency_id, user_id, kind, value_hash)",
+      "definitionSha256": "c4612b831ed48970b1ac4ebc23a597f1dd54874cbffd9b698f83762532f8328d",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "totp_secrets_pkey",
+      "signature": "41090",
+      "definition": "CREATE UNIQUE INDEX totp_secrets_pkey ON public.totp_secrets USING btree (user_id)",
+      "definitionSha256": "cfdf2d10b38019feca89f696a6eea7c8eb92adb5e78b6460b08ef5ae689a9a14",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_assignments_module_id_user_id_key",
+      "signature": "42303",
+      "definition": "CREATE UNIQUE INDEX training_assignments_module_id_user_id_key ON public.training_assignments USING btree (module_id, user_id)",
+      "definitionSha256": "5b56ea5587f2cfcd1030951ee2e915f616b56977a9830e11207fe4cbabb43834",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_assignments_pkey",
+      "signature": "42301",
+      "definition": "CREATE UNIQUE INDEX training_assignments_pkey ON public.training_assignments USING btree (id)",
+      "definitionSha256": "2c8399ad38ffd2e4cabca4c7b28d5052604389d767a5ac28f5f7290b631f18c0",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_badge_awards_pkey",
+      "signature": "42349",
+      "definition": "CREATE UNIQUE INDEX training_badge_awards_pkey ON public.training_badge_awards USING btree (badge_id, user_id)",
+      "definitionSha256": "4e093dfb8c5b0c8cf179cd84623960340144040caa4e89f2c62c62aad7552fed",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_badges_agency_id_code_key",
+      "signature": "42333",
+      "definition": "CREATE UNIQUE INDEX training_badges_agency_id_code_key ON public.training_badges USING btree (agency_id, code)",
+      "definitionSha256": "79cb760d38fd47840940ee795bdbebaad475ce3fe3d20cf5c02d28552183cdea",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_badges_pkey",
+      "signature": "42331",
+      "definition": "CREATE UNIQUE INDEX training_badges_pkey ON public.training_badges USING btree (id)",
+      "definitionSha256": "1d8e1842a2b3cb7a2652b0ac4781c095a386ced565b30c8648efaa0ba832ce59",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_certificates_agency_id_serial_key",
+      "signature": "42276",
+      "definition": "CREATE UNIQUE INDEX training_certificates_agency_id_serial_key ON public.training_certificates USING btree (agency_id, serial)",
+      "definitionSha256": "ad5f5c52abd1c4be2a7163fcb1f7b36ea6117d4c6ebfd29afd8bcd34853a6ef9",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_certificates_pkey",
+      "signature": "42274",
+      "definition": "CREATE UNIQUE INDEX training_certificates_pkey ON public.training_certificates USING btree (id)",
+      "definitionSha256": "c140136942ce041d0cb816d01d1279c13563d815233947ee57baa641b8e41efb",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_certificates_user",
+      "signature": "42288",
+      "definition": "CREATE INDEX training_certificates_user ON public.training_certificates USING btree (agency_id, user_id, status)",
+      "definitionSha256": "b4f012a177763e019cb97ad19b73efbd3132b2bbfe891d912d6adced6846d39e",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_completions_module_id_user_id_key",
+      "signature": "42245",
+      "definition": "CREATE UNIQUE INDEX training_completions_module_id_user_id_key ON public.training_completions USING btree (module_id, user_id)",
+      "definitionSha256": "2ad891ea9dd11829741879d00571e0872c188bb470238b19da68946a4f217b1d",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_completions_pkey",
+      "signature": "42243",
+      "definition": "CREATE UNIQUE INDEX training_completions_pkey ON public.training_completions USING btree (id)",
+      "definitionSha256": "28e246014793a57295d982d154e7fc34b23f39f94d024046a2f555280087da6c",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_lessons_module_id_seq_key",
+      "signature": "42220",
+      "definition": "CREATE UNIQUE INDEX training_lessons_module_id_seq_key ON public.training_lessons USING btree (module_id, seq)",
+      "definitionSha256": "4ebb066669f8068066001e2fe0fbeb737ac2f7c6fea1f65ba0bc0ad0ae941334",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_lessons_pkey",
+      "signature": "42218",
+      "definition": "CREATE UNIQUE INDEX training_lessons_pkey ON public.training_lessons USING btree (id)",
+      "definitionSha256": "570f304da09a9ea1522e4035c26123e8c6e7e382a65012e059bf6225bcb50d35",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_modules_agency_id_code_key",
+      "signature": "42192",
+      "definition": "CREATE UNIQUE INDEX training_modules_agency_id_code_key ON public.training_modules USING btree (agency_id, code)",
+      "definitionSha256": "fb5aef11108733e946405b4212c58c5640834e42d3685016a5210f5bc3a89035",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "training_modules_pkey",
+      "signature": "42190",
+      "definition": "CREATE UNIQUE INDEX training_modules_pkey ON public.training_modules USING btree (id)",
+      "definitionSha256": "d0812479c75feb8be88ee98425981a1218e6f9b569d1fb58db7e3b2340832db4",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "transmittals_pkey",
+      "signature": "41310",
+      "definition": "CREATE UNIQUE INDEX transmittals_pkey ON public.transmittals USING btree (id)",
+      "definitionSha256": "426e84d12d905348ee25a0882df0803d502323aeb3e48a49981a7c288660db10",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    },
+    {
+      "object_kind": "index",
+      "schema_name": "public",
+      "object_name": "user_roles_pkey",
+      "signature": "41076",
+      "definition": "CREATE UNIQUE INDEX user_roles_pkey ON public.user_roles USING btree (user_id, role_id)",
+      "definitionSha256": "162adbb670cc026f4e475c2c2c4821b682b42045aded0a34ad819b909b1e5c7c",
+      "observedAt": "2026-11-12T22:47:40.857Z",
+      "transactionSnapshot": "47109:47109:"
+    }
+  ]
+}
