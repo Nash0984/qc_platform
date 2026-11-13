@@ -9,6 +9,12 @@ When sibling code may help, compare it with the current QC Platform implementati
 
 The user states that QC Platform is a white-label service for public-benefit and tax-filing error prevention, with SNAP QC as a special focus. QC Platform and sibling products/repos already have predictive-analytics and machine-learning capabilities; treat BGL as one module, not the whole product. Map existing capabilities and complementary gaps before creating parallel systems or proposing transfers.
 
+For cross-repository rules inventory work, substantive benefit/tax rule bodies, axioms, parameters, calculations, ontologies and process logic are the core deliverable. Source viewers, architecture documents and SQL storage-integrity reviews support that work; they must not displace it or be presented as its completion.
+
+**Why:** The owner repeatedly corrected a drift from the nationwide portfolio's existing policy logic toward QC-only counts and supporting technical work.
+
+**How to apply:** Ground continuation in existing registers and captured source bodies, preserve demonstrated prior inspection, and prioritize reconciliation of substantive policy content over further interface polish or generic constraint classification.
+
 The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
 
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
