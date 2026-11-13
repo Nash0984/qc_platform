@@ -152,3 +152,27 @@ print("history-retention: ok")
 `], {encoding: 'utf8', timeout: 30_000});
   assert.match(output, /history-retention: ok/);
 });
+
+test('compressed sources preserve complete payloads and reject secrets, corruption, expansion overflow and TAR containers', () => {
+  const output = execFileSync('python3', ['-I', '-c', String.raw`
+import importlib.util, gzip, io, tarfile
+from pathlib import Path
+spec=importlib.util.spec_from_file_location("repo",Path.cwd()/"tools/dev/corpus_repository.py")
+r=importlib.util.module_from_spec(spec);spec.loader.exec_module(r)
+raw=b'{"program":"synthetic","unknown":{"axiom":"x > 0","context":null}}\n'
+decoded,metadata=r.decode_saved_body(gzip.compress(raw),r.PATTERNS)
+assert decoded==raw and metadata["expandedBytes"]==len(raw)
+assert metadata["expandedByteSha256"]!=metadata["compressedByteSha256"]
+secret=("token = '"+ "ghp_"+"A"*24+"'").encode()
+assert r.decode_saved_body(gzip.compress(secret),r.PATTERNS)[0] is None
+assert r.decode_saved_body(gzip.compress(b"x"*100),[],limit=10)[1]["state"]=="expanded_size_limit_pending"
+assert r.decode_saved_body(gzip.compress(raw)[:-4],[])[1]["state"]=="invalid_compressed_source_pending"
+assert r.decode_saved_body(b"\x1f\x8bbad",[])[0] is None
+stream=io.BytesIO()
+with tarfile.open(fileobj=stream,mode="w") as archive:
+    member=tarfile.TarInfo("synthetic.txt");member.size=1;archive.addfile(member,io.BytesIO(b"x"))
+assert r.decode_saved_body(gzip.compress(stream.getvalue()),[])[1]["state"]=="archive_container_pending"
+print("compressed-guards: ok")
+`], {encoding: 'utf8', timeout: 30_000});
+  assert.match(output, /compressed-guards: ok/);
+});

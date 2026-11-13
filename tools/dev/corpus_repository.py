@@ -10,9 +10,44 @@
 """Hash-bind every captured file and preserve readable bodies in the common corpus."""
 
 import collections
+import gzip
 import hashlib
+import io
 import json
 import re
+import zlib
+
+MAX_EXPANDED_BYTES = 512 * 1024 * 1024
+
+
+def decode_saved_body(raw, patterns, limit=MAX_EXPANDED_BYTES):
+    """Decode saved gzip/text without executing sources or silently truncating them."""
+    compression = {}
+    if raw.startswith(b"\x1f\x8b"):
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+                expanded = stream.read(limit + 1)
+        except (EOFError, OSError, zlib.error):
+            return None, {"state": "invalid_compressed_source_pending"}
+        if len(expanded) > limit:
+            return None, {"state": "expanded_size_limit_pending", "limitBytes": limit}
+        compression = {
+            "compression": "gzip", "compressedByteSha256": hashlib.sha256(raw).hexdigest(),
+            "expandedByteSha256": hashlib.sha256(expanded).hexdigest(),
+            "expandedBytes": len(expanded),
+        }
+        raw = expanded
+    hits = [label for label, pattern in patterns if pattern.search(raw)]
+    if hits:
+        return None, {**compression, "state": "withheld_possible_credentials", "patternKinds": hits}
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, {**compression, "state": "undecoded_binary_reference", "format": None}
+    # TAR headers can be UTF-8-decodable; never mislabel the container as plain text.
+    if len(raw) > 262 and raw[257:262] == b"ustar":
+        return None, {**compression, "state": "archive_container_pending", "format": "application/x-tar"}
+    return raw, compression
 
 PATTERNS = [
     ("private_key", re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
@@ -34,6 +69,7 @@ def scan_saved_repositories(ledger, root, repositories, bind, safe_path, sha):
     seen = {}
     verified_hashes = {}
     details = []
+    native_by_hash = {entry["sha256"]: name for name, entry in ledger.body_files.items()}
     for repo in repositories:
         _, raw, manifest_identity = bind(repo["manifest"])
         manifest = json.loads(raw)
@@ -67,47 +103,73 @@ def scan_saved_repositories(ledger, root, repositories, bind, safe_path, sha):
                 verified_hashes[entry["gitBlob"]] = identity["sha256"]
                 counts["uniqueByteVerifiedBlobs"] += 1
                 counts["uniqueBytesVerified"] += len(body_bytes)
-                hits = [label for label, pattern in PATTERNS if pattern.search(body_bytes)]
-                try:
-                    text = body_bytes.decode("utf-8")
-                except UnicodeDecodeError:
-                    cached = {"state": "undecoded_binary_reference", "format": None}
-                    counts["uniqueBinaryBlobs"] += 1
-                else:
-                    if hits:
-                        cached = {"state": "withheld_possible_credentials", "patternKinds": hits}
+                decoded_bytes, decoding = decode_saved_body(body_bytes, PATTERNS)
+                if decoded_bytes is None:
+                    cached = decoding
+                    if cached["state"] == "withheld_possible_credentials":
                         counts["uniqueWithheldBlobs"] += 1
                     else:
-                        try:
-                            value = json.loads(text)
-                        except (json.JSONDecodeError, RecursionError):
-                            format_name = "source_text"
-                            extension = path.suffix.lstrip(".") if path.suffix else "txt"
-                            counts["uniqueOtherTextBlobs"] += 1
-                        else:
-                            ledger.vocabulary(value)
-                            format_name, extension = "application/json", "json"
-                            counts["uniqueJsonBlobs"] += 1
-                            counts["uniqueJsonBytes"] += len(body_bytes)
-                        # Git-blob cache names have no source extension. Preserve
-                        # original format where it is known from source metadata.
-                        original_suffix = entry["path"].rsplit(".", 1)[-1].lower()
-                        if format_name != "application/json":
-                            extension = original_suffix if re.fullmatch(r"[a-z0-9]{1,8}", original_suffix) else "txt"
-                        body_path = "source-bodies/" + sha(body_bytes) + "." + extension
-                        target = ledger.directory / body_path
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_bytes(body_bytes)
-                        ledger.body_files[body_path] = {
-                            "name": body_path, "sha256": sha(body_bytes),
-                            "bytes": len(body_bytes), "mediaType": format_name,
-                        }
-                        cached = {
-                            "state": "body_preserved_not_semantically_reviewed",
-                            "format": format_name, "bodyFile": body_path,
-                            "originalByteSha256": sha(body_bytes),
-                        }
-                        counts["uniquePreservedTextBlobs"] += 1
+                        counts["uniqueBinaryBlobs"] += 1
+                else:
+                    text = decoded_bytes.decode("utf-8")
+                    format_name, extension = "source_text", "txt"
+                    try:
+                        value = json.loads(text)
+                    except (json.JSONDecodeError, RecursionError):
+                        if decoding:
+                            # Parse every line before declaring JSONL. Native bytes
+                            # retain all fields and ordering, not just a file list.
+                            parsed_rows = 0
+                            try:
+                                for line in io.StringIO(text):
+                                    if line.strip():
+                                        ledger.vocabulary(json.loads(line))
+                                        parsed_rows += 1
+                            except (json.JSONDecodeError, RecursionError):
+                                pass
+                            else:
+                                if parsed_rows:
+                                    format_name, extension = "application/x-ndjson", "jsonl"
+                                    decoding["structuredRecordCount"] = parsed_rows
+                                    counts["compressedJsonlRecords"] += parsed_rows
+                        counts["uniqueOtherTextBlobs"] += 1
+                    else:
+                        ledger.vocabulary(value)
+                        format_name, extension = "application/json", "json"
+                        counts["uniqueJsonBlobs"] += 1
+                        counts["uniqueJsonBytes"] += len(decoded_bytes)
+                    # The cache filename has no original source extension.
+                    original_suffix = entry["path"].rsplit(".", 1)[-1].lower()
+                    if format_name == "source_text" and not decoding:
+                        extension = original_suffix if re.fullmatch(r"[a-z0-9]{1,8}", original_suffix) else "txt"
+                    body_path = "source-bodies/" + sha(decoded_bytes) + "." + extension
+                    reused_body = native_by_hash.get(sha(decoded_bytes))
+                    if reused_body:
+                        body_path = reused_body
+                        counts["existingNativeBodiesReused"] += 1
+                    target = ledger.directory / body_path
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(decoded_bytes)
+                    ledger.body_files[body_path] = {
+                        "name": body_path, "sha256": sha(decoded_bytes),
+                        "bytes": len(decoded_bytes), "mediaType": format_name,
+                    }
+                    native_by_hash[sha(decoded_bytes)] = body_path
+                    cached = {
+                        "state": "body_preserved_not_semantically_reviewed",
+                        "format": format_name, "bodyFile": body_path,
+                        "originalByteSha256": sha(body_bytes),
+                        **decoding,
+                    }
+                    if decoding:
+                        cached["reconciliation"] = (
+                            "exact_native_content_already_in_master" if reused_body
+                            else "previously_unrepresented_decoded_source_not_a_new_rule_claim"
+                        )
+                    counts["uniquePreservedTextBlobs"] += 1
+                    if decoding:
+                        counts["uniqueCompressedDecodedBlobs"] += 1
+                        counts["expandedCompressedBytes"] += len(decoded_bytes)
                 seen[entry["gitBlob"]] = cached
             elif verified_hashes[entry["gitBlob"]] != entry["sha256"]:
                 raise ValueError("Repeated Git blob has conflicting source-byte metadata.")
