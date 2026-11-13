@@ -70,3 +70,31 @@ mtime_ms = 1794372063395
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9b7251be-9e67-4437-ab16-398a90b809b8/c21293f0-d861-4544-801b-7b1e89d11cf5"
 storage_version_token = "1794372228124882"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "WLktzrRGGitB-J3-_qRYq"
+uri = "file://.local/outputs/us-benefit-tax-jurisdictions.chart.html"
+type = "text"
+title = "Candidate rule-shaped occurrences by jurisdiction"
+description = "A chart of all 50 states, U.S./national records, DC, and an Other jurisdictions group. Hover each bar to see its jurisdiction-level program breakdown and source citation-field counts."
+logical_id = "e54b1240-6050-4c0e-9857-c893f9f1fd28"
+content_hash = "sha256:2e92c7b14c894e23a73fe0cf68263288bb921e48c2db955c0193d9fa58b1ebe3"
+size = 73853
+mtime_ms = 1794551471225
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/e54b1240-6050-4c0e-9857-c893f9f1fd28/e5572687-8b18-45a7-b8ab-a5abf2625291"
+storage_version_token = "1794551473271695"
+content_type = "text/html;profile=replit-chart"
+
+[[outputs]]
+id = "-a4_EgS0lLAHtITcm1kq2"
+uri = "file://.local/outputs/jurisdiction-program-candidate-breakdown.csv"
+type = "table"
+title = "Jurisdiction and program candidate counts"
+description = "The 387-row breakdown by individual jurisdiction and program label, with record counts and counts of source entries exposing common citation fields."
+logical_id = "29dbc90b-b718-4c50-b861-5957d4873d8e"
+content_hash = "sha256:115250bd89d57915153d725bc9265d1f73ac40af26742e354d8baf29145f6ebf"
+size = 63558
+mtime_ms = 1794551391794
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/29dbc90b-b718-4c50-b861-5957d4873d8e/7cae1721-b4dd-4d19-97de-a3f81e0827ec"
+storage_version_token = "1794551474595703"
+content_type = "text/csv"
