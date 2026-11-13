@@ -24,6 +24,11 @@ import {
   summarizeWorkbookCapture,
   summarizeHistoricalSchema,
 } from './inventory_assets.js';
+import {
+  buildInventoryGlossary,
+  inventoryTermKey,
+  type InventoryTermDomain,
+} from './inventory_glossary.js';
 
 export const INVENTORY_SCOPE =
   'The entire U.S. social safety net and tax preparation and filing, across federal, state, DC, territorial, tribal, county, city and other local jurisdictions, including historical policy periods. Discovery is not limited to programs currently installed.';
@@ -401,11 +406,29 @@ export function summarizeInstalledRecords(records: RuleRecord[]) {
     group.kinds[record.kind] = (group.kinds[record.kind] ?? 0) + 1;
     group.statuses[record.status] = (group.statuses[record.status] ?? 0) + 1;
   }
+  const byProgram = [...programs.values()]
+    .sort((a, b) => a.program.localeCompare(b.program))
+    .map(group => ({
+      ...group,
+      termKeys: {
+        program: inventoryTermKey('program', group.program),
+        kinds: Object.fromEntries(
+          Object.keys(group.kinds).map(kind => [
+            kind,
+            inventoryTermKey('kind', kind),
+          ]),
+        ),
+        statuses: Object.fromEntries(
+          Object.keys(group.statuses).map(status => [
+            status,
+            inventoryTermKey('status', status),
+          ]),
+        ),
+      },
+    }));
   return {
     totalRecords: records.length,
-    byProgram: [...programs.values()].sort((a, b) =>
-      a.program.localeCompare(b.program),
-    ),
+    byProgram,
   };
 }
 
@@ -430,6 +453,7 @@ export function inventoryRuleIdentity(record: {
 export interface CapturedRuleSourceField {
   path: string;
   key: string;
+  termKey: string;
   value: unknown;
 }
 
@@ -471,7 +495,13 @@ const sourceFields = (
       for (let index = entries.length - 1; index >= 0; index--) {
         const [key, child] = entries[index]!;
         const path = `${current.path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
-        if (keyPattern.test(key)) matches.push({path, key, value: child});
+        if (keyPattern.test(key))
+          matches.push({
+            path,
+            key,
+            termKey: inventoryTermKey('field', key),
+            value: child,
+          });
         stack.push({value: child, path});
       }
     }
@@ -505,6 +535,14 @@ export function captureLocalRuleMetadata(
 ) {
   const installedHashes = new Set(installed.map(r => digest(canonicalJson(r))));
   const records: (NonNullable<ReturnType<typeof projectCapturedRule>> & {
+    termKeys: {
+      program: string;
+      jurisdiction: string;
+      kind: string;
+      status: string;
+      representation: string;
+      product: string | null;
+    };
     identity: string;
     occurrenceId: string;
     contentSha256: string;
@@ -568,13 +606,27 @@ export function captureLocalRuleMetadata(
       const occurrenceId = digest(
         canonicalJson([source.id, source.sha256, jsonPointer, contentSha256]),
       );
+      const sourceDeclaredProduct =
+        rule.sourceDeclaredProduct ??
+        (typeof envelope?.sourcePlatform === 'string'
+          ? envelope.sourcePlatform
+          : null);
       records.push({
         ...rule,
-        sourceDeclaredProduct:
-          rule.sourceDeclaredProduct ??
-          (typeof envelope?.sourcePlatform === 'string'
-            ? envelope.sourcePlatform
-            : null),
+        termKeys: {
+          program: inventoryTermKey('program', rule.program),
+          jurisdiction: inventoryTermKey('jurisdiction', rule.jurisdiction),
+          kind: inventoryTermKey('kind', rule.kind),
+          status: inventoryTermKey('status', rule.status),
+          representation: inventoryTermKey(
+            'representation',
+            rule.representation,
+          ),
+          product: sourceDeclaredProduct
+            ? inventoryTermKey('product', sourceDeclaredProduct)
+            : null,
+        },
+        sourceDeclaredProduct,
         identity: inventoryRuleIdentity(rule),
         occurrenceId,
         contentSha256,
@@ -641,15 +693,44 @@ export function captureLocalRuleMetadata(
       const group = records.filter(r => r.program === program);
       return {
         program,
+        termKey: inventoryTermKey('program', program),
         occurrences: group.length,
         distinctPayloads: new Set(group.map(r => r.contentSha256)).size,
         jurisdictions: new Set(group.map(r => r.jurisdiction)).size,
         undated: group.filter(r => r.effective.from === null).length,
       };
     });
+  const glossaryTerms: {domain: InventoryTermDomain; term: string}[] = [];
+  for (const record of records) {
+    glossaryTerms.push(
+      {domain: 'program', term: record.program},
+      {domain: 'jurisdiction', term: record.jurisdiction},
+      {domain: 'kind', term: record.kind},
+      {domain: 'status', term: record.status},
+      {domain: 'representation', term: record.representation},
+    );
+    if (record.sourceDeclaredProduct)
+      glossaryTerms.push({
+        domain: 'product',
+        term: record.sourceDeclaredProduct,
+      });
+  }
+  for (const source of sources) {
+    glossaryTerms.push(
+      {domain: 'inspection', term: source.inspection},
+      {domain: 'classification', term: source.classification},
+      {domain: 'extraction', term: source.extraction},
+      {domain: 'freshness', term: source.reviewFreshness},
+    );
+  }
+  for (const detail of sourceDetails) {
+    for (const field of sourceFields(detail.sourceRecord, /.+/))
+      glossaryTerms.push({domain: 'field', term: field.key});
+  }
   return {
     records,
     sourceDetails,
+    glossary: buildInventoryGlossary(glossaryTerms),
     byProgram: programs,
     extractionCoverage,
     totalOccurrences: records.length,
@@ -709,9 +790,66 @@ export async function buildRulesInventory(
   }
   const captured = captureLocalRuleMetadata(sources, records, parsedSnapshots);
   rememberCapturedSourceDetails(captured.sourceDetails);
-  const {sourceDetails: _sourceDetails, ...capturedInventory} = captured;
+  const {
+    sourceDetails: _sourceDetails,
+    glossary,
+    ...capturedInventory
+  } = captured;
+  const supplemental = captureSupplementalAssets(
+    sources,
+    parsedSnapshots,
+    value => digest(canonicalJson(value)),
+  );
+  const sharedGlossary = buildInventoryGlossary([
+    ...glossary.flatMap(entry =>
+      entry.aliases.map(term => ({domain: entry.domain, term})),
+    ),
+    ...records.flatMap(record => [
+      {domain: 'program' as const, term: record.program},
+      {domain: 'jurisdiction' as const, term: record.jurisdiction},
+      {domain: 'kind' as const, term: record.kind},
+      {domain: 'status' as const, term: record.status},
+    ]),
+    ...supplemental.records.flatMap(record => [
+      {domain: 'asset_kind' as const, term: record.kind},
+      {domain: 'representation' as const, term: record.representation},
+      ...(record.programNamespace
+        ? [{domain: 'program' as const, term: record.programNamespace}]
+        : []),
+      ...(record.jurisdiction
+        ? [{domain: 'jurisdiction' as const, term: record.jurisdiction}]
+        : []),
+      ...(record.sourceStatus
+        ? [{domain: 'status' as const, term: record.sourceStatus}]
+        : []),
+      {domain: 'inspection' as const, term: record.inspection},
+    ]),
+  ]);
+  const supplementalWithTermKeys = {
+    ...supplemental,
+    records: supplemental.records.map(record => ({
+      ...record,
+      termKeys: {
+        kind: inventoryTermKey('asset_kind', record.kind),
+        representation: inventoryTermKey(
+          'representation',
+          record.representation,
+        ),
+        program: record.programNamespace
+          ? inventoryTermKey('program', record.programNamespace)
+          : null,
+        jurisdiction: record.jurisdiction
+          ? inventoryTermKey('jurisdiction', record.jurisdiction)
+          : null,
+        status: record.sourceStatus
+          ? inventoryTermKey('status', record.sourceStatus)
+          : null,
+        inspection: inventoryTermKey('inspection', record.inspection),
+      },
+    })),
+  };
   return {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
     scope: INVENTORY_SCOPE,
     generatedAt: new Date().toISOString(),
     limitations: [
@@ -723,6 +861,7 @@ export async function buildRulesInventory(
       'Connector discovery and access observations are recorded separately. Repository tree listings and current revisions do not imply full-content review.',
     ],
     installed: summarizeInstalledRecords(records),
+    glossary: sharedGlossary,
     priorRegisters: {
       locator: 'research/rules-mining/recovered-jawnarch/findings.json',
       sourceDate: priorRegister.date,
@@ -738,9 +877,7 @@ export async function buildRulesInventory(
       unresolved: priorRegister.unresolved,
     },
     captured: capturedInventory,
-    supplemental: captureSupplementalAssets(sources, parsedSnapshots, value =>
-      digest(canonicalJson(value)),
-    ),
+    supplemental: supplementalWithTermKeys,
     sourceCaptures: captures,
     workbookCapture: summarizeWorkbookCapture(
       parsedSnapshots.get(

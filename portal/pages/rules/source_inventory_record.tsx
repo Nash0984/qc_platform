@@ -7,19 +7,25 @@ import type {
   CapturedRecord,
   CapturedRuleSourceDetail,
   CapturedRuleSourceField,
+  InventoryGlossaryEntry,
 } from './source_inventory_types';
+import {InventoryTerm} from './source_inventory_glossary';
 
 const pretty = (value: unknown) =>
   JSON.stringify(value, null, 2) ?? String(value);
+const readableTerm = (value: string) =>
+  value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 function SourceFieldList({
   title,
   emptyText,
   fields,
+  glossary,
 }: {
   title: string;
   emptyText: string;
   fields: CapturedRuleSourceField[];
+  glossary: InventoryGlossaryEntry[];
 }) {
   return (
     <section aria-label={title} className="min-w-0">
@@ -32,7 +38,16 @@ function SourceFieldList({
               className="min-w-0 rounded border p-2"
             >
               <dt className="break-all font-mono text-xs">
-                {field.path} <span className="font-sans">({field.key})</span>
+                {field.path}{' '}
+                <span className="font-sans">
+                  (
+                  <InventoryTerm
+                    termKey={field.termKey}
+                    value={field.key}
+                    glossary={glossary}
+                  />
+                  )
+                </span>
               </dt>
               <dd>
                 <pre className="mt-1 max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-xs">
@@ -64,7 +79,13 @@ function SourceJson({title, value}: {title: string; value: unknown}) {
   );
 }
 
-export function SourceInventoryRecord({record}: {record: CapturedRecord}) {
+export function SourceInventoryRecord({
+  record,
+  glossary,
+}: {
+  record: CapturedRecord;
+  glossary: InventoryGlossaryEntry[];
+}) {
   const [expanded, setExpanded] = useState(false);
   const [detail, setDetail] = useState<CapturedRuleSourceDetail | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,13 +117,51 @@ export function SourceInventoryRecord({record}: {record: CapturedRecord}) {
   return (
     <li className="min-w-0 rounded border p-3 text-sm">
       <h5 className="break-all font-semibold">{record.id}</h5>
-      <p>
-        {record.program} · {record.jurisdiction} · {record.kind} ·{' '}
-        {record.status}
+      <p className="flex flex-wrap items-center gap-1">
+        <InventoryTerm
+          termKey={record.termKeys.program}
+          value={record.program}
+          glossary={glossary}
+        />
+        ·{' '}
+        <InventoryTerm
+          termKey={record.termKeys.jurisdiction}
+          value={record.jurisdiction}
+          glossary={glossary}
+        />
+        ·{' '}
+        <InventoryTerm
+          termKey={record.termKeys.kind}
+          value={record.kind}
+          displayValue={readableTerm(record.kind)}
+          glossary={glossary}
+        />
+        ·{' '}
+        <InventoryTerm
+          termKey={record.termKeys.status}
+          value={record.status}
+          glossary={glossary}
+        />
       </p>
-      <p>
-        Representation: {record.representation}. Source-declared product:{' '}
-        {record.sourceDeclaredProduct ?? 'not specified'}.
+      <p className="flex flex-wrap items-center gap-1">
+        Representation:{' '}
+        <InventoryTerm
+          termKey={record.termKeys.representation}
+          value={record.representation}
+          displayValue={readableTerm(record.representation)}
+          glossary={glossary}
+        />
+        . Source-declared product:{' '}
+        {record.sourceDeclaredProduct && record.termKeys.product ? (
+          <InventoryTerm
+            termKey={record.termKeys.product}
+            value={record.sourceDeclaredProduct}
+            glossary={glossary}
+          />
+        ) : (
+          'not specified'
+        )}
+        .
       </p>
       <p>
         Tax year declared in source:{' '}
@@ -171,11 +230,13 @@ export function SourceInventoryRecord({record}: {record: CapturedRecord}) {
                   <SourceFieldList
                     title="Source citations and authority"
                     fields={detail.citationFields}
+                    glossary={glossary}
                     emptyText="No separately named citation or authority field was found. Check the complete source record below; a source may express its citation in another field or in prose."
                   />
                   <SourceFieldList
                     title="Source logic and expressions"
                     fields={detail.logicFields}
+                    glossary={glossary}
                     emptyText="No separately named logic field was found. Check the complete source record below; logic may use another representation or field name."
                   />
                 </div>

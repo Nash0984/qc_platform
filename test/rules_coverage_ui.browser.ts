@@ -72,9 +72,14 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         .waitFor();
       await page
         .getByRole('heading', {
-          name: 'Captured rule-shaped records',
+          name: 'Source rule records',
           exact: true,
         })
+        .waitFor();
+      const glossary = page.getByText(/Shared glossary \(/);
+      await glossary.click();
+      await page
+        .getByText(/one stable shared key and one plain-language explanation/i)
         .waitFor();
       for (const name of [
         'Captured portfolio contents',
@@ -140,12 +145,21 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       assert.match((await anchor.getAttribute('rel'))!, /noopener/);
       const downloaded = page.waitForEvent('download');
       await page
-        .getByRole('button', {name: 'Download JSON', exact: true})
+        .getByRole('button', {
+          name: 'Download full inventory JSON',
+          exact: true,
+        })
         .click();
       const download = await downloaded;
       assert.equal(download.suggestedFilename(), 'rules-inventory.json');
       const exported = JSON.parse(
         readFileSync((await download.path())!, 'utf8'),
+      );
+      const inventoryTerms = new Map(
+        exported.glossary.map((term: {key: string; definition: string}) => [
+          term.key,
+          term.definition,
+        ]),
       );
       assert.ok(
         exported.installed.totalRecords > 0,
@@ -154,9 +168,54 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       assert.ok(exported.supplemental.byKind.database_definition > 0);
       assert.ok(exported.supplemental.byKind.parameter_value > 0);
       assert.ok(exported.workbookCapture.workbooks.length > 0);
+      assert.equal(exported.schemaVersion, 2);
+      assert.ok(exported.glossary.length > 0);
+      assert.ok(
+        exported.captured.records.every(
+          (record: {termKeys: {program: string}}) =>
+            exported.glossary.some(
+              (term: {key: string; definition: string}) =>
+                term.key === record.termKeys.program && term.definition,
+            ),
+        ),
+      );
+      assert.ok(
+        exported.installed.byProgram.every(
+          (program: {
+            termKeys: {
+              program: string;
+              kinds: Record<string, string>;
+              statuses: Record<string, string>;
+            };
+          }) =>
+            [
+              program.termKeys.program,
+              ...Object.values(program.termKeys.kinds),
+              ...Object.values(program.termKeys.statuses),
+            ].every((key: string) => inventoryTerms.has(key)),
+        ),
+      );
+      assert.ok(
+        exported.supplemental.records.every(
+          (record: {termKeys: Record<string, string | null>}) =>
+            Object.values(record.termKeys)
+              .filter((key): key is string => key !== null)
+              .every(key => inventoryTerms.has(key)),
+        ),
+      );
       assert.ok(exported.databaseSchemaCapture.tableCount > 0);
       assert.equal(exported.databaseSchemaCapture.matchesSourceBytes, true);
       assert.equal(exported.databaseSchemaCapture.queryObservedAt, null);
+      const glossaryDownload = page.waitForEvent('download');
+      await page.getByRole('button', {name: 'Download glossary CSV'}).click();
+      const glossaryFile = await glossaryDownload;
+      assert.equal(
+        glossaryFile.suggestedFilename(),
+        'rules-inventory-glossary.csv',
+      );
+      const glossaryCsv = readFileSync((await glossaryFile.path())!, 'utf8');
+      assert.match(glossaryCsv, /shared_term_key/);
+      assert.match(glossaryCsv, /plain_language_definition/);
       assert.match(
         await page.locator('body').innerText(),
         /neither list is the complete U\.S\. program or jurisdiction universe/i,

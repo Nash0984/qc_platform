@@ -24,6 +24,11 @@ import {
   captureLocalRuleMetadata,
 } from '../server/rules/inventory.js';
 import {
+  buildInventoryGlossary,
+  inventoryTermKey,
+} from '../server/rules/inventory_glossary.js';
+import {inventoryGlossaryCsv} from '../portal/pages/rules/source_inventory_export.js';
+import {
   captureSupplementalAssets,
   linkInventoryProvenance,
   summarizeHistoricalSchema,
@@ -46,6 +51,61 @@ test('structured counts describe actual arrays, not filenames or comments', () =
   assert.notEqual(
     inventoryRuleIdentity({...rule, program: 'TAX'}),
     inventoryRuleIdentity({...rule, program: 'BENEFIT'}),
+  );
+});
+
+test('the shared glossary gives stable common keys and plain-language definitions', () => {
+  assert.equal(
+    inventoryTermKey('program', 'SNAP'),
+    inventoryTermKey('program', 'snap'),
+    'case variants share one canonical term key',
+  );
+  assert.notEqual(
+    inventoryTermKey('program', 'SNAP'),
+    inventoryTermKey('jurisdiction', 'SNAP'),
+    'the same label in different domains remains distinct',
+  );
+  const glossary = buildInventoryGlossary([
+    {domain: 'program', term: 'SNAP'},
+    {domain: 'program', term: 'snap'},
+    {domain: 'kind', term: 'earned_income_disregard'},
+    {domain: 'field', term: 'programCode'},
+    {domain: 'program', term: 'synthetic_unknown'},
+  ]);
+  assert.equal(
+    glossary.filter(entry => entry.key === inventoryTermKey('program', 'SNAP'))
+      .length,
+    1,
+  );
+  assert.ok(
+    glossary.every(
+      entry =>
+        entry.key.startsWith('qcp:rules:') &&
+        entry.definition.trim().length > 0 &&
+        !entry.definition.includes('undefined'),
+    ),
+  );
+  assert.match(
+    glossary.find(entry => entry.term === 'earned_income_disregard')!
+      .definition,
+    /earned income/i,
+  );
+  assert.match(
+    glossary.find(entry => entry.term === 'synthetic_unknown')!.definition,
+    /not been independently verified/i,
+  );
+  const csv = inventoryGlossaryCsv(
+    glossary.map(entry =>
+      entry.term === 'synthetic_unknown' ? {...entry, term: '=2+2'} : entry,
+    ),
+    '2026-11-13T12:00:00.000Z',
+  );
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.ok(csv.includes('shared_term_key'));
+  assert.ok(csv.includes('plain_language_definition'));
+  assert.ok(
+    csv.includes("'=2+2"),
+    'CSV formula-like source text is neutralized',
   );
 });
 
@@ -198,6 +258,28 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
         r =>
           r.jsonPointer === '/records/1/payload' && r.declaredTaxYear === 2025,
       ),
+    );
+    const capturedTax = captured.records.find(
+      r => r.program === 'synthetic_tax',
+    )!;
+    assert.equal(
+      capturedTax.termKeys.program,
+      inventoryTermKey('program', 'synthetic_tax'),
+    );
+    assert.ok(
+      captured.glossary.some(
+        entry =>
+          entry.key === capturedTax.termKeys.program &&
+          entry.definition.length > 0,
+      ),
+    );
+    assert.ok(
+      captured.glossary.some(
+        entry =>
+          entry.key === inventoryTermKey('field', 'jurisdictionCode') &&
+          entry.definition.includes('jurisdiction code'),
+      ),
+      'source field names receive a plain-language glossary entry',
     );
     const assets = captureSupplementalAssets(sources, snapshots, value =>
       createHash('sha256').update(canonicalJson(value)).digest('hex'),
@@ -421,6 +503,20 @@ test('database-row metadata does not create false policy differences or hide cha
     assert.equal(nativeRecord.jsonPointer, '/records/4');
     assert.equal(nativeRecord.matchesInstalledPayload, false);
     assert.ok(captured.records.every(r => !r.authorityVerified));
+    const glossaryByKey = new Map(
+      captured.glossary.map(term => [term.key, term]),
+    );
+    for (const capturedRecord of captured.records) {
+      for (const termKey of Object.values(capturedRecord.termKeys)) {
+        if (termKey) assert.ok(glossaryByKey.get(termKey)?.definition);
+      }
+    }
+    for (const sourceField of captured.sourceDetails.flatMap(detail => [
+      ...detail.citationFields,
+      ...detail.logicFields,
+    ])) {
+      assert.ok(glossaryByKey.get(sourceField.termKey)?.definition);
+    }
     const nativeDetail = captured.sourceDetails.find(
       detail => detail.occurrenceId === nativeRecord.occurrenceId,
     );
@@ -428,7 +524,9 @@ test('database-row metadata does not create false policy differences or hide cha
     assert.deepEqual(nativeDetail?.policyPayload, native);
     assert.ok(
       nativeDetail?.citationFields.some(
-        field => field.value === 'Synthetic Revenue Code § 1',
+        field =>
+          field.value === 'Synthetic Revenue Code § 1' &&
+          field.termKey === inventoryTermKey('field', 'statutoryCitation'),
       ),
     );
     assert.ok(

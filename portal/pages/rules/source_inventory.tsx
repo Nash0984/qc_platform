@@ -24,7 +24,12 @@ import {api, errText, saveText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {SourceInventoryAssets} from './source_inventory_assets';
 import {SourceInventoryCaptures} from './source_inventory_captures';
+import {
+  InventoryTerm,
+  SourceInventoryGlossary,
+} from './source_inventory_glossary';
 import {SourceInventoryRecord} from './source_inventory_record';
+import {inventoryGlossaryCsv} from './source_inventory_export';
 import type {Inventory} from './source_inventory_types';
 
 const readable = (value: string) =>
@@ -161,14 +166,29 @@ export function SourceInventory() {
       title="Source inventory"
       hint={`Read-only inventory · Generated ${dateTime(data.generatedAt)}`}
       actions={
-        <button
-          type="button"
-          className="usa-button usa-button--outline"
-          onClick={() => void download()}
-          disabled={downloading}
-        >
-          {downloading ? 'Preparing JSON…' : 'Download JSON'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="usa-button usa-button--outline"
+            onClick={() => void download()}
+            disabled={downloading}
+          >
+            {downloading ? 'Preparing JSON…' : 'Download full inventory JSON'}
+          </button>
+          <button
+            type="button"
+            className="usa-button usa-button--outline"
+            onClick={() =>
+              saveText(
+                inventoryGlossaryCsv(data.glossary, data.generatedAt),
+                'rules-inventory-glossary.csv',
+                'text/csv;charset=utf-8',
+              )
+            }
+          >
+            Download glossary CSV
+          </button>
+        </div>
       }
     >
       <div className="space-y-5">
@@ -190,6 +210,7 @@ export function SourceInventory() {
         </Banner>
 
         <SourceInventoryCaptures data={data} />
+        <SourceInventoryGlossary entries={data.glossary} search={search} />
         <section
           aria-labelledby="inventory-scope-heading"
           className="space-y-3"
@@ -297,7 +318,13 @@ export function SourceInventory() {
               {data.installed.byProgram.map(item => (
                 <li key={item.program} className="py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h4 className="font-semibold">{item.program}</h4>
+                    <h4 className="font-semibold">
+                      <InventoryTerm
+                        termKey={item.termKeys.program}
+                        value={item.program}
+                        glossary={data.glossary}
+                      />
+                    </h4>
                     <span className="font-mono text-sm">
                       {number(item.records)} records
                     </span>
@@ -312,7 +339,14 @@ export function SourceInventory() {
                               key={kind}
                               className="flex justify-between gap-3"
                             >
-                              <dt>{readable(kind)}</dt>
+                              <dt>
+                                <InventoryTerm
+                                  termKey={item.termKeys.kinds[kind]!}
+                                  value={kind}
+                                  displayValue={readable(kind)}
+                                  glossary={data.glossary}
+                                />
+                              </dt>
                               <dd className="font-mono">{number(count)}</dd>
                             </div>
                           ))}
@@ -333,7 +367,14 @@ export function SourceInventory() {
                                 key={status}
                                 className="flex justify-between gap-3"
                               >
-                                <dt>{readable(status)}</dt>
+                                <dt>
+                                  <InventoryTerm
+                                    termKey={item.termKeys.statuses[status]!}
+                                    value={status}
+                                    displayValue={readable(status)}
+                                    glossary={data.glossary}
+                                  />
+                                </dt>
                                 <dd className="font-mono">{number(count)}</dd>
                               </div>
                             ),
@@ -403,6 +444,7 @@ export function SourceInventory() {
                 <SourceInventoryRecord
                   key={record.occurrenceId}
                   record={record}
+                  glossary={data.glossary}
                 />
               ))}
             </ul>

@@ -57,7 +57,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const inventoryJar = await e.signin('director@demo.example');
   const inventory = await e.call(inventoryJar, 'GET', '/api/rules/inventory');
   assert.equal(inventory.status, 200);
-  assert.equal(inventory.json.schemaVersion, 1);
+  assert.equal(inventory.json.schemaVersion, 2);
   assert.equal(inventory.json.installed.totalRecords, list.json.health.total);
   assert.ok(inventory.json.scope.includes('tax preparation and filing'));
   assert.ok(inventory.json.sources.length > 0);
@@ -65,6 +65,33 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     (record: {id: string}) => record.id === 'fr_al_snap_gross_income_130fpl',
   );
   assert.ok(capturedRule, 'the source register contains the Alabama SNAP rule');
+  assert.ok(Array.isArray(inventory.json.glossary));
+  const inventoryTerms = new Map(
+    inventory.json.glossary.map((term: {key: string; definition: string}) => [
+      term.key,
+      term.definition,
+    ]),
+  );
+  for (const record of inventory.json.captured.records) {
+    for (const termKey of Object.values(record.termKeys) as (string | null)[]) {
+      if (termKey) assert.ok(inventoryTerms.get(termKey));
+    }
+  }
+  for (const [domain, value] of [
+    ['program', capturedRule.program],
+    ['jurisdiction', capturedRule.jurisdiction],
+    ['kind', capturedRule.kind],
+    ['status', capturedRule.status],
+    ['representation', capturedRule.representation],
+  ]) {
+    const termKey = capturedRule.termKeys[domain];
+    const entry = inventory.json.glossary.find(
+      (term: {key: string}) => term.key === termKey,
+    );
+    assert.ok(termKey.startsWith('qcp:rules:'), `${domain} has a common key`);
+    assert.ok(entry?.definition, `${domain} has a plain-language definition`);
+    assert.ok(entry.aliases.includes(value));
+  }
   assert.equal(
     'sourceDetails' in inventory.json.captured,
     false,
@@ -84,6 +111,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(sourceDetail.json.sourceRecord.z3Logic);
   assert.ok(sourceDetail.json.sourceRecord.payload);
   assert.ok(sourceDetail.json.citationFields.length > 0);
+  const citationTerm = inventory.json.glossary.find(
+    (term: {key: string}) =>
+      term.key === sourceDetail.json.citationFields[0].termKey,
+  );
+  assert.ok(citationTerm?.definition);
   assert.ok(sourceDetail.json.logicFields.length > 0);
   assert.ok(sourceDetail.json.sourceDocumentMetadata);
   assert.ok(

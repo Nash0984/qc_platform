@@ -106,6 +106,7 @@ const capturedRuleDetailParams = z.object({
 const capturedRuleSourceFieldSchema = z.object({
   path: z.string(),
   key: z.string(),
+  termKey: z.string(),
   value: z.unknown(),
 });
 const capturedRuleDetailError = z.object({
