@@ -30,6 +30,8 @@ import {
   hasCapturedRuleSourceDetails,
 } from '../rules/inventory.js';
 import {utilityStandard} from '../domain/utility.js';
+import {inventoryExportStream} from '../rules/inventory_export.js';
+import {getCapturedInventoryAssetDetail} from '../rules/inventory_asset_detail.js';
 
 export interface RuleRouteDeps {
   db: Db;
@@ -179,6 +181,68 @@ export function registerRuleRoutes(
     });
   });
 
+  app.get('/api/rules/inventory/export', async (req, reply) => {
+    d.need(req);
+    await d.needInventory(req);
+    reply.header('Cache-Control', 'private, no-store');
+    reply.header(
+      'Content-Disposition',
+      'attachment; filename="rules-inventory.json"',
+    );
+    const inventory = await buildRulesInventory(await loadRuleRecords(d.db), undefined, {
+      inspectRuntimeEvidence: true,
+      includeSourceDetails: true,
+    });
+    return reply.type('application/json').send(inventoryExportStream(inventory));
+  });
+
+  app.get(
+    '/api/rules/inventory/assets/:occurrenceId',
+    {
+      schema: {
+        params: capturedRuleDetailParams,
+        response: {
+          200: z.object({
+            asset: z.record(z.string(), z.unknown()),
+            sourceRecord: z.unknown().nullable(),
+            sourceDocumentMetadata: z.record(z.string(), z.unknown()),
+            fieldDefinitions: z.array(
+              z.object({
+                key: z.string(),
+                domain: z.string(),
+                term: z.string(),
+                aliases: z.array(z.string()),
+                definition: z.string(),
+                definitionBasis: z.string(),
+              }),
+            ),
+            limitation: z.string(),
+          }),
+          400: capturedRuleDetailError,
+          404: capturedRuleDetailError,
+        },
+      },
+    },
+    async (req, reply) => {
+      d.need(req);
+      await d.needInventory(req);
+      reply.header('Cache-Control', 'private, no-store');
+      const params = capturedRuleDetailParams.safeParse(req.params);
+      if (!params.success)
+        return reply.status(400).send({
+          error: 'invalid_occurrence_id',
+          message: 'Use a 64-character source occurrence identifier.',
+        });
+      const detail = await getCapturedInventoryAssetDetail(params.data.occurrenceId);
+      if (!detail)
+        return reply.status(404).send({
+          error: 'not_found',
+          message: 'Captured source asset not found. Refresh the inventory if its source changed.',
+        });
+      return detail;
+    },
+  );
+
   app.get(
     '/api/rules/inventory/records/:occurrenceId',
     {
@@ -194,6 +258,7 @@ export function registerRuleRoutes(
     async (req, reply) => {
       d.need(req);
       await d.needInventory(req);
+      reply.header('Cache-Control', 'private, no-store');
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({

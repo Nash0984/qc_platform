@@ -1,0 +1,1120 @@
+{
+  "schemaVersion": 1,
+  "scope": "Counts of previously cataloged relations only; not full content inspection, current schema census, access completeness or a synchronized cross-database snapshot.",
+  "observations": [
+    {
+      "source": {
+        "projectId": "polished-wave-33906205",
+        "branchId": "br-calm-sky-bb2k8ce0",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/polished-wave-33906205/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:15.182203+00",
+      "transaction_snapshot": "16385:16385:",
+      "table_counts": [
+        {
+          "rows": 1,
+          "relation": "public.audit_log"
+        },
+        {
+          "rows": 6,
+          "relation": "public.ledger_rows"
+        },
+        {
+          "rows": 7,
+          "relation": "public.partners"
+        },
+        {
+          "rows": 0,
+          "relation": "public.rate_hits"
+        },
+        {
+          "rows": 28,
+          "relation": "public.submissions"
+        },
+        {
+          "rows": 3,
+          "relation": "public.tracked_cases"
+        }
+      ]
+    },
+    {
+      "source": {
+        "projectId": "dawn-mud-07166457",
+        "branchId": "br-silent-brook-b8k421yf",
+        "database": "jawn_north_star"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/dawn-mud-07166457/jawn_north_star-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:15.783285+00",
+      "transaction_snapshot": "15361:15361:",
+      "table_counts": [
+        {
+          "rows": 1,
+          "relation": "jawn_north_star.model_revisions"
+        },
+        {
+          "rows": 1,
+          "relation": "jawn_north_star.publication_events"
+        },
+        {
+          "rows": 1,
+          "relation": "jawn_north_star.publication_head"
+        },
+        {
+          "rows": 1,
+          "relation": "jawn_north_star.published_model"
+        }
+      ]
+    },
+    {
+      "source": {
+        "projectId": "dawn-mud-07166457",
+        "branchId": "br-silent-brook-b8k421yf",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/dawn-mud-07166457/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:20.154329+00",
+      "transaction_snapshot": "15361:15361:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "restless-hill-63528928",
+        "branchId": "br-crimson-sunset-b75droa2",
+        "database": "jawn_policy_reference"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/restless-hill-63528928/jawn_policy_reference-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:21.365965+00",
+      "transaction_snapshot": "17409:17409:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "restless-hill-63528928",
+        "branchId": "br-crimson-sunset-b75droa2",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/restless-hill-63528928/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:26.17672+00",
+      "transaction_snapshot": "17409:17409:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "soft-hall-96016090",
+        "branchId": "br-spring-silence-b8yashxy",
+        "database": "jawn_vita_efile_diy"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/soft-hall-96016090/jawn_vita_efile_diy-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:27.259563+00",
+      "transaction_snapshot": "19457:19457:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "soft-hall-96016090",
+        "branchId": "br-spring-silence-b8yashxy",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/soft-hall-96016090/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:32.962169+00",
+      "transaction_snapshot": "19457:19457:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "nameless-math-20440640",
+        "branchId": "br-shy-river-b74zx6vc",
+        "database": "jawn_iee"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/nameless-math-20440640/jawn_iee-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:33.570272+00",
+      "transaction_snapshot": "22529:22529:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "nameless-math-20440640",
+        "branchId": "br-shy-river-b74zx6vc",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/nameless-math-20440640/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:38.183298+00",
+      "transaction_snapshot": "22529:22529:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "plain-shape-21011866",
+        "branchId": "br-damp-bread-b8cdrjkt",
+        "database": "jawn_qc"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/plain-shape-21011866/jawn_qc-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:40.358624+00",
+      "transaction_snapshot": "18433:18433:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "plain-shape-21011866",
+        "branchId": "br-damp-bread-b8cdrjkt",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/plain-shape-21011866/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:44.701125+00",
+      "transaction_snapshot": "18433:18433:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "icy-shape-78809469",
+        "branchId": "br-dawn-queen-b7ziocly",
+        "database": "jawn_policy_reference"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/icy-shape-78809469/jawn_policy_reference-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:45.982709+00",
+      "transaction_snapshot": "34817:34817:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "icy-shape-78809469",
+        "branchId": "br-dawn-queen-b7ziocly",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/icy-shape-78809469/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:53.682788+00",
+      "transaction_snapshot": "34817:34817:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "bold-field-12921212",
+        "branchId": "br-shiny-darkness-b8agymhc",
+        "database": "jawn_vita_efile_diy"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/bold-field-12921212/jawn_vita_efile_diy-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:54.550814+00",
+      "transaction_snapshot": "36865:36865:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "bold-field-12921212",
+        "branchId": "br-shiny-darkness-b8agymhc",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/bold-field-12921212/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:59.237383+00",
+      "transaction_snapshot": "36865:36865:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "lively-credit-05041548",
+        "branchId": "br-broad-paper-b77v5vav",
+        "database": "jawn_qc"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/lively-credit-05041548/jawn_qc-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:59:59.596475+00",
+      "transaction_snapshot": "34817:34817:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "lively-credit-05041548",
+        "branchId": "br-broad-paper-b77v5vav",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/lively-credit-05041548/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:06.211125+00",
+      "transaction_snapshot": "34817:34817:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "billowing-cell-59957064",
+        "branchId": "br-sweet-wildflower-b78ytdsy",
+        "database": "jawn_iee"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/billowing-cell-59957064/jawn_iee-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:04.620308+00",
+      "transaction_snapshot": "37889:37889:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "billowing-cell-59957064",
+        "branchId": "br-sweet-wildflower-b78ytdsy",
+        "database": "neondb"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/billowing-cell-59957064/neondb-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:10.643695+00",
+      "transaction_snapshot": "37889:37889:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "patient-feather-39221917",
+        "branchId": "br-fragrant-fog-b7sazagf",
+        "database": "qcplatform"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/patient-feather-39221917/qcplatform-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:10.488556+00",
+      "transaction_snapshot": "50177:50177:",
+      "table_counts": [
+        {
+          "rows": 0,
+          "relation": "public.access_changes"
+        },
+        {
+          "rows": 0,
+          "relation": "public.access_review_items"
+        },
+        {
+          "rows": 0,
+          "relation": "public.access_reviews"
+        },
+        {
+          "rows": 0,
+          "relation": "public.account_notices"
+        },
+        {
+          "rows": 0,
+          "relation": "public.alert_actions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.alert_emails"
+        },
+        {
+          "rows": 0,
+          "relation": "public.alert_preferences"
+        },
+        {
+          "rows": 0,
+          "relation": "public.alert_rules"
+        },
+        {
+          "rows": 0,
+          "relation": "public.alerts"
+        },
+        {
+          "rows": 0,
+          "relation": "public.api_keys"
+        },
+        {
+          "rows": 1,
+          "relation": "public.audit_log"
+        },
+        {
+          "rows": 0,
+          "relation": "public.break_glass_requests"
+        },
+        {
+          "rows": 0,
+          "relation": "public.call_records"
+        },
+        {
+          "rows": 0,
+          "relation": "public.callback_requests"
+        },
+        {
+          "rows": 0,
+          "relation": "public.case_chat_facts"
+        },
+        {
+          "rows": 0,
+          "relation": "public.case_document_versions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.case_documents"
+        },
+        {
+          "rows": 0,
+          "relation": "public.case_events"
+        },
+        {
+          "rows": 0,
+          "relation": "public.case_results"
+        },
+        {
+          "rows": 0,
+          "relation": "public.cases"
+        },
+        {
+          "rows": 0,
+          "relation": "public.challenges"
+        },
+        {
+          "rows": 0,
+          "relation": "public.clearances"
+        },
+        {
+          "rows": 0,
+          "relation": "public.consent_events"
+        },
+        {
+          "rows": 0,
+          "relation": "public.contact_preferences"
+        },
+        {
+          "rows": 0,
+          "relation": "public.contacts"
+        },
+        {
+          "rows": 0,
+          "relation": "public.corrective_action_events"
+        },
+        {
+          "rows": 0,
+          "relation": "public.corrective_actions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.data_dictionary"
+        },
+        {
+          "rows": 2,
+          "relation": "public.db_login_agency"
+        },
+        {
+          "rows": 0,
+          "relation": "public.deployment_marker"
+        },
+        {
+          "rows": 0,
+          "relation": "public.disputes"
+        },
+        {
+          "rows": 0,
+          "relation": "public.document_disposals"
+        },
+        {
+          "rows": 0,
+          "relation": "public.document_requirements"
+        },
+        {
+          "rows": 0,
+          "relation": "public.document_screenings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.document_verifications"
+        },
+        {
+          "rows": 0,
+          "relation": "public.employer_requests"
+        },
+        {
+          "rows": 0,
+          "relation": "public.feature_switches"
+        },
+        {
+          "rows": 0,
+          "relation": "public.hearing_continuances"
+        },
+        {
+          "rows": 0,
+          "relation": "public.hearings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.help_content"
+        },
+        {
+          "rows": 0,
+          "relation": "public.hitl_tasks"
+        },
+        {
+          "rows": 0,
+          "relation": "public.household_members"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_cases"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_extracts"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_mappings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_recompute_results"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_recompute_runs"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_rejects"
+        },
+        {
+          "rows": 0,
+          "relation": "public.iee_schedules"
+        },
+        {
+          "rows": 0,
+          "relation": "public.income_consents"
+        },
+        {
+          "rows": 0,
+          "relation": "public.income_settings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.income_sources"
+        },
+        {
+          "rows": 0,
+          "relation": "public.income_verifications"
+        },
+        {
+          "rows": 0,
+          "relation": "public.interpreter_options"
+        },
+        {
+          "rows": 0,
+          "relation": "public.interpreter_requests"
+        },
+        {
+          "rows": 0,
+          "relation": "public.job_state"
+        },
+        {
+          "rows": 0,
+          "relation": "public.language_preferences"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letter_batches"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letter_checks"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letter_languages"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letter_legal_sections"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letter_settings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letter_templates"
+        },
+        {
+          "rows": 0,
+          "relation": "public.letters"
+        },
+        {
+          "rows": 0,
+          "relation": "public.manual_books"
+        },
+        {
+          "rows": 0,
+          "relation": "public.manual_flags"
+        },
+        {
+          "rows": 0,
+          "relation": "public.manual_links"
+        },
+        {
+          "rows": 0,
+          "relation": "public.manual_pages"
+        },
+        {
+          "rows": 0,
+          "relation": "public.manual_passages"
+        },
+        {
+          "rows": 0,
+          "relation": "public.manual_profiles"
+        },
+        {
+          "rows": 0,
+          "relation": "public.model_sources"
+        },
+        {
+          "rows": 0,
+          "relation": "public.notice_anchors"
+        },
+        {
+          "rows": 0,
+          "relation": "public.notice_settings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.notification_messages"
+        },
+        {
+          "rows": 0,
+          "relation": "public.ops_evidence"
+        },
+        {
+          "rows": 0,
+          "relation": "public.ops_incident_updates"
+        },
+        {
+          "rows": 0,
+          "relation": "public.ops_incidents"
+        },
+        {
+          "rows": 0,
+          "relation": "public.ops_releases"
+        },
+        {
+          "rows": 0,
+          "relation": "public.ops_targets"
+        },
+        {
+          "rows": 0,
+          "relation": "public.person_counters"
+        },
+        {
+          "rows": 0,
+          "relation": "public.person_index"
+        },
+        {
+          "rows": 0,
+          "relation": "public.person_links"
+        },
+        {
+          "rows": 0,
+          "relation": "public.plain_language_terms"
+        },
+        {
+          "rows": 0,
+          "relation": "public.policy_chat_exchanges"
+        },
+        {
+          "rows": 0,
+          "relation": "public.policy_chat_feedback"
+        },
+        {
+          "rows": 0,
+          "relation": "public.policy_chat_threads"
+        },
+        {
+          "rows": 0,
+          "relation": "public.policy_documents"
+        },
+        {
+          "rows": 0,
+          "relation": "public.preapproval_flags"
+        },
+        {
+          "rows": 0,
+          "relation": "public.preapproval_responses"
+        },
+        {
+          "rows": 0,
+          "relation": "public.preapproval_runs"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_audit_settings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_audits"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_causes"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_draws"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_errors"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_feedback"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_flag_items"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_flag_lists"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_flag_rules"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_pool_rows"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_reviews"
+        },
+        {
+          "rows": 0,
+          "relation": "public.qa_settings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.recovery_codes"
+        },
+        {
+          "rows": 0,
+          "relation": "public.regional_outcomes"
+        },
+        {
+          "rows": 0,
+          "relation": "public.rule_changes"
+        },
+        {
+          "rows": 971,
+          "relation": "public.rule_records"
+        },
+        {
+          "rows": 0,
+          "relation": "public.rule_start_corrections"
+        },
+        {
+          "rows": 0,
+          "relation": "public.sample_frames"
+        },
+        {
+          "rows": 0,
+          "relation": "public.sample_list"
+        },
+        {
+          "rows": 0,
+          "relation": "public.sample_plans"
+        },
+        {
+          "rows": 1,
+          "relation": "public.schema_migrations"
+        },
+        {
+          "rows": 0,
+          "relation": "public.scim_group_members"
+        },
+        {
+          "rows": 0,
+          "relation": "public.scim_groups"
+        },
+        {
+          "rows": 0,
+          "relation": "public.screening_measurements"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_assignments"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_dispositions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_evidence"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_predictions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_runs"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_settings"
+        },
+        {
+          "rows": 0,
+          "relation": "public.second_look_worklist"
+        },
+        {
+          "rows": 0,
+          "relation": "public.security_notice_recipients"
+        },
+        {
+          "rows": 0,
+          "relation": "public.security_notices"
+        },
+        {
+          "rows": 0,
+          "relation": "public.sessions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.sign_in_profiles"
+        },
+        {
+          "rows": 0,
+          "relation": "public.totp_secrets"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_assignments"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_badge_awards"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_badges"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_certificates"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_completions"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_lessons"
+        },
+        {
+          "rows": 0,
+          "relation": "public.training_modules"
+        },
+        {
+          "rows": 0,
+          "relation": "public.transmittals"
+        },
+        {
+          "rows": 1,
+          "relation": "public.user_roles"
+        },
+        {
+          "rows": 1,
+          "relation": "public.users"
+        },
+        {
+          "rows": 0,
+          "relation": "public.verification_sources"
+        },
+        {
+          "rows": 0,
+          "relation": "public.wage_batches"
+        },
+        {
+          "rows": 0,
+          "relation": "public.wage_records"
+        },
+        {
+          "rows": 0,
+          "relation": "public.webauthn_credentials"
+        },
+        {
+          "rows": 0,
+          "relation": "public.workflow_marks"
+        }
+      ]
+    },
+    {
+      "source": {
+        "projectId": "super-silence-36335949",
+        "branchId": "br-weathered-term-b8s5vaxw",
+        "database": "jawn_vita_efile_diy"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/super-silence-36335949/jawn_vita_efile_diy-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:16.081689+00",
+      "transaction_snapshot": "54273:54273:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "damp-recipe-30358606",
+        "branchId": "br-patient-dew-b7fv8fod",
+        "database": "jawn_qc"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/damp-recipe-30358606/jawn_qc-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:16.025188+00",
+      "transaction_snapshot": "60417:60417:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "proud-thunder-35440345",
+        "branchId": "br-tiny-glade-b89rj1ep",
+        "database": "jawn_iee"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/proud-thunder-35440345/jawn_iee-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:19.966545+00",
+      "transaction_snapshot": "64513:64513:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "plain-hall-89348094",
+        "branchId": "br-small-violet-b7zncnmm",
+        "database": "jawn_policy_reference"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/plain-hall-89348094/jawn_policy_reference-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:21.837827+00",
+      "transaction_snapshot": "57345:57345:",
+      "table_counts": [
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.audit_event"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.authority_appointment"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.authority_identity"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.authority_role_assignment"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.authority_session"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.citation"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.comparison_snapshot"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.content_fragment"
+        },
+        {
+          "rows": 2,
+          "relation": "jawn_policy_reference.migration_history"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.publication"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.publication_limit"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.publication_revision"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.source_locator"
+        },
+        {
+          "rows": 0,
+          "relation": "jawn_policy_reference.source_snapshot"
+        }
+      ]
+    },
+    {
+      "source": {
+        "projectId": "shy-art-24804725",
+        "branchId": "br-delicate-wind-b7h63n63",
+        "database": "app"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/shy-art-24804725/app-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:27.382068+00",
+      "transaction_snapshot": "41985:41985:",
+      "table_counts": []
+    },
+    {
+      "source": {
+        "projectId": "dark-mud-86622639",
+        "branchId": "br-lingering-pond-b8967ml8",
+        "database": "core"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts/dark-mud-86622639/core-1794574750854.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 13:00:25.048222+00",
+      "transaction_snapshot": "47105:47105:",
+      "table_counts": [
+        {
+          "rows": 0,
+          "relation": "core.cases"
+        },
+        {
+          "rows": 0,
+          "relation": "core.consents"
+        },
+        {
+          "rows": 0,
+          "relation": "core.decisions"
+        },
+        {
+          "rows": 0,
+          "relation": "core.delegations"
+        },
+        {
+          "rows": 0,
+          "relation": "core.legal_holds"
+        },
+        {
+          "rows": 0,
+          "relation": "core.pii_records"
+        },
+        {
+          "rows": 0,
+          "relation": "core.principals"
+        },
+        {
+          "rows": 5,
+          "relation": "core.purposes"
+        },
+        {
+          "rows": 0,
+          "relation": "core.role_grants"
+        },
+        {
+          "rows": 3,
+          "relation": "core.secrets"
+        },
+        {
+          "rows": 0,
+          "relation": "core.submissions"
+        },
+        {
+          "rows": 0,
+          "relation": "core.tenant_keys"
+        },
+        {
+          "rows": 0,
+          "relation": "core.tenants"
+        }
+      ]
+    },
+    {
+      "source": {
+        "projectId": "bitter-frog-58879925",
+        "branchId": "br-snowy-scene-b427x31r",
+        "database": "jawn"
+      },
+      "locator": "generated-artifacts/source-census/neon-row-counts-bitter-frog-jawn.json",
+      "status": "captured",
+      "observed_at": "2026-11-13 12:58:29.030355+00",
+      "transaction_snapshot": "49154:49154:",
+      "table_counts": [
+        {
+          "rows": 0,
+          "relation": "app.audit_log"
+        },
+        {
+          "rows": 0,
+          "relation": "app.cases"
+        },
+        {
+          "rows": 0,
+          "relation": "app.determinations"
+        },
+        {
+          "rows": 0,
+          "relation": "app.households"
+        },
+        {
+          "rows": 0,
+          "relation": "app.notices"
+        },
+        {
+          "rows": 0,
+          "relation": "app.tenants"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.batch_sources"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.concepts"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.documents"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.extraction_batches"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.param_sets"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.parameter_values"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.parameters"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.reference_history"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.rules"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.source_files"
+        },
+        {
+          "rows": 0,
+          "relation": "policy.sources"
+        },
+        {
+          "rows": 2,
+          "relation": "public.schema_migrations"
+        }
+      ]
+    }
+  ]
+}

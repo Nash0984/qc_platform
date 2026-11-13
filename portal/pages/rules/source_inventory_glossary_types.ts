@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Defines the portable shared-glossary entry contract.
+ * @module pages/rules/source_inventory_glossary_types
+ * @remarks
+ * Data handled: vocabulary metadata only.
+ * Access: compile-time interface; no runtime data access.
+ */
 export interface InventoryGlossaryEntry {
   key: string;
   domain:

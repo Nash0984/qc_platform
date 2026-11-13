@@ -20,7 +20,7 @@ import {
 } from '@/components/app/bits';
 import {Field} from '@/components/app/form';
 import {Input} from '@/components/ui/input';
-import {api, errText, saveText} from '@/lib/api';
+import {errText, saveFile, saveText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {SourceInventoryAssets} from './source_inventory_assets';
 import {SourceInventoryCaptures} from './source_inventory_captures';
@@ -134,11 +134,9 @@ export function SourceInventory() {
     setDownloading(true);
     setDownloadError('');
     try {
-      const latest = await api<Inventory>('GET', '/api/rules/inventory');
-      saveText(
-        JSON.stringify(latest, null, 2),
+      await saveFile(
+        '/api/rules/inventory/export',
         'rules-inventory.json',
-        'application/json',
       );
     } catch (e) {
       setDownloadError(errText(e));

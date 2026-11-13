@@ -16,6 +16,7 @@ import {z} from 'zod';
 import type {RuleRecord} from './types.js';
 import {
   summarizePortfolioCapture,
+  summarizeSqlReconciliation,
   withPortfolioCaptureEvidence,
 } from './inventory_portfolio.js';
 import {
@@ -29,6 +30,7 @@ import {
   inventoryTermKey,
   type InventoryTermDomain,
 } from './inventory_glossary.js';
+import {buildSqlDefinitionGroups} from './inventory_sql.js';
 
 export const INVENTORY_SCOPE =
   'The entire U.S. social safety net and tax preparation and filing, across federal, state, DC, territorial, tribal, county, city and other local jurisdictions, including historical policy periods. Discovery is not limited to programs currently installed.';
@@ -747,7 +749,10 @@ export function captureLocalRuleMetadata(
 export async function buildRulesInventory(
   records: RuleRecord[],
   root = ROOT,
-  options: {inspectRuntimeEvidence?: boolean} = {},
+  options: {
+    inspectRuntimeEvidence?: boolean;
+    includeSourceDetails?: boolean;
+  } = {},
 ) {
   const parsedSnapshots = new Map<string, unknown>();
   const collected = await collectInventorySources(root, parsedSnapshots);
@@ -799,6 +804,7 @@ export async function buildRulesInventory(
     sources,
     parsedSnapshots,
     value => digest(canonicalJson(value)),
+    options.includeSourceDetails,
   );
   const sharedGlossary = buildInventoryGlossary([
     ...glossary.flatMap(entry =>
@@ -810,6 +816,7 @@ export async function buildRulesInventory(
       {domain: 'kind' as const, term: record.kind},
       {domain: 'status' as const, term: record.status},
     ]),
+    ...supplemental.fieldNames.map(term => ({domain: 'field' as const, term})),
     ...supplemental.records.flatMap(record => [
       {domain: 'asset_kind' as const, term: record.kind},
       {domain: 'representation' as const, term: record.representation},
@@ -848,6 +855,13 @@ export async function buildRulesInventory(
       },
     })),
   };
+  const sqlReconciliation = summarizeSqlReconciliation(
+    parsedSnapshots.get('research/rules-inventory/sql-reconciliation.json'),
+    sources,
+  );
+  const sqlDefinitionGroups = options.includeSourceDetails
+    ? buildSqlDefinitionGroups(sqlReconciliation, parsedSnapshots)
+    : undefined;
   return {
     schemaVersion: 2 as const,
     scope: INVENTORY_SCOPE,
@@ -877,6 +891,9 @@ export async function buildRulesInventory(
       unresolved: priorRegister.unresolved,
     },
     captured: capturedInventory,
+    ...(options.includeSourceDetails
+      ? {sourceRecords: captured.sourceDetails}
+      : {}),
     supplemental: supplementalWithTermKeys,
     sourceCaptures: captures,
     workbookCapture: summarizeWorkbookCapture(
@@ -894,6 +911,8 @@ export async function buildRulesInventory(
     discovery,
     externalCatalog,
     portfolioCapture,
+    sqlReconciliation,
+    ...(options.includeSourceDetails ? {sqlDefinitionGroups} : {}),
     summary: {
       sources: sources.length,
       contentReviewed: reviewed.length,

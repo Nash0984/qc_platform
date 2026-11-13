@@ -98,3 +98,17 @@ mtime_ms = 1794551391794
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/29dbc90b-b718-4c50-b861-5957d4873d8e/7cae1721-b4dd-4d19-97de-a3f81e0827ec"
 storage_version_token = "1794551474595703"
 content_type = "text/csv"
+
+[[outputs]]
+id = "iWm4eJJB9f6NE0BCvQQ9S"
+uri = "file://generated-artifacts/rules-inventory-snapshot.zip"
+type = "unspecified"
+title = "Updated QC Platform rules register"
+description = "Full source JSON, 698-entry keyed glossary, structured inspection ledgers and checksum manifest. Includes original values, citations, logic and source context. This is a partial inventory snapshot, not a claim of complete nationwide inspection."
+logical_id = "811ffc0a-1da1-4074-ae20-dd02e6e90090"
+content_hash = "sha256:d78db39902e3296a61ada445d8db5665ac1c23ec61660641278bf028f6975c68"
+size = 3896962
+mtime_ms = 1794579852110
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/811ffc0a-1da1-4074-ae20-dd02e6e90090/4a1d9820-771c-43c8-ab93-81b2884959f5"
+storage_version_token = "1794579917054340"
+content_type = "application/octet-stream"

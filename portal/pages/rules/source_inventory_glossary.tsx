@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Displays the shared glossary and inline definitions for source terms.
+ * @module pages/rules/source_inventory_glossary
+ * @remarks
+ * Data handled: policy terminology, source labels and common term keys.
+ * Access: rendered within the permission-gated source inventory.
+ */
 import type {InventoryGlossaryEntry} from './source_inventory_types';
 
 function TermDefinition({

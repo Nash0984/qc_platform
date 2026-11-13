@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-import type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
-export type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
-
 /**
  * @file Types for the source-inventory API response and its traceability assets.
  * @module pages/rules/source_inventory_types
@@ -11,6 +8,9 @@ export type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js'
  * Data handled: read-only rule, source, capture, and structural-extraction metadata.
  * Access: consumed by the sign-in-gated Rules coverage page; API access is enforced server-side.
  */
+import type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
+export type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
+
 export interface InventorySource {
   id: string;
   locator: string;

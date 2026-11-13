@@ -12,6 +12,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {Chip, Empty} from '@/components/app/bits';
 import {HistoricalDatabaseSchema} from './source_inventory_database_schema';
 import {InventoryTerm} from './source_inventory_glossary';
+import {SourceInventoryAssetDetail} from './source_inventory_asset_detail';
 import type {Inventory, SourceCapture} from './source_inventory_types';
 
 const readable = (value: string) =>
@@ -432,6 +433,7 @@ export function SourceInventoryAssets({
                     </dd>
                   </div>
                 </dl>
+                <SourceInventoryAssetDetail occurrenceId={item.occurrenceId} />
               </li>
             ))}
           </ul>

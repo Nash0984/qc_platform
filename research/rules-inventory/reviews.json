@@ -1556,6 +1556,325 @@
         "locator": "research/rules-inventory/sql-proposal-accounting.json",
         "sha256": "d48fb2346b8fb196ad1a3e9ddc288b071e1735c310e770f99bcb071b82ff6c26"
       }
+    },
+    {
+      "locator": "research/rules-mining/drive-content/7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c.json",
+      "sha256": "7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c",
+      "inspection": "classified_after_review",
+      "classification": "synthetic_ingestion_mapping",
+      "note": "All 145 lines and all JSON fields read. Maps 11 case fields and three member fields; declares pipe-delimited cases, JSONL members, dollar-to-cent representations and boolean encodings. The source explicitly sets testOnly=true and state=COMPOSITE. These are literal fixture declarations, not a jurisdiction or program coverage claim. No governing citation, eligibility threshold or eligibility decision formula is present; retain as a reusable ingestion/test asset, not an additional policy rule. Drive version 2 and MD5 d40283201a4dda2f12032f2d24267974 matched before and after download."
+    },
+    {
+      "locator": "research/rules-mining/portfolio-row-captures/neon/northstar-0e5bef3dfab03e239903fd73cc302cefd1a86ee39fa1dca48a81db40f8bae87a.json",
+      "sha256": "ffac0dd9617e919a72abf18baf067904c7317b111c7e839a9402cd87c4549b15",
+      "inspection": "classified_after_review",
+      "classification": "portfolio_architecture_and_rules_as_code_working_model",
+      "note": "Read the entire 1172-line unique model/overview document and all four relation-row metadata records. Confirmed the revision and published model documents are JSON-equal, and revision/event/head references agree, before reusing the complete document read for its duplicate representation. The model contains nine targets, 15 handoffs and 11 historical research lenses, with explicit product boundaries, Rules as Code, effective-dated releases, reproducibility, SAT/UNSAT/UNKNOWN separation, notices, tax and human-accountable decisions. It contains architectural intent and source leads, not numeric policy parameters, jurisdiction-specific eligibility computations or proof that the described capabilities are implemented. The saved GitHub North Star file has additional sections and differs from this database model; that whole file was not inspected here. No new policy-rule count, runtime activation, product merge or legal certification is implied."
+    },
+    {
+      "locator": "research/rules-mining/recovered-jawnarch/workbook-payloads.json",
+      "sha256": "ab1e26b87680c30c5dc34a088ff96d33c06d0e21a35afae3bb54e1ca1285bb6e",
+      "inspection": "content_read_partial",
+      "classification": "bounded_parameter_and_decision_graph_content_review",
+      "note": "Complete contents of selected records /records/370 through /records/388 were read with model assistance; both complete decision-table nodes were also directly read. This is 19 of 389 captured records, not whole-file or original-YAML-file inspection. The selection contains 16 parameter-definition records with 322 actual values, two 17-row decision tables and one historical index-metadata record. Model-summed counts disagreed for large parameter arrays and were rejected in favor of exact array lengths; decision-table rows were not counted as parameter values. The historical index declares 238 rows and must not override the actually captured 322 values, which may reflect a different revision/scope. Eight TANF source-publication strings explicitly describe approximations, placeholders or pending verification; these flags require reconciliation with other exact portfolio implementations, not an assumption those implementations are absent. Source-approved statuses are retained but do not certify current law. Dollar-named parameters can store cents or value_text: original fields/descriptions are preserved without coercion. Table overflow outputs are control-flow sentinels, not eligibility decisions; caller fallback was not exercised here. The remaining 370 captured records remain unread in this source. No rule activation or cross-product runtime sharing occurred.",
+      "boundedRecordReviews": {
+        "inputSha256": "8cb5ba2382531f73a50c90fe93b90acc8a9e08f40e1025fe9953fb0f1fcb37b5",
+        "reviewOutputSha256": "29f599706bbf20e8c727e7e3de40f5ad8078d55f7289ff8cf56cfb47a7491ddf",
+        "sourceWholeFileInspected": false,
+        "records": [
+          {
+            "jsonPointer": "/records/370",
+            "recordSha256": "924b73262b3edf8d06964079ee7951fc30015a5524ffd9476dc6cd4bf46fe91f",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "source_index_metadata",
+            "parameterNames": [],
+            "actualParameterValues": 0,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/371",
+            "recordSha256": "cb9ec460f856820f856da749779c1e304020834bc8da26ab9a7cd3149fa3c9aa",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "aca_aptc.medicaid_fpl_floor_pct"
+            ],
+            "actualParameterValues": 1,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/372",
+            "recordSha256": "3b6a81225b3e94ce4f037a95629943bd882a64cd8b56fd3ae149304cfc0c6918",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "ccdf.federal_ceiling_smi_pct"
+            ],
+            "actualParameterValues": 1,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/373",
+            "recordSha256": "6850d2e5003b0976d647760f80cc1c1d1202a52e3beb89d5e74e0e359e2ad9b8",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "chip.income_limit_fpl_pct"
+            ],
+            "actualParameterValues": 1,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/374",
+            "recordSha256": "c4eab86a509c1b533bc1572fbd92b1b92bc565d378b08dbdf9ad92258190288c",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "lifeline.income_limit_fpl_pct",
+              "lifeline.monthly_benefit_cents"
+            ],
+            "actualParameterValues": 2,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/375",
+            "recordSha256": "cb5edd6465a3f344951368bd99195e43fb02ac82dfbaf2bcdd099078b4ae800b",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "liheap.federal_fpl_ceiling_pct",
+              "liheap.federal_smi_ceiling_pct",
+              "liheap.income_limit_fpl_pct",
+              "liheap.md_income_limit_fpl_pct"
+            ],
+            "actualParameterValues": 24,
+            "modelCountAccepted": false,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/376",
+            "recordSha256": "5bf8e729ff94312e6b163e5c786ca13035dc75d5e9b768c0939cbd1adc9d59be",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "medicaid.income_limit_pct",
+              "medicaid.pregnant_income_limit_fpl_pct",
+              "medicaid.children_income_limit_fpl_pct"
+            ],
+            "actualParameterValues": 135,
+            "modelCountAccepted": false,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/377",
+            "recordSha256": "4727aa3b438026f7b96799dd3cef720982ac0a5ebb926b61278d90a701d18e8d",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "phl_homestead.exemption_amount_cents"
+            ],
+            "actualParameterValues": 1,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/378",
+            "recordSha256": "83fef6d68f612ed5b464f80726d1f8bacfe993e0629878139f4dc76ac8d649a5",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "sebt.benefit_per_child_monthly_cents",
+              "sebt.income_limit_fpl_pct"
+            ],
+            "actualParameterValues": 2,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/379",
+            "recordSha256": "1d8963e3a00fd15e5f8e949e2a8038be265b07a4c42801a47e255ddce0f4cbf2",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "section8.extremely_low_ami_pct",
+              "section8.tenant_payment_pct",
+              "section8.very_low_ami_pct"
+            ],
+            "actualParameterValues": 3,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/380",
+            "recordSha256": "c39de34f68302ad505da003b390640f1968b9563c0664acb245cc8cc57441bb7",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "snap.abawd_monthly_hours_requirement",
+              "snap.abawd_quarterly_hours_requirement",
+              "snap.abawd_weekly_hours_requirement",
+              "snap.asset_limit_elderly_disabled_cents",
+              "snap.asset_limit_standard_cents",
+              "snap.fns_variance_threshold_cents",
+              "snap.gross_income_limit_pct",
+              "snap.income_variance_threshold_cents",
+              "snap.max_allotment_1person",
+              "snap.net_income_limit_pct",
+              "snap.snap_bbce_gross_income_pct"
+            ],
+            "actualParameterValues": 44,
+            "modelCountAccepted": false,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/381",
+            "recordSha256": "8dbc479eaf7f6bacff6ab92ada05cde14ded0514aa4873a81daa9fe35d2d1746",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "ssi.federal_benefit_rate"
+            ],
+            "actualParameterValues": 1,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/382",
+            "recordSha256": "59e00a87a7c68c691e1520e5bda58e3649c84eed9d4e898d9300171a38871267",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "tanf.asset_limit_cents",
+              "tanf.federal_two_parent_work_rate_pct",
+              "tanf.federal_work_participation_rate_pct",
+              "tanf.tanf_eid_flat_cents",
+              "tanf.tanf_eid_gross_earned_pct",
+              "tanf.tanf_eid_remainder_divisor",
+              "tanf.tanf_gross_income_fpl_pct"
+            ],
+            "actualParameterValues": 97,
+            "modelCountAccepted": false,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/383",
+            "recordSha256": "4c78b9a072b61ad59e6de9149c52962a04f9158c1536fc37f56c8445bdcfe9a1",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "wic.income_limit_fpl_pct"
+            ],
+            "actualParameterValues": 1,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/384",
+            "recordSha256": "257fdd91191983178cea7259c4941db063e0dbd701475aa3081d8ab480983c88",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "decision_graph_node",
+            "parameterNames": [],
+            "actualParameterValues": 0,
+            "modelCountAccepted": true,
+            "decisionTableRows": 17,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/385",
+            "recordSha256": "dfb46fb39de68d182b1485a1838e547c34e25c5e7502ccf6437c451c4b7441e9",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "decision_graph_node",
+            "parameterNames": [],
+            "actualParameterValues": 0,
+            "modelCountAccepted": true,
+            "decisionTableRows": 17,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/386",
+            "recordSha256": "62a879212b2ba3d73a280c8f7bc128edcfd4d13a2b2a30c48f995f12b678e4f1",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "tax_ctc.amount_per_child_dollars",
+              "tax_ctc.phaseout_rate_dollars_per_1k",
+              "tax_ctc.phaseout_start_joint_dollars",
+              "tax_ctc.phaseout_start_single_dollars"
+            ],
+            "actualParameterValues": 4,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/387",
+            "recordSha256": "b0810f5e16a4543afbd89c75b70b9c771123a1deda17889c86fd7a6170aa2805",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "tax_eitc.max_credit_3plus_children_cents",
+              "tax_eitc.min_referral_credit_cents"
+            ],
+            "actualParameterValues": 2,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          },
+          {
+            "jsonPointer": "/records/388",
+            "recordSha256": "b1310476ea8f9c7f121e5b392f3a356a8dde82da1e78ec8724aa49a89ffe0b19",
+            "reviewKind": "automated_complete_selected_record_read_with_agent_adjudication",
+            "representation": "parameter_definitions",
+            "parameterNames": [
+              "tax_pa40.phl_wage_tax_nonresident_rate_pct",
+              "tax_pa40.phl_wage_tax_resident_rate_pct",
+              "tax_pa40.state_tax_rate_pct"
+            ],
+            "actualParameterValues": 3,
+            "modelCountAccepted": true,
+            "decisionTableRows": null,
+            "scope": "Complete selected structured record only; neither its parent capture file nor its referenced original source file is fully inspected by this record review.",
+            "policyAuthorityVerified": false
+          }
+        ]
+      }
     }
   ]
 }
