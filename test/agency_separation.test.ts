@@ -365,6 +365,90 @@ test('create_admin recovers an agency whose administrators and security managers
   );
 });
 
+test('the first owner-equivalent account can sign in, must change its password and enroll a key, and has administration without casework or security approval powers', async () => {
+  const w = await bootWorld();
+  const email = 'owner@setup.example';
+  const r = await createFirstAccount(w.cfg, w.auth, {
+    email,
+    name: 'Synthetic Owner',
+    securityManager: false,
+  });
+  assert.ok('password' in r);
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 1);
+  const permissions = w.cfg.roles[r.role].permissions;
+  assert.ok(permissions.includes('user:admin'));
+  assert.ok(permissions.includes('config:admin'));
+  assert.equal(w.cfg.roles[r.role].casework, false);
+  assert.notEqual(r.role, w.auth.policy.gate('HG-14').requiredRole);
+  const login = await w.auth.login(email, r.password, {});
+  assert.equal(login.mustChangePassword, true);
+  assert.equal(login.stage, 'enroll');
+  assert.equal(login.keyOnly, true);
+  const session = (await w.auth.getSession(login.token))!;
+  assert.equal(session.principal.aal, 1);
+  await w.auth.changePassword(
+    session,
+    r.password,
+    'Fictional-Changed-Passphrase-2026!',
+  );
+  const next = await w.auth.login(
+    email,
+    'Fictional-Changed-Passphrase-2026!',
+    {},
+  );
+  assert.equal(next.mustChangePassword, false);
+  assert.equal(next.stage, 'enroll', 'changing a password does not bypass MFA');
+  await assert.rejects(() => w.auth.login(email, r.password, {}));
+});
+
+test('first account setup rejects malformed identity input without writing an account', async () => {
+  const w = await bootWorld();
+  for (const input of [
+    {email: 'not-an-email', name: 'Synthetic Owner'},
+    {email: 'owner@setup.example', name: '   '},
+    {email: 'owner@setup.example', name: 'X'.repeat(121)},
+  ]) {
+    await assert.rejects(() =>
+      createFirstAccount(w.cfg, w.auth, {...input, securityManager: false}),
+    );
+  }
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
+});
+
+test('a securely supplied initial password is subject to policy and still requires a first-sign-in change and passkey enrollment', async () => {
+  const w = await bootWorld();
+  const input = {
+    email: 'bootstrap@setup.example',
+    name: 'Synthetic Bootstrap',
+    securityManager: false,
+  };
+  await assert.rejects(
+    () => createFirstAccount(w.cfg, w.auth, input, 'short'),
+    (e: {code?: string}) => e.code === 'weak_password',
+  );
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 0);
+  const fixturePassword = 'Fictional-Initial-Passphrase-2026!';
+  const created = await createFirstAccount(
+    w.cfg,
+    w.auth,
+    input,
+    fixturePassword,
+  );
+  assert.ok('role' in created && !('password' in created));
+  const login = await w.auth.login(input.email, fixturePassword, {});
+  assert.equal(login.mustChangePassword, true);
+  assert.equal(login.stage, 'enroll');
+  assert.equal(login.keyOnly, true);
+  const duplicate = await createFirstAccount(
+    w.cfg,
+    w.auth,
+    {...input, email: 'another@setup.example'},
+    fixturePassword,
+  );
+  assert.ok('refused' in duplicate);
+  assert.equal(await usersInAgency(w.db, w.cfg.agencyId), 1);
+});
+
 test('the schema refuses a group role made earlier with more rights than it needs, such as BYPASSRLS (AC-6)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-role-'));
   try {

@@ -55,15 +55,24 @@ export default function MyFindings() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const team = data?.scope === 'team';
+  const all = data?.scope === 'all';
   const cases = data?.cases ?? [];
   return (
     <>
       <PageHead
-        title={team ? "Findings for my team's cases" : 'Findings for my cases'}
+        title={
+          all
+            ? 'Agency findings'
+            : team
+              ? "Findings for my team's cases"
+              : 'Findings for my cases'
+        }
         sub={
-          team
-            ? 'Quality control findings on cases your team handled.'
-            : 'Quality control findings on cases you handled.'
+          all
+            ? 'Quality control findings across this agency, viewed as software owner.'
+            : team
+              ? 'Quality control findings on cases your team handled.'
+              : 'Quality control findings on cases you handled.'
         }
       />
       <Banner>
@@ -76,7 +85,9 @@ export default function MyFindings() {
       >
         {!cases.length ? (
           <Empty>
-            No cases of yours have been sent to the Federal office yet.
+            {all
+              ? 'No agency cases have been sent to the Federal office yet.'
+              : 'No cases of yours have been sent to the Federal office yet.'}
           </Empty>
         ) : (
           <Table aria-label="Cases sent to the Federal office and their findings">

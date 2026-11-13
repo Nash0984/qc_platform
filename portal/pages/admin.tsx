@@ -59,6 +59,7 @@ import {
 } from '@/components/ui/dialog';
 import {toast} from 'sonner';
 import {gradeWords} from '@/lib/grades';
+import {ClerkIdentityPanel} from '@/components/app/clerk_auth';
 
 /** The server's reply when a privileged role waits for the role of gate HG-14 (SEC-101(c)). */
 interface HeldReply {
@@ -192,7 +193,9 @@ export function Users() {
   ]);
   if (u.loading || h.loading) return <Loading />;
   if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
-  const roles = Object.keys(h.data!.roles).filter(r => r !== 'service_adapter');
+  const roles = Object.keys(h.data!.roles).filter(
+    r => r !== 'service_adapter' && r !== 'software_owner',
+  );
   /** Who decides privileged role requests, in the agency's own words, from gate HG-14 in the settings. */
   const decider = roleWords(
     h.data!.gates.find(g => g.id === 'HG-14')?.requiredRole ?? '',
@@ -1048,6 +1051,7 @@ export function Account() {
   return (
     <>
       <PageHead title="My account" />
+      <ClerkIdentityPanel />
       <Panel className="mb-4">
         <div>
           <b>{m.user!.name}</b> · {m.user!.email}

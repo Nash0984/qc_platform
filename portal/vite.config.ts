@@ -15,8 +15,11 @@ import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: {alias: {'@': path.resolve(import.meta.dirname, '.')}},
+  plugins: [react(), tailwindcss({optimize: false})],
+  resolve: {
+    alias: {'@': path.resolve(import.meta.dirname, '.')},
+    dedupe: ['react', 'react-dom'],
+  },
   // The oldest browsers Tailwind CSS 4 is built for. Vite's own default allows Firefox 114, which renders rings, shadows and colors wrongly.
   build: {
     outDir: '../public',

@@ -469,7 +469,10 @@ export function registerCaseRoutes(h: Hub): void {
   app.get('/api/hitl', async req => svc.hitlQueue(await principalOf(req)));
   app.post('/api/hitl/:id/decide', async req => {
     const b = z
-      .object({accept: z.boolean(), reason: z.string().default('')})
+      .object({
+        accept: z.boolean(),
+        reason: z.string().trim().max(4000).default(''),
+      })
       .parse(req.body);
     await svc.decideSuggestion(
       await principalOf(req),

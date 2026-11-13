@@ -160,7 +160,13 @@ test('X-8.2: a text field longer than its SNAP-QCS field is refused with the rev
   assert.deepEqual(one({caseNumber: 'C-123456789'}), [
     'Review 100001: case number is longer than 10 characters',
   ]);
+  // Format and field width are independent checks: short malformed values
+  // fail the format check; overlong values report both problems.
+  assert.deepEqual(one({lac: '01'}), [
+    'Review 100001: local agency code must be three digits',
+  ]);
   assert.deepEqual(one({lac: '0123'}), [
+    'Review 100001: local agency code must be three digits',
     'Review 100001: local agency code is longer than 3 characters',
   ]);
   assert.deepEqual(one({reviewer: 'R'.repeat(51)}), [

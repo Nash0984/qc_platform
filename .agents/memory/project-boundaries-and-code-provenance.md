@@ -1,0 +1,20 @@
+---
+name: Project boundaries and engineering posture
+description: Keep QC Platform distinct and optimize its active new build against current evidence.
+---
+
+The application under analysis is QC Platform in `Nash0984/qc_platform`. A registered mockup artifact may live in the same checkout but is not the runtime app. Research notes or extracts about JAWN and public competitor claims are not QC Platform code, approved rules, or implemented behavior.
+
+When sibling code may help, compare it with the current QC Platform implementation and identify specific beneficial candidates, redundant capabilities, and unsafe or unverified candidates. Label the evidence date and source access; do not present dated extracts as current live code.
+
+The user states that QC Platform is a white-label service for public-benefit and tax-filing error prevention, with SNAP QC as a special focus. QC Platform and sibling products/repos already have predictive-analytics and machine-learning capabilities; treat BGL as one module, not the whole product. Map existing capabilities and complementary gaps before creating parallel systems or proposing transfers.
+
+The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
+
+Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
+
+For workflow and product-improvement requests, deliver application code and tests, not new reports or documents unless explicitly requested. The user repeatedly clarified that competitive intelligence should inform implementation rather than become a documentation deliverable.
+
+**Why:** The user describes a wider white-label public-benefit/tax-filing accuracy product with a dedicated SNAP QC focus, and explicitly welcomes technically justified improvements during this new build.
+
+**How to apply:** Design a shared white-label core with program- and jurisdiction-specific rules, data contracts, branding, and governance; keep SNAP QC specialized rather than assuming tax and benefit targets are interchangeable. Inspect current QC Platform and available sibling capabilities first. Prefer sound architecture over legacy assumptions, while preserving product and data boundaries. Before transferring code, identify the exact source/revision, verify behavior and license, explain compatibility and required changes, and keep sessions/databases separate. Do not move code without explicit direction.

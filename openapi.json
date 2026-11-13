@@ -144,6 +144,37 @@
     }
   },
   "paths": {
+    "/api/auth/clerk/session": {
+      "post": {
+        "tags": ["auth"],
+        "security": [],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/auth/clerk/link": {
+      "post": {
+        "tags": ["auth"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      },
+      "get": {
+        "tags": ["auth"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": ["health"],

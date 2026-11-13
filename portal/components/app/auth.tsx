@@ -12,6 +12,7 @@
 import {useEffect, useEffectEvent, useState, type ReactNode} from 'react';
 import {
   api,
+  signOut,
   S,
   passkeyAuth,
   passkeyRegister,
@@ -21,6 +22,7 @@ import {
 import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
 import {KeyRound, ShieldCheck} from 'lucide-react';
+import {ClerkSignIn} from './clerk_auth';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
@@ -271,16 +273,18 @@ export function Auth({onDone}: {onDone: () => void}) {
         </Actions>
       </Form>
     );
-    const noProvider = providers.length === 0 && mode !== 'demo' && (
-      <div className="usa-alert usa-alert--warning usa-alert--slim">
-        <div className="usa-alert__body">
-          <p className="usa-alert__text">
-            Your agency's sign-in is not set up yet. Ask your agency
-            administrator.
-          </p>
+    const noProvider = providers.length === 0 &&
+      !S.pub?.clerkEnabled &&
+      mode !== 'demo' && (
+        <div className="usa-alert usa-alert--warning usa-alert--slim">
+          <div className="usa-alert__body">
+            <p className="usa-alert__text">
+              Your agency's sign-in is not set up yet. Ask your agency
+              administrator.
+            </p>
+          </div>
         </div>
-      </div>
-    );
+      );
     return (
       <Frame>
         {S.pub?.brand?.logoUrl && (
@@ -308,6 +312,21 @@ export function Auth({onDone}: {onDone: () => void}) {
             </div>
           </div>
         )}
+        <ClerkSignIn
+          onDone={() => {
+            void api<Me>('GET', '/api/auth/me')
+              .then(me => {
+                if (me.csrf) S.csrf = me.csrf;
+                if (me.authenticated)
+                  go(
+                    me.stage!,
+                    !!me.keyOnly,
+                    me.mustChangePassword ? (me.passwordRules ?? null) : null,
+                  );
+              })
+              .catch(e => setErr((e as Error).message));
+          }}
+        />
         {mode === 'demo' ? (
           <>
             {passwordForm}
@@ -319,22 +338,26 @@ export function Auth({onDone}: {onDone: () => void}) {
             {providerButtons}
           </>
         )}
-        {mode === 'break_glass_only' && (
+        {(mode === 'break_glass_only' ||
+          (mode === 'off' && S.pub?.ownerLocalSignIn)) && (
           <details
             className="mt-8 border-t pt-4 text-sm"
             open={providers.length === 0 || !!err}
           >
             <summary className="cursor-pointer text-muted-foreground">
-              Emergency administrator sign-in
+              {S.pub?.ownerLocalSignIn
+                ? 'Software owner or emergency administrator sign-in'
+                : 'Emergency administrator sign-in'}
             </summary>
             <p className="mt-2 mb-2 text-muted-foreground">
-              For emergencies only. Two people must approve before this account
-              works, and every use is logged.
+              {S.pub?.ownerLocalSignIn
+                ? 'For the operator-assigned software owner, or the approved emergency administrator. A passkey or security key is required; use is logged.'
+                : 'For emergencies only. Two people must approve before this account works, and every use is logged.'}
             </p>
             {passwordForm}
           </details>
         )}
-        {mode === 'off' && Err()}
+        {mode === 'off' && !S.pub?.ownerLocalSignIn && Err()}
       </Frame>
     );
   }
@@ -407,9 +430,7 @@ export function Auth({onDone}: {onDone: () => void}) {
           variant="link"
           className="mt-2"
           onClick={() => {
-            void api('POST', '/api/auth/logout', {}).finally(() =>
-              setStage('signin'),
-            );
+            void signOut().finally(() => setStage('signin'));
           }}
         >
           Sign out and go back
@@ -527,11 +548,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         <Button
           variant="link"
           className="mt-2"
-          onClick={() =>
-            api('POST', '/api/auth/logout', {}).finally(() =>
-              setStage('signin'),
-            )
-          }
+          onClick={() => signOut().finally(() => setStage('signin'))}
         >
           Sign out and go back
         </Button>
@@ -581,7 +598,7 @@ export function Auth({onDone}: {onDone: () => void}) {
         <Button
           variant="link"
           onClick={() =>
-            api('POST', '/api/auth/logout', {}).finally(() => {
+            signOut().finally(() => {
               setCode('');
               setStage('signin');
             })

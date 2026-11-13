@@ -291,6 +291,12 @@ export class AuthService {
     kind: 'human' | 'service',
     viaIdp: boolean,
   ) {
+    if (roles.includes('software_owner'))
+      throw new AuthError(
+        'owner_operator_only',
+        'Software ownership is assigned by the trusted operator setup, never through signup or role provisioning.',
+        403,
+      );
     const conflict = this.policy.rolesAreCompatible(roles);
     if (conflict) throw new AuthError('role_conflict', conflict, 400);
     if (!viaIdp) this.refuseIeeRoles(roles);
@@ -453,7 +459,10 @@ export class AuthService {
       [userId, watchRoles],
     ));
     if (!isWatcher || newRoles?.some(r => watchRoles.includes(r))) return false;
-    return (await this.watchersLeftWithout(userId, undefined, via)) < 2;
+    return (
+      (await this.watchersLeftWithout(userId, undefined, via)) <
+      (this.cfg.softwareOwnership.soloApproval ? 1 : 2)
+    );
   }
 
   /** What to ask for before a decision that needs a fresh second factor: an app code too when this person may use one (auth.mfa.appCodeRoles). */
@@ -623,7 +632,7 @@ export class AuthService {
         gate.reason,
         `Only ${who} decides role requests. Ask one to decide this request.`,
       );
-    if (this.policy.has(p, 'user:admin'))
+    if (this.policy.has(p, 'user:admin') && !this.policy.soloOwner(p))
       return deny(
         'holds user:admin',
         `You can send role requests, so you cannot decide them. Ask ${who} who is not an administrator to decide this request.`,
@@ -682,7 +691,7 @@ export class AuthService {
       );
     if (!r)
       return refuse('not_found', new AuthError('not_found', NO_GRANT, 404));
-    if (r.requested_by === p.id)
+    if (r.requested_by === p.id && !this.policy.soloOwner(p))
       return refuse(
         'own request',
         new AuthError(
@@ -691,7 +700,7 @@ export class AuthService {
           403,
         ),
       );
-    if (r.user_id === p.id)
+    if (r.user_id === p.id && !this.policy.soloOwner(p))
       return refuse(
         'own account',
         new AuthError(
@@ -1021,6 +1030,12 @@ export class AuthService {
   ) {
     // The same role sent twice is one role.
     const roles = [...new Set(asked)];
+    if (roles.includes('software_owner'))
+      throw new AuthError(
+        'owner_operator_only',
+        'Software ownership cannot be granted or removed through account role changes. Use trusted operator setup.',
+        403,
+      );
     const target = await this.accountOf(userId);
     if (!viaIdp) this.refuseHandRoles(roles, target?.provisioned_by);
     await this.refuseRoleChange(userId, roles, actorId, viaIdp);
@@ -1038,6 +1053,16 @@ export class AuthService {
           [userId],
         );
         const before = await this.rolesOf(userId, tx);
+        // Decide this only after locking the user: a concurrent trusted claim must not be erased by an earlier group-sync read.
+        if (before.includes('software_owner')) {
+          if (!viaIdp)
+            throw new AuthError(
+              'owner_operator_only',
+              'Software ownership cannot be removed through account role changes. Use trusted operator setup.',
+              403,
+            );
+          roles.push('software_owner');
+        }
         const held = viaIdp ? [] : this.newlyPrivileged(roles, before);
         // A turned-off account keeps its privileged roles off until a second person approves turning it back on.
         const turnOn =
@@ -1355,7 +1380,7 @@ export class AuthService {
   async login(emailRaw: string, password: string, ctx: Ctx) {
     const email = emailRaw.trim().toLowerCase();
     const why = this.localSignInRefusal(email);
-    if (why) {
+    if (why && !this.cfg.softwareOwnership.localSignIn) {
       await this.audit.append({
         action: 'auth.login',
         outcome: 'deny',
@@ -1403,6 +1428,14 @@ export class AuthService {
       'Email or password is incorrect',
       401,
     );
+    if (why && (!u || !(await this.rolesOf(u.id)).includes('software_owner'))) {
+      await this.audit.append({
+        action: 'auth.login',
+        outcome: 'deny',
+        detail: {why: 'local sign-in reserved for software owner'},
+      });
+      throw generic;
+    }
     if (!u || u.status !== 'active') {
       await this.audit.append({
         action: 'auth.login',
@@ -1582,7 +1615,10 @@ export class AuthService {
         [userId],
       )
     ).map(r => r.role_id);
-    return !(roles.length && roles.every(r => allowed.includes(r)));
+    return (
+      roles.includes('software_owner') ||
+      !(roles.length && roles.every(r => allowed.includes(r)))
+    );
   }
   private async refuseIfKeyOnly(userId: string, what: string) {
     if (!(await this.keyOnly(userId))) return;
@@ -1929,8 +1965,8 @@ export class AuthService {
       must_change_password: boolean;
     }>(
       this.db,
-      'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1',
-      [s.user_id],
+      'SELECT id, email, display_name, office, status, must_change_password FROM users WHERE id=$1 AND agency_id=$2',
+      [s.user_id, this.cfg.agencyId],
     );
     if (!user || user.status !== 'active') return null;
     const mfaAt = s.mfa_at ? new Date(s.mfa_at) : null;
@@ -1963,8 +1999,9 @@ export class AuthService {
       this.db,
       `SELECT s.idp_checked_at FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash=$1 AND s.revoked_at IS NULL AND s.stage='full' AND s.absolute_expires > now()
-          AND s.last_seen > now() - make_interval(mins => $2) AND u.status='active'`,
-      [idHash, this.cfg.auth.session.idleMinutes],
+          AND s.last_seen > now() - make_interval(mins => $2) AND u.status='active'
+          AND u.agency_id=$3 AND (s.clerk_session_id IS NULL OR s.clerk_verified_until > now())`,
+      [idHash, this.cfg.auth.session.idleMinutes, this.cfg.agencyId],
     );
     if (!s) return false;
     return (
@@ -2201,7 +2238,7 @@ export class AuthService {
               403,
             ),
       );
-    if (userId === p.id)
+    if (userId === p.id && !this.policy.soloOwner(p))
       return refuse(
         'own account',
         new AuthError(

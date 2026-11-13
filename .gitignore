@@ -2,6 +2,9 @@ node_modules
 portal/node_modules
 # local database and its key: never committed
 /data
+# Local Replit runtime downloads; not application source.
+/.local/qc-runtime/
+/.pythonlibs/
 # test coverage reports written by npm run verify -- tests <part> <file>
 /coverage
 # JUnit test results written when TEST_RESULTS_FILE is set (CI)
@@ -21,5 +24,8 @@ qcp-secrets.env
 
 # Session notes written by /handoff:save; they stay on the machine that wrote them.
 .claude/handoff/
+
+# Browser verification evidence, not application source.
+/generated-artifacts/
 # The Python lint tools from requirements-dev.txt (npm run tools:python).
 .venv

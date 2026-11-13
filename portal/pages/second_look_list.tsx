@@ -236,17 +236,17 @@ const SAMPLE_CASES = JSON.stringify(
 );
 const sampleHref = `data:application/json;charset=utf-8,${encodeURIComponent(SAMPLE_CASES)}`;
 
-/** A short note on what the list is, shown wherever people act on it (the training copy the design asks for). */
-function Training() {
+/** Advisory guidance for reviewers, shown wherever people act on the list. */
+function ReviewerGuidance() {
   return (
     <Banner tone="info">
-      <b>How to read this.</b> This list is a starting point, not a finding. It
-      was built from public data in other jurisdictions and has not yet been
-      checked against this jurisdiction's own results, so a case being on the
-      list says nothing about the household. It never changes which cases are
-      sampled or what a household receives. Some cases are on the list by
-      chance, so the QC team can see whether the list picks out more problems
-      than chance; you will not be told which until you record your decision.
+      <b>Reviewer guidance.</b> Consult the evidence for the list used when
+      considering a flag. A flag is a prompt for extra review, not a finding
+      about a household. It does not change which cases are sampled or what a
+      household receives. Some cases are included by chance in a blinded
+      comparison so the QC team can see whether the list identifies more
+      problems than chance; you will not be told which cases are in that
+      comparison until you record your decision.
     </Banner>
   );
 }
@@ -390,7 +390,7 @@ function WorkTab() {
   const reviewers = useApi<{id: string; name: string}[]>(
     canAssign ? '/api/second-look/reviewers' : null,
   );
-  const id = runId || runs.data?.[0]?.id || '';
+  const id = runId || (runs.data?.[0]?.id ?? '');
   const work = useApi<Item[]>(id ? `/api/second-look/runs/${id}/work` : null, [
     id,
   ]);
@@ -463,7 +463,7 @@ function WorkTab() {
     a ? `${a.corrected} of ${a.reviewed} reviewed cases corrected` : '';
   return (
     <>
-      <Training />
+      <ReviewerGuidance />
       {has('second_look:run') && (
         <Panel
           title="Start a run"
@@ -820,7 +820,9 @@ function SettingsTab() {
       err(e);
     }
   };
-  const isDirector = !!S.me?.user?.roles?.includes('qc_director');
+  const isDirector =
+    S.me?.softwareOwner?.enabled === true ||
+    S.me?.user?.roles?.includes('qc_director') === true;
   const emergencyOff = ochk.submit(async () => {
     try {
       await stepUp(() =>
@@ -1032,7 +1034,13 @@ function SettingsTab() {
                       <Chip tone={g.pass ? 'ok' : 'bad'}>
                         {g.pass ? 'Pass' : 'Fails'}
                       </Chip>{' '}
-                      <b>{GATE[g.id] ?? g.id}</b>: {g.detail}
+                      <b>
+                        {g.id === 'separation' &&
+                        S.me?.softwareOwner?.soloApproval
+                          ? 'Solo software-owner authorization'
+                          : (GATE[g.id] ?? g.id)}
+                      </b>
+                      : {g.detail}
                     </li>
                   ))}
                 </ul>
@@ -1158,20 +1166,22 @@ function SettingsTab() {
                     />
                   )}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {c.status === 'proposed' && c.proposedBy !== mine && (
-                    <>
-                      <Button size="sm" onClick={() => decide(c, true)}>
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => decide(c, false)}
-                      >
-                        Reject
-                      </Button>
-                    </>
-                  )}
+                  {c.status === 'proposed' &&
+                    (c.proposedBy !== mine ||
+                      S.me?.softwareOwner?.soloApproval) && (
+                      <>
+                        <Button size="sm" onClick={() => decide(c, true)}>
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => decide(c, false)}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
                   {c.status === 'proposed' && c.proposedBy === mine && (
                     <Button
                       size="sm"

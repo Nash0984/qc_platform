@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, hasAny, roleName, fmtD} from '@/lib/api';
+import {api, has, hasAny, roleName, fmtD, S} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -255,7 +255,7 @@ function ReviewAccounts({
                         {a.decidedBy}, {fmtD(a.decidedAt!)}
                       </div>
                     </>
-                  ) : a.self ? (
+                  ) : a.self && !S.me?.softwareOwner?.soloApproval ? (
                     'Someone else must review your access'
                   ) : can ? (
                     <div className="flex gap-2">

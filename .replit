@@ -1,0 +1,48 @@
+modules = ["web", "python-3.12", "bash", "nodejs-24"]
+
+[nix]
+channel = "stable-26_05"
+packages = ["alsa-lib", "at-spi2-atk", "at-spi2-core", "atk", "cairo", "clamav", "cups", "dbus", "file", "fontconfig", "freetype", "gcc-unwrapped", "glib", "glibcLocales", "libgbm", "libxkbcommon", "mesa", "nspr", "nss", "openssl", "pango", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb"]
+
+[agent]
+expertMode = true
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "nix shell github:NixOS/nixpkgs/nixos-26.05#clamav github:NixOS/nixpkgs/nixos-26.05#openssl --command bash scripts/replit_owner.sh start"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 5100
+externalPort = 3002
+
+[[ports]]
+localPort = 23636
+externalPort = 3000
+
+[postMerge]
+path = "scripts/replit_post_merge.sh"
+timeoutMs = 240000

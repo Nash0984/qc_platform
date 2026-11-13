@@ -16,6 +16,7 @@ import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {Audit} from '../audit/chain.js';
 import {DomainError} from '../domain/errors.js';
+import {SOFTWARE_OWNER_ROLE} from './software_owner.js';
 
 /** NIST SP 800-63B-4 sec. 2.2: a step-up needs authentication assurance level 2 or higher. */
 const STEP_UP_AAL = 2;
@@ -60,9 +61,27 @@ export class Policy {
 
   permissionsOf(p: Principal): Set<string> {
     const s = new Set<string>();
+    if (this.isSoftwareOwner(p)) {
+      for (const role of Object.values(this.cfg.roles))
+        if (role.kind === 'human')
+          for (const permission of role.permissions) s.add(permission);
+      return s;
+    }
     for (const r of p.roles)
       for (const perm of this.cfg.roles[r]?.permissions ?? []) s.add(perm);
     return s;
+  }
+  /** Ownership is an explicit human role, not a wildcard permission or an inferred first user. */
+  isSoftwareOwner(p: Principal): boolean {
+    return (
+      p.kind === 'human' &&
+      p.roles.includes(SOFTWARE_OWNER_ROLE) &&
+      this.cfg.roles[SOFTWARE_OWNER_ROLE]?.kind === 'human'
+    );
+  }
+  /** Only the explicitly configured solo owner may approve their own work. MFA and state checks remain mandatory. */
+  soloOwner(p: Principal): boolean {
+    return this.isSoftwareOwner(p) && this.cfg.softwareOwnership.soloApproval;
   }
   has(p: Principal, perm: string) {
     return this.permissionsOf(p).has(perm);
@@ -238,7 +257,7 @@ export class Policy {
         reason: 'only a human may make this decision',
         rule: g.id,
       };
-    if (!p.roles.includes(g.requiredRole))
+    if (!p.roles.includes(g.requiredRole) && !this.isSoftwareOwner(p))
       return {
         allow: false,
         reason: `requires role ${g.requiredRole}`,
@@ -288,6 +307,12 @@ export class Policy {
     c?: CaseRef,
     extra: {proposedBy?: string} = {},
   ): Decision {
+    if (this.soloOwner(p))
+      return {
+        allow: true,
+        reason: 'explicit solo software-owner approval',
+        rule: 'SOFTWARE-OWNER-SOLO',
+      };
     for (const r of this.cfg.separationOfDuties.filter(
       x => x.action === action,
     )) {

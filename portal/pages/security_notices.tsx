@@ -264,9 +264,11 @@ export default function SecurityNotices() {
           until they run. Ask the platform team to turn them on.
         </Banner>
       )}
-      {decider && S.me?.user?.roles.includes(decider) && (
-        <RoleGrants decider={decider} />
-      )}
+      {decider &&
+        (S.me?.softwareOwner?.enabled === true ||
+          S.me?.user?.roles.includes(decider) === true) && (
+          <RoleGrants decider={decider} />
+        )}
       {!has('access:review') && (
         <Banner tone="info">
           You can read these notices. Only the security manager can mark them as

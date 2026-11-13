@@ -22,6 +22,10 @@ import {
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
 import {
+  CaseSuggestions,
+  type CaseSuggestion,
+} from '@/components/app/case_suggestions';
+import {
   TextField,
   AreaField,
   ErrorSummary,
@@ -230,6 +234,7 @@ interface CaseRecord {
   toleranceCents: number | null;
   lines: [number, string][];
   provisional: unknown;
+  hitl: CaseSuggestion[];
 }
 /** One input by name. Money and counts are numbers and the yes/no inputs are booleans; the table rows treat both by their `n` or `b` kind. */
 const field = (o: Inputs, k: string): number =>
@@ -1267,6 +1272,12 @@ export default function CasePage({
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
+          {editable && (
+            <CaseSuggestions
+              tasks={C.hitl ?? []}
+              onDecided={() => void reload()}
+            />
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <Panel title="Result so far">
               {s.stage === 0 ? (

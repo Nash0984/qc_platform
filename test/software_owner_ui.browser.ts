@@ -1,0 +1,149 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Exercises every advertised application screen through real synthetic owner sign-in, including a case, plus key phone layouts.
+ * @module software_owner_ui.browser
+ * @remarks
+ * Data handled: isolated synthetic records and software passkeys only.
+ * Access: normal password and passkey sign-in; no authentication bypass and no external integrations are invoked.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cpSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {claimSoftwareOwner} from '../server/auth/software_owner.js';
+interface Me {
+  user?: {roles: string[]};
+  pages?: {key: string; label: string}[];
+}
+
+test('every advertised page opens for an owner-only account, with usable desktop and phone navigation', async () => {
+  assert.ok(
+    [
+      'DATABASE_URL',
+      'DATABASE_URL_DIRECT',
+      'TEST_DATABASE_URL',
+      'TEST_DATABASE_URL_DIRECT',
+    ].every(key => !process.env[key]),
+    'Use isolated synthetic storage for browser checks.',
+  );
+  const e = await apiEnv(cfg => {
+    cfg.softwareOwnership.soloApproval = true;
+    cfg.softwareOwnership.localSignIn = true;
+  });
+  cpSync('public', WEB_ROOT, {recursive: true});
+  const browser = await chromium.launch(pdfBrowserOptions());
+  try {
+    await claimSoftwareOwner(
+      e.db,
+      e.audit,
+      e.cfg.agencyId,
+      'admin@demo.example',
+    );
+    const owner = e.seeded.ids['admin@demo.example'];
+    await e.db.query(
+      'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
+      [owner, 'software_owner'],
+    );
+    const jar = await e.signin('admin@demo.example');
+    const me = (await e.call(jar, 'GET', '/api/auth/me')).json as Me;
+    assert.ok(me.user);
+    assert.deepEqual(me.user.roles, ['software_owner']);
+    const fixture = (
+      await e.db.query<{id: string}>(
+        'SELECT id FROM cases WHERE agency_id=$1 ORDER BY stage LIMIT 1',
+        [e.cfg.agencyId],
+      )
+    ).rows[0];
+    assert.ok(fixture);
+    await e.svc.assign(
+      {
+        id: owner,
+        kind: 'human',
+        roles: ['software_owner'],
+        aal: 2,
+        mfaAt: new Date(),
+      },
+      fixture.id,
+      owner,
+      'Synthetic solo owner assignment',
+    );
+    await e.app.listen({port: 3999, host: '127.0.0.1'});
+    const context = await browser.newContext({
+      viewport: {width: 1365, height: 900},
+    });
+    const cut = jar.cookie!.indexOf('=');
+    await context.addCookies([
+      {
+        name: jar.cookie!.slice(0, cut),
+        value: jar.cookie!.slice(cut + 1),
+        domain: new URL(BASE_URL).hostname,
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (
+        url.pathname.startsWith('/api/') &&
+        (response.status() === 401 ||
+          response.status() === 403 ||
+          response.status() >= 500)
+      )
+        errors.push(`${response.status()} ${url.pathname}`);
+    });
+    const pages = me.pages as {key: string; label: string}[];
+    assert.ok(pages.length > 35);
+    for (const target of pages) {
+      const route = target.key === 'case' ? `case/${fixture.id}` : target.key;
+      await page.goto(`${BASE_URL}/#/${route}`);
+      await page
+        .getByRole('heading', {level: 1})
+        .first()
+        .waitFor({timeout: 15_000});
+      await page.waitForTimeout(180);
+      assert.equal(
+        await page.getByText('Something went wrong', {exact: true}).count(),
+        0,
+        target.key,
+      );
+      assert.deepEqual(
+        errors,
+        [],
+        `screen ${target.key}: ${errors.join('; ')}`,
+      );
+    }
+    await page.setViewportSize({width: 402, height: 874});
+    for (const route of [
+      '',
+      'manual',
+      'accounts',
+      'access',
+      'second-look',
+      `case/${fixture.id}`,
+    ]) {
+      await page.goto(`${BASE_URL}/#/${route}`);
+      await page
+        .getByRole('heading', {level: 1})
+        .first()
+        .waitFor({timeout: 15_000});
+      assert.deepEqual(errors, [], route);
+      assert.ok(
+        await page.getByRole('button', {name: /menu/i}).count(),
+        'phone navigation is available',
+      );
+    }
+    await context.close();
+  } finally {
+    await browser.close();
+    await e.app.close();
+    await e.db.close();
+  }
+});

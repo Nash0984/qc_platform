@@ -251,6 +251,10 @@ test("DB-9.1: a reviewer's list shows every open task, missing document and noth
     list.every(t => /^\d{4}-\d{2}-\d{2}$/.test(t.due)),
     'each item has a due date',
   );
+  assert.ok(
+    list.every(t => /^\d{4}-\d{2}-\d{2}$/.test(t.caseDue)),
+    'case deadlines remain distinct from task deadlines',
+  );
   assert.deepEqual(
     list.map(t => t.due),
     list

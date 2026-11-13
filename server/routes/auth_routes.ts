@@ -79,6 +79,8 @@ export function registerAuthRoutes(h: Hub): void {
     providers: fed.list(),
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
+    ownerLocalSignIn: d.cfg.softwareOwnership.localSignIn,
+    clerkEnabled: !!process.env.CLERK_SECRET_KEY || !!d.clerkVerifier,
     // The agency's own time zone, so screens count today, days left and the fiscal year as the server does.
     agencyTimeZone: d.cfg.accountManagement.workHours.timeZone,
   }));
@@ -204,6 +206,10 @@ export function registerAuthRoutes(h: Hub): void {
       keyOnly: await auth.keyOnly(s.userId),
       notices: s.stage === 'full' ? await auth.accountNotices(s.userId) : [],
       permissions: perms,
+      softwareOwner: {
+        enabled: auth.policy.isSoftwareOwner(p),
+        soloApproval: auth.policy.soloOwner(p),
+      },
       pages: pagesFor(perms, {
         callCenter: !!d.cfg.callCenter?.enabled && !!process.env.CALL_HASH_KEY,
       }),

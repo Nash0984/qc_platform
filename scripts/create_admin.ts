@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first agency administrator (a role holding user:admin, from the settings), only while no active account in the agency holds such a role. With --security-manager it instead creates the agency's first security manager (the role that decides gate HG-14, read from the settings), only while no active account in the agency holds that role, so a role request has someone to approve it. Either can run first, and the same runs recover an agency whose holders were all turned off. The count and the new account share one transaction under a per-agency advisory lock. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the person must change at first sign-in, and the sign-in then asks them to enrol a second factor. The account's creation is written to the audit log.
+ * @file Creates the first agency administrator or security manager under a per-agency advisory lock. Existing active holders prevent duplicate bootstrap accounts. The CLI requires a securely supplied initial password, never prints it, and requires password change and second-factor enrollment at first sign-in. Creation is audited.
  * @module scripts/create_admin
  * @see HG-14; docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: the administrator's or security manager's name and email address; a generated one-time password, shown once on the screen and stored only as a hash.
- * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates the first administrator or the agency's first security manager, so it is not exposed over the network.
+ * Data handled: the administrator's or security manager's name and email address; an initial password stored only as a hash. The CLI requires --password-from-env and never prints credentials.
+ * Access: trusted operator only; creates the first role holding user:admin or the security manager for HG-14. Uses the server's database and data key; not exposed over the network.
  */
 import {randomBytes} from 'node:crypto';
 import {
@@ -22,6 +22,14 @@ import {Audit} from '../server/audit/chain.js';
 import {AuthService} from '../server/auth/service.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {z} from 'zod';
+
+/** Operator-supplied values are validated before any database work or account write. */
+const firstAccountInput = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  name: z.string().trim().min(1).max(120),
+  securityManager: z.boolean(),
+});
 
 /** How many users one agency has. Filtered by agency, because the migration login sees every agency's rows. */
 export async function usersInAgency(
@@ -58,13 +66,42 @@ class Refused extends Error {}
 /**
  * Creates the agency's first administrator (a role holding user:admin, from the settings) while no active account holds such a role, or, with `securityManager`, its first security manager (the role that decides gate HG-14, from the settings) while no active account holds that role.
  * Either can run first. The same runs recover an agency whose administrators or security managers were all turned off.
- * The lock, the count and the new account share one transaction (a per-agency advisory lock), so two runs at once cannot both pass. Returns the one-time password, or the reason it refused.
+ * The lock, the count and the new account share one transaction (a per-agency advisory lock), so two runs at once cannot both pass. Generated passwords are returned once for private interactive setup. A supplied password is never returned; refusal returns its reason.
  */
+interface CreateAccountRefusal {
+  refused: string;
+}
+interface CreatedAccountWithGeneratedPassword {
+  password: string;
+  role: string;
+}
+interface CreatedAccountWithSuppliedPassword {
+  role: string;
+}
+
+export function createFirstAccount(
+  cfg: AgencyConfig,
+  auth: AuthService,
+  a: {email: string; name: string; securityManager: boolean},
+  initialPassword: string,
+): Promise<CreatedAccountWithSuppliedPassword | CreateAccountRefusal>;
+export function createFirstAccount(
+  cfg: AgencyConfig,
+  auth: AuthService,
+  a: {email: string; name: string; securityManager: boolean},
+  initialPassword?: undefined,
+): Promise<CreatedAccountWithGeneratedPassword | CreateAccountRefusal>;
 export async function createFirstAccount(
   cfg: AgencyConfig,
   auth: AuthService,
   a: {email: string; name: string; securityManager: boolean},
-): Promise<{password: string; role: string} | {refused: string}> {
+  initialPassword?: string,
+): Promise<
+  | CreatedAccountWithGeneratedPassword
+  | CreatedAccountWithSuppliedPassword
+  | CreateAccountRefusal
+> {
+  a = firstAccountInput.parse(a);
   const adminRoles = Object.entries(cfg.roles)
     .filter(([, def]) => def.permissions.includes('user:admin'))
     .map(([id]) => id);
@@ -88,7 +125,7 @@ export async function createFirstAccount(
           : `Refusing: agency ${cfg.agencyId} already has ${n} active ${roleName(cfg, role)} accounts. Make more administrators on the Accounts page, where a second person approves the role.`,
       );
   };
-  const password = randomBytes(18).toString('base64url');
+  const password = initialPassword ?? randomBytes(18).toString('base64url');
   try {
     await auth.createUser({
       email: a.email,
@@ -103,7 +140,9 @@ export async function createFirstAccount(
     if (e instanceof Refused) return {refused: e.message};
     throw e;
   }
-  return {password, role};
+  // A caller supplying a secret gets only the non-sensitive result. In
+  // particular, the environment-backed CLI cannot accidentally log it.
+  return initialPassword !== undefined ? {role} : {password, role};
 }
 
 // Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
@@ -116,10 +155,26 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
     name = arg('name');
   if (!email || !name) {
     console.error(
-      'usage: npm run admin:create -- --email <address> --name "<full name>" [--security-manager]',
+      'usage: npm run admin:create -- --email <address> --name "<full name>" --password-from-env [--security-manager]',
     );
     process.exit(2);
   }
+  const fromEnv = process.argv.includes('--password-from-env');
+  const initialPassword = fromEnv
+    ? process.env.QCP_OWNER_INITIAL_PASSWORD
+    : undefined;
+  if (!fromEnv || !initialPassword) {
+    console.error(
+      'Use --password-from-env with the QCP_OWNER_INITIAL_PASSWORD secret. No account was created.',
+    );
+    process.exit(2);
+  }
+  // Do not even open/migrate the destination for malformed operator input.
+  const input = firstAccountInput.parse({
+    email,
+    name,
+    securityManager: process.argv.includes('--security-manager'),
+  });
   const cfg = loadStateConfig();
   const db = await openDbFromEnv();
   try {
@@ -131,17 +186,13 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       new Audit(db, cfg.agencyId),
       loadDataKey(cfg.environment),
     );
-    const r = await createFirstAccount(cfg, auth, {
-      email,
-      name,
-      securityManager: process.argv.includes('--security-manager'),
-    });
+    const r = await createFirstAccount(cfg, auth, input, initialPassword);
     if ('refused' in r) {
       console.error(r.refused);
       process.exitCode = 1;
     } else
       console.log(
-        `Created ${email} with the role ${roleName(cfg, r.role)}.\nOne-time password (shown once, change it at first sign-in): ${r.password}`,
+        `Created the account with the role ${roleName(cfg, r.role)}. The initial password was supplied securely and was not printed. Change it and enroll a passkey at first sign-in.`,
       );
   } catch (e) {
     console.error((e as Error).message);

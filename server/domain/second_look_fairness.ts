@@ -425,6 +425,7 @@ export interface Gate {
 export function evaluatePromotion(
   ev: PromotionEvidence,
   policy: PromotionPolicy,
+  options: {soloOwnerApproval?: boolean} = {},
 ): {pass: boolean; gates: Gate[]} {
   const b = ev.holdout ?? ev.backtest;
   const pct = (x: number | null) =>
@@ -472,11 +473,16 @@ export function evaluatePromotion(
   gates.push({id: 'health', pass: hOk, detail: hDetail});
   gates.push({
     id: 'separation',
-    pass: !!ev.preparedBy && !!ev.approverId && ev.preparedBy !== ev.approverId,
+    pass:
+      !!ev.preparedBy &&
+      !!ev.approverId &&
+      (ev.preparedBy !== ev.approverId || !!options.soloOwnerApproval),
     detail:
-      ev.preparedBy === ev.approverId
-        ? 'the approver prepared this evidence'
-        : 'approver differs from preparer',
+      options.soloOwnerApproval && ev.preparedBy === ev.approverId
+        ? 'explicit solo software-owner approval; not an independent review'
+        : ev.preparedBy === ev.approverId
+          ? 'the approver prepared this evidence'
+          : 'approver differs from preparer',
   });
   return {pass: gates.every(g => g.pass), gates};
 }

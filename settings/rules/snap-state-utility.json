@@ -687,13 +687,26 @@
         "to": "2027-09-30"
       },
       "source": {
-        "citation": "AZ DES FAA6 Utility Allowance Current Amount",
-        "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
-        "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1",
-        "tier": 2,
-        "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
-        "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
-        "verifiedAt": "2026-10-12"
+        "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions (effective 2026-10-01)",
+        "snippet": "Effective 10/01/2026. Standard Utility Allowance (SUA) – $335 for households with 1 to 3 members and $454 for households with 4 or more.",
+        "snippetHash": "72ced64dc3b7717ed0155c67e2d5a0aac60d895ffdb03a13a93711ab5c3e195a",
+        "tier": 0,
+        "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+        "verifiedBy": "Replit Agent, checked against Arizona DES FAQ",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "az-des-nutrition-assistance-faq",
+            "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions, FY 2027 utility allowances",
+            "documentType": "manual",
+            "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Arizona DES FAQ",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The DES FAQ publishes this household-size utility allowance and effective date."
+          }
+        ]
       }
     },
     {
@@ -710,13 +723,26 @@
         "to": "2027-09-30"
       },
       "source": {
-        "citation": "AZ DES FAA6 Utility Allowance Current Amount",
-        "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
-        "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1",
-        "tier": 2,
-        "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
-        "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
-        "verifiedAt": "2026-10-12"
+        "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions (effective 2026-10-01)",
+        "snippet": "Effective 10/01/2026. Standard Utility Allowance (SUA) – $335 for households with 1 to 3 members and $454 for households with 4 or more.",
+        "snippetHash": "72ced64dc3b7717ed0155c67e2d5a0aac60d895ffdb03a13a93711ab5c3e195a",
+        "tier": 0,
+        "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+        "verifiedBy": "Replit Agent, checked against Arizona DES FAQ",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "az-des-nutrition-assistance-faq",
+            "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions, FY 2027 utility allowances",
+            "documentType": "manual",
+            "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Arizona DES FAQ",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The DES FAQ publishes this household-size utility allowance and effective date."
+          }
+        ]
       }
     },
     {
@@ -733,13 +759,26 @@
         "to": "2027-09-30"
       },
       "source": {
-        "citation": "AZ DES FAA6 Utility Allowance Current Amount",
-        "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
-        "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1",
-        "tier": 2,
-        "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
-        "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
-        "verifiedAt": "2026-10-12"
+        "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions (effective 2026-10-01)",
+        "snippet": "Effective 10/01/2026. Limited Utility Allowance (LUA) – Currently $154 for households with 1 to 3 members and $208 for households with 4 or more.",
+        "snippetHash": "1db14181aa175f2faaf305501db68468de754fe53065d44b772ef504df310b66",
+        "tier": 0,
+        "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+        "verifiedBy": "Replit Agent, checked against Arizona DES FAQ",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "az-des-nutrition-assistance-faq",
+            "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions, FY 2027 utility allowances",
+            "documentType": "manual",
+            "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Arizona DES FAQ",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The DES FAQ publishes this household-size utility allowance and effective date."
+          }
+        ]
       }
     },
     {
@@ -756,13 +795,26 @@
         "to": "2027-09-30"
       },
       "source": {
-        "citation": "AZ DES FAA6 Utility Allowance Current Amount",
-        "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
-        "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1",
-        "tier": 2,
-        "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
-        "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
-        "verifiedAt": "2026-10-12"
+        "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions (effective 2026-10-01)",
+        "snippet": "Effective 10/01/2026. Limited Utility Allowance (LUA) – Currently $154 for households with 1 to 3 members and $208 for households with 4 or more.",
+        "snippetHash": "1db14181aa175f2faaf305501db68468de754fe53065d44b772ef504df310b66",
+        "tier": 0,
+        "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+        "verifiedBy": "Replit Agent, checked against Arizona DES FAQ",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "az-des-nutrition-assistance-faq",
+            "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions, FY 2027 utility allowances",
+            "documentType": "manual",
+            "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Arizona DES FAQ",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The DES FAQ publishes this household-size utility allowance and effective date."
+          }
+        ]
       }
     },
     {
@@ -779,13 +831,26 @@
         "to": "2027-09-30"
       },
       "source": {
-        "citation": "AZ DES FAA6 Utility Allowance Current Amount",
-        "snippet": "Effective 10/01/2025: SUA $323 (1-3), $438 (4+); LUA $149 (1-3), $201 (4+); TUA $44. Effective 10/01/2026: SUA $335 (1-3), $454 (4+); LUA $154 (1-3), $208 (4+); TUA $46",
-        "snippetHash": "5a0cbeffb64defb6c54c28c3a02b7bdb1e3e2fbf9e4384d23fc3086e9fe0ebb1",
-        "tier": 2,
-        "url": "https://DBMEFAAPolicy.azdes.gov/FAA6/Utility_Allowance_Current_Amount.html",
-        "verifiedBy": "Claude session read of the state publication 2026-10-12; not yet reviewed by a director",
-        "verifiedAt": "2026-10-12"
+        "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions (effective 2026-10-01)",
+        "snippet": "Effective 10/01/2026. Telephone Utility Allowance (TUA) – Currently $46.",
+        "snippetHash": "daa44126145e3914059b1573fe6c0f0ed7c5bbe0f6cafef38773240289bff519",
+        "tier": 0,
+        "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+        "verifiedBy": "Replit Agent, checked against Arizona DES FAQ",
+        "verifiedAt": "2026-11-10",
+        "governing": [
+          {
+            "identity": "az-des-nutrition-assistance-faq",
+            "citation": "Arizona DES Nutrition Assistance Frequently Asked Questions, FY 2027 utility allowances",
+            "documentType": "manual",
+            "url": "https://des.az.gov/services/basic-needs/food-assistance/nutrition-assistance-na/nutrition-assistance-frequently-asked",
+            "readOnline": true,
+            "retrievedAt": "2026-11-10",
+            "reviewedBy": "Replit Agent, compared with official Arizona DES FAQ",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The DES FAQ publishes the telephone utility allowance and effective date."
+          }
+        ]
       }
     }
   ]

@@ -658,6 +658,7 @@ export class SecondLookEvidenceService {
     e: EvidenceRecord,
     approverId: string,
     replacingLiveList: boolean,
+    soloOwnerApproval = false,
   ): {pass: boolean; gates: Gate[]} {
     const pol: PromotionPolicy = {
       ...e.policy,
@@ -673,6 +674,7 @@ export class SecondLookEvidenceService {
         approverId,
       },
       pol,
+      {soloOwnerApproval},
     );
   }
 }

@@ -340,7 +340,7 @@ export class Provisioning {
         created_at: Date;
       }>(
         this.db,
-        "SELECT * FROM users WHERE agency_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active'",
+        "SELECT * FROM users WHERE agency_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active' AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id=users.id AND ur.role_id='software_owner')",
         [this.cfg.agencyId, a.email, bg],
       );
       if (cand) {

@@ -754,7 +754,7 @@ export class CorrectiveActionService {
         'Name an owner before you submit the plan.',
         400,
       );
-    if (to === 'approved' && a.created_by === p.id)
+    if (to === 'approved' && a.created_by === p.id && !this.policy.soloOwner(p))
       return this.deny(
         p,
         'ca.move',
@@ -764,6 +764,7 @@ export class CorrectiveActionService {
     // Moving a plan to draft or submitted can change its due date and owner, so whoever did that also counts as an author (separation of duties, NIST 800-53 AC-5).
     if (
       to === 'approved' &&
+      !this.policy.soloOwner(p) &&
       (await one<{'1': number}>(
         this.db,
         "SELECT 1 FROM corrective_action_events WHERE agency_id=$1 AND action_id=$2 AND by_user=$3 AND to_status IN ('draft','submitted') LIMIT 1",

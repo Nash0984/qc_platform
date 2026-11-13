@@ -10,6 +10,8 @@
  * Access: none - test helpers; sign-in helpers act as the seeded demo users. When TEST_DATABASE_URL is set, connects to that Postgres server as a login that may create and drop databases named qcp_tpl_*, qcp_t_* and qcp_b_*; each test's copy is dropped when the test ends.
  */
 import {after, afterEach} from 'node:test';
+import {createServer, type Socket} from 'node:net';
+import {once} from 'node:events';
 import {
   calc as calcC,
   variance as varianceC,
@@ -25,6 +27,40 @@ import {RuleSet} from '../server/rules/ruleset.js';
 import {QcRules} from '../server/domain/qc_rules.js';
 import {seedRules} from '../server/rules/store.js';
 import type {Db} from '../server/db/client.js';
+
+/** One local, synthetic-only clamd-protocol fixture shared by tests that exercise uploads. */
+let testClamd: Promise<{url: string; host: string}> | undefined;
+async function testScanner() {
+  testClamd ??= (async () => {
+    const server = createServer((socket: Socket) => {
+      let pending = Buffer.alloc(0);
+      socket.on('data', (chunk: Buffer) => {
+        pending = Buffer.concat([pending, chunk]);
+        const command = pending.indexOf('zINSTREAM\0');
+        if (command < 0) return;
+        let offset = command + 'zINSTREAM\0'.length;
+        while (pending.length >= offset + 4) {
+          const size = pending.readUInt32BE(offset);
+          offset += 4;
+          if (size === 0) {
+            socket.end('stream: OK\0');
+            return;
+          }
+          if (pending.length < offset + size) return;
+          offset += size;
+        }
+      });
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    server.unref();
+    return {
+      host: '127.0.0.1',
+      url: `tcp://127.0.0.1:${(server.address() as {port: number}).port}`,
+    };
+  })();
+  return testClamd;
+}
 
 export type {Inputs};
 /** Tests are written in dollars, as the hand-worked cases were. These wrappers convert at the boundary only; the product itself uses whole cents. */
@@ -487,8 +523,12 @@ export const BASE_URL = 'http://localhost:3999';
 export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   state?: string,
+  clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
 ) {
   const cfg = loadStateConfig(state);
+  const scanner = await testScanner();
+  cfg.documents.virusScan = {url: scanner.url, timeoutMs: 5000};
+  cfg.outboundHosts = [...new Set([...cfg.outboundHosts, scanner.host])];
   cfg.auth.password.pbkdf2Iterations = 1000;
   mut?.(cfg);
   const db = await openTestDb();
@@ -498,13 +538,15 @@ export async function bootWorld(
     key: randomBytes(32),
     baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
+    clerkVerifier,
   });
   return {cfg, db, ...built};
 }
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
+  clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
 ) {
-  const {cfg, db, ...built} = await bootWorld(mut);
+  const {cfg, db, ...built} = await bootWorld(mut, undefined, clerkVerifier);
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (
     jar: Jar,
