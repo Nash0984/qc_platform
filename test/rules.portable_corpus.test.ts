@@ -1,0 +1,83 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Checks product-neutral corpus identities and lossless body reconstruction.
+ * @module rules.portable_corpus.test
+ * @remarks
+ * Data handled: synthetic rules, workbook segments and temporary local files only.
+ * Access: no networks, databases, credentials or policy execution.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+
+test('portable graph retains unknown programs, all fields, overlap and separate jurisdiction layers', () => {
+  const output = execFileSync('python3', ['-I', '-c', String.raw`
+import importlib.util, json, tempfile
+from pathlib import Path
+spec=importlib.util.spec_from_file_location("corpus", Path.cwd()/"tools/dev/unify_rules_corpus.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    ledger=m.Ledger(Path(tmp))
+    body={"novelField":{"program":"not_in_any_list","jurisdiction":"synthetic-tribe",
+          "parameter":{"units":"cents","value":7},"citation":"synthetic only"},
+          "unrecognizedExpression":"DO NOT EXECUTE"}
+    federal={"locator":"federal.json","sha256":"a"*64}
+    local={"locator":"tribal.json","sha256":"b"*64}
+    first=ledger.add("rule",federal,"/1",body)
+    assert first==ledger.add("rule",federal,"/1",body)
+    assert first!=ledger.add("rule",local,"/1",body)
+    assert len(ledger.evidence_ids)==2 and len(ledger.content_ids)==1
+    ledger.add("rule",local,"/2",{**body,"exception":True})
+    ledger.finish([])
+    nodes=[json.loads(r) for r in (Path(tmp)/"contents.jsonl").read_text().splitlines()]
+    assert nodes[0]["value"]==body
+    assert all(not json.loads(r)["runtimeActivation"] for r in (Path(tmp)/"evidence.jsonl").read_text().splitlines())
+    assert m.term_key("field","PROGRAM")==m.term_key("field","program")
+    assert m.term_key("program","city")!=m.term_key("jurisdiction","city")
+    glossary=[json.loads(r) for r in (Path(tmp)/"glossary.jsonl").read_text().splitlines()]
+    assert any("unrecognizedExpression" in v["labels"] for v in glossary)
+    assert m.projection_hash({"generatedAt":"one","a":1})==m.projection_hash({"generatedAt":"two","portableCorpus":{},"a":1})
+    assert m.projection_hash({"a":1})!=m.projection_hash({"a":2})
+    try:m.safe_path(Path(tmp),"../outside")
+    except ValueError:pass
+    else:raise AssertionError("path traversal accepted")
+print("portable-guards: ok")
+`], {encoding: 'utf8', timeout: 30_000});
+  assert.match(output, /portable-guards: ok/);
+});
+
+test('segmented source bodies are reconstructed exactly and incomplete sequences fail closed', () => {
+  const output = execFileSync('python3', ['-I', '-c', String.raw`
+import importlib.util, tempfile, json
+from pathlib import Path
+from types import SimpleNamespace
+spec=importlib.util.spec_from_file_location("corpus",Path.cwd()/"tools/dev/unify_rules_corpus.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    m.ROOT=Path(tmp)
+    path=Path(tmp)/"synthetic.xlsx";path.write_bytes(b"synthetic")
+    rows=[
+      {"row":1,"cells":{"A":"Exact path","B":"Representation","C":"Complete original YAML source","F":"segment"}},
+      {"row":2,"cells":{"A":"any/program.yaml","B":"raw YAML","C":"value: 1\n","F":"1/2"}},
+      {"row":3,"cells":{"A":"any/program.yaml","B":"raw YAML","C":"unknown: true\n","F":"2/2"}},
+    ]
+    sheet={"rows":rows,"name":"not_a_scope_filter","member":"xl/worksheets/s1.xml","state":"hidden","nonGridXml":[]}
+    extractor=SimpleNamespace(sheets=lambda p:[sheet],values=lambda r:r["cells"])
+    ledger=m.Ledger(Path(tmp)/"out")
+    result=m.workbook_observations(ledger,path,m.sha(b"synthetic"),extractor)
+    ledger.finish([])
+    assert result["rows"]==2 and result["reconstructedBodies"]==1
+    nodes=[json.loads(r) for r in (Path(tmp)/"out/contents.jsonl").read_text().splitlines()]
+    assert any(n["value"].get("originalBody")=="value: 1\nunknown: true\n" for n in nodes)
+    rows[2]["cells"]["A"]="different/program.yaml"
+    bad=m.Ledger(Path(tmp)/"bad")
+    try:m.workbook_observations(bad,path,m.sha(b"synthetic"),extractor)
+    except ValueError:pass
+    else:raise AssertionError("mismatched source segments accepted")
+    finally:bad.finish([])
+print("portable-segments: ok")
+`], {encoding: 'utf8', timeout: 30_000});
+  assert.match(output, /portable-segments: ok/);
+});

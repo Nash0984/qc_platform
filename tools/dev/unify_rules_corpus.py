@@ -1,0 +1,531 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Consolidates existing rule evidence into a portable, content-addressed register.
+# @module tools/dev/unify_rules_corpus
+# @remarks
+# Data handled: saved policy sources and source catalogs; no client records or credentials.
+# Access: local captures only. No network, source execution, database writes or activation.
+
+"""Build one portable evidence graph without imposing a program/jurisdiction schema."""
+
+import argparse
+import base64
+import collections
+import hashlib
+import html
+import importlib.util
+import json
+from pathlib import Path
+import re
+import unicodedata
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = "generated-artifacts/portable-rules-corpus"
+INDEX = "research/rules-inventory/portable-corpus-index.json"
+SCOPE = (
+    "All United States social safety-net benefits and tax programs, at every "
+    "applicable federal, state, DC, territorial, tribal, county, city, special "
+    "district and other jurisdictional level, including historical rules, "
+    "cross-program interactions, policy parameters, axioms and process logic. "
+    "No fixed program list or application schema determines inclusion."
+)
+
+
+def canonical(value):
+    """Hash original scalar/object content without flattening or evaluating it."""
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def sha(value):
+    """Return an exact-byte SHA-256 digest."""
+    return hashlib.sha256(value).hexdigest()
+
+
+def safe_path(root, locator):
+    """Refuse path traversal and symlinks resolving outside the workspace."""
+    path = (root / locator).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError("A source locator escapes the workspace.")
+    return path
+
+
+def term_key(domain, label):
+    """Product-neutral common key; original labels remain unchanged."""
+    normalized = unicodedata.normalize("NFKC", label).strip().lower()
+    return "urn:us-rules:term:" + domain + ":" + sha(normalized.encode())
+
+
+def projection_hash(inventory):
+    """Ignore only volatile/derived fields, preventing recursive index dependencies."""
+    return sha(canonical({
+        k: v for k, v in inventory.items()
+        if k not in ["generatedAt", "portableCorpus"]
+    }).encode())
+
+
+class Ledger:
+    """Deduplicate content nodes, never collapse distinct source observations."""
+
+    def __init__(self, directory):
+        self.directory = directory
+        directory.mkdir(parents=True, exist_ok=True)
+        self.contents = (directory / "contents.jsonl").open("w", encoding="utf-8")
+        self.evidence = (directory / "evidence.jsonl").open("w", encoding="utf-8")
+        self.content_ids = set()
+        self.evidence_ids = set()
+        self.kinds = collections.Counter()
+        self.fields = {}
+        self.sources = {}
+        self.body_files = {}
+
+    def vocabulary(self, value):
+        """Capture every structured field, including previously unknown fields."""
+        pending = [value]
+        while pending:
+            current = pending.pop()
+            if isinstance(current, dict):
+                for name, item in current.items():
+                    key = term_key("field", name)
+                    entry = self.fields.setdefault(key, {
+                        "key": key, "domain": "field", "labels": set(),
+                        "definition": (
+                            "Original source field; its meaning and units are preserved "
+                            "in the original record and must not be inferred from its label."
+                        ),
+                        "definitionBasis": "source_label_only",
+                    })
+                    entry["labels"].add(name)
+                    pending.append(item)
+            elif isinstance(current, list):
+                pending.extend(current)
+
+    def add(self, kind, source, pointer, body, metadata=None):
+        """Retain every body field and bind its observation to exact source bytes."""
+        self.vocabulary(body)
+        content_hash = sha(canonical(body).encode())
+        content_id = "urn:us-rules:content:" + content_hash
+        if content_id not in self.content_ids:
+            self.contents.write(canonical({
+                "id": content_id, "sha256": content_hash, "value": body,
+            }) + "\n")
+            self.content_ids.add(content_id)
+        source_identity = {
+            k: source[k] for k in ["locator", "sha256", "repository", "revision"]
+            if k in source
+        }
+        if "locator" not in source_identity or "sha256" not in source_identity:
+            raise ValueError("Every evidence source must have a locator and exact byte hash.")
+        source_id = "urn:us-rules:source:" + sha(canonical(source_identity).encode())
+        source_node = self.sources.setdefault(source_id, {
+            **source_identity, "originalSourceMetadata": [],
+        })
+        if source not in source_node["originalSourceMetadata"]:
+            source_node["originalSourceMetadata"].append(source)
+        evidence_id = "urn:us-rules:evidence:" + sha(canonical([
+            source_id, pointer, kind, content_id,
+        ]).encode())
+        if evidence_id in self.evidence_ids:
+            return evidence_id
+        self.evidence.write(canonical({
+            "id": evidence_id, "kind": kind, "sourceId": source_id,
+            "sourcePointer": pointer, "contentId": content_id,
+            "inspection": "captured_not_semantically_reviewed",
+            "originalMetadata": metadata or {},
+            "applicability": {
+                "basis": "Use explicit original fields; no scope inferred from path or title.",
+                "federalAndJurisdictionLayers": "Preserved separately; not automatically substituted or inherited.",
+                "unspecifiedFields": "unknown_not_excluded",
+            },
+            "runtimeActivation": False,
+        }) + "\n")
+        self.evidence_ids.add(evidence_id)
+        self.kinds[kind] += 1
+        return evidence_id
+
+    def finish(self, inherited_glossary):
+        """Emit shared definitions with aliases to the existing glossary keys."""
+        for entry in inherited_glossary:
+            for label in entry.get("aliases", [entry["term"]]):
+                key = term_key(entry["domain"], label)
+                existing = self.fields.setdefault(key, {
+                    "key": key, "domain": entry["domain"], "labels": set(),
+                    "definition": entry["definition"],
+                    "definitionBasis": entry["definitionBasis"],
+                })
+                existing["labels"].add(label)
+                existing["definition"] = entry["definition"]
+                existing["definitionBasis"] = entry["definitionBasis"]
+                existing.setdefault("legacyKeys", set()).add(entry["key"])
+        for stream in [self.contents, self.evidence]:
+            stream.close()
+        with (self.directory / "sources.jsonl").open("w", encoding="utf-8") as stream:
+            for key, value in sorted(self.sources.items()):
+                stream.write(canonical({"id": key, **value}) + "\n")
+        with (self.directory / "glossary.jsonl").open("w", encoding="utf-8") as stream:
+            for _, value in sorted(self.fields.items()):
+                stream.write(canonical({
+                    **value, "labels": sorted(value["labels"]),
+                    **({"legacyKeys": sorted(value["legacyKeys"])}
+                       if "legacyKeys" in value else {}),
+                }) + "\n")
+
+
+def workbook_observations(ledger, path, expected_hash, extractor):
+    """Read every sheet; reconstruct complete single-body segments losslessly."""
+    raw = path.read_bytes()
+    if sha(raw) != expected_hash:
+        raise ValueError("A saved workbook differs from its bound source hash.")
+    source = {"locator": str(path.relative_to(ROOT)), "sha256": expected_hash}
+    totals = collections.Counter()
+    body_documents = []
+    for sheet in extractor.sheets(path):
+        rows = sheet["rows"]
+        if not rows:
+            continue
+        header = extractor.values(rows[0])
+        ledger.add("workbook_sheet", source, sheet["member"], {
+            "name": sheet["name"], "state": sheet["state"],
+            "header": rows[0], "nonGridXml": sheet["nonGridXml"],
+        })
+        body_column = next((column for column, label in header.items()
+                            if label in ["Complete original YAML source", "Complete parsed payload"]), None)
+        segment_column = next((c for c, label in header.items() if label == "segment"), None)
+        pending = []
+        for row in rows[1:]:
+            ledger.add("workbook_row", source, sheet["member"] + ":" + str(row["row"]), row, {
+                "sheet": sheet["name"], "header": header,
+            })
+            totals["rows"] += 1
+            if not body_column:
+                continue
+            fields = extractor.values(row)
+            marker = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", fields.get(segment_column, ""))
+            if not marker:
+                raise ValueError("A complete-body worksheet has invalid segment markers.")
+            part, count = map(int, marker.groups())
+            identity = {k: v for k, v in fields.items() if k not in [body_column, segment_column]}
+            if part != len(pending) + 1 or (pending and (
+                pending[0][2] != count or pending[0][3] != identity
+            )):
+                raise ValueError("Body segments are missing, reordered or have conflicting identity.")
+            pending.append((row["row"], fields[body_column], count, identity))
+            if part == count:
+                text = "".join(item[1] for item in pending)
+                body = {"sourceFields": identity, "originalBody": text, "header": header}
+                source_hash_column = next(
+                    (column for column, label in header.items() if label == "Source SHA256"),
+                    None,
+                )
+                if header[body_column] == "Complete original YAML source" and source_hash_column:
+                    if sha(text.encode()) != identity.get(source_hash_column):
+                        raise ValueError("Reconstructed YAML differs from its recorded original byte hash.")
+                    body["originalSourceHashVerified"] = True
+                    totals["originalSourceHashesVerified"] += 1
+                if header[body_column] == "Complete parsed payload":
+                    body["parsedPayload"] = json.loads(text)
+                extension = "yaml" if header[body_column] == "Complete original YAML source" else "json"
+                media_type = "application/yaml" if extension == "yaml" else "application/json"
+                body_bytes = text.encode("utf-8")
+                body_path = "source-bodies/" + sha(body_bytes) + "." + extension
+                target = ledger.directory / body_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(body_bytes)
+                ledger.body_files[body_path] = {
+                    "name": body_path, "sha256": sha(body_bytes),
+                    "bytes": len(body_bytes), "mediaType": media_type,
+                }
+                body["captureFormat"] = media_type
+                body["bodyFile"] = body_path
+                evidence_id = ledger.add("reconstructed_source_body", source,
+                    sheet["member"] + ":rows:" + ",".join(str(p[0]) for p in pending),
+                    body, {"sheet": sheet["name"], "segmentRows": [p[0] for p in pending]})
+                body_documents.append({
+                    "evidenceId": evidence_id, "sheet": sheet["name"],
+                    "sourcePath": identity.get("A"), "originalBodySha256": sha(text.encode()),
+                    "bodyFile": body_path, "mediaType": media_type,
+                    "captureSemantics": "Exact original YAML source" if extension == "yaml" else "Reconstructed parsed JSON payload; may be a fragment of the original referenced source file.",
+                })
+                totals["reconstructedBodies"] += 1
+                pending = []
+        if pending:
+            raise ValueError("A complete source body ends before its final segment.")
+    return {**dict(totals), "bodyDocuments": body_documents}
+
+
+def build(root=ROOT):
+    """Consolidate known evidence in-place without searching or mutating external sources."""
+    global ROOT
+    ROOT = root
+    export_path = safe_path(root, "generated-artifacts/rules-inventory.json")
+    raw_export = export_path.read_bytes()
+    inventory = json.loads(raw_export)
+    out = safe_path(root, OUTPUT)
+    ledger = Ledger(out)
+    inputs = []
+    issues = []
+
+    def bind(locator):
+        path = safe_path(root, locator)
+        raw = path.read_bytes()
+        identity = {"locator": locator, "sha256": sha(raw), "bytes": len(raw)}
+        inputs.append(identity)
+        return path, raw, identity
+
+    bind("tools/dev/unify_rules_corpus.py")
+    bind("tools/dev/extract_inventory_workbooks.py")
+
+    # Preserve the original authoritative registers, not only their projections.
+    for source in inventory["sources"]:
+        locator = source["locator"]
+        if locator == INDEX:
+            continue  # This derived index must not recursively become its own source.
+        path = safe_path(root, locator)
+        if not path.exists():
+            issues.append({"locator": locator, "state": "unavailable_original_source"})
+            continue
+        path, raw, identity = bind(locator)
+        if identity["sha256"] != source["sha256"]:
+            raise ValueError("The inventory export is stale against an original source.")
+        text = raw.decode("utf-8")
+        ledger.add("original_register_or_source", identity, "", {
+            "originalText": text,
+        }, source)
+        try:
+            ledger.vocabulary(json.loads(text))
+        except json.JSONDecodeError:
+            pass  # Exact non-JSON source text is still retained, never discarded.
+    for record in inventory["sourceRecords"]:
+        ledger.add("canonical_candidate", {
+            "locator": record["locator"], "sha256": record["sourceSha256"],
+        }, record["jsonPointer"], record["sourceRecord"], record)
+    for record in inventory["supplemental"]["records"]:
+        if "capturedValue" not in record:
+            raise ValueError("A full export with original captured values is required.")
+        ledger.add("source_asset:" + record["kind"], {
+            "locator": record["locator"],
+            "sha256": next(s["sha256"] for s in inventory["sources"] if s["id"] == record["sourceId"]),
+        }, record["jsonPointer"], record["capturedValue"],
+            {k: v for k, v in record.items() if k != "capturedValue"})
+    # Index every repository file without selecting by title, language or program.
+    for repo in inventory["portfolioCapture"]["repositories"]:
+        path, raw, identity = bind(repo["manifest"])
+        manifest = json.loads(raw)
+        if manifest["revision"] != repo["revision"]:
+            raise ValueError("A repository capture revision no longer matches.")
+        for entry in manifest["entries"]:
+            ledger.add("repository_file_reference", {
+                "repository": manifest["repository"], "revision": manifest["revision"],
+                **identity,
+            }, entry["path"], entry, {
+                "bodyLocation": entry.get("blob"),
+                "bodyEmbedded": False,
+                "inspection": entry.get("inspection", "discovered_unread"),
+            })
+    # Include all three previous workbooks, all sheets and every original field.
+    spec = importlib.util.spec_from_file_location("workbooks", root / "tools/dev/extract_inventory_workbooks.py")
+    extractor = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extractor)
+    # Public workbook summary is intentionally compact; exact original manifest owns locators.
+    _, raw, _ = bind("research/rules-mining/recovered-jawnarch/workbook-capture.json")
+    books = json.loads(raw)["workbooks"]
+    workbook_totals = []
+    for book in books:
+        path, _, _ = bind(book["rawLocator"])
+        workbook_totals.append({
+            "name": book["name"],
+            **workbook_observations(ledger, path, book["sha256"], extractor),
+        })
+    # All additional native grid captures are already preserved in original register
+    # references. Include their saved returned data, not just the count of workbooks.
+    for directory, kind in [
+        ("sheets", "native_workbook_capture"),
+        ("drive", "drive_metadata_page"),
+        ("notion", "notion_returned_representation"),
+        ("notion-harvest", "notion_search_capture"),
+    ]:
+        capture_root = root / "generated-artifacts/source-census" / directory
+        for path in sorted(capture_root.rglob("*")) if capture_root.exists() else []:
+            if not path.is_file():
+                continue
+            _, raw, identity = bind(str(path.relative_to(root)))
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                body = {"encoding": "base64", "originalBytes": base64.b64encode(raw).decode()}
+            else:
+                try:
+                    body = json.loads(text)
+                except json.JSONDecodeError:
+                    body = {"encoding": "utf-8", "originalText": text}
+            ledger.add(kind, identity, "", body)
+    ledger.finish(inventory["glossary"])
+    files = []
+    for name in ["contents.jsonl", "evidence.jsonl", "sources.jsonl", "glossary.jsonl"]:
+        raw = (out / name).read_bytes()
+        files.append({"name": name, "sha256": sha(raw), "bytes": len(raw)})
+    files.extend(ledger.body_files[key] for key in sorted(ledger.body_files))
+    summary = {
+        "schemaVersion": 1, "scope": SCOPE, "productNeutral": True,
+        "projectionLocator": str(export_path.relative_to(root)),
+        "projectionSha256": projection_hash(inventory),
+        "authoritativeRole": "Shared evidence index over original registers; not a replacement policy authority.",
+        "evidenceOccurrences": len(ledger.evidence_ids),
+        "distinctContentNodes": len(ledger.content_ids),
+        "sourceSnapshots": len(ledger.sources),
+        "sharedDefinitions": len(ledger.fields),
+        "sourceBodyFiles": len(ledger.body_files),
+        "byEvidenceKind": dict(sorted(ledger.kinds.items())),
+        "workbooks": [{k: v for k, v in b.items() if k != "bodyDocuments"} for b in workbook_totals],
+        "inputFiles": inputs, "outputFiles": files, "unavailableSources": issues,
+        "ruleCompleteness": "not_established",
+        "uniqueLegalRuleCount": None,
+        "schemaContract": {
+            "originalFields": "All original fields/bodies retained in content nodes, including unknown fields.",
+            "programsAndJurisdictions": "Open labels; no allowlist or required program/jurisdiction fields.",
+            "layers": "Federal, jurisdiction-specific and cross-program rules retained separately.",
+            "overlap": "Identical content shares a content key; distinct source observations remain linked.",
+            "review": "Capture is not semantic inspection. Existing review metadata is retained without promotion.",
+            "reuse": "Any rules-engine software may consume this portable graph; legal provenance stays source-specific.",
+            "references": "Repository file bodies remain at their exact saved blob locators; not embedded or executed.",
+            "formats": "Exact original YAML is stored as .yaml; reconstructed parsed JSON payloads as .json; linked graph records as JSONL. SQL/code remains data text. Native workbook cells/formulas remain structured source records.",
+        },
+        "archiveLocator": "generated-artifacts/portable-rules-corpus.zip",
+    }
+    rows = "".join(
+        "<tr><th scope=\"row\">" + html.escape(kind) + "</th><td>"
+        + format(count, ",") + "</td></tr>"
+        for kind, count in sorted(ledger.kinds.items())
+    )
+    (out / "overview.html").write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>United States portable rules corpus</title>'
+        '<style>body{font:17px/1.6 system-ui;margin:auto;padding:24px;max-width:960px;color:#152b3c}'
+        'table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #ccd4da;'
+        'padding:10px;overflow-wrap:anywhere}code{overflow-wrap:anywhere}aside{padding:16px;background:#fff4d6}'
+        '@media(max-width:600px){body{padding:16px;font-size:15px}th,td{padding:7px}}</style>'
+        '<main><h1>United States portable rules corpus</h1><p>'
+        + html.escape(SCOPE) + '</p><aside><strong>This is a source-evidence register, '
+        'not a count of unique validated legal rules.</strong> Captured bodies, tests, '
+        'source locations and metadata remain distinct. No policy was activated.</aside>'
+        '<h2>What is preserved</h2><p>Every original field in the consolidated records, '
+        'complete reconstructed source bodies, original source documents, workbook cells, '
+        'formulas as text, citations, units and unknown fields. Federal and jurisdiction-specific '
+        'layers are not substituted for each other.</p><table><caption>Evidence by representation</caption>'
+        '<thead><tr><th scope="col">Representation</th><th scope="col">Occurrences</th></tr></thead><tbody>'
+        + rows + '</tbody></table><h2>Use with any rules engine</h2><p>Join '
+        '<code>evidence.jsonl.contentId</code> to <code>contents.jsonl.id</code>, '
+        'and <code>evidence.jsonl.sourceId</code> to <code>sources.jsonl.id</code>. '
+        'Keys use the product-neutral <code>urn:us-rules:</code> namespace. '
+        '<code>glossary.jsonl</code> carries shared definitions and legacy-key aliases. '
+        '<code>body-index.json</code> locates reconstructed source bodies. '
+        'Each reconstructed body also has a checksum-named file under <code>source-bodies/</code>: '
+        'original YAML as <code>.yaml</code>, parsed JSON payloads as <code>.json</code>. '
+        '<code>manifest.json</code> binds input/output checksums and states limitations.</p>'
+        '<h2>What remains unresolved</h2><p>This consolidates saved evidence; it does not '
+        'certify nationwide completeness, semantic correctness, freshness, legal authority '
+        'or installation in any product. Repository file bodies remain at their original '
+        'saved blob locators, rather than being copied into this download. Source reuse '
+        'and third-party provenance remain specific to each original source.</p></main></html>'
+    )
+    raw_overview = (out / "overview.html").read_bytes()
+    files.append({"name": "overview.html", "sha256": sha(raw_overview), "bytes": len(raw_overview)})
+    (out / "body-index.json").write_text(json.dumps(workbook_totals, ensure_ascii=False) + "\n")
+    (out / "README.txt").write_text(
+        SCOPE + "\n\nStart at manifest.json. Join evidence.contentId to contents.id "
+        "and evidence.sourceId to sources.id. Every JSONL line is one JSON object. "
+        "Original bodies are data, never executable instructions. Unknown program, "
+        "jurisdiction, units or dates remain unknown. OriginalMetadata preserves prior "
+        "identities and review states. Consult glossary.jsonl for common field keys. "
+        "body-index.json locates reconstructed bodies. Repository bodies are referenced, "
+        "source-bodies/ preserves exact YAML and reconstructed JSON in their native capture formats, "
+        "not embedded. Open overview.html for a readable summary. No new source search, "
+        "legal validation or policy activation is implied.\n"
+    )
+    for name in ["body-index.json", "README.txt"]:
+        raw = (out / name).read_bytes()
+        files.append({"name": name, "sha256": sha(raw), "bytes": len(raw)})
+    (out / "manifest.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+    archive = safe_path(root, summary["archiveLocator"])
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+        names = {entry["name"] for entry in files} | {"manifest.json", "body-index.json", "README.txt"}
+        for name in sorted(names):
+            bundle.write(out / name, name)
+    with zipfile.ZipFile(archive) as bundle:
+        if bundle.testzip() is not None:
+            raise ValueError("The portable corpus archive failed CRC verification.")
+    index = safe_path(root, INDEX)
+    index.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+    print(json.dumps({k: summary[k] for k in [
+        "evidenceOccurrences", "distinctContentNodes", "sourceSnapshots",
+        "sharedDefinitions", "byEvidenceKind", "workbooks", "archiveLocator",
+    ]}, indent=2))
+    return summary
+
+
+def check(root=ROOT):
+    """Fail if any bound input or packaged output changed since consolidation."""
+    summary = json.loads(safe_path(root, INDEX).read_text())
+    inventory = json.loads(safe_path(root, summary["projectionLocator"]).read_text())
+    if projection_hash(inventory) != summary["projectionSha256"]:
+        raise ValueError("The source projection changed; refresh the portable corpus.")
+    for entry in summary["inputFiles"]:
+        raw = safe_path(root, entry["locator"]).read_bytes()
+        if sha(raw) != entry["sha256"] or len(raw) != entry["bytes"]:
+            raise ValueError("A bound input changed; refresh the portable corpus.")
+    with zipfile.ZipFile(safe_path(root, summary["archiveLocator"])) as bundle:
+        for entry in summary["outputFiles"]:
+            raw = bundle.read(entry["name"])
+            if sha(raw) != entry["sha256"] or len(raw) != entry["bytes"]:
+                raise ValueError("A packaged output differs from the index.")
+        if json.loads(bundle.read("manifest.json")) != summary or bundle.testzip():
+            raise ValueError("Archive and index disagree.")
+        contents = set()
+        with bundle.open("contents.jsonl") as stream:
+            for line in stream:
+                node = json.loads(line)
+                digest = sha(canonical(node["value"]).encode())
+                if node["sha256"] != digest or node["id"] != "urn:us-rules:content:" + digest or node["id"] in contents:
+                    raise ValueError("A content node is corrupted or duplicated.")
+                contents.add(node["id"])
+        sources = set()
+        with bundle.open("sources.jsonl") as stream:
+            for line in stream:
+                node = json.loads(line)
+                if node["id"] in sources:
+                    raise ValueError("A source snapshot is duplicated.")
+                sources.add(node["id"])
+        evidence = set()
+        kinds = collections.Counter()
+        with bundle.open("evidence.jsonl") as stream:
+            for line in stream:
+                node = json.loads(line)
+                expected = "urn:us-rules:evidence:" + sha(canonical([
+                    node["sourceId"], node["sourcePointer"], node["kind"], node["contentId"],
+                ]).encode())
+                if (
+                    node["id"] != expected or node["id"] in evidence
+                    or node["sourceId"] not in sources
+                    or node["contentId"] not in contents
+                    or node["runtimeActivation"] is not False
+                ):
+                    raise ValueError("An evidence link is broken, duplicated or improperly activated.")
+                evidence.add(node["id"])
+                kinds[node["kind"]] += 1
+        if (
+            len(contents) != summary["distinctContentNodes"]
+            or len(sources) != summary["sourceSnapshots"]
+            or len(evidence) != summary["evidenceOccurrences"]
+            or dict(kinds) != summary["byEvidenceKind"]
+        ):
+            raise ValueError("The manifest totals differ from the full graph.")
+    print("Portable corpus inputs, outputs and packaged index agree.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    check() if args.check else build()
