@@ -381,6 +381,8 @@ test('database-row metadata does not create false policy differences or hide cha
       effectiveDate: '2026-01-01',
       ownerProduct: 'synthetic-sibling',
       representation: 'qc_database_snapshot_record',
+      statutoryCitation: 'Synthetic Revenue Code § 1',
+      z3Logic: '(assert (= annualIncome 12000))',
       ...row,
     };
     await mkdir(join(root, 'research/rules-mining'), {recursive: true});
@@ -419,6 +421,28 @@ test('database-row metadata does not create false policy differences or hide cha
     assert.equal(nativeRecord.jsonPointer, '/records/4');
     assert.equal(nativeRecord.matchesInstalledPayload, false);
     assert.ok(captured.records.every(r => !r.authorityVerified));
+    const nativeDetail = captured.sourceDetails.find(
+      detail => detail.occurrenceId === nativeRecord.occurrenceId,
+    );
+    assert.deepEqual(nativeDetail?.sourceRecord, native);
+    assert.deepEqual(nativeDetail?.policyPayload, native);
+    assert.ok(
+      nativeDetail?.citationFields.some(
+        field => field.value === 'Synthetic Revenue Code § 1',
+      ),
+    );
+    assert.ok(
+      nativeDetail?.logicFields.some(
+        field => field.value === '(assert (= annualIncome 12000))',
+      ),
+    );
+    const workbookDetail = captured.sourceDetails.find(
+      detail => detail.occurrenceId === workbook.occurrenceId,
+    );
+    assert.deepEqual(workbookDetail?.sourceRecord, {
+      payload: {...row, captured_at: '2026-03-01'},
+    });
+    assert.deepEqual(workbookDetail?.policyPayload, record);
   } finally {
     await rm(root, {recursive: true, force: true});
   }

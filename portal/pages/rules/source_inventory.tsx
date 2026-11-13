@@ -24,6 +24,7 @@ import {api, errText, saveText} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {SourceInventoryAssets} from './source_inventory_assets';
 import {SourceInventoryCaptures} from './source_inventory_captures';
+import {SourceInventoryRecord} from './source_inventory_record';
 import type {Inventory} from './source_inventory_types';
 
 const readable = (value: string) =>
@@ -385,7 +386,7 @@ export function SourceInventory() {
             className="space-y-3"
           >
             <h4 id="captured-rules-heading" className="font-semibold">
-              Captured rule-shaped records
+              Source rule records
             </h4>
             <p className="text-sm">
               {data.captured.totalOccurrences.toLocaleString()} local
@@ -393,50 +394,16 @@ export function SourceInventory() {
               distinct payloads;{' '}
               {data.captured.identitiesWithDifferentPayloads.length.toLocaleString()}{' '}
               identities with differing payloads. These are extraction counts,
-              not verified policy rules. {data.captured.limitation}
+              not a completeness count. Expand any record to inspect its
+              citations, logic, and complete original source object.{' '}
+              {data.captured.limitation}
             </p>
             <ul className="space-y-2">
               {capturedRecords.slice(0, visibleRecords).map(record => (
-                <li
-                  key={`${record.locator}${record.jsonPointer}`}
-                  className="min-w-0 rounded border p-3 text-sm"
-                >
-                  <h5 className="break-all font-semibold">{record.id}</h5>
-                  <p>
-                    {record.program} · {record.jurisdiction} · {record.kind} ·{' '}
-                    {record.status}
-                  </p>
-                  <p>
-                    Representation: {record.representation}. Source-declared
-                    product: {record.sourceDeclaredProduct ?? 'not specified'}.
-                  </p>
-                  <p>
-                    Tax year declared in source:{' '}
-                    {record.declaredTaxYear === null
-                      ? 'Unknown / not recorded'
-                      : record.declaredTaxYear}
-                  </p>
-                  <p>
-                    Effective {record.effective.from ?? 'date not recorded'}{' '}
-                    through {record.effective.to ?? 'open ended'}
-                  </p>
-                  <p className="break-all">
-                    {record.locator}#{record.jsonPointer}
-                  </p>
-                  <p>
-                    {record.matchesInstalledPayload
-                      ? 'Exact payload also present in this runtime'
-                      : 'No exact payload match in this runtime'}
-                    . Inspection: {readable(record.inspection)}.
-                  </p>
-                  <p className="break-all font-mono text-xs">
-                    Payload SHA-256: {record.contentSha256}
-                  </p>
-                  <p className="text-muted-foreground">
-                    Extracted source metadata only; authority is not verified
-                    and this record is not treated as current policy approval.
-                  </p>
-                </li>
+                <SourceInventoryRecord
+                  key={record.occurrenceId}
+                  record={record}
+                />
               ))}
             </ul>
             {!capturedRecords.length && (
