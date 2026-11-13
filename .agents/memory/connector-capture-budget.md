@@ -1,6 +1,6 @@
 ---
-name: Connector capture memory budget
-description: Stream large connector results to workspace artifacts rather than retaining raw pages in the execution notebook.
+name: Capture and delivery size budgets
+description: Keep large connector pages out of the notebook and deliver oversized master archives without creating another dataset.
 ---
 
 Keep only compact summaries and the current bounded source chunk in the execution notebook. Persist large connector response pages immediately to ignored workspace artifacts, retaining their provenance and hashes.
@@ -14,3 +14,9 @@ Keep impure calls inline in the current execution block, or define and invoke th
 **Why:** A wrapper can lose its execution context across blocks even though its notebook variables and authorized connections remain available. This is not evidence that provider credentials are missing.
 
 **How to apply:** Resume from saved checkpoints with a fresh inline impure call; do not reconnect providers or repeat completed discovery to address an execution-context error.
+
+Library asset registration enforced a 104,857,600-byte (100 MiB) per-file upload limit on 2026-11-13. Retain a larger verified master archive intact; delivery-only byte parts are not independent datasets.
+
+**Why:** An otherwise verified corpus archive exceeded that limit. Splitting its bytes solved delivery without re-fetching source material, changing records or recompressing the corpus.
+
+**How to apply:** Make parts smaller than the observed limit, verify their concatenation against the intact archive's SHA-256, and provide ordered reassembly instructions. Reuse existing parts when the archive hash is unchanged. Treat any later callback-reported limit as current evidence.
