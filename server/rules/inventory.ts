@@ -273,11 +273,7 @@ export async function collectInventorySources(
   const sources: InventorySource[] = [];
   // These are existing registers/staging roots, not a policy-scope exclusion
   // list. The rest of the portfolio remains an explicit outstanding census.
-  const roots = [
-    'settings',
-    'research',
-    'analysis',
-  ];
+  const roots = ['settings', 'research', 'analysis'];
   let reviews: z.infer<typeof reviewSchema>['reviews'] = [];
   try {
     reviews = reviewSchema.parse(
@@ -330,9 +326,13 @@ export async function collectInventorySources(
       return;
     }
     const locator = relative(root, full).replaceAll('\\', '/');
-    // This generated index points back to these sources; never ingest it into
-    // itself. It is exposed separately as portableCorpus below.
-    if (locator === 'research/rules-inventory/portable-corpus-index.json') return;
+    // These generated views point back to these sources; never ingest them
+    // into themselves. The index is exposed separately as portableCorpus.
+    if (
+      locator === 'research/rules-inventory/portable-corpus-index.json' ||
+      locator === 'research/rules-inventory/README.md'
+    )
+      return;
     if (seen.has(locator)) return;
     seen.add(locator);
     const bytes = await readFile(full);
@@ -863,35 +863,44 @@ export async function buildRulesInventory(
   let portableCorpus: unknown = null;
   try {
     const index: unknown = JSON.parse(
-      await readFile(resolve(root, 'research/rules-inventory/portable-corpus-index.json'), 'utf8'),
+      await readFile(
+        resolve(root, 'research/rules-inventory/portable-corpus-index.json'),
+        'utf8',
+      ),
     );
-    portableCorpus = z.object({
-      schemaVersion: z.literal(1),
-      scope: z.string(),
-      productNeutral: z.literal(true),
-      evidenceOccurrences: z.number().int().nonnegative(),
-      distinctContentNodes: z.number().int().nonnegative(),
-      sourceSnapshots: z.number().int().nonnegative(),
-      sharedDefinitions: z.number().int().nonnegative(),
-      sourceBodyFiles: z.number().int().nonnegative().optional(),
-      byEvidenceKind: z.record(z.string(), z.number().int().nonnegative()),
-      workbooks: z.array(z.object({
-        name: z.string(), rows: z.number().int().nonnegative(),
-        reconstructedBodies: z.number().int().nonnegative(),
-      })),
-      ruleCompleteness: z.literal('not_established'),
-      uniqueLegalRuleCount: z.null(),
-      schemaContract: z.record(z.string(), z.string()),
-      singleWriter: z.string().optional(),
-      registerConsolidation: z.record(z.string(), z.unknown()).optional(),
-    }).parse(index);
+    portableCorpus = z
+      .object({
+        schemaVersion: z.literal(1),
+        scope: z.string(),
+        productNeutral: z.literal(true),
+        evidenceOccurrences: z.number().int().nonnegative(),
+        distinctContentNodes: z.number().int().nonnegative(),
+        sourceSnapshots: z.number().int().nonnegative(),
+        sharedDefinitions: z.number().int().nonnegative(),
+        sourceBodyFiles: z.number().int().nonnegative().optional(),
+        byEvidenceKind: z.record(z.string(), z.number().int().nonnegative()),
+        workbooks: z.array(
+          z.object({
+            name: z.string(),
+            rows: z.number().int().nonnegative(),
+            reconstructedBodies: z.number().int().nonnegative(),
+          }),
+        ),
+        ruleCompleteness: z.literal('not_established'),
+        uniqueLegalRuleCount: z.null(),
+        schemaContract: z.record(z.string(), z.string()),
+        singleWriter: z.string().optional(),
+        registerConsolidation: z.record(z.string(), z.unknown()).optional(),
+      })
+      .parse(index);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   return {
     schemaVersion: 2 as const,
     registerRole: 'compatibility_projection_not_the_master_corpus' as const,
-    authoritativeEntryPoint: 'research/rules-inventory/portable-corpus-index.json',
+    authoritativeEntryPoint:
+      'research/rules-inventory/portable-corpus-index.json',
     scope: INVENTORY_SCOPE,
     portableCorpus,
     generatedAt: new Date().toISOString(),

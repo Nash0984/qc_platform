@@ -361,6 +361,170 @@ def index_compressed_units(ledger, root, out, dataset):
     return counts
 
 
+def dataset_overview(summary, inventory, population):
+    """Analyze bound evidence without creating another recording authority."""
+    def cell(value):
+        return str(value).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
+
+    def table(headers, rows):
+        return "\n".join([
+            "| " + " | ".join(map(cell, headers)) + " |",
+            "| " + " | ".join("---" for _ in headers) + " |",
+            *("| " + " | ".join(map(cell, row)) + " |" for row in rows),
+        ]) + "\n"
+
+    kinds = summary["byEvidenceKind"]
+    captured = inventory.get("captured", {})
+    records = captured.get("records", [])
+    pairs = collections.defaultdict(collections.Counter)
+    for record in records:
+        j, p = record.get("jurisdiction"), record.get("program")
+        pairs["[unrecorded]" if j is None else str(j)][
+            "[unrecorded]" if p is None else str(p)
+        ] += 1
+    lines = [
+        "# United States tax and benefits rules corpus — holistic overview", "",
+        "**Generated from the shared master and bound source projection. "
+        "This is a derived reading guide, not a separate register.**", "",
+        "## Scope and overall assessment", summary["scope"], "",
+        "This product-neutral evidence graph brings together policy candidates, "
+        "parameters, solver expressions, decision/workflow logic, database definitions, "
+        "tests, source code, workbook cells and provenance. It is not limited to SNAP "
+        "or QC Platform. These representations overlap; their counts cannot be added "
+        "into a legal-rule total.", "",
+        "The captured material is reusable now for source-backed development and review. "
+        "National completeness, current legal validity, full semantic inspection and "
+        "runtime readiness are not established by capture counts. Unknown coverage "
+        "does not mean the underlying rules or programs are absent.", "",
+        "## Whole-dataset accounting",
+        table(["Measure", "Count", "Meaning"], [
+            (label, f'{summary[key]:,}', meaning) for key, label, meaning in [
+                ("evidenceOccurrences", "Evidence occurrences", "Source-specific observations"),
+                ("distinctContentNodes", "Distinct content nodes", "Exact payloads, not unique laws"),
+                ("sourceSnapshots", "Source snapshots", "Source identities and versions"),
+                ("sourceBodyFiles", "Native source bodies", "Bodies, not semantic reviews"),
+                ("sharedDefinitions", "Shared definition entries", "Field keys and aliases"),
+            ]
+        ] + [
+            ("Canonical-candidate observations", kinds.get("canonical_candidate", 0), "One normalized subset only"),
+            ("Unique legal rules", "Not established", "Requires scoped identity/version reconciliation"),
+        ]),
+        "### Every evidence representation",
+        table(["Representation", "Occurrences"], sorted(kinds.items())),
+        "Embedded source rows can also occur in workbook rows, whole-source captures "
+        "or canonical candidates. Preserving both retains provenance; it does not "
+        "establish additional unique rules.", "",
+        "## Sources, product boundaries and inspection depth",
+        table(["Saved repository", "Exact saved revision", "Captured files"], [
+            (r["repository"], r["revision"], r["filesCaptured"])
+            for r in inventory.get("portfolioCapture", {}).get("repositories", [])
+        ]),
+        "These are saved revisions, not today's GitHub main. Sibling-product code "
+        "retains its provenance; capture does not mean installation in QC Platform, "
+        "shared databases or shared sessions.", "",
+        table(["Source-document inspection state", "Documents"], sorted(collections.Counter(
+            s.get("inspection", "unknown") for s in inventory.get("sources", [])
+        ).items())),
+        "This inspection table covers the original source-document projection, not "
+        "every graph node. Byte capture, parsing, partial reading and complete semantic "
+        "inspection are different states. Read bodies before classifying scope; "
+        "comments and filenames do not override actual code.", "",
+        "### Workbook evidence",
+        table(["Workbook", "Rows", "Reconstructed bodies"], [
+            (w["name"], w["rows"], w["reconstructedBodies"]) for w in summary["workbooks"]
+        ]),
+        "Rows include cells, code segments, tests and metadata; verified reconstructed "
+        "bodies permit review without re-fetching unchanged sources.", "",
+        "### Database evidence",
+    ]
+    schema = inventory.get("databaseSchemaCapture", {})
+    sql = inventory.get("sqlReconciliation", {}).get("counts", {})
+    lines += [
+        table(["Saved measure", "Count"], [
+            ("Historical schema tables", schema.get("tableCount", "unknown")),
+            ("Historical column rows", schema.get("columnRows", "unknown")),
+            *[(key, sql.get(key, "unknown")) for key in [
+                "sourceFiles", "definitionOccurrences", "distinctDefinitionTexts",
+                "textsWithConflictingProposals",
+            ]],
+        ]),
+        "SQL includes policy, workflow, vocabulary, storage and access controls; "
+        "definitions are not all eligibility rules. Saved database/schema descriptors "
+        "do not establish live contents or a complete row census.", "",
+        "## Programs and jurisdictions",
+        f"The canonical-candidate subset contains {len(records):,} observations across "
+        f"{len(pairs):,} raw jurisdiction labels. The exhaustive breakdown below covers "
+        "that subset only, not all source-body, SQL, parameter or workbook evidence.",
+        "Raw case aliases, blanks and placeholders remain separate. No program "
+        "equivalence, complete jurisdiction coverage or coverage percentage is inferred.", "",
+        table(["Raw jurisdiction", "Observations", "Raw programs and counts"], [
+            (j, sum(ps.values()), "; ".join(f"{p}: {n}" for p, n in sorted(ps.items())))
+            for j, ps in sorted(pairs.items())
+        ]),
+        f'The projection flags {captured.get("identitiesWithDifferentPayloads", "unknown")} '
+        "candidate identities with differing payloads: review candidates, not automatically "
+        "legal contradictions or additional rules.", "",
+    ]
+    if population is not None:
+        ts = population["typescript"]
+        lines += [
+            "## Compressed-source and solver analysis",
+            table(["Population", "Count"], [
+                ("Recovered JSONL rows", population["totalJsonlRows"]),
+                *[(key, population["counts"].get(key, 0)) for key in [
+                    "path_metadata", "search_log_event", "stored_rule_row",
+                ]],
+                *[(key, ts[key]) for key in [
+                    "objects", "distinctExactSourceBodies", "nonemptyLiteralSolverBodies",
+                    "distinctExactLiteralSolverBodies",
+                ]],
+            ]),
+            "The historical approximately 600,000-row population was mostly file metadata "
+            "and search events, not hundreds of thousands of verified rules. The QC rows "
+            "are only one collection, not the portfolio ceiling. Exact solver strings "
+            "can be reused with different parameters, periods, programs and jurisdictions; "
+            "string deduplication does not determine legal-rule identity.", "",
+            "### Additional labels observed in TypeScript objects",
+            "These are separate raw label marginals, not a joint coverage matrix "
+            "and not limited to the canonical-candidate projection.",
+            table(["Raw program label", "Literal observations"], sorted(ts["literalProgramLabels"].items())),
+            table(["Raw jurisdiction label", "Literal observations"], sorted(ts["literalJurisdictionLabels"].items())),
+        ]
+    lines += [
+        "## Holistic implications and remaining work",
+        "- Reuse complete original fields: logic, citations, parameters, units, axioms, "
+        "exceptions, effective periods, tests and unknown fields. The evidence graph "
+        "is broader than a normalized rule table.",
+        "- Resolve scoped identities using program, jurisdictional layer, version, "
+        "dates, parameters and provenance. Matching bytes do not prove matching legal "
+        "scope; differing bytes do not necessarily mean separate laws.",
+        "- Preserve federal, jurisdiction-specific and cross-program layers. A raw "
+        "label is evidence of representation, not end-to-end program completeness.",
+        "- Reuse saved inspection/extraction records before reading or fetching again. "
+        "Keep partial/full inspection separate from legal approval or currentness.",
+        "- Resolve pending formats, withheld bodies and classification disagreements "
+        "from actual source evidence. Reuse authorization preserves attribution; it "
+        "does not establish current policy validity. No captured item activates policy "
+        "or replaces human eligibility decisions.", "",
+        "### Repository-body accounting",
+        table(["Audit measure", "Count"], sorted(summary["repositoryBodyAudit"]["counts"].items())),
+        f'Explicit unavailable-source entries: {len(summary["unavailableSources"])}. '
+        "Zero here does not clear the separate pending-body states above.", "",
+        "## How to use and maintain the single source of truth",
+        f"Master: `{INDEX}`. Join `evidence.jsonl.contentId` to `contents.jsonl.id` "
+        "and `evidence.jsonl.sourceId` to `sources.jsonl.id`. `glossary.jsonl` supplies "
+        "common plain-language definitions and legacy aliases; `register-catalog.jsonl` "
+        "links prior registers; `body-index.json` locates reconstructed source bodies.",
+        "Refresh: `npm run rules:register:refresh`. Verify: `npm run rules:corpus:check`. "
+        "The corpus builder regenerates this overview at archive root as "
+        "`DATASET-OVERVIEW.md`, mirrored at `research/rules-inventory/README.md`. "
+        "`manifest.json` binds checksums; `overview.html` is the compact visual guide. "
+        "The ZIP is a snapshot of the same master. Delivery byte parts are portions "
+        "of that ZIP, never separate datasets.", "",
+    ]
+    return "\n".join(lines)
+
+
 def build(root=ROOT):
     """Consolidate known evidence in-place without searching or mutating external sources."""
     global ROOT
@@ -661,6 +825,10 @@ def build(root=ROOT):
     )
     raw_overview = (out / "overview.html").read_bytes()
     files.append({"name": "overview.html", "sha256": sha(raw_overview), "bytes": len(raw_overview)})
+    overview = dataset_overview(summary, inventory, population)
+    (out / "DATASET-OVERVIEW.md").write_text(overview, encoding="utf-8")
+    overview_bytes = (out / "DATASET-OVERVIEW.md").read_bytes()
+    files.append({"name": "DATASET-OVERVIEW.md", "sha256": sha(overview_bytes), "bytes": len(overview_bytes)})
     (out / "body-index.json").write_text(json.dumps(workbook_totals, ensure_ascii=False) + "\n")
     (out / "README.txt").write_text(
         SCOPE + "\n\nStart at manifest.json. Join evidence.contentId to contents.id "
@@ -673,7 +841,8 @@ def build(root=ROOT):
         "while undecoded binary and credential-flagged bodies stay pending. "
         "register-catalog.jsonl demotes former registers to source evidence; "
         "use npm run rules:register:refresh as the sole master refresh command. "
-        "Open overview.html for a readable summary. No new source search, "
+        "Start with DATASET-OVERVIEW.md for full-dataset analysis; "
+        "open overview.html for a compact summary. No new source search, "
         "legal validation or policy activation is implied.\n"
     )
     for name in ["body-index.json", "README.txt"]:
@@ -694,6 +863,7 @@ def build(root=ROOT):
     temporary_index.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
     temporary_archive.replace(archive)
     temporary_index.replace(index)
+    (root / "research/rules-inventory/README.md").write_bytes(overview_bytes)
     print(json.dumps({k: summary[k] for k in [
         "evidenceOccurrences", "distinctContentNodes", "sourceSnapshots",
         "sharedDefinitions", "byEvidenceKind", "workbooks", "archiveLocator",
@@ -712,6 +882,8 @@ def check(root=ROOT):
         if sha(raw) != entry["sha256"] or len(raw) != entry["bytes"]:
             raise ValueError("A bound input changed; refresh the portable corpus.")
     with zipfile.ZipFile(safe_path(root, summary["archiveLocator"])) as bundle:
+        if safe_path(root, "research/rules-inventory/README.md").read_bytes() != bundle.read("DATASET-OVERVIEW.md"):
+            raise ValueError("The dataset overview differs from its packaged version.")
         for entry in summary["outputFiles"]:
             raw = bundle.read(entry["name"])
             if sha(raw) != entry["sha256"] or len(raw) != entry["bytes"]:

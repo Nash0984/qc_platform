@@ -71,8 +71,21 @@ test('local discovery includes prior sources outside historical subfolder allowl
         parameters: {amount: 0, units: 'cents', optional: null},
       }));
     }
+    const derivedViews = [
+      'research/rules-inventory/portable-corpus-index.json',
+      'research/rules-inventory/README.md',
+    ];
+    for (const locator of derivedViews) {
+      const target = join(root, locator);
+      await mkdir(join(target, '..'), {recursive: true});
+      await writeFile(target, 'Generated view, not a source body');
+    }
     const snapshots = new Map<string, unknown>();
     const sources = await collectInventorySources(root, snapshots);
+    for (const locator of derivedViews) {
+      assert.ok(!sources.some(source => source.locator === locator));
+      assert.ok(!snapshots.has(locator));
+    }
     for (const locator of locators) {
       assert.ok(sources.some(source => source.locator === locator));
       assert.deepEqual(snapshots.get(locator), {
