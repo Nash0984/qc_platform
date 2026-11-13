@@ -61,6 +61,6 @@ if (process.argv.includes('--check')) {
   await mkdir('generated-artifacts', {recursive: true});
   await writeFile(OUT, JSON.stringify(exportData, null, 2) + '\n');
   console.log(
-    `Wrote ${OUT}: ${inventory.sources.length} sources; ${inventory.captured.totalOccurrences} rule-shaped occurrences. No database queried or changed.`,
+    `Wrote compatibility projection ${OUT}: ${inventory.sources.length} sources; ${inventory.captured.totalOccurrences} projected candidates, NOT the whole corpus. Authoritative entry: research/rules-inventory/portable-corpus-index.json. Refresh the master with npm run rules:register:refresh. No database queried or changed.`,
   );
 }

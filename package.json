@@ -65,6 +65,8 @@
     "rules:inventory:check": "node --import tsx tools/dev/rules_inventory.ts --check",
     "rules:corpus": "python3 -I tools/dev/unify_rules_corpus.py",
     "rules:corpus:check": "python3 -I tools/dev/unify_rules_corpus.py --check",
+    "rules:register:refresh": "npm run rules:inventory && npm run rules:corpus && npm run rules:inventory && npm run rules:corpus:check",
+    "rules:register:check": "npm run rules:inventory:check && npm run rules:corpus:check",
     "rules:recover": "python3 -I tools/dev/recover_prior_inventory.py --capture",
     "rules:recover:check": "python3 -I tools/dev/recover_prior_inventory.py",
     "rules:repositories": "python3 -I tools/dev/capture_repository_sources.py --capture",

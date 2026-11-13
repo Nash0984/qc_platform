@@ -184,7 +184,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       const downloaded = page.waitForEvent('download');
       await page
         .getByRole('button', {
-          name: 'Download full inventory JSON',
+          name: 'Download compatibility JSON',
           exact: true,
         })
         .click();
@@ -263,7 +263,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       assert.equal(exported.databaseSchemaCapture.matchesSourceBytes, true);
       assert.equal(exported.databaseSchemaCapture.queryObservedAt, null);
       const glossaryDownload = page.waitForEvent('download');
-      await page.getByRole('button', {name: 'Download glossary CSV'}).click();
+      await page.getByRole('button', {name: 'Download projection glossary CSV'}).click();
       const glossaryFile = await glossaryDownload;
       assert.equal(
         glossaryFile.suggestedFilename(),

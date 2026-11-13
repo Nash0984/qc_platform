@@ -117,6 +117,15 @@ export interface HistoricalDatabaseSchemaCapture {
 }
 
 export interface Inventory {
+  portableCorpus?: {
+    evidenceOccurrences: number;
+    distinctContentNodes: number;
+    sourceSnapshots: number;
+    sourceBodyFiles?: number;
+    sharedDefinitions: number;
+    byEvidenceKind: Record<string, number>;
+    scope: string;
+  } | null;
   portfolioCapture?: {
     completePortfolioInspection: false;
     repositories: {

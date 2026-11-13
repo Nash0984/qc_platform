@@ -274,14 +274,9 @@ export async function collectInventorySources(
   // These are existing registers/staging roots, not a policy-scope exclusion
   // list. The rest of the portfolio remains an explicit outstanding census.
   const roots = [
-    'settings/rules',
-    'settings/sources/manifest.json',
-    'research/rules-staging',
-    'research/rules-mining',
-    'research/rules-inventory',
-    'research/jawn-rule-cards',
-    'research/sources.json',
-    'analysis/jawnarch/harvest',
+    'settings',
+    'research',
+    'analysis',
   ];
   let reviews: z.infer<typeof reviewSchema>['reviews'] = [];
   try {
@@ -887,12 +882,16 @@ export async function buildRulesInventory(
       ruleCompleteness: z.literal('not_established'),
       uniqueLegalRuleCount: z.null(),
       schemaContract: z.record(z.string(), z.string()),
+      singleWriter: z.string().optional(),
+      registerConsolidation: z.record(z.string(), z.unknown()).optional(),
     }).parse(index);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   return {
     schemaVersion: 2 as const,
+    registerRole: 'compatibility_projection_not_the_master_corpus' as const,
+    authoritativeEntryPoint: 'research/rules-inventory/portable-corpus-index.json',
     scope: INVENTORY_SCOPE,
     portableCorpus,
     generatedAt: new Date().toISOString(),

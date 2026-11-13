@@ -23,6 +23,10 @@ Keep the reusable nationwide source corpus product-neutral and lossless. Use str
 
 **Why:** The owner explicitly wants the collected material available to any U.S. safety-net/tax rules engine and warned that a large spreadsheet would become unwieldy.
 
+One operational inventory master must bind earlier registers as preserved source evidence; compatibility exports are not competing masters. Refreshes must retain historical bodies/observations and reuse unchanged identities. Do not delete original evidence or call consolidation complete merely because another index was created.
+
+**Why:** The owner repeatedly challenged earlier single-source-of-truth claims that had not accounted for all saved registers and source bodies.
+
 The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
 
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
