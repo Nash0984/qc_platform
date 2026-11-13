@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+import type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
+export type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
+
 /**
  * @file Types for the source-inventory API response and its traceability assets.
  * @module pages/rules/source_inventory_types
@@ -45,6 +48,14 @@ export interface CapturedRecord {
   declaredTaxYear: string | number | null;
   sourceDeclaredProduct: string | null;
   representation: string;
+  termKeys: {
+    program: string;
+    jurisdiction: string;
+    kind: string;
+    status: string;
+    representation: string;
+    product: string | null;
+  };
   identity: string;
   occurrenceId: string;
   contentSha256: string;
@@ -62,6 +73,7 @@ export interface CapturedRecord {
 export interface CapturedRuleSourceField {
   path: string;
   key: string;
+  termKey: string;
   value: unknown;
 }
 
@@ -85,7 +97,7 @@ export interface CapturedRuleSourceDetail {
 }
 
 export interface HistoricalDatabaseSchemaCapture {
-  schemaVersion: 1;
+  schemaVersion: 2;
   sourceLocator: string;
   sourceSha256: string;
   registerDate: string | null;
@@ -141,6 +153,7 @@ export interface Inventory {
   scope: string;
   generatedAt: string;
   limitations: string[];
+  glossary: InventoryGlossaryEntry[];
   installed: {
     totalRecords: number;
     byProgram: {
@@ -148,12 +161,18 @@ export interface Inventory {
       records: number;
       kinds: Record<string, number>;
       statuses: Record<string, number>;
+      termKeys: {
+        program: string;
+        kinds: Record<string, string>;
+        statuses: Record<string, string>;
+      };
     }[];
   };
   captured: {
     records: CapturedRecord[];
     byProgram: {
       program: string;
+      termKey: string;
       occurrences: number;
       distinctPayloads: number;
       jurisdictions: number;
@@ -176,6 +195,14 @@ export interface Inventory {
     records: {
       occurrenceId: string;
       kind: string;
+      termKeys: {
+        kind: string;
+        representation: string;
+        program: string | null;
+        jurisdiction: string | null;
+        status: string | null;
+        inspection: string;
+      };
       name: string;
       representation: string;
       programNamespace: string | null;

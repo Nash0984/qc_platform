@@ -2193,9 +2193,10 @@
                         "properties": {
                           "path": {"type": "string"},
                           "key": {"type": "string"},
+                          "termKey": {"type": "string"},
                           "value": {}
                         },
-                        "required": ["path", "key", "value"],
+                        "required": ["path", "key", "termKey", "value"],
                         "additionalProperties": false
                       }
                     },
@@ -2206,9 +2207,10 @@
                         "properties": {
                           "path": {"type": "string"},
                           "key": {"type": "string"},
+                          "termKey": {"type": "string"},
                           "value": {}
                         },
-                        "required": ["path", "key", "value"],
+                        "required": ["path", "key", "termKey", "value"],
                         "additionalProperties": false
                       }
                     }

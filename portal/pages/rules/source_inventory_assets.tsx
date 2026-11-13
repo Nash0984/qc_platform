@@ -11,6 +11,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {Chip, Empty} from '@/components/app/bits';
 import {HistoricalDatabaseSchema} from './source_inventory_database_schema';
+import {InventoryTerm} from './source_inventory_glossary';
 import type {Inventory, SourceCapture} from './source_inventory_types';
 
 const readable = (value: string) =>
@@ -224,7 +225,11 @@ export function SourceInventoryAssets({
                 className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-[minmax(10rem,1fr)_repeat(4,minmax(6rem,auto))] sm:items-center"
               >
                 <h4 className="break-all font-mono font-semibold">
-                  {item.program}
+                  <InventoryTerm
+                    termKey={item.termKey}
+                    value={item.program}
+                    glossary={data.glossary}
+                  />
                 </h4>
                 <p className="text-sm">
                   <span className="font-semibold">
@@ -329,7 +334,19 @@ export function SourceInventoryAssets({
                   <div className="min-w-0">
                     <h4 className="break-words font-semibold">{item.name}</h4>
                     <p className="text-sm text-muted-foreground">
-                      {readable(item.kind)} · {readable(item.representation)}
+                      <InventoryTerm
+                        termKey={item.termKeys.kind}
+                        value={item.kind}
+                        displayValue={readable(item.kind)}
+                        glossary={data.glossary}
+                      />{' '}
+                      ·{' '}
+                      <InventoryTerm
+                        termKey={item.termKeys.representation}
+                        value={item.representation}
+                        displayValue={readable(item.representation)}
+                        glossary={data.glossary}
+                      />
                     </p>
                   </div>
                   <Chip tone="neutral">Source metadata · not approval</Chip>
@@ -338,17 +355,44 @@ export function SourceInventoryAssets({
                   <div>
                     <dt className="font-semibold">Source program namespace</dt>
                     <dd className="break-all font-mono">
-                      {item.programNamespace ?? 'Unknown'}
+                      {item.programNamespace ? (
+                        <InventoryTerm
+                          termKey={item.termKeys.program!}
+                          value={item.programNamespace}
+                          glossary={data.glossary}
+                        />
+                      ) : (
+                        'Unknown'
+                      )}
                     </dd>
                   </div>
                   <div>
                     <dt className="font-semibold">Jurisdiction code</dt>
-                    <dd>{item.jurisdiction ?? 'Unknown'}</dd>
+                    <dd>
+                      {item.jurisdiction ? (
+                        <InventoryTerm
+                          termKey={item.termKeys.jurisdiction!}
+                          value={item.jurisdiction}
+                          glossary={data.glossary}
+                        />
+                      ) : (
+                        'Unknown'
+                      )}
+                    </dd>
                   </div>
                   <div>
                     <dt className="font-semibold">Source status</dt>
                     <dd>
-                      {item.sourceStatus ?? 'Unknown'} — not current approval
+                      {item.sourceStatus ? (
+                        <InventoryTerm
+                          termKey={item.termKeys.status!}
+                          value={item.sourceStatus}
+                          glossary={data.glossary}
+                        />
+                      ) : (
+                        'Unknown'
+                      )}{' '}
+                      — not current approval
                     </dd>
                   </div>
                   <div>
@@ -367,8 +411,12 @@ export function SourceInventoryAssets({
                   <div>
                     <dt className="font-semibold">Extraction inspection</dt>
                     <dd>
-                      {readable(item.inspection)}; does not certify full
-                      inspection
+                      <InventoryTerm
+                        termKey={item.termKeys.inspection}
+                        value={item.inspection}
+                        glossary={data.glossary}
+                      />
+                      ; does not certify full inspection
                     </dd>
                   </div>
                   <div className="sm:col-span-2">
