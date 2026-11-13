@@ -3,13 +3,13 @@
   "scope": "All United States social safety-net benefits and tax programs, at every applicable federal, state, DC, territorial, tribal, county, city, special district and other jurisdictional level, including historical rules, cross-program interactions, policy parameters, axioms and process logic. No fixed program list or application schema determines inclusion.",
   "productNeutral": true,
   "projectionLocator": "generated-artifacts/rules-inventory.json",
-  "projectionSha256": "526a0b52a6cd827142e47411acbe37543f8fe8fb1ee501d2090a53572fece4fa",
+  "projectionSha256": "311ab5b4524e5fbaf6ab69018042f19ac0acb4aa0b9298cf6d3151b40636287f",
   "authoritativeRole": "Shared evidence index over original registers; not a replacement policy authority.",
   "singleWriter": "npm run rules:register:refresh",
   "registerConsolidation": {
     "activeMaster": "research/rules-inventory/portable-corpus-index.json",
-    "sourceRegisterDocuments": 580,
-    "bytePreservedDocuments": 578,
+    "sourceRegisterDocuments": 581,
+    "bytePreservedDocuments": 579,
     "withheldDocuments": [
       "settings/sources/raw/va-medicaid-expansion-adults-page-2026-10-17.htm",
       "settings/sources/raw/va-medicaid-work-requirement-page-2026-10-17.htm"
@@ -35,10 +35,10 @@
     ]
   },
   "historicalEvidenceRetention": "Previous evidence/content/source nodes and native body files are inherited on refresh; unchanged observations are not duplicated.",
-  "previousIndexSha256": "7e24d366972a3fd74e17c771b5bfba78f1efbb1a42ae0eb1d8005c213222af1a",
-  "evidenceOccurrences": 144672,
-  "distinctContentNodes": 143871,
-  "sourceSnapshots": 12618,
+  "previousIndexSha256": "2abc521b7c1e40e7fa20f7d090ea6650c9ae768373e561fd210030214ad2faae",
+  "evidenceOccurrences": 144673,
+  "distinctContentNodes": 143872,
+  "sourceSnapshots": 12619,
   "sharedDefinitions": 23389,
   "sourceBodyFiles": 22348,
   "repositoryBodyAudit": {
@@ -1997,7 +1997,7 @@
     "native_workbook_capture": 54,
     "notion_returned_representation": 92,
     "notion_search_capture": 2,
-    "original_register_or_source": 578,
+    "original_register_or_source": 579,
     "reconstructed_source_body": 10988,
     "repository_body_pending": 214,
     "repository_file_reference": 12130,
@@ -2036,8 +2036,8 @@
   "inputFiles": [
     {
       "locator": "tools/dev/unify_rules_corpus.py",
-      "sha256": "f3092f5adb5f23544baac709698eb060c3e1fd47f284cd88a579da993d449862",
-      "bytes": 44960
+      "sha256": "a3fde28f1e3c42dd53cb48b854b7241b733310a50c48050d353439b9fe365319",
+      "bytes": 56035
     },
     {
       "locator": "tools/dev/extract_inventory_workbooks.py",
@@ -4123,6 +4123,11 @@
       "locator": "research/state-rule-sources-2026-10-14.md",
       "sha256": "214899fb61fb37872bf296142ca9f3c5a100ca9ceab32fc87fb1ecc91152f138",
       "bytes": 23150
+    },
+    {
+      "locator": "research/superhuman-communications-assessment-2026-11-13.html",
+      "sha256": "a245413ae68e0ff3ebefec9457428652bc45dcdd2378395a8e99115c72d4bb91",
+      "bytes": 61732
     },
     {
       "locator": "research/tax-preparation-qc-competitors.md",
@@ -63688,18 +63693,18 @@
   "outputFiles": [
     {
       "name": "contents.jsonl",
-      "sha256": "b4984cebe9d066dce90fdc652f38ea191ed64258125e947a2fc48cffd6d0d574",
-      "bytes": 269173704
+      "sha256": "b5548fb938095a1330ad16750579f174e0e42b15b4a23a013547dd072c451bf2",
+      "bytes": 269236210
     },
     {
       "name": "evidence.jsonl",
-      "sha256": "952543ab091b0e33ea3e8fb4315c21f04f2c221e41394673cc8637e25f075154",
-      "bytes": 154076988
+      "sha256": "7931bcee8302ccf26ba8fe048f0c108195e9c106c65676d68a6805bdb465a160",
+      "bytes": 154078358
     },
     {
       "name": "sources.jsonl",
-      "sha256": "4c311a4e49730dd66e7bafb7da9d43f707d21a0d558a47330ae436587fa3a76e",
-      "bytes": 8036347
+      "sha256": "86d9a4cd056bc5c8b9565a69490ef1f9da0b15a2c02aaf8ce7fdfc376fa92525",
+      "bytes": 8036784
     },
     {
       "name": "glossary.jsonl",
@@ -63708,8 +63713,8 @@
     },
     {
       "name": "register-catalog.jsonl",
-      "sha256": "ba05207201dc86a8d904fee2584282d82c5203cb338f644fb89504a202fc924d",
-      "bytes": 895064
+      "sha256": "2b17bfa0485b06d92a85a5c17d3682e4843bb91e34a086e039160a398f79276c",
+      "bytes": 896444
     },
     {
       "name": "source-bodies/00005745f9f9bb27b950bd7a3584e925dc224ad792a83989d4225b437595acfc.yaml",
@@ -197801,8 +197806,13 @@
     },
     {
       "name": "overview.html",
-      "sha256": "77dfb52ac97788b338ac2793bc909f96ef043f836847ffbef9db2155ab74d10d",
+      "sha256": "320a3d3be331b1bdcfd8dd869878e9a54fcffac5f5120cc2698f261c8fa9304f",
       "bytes": 5636
+    },
+    {
+      "name": "DATASET-OVERVIEW.md",
+      "sha256": "eab8a6225e2fb4f73f650b0bdb24a4083f5a95f94d3282e582c242b75a47ae59",
+      "bytes": 96851
     },
     {
       "name": "body-index.json",
@@ -197811,8 +197821,8 @@
     },
     {
       "name": "README.txt",
-      "sha256": "4a764548ab16ba9a09e8395d05dff971db5d3978e30f6299b19bcfc042f8f80a",
-      "bytes": 1217
+      "sha256": "464fe5a79cf91fe82fe246c3ac21680b8cd1fcaa8cf0dfc7930f54bc061060cb",
+      "bytes": 1274
     }
   ],
   "unavailableSources": [],

@@ -12,8 +12,54 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 
+test('holistic overview separates whole-corpus measures from scoped coverage and escapes source labels', () => {
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
+import importlib.util
+from pathlib import Path
+spec=importlib.util.spec_from_file_location("corpus", Path.cwd()/"tools/dev/unify_rules_corpus.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+summary=dict(scope="All programs and jurisdictions", evidenceOccurrences=12345,
+ distinctContentNodes=12000,sourceSnapshots=4,sourceBodyFiles=7,sharedDefinitions=8,
+ byEvidenceKind={"canonical_candidate":2,"synthetic_kind":12343},workbooks=[],
+ repositoryBodyAudit={"counts":{"pending":1}},unavailableSources=[])
+inventory={"captured":{"records":[{"jurisdiction":"Tribe|A","program":"Tax\nCredit"},
+ {"jurisdiction":None,"program":None}],"identitiesWithDifferentPayloads":1},
+ "sources":[{"inspection":"content_read_partial"}]}
+text=m.dataset_overview(summary,inventory,None)
+assert "12,345" in text and "| synthetic_kind | 12343 |" in text
+assert "Tribe\\|A" in text and "Tax Credit" in text and "[unrecorded]" in text
+assert "subset contains 2 observations" in text
+assert "not all source-body" in text and "Unique legal rules | Not established" in text
+assert "content_read_partial" in text and "not a separate register" in text
+assert text==m.dataset_overview(summary,inventory,None)
+assert inventory["captured"]["records"][0]["program"]=="Tax\nCredit"
+population={"totalJsonlRows":10,"counts":{},"typescript":{
+ "objects":4,"distinctExactSourceBodies":3,"nonemptyLiteralSolverBodies":2,
+ "distinctExactLiteralSolverBodies":1,"literalProgramLabels":{"Other":4},
+ "literalJurisdictionLabels":{"XX":4}}}
+text=m.dataset_overview(summary,inventory,population)
+assert "| Other | 4 |" in text and "not a joint coverage matrix" in text
+assert "string deduplication does not determine legal-rule identity" in text
+print("holistic-overview: ok")
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
+  assert.match(output, /holistic-overview: ok/);
+});
+
 test('portable graph retains unknown programs, all fields, overlap and separate jurisdiction layers', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import importlib.util, json, tempfile
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("corpus", Path.cwd()/"tools/dev/unify_rules_corpus.py")
@@ -44,12 +90,20 @@ with tempfile.TemporaryDirectory() as tmp:
     except ValueError:pass
     else:raise AssertionError("path traversal accepted")
 print("portable-guards: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /portable-guards: ok/);
 });
 
 test('segmented source bodies are reconstructed exactly and incomplete sequences fail closed', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import importlib.util, tempfile, json
 from pathlib import Path
 from types import SimpleNamespace
@@ -78,12 +132,20 @@ with tempfile.TemporaryDirectory() as tmp:
     else:raise AssertionError("mismatched source segments accepted")
     finally:bad.finish([])
 print("portable-segments: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /portable-segments: ok/);
 });
 
 test('repository bodies are content-inspected without filename filters and flagged credentials stay unexported', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import importlib.util, tempfile, json, hashlib, gzip
 from pathlib import Path
 def load(name):
@@ -123,12 +185,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert bodies[0][1] in exported and bodies[1][1] in exported
     assert any("unexpectedProgram" in x["labels"] for x in ledger.fields.values())
 print("repository-bodies: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /repository-bodies: ok/);
 });
 
 test('refresh inherits prior evidence and native bodies without duplicating unchanged observations', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import importlib.util, tempfile, json, zipfile
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("corpus",Path.cwd()/"tools/dev/unify_rules_corpus.py")
@@ -155,12 +225,20 @@ with tempfile.TemporaryDirectory() as tmp:
     text=(root/"new/contents.jsonl").read_text()
     assert "historic value" in text and "new value" in text
 print("history-retention: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /history-retention: ok/);
 });
 
 test('compressed sources preserve complete payloads and reject secrets, corruption, expansion overflow and TAR containers', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import importlib.util, gzip, io, tarfile
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("repo",Path.cwd()/"tools/dev/corpus_repository.py")
@@ -185,6 +263,9 @@ with tarfile.open(fileobj=stream,mode="w") as archive:
     member=tarfile.TarInfo("synthetic.txt");member.size=1;archive.addfile(member,io.BytesIO(b"x"))
 assert r.decode_saved_body(gzip.compress(stream.getvalue()),[])[1]["state"]=="archive_container_pending"
 print("compressed-guards: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /compressed-guards: ok/);
 });
