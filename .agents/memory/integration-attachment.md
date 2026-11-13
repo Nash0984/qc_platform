@@ -3,11 +3,11 @@ name: Integration attachment state
 description: Verify usable platform status after attachment and preserve working bindings when duplicate-account limits apply.
 ---
 
-Treat an attachment callback's success as an attempted configuration change, not proof the route is usable. Recheck the integration catalog and distinguish `ready`, saved credential health, and reconnect capability.
+Verify actual functionality with a minimally scoped read-only operation before declaring a provider unavailable. Catalog status, attachment success, saved credential health and usable access are distinct evidence.
 
-**Why:** Existing GitHub and Lazyweb routes could remain `connect` despite authorization notes or attachment attempts, while reauthorization context reported healthy credentials and no supported reconnect action. Repeating attachment or requesting tokens would not resolve that discrepancy.
+**Why:** Lazyweb's registered MCP functions successfully returned health and category data even while its catalog row said `connect`. GitHub repository access also worked through the existing CLI; this did not establish whether the separate SDK route worked. Catalog-only reporting had wrongly portrayed working providers as unavailable.
 
-**How to apply:** Use the platform attachment flow once for each explicitly authorized handle, preserve exact errors, and report unresolved status honestly. Do not probe credentials merely to check connection presence or force a reconnect when the platform does not offer it.
+**How to apply:** Test a registered, documented read-only MCP function or an existing authorized CLI when appropriate. Report each tested access route accurately: a separate untested SDK route is not proof the whole provider is broken. Follow the SDK's credential-access requirements, never fetch credentials merely to check presence, and do not ask the owner to reconnect a functioning service. Retain catalog discrepancies as diagnostic metadata rather than blockers to working access.
 
 Preserve a working Linear API binding when another saved Linear connection cannot be attached alongside it.
 
