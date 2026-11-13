@@ -411,6 +411,19 @@ def build(root=ROOT):
         ledger, root, inventory["portfolioCapture"]["repositories"],
         bind, safe_path, sha,
     )
+    # This is derived accounting evidence inside the same master, not another rule register.
+    population = None
+    population_path = root / "research/rules-inventory/compressed-source-reconciliation.json"
+    if population_path.exists():
+        bind("tools/dev/reconcile_compressed_sources.mjs")
+        _, raw, identity = bind(str(population_path.relative_to(root)))
+        population = json.loads(raw)
+        native_files = {entry["name"]: entry for entry in ledger.body_files.values()}
+        for dataset in population["datasets"]:
+            native = native_files.get(dataset["nativeBody"])
+            if not native or native["sha256"] != dataset["sha256"] or native["bytes"] != dataset["bytes"]:
+                raise ValueError("Compressed-population accounting refers to an unavailable native source.")
+        ledger.add("compressed_population_reconciliation", identity, "", population)
     # Include all three previous workbooks, all sheets and every original field.
     spec = importlib.util.spec_from_file_location("workbooks", root / "tools/dev/extract_inventory_workbooks.py")
     extractor = importlib.util.module_from_spec(spec)
@@ -499,6 +512,16 @@ def build(root=ROOT):
         "sharedDefinitions": len(ledger.fields),
         "sourceBodyFiles": len(ledger.body_files),
         "repositoryBodyAudit": repository_audit,
+        "compressedPopulationAccounting": None if population is None else {
+            "sourceLocator": str(population_path.relative_to(root)),
+            "scope": population["scope"],
+            "totalJsonlRows": population["totalJsonlRows"],
+            "counts": population["counts"],
+            "typescriptObjects": population["typescript"]["objects"],
+            "distinctObjectSourceBodies": population["typescript"]["distinctExactSourceBodies"],
+            "priorObjectLocationMatches": population["typescript"]["priorLocationMatches"],
+            "previousCompressedAccountingMatches": population["priorWorkReused"]["previousCompressedRecordAccountingMatches"],
+        },
         "byEvidenceKind": dict(sorted(ledger.kinds.items())),
         "workbooks": [{k: v for k, v in b.items() if k != "bodyDocuments"} for b in workbook_totals],
         "inputFiles": inputs, "outputFiles": files, "unavailableSources": issues,
@@ -521,6 +544,28 @@ def build(root=ROOT):
         + format(count, ",") + "</td></tr>"
         for kind, count in sorted(ledger.kinds.items())
     )
+    population_html = ""
+    if population is not None:
+        metrics = [
+            ("Path/format observations, not rules", population["counts"].get("path_metadata", 0)),
+            ("Search-log events, not individual rules", population["counts"].get("search_log_event", 0)),
+            ("QC rule rows: one already captured source collection", population["counts"].get("stored_rule_row", 0)),
+            ("TypeScript object captures, including overlap", population["typescript"]["objects"]),
+            ("Distinct exact TypeScript object bodies", population["typescript"]["distinctExactSourceBodies"]),
+            ("Object captures at previously recorded source locations", population["typescript"]["priorLocationMatches"]),
+        ]
+        population_html = (
+            '<h2>Recovered compressed-source accounting</h2><p>'
+            'These measures concern saved compressed captures, not the portfolio-wide rule total. '
+            'The earlier 638,221-row population reconciles to file/path observations and search logs. '
+            'The QC collection is only one source. Complete native captures remain preserved; '
+            'matching text, solver fields and source locations are not certified eligibility coverage.</p>'
+            '<table><caption>Separate, overlapping populations—do not add as rules</caption>'
+            '<thead><tr><th scope="col">Measure</th><th scope="col">Count</th></tr></thead><tbody>'
+            + "".join('<tr><th scope="row">' + html.escape(label) + '</th><td>'
+                      + format(count, ",") + '</td></tr>' for label, count in metrics)
+            + '</tbody></table>'
+        )
     (out / "overview.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -538,7 +583,7 @@ def build(root=ROOT):
         'formulas as text, citations, units and unknown fields. Federal and jurisdiction-specific '
         'layers are not substituted for each other.</p><table><caption>Evidence by representation</caption>'
         '<thead><tr><th scope="col">Representation</th><th scope="col">Occurrences</th></tr></thead><tbody>'
-        + rows + '</tbody></table><h2>Use with any rules engine</h2><p>Join '
+        + rows + '</tbody></table>' + population_html + '<h2>Use with any rules engine</h2><p>Join '
         '<code>evidence.jsonl.contentId</code> to <code>contents.jsonl.id</code>, '
         'and <code>evidence.jsonl.sourceId</code> to <code>sources.jsonl.id</code>. '
         'Keys use the product-neutral <code>urn:us-rules:</code> namespace. '
