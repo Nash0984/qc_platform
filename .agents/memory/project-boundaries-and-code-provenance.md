@@ -19,6 +19,10 @@ Whole-corpus questions must include existing saved workbook body collections and
 
 **Why:** Repeatedly reporting a smaller normalized register understated material already saved elsewhere and obscured unfinished projection/reconciliation work.
 
+Keep the reusable nationwide source corpus product-neutral and lossless. Use streamable, linked machine records and native-format source bodies as the master; spreadsheets are derived summary views, not the authoritative store. Preserve federal and jurisdiction-specific layers, historical versions and unknown fields without application-specific inclusion filters.
+
+**Why:** The owner explicitly wants the collected material available to any U.S. safety-net/tax rules engine and warned that a large spreadsheet would become unwieldy.
+
 The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
 
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.

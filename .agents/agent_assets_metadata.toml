@@ -112,3 +112,31 @@ mtime_ms = 1794579852110
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/811ffc0a-1da1-4074-ae20-dd02e6e90090/4a1d9820-771c-43c8-ab93-81b2884959f5"
 storage_version_token = "1794579917054340"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Xmq4-DQiPGnLHuCDOVbl1"
+uri = "file://generated-artifacts/portable-rules-corpus.zip"
+type = "unspecified"
+title = "Portable U.S. benefits and tax rules corpus"
+description = "47 MB package: linked JSONL register, original YAML and reconstructed JSON bodies, source provenance, shared glossary and checksummed manifest. Evidence counts are not unique legal-rule counts."
+logical_id = "11eeb2c9-3f76-4993-bb22-c257b9a2075a"
+content_hash = "sha256:89463464c6dba459666669a7223bf56384f81708420edf7014519e2cdc09c583"
+size = 47461376
+mtime_ms = 1794585336736
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/11eeb2c9-3f76-4993-bb22-c257b9a2075a/b217f1b6-3db1-4e90-9371-d71167fada5c"
+storage_version_token = "1794585502433556"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "YdWbTqKUIKBOBv7RH41Ii"
+uri = "file://generated-artifacts/portable-rules-corpus/overview.html"
+type = "html"
+title = "Rules corpus overview and format guide"
+description = "Readable summary of the consolidated corpus, native formats, common keys, reuse instructions and remaining inspection limits."
+logical_id = "d5687835-9ebc-43f8-ba5d-c769b0208f70"
+content_hash = "sha256:b1e17ce5ab265e5d12957995607de41a47600e25da88ec750d3e835444fb937b"
+size = 3770
+mtime_ms = 1794585316610
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d5687835-9ebc-43f8-ba5d-c769b0208f70/0bcef55a-6581-4c08-b967-5fe0558b27ee"
+storage_version_token = "1794585503761833"
+content_type = "text/html"

@@ -63,6 +63,8 @@
     "rules:hash": "tsx scripts/backfill_snippet_hashes.ts",
     "rules:inventory": "node --import tsx tools/dev/rules_inventory.ts",
     "rules:inventory:check": "node --import tsx tools/dev/rules_inventory.ts --check",
+    "rules:corpus": "python3 -I tools/dev/unify_rules_corpus.py",
+    "rules:corpus:check": "python3 -I tools/dev/unify_rules_corpus.py --check",
     "rules:recover": "python3 -I tools/dev/recover_prior_inventory.py --capture",
     "rules:recover:check": "python3 -I tools/dev/recover_prior_inventory.py",
     "rules:repositories": "python3 -I tools/dev/capture_repository_sources.py --capture",
