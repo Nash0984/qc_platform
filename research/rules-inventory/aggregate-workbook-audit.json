@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "method": "Read all worksheet cells from three existing saved XLSX archives using Python standard-library ZIP/XML decoding; count data rows and exact source-path/location fields. This is structural accounting, not full semantic review.",
+  "sourceDirectory": "generated-artifacts/source-census/jawnarch-prior-inventory",
+  "overlapReconciled": false,
+  "uniqueLegalRuleTotal": null,
+  "observations": [
+    {
+      "workbook": "policyengine-us-candidate-corpus.xlsx",
+      "sheet": "Complete parameter YAML",
+      "dataRows": 5985,
+      "distinctSourcePaths": 5964,
+      "storedContentField": "Complete original YAML source"
+    },
+    {
+      "workbook": "policyengine-us-candidate-corpus.xlsx",
+      "sheet": "Python function locations",
+      "dataRows": 5878,
+      "distinctSourcePaths": 4550,
+      "distinctPathStartLinePairs": 5878,
+      "limitation": "Function locations, not complete function bodies in this worksheet."
+    },
+    {
+      "workbook": "policyengine-us-policy-tests.xlsx",
+      "sheet": "Complete test and other YAML",
+      "dataRows": 4668,
+      "distinctSourcePaths": 4635,
+      "storedContentField": "Complete original YAML source",
+      "limitation": "Tests and other YAML are separate from policy-rule totals."
+    },
+    {
+      "workbook": "jawn-policy-rule-inventory.xlsx",
+      "sheet": "Rule-shaped objects",
+      "dataRows": 2718,
+      "distinctSourcePaths": 507,
+      "distinctPathLocatorPairs": 2718,
+      "limitation": "Source locations and logic initializers, not necessarily complete standalone rules."
+    },
+    {
+      "workbook": "jawn-policy-rule-inventory.xlsx",
+      "sheet": "Structured rule payloads",
+      "dataRows": 391,
+      "distinctSourcePaths": 121,
+      "distinctPathLocatorPairs": 389,
+      "storedContentField": "Complete parsed payload",
+      "limitation": "Segmented rows must be reconstructed; 391 rows are not 391 distinct payloads."
+    },
+    {
+      "workbook": "jawn-policy-rule-inventory.xlsx",
+      "sheet": "Saved rule value snapshots",
+      "dataRows": 1425,
+      "distinctSourceWorkbooks": 3,
+      "distinctWorkbookSheetPairs": 27,
+      "distinctWorkbookSheetRowTriples": 1425,
+      "storedContentField": "Selected non-personal values",
+      "limitation": "Selected snapshot values, not guaranteed complete original rule bodies."
+    }
+  ],
+  "limitations": [
+    "Do not add these overlapping measures to the canonical register as distinct rules.",
+    "The canonical register is a projection subset, not the total saved corpus.",
+    "Reading and counting worksheet cells does not certify policy accuracy, jurisdiction completeness, licensing clearance of third-party corpus contents, source freshness or runtime installation.",
+    "External-corpus provenance remains distinct from owner-authored portfolio code."
+  ]
+}

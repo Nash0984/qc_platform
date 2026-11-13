@@ -15,6 +15,10 @@ For cross-repository rules inventory work, substantive benefit/tax rule bodies, 
 
 **How to apply:** Ground continuation in existing registers and captured source bodies, preserve demonstrated prior inspection, and prioritize reconciliation of substantive policy content over further interface polish or generic constraint classification.
 
+Whole-corpus questions must include existing saved workbook body collections and external-corpus evidence, not just the canonical application's projected rule records. Report complete bodies, segmented rows, source locations, selected values and tests separately; retain overlap as explicit rather than excluding the larger corpus from the answer.
+
+**Why:** Repeatedly reporting a smaller normalized register understated material already saved elsewhere and obscured unfinished projection/reconciliation work.
+
 The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
 
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
