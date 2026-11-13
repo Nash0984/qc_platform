@@ -66,6 +66,18 @@ def projection_hash(inventory):
     }).encode())
 
 
+def native_body_digest(value):
+    """Distinguish original compressed bytes from the preserved expanded body."""
+    if value.get("compression") == "gzip":
+        if value.get("compressedByteSha256") != value.get("originalByteSha256"):
+            raise ValueError("Compressed source identity differs from its original bytes.")
+        digest = value.get("expandedByteSha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+            raise ValueError("An expanded body requires an exact byte identity.")
+        return digest
+    return value.get("originalByteSha256")
+
+
 class Ledger:
     """Deduplicate content nodes, never collapse distinct source observations."""
 
@@ -620,7 +632,7 @@ def check(root=ROOT):
                         original_text_hashes[node["id"]] = sha(value["originalText"].encode())
                     if "bodyFile" in value:
                         member = outputs_by_name.get(value["bodyFile"])
-                        expected_body_hash = value.get("originalByteSha256")
+                        expected_body_hash = native_body_digest(value)
                         if "originalBody" in value:
                             expected_body_hash = sha(value["originalBody"].encode())
                         if not member or (expected_body_hash and member["sha256"] != expected_body_hash):
