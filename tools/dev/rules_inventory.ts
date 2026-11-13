@@ -31,9 +31,9 @@ const exportData = {
       matchesInstalledPayload: null,
     })),
   },
-  shippedSource: {
+  checkedOutSourceRecords: {
     records: readRuleFiles().length,
-    note: 'Checked-out seed records only. Runtime installation is unknown in a source-only export; use the authenticated API for the actual agency database.',
+    note: 'Records found in this workspace checkout. This does not mean the app was published, shared with other users, or deployed; runtime installation is unknown in a source-only export.',
   },
 };
 if (process.argv.includes('--check')) {
