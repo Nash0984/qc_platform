@@ -171,7 +171,7 @@ export function SourceInventory() {
             onClick={() => void download()}
             disabled={downloading}
           >
-            {downloading ? 'Preparing JSON…' : 'Download full inventory JSON'}
+            {downloading ? 'Preparing JSON…' : 'Download compatibility JSON'}
           </button>
           <button
             type="button"
@@ -184,7 +184,7 @@ export function SourceInventory() {
               )
             }
           >
-            Download glossary CSV
+            Download projection glossary CSV
           </button>
         </div>
       }
@@ -207,6 +207,37 @@ export function SourceInventory() {
           limited to SNAP.
         </Banner>
 
+        <section aria-labelledby="shared-corpus-heading" className="space-y-3">
+          <h3 id="shared-corpus-heading" className="text-lg font-bold">
+            Shared rules corpus
+          </h3>
+          {data.portableCorpus ? (
+            <>
+              <p className="text-sm">
+                Recorded master snapshot for reuse across software projects.
+                These are evidence counts, not unique legal rules. The tables
+                and JSON download below are a compatibility projection, not
+                the entire corpus.
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Stat label="Evidence entries" value={data.portableCorpus.evidenceOccurrences} />
+                <Stat label="Source snapshots" value={data.portableCorpus.sourceSnapshots} />
+                <Stat label="Preserved native files" value={number(data.portableCorpus.sourceBodyFiles)} />
+              </div>
+              <p className="text-sm break-words">
+                Master entry point: <code>research/rules-inventory/portable-corpus-index.json</code>.
+                Prior registers are source evidence; downloads and application
+                tables are derived views. Missing source data is not excluded
+                from nationwide scope.
+              </p>
+            </>
+          ) : (
+            <p role="status" className="text-sm">
+              The shared corpus index is not available. The compatibility
+              projection below must not be treated as the whole inventory.
+            </p>
+          )}
+        </section>
         <SourceInventoryCaptures data={data} />
         <SourceInventoryGlossary entries={data.glossary} search={search} />
         <section

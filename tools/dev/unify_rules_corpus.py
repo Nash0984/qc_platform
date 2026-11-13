@@ -12,6 +12,7 @@
 import argparse
 import base64
 import collections
+import fcntl
 import hashlib
 import html
 import importlib.util
@@ -79,6 +80,47 @@ class Ledger:
         self.fields = {}
         self.sources = {}
         self.body_files = {}
+
+    def inherit(self, archive, summary):
+        """Keep historical evidence and native bodies when refreshing the one register."""
+        with zipfile.ZipFile(archive) as bundle:
+            if json.loads(bundle.read("manifest.json")) != summary:
+                raise ValueError("Previous archive and authoritative index disagree.")
+            for name, stream, identities in [
+                ("contents.jsonl", self.contents, self.content_ids),
+                ("evidence.jsonl", self.evidence, self.evidence_ids),
+            ]:
+                with bundle.open(name) as source:
+                    for line in source:
+                        value = json.loads(line)
+                        if value["id"] in identities:
+                            raise ValueError("Previous register contains duplicate identities.")
+                        identities.add(value["id"])
+                        if name == "evidence.jsonl":
+                            self.kinds[value["kind"]] += 1
+                        stream.write(line.decode("utf-8"))
+            with bundle.open("sources.jsonl") as source:
+                for line in source:
+                    value = json.loads(line)
+                    key = value.pop("id")
+                    self.sources[key] = value
+            with bundle.open("glossary.jsonl") as source:
+                for line in source:
+                    value = json.loads(line)
+                    value["labels"] = set(value["labels"])
+                    if "legacyKeys" in value:
+                        value["legacyKeys"] = set(value["legacyKeys"])
+                    self.fields[value["key"]] = value
+            for entry in summary["outputFiles"]:
+                if not entry["name"].startswith("source-bodies/"):
+                    continue
+                path = safe_path(self.directory, entry["name"])
+                path.parent.mkdir(parents=True, exist_ok=True)
+                data = bundle.read(entry["name"])
+                if sha(data) != entry["sha256"]:
+                    raise ValueError("A previous source body is corrupted.")
+                path.write_bytes(data)
+                self.body_files[entry["name"]] = entry
 
     def vocabulary(self, value):
         """Capture every structured field, including previously unknown fields."""
@@ -265,6 +307,12 @@ def build(root=ROOT):
     ledger = Ledger(out)
     inputs = []
     issues = []
+    prior = None
+    prior_index_path = safe_path(root, INDEX)
+    if prior_index_path.exists():
+        prior = json.loads(prior_index_path.read_text())
+        ledger.inherit(safe_path(root, prior["archiveLocator"]), prior)
+    register_catalog = []
 
     def bind(locator):
         path = safe_path(root, locator)
@@ -275,6 +323,11 @@ def build(root=ROOT):
 
     bind("tools/dev/unify_rules_corpus.py")
     bind("tools/dev/extract_inventory_workbooks.py")
+    bind("tools/dev/corpus_repository.py")
+    spec = importlib.util.spec_from_file_location("repository_corpus", root / "tools/dev/corpus_repository.py")
+    repository_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(repository_module)
+    withheld_sources = set()
 
     # Preserve the original authoritative registers, not only their projections.
     for source in inventory["sources"]:
@@ -288,19 +341,53 @@ def build(root=ROOT):
         path, raw, identity = bind(locator)
         if identity["sha256"] != source["sha256"]:
             raise ValueError("The inventory export is stale against an original source.")
-        text = raw.decode("utf-8")
-        ledger.add("original_register_or_source", identity, "", {
-            "originalText": text,
-        }, source)
-        try:
-            ledger.vocabulary(json.loads(text))
-        except json.JSONDecodeError:
-            pass  # Exact non-JSON source text is still retained, never discarded.
+        hits = [kind for kind, pattern in repository_module.PATTERNS if pattern.search(raw)]
+        embedded = not hits
+        if hits:
+            withheld_sources.add(locator)
+            source_value = {"state": "withheld_possible_credentials", "patternKinds": hits}
+            evidence_kind = "source_register_pending"
+        else:
+            evidence_kind = "original_register_or_source"
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                extension = path.suffix.lstrip(".").lower()
+                if not re.fullmatch(r"[a-z0-9]{1,8}", extension):
+                    extension = "bin"
+                body_path = "source-bodies/" + identity["sha256"] + "." + extension
+                target = out / body_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(raw)
+                ledger.body_files[body_path] = {
+                    "name": body_path, "sha256": identity["sha256"],
+                    "bytes": len(raw), "mediaType": "original_binary_source",
+                }
+                source_value = {"bodyFile": body_path, "originalByteSha256": identity["sha256"],
+                                "decoding": "original_bytes_preserved_not_decoded"}
+            else:
+                source_value = {"originalText": text}
+                try:
+                    ledger.vocabulary(json.loads(text))
+                except json.JSONDecodeError:
+                    pass
+        evidence_id = ledger.add(evidence_kind, identity, "", source_value, source)
+        register_catalog.append({
+            **identity, "evidenceId": evidence_id,
+            "originalBytesEmbedded": embedded,
+            "operationalRole": "immutable_source_evidence_not_an_independent_master",
+            "authoritativeEntryPoint": INDEX,
+            "oldInspectionMetadata": source,
+        })
     for record in inventory["sourceRecords"]:
+        if record["locator"] in withheld_sources:
+            continue
         ledger.add("canonical_candidate", {
             "locator": record["locator"], "sha256": record["sourceSha256"],
         }, record["jsonPointer"], record["sourceRecord"], record)
     for record in inventory["supplemental"]["records"]:
+        if record["locator"] in withheld_sources:
+            continue
         if "capturedValue" not in record:
             raise ValueError("A full export with original captured values is required.")
         ledger.add("source_asset:" + record["kind"], {
@@ -308,21 +395,10 @@ def build(root=ROOT):
             "sha256": next(s["sha256"] for s in inventory["sources"] if s["id"] == record["sourceId"]),
         }, record["jsonPointer"], record["capturedValue"],
             {k: v for k, v in record.items() if k != "capturedValue"})
-    # Index every repository file without selecting by title, language or program.
-    for repo in inventory["portfolioCapture"]["repositories"]:
-        path, raw, identity = bind(repo["manifest"])
-        manifest = json.loads(raw)
-        if manifest["revision"] != repo["revision"]:
-            raise ValueError("A repository capture revision no longer matches.")
-        for entry in manifest["entries"]:
-            ledger.add("repository_file_reference", {
-                "repository": manifest["repository"], "revision": manifest["revision"],
-                **identity,
-            }, entry["path"], entry, {
-                "bodyLocation": entry.get("blob"),
-                "bodyEmbedded": False,
-                "inspection": entry.get("inspection", "discovered_unread"),
-            })
+    repository_audit = repository_module.scan_saved_repositories(
+        ledger, root, inventory["portfolioCapture"]["repositories"],
+        bind, safe_path, sha,
+    )
     # Include all three previous workbooks, all sheets and every original field.
     spec = importlib.util.spec_from_file_location("workbooks", root / "tools/dev/extract_inventory_workbooks.py")
     extractor = importlib.util.module_from_spec(spec)
@@ -361,8 +437,23 @@ def build(root=ROOT):
                     body = {"encoding": "utf-8", "originalText": text}
             ledger.add(kind, identity, "", body)
     ledger.finish(inventory["glossary"])
+    source_aliases = collections.defaultdict(list)
+    for record in register_catalog:
+        source_aliases[record["sha256"]].append(record["locator"])
+    for record in register_catalog:
+        aliases = sorted(source_aliases[record["sha256"]])
+        record["exactContentAliases"] = aliases
+        record["canonicalEvidenceLocator"] = aliases[0]
+        record["disposition"] = (
+            "retained_source_evidence" if len(aliases) == 1
+            else "duplicate_content_linked_not_a_separate_master"
+        )
+    (out / "register-catalog.jsonl").write_text(
+        "".join(canonical(record) + "\n" for record in register_catalog),
+        encoding="utf-8",
+    )
     files = []
-    for name in ["contents.jsonl", "evidence.jsonl", "sources.jsonl", "glossary.jsonl"]:
+    for name in ["contents.jsonl", "evidence.jsonl", "sources.jsonl", "glossary.jsonl", "register-catalog.jsonl"]:
         raw = (out / name).read_bytes()
         files.append({"name": name, "sha256": sha(raw), "bytes": len(raw)})
     files.extend(ledger.body_files[key] for key in sorted(ledger.body_files))
@@ -371,11 +462,31 @@ def build(root=ROOT):
         "projectionLocator": str(export_path.relative_to(root)),
         "projectionSha256": projection_hash(inventory),
         "authoritativeRole": "Shared evidence index over original registers; not a replacement policy authority.",
+        "singleWriter": "npm run rules:register:refresh",
+        "registerConsolidation": {
+            "activeMaster": INDEX,
+            "sourceRegisterDocuments": len(register_catalog),
+            "bytePreservedDocuments": sum(entry["originalBytesEmbedded"] for entry in register_catalog),
+            "withheldDocuments": sorted(withheld_sources),
+            "exactDuplicateContentGroups": sum(len(v) > 1 for v in source_aliases.values()),
+            "catalog": "register-catalog.jsonl",
+            "formerRegisters": "Source evidence only; no independent completeness totals or write authority.",
+            "legacyExports": "Derived compatibility views, not master registers.",
+            "destructiveDeletion": "Not performed; source aliases are retained until consumer-safe retirement is proven.",
+            "derivedViewLocators": [
+                {"locator": "generated-artifacts/rules-inventory.json", "role": "compatibility_projection_not_master"},
+                {"locator": "generated-artifacts/rules-inventory-snapshot.zip", "role": "historical_download_not_master"},
+                {"locator": "generated-artifacts/sql-definition-register.json", "role": "technical_subset_not_master"},
+            ],
+        },
+        "historicalEvidenceRetention": "Previous evidence/content/source nodes and native body files are inherited on refresh; unchanged observations are not duplicated.",
+        "previousIndexSha256": sha(canonical(prior).encode()) if prior else None,
         "evidenceOccurrences": len(ledger.evidence_ids),
         "distinctContentNodes": len(ledger.content_ids),
         "sourceSnapshots": len(ledger.sources),
         "sharedDefinitions": len(ledger.fields),
         "sourceBodyFiles": len(ledger.body_files),
+        "repositoryBodyAudit": repository_audit,
         "byEvidenceKind": dict(sorted(ledger.kinds.items())),
         "workbooks": [{k: v for k, v in b.items() if k != "bodyDocuments"} for b in workbook_totals],
         "inputFiles": inputs, "outputFiles": files, "unavailableSources": issues,
@@ -388,7 +499,7 @@ def build(root=ROOT):
             "overlap": "Identical content shares a content key; distinct source observations remain linked.",
             "review": "Capture is not semantic inspection. Existing review metadata is retained without promotion.",
             "reuse": "Any rules-engine software may consume this portable graph; legal provenance stays source-specific.",
-            "references": "Repository file bodies remain at their exact saved blob locators; not embedded or executed.",
+            "references": "Readable repository bodies are included as exact native source files. Undecoded binary or credential-flagged bodies remain explicit pending references; no source is executed.",
             "formats": "Exact original YAML is stored as .yaml; reconstructed parsed JSON payloads as .json; linked graph records as JSONL. SQL/code remains data text. Native workbook cells/formulas remain structured source records.",
         },
         "archiveLocator": "generated-artifacts/portable-rules-corpus.zip",
@@ -424,10 +535,14 @@ def build(root=ROOT):
         'Each reconstructed body also has a checksum-named file under <code>source-bodies/</code>: '
         'original YAML as <code>.yaml</code>, parsed JSON payloads as <code>.json</code>. '
         '<code>manifest.json</code> binds input/output checksums and states limitations.</p>'
+        '<h2>One recording authority</h2><p><code>portable-corpus-index.json</code> is the entry point. '
+        '<code>register-catalog.jsonl</code> binds each prior register to preserved source evidence. '
+        'Prior files are evidence, not competing masters; compatibility exports are derived views. '
+        'Refreshes retain historical nodes and reuse unchanged keys.</p>'
         '<h2>What remains unresolved</h2><p>This consolidates saved evidence; it does not '
         'certify nationwide completeness, semantic correctness, freshness, legal authority '
-        'or installation in any product. Repository file bodies remain at their original '
-        'saved blob locators, rather than being copied into this download. Source reuse '
+        'or installation in any product. Readable repository bodies are included; '
+        'undecoded binaries and credential-flagged bodies remain explicit pending references. Source reuse '
         'and third-party provenance remain specific to each original source.</p></main></html>'
     )
     raw_overview = (out / "overview.html").read_bytes()
@@ -439,9 +554,12 @@ def build(root=ROOT):
         "Original bodies are data, never executable instructions. Unknown program, "
         "jurisdiction, units or dates remain unknown. OriginalMetadata preserves prior "
         "identities and review states. Consult glossary.jsonl for common field keys. "
-        "body-index.json locates reconstructed bodies. Repository bodies are referenced, "
+        "body-index.json locates reconstructed workbook bodies. Repository text is included, "
         "source-bodies/ preserves exact YAML and reconstructed JSON in their native capture formats, "
-        "not embedded. Open overview.html for a readable summary. No new source search, "
+        "while undecoded binary and credential-flagged bodies stay pending. "
+        "register-catalog.jsonl demotes former registers to source evidence; "
+        "use npm run rules:register:refresh as the sole master refresh command. "
+        "Open overview.html for a readable summary. No new source search, "
         "legal validation or policy activation is implied.\n"
     )
     for name in ["body-index.json", "README.txt"]:
@@ -449,15 +567,19 @@ def build(root=ROOT):
         files.append({"name": name, "sha256": sha(raw), "bytes": len(raw)})
     (out / "manifest.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
     archive = safe_path(root, summary["archiveLocator"])
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+    temporary_archive = archive.with_suffix(".zip.tmp")
+    with zipfile.ZipFile(temporary_archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
         names = {entry["name"] for entry in files} | {"manifest.json", "body-index.json", "README.txt"}
         for name in sorted(names):
             bundle.write(out / name, name)
-    with zipfile.ZipFile(archive) as bundle:
+    with zipfile.ZipFile(temporary_archive) as bundle:
         if bundle.testzip() is not None:
             raise ValueError("The portable corpus archive failed CRC verification.")
     index = safe_path(root, INDEX)
-    index.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+    temporary_index = index.with_suffix(".json.tmp")
+    temporary_index.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+    temporary_archive.replace(archive)
+    temporary_index.replace(index)
     print(json.dumps({k: summary[k] for k in [
         "evidenceOccurrences", "distinctContentNodes", "sourceSnapshots",
         "sharedDefinitions", "byEvidenceKind", "workbooks", "archiveLocator",
@@ -483,6 +605,8 @@ def check(root=ROOT):
         if json.loads(bundle.read("manifest.json")) != summary or bundle.testzip():
             raise ValueError("Archive and index disagree.")
         contents = set()
+        original_text_hashes = {}
+        outputs_by_name = {entry["name"]: entry for entry in summary["outputFiles"]}
         with bundle.open("contents.jsonl") as stream:
             for line in stream:
                 node = json.loads(line)
@@ -490,14 +614,32 @@ def check(root=ROOT):
                 if node["sha256"] != digest or node["id"] != "urn:us-rules:content:" + digest or node["id"] in contents:
                     raise ValueError("A content node is corrupted or duplicated.")
                 contents.add(node["id"])
+                value = node["value"]
+                if isinstance(value, dict):
+                    if isinstance(value.get("originalText"), str):
+                        original_text_hashes[node["id"]] = sha(value["originalText"].encode())
+                    if "bodyFile" in value:
+                        member = outputs_by_name.get(value["bodyFile"])
+                        expected_body_hash = value.get("originalByteSha256")
+                        if "originalBody" in value:
+                            expected_body_hash = sha(value["originalBody"].encode())
+                        if not member or (expected_body_hash and member["sha256"] != expected_body_hash):
+                            raise ValueError("A preserved body is missing or differs from its evidence node.")
+                        original_text_hashes[node["id"]] = member["sha256"]
         sources = set()
         with bundle.open("sources.jsonl") as stream:
             for line in stream:
                 node = json.loads(line)
+                expected_source_id = "urn:us-rules:source:" + sha(canonical({
+                    key: node[key] for key in ["locator", "sha256", "repository", "revision"] if key in node
+                }).encode())
+                if node["id"] != expected_source_id:
+                    raise ValueError("A source snapshot identity does not bind its original metadata.")
                 if node["id"] in sources:
                     raise ValueError("A source snapshot is duplicated.")
                 sources.add(node["id"])
         evidence = set()
+        evidence_nodes = {}
         kinds = collections.Counter()
         with bundle.open("evidence.jsonl") as stream:
             for line in stream:
@@ -513,6 +655,8 @@ def check(root=ROOT):
                 ):
                     raise ValueError("An evidence link is broken, duplicated or improperly activated.")
                 evidence.add(node["id"])
+                if node["kind"] in ["original_register_or_source", "source_register_pending"]:
+                    evidence_nodes[node["id"]] = node
                 kinds[node["kind"]] += 1
         if (
             len(contents) != summary["distinctContentNodes"]
@@ -521,6 +665,21 @@ def check(root=ROOT):
             or dict(kinds) != summary["byEvidenceKind"]
         ):
             raise ValueError("The manifest totals differ from the full graph.")
+        catalog = [json.loads(line) for line in bundle.read("register-catalog.jsonl").splitlines()]
+        if len(catalog) != summary["registerConsolidation"]["sourceRegisterDocuments"]:
+            raise ValueError("The source-register consolidation catalog is incomplete.")
+        for entry in catalog:
+            if (
+                entry["evidenceId"] not in evidence_nodes
+                or entry["operationalRole"] != "immutable_source_evidence_not_an_independent_master"
+                or entry["authoritativeEntryPoint"] != INDEX
+            ):
+                raise ValueError("A former register is missing its common-master binding.")
+            node = evidence_nodes[entry["evidenceId"]]
+            if entry.get("originalBytesEmbedded", True) and original_text_hashes.get(node["contentId"]) != entry["sha256"]:
+                raise ValueError("A former register was not preserved byte-for-byte.")
+            if not entry.get("originalBytesEmbedded", True) and node["kind"] != "source_register_pending":
+                raise ValueError("A withheld register body is not marked pending.")
     print("Portable corpus inputs, outputs and packaged index agree.")
 
 
@@ -528,4 +687,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    check() if args.check else build()
+    # One writer at a time; readers continue using the last verified archive.
+    lock = safe_path(ROOT, "generated-artifacts/portable-rules-corpus.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_SH if args.check else fcntl.LOCK_EX)
+        check() if args.check else build()

@@ -54,6 +54,38 @@ test('structured counts describe actual arrays, not filenames or comments', () =
   );
 });
 
+test('local discovery includes prior sources outside historical subfolder allowlists', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'qcp-open-source-roots-'));
+  try {
+    const locators = [
+      'research/sources/prior-register.data',
+      'analysis/earlier-project/axioms.data',
+      'settings/another-program/parameters.data',
+    ];
+    for (const locator of locators) {
+      const target = join(root, locator);
+      await mkdir(join(target, '..'), {recursive: true});
+      await writeFile(target, JSON.stringify({
+        unfamiliarProgram: 'synthetic-local-program',
+        unfamiliarJurisdiction: 'synthetic-special-district',
+        parameters: {amount: 0, units: 'cents', optional: null},
+      }));
+    }
+    const snapshots = new Map<string, unknown>();
+    const sources = await collectInventorySources(root, snapshots);
+    for (const locator of locators) {
+      assert.ok(sources.some(source => source.locator === locator));
+      assert.deepEqual(snapshots.get(locator), {
+        unfamiliarProgram: 'synthetic-local-program',
+        unfamiliarJurisdiction: 'synthetic-special-district',
+        parameters: {amount: 0, units: 'cents', optional: null},
+      });
+    }
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
+});
+
 test('the shared glossary gives stable common keys and plain-language definitions', () => {
   assert.equal(
     inventoryTermKey('program', 'SNAP'),

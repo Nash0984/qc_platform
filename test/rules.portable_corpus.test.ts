@@ -81,3 +81,74 @@ print("portable-segments: ok")
 `], {encoding: 'utf8', timeout: 30_000});
   assert.match(output, /portable-segments: ok/);
 });
+
+test('repository bodies are content-inspected without filename filters and flagged credentials stay unexported', () => {
+  const output = execFileSync('python3', ['-I', '-c', String.raw`
+import importlib.util, tempfile, json, hashlib
+from pathlib import Path
+def load(name):
+    spec=importlib.util.spec_from_file_location(name,Path.cwd()/("tools/dev/"+name+".py"))
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+m=load("unify_rules_corpus");r=load("corpus_repository")
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);entries=[]
+    bodies=[("no_extension",b'{"previousRegistry":{"unexpectedProgram":{"logic":"x > 0"}}}'),
+            ("policy.sql",b"SELECT 1; -- synthetic policy source\n"),
+            ("synthetic_auth.txt",("token = '"+ "ghp_"+"A"*24+"'").encode()),
+            ("diagram.bin",b"\xff\x00")]
+    for name,raw in bodies:
+        blob=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+        (root/blob).write_bytes(raw)
+        entries.append({"path":name,"blob":blob,"gitBlob":blob,"sha256":m.sha(raw),"captureStatus":"complete"})
+    manifest={"revision":"a"*40,"repository":"synthetic/any","entries":entries}
+    (root/"manifest.json").write_text(json.dumps(manifest))
+    def bind(locator):
+        p=m.safe_path(root,locator);raw=p.read_bytes()
+        return p,raw,{"locator":locator,"sha256":m.sha(raw),"bytes":len(raw)}
+    ledger=m.Ledger(root/"out")
+    audit=r.scan_saved_repositories(ledger,root,[{"manifest":"manifest.json","revision":"a"*40}],bind,m.safe_path,m.sha)
+    ledger.finish([])
+    assert audit["counts"]["uniqueJsonBlobs"]==1
+    assert audit["counts"]["uniquePreservedTextBlobs"]==2
+    assert audit["counts"]["uniqueWithheldBlobs"]==1
+    assert audit["counts"]["uniqueBinaryBlobs"]==1
+    exported=b"".join((root/"out"/p).read_bytes() for p in ledger.body_files)
+    assert ("ghp_"+"A"*24).encode() not in exported
+    assert bodies[0][1] in exported and bodies[1][1] in exported
+    assert any("unexpectedProgram" in x["labels"] for x in ledger.fields.values())
+print("repository-bodies: ok")
+`], {encoding: 'utf8', timeout: 30_000});
+  assert.match(output, /repository-bodies: ok/);
+});
+
+test('refresh inherits prior evidence and native bodies without duplicating unchanged observations', () => {
+  const output = execFileSync('python3', ['-I', '-c', String.raw`
+import importlib.util, tempfile, json, zipfile
+from pathlib import Path
+spec=importlib.util.spec_from_file_location("corpus",Path.cwd()/"tools/dev/unify_rules_corpus.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);old=m.Ledger(root/"old");source={"locator":"prior.json","sha256":"a"*64}
+    key=old.add("rule",source,"/1",{"arbitraryField":"historic value"});old.finish([])
+    raw=b"historic: true\n";body_name="source-bodies/"+m.sha(raw)+".yaml"
+    (root/"old/source-bodies").mkdir()
+    (root/"old"/body_name).write_bytes(raw)
+    summary={"outputFiles":[{"name":body_name,"sha256":m.sha(raw),"bytes":len(raw),"mediaType":"application/yaml"}]};archive=root/"old.zip"
+    with zipfile.ZipFile(archive,"w") as z:
+        for name in ["contents.jsonl","evidence.jsonl","sources.jsonl","glossary.jsonl"]:
+            z.write(root/"old"/name,name)
+        z.write(root/"old"/body_name,body_name)
+        z.writestr("manifest.json",json.dumps(summary))
+    new=m.Ledger(root/"new");new.inherit(archive,summary)
+    assert (root/"new"/body_name).read_bytes()==raw
+    assert new.add("rule",source,"/1",{"arbitraryField":"historic value"})==key
+    assert len(new.evidence_ids)==1
+    new.add("rule",{"locator":"prior.json","sha256":"b"*64},"/1",{"arbitraryField":"new value"})
+    assert len(new.evidence_ids)==2
+    new.finish([])
+    text=(root/"new/contents.jsonl").read_text()
+    assert "historic value" in text and "new value" in text
+print("history-retention: ok")
+`], {encoding: 'utf8', timeout: 30_000});
+  assert.match(output, /history-retention: ok/);
+});
