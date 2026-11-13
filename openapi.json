@@ -2144,6 +2144,125 @@
         }
       }
     },
+    "/api/rules/inventory/export": {
+      "get": {
+        "tags": ["rules"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/inventory/assets/{occurrenceId}": {
+      "get": {
+        "tags": ["rules"],
+        "parameters": [
+          {
+            "schema": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "object",
+                      "propertyNames": {"type": "string"},
+                      "additionalProperties": {}
+                    },
+                    "sourceRecord": {"anyOf": [{}, {"type": "null"}]},
+                    "sourceDocumentMetadata": {
+                      "type": "object",
+                      "propertyNames": {"type": "string"},
+                      "additionalProperties": {}
+                    },
+                    "fieldDefinitions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {"type": "string"},
+                          "domain": {"type": "string"},
+                          "term": {"type": "string"},
+                          "aliases": {
+                            "type": "array",
+                            "items": {"type": "string"}
+                          },
+                          "definition": {"type": "string"},
+                          "definitionBasis": {"type": "string"}
+                        },
+                        "required": [
+                          "key",
+                          "domain",
+                          "term",
+                          "aliases",
+                          "definition",
+                          "definitionBasis"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "limitation": {"type": "string"}
+                  },
+                  "required": [
+                    "asset",
+                    "sourceRecord",
+                    "sourceDocumentMetadata",
+                    "fieldDefinitions",
+                    "limitation"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/rules/inventory/records/{occurrenceId}": {
       "get": {
         "tags": ["rules"],

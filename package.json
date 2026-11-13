@@ -72,6 +72,8 @@
     "rules:captures:check": "python3 -I tools/dev/reconcile_portfolio_captures.py --check",
     "rules:sql-review:prepare": "python3 -I tools/dev/reconcile_portfolio_captures.py --prepare-sql-reviews",
     "rules:sql-review:verify": "python3 -I tools/dev/reconcile_portfolio_captures.py --verify-sql-reviews",
+    "rules:sql-reconcile": "python3 -I tools/dev/reconcile_sql_definitions.py",
+    "rules:sql-reconcile:check": "python3 -I tools/dev/reconcile_sql_definitions.py --check",
     "rules:workbooks": "python3 -I tools/dev/extract_inventory_workbooks.py",
     "rules:workbooks:check": "python3 -I tools/dev/extract_inventory_workbooks.py --check",
     "release:manifest": "tsx scripts/release_manifest.ts",

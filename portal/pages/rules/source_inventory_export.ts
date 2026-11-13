@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Creates a formula-safe CSV of the inventory's shared glossary.
+ * @module pages/rules/source_inventory_export
+ * @remarks
+ * Data handled: shared term keys, source labels and plain-language definitions.
+ * Access: invoked by the signed-in, config:read-protected inventory screen.
+ */
 import type {InventoryGlossaryEntry} from './source_inventory_glossary_types.js';
 
 const csvCell = (value: string) => {

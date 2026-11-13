@@ -19,7 +19,9 @@ if (process.argv.slice(2).some(arg => arg !== '--check'))
   throw new Error(
     'Usage: node --import tsx tools/dev/rules_inventory.ts [--check]',
   );
-const inventory = await buildRulesInventory([]);
+const inventory = await buildRulesInventory([], undefined, {
+  includeSourceDetails: true,
+});
 const exportData = {
   ...inventory,
   mode: 'source-only',

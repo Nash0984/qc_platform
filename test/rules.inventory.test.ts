@@ -190,8 +190,10 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
             },
           },
           {
+            sourcePath: 'synthetic/parameters.yaml',
             payload: {
               'synthetic_tax.credit': {
+                description: 'Credit amount stored in cents, not dollars.',
                 values: [
                   {
                     jurisdiction_code: 'US',
@@ -227,6 +229,11 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
             ownerProduct: 'synthetic-native',
             representation: 'z3',
             payload: {assertion: '(assert true)'},
+          },
+          {
+            payload: {
+              _meta: {total_rows: 999, programs: ['synthetic_tax']},
+            },
           },
         ],
       }),
@@ -284,14 +291,45 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
     const assets = captureSupplementalAssets(sources, snapshots, value =>
       createHash('sha256').update(canonicalJson(value)).digest('hex'),
     );
-    assert.equal(assets.totalOccurrences, 4);
+    assert.equal(assets.totalOccurrences, 5);
     assert.equal(assets.byKind.parameter_value, 2);
     assert.equal(assets.byKind.database_definition, 1);
     assert.equal(assets.byKind.decision_graph_node, 1);
+    assert.equal(assets.byKind.source_index_metadata, 1);
     assert.ok(assets.records.every(r => !r.authorityVerified && !r.installed));
-    assert.equal(new Set(assets.records.map(r => r.occurrenceId)).size, 4);
+    assert.equal(new Set(assets.records.map(r => r.occurrenceId)).size, 5);
     assert.ok(!JSON.stringify(assets).includes('NEVER_EXECUTE_SOURCE'));
-    assert.ok(!JSON.stringify(assets).includes('value_cents'));
+    assert.ok(assets.records.every(record => !('capturedValue' in record)));
+    assert.ok(assets.fieldNames.includes('value_cents'));
+    assert.equal(assets.sourceRecords, undefined);
+    const detailedAssets = captureSupplementalAssets(
+      sources,
+      snapshots,
+      value => createHash('sha256').update(canonicalJson(value)).digest('hex'),
+      true,
+    );
+    assert.ok(
+      detailedAssets.records.every(record => record.capturedValue !== undefined),
+    );
+    assert.equal(
+      detailedAssets.records.find(record => record.kind === 'database_definition')!
+        .capturedValue instanceof Object,
+      true,
+    );
+    assert.equal(detailedAssets.sourceRecords!.length, 3);
+    const parameterContext = detailedAssets.sourceRecords!.find(
+      record => record.jsonPointer === '/records/2',
+    )!;
+    assert.equal(
+      parameterContext.sourceRecord.sourcePath,
+      'synthetic/parameters.yaml',
+    );
+    assert.equal(
+      (parameterContext.sourceRecord.payload as Record<string, {description: string}>)[
+        'synthetic_tax.credit'
+      ]!.description,
+      'Credit amount stored in cents, not dollars.',
+    );
     const source = sources.find(s => s.sha256)!;
     const capture = {
       locator: source.locator,
@@ -336,6 +374,53 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
       summarizeHistoricalSchema({...schema, sourceSha256: '0'.repeat(64)}, [
         source,
       ])!.matchesSourceBytes,
+      false,
+    );
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
+});
+
+test('captured architecture intent is downloadable without inventing policy coverage', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'qcp-model-asset-'));
+  try {
+    await mkdir(join(root, 'settings/rules'), {recursive: true});
+    await mkdir(join(root, 'research/rules-mining'), {recursive: true});
+    const envelope = {
+      assetKind: 'portfolio_architecture_model',
+      title: 'Synthetic model',
+      sourceDatabase: 'synthetic_model',
+      sourceStatus: 'working_direction_not_approval',
+      capture: {transactionSnapshot: 'synthetic'},
+      tables: {
+        model_revisions: [
+          {id: 'synthetic', document: {targets: [{id: 'rules-as-code'}]}},
+        ],
+      },
+    };
+    await writeFile(
+      join(root, 'research/rules-mining/model.json'),
+      JSON.stringify(envelope),
+    );
+    const snapshots = new Map<string, unknown>();
+    const sources = await collectInventorySources(root, snapshots);
+    const digest = (value: unknown) =>
+      createHash('sha256').update(canonicalJson(value)).digest('hex');
+    const captured = captureSupplementalAssets(sources, snapshots, digest, true);
+    assert.equal(captured.records.length, 1);
+    const asset = captured.records[0]!;
+    assert.equal(asset.kind, 'portfolio_architecture_model');
+    assert.equal(asset.programNamespace, null);
+    assert.equal(asset.jurisdiction, null);
+    assert.equal(asset.authorityVerified, false);
+    assert.equal(asset.installed, false);
+    assert.deepEqual(asset.capturedValue, envelope);
+    assert.equal(
+      captureLocalRuleMetadata(sources, [], snapshots).totalOccurrences,
+      0,
+    );
+    assert.equal(
+      'capturedValue' in captureSupplementalAssets(sources, snapshots, digest).records[0]!,
       false,
     );
   } finally {

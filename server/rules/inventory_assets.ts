@@ -4,7 +4,7 @@
  * @file Projects non-rule source assets without executing or approving them.
  * @module rules/inventory_assets
  * @remarks
- * Data handled: source locators, hashes and structural metadata; no definitions or parameter values are served.
+ * Data handled: source metadata; original content is opt-in for protected detail and export routes and is never executed.
  * Access: called only by the protected read-only source inventory.
  */
 import {z} from 'zod';
@@ -17,6 +17,27 @@ const object = (value: unknown): Record<string, unknown> | null =>
 const text = (value: unknown) => (typeof value === 'string' ? value : null);
 const pointerPart = (value: string) =>
   value.replaceAll('~', '~0').replaceAll('/', '~1');
+
+/** Read field names from complete structured values without executing source text. */
+export function sourceAssetFieldNames(value: unknown): Set<string> {
+  const names = new Set<string>();
+  const pending = [value];
+  const seen = new Set<object>();
+  while (pending.length) {
+    const item = pending.pop();
+    if (!item || typeof item !== 'object' || seen.has(item)) continue;
+    seen.add(item);
+    if (Array.isArray(item)) {
+      for (const child of item) pending.push(child);
+    } else {
+      for (const [key, child] of Object.entries(item)) {
+        names.add(key);
+        pending.push(child);
+      }
+    }
+  }
+  return names;
+}
 const provenanceSchema = z.object({
   schemaVersion: z.literal(1),
   sources: z.array(
@@ -63,7 +84,16 @@ export function captureSupplementalAssets(
   sources: InventorySource[],
   snapshots: ReadonlyMap<string, unknown>,
   hash: (value: unknown) => string,
+  includeCapturedValues = false,
 ) {
+  const fieldNames = new Set<string>();
+  const sourceRecords: {
+    sourceId: string;
+    locator: string;
+    sourceSha256: string | null;
+    jsonPointer: string;
+    sourceRecord: Record<string, unknown>;
+  }[] = [];
   const records: {
     occurrenceId: string;
     kind: string;
@@ -82,6 +112,7 @@ export function captureSupplementalAssets(
     inspection: InventorySource['inspection'];
     authorityVerified: false;
     installed: false;
+    capturedValue?: unknown;
   }[] = [];
   for (const source of sources) {
     const envelope = object(snapshots.get(source.locator));
@@ -104,6 +135,7 @@ export function captureSupplementalAssets(
           >
         >,
     ) => {
+      for (const key of sourceAssetFieldNames(payload)) fieldNames.add(key);
       const contentSha256 = hash(payload);
       records.push({
         programNamespace: null,
@@ -126,8 +158,21 @@ export function captureSupplementalAssets(
         inspection: source.inspection,
         authorityVerified: false,
         installed: false,
+        ...(includeCapturedValues ? {capturedValue: payload} : {}),
       });
     };
+    if (
+      envelope.assetKind === 'portfolio_architecture_model' &&
+      object(envelope.tables) &&
+      object(envelope.capture)
+    ) {
+      add(envelope, '', {
+        kind: 'portfolio_architecture_model',
+        name: text(envelope.title) ?? 'Captured portfolio architecture model',
+        representation: 'database_relation_snapshot',
+        sourceStatus: text(envelope.sourceStatus),
+      });
+    }
     if (Array.isArray(envelope.objects)) {
       for (const [index, candidate] of envelope.objects.entries()) {
         const sql = object(candidate);
@@ -151,6 +196,14 @@ export function captureSupplementalAssets(
       const wrapper = object(candidate);
       const payload = object(wrapper?.payload);
       if (!payload) continue;
+      const previousCount = records.length;
+      if (object(payload._meta)) {
+        add(payload._meta, `/records/${index}/payload/_meta`, {
+          kind: 'source_index_metadata',
+          name: 'Source-declared index metadata',
+          representation: 'source_metadata_snapshot',
+        });
+      }
       if (
         typeof payload.id === 'string' &&
         typeof payload.type === 'string' &&
@@ -161,6 +214,18 @@ export function captureSupplementalAssets(
           name: payload.id,
           representation: payload.type,
         });
+        const content = object(payload.content);
+        if (payload.type === 'decisionTableNode' && Array.isArray(content?.rules)) {
+          for (const [rowIndex, row] of content.rules.entries()) {
+            const rule = object(row);
+            if (!rule) continue;
+            add(rule, `/records/${index}/payload/content/rules/${rowIndex}`, {
+              kind: 'decision_table_row',
+              name: text(rule.id) ?? `Decision row ${rowIndex + 1}`,
+              representation: 'decision_table_row_snapshot',
+            });
+          }
+        }
       }
       for (const [name, parameter] of Object.entries(payload)) {
         const definition = object(parameter);
@@ -188,6 +253,19 @@ export function captureSupplementalAssets(
           );
         }
       }
+      if (wrapper && records.length > previousCount) {
+        for (const key of sourceAssetFieldNames(wrapper)) fieldNames.add(key);
+        // Preserve descriptions and every wrapper field once, not once per value.
+        // Asset JSON pointers continue to address the original source document.
+        if (includeCapturedValues)
+          sourceRecords.push({
+            sourceId: source.id,
+            locator: source.locator,
+            sourceSha256: source.sha256,
+            jsonPointer: `/records/${index}`,
+            sourceRecord: wrapper,
+          });
+      }
     }
   }
   const byKind = Object.create(null) as Record<string, number>;
@@ -197,6 +275,8 @@ export function captureSupplementalAssets(
     records,
     totalOccurrences: records.length,
     byKind,
+    fieldNames: [...fieldNames].sort(),
+    ...(includeCapturedValues ? {sourceRecords} : {}),
     limitation:
       'Source assets are not additional approved or executable eligibility rules. Parameter namespaces and source statuses are preserved, not harmonized or promoted to application approval.',
   };

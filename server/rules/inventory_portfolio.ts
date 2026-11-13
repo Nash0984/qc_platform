@@ -16,6 +16,61 @@ import path from 'node:path';
 const count = z.number().int().nonnegative();
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const revision = z.string().regex(/^[a-f0-9]{40}$/);
+const sqlReconciliationSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    completeSemanticInspectionAccepted: z.literal(false),
+    scope: z.string(),
+    inputAudit: z.object({locator: z.string(), sha256: hash}),
+    inputSources: z.array(z.object({locator: z.string(), sha256: hash})),
+    counts: z.object({
+      sourceFiles: count,
+      definitionOccurrences: count,
+      distinctDefinitionTexts: count,
+      textsWithConflictingProposals: count,
+      occurrencesWithConflictingProposals: count,
+      proposedCategoryOccurrences: z.record(z.string(), count),
+    }),
+    downloadableRegister: z.object({
+      locator: z.literal('generated-artifacts/sql-definition-register.json'),
+      sha256: hash,
+      bytes: count,
+    }),
+  })
+  .refine(value => {
+    const c = value.counts;
+    return (
+      c.sourceFiles === value.inputSources.length &&
+      new Set(value.inputSources.map(row => row.locator)).size ===
+        c.sourceFiles &&
+      c.distinctDefinitionTexts <= c.definitionOccurrences &&
+      c.textsWithConflictingProposals <= c.distinctDefinitionTexts &&
+      c.occurrencesWithConflictingProposals <= c.definitionOccurrences &&
+      Object.values(c.proposedCategoryOccurrences).reduce((a, b) => a + b, 0) ===
+        c.definitionOccurrences
+    );
+  });
+
+/** Exact-text grouping never certifies semantic equivalence or policy coverage. */
+export function summarizeSqlReconciliation(
+  value: unknown,
+  sources: {locator: string; sha256: string | null}[],
+) {
+  if (value === undefined) return null;
+  const parsed = sqlReconciliationSchema.parse(value);
+  const hashes = new Map(sources.map(row => [row.locator, row.sha256]));
+  const current = [parsed.inputAudit, ...parsed.inputSources].every(
+    row => hashes.get(row.locator) === row.sha256,
+  );
+  const {downloadableRegister: _localArtifact, counts, ...evidence} = parsed;
+  return {
+    ...evidence,
+    counts: current ? counts : null,
+    registerDistribution: 'included_in_full_inventory_export',
+    evidenceFreshness: current ? 'current' : 'changed_or_missing',
+  };
+}
+
 const schema = z.object({
   schemaVersion: z.literal(1),
   completePortfolioInspection: z.literal(false),

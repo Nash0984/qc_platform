@@ -37,6 +37,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const e = await apiEnv();
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
   assert.equal((await e.call({}, 'GET', '/api/rules/inventory')).status, 401);
+  assert.equal((await e.call({}, 'GET', '/api/rules/inventory/export')).status, 401);
+  assert.equal(
+    (await e.call({}, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`)).status,
+    401,
+  );
   assert.equal(
     (await e.call({}, 'GET', `/api/rules/inventory/records/${'0'.repeat(64)}`))
       .status,
@@ -49,6 +54,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(list.json.rows.length >= 50);
   assert.equal(list.json.health.total, list.json.rows.length);
   assert.equal((await e.call(jar, 'GET', '/api/rules/inventory')).status, 403);
+  assert.equal((await e.call(jar, 'GET', '/api/rules/inventory/export')).status, 403);
+  assert.equal(
+    (await e.call(jar, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`)).status,
+    403,
+  );
   assert.equal(
     (await e.call(jar, 'GET', `/api/rules/inventory/records/${'0'.repeat(64)}`))
       .status,
@@ -58,6 +68,38 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const inventory = await e.call(inventoryJar, 'GET', '/api/rules/inventory');
   assert.equal(inventory.status, 200);
   assert.equal(inventory.json.schemaVersion, 2);
+  const parameterAsset = inventory.json.supplemental.records.find(
+    (item: {kind: string}) => item.kind === 'parameter_value',
+  );
+  assert.ok(parameterAsset);
+  const parameterDetail = await e.call(
+    inventoryJar,
+    'GET',
+    `/api/rules/inventory/assets/${parameterAsset.occurrenceId}`,
+  );
+  assert.equal(parameterDetail.status, 200);
+  assert.equal(parameterDetail.json.asset.occurrenceId, parameterAsset.occurrenceId);
+  assert.equal(parameterDetail.json.asset.authorityVerified, false);
+  assert.equal(parameterDetail.json.asset.installed, false);
+  assert.ok(
+    parameterDetail.json.fieldDefinitions.some(
+      (entry: {term: string; definition: string}) =>
+        entry.term === 'value_cents' && entry.definition.includes('cents'),
+    ),
+  );
+  const parameterDefinition =
+    parameterDetail.json.sourceRecord.sourceRecord.payload[parameterAsset.name];
+  assert.equal(typeof parameterDefinition.description, 'string');
+  assert.ok(
+    parameterDefinition.values.some(
+      (value: unknown) =>
+        JSON.stringify(value) === JSON.stringify(parameterDetail.json.asset.capturedValue),
+    ),
+  );
+  assert.equal(
+    (await e.call(inventoryJar, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`)).status,
+    404,
+  );
   assert.equal(inventory.json.installed.totalRecords, list.json.health.total);
   assert.ok(inventory.json.scope.includes('tax preparation and filing'));
   assert.ok(inventory.json.sources.length > 0);
@@ -118,6 +160,69 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(citationTerm?.definition);
   assert.ok(sourceDetail.json.logicFields.length > 0);
   assert.ok(sourceDetail.json.sourceDocumentMetadata);
+  assert.equal(inventory.json.sourceRecords, undefined);
+  assert.ok(
+    inventory.json.supplemental.records.every(
+      (record: {capturedValue?: unknown}) => record.capturedValue === undefined,
+    ),
+  );
+  const exported = await e.call(inventoryJar, 'GET', '/api/rules/inventory/export');
+  assert.equal(exported.status, 200);
+  assert.equal(
+    exported.json.sourceRecords.length,
+    exported.json.captured.totalOccurrences,
+  );
+  const exportedRule = exported.json.sourceRecords.find(
+    (record: {occurrenceId: string}) =>
+      record.occurrenceId === capturedRule.occurrenceId,
+  );
+  assert.deepEqual(exportedRule.sourceRecord, sourceDetail.json.sourceRecord);
+  assert.deepEqual(exportedRule.logicFields, sourceDetail.json.logicFields);
+  assert.ok(
+    exported.json.supplemental.records.every(
+      (record: {capturedValue?: unknown}) => record.capturedValue !== undefined,
+    ),
+  );
+  assert.ok(exported.json.supplemental.sourceRecords.length > 0);
+  assert.ok(
+    exported.json.supplemental.sourceRecords.some(
+      (item: {sourceRecord: {payload?: unknown}}) =>
+        JSON.stringify(item.sourceRecord.payload) ===
+        JSON.stringify(parameterDetail.json.sourceRecord.sourceRecord.payload),
+    ),
+  );
+  assert.equal(exported.json.sqlReconciliation.evidenceFreshness, 'current');
+  assert.equal(
+    exported.json.sqlReconciliation.completeSemanticInspectionAccepted,
+    false,
+  );
+  assert.equal(
+    exported.json.sqlDefinitionGroups.length,
+    exported.json.sqlReconciliation.counts.distinctDefinitionTexts,
+  );
+  assert.equal(
+    exported.json.sqlDefinitionGroups.reduce(
+      (n: number, group: {occurrences: unknown[]}) => n + group.occurrences.length,
+      0,
+    ),
+    exported.json.sqlReconciliation.counts.definitionOccurrences,
+  );
+  assert.equal(exported.json.sqlReconciliation.downloadableRegister, undefined);
+  assert.equal(
+    exported.json.sqlDefinitionGroups.filter(
+      (group: {technicalReview: unknown}) => group.technicalReview !== null,
+    ).length,
+    252,
+  );
+  const historicalGuard = exported.json.sqlDefinitionGroups.find(
+    (group: {definition: string}) =>
+      group.definition === 'CHECK (decided_by IS NULL OR decided_by <> user_id)',
+  );
+  assert.equal(historicalGuard.technicalReview.category, 'access_control');
+  assert.match(
+    historicalGuard.technicalReview.limitations,
+    /software-owner exception/,
+  );
   assert.ok(
     'ownerApprovalForReuse' in sourceDetail.json.sourceDocumentMetadata,
     'source-document provenance remains available beside the full rule record',

@@ -120,6 +120,44 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         .first()
         .waitFor();
       assert.match(await supplements.innerText(), /not current approval/);
+      if (label === 'phone') {
+        await page.route(
+          '**/api/rules/inventory/assets/*',
+          route =>
+            route.fulfill({
+              status: 503,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                error: 'synthetic_temporary_failure',
+                message: 'Synthetic temporary source failure.',
+              }),
+            }),
+          {times: 1},
+        );
+      }
+      await supplements.getByText('Inspect original asset', {exact: true}).first().click();
+      if (label === 'phone') {
+        await supplements.getByRole('alert').waitFor();
+        await supplements.getByRole('button', {name: 'Try again', exact: true}).click();
+      }
+      const originalAsset = supplements.getByLabel('Original source asset content').first();
+      await originalAsset.waitFor();
+      assert.match(await originalAsset.innerText(), /jurisdiction_code/);
+      await supplements
+        .getByText('Enclosing source record and provenance', {exact: true})
+        .first()
+        .click();
+      await supplements.getByLabel('Original asset source context').first().waitFor();
+      assert.match(
+        await supplements.getByLabel('Original asset source context').first().innerText(),
+        /description/,
+      );
+      assert.ok(
+        await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),
+        `${label}: opening source content must not create horizontal page overflow`,
+      );
+      await originalAsset.scrollIntoViewIfNeeded();
+      await page.screenshot({path: `${out}/source-asset-${label}.png`});
       await page.getByLabel('Supplemental asset type').selectOption('all');
       await sourceSearch.fill('Complete parameter YAML');
       await page
@@ -169,6 +207,24 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       assert.ok(exported.supplemental.byKind.parameter_value > 0);
       assert.ok(exported.workbookCapture.workbooks.length > 0);
       assert.equal(exported.schemaVersion, 2);
+      assert.equal(
+        exported.sourceRecords.length,
+        exported.captured.totalOccurrences,
+      );
+      assert.ok(
+        exported.sourceRecords.some(
+          (record: {logicFields: unknown[]; citationFields: unknown[]}) =>
+            record.logicFields.length > 0 && record.citationFields.length > 0,
+        ),
+      );
+      assert.ok(
+        exported.supplemental.records
+          .filter((record: {kind: string}) => record.kind === 'database_definition')
+          .every(
+            (record: {capturedValue: {definition?: string}}) =>
+              typeof record.capturedValue.definition === 'string',
+          ),
+      );
       assert.ok(exported.glossary.length > 0);
       assert.ok(
         exported.captured.records.every(
@@ -248,6 +304,12 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
 
     await page.getByRole('tab', {name: /^Rules \(/}).focus();
     await page.keyboard.press('ArrowRight');
+    // Radix schedules arrow-key focus on the next task; wait for focus and activation.
+    await page.waitForFunction(
+      "document.activeElement?.getAttribute('role') === 'tab' && document.activeElement.getAttribute('aria-selected') === 'true' && document.activeElement.textContent.includes('Coverage and gaps')",
+      undefined,
+      {timeout: 5_000},
+    );
     assert.match(
       await page.locator(':focus').innerText(),
       /Coverage and gaps/,

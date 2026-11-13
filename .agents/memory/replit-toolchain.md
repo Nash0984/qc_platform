@@ -13,8 +13,17 @@ that a working npm is available. Do not require an exact npm version.
 The official Node 26.13 archive bundles npm 11.20, while the workspace also
 provides a separately installed npm.
 
-**How to apply:** Use the Replit runtime setup when starting or rebuilding this
-project. Keep the Node minimum; allow any available working npm. Put the
+The raw agent shell can select Node 24 while the managed application already
+uses the required Node 26 runtime. Passing checks in that shell alone do not
+verify the supported baseline.
+
+**Why:** Workflow setup and ordinary shell commands can have different runtime
+search paths even within the same workspace.
+
+**How to apply:** Load the project's runtime bootstrap before every validation,
+inventory export, build or application start. Check the command's Node version,
+not just the running application's version. Keep the Node minimum; allow any
+available working npm. Put the
 workspace npm directory before Node's bundled npm when intentionally choosing
 the workspace package-manager executable.
 

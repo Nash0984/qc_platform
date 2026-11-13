@@ -25,7 +25,22 @@
     {
       "connector": "Google Drive",
       "status": "discovery_catalog_read",
-      "note": "All 58 result pages saved locally; 26,599 metadata entries. Some native workbook contents have separate captures recorded under Google Sheets. Most contents remain unread; metadata or titles do not determine scope."
+      "note": "All 58 result pages saved locally; 26,599 metadata entries. Some native workbook contents have separate captures recorded under Google Sheets. Most contents remain unread; metadata or titles do not determine scope.",
+      "contentCaptures": [
+        {
+          "fileId": "1gGdUH3IZQrBGSCKTnrN_ISx9mxxa0oMu",
+          "version": "2",
+          "observedAt": "2026-11-13T12:49:59.907Z",
+          "sha256": "7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c",
+          "md5Checksum": "d40283201a4dda2f12032f2d24267974",
+          "bytes": 2524,
+          "versionWitnessesMatch": true,
+          "locator": "research/rules-mining/drive-content/7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c.json",
+          "inspection": "classified_after_review",
+          "classification": "synthetic_ingestion_mapping",
+          "policyRuleOccurrencesAdded": 0
+        }
+      ]
     },
     {
       "connector": "Google Sheets",

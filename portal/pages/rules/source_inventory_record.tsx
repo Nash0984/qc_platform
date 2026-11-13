@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Displays a captured rule's original fields, citations and logic on demand.
+ * @module pages/rules/source_inventory_record
+ * @remarks
+ * Data handled: captured policy records and source provenance, rendered as text.
+ * Access: the source-detail API independently requires sign-in and config:read.
+ */
 import {useState} from 'react';
 import {api, errText} from '@/lib/api';
 import type {

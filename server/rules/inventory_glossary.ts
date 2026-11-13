@@ -104,6 +104,46 @@ const fieldDefinitions: Record<string, string> = {
   enddate: 'The ending date recorded by the source.',
   start_date: 'The beginning date recorded by the source.',
   end_date: 'The ending date recorded by the source.',
+  value_cents:
+    'A monetary amount stored in cents. Do not interpret it as dollars because of a parameter’s name.',
+  value_percent:
+    'A percentage in the source’s recorded units, not automatically a decimal fraction.',
+  value_text:
+    'A text-valued parameter. Preserve its text and consult the enclosing definition for its units.',
+  statutory_citation:
+    'The statutory or regulatory reference claimed by the source; the citation has not itself been independently validated here.',
+  source_publication:
+    'The publication named by the source as support for this value or rule.',
+  jurisdiction_code:
+    'The exact jurisdiction identifier recorded by the source; its boundaries are not inferred.',
+  jurisdiction_layer:
+    'The source’s jurisdiction category, such as federal, state or local.',
+  description: 'The source’s explanation of this item.',
+  hitpolicy:
+    'How a decision table selects matching rows. A first-hit policy selects the first matching row.',
+  inputs: 'The declared inputs to a source rule, table or model.',
+  outputs: 'The declared outputs of a source rule, table or model.',
+  field: 'The data field to which a source input or output is bound.',
+  type: 'The data type or component type declared by the source.',
+  content: 'The original structured content of a source component.',
+  name: 'The name assigned to this item by the source.',
+  result:
+    'The source’s output value or expression, not necessarily a final eligibility decision.',
+  position: 'Layout coordinates in the source model, not policy logic.',
+  _desc: 'A source description or annotation; actual expressions take precedence.',
+  _meta:
+    'Source-declared metadata, including possible historical counts; not verified coverage.',
+  sourcepath: 'The original source file path recorded in the capture.',
+  sourcepointer: 'The recorded location within the original source document.',
+  sourcesha256: 'The exact-byte SHA-256 recorded for the referenced source file.',
+  definition: 'A captured source declaration or expression; this inventory does not execute it.',
+  definitionsha256: 'The SHA-256 recorded for the exact captured definition text.',
+  claimedrepresentation: 'The representation label claimed by the source capture.',
+  sourceevidencelimit: 'The source capture’s stated limits on its evidence.',
+  workbook: 'The workbook and sheet provenance recorded for a captured item.',
+  rows: 'Source row locations or records; their meaning depends on the enclosing source.',
+  total_rows: 'A count declared by the source, not a mechanically verified inventory total.',
+  programs: 'Program labels recorded by the source, not verified complete program coverage.',
 };
 
 const kindDefinitions: Record<string, string> = {
@@ -258,6 +298,12 @@ const commonDefinitions: Partial<
     parameter_value: 'A stored value used to configure or calculate policy.',
     database_definition: 'A captured definition of a database object.',
     decision_graph_node: 'A node in a source decision graph.',
+    decision_table_row:
+      'One row of literal conditions and outputs in a source decision table. It remains part of its parent table, not an independently approved rule.',
+    portfolio_architecture_model:
+      'A captured model of product responsibilities, handoffs and design intent. It is not proof of implemented functionality or an executable eligibility rule.',
+    source_index_metadata:
+      'A source’s own description or declared counts. These declarations are not verified coverage or completed inspection.',
   },
   concept: conceptDefinitions,
 };
