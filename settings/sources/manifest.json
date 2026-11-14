@@ -89,7 +89,7 @@
       "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
       "note": "Text extracted from the PDF supplied by the project owner; digest is of that PDF. Printed OMB expiration 09/30/2026. URL is the FNS Quality Control landing page, not a direct link.",
       "originalSha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
-      "textFile": "fns-380-1-schedule.txt",
+      "textFile": "fns-380-1-with-instructions.txt",
       "textSha256": "sha256:d17d3b4f49039a2647bd20ab4420289375d17fad911e64207e117dd36817824a",
       "edition": "OMB 0584-0299, expires 09/30/2026"
     },

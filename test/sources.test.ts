@@ -26,6 +26,20 @@ import {
 
 const rules = readRuleFiles().map(x => x.rule);
 
+test('FNS schedule source identities share one stored text without losing provenance', () => {
+  const docs = loadSourceManifest();
+  const schedule = docs.find(d => d.id === 'fns-380-1-schedule');
+  const instructions = docs.find(d => d.id === 'fns-380-1-with-instructions');
+  assert.ok(schedule);
+  assert.ok(instructions);
+  assert.equal(schedule.textFile, instructions.file);
+  assert.equal(schedule.textSha256, instructions.sha256);
+  assert.notEqual(schedule.id, instructions.id);
+  assert.notEqual(schedule.retrievedAt, instructions.retrievedAt);
+  assert.ok(schedule.note);
+  assert.ok(instructions.note);
+});
+
 test('stored source copies match their recorded digests', () => {
   assert.deepEqual(manifestProblems(), []);
   const docs = loadSourceManifest();

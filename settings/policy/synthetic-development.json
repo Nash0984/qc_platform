@@ -1,0 +1,7 @@
+{
+  "$comment": "Shared document settings for synthetic demo, training and local federation environments; not a jurisdiction retention decision.",
+  "extends": "./base.json",
+  "documents": {
+    "keepDays": 1096
+  }
+}
