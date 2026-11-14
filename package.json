@@ -72,6 +72,7 @@
     "rules:sql:review": "python3 -I tools/dev/review_sql_capture.py",
     "rules:workbook:review": "python3 -I tools/dev/reconcile_workbook_reviews.py",
     "rules:delivery": "python3 -I tools/dev/package_corpus_delivery.py",
+    "rules:portability:audit": "python3 -I tools/dev/audit_portable_assets.py",
     "rules:recover": "python3 -I tools/dev/recover_prior_inventory.py --capture",
     "rules:recover:check": "python3 -I tools/dev/recover_prior_inventory.py",
     "rules:repositories": "python3 -I tools/dev/capture_repository_sources.py --capture",
