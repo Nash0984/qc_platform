@@ -992,7 +992,10 @@ def build(root=ROOT):
             "unmatchedDistinctProviderByteHashes": len(unmatched_remote),
             "unmatchedProviderBytes": sum(unmatched_remote.values()),
             "unmatchedProviderBodiesAbove512MiB": sum(size > 512 * 1024 * 1024 for size in unmatched_remote.values()),
-            "knownSourceInspectionComplete": False,
+            "knownSourceInspectionComplete": None,
+            "assessmentBasis": "byte_equivalence_only",
+            "uninspectedSourceCount": None,
+            "additionalRuleCount": None,
             "selection": "Group provider sha256Checksum values from remote_source_identity_capture pages; anti-join source snapshot sha256 and native body sha256. Metadata-only/native documents require their own content inspection.",
         },
         "projectionLocator": str(export_path.relative_to(root)),
@@ -1166,19 +1169,53 @@ def build(root=ROOT):
     return summary
 
 
-def check(root=ROOT):
-    """Fail if any bound input or packaged output changed since consolidation."""
-    summary = json.loads(safe_path(root, INDEX).read_text())
-    inventory = json.loads(safe_path(root, summary["projectionLocator"]).read_text())
-    if projection_hash(inventory) != summary["projectionSha256"]:
-        raise ValueError("The source projection changed; refresh the portable corpus.")
+def snapshot_freshness(root, summary):
+    """Report checkout drift independently of the saved corpus's validity."""
+    changed = []
+    missing = []
+    projection = safe_path(root, summary["projectionLocator"])
+    if not projection.is_file():
+        missing.append(summary["projectionLocator"])
+    elif projection_hash(json.loads(projection.read_text())) != summary["projectionSha256"]:
+        changed.append(summary["projectionLocator"])
     for entry in summary["inputFiles"]:
-        raw = safe_path(root, entry["locator"]).read_bytes()
-        if sha(raw) != entry["sha256"] or len(raw) != entry["bytes"]:
-            raise ValueError("A bound input changed; refresh the portable corpus.")
+        path = safe_path(root, entry["locator"])
+        if not path.is_file():
+            missing.append(entry["locator"])
+        elif sha(path.read_bytes()) != entry["sha256"] or path.stat().st_size != entry["bytes"]:
+            changed.append(entry["locator"])
     with zipfile.ZipFile(safe_path(root, summary["archiveLocator"])) as bundle:
-        if safe_path(root, "research/rules-inventory/README.md").read_bytes() != bundle.read("DATASET-OVERVIEW.md"):
-            raise ValueError("The dataset overview differs from its packaged version.")
+        overview = safe_path(root, "research/rules-inventory/README.md")
+        if not overview.is_file():
+            missing.append("research/rules-inventory/README.md")
+        elif overview.read_bytes() != bundle.read("DATASET-OVERVIEW.md"):
+            changed.append("research/rules-inventory/README.md")
+    return {
+        "status": "stale" if changed or missing else "current",
+        "changedLocators": sorted(set(changed)),
+        "missingLocators": sorted(set(missing)),
+        "contentInspectionComplete": None,
+        "requiresContentReinspection": None,
+    }
+
+
+def frontier_assessment(summary):
+    """Keep byte-equivalence observations out of semantic completion counts."""
+    frontier = summary.get("sourceFrontier", {})
+    return {
+        "basis": "byte_equivalence_only",
+        "unmatchedProviderHashes": frontier.get("unmatchedDistinctProviderByteHashes"),
+        "additionalRuleCount": None,
+        "uninspectedSourceCount": None,
+        "contentInspectionComplete": None,
+        "requiresProvenanceReconciliation": True,
+    }
+
+
+def check(root=ROOT):
+    """Validate saved graph and evidence integrity, independently of checkout drift."""
+    summary = json.loads(safe_path(root, INDEX).read_text())
+    with zipfile.ZipFile(safe_path(root, summary["archiveLocator"])) as bundle:
         for entry in summary["outputFiles"]:
             raw = bundle.read(entry["name"])
             if sha(raw) != entry["sha256"] or len(raw) != entry["bytes"]:
@@ -1261,16 +1298,34 @@ def check(root=ROOT):
                 raise ValueError("A former register was not preserved byte-for-byte.")
             if not entry.get("originalBytesEmbedded", True) and node["kind"] != "source_register_pending":
                 raise ValueError("A withheld register body is not marked pending.")
-    print("Portable corpus inputs, outputs and packaged index agree.")
+    result = {
+        "schemaVersion": 1,
+        "evidenceIntegrity": "passed",
+        "graphConsistency": "passed",
+        "contentInspectionComplete": None,
+        "nationwideCoverageComplete": None,
+        "snapshotFreshness": "not_checked",
+        "backupRestoration": "not_checked",
+        "sourceFrontierAssessment": frontier_assessment(summary),
+    }
+    print(json.dumps(result, indent=2))
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--check-freshness", action="store_true")
     args = parser.parse_args()
     # One writer at a time; readers continue using the last verified archive.
     lock = safe_path(ROOT, "generated-artifacts/portable-rules-corpus.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open("a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_SH if args.check else fcntl.LOCK_EX)
+        fcntl.flock(handle, fcntl.LOCK_SH if args.check or args.check_freshness else fcntl.LOCK_EX)
+        if args.check_freshness:
+            summary = json.loads(safe_path(ROOT, INDEX).read_text())
+            result = snapshot_freshness(ROOT, summary)
+            print(json.dumps(result, indent=2))
+            raise SystemExit(0 if result["status"] == "current" else 1)
         check() if args.check else build()

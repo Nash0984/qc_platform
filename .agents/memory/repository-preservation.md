@@ -23,3 +23,14 @@ Extra copies waste space and can drift.
 but do not invent a new upload-backup requirement. Before removing later
 uploads, confirm that their needed content has been captured and that no
 application/build dependency still needs the original.
+
+Keep saved-evidence integrity, checkout freshness, content inspection, and
+backup restoration as separate verification concerns.
+
+**Why:** The owner rejected checksum matching as an inventory-completion
+requirement. Byte-equivalence work had displaced content reconciliation.
+
+**How to apply:** Preserve content IDs, deduplication and corruption checks.
+Do not require rebuilding a valid saved corpus merely because local inputs or
+presentation files changed. Unmatched provider hashes do not establish unread
+sources or additional rules; reconcile provenance before scheduling reinspection.
