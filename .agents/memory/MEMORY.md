@@ -4,6 +4,7 @@
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Owner cleared nationwide reuse, including BGL and overlaps; retain attribution and separately validate policy/models.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
+- [Document-intelligence OCR](document-intelligence-ocr.md) — Upload OCR must feed the shared rules engine; offline inventory extraction does not fulfill the runtime requirement.
 - [Living policy manual](manual-experience.md) — Manual/chat policy facts and citations must come from the shared neurosymbolic engine; this is the core competitive advantage.
 - [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.

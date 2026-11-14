@@ -9,8 +9,10 @@
 """Index all preserved bodies without treating syntax units as verified legal rules."""
 
 import ast
+import base64
 import collections
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -98,6 +100,9 @@ def index_units(ledger, root, population, bind, sha):
     _, analyzer_raw, _ = bind("tools/dev/extract_corpus_units.mjs")
     bind("tools/dev/corpus_units.py")
     analyzer_hash = sha(analyzer_raw)
+    spec = importlib.util.spec_from_file_location("unit_formats", root / "tools/dev/corpus_formats.py")
+    format_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(format_module)
     manifest = out / "unit-extraction-input.json"
     manifest.write_text(json.dumps(descriptors), encoding="utf-8")
     results = out / "unit-extraction-results.jsonl"
@@ -127,6 +132,13 @@ def index_units(ledger, root, population, bind, sha):
             if Path(name).suffix == ".py":
                 # Small Python population uses the standard library, never exec/eval.
                 result.update(python_units(raw))
+            if not result["units"] and result["state"] != "existing_capture_accounting_reused":
+                diagnostics = result.get("diagnostics")
+                previous_state = result["state"]
+                result.update(format_module.read_data_body(raw, Path(name).suffix, sha))
+                result["syntaxProcessingState"] = previous_state
+                if diagnostics:
+                    result["diagnostics"] = diagnostics
             states[result["state"]] += 1
             cache_reused += int(result["reused"])
             units = result.pop("units")
@@ -141,6 +153,9 @@ def index_units(ledger, root, population, bind, sha):
                     raise ValueError("A source-unit text was transformed or truncated.")
                 if unit["syntax"] == "json_document" and json.loads(exact) != unit["value"]:
                     raise ValueError("A structured source unit differs from its parent.")
+                if unit["syntax"] == "binary_payload" and base64.b64decode(
+                        unit["value"]["data"], validate=True) != exact:
+                    raise ValueError("A binary source unit differs from its parent bytes.")
                 prior = prior_texts.get(unit["sourceTextSha256"], [])
                 matched_prior += bool(prior)
                 syntaxes[unit["syntax"]] += 1

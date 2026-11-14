@@ -12,28 +12,36 @@ The captured material is reusable now for source-backed development and review. 
 ## Whole-dataset accounting
 | Measure | Count | Meaning |
 | --- | --- | --- |
-| Evidence occurrences | 144,673 | Source-specific observations |
-| Distinct content nodes | 143,872 | Exact payloads, not unique laws |
-| Source snapshots | 12,619 | Source identities and versions |
-| Native source bodies | 22,348 | Bodies, not semantic reviews |
-| Shared definition entries | 23,389 | Field keys and aliases |
+| Evidence occurrences | 1,202,960 | Source-specific observations |
+| Distinct content nodes | 712,509 | Exact payloads, not unique laws |
+| Source snapshots | 36,410 | Source identities and versions |
+| Native source bodies | 23,756 | Bodies, not semantic reviews |
+| Shared definition entries | 38,853 | Field keys and aliases |
 | Canonical-candidate observations | 3123 | One normalized subset only |
 | Unique legal rules | Not established | Requires scoped identity/version reconciliation |
 
 ### Every evidence representation
 | Representation | Occurrences |
 | --- | --- |
+| archive_member_capture | 3550 |
 | canonical_candidate | 3123 |
 | compressed_population_reconciliation | 1 |
+| database_catalog_confirmation | 46 |
+| document_ocr_capture | 201 |
+| document_page_text | 2946 |
+| document_text_extraction | 41 |
+| drive_content_capture | 4 |
 | drive_metadata_page | 58 |
+| external_source_body | 4 |
 | native_workbook_capture | 54 |
 | notion_returned_representation | 92 |
 | notion_search_capture | 2 |
-| original_register_or_source | 579 |
+| original_register_or_source | 580 |
 | reconstructed_source_body | 10988 |
 | repository_body_pending | 214 |
 | repository_file_reference | 12130 |
-| repository_source_body | 11950 |
+| repository_source_body | 12129 |
+| reusable_source_unit | 1051313 |
 | source_asset:database_definition | 7344 |
 | source_asset:decision_graph_node | 2 |
 | source_asset:decision_table_row | 34 |
@@ -41,7 +49,7 @@ The captured material is reusable now for source-backed development and review. 
 | source_asset:portfolio_architecture_model | 1 |
 | source_asset:source_index_metadata | 1 |
 | source_object_capture | 1744 |
-| source_register_pending | 2 |
+| source_register_pending | 4 |
 | source_table_row_capture | 1939 |
 | workbook_row | 94070 |
 | workbook_sheet | 23 |
@@ -582,6 +590,92 @@ These are separate raw label marginals, not a joint coverage matrix and not limi
 | wv | 5 |
 | wy | 4 |
 
+## Whole-body software logic and rule-shape extraction
+The extractor accounted for **23,756 native bodies** in the existing master. Parsing supported a source format and complete byte-range checksums before indexing complete declarations, objects, parameters, statements or document structures as reusable source units. Each unit links to its original body, exact byte range and parent evidence. Unchanged bodies reuse parser caches; exact previously indexed text is linked instead of counted as a new rule.
+| Structural processing state | Native body files |
+| --- | --- |
+| complete_binary_byte_capture_interpretation_separate | 99 |
+| complete_delimited_table_parse_not_semantic_review | 42 |
+| complete_html_parse_not_semantic_review | 73 |
+| complete_json_lines_parse_not_semantic_review | 2 |
+| complete_json_parse_not_semantic_review | 1101 |
+| complete_lexical_segmentation_not_semantic_review | 256 |
+| complete_python_syntax_traversal_not_semantic_review | 25 |
+| complete_smtlib_form_read_not_solver_validation | 1 |
+| complete_syntax_traversal_not_semantic_review | 19705 |
+| complete_text_capture_interpretation_separate | 1860 |
+| complete_text_capture_structural_diagnostics_retained | 1 |
+| complete_toml_parse_not_semantic_review | 30 |
+| complete_xml_parse_not_semantic_review | 545 |
+| existing_capture_accounting_reused | 16 |
+
+| Syntax-unit shape | Occurrences |
+| --- | --- |
+| arrow_function | 120782 |
+| binary_payload | 99 |
+| class | 1179 |
+| constructor | 405 |
+| delimited_table_document | 43 |
+| enum | 14 |
+| function | 18347 |
+| function_expression | 97 |
+| getter | 345 |
+| html_document | 73 |
+| interface | 8908 |
+| json_document | 1101 |
+| json_lines_document | 2 |
+| method | 9046 |
+| module_dependency | 55797 |
+| module_export | 1703 |
+| object_literal | 207668 |
+| python_annotated_assignment | 50 |
+| python_assignment | 1068 |
+| python_async_function | 16 |
+| python_class | 25 |
+| python_function | 321 |
+| python_import | 178 |
+| python_lambda | 21 |
+| smtlib_document | 1 |
+| sql_statement | 17600 |
+| text_document | 1860 |
+| toml_document | 30 |
+| type_alias | 4844 |
+| variable | 208823 |
+| xml_document | 545 |
+| yaml_mapping | 336394 |
+| yaml_sequence | 53928 |
+
+**2,183** unit occurrences match an exact text already present in the previous master. These matches are provenance/overlap links, not new logic or rules.
+This extracts reusable software units across tax filing, VITA, integrated eligibility, program administration and quality control. It does not filter by product, program, jurisdiction, comments or filename. Parsing and linking do not by themselves prove policy meaning, legal currentness, correctness, approval or complete program coverage. Native readers retain complete text, tables, markup, TOML, SMT-LIB and exact binary payloads; structural diagnostics remain separate from content capture.
+
+## Nested archives and document text
+| Archive-member result | Occurrences |
+| --- | --- |
+| credential_redacted_member_body_preserved | 9 |
+| directory_metadata | 38 |
+| existingNativeBodiesReused | 3220 |
+| native_binary_member_body_preserved | 2 |
+| native_member_body_preserved | 3929 |
+| repeatedParentByteIdentity | 3 |
+
+| PDF extraction result | Occurrences |
+| --- | --- |
+| emptyPageTextVisualInspectionPending | 40 |
+| pageTextOccurrences | 2946 |
+| pdf_text_captured_visual_review_pending | 40 |
+| pdf_text_parser_failed_pending | 1 |
+
+| Image/PDF OCR result | Occurrences |
+| --- | --- |
+| cacheReused | 200 |
+| completed | 200 |
+| noTextRecognized | 7 |
+| parserFailures | 1 |
+| pdfImagePages | 158 |
+| sourceImages | 42 |
+
+Archive members are read without extracting their original paths or running source/macros. Identical bodies reuse the existing native hash. Original paths are metadata, never filesystem extraction targets. Link targets are captured without being followed. Credential spans are removed from explicitly transformed views while retaining surrounding source logic. Binary data is preserved as exact bytes, not excluded for its type. Resource limits and actual parser errors remain explicit. PDF/OCR text and word positions stay checksum-linked to originals; recognition does not certify policy meaning, diagrams or visual inspection.
+
 ## Holistic implications and remaining work
 - Reuse complete original fields: logic, citations, parameters, units, axioms, exceptions, effective periods, tests and unknown fields. The evidence graph is broader than a normalized rule table.
 - Resolve scoped identities using program, jurisdictional layer, version, dates, parameters and provenance. Matching bytes do not prove matching legal scope; differing bytes do not necessarily mean separate laws.
@@ -593,12 +687,14 @@ These are separate raw label marginals, not a joint coverage matrix and not limi
 | Audit measure | Count |
 | --- | --- |
 | archive_container_pendingOccurrences | 1 |
+| binary_body_preserved_interpretation_separateOccurrences | 118 |
 | body_preserved_not_semantically_reviewedOccurrences | 11934 |
 | compressedJsonlRecords | 639192 |
+| credential_redacted_body_preservedOccurrences | 61 |
 | existingNativeBodiesReused | 11358 |
 | expandedCompressedBytes | 425989793 |
 | fileOccurrences | 12130 |
-| undecoded_binary_referenceOccurrences | 133 |
+| undecoded_binary_referenceOccurrences | 15 |
 | uniqueBinaryBlobs | 108 |
 | uniqueByteVerifiedBlobs | 11528 |
 | uniqueBytesVerified | 894096141 |
@@ -607,8 +703,9 @@ These are separate raw label marginals, not a joint coverage matrix and not limi
 | uniqueJsonBytes | 471545868 |
 | uniqueOtherTextBlobs | 10662 |
 | uniquePreservedTextBlobs | 11358 |
+| uniqueRedactedBodiesPreserved | 61 |
 | uniqueWithheldBlobs | 62 |
-| withheld_possible_credentialsOccurrences | 62 |
+| withheld_possible_credentialsOccurrences | 1 |
 
 Explicit unavailable-source entries: 0. Zero here does not clear the separate pending-body states above.
 

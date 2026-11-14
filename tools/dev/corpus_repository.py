@@ -4,7 +4,7 @@
 # @file Imports saved repository text without selecting by program, title or extension.
 # @module tools/dev/corpus_repository
 # @remarks
-# Data handled: saved code/policy text; suspected credential-bearing bodies are withheld.
+# Data handled: saved code/policy text; matched credential spans are removed from derived views.
 # Access: local read-only captures; no code, macros, SQL or source expressions executed.
 
 """Hash-bind every captured file and preserve readable bodies in the common corpus."""
@@ -16,6 +16,7 @@ import io
 import json
 import re
 import zlib
+import zipfile
 
 MAX_EXPANDED_BYTES = 512 * 1024 * 1024
 
@@ -61,6 +62,50 @@ PATTERNS = [
         re.I,
     )),
 ]
+
+def redact_source_credentials(raw):
+    """Retain surrounding source logic while never exporting matched credential bytes."""
+    ranges = []
+    for label, pattern in PATTERNS:
+        for match in pattern.finditer(raw):
+            start = match.start()
+            end = match.end()
+            if label == "private_key":
+                closing = re.search(rb"-----END (?:[A-Z ]+)?PRIVATE KEY-----", raw[end:])
+                end = end + closing.end() if closing else len(raw)
+            elif label == "credential_assignment":
+                literal = re.search(rb"""(["'])[A-Za-z0-9+/=_-]{16,}\1$""", match.group())
+                if literal:
+                    start = match.start() + literal.start() + 1
+                    end = match.start() + literal.end() - 1
+            elif label == "credential_connection_string":
+                credentials = re.search(rb"(?<=://)[^:\s/]+:[^@\s]+(?=@)", match.group())
+                if credentials:
+                    start = match.start() + credentials.start()
+                    end = match.start() + credentials.end()
+            ranges.append((start, end, label))
+    if not ranges:
+        return raw, []
+    merged = []
+    for start, end, label in sorted(ranges):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(end, merged[-1][1])
+            merged[-1][2].add(label)
+        else:
+            merged.append([start, end, {label}])
+    pieces = []
+    cursor = 0
+    for start, end, _ in merged:
+        pieces.extend([raw[cursor:start], b"__REDACTED__"])
+        cursor = end
+    pieces.append(raw[cursor:])
+    redacted = b"".join(pieces)
+    if any(pattern.search(redacted) for _, pattern in PATTERNS):
+        raise ValueError("Credential redaction did not pass the source gate.")
+    return redacted, [
+        {"startByte": start, "endByte": end, "patternKinds": sorted(labels)}
+        for start, end, labels in merged
+    ]
 
 
 def scan_saved_repositories(ledger, root, repositories, bind, safe_path, sha):
@@ -108,8 +153,45 @@ def scan_saved_repositories(ledger, root, repositories, bind, safe_path, sha):
                     cached = decoding
                     if cached["state"] == "withheld_possible_credentials":
                         counts["uniqueWithheldBlobs"] += 1
+                        expanded = gzip.decompress(body_bytes) if decoding.get("compression") == "gzip" else body_bytes
+                        container = ((len(expanded) > 262 and expanded[257:262] == b"ustar")
+                                     or zipfile.is_zipfile(io.BytesIO(expanded)))
+                        if not container:
+                            redacted, spans = redact_source_credentials(expanded)
+                            suffix = entry["path"].rsplit(".", 1)[-1].lower()
+                            suffix = suffix if re.fullmatch(r"[a-z0-9]{1,8}", suffix) else "txt"
+                            name = f"source-bodies/{sha(redacted)}.{suffix}"
+                            target = ledger.directory / name
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            target.write_bytes(redacted)
+                            ledger.body_files[name] = {
+                                "name": name, "sha256": sha(redacted), "bytes": len(redacted),
+                                "mediaType": "credential_redacted_source",
+                            }
+                            native_by_hash[sha(redacted)] = name
+                            cached = {**cached, "state": "credential_redacted_body_preserved",
+                                      "bodyFile": name, "originalByteSha256": sha(body_bytes),
+                                      "bodyByteSha256": sha(redacted), "redactions": spans,
+                                      "transformation": "credential_redaction"}
+                            counts["uniqueRedactedBodiesPreserved"] += 1
                     else:
                         counts["uniqueBinaryBlobs"] += 1
+                        if cached["state"] == "undecoded_binary_reference" and not zipfile.is_zipfile(io.BytesIO(body_bytes)):
+                            # Ordinary binary data remains reusable as exact bytes.
+                            # Containers are opened member-by-member through the credential gate.
+                            suffix = entry["path"].rsplit(".", 1)[-1].lower()
+                            suffix = suffix if re.fullmatch(r"[a-z0-9]{1,8}", suffix) else "bin"
+                            name = native_by_hash.get(sha(body_bytes), f"source-bodies/{sha(body_bytes)}.{suffix}")
+                            target = ledger.directory / name
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            target.write_bytes(body_bytes)
+                            ledger.body_files[name] = {
+                                "name": name, "sha256": sha(body_bytes), "bytes": len(body_bytes),
+                                "mediaType": "application/octet-stream",
+                            }
+                            native_by_hash[sha(body_bytes)] = name
+                            cached = {**cached, "state": "binary_body_preserved_interpretation_separate",
+                                      "bodyFile": name, "originalByteSha256": sha(body_bytes)}
                 else:
                     text = decoded_bytes.decode("utf-8")
                     format_name, extension = "source_text", "txt"

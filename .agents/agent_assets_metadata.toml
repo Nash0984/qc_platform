@@ -131,14 +131,14 @@ content_type = "application/octet-stream"
 id = "YdWbTqKUIKBOBv7RH41Ii"
 uri = "file://generated-artifacts/portable-rules-corpus/overview.html"
 type = "html"
-title = "Rules corpus overview and format guide"
-description = "Readable summary of the consolidated corpus, native formats, common keys, reuse instructions and remaining inspection limits."
+title = "Current corpus — compact overview"
+description = "Self-contained readable summary of the same master; not another register."
 logical_id = "d5687835-9ebc-43f8-ba5d-c769b0208f70"
-content_hash = "sha256:b1e17ce5ab265e5d12957995607de41a47600e25da88ec750d3e835444fb937b"
-size = 3770
-mtime_ms = 1794585316610
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d5687835-9ebc-43f8-ba5d-c769b0208f70/0bcef55a-6581-4c08-b967-5fe0558b27ee"
-storage_version_token = "1794585503761833"
+content_hash = "sha256:3af58a9aa661579b131390c98af579b207b053c3c3a0e8edb7fad5f604efeb55"
+size = 6150
+mtime_ms = 1794622647850
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d5687835-9ebc-43f8-ba5d-c769b0208f70/774134fa-83ee-4a67-87d0-584a88be9e3e"
+storage_version_token = "1794623192992228"
 content_type = "text/html"
 
 [[outputs]]
@@ -159,42 +159,42 @@ content_type = "text/html"
 id = "tLOf4HGHSsmnacCX_mp4g"
 uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-001"
 type = "unspecified"
-title = "Updated shared rules corpus — part 1 of 3"
-description = "Exact byte part of the updated master ZIP, now including the holistic overview. Join all three updated parts in numerical order; do not mix with earlier downloads."
+title = "Verified master dataset — part 1 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
 logical_id = "f2d16e43-ec7f-4714-93c4-66d640320b54"
-content_hash = "sha256:4251bc0c5e132a9ecfea8c42a00f6785482b34293199317166f1ebcb576b083f"
+content_hash = "sha256:3266870e3ea989c7da2f681df04ea31a8bbb31d2d36f37a59de2e4006d0ea76c"
 size = 94371840
-mtime_ms = 1794607595134
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f2d16e43-ec7f-4714-93c4-66d640320b54/285dc2d9-6182-4ea5-ac1c-fe845384aed8"
-storage_version_token = "1794607632400335"
+mtime_ms = 1794623043228
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f2d16e43-ec7f-4714-93c4-66d640320b54/b196b233-b09f-4efc-bddc-0643da3f4927"
+storage_version_token = "1794623195274180"
 content_type = "application/octet-stream"
 
 [[outputs]]
 id = "1f4HTksZkg2sqhZyznBU0"
 uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-002"
 type = "unspecified"
-title = "Updated shared rules corpus — part 2 of 3"
-description = "Delivery-only byte part of the same current master ZIP, not a separate dataset."
+title = "Verified master dataset — part 2 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
 logical_id = "4d58f7a0-d67b-4707-b510-633c38fd730f"
-content_hash = "sha256:dfd380e23dba2e596192aafa190112cd7db605cc9b3f1ee9eb8b87f5f9dd5b7d"
+content_hash = "sha256:df4f4f583685e31a7f400fe9f9987284348aa03bb61c72ba95d15fef7d18bc23"
 size = 94371840
-mtime_ms = 1794607595346
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/4d58f7a0-d67b-4707-b510-633c38fd730f/d0b3c814-74da-4ea4-90c9-bc069f320210"
-storage_version_token = "1794607634435685"
+mtime_ms = 1794623044300
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/4d58f7a0-d67b-4707-b510-633c38fd730f/18fc8f79-500f-48f8-9cc1-bb72739cc0ad"
+storage_version_token = "1794623197390930"
 content_type = "application/octet-stream"
 
 [[outputs]]
 id = "1FVKTa3nEYqJ1dCAgC0l3"
 uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-003"
 type = "unspecified"
-title = "Updated shared rules corpus — part 3 of 3"
-description = "Final byte part. Ordered concatenation was verified against the complete updated archive SHA-256."
+title = "Verified master dataset — part 3 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
 logical_id = "70702464-1396-4ebc-b2ee-667854ad1152"
-content_hash = "sha256:16e732d0d94416a41554d8914230c0f818f86d1d72641ac0b8dffd063c007516"
-size = 59369562
-mtime_ms = 1794607595562
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/70702464-1396-4ebc-b2ee-667854ad1152/3d691df9-2bb9-4968-b897-f74c54ce194b"
-storage_version_token = "1794607636235942"
+content_hash = "sha256:2464d592e051ab963530481c7141dc489bd28a2a0a197b3cb4ac094d6cc0e792"
+size = 94371840
+mtime_ms = 1794623044569
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/70702464-1396-4ebc-b2ee-667854ad1152/40336182-a72f-4228-8212-ffd5a1377128"
+storage_version_token = "1794623199632976"
 content_type = "application/octet-stream"
 
 [[outputs]]
@@ -210,3 +210,101 @@ mtime_ms = 1794607546335
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/cb08e10b-2894-4935-a634-5c720a1519c1/4ba4c9b0-0279-483d-81bc-38119f6b899e"
 storage_version_token = "1794607630381335"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "HLP3IauOw9GglexgWCMDZ"
+uri = "file://generated-artifacts/portable-rules-corpus/DATASET-OVERVIEW.md"
+type = "text"
+title = "Current corpus — full dataset analysis"
+description = "Holistic analysis generated from the verified master, including representation counts, coverage distinctions and unresolved work."
+logical_id = "fa7b28ea-f51f-4f2f-a206-12a2c71f8356"
+content_hash = "sha256:44ae53b16880515343381677a1d5a2e1089c61eef9974dd330159a67396e819d"
+size = 101506
+mtime_ms = 1794622647934
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/fa7b28ea-f51f-4f2f-a206-12a2c71f8356/18e3ec7c-58f8-4b80-aec0-99b3742e2d78"
+storage_version_token = "1794623190192411"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "QP3ptSFlSein2RBIipt_s"
+uri = "file://generated-artifacts/downloads/README.txt"
+type = "text"
+title = "Download and joining instructions"
+description = "Download all eight ordered parts. This guide includes joining commands, the complete ZIP checksum and individual part checksums."
+logical_id = "5db0b754-0b4c-4d5e-8d3d-d170003d1de4"
+content_hash = "sha256:aa24d090bd9b35a86d2dffe83b63eedf374c16c8c93db258d60f02ee97111bd9"
+size = 2996
+mtime_ms = 1794623048641
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/5db0b754-0b4c-4d5e-8d3d-d170003d1de4/5f4f71b8-8a9c-4552-80cb-9734762fcded"
+storage_version_token = "1794623191528303"
+content_type = "text/plain"
+
+[[outputs]]
+id = "hG4idD3vV79ApWu8fnUUh"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-004"
+type = "unspecified"
+title = "Verified master dataset — part 4 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
+logical_id = "78edf88b-63a8-4e46-889d-bd0f66be4164"
+content_hash = "sha256:9bb206a8a9a354ad2919fc59f49dcf60be73c35721bfd2811bbba7bfc89f84ec"
+size = 94371840
+mtime_ms = 1794623044829
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/78edf88b-63a8-4e46-889d-bd0f66be4164/f7e86669-783a-4de6-aa71-ce85e890f117"
+storage_version_token = "1794623201902854"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "gNEYAQ-zyApyYosEgOExG"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-005"
+type = "unspecified"
+title = "Verified master dataset — part 5 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
+logical_id = "1ccc5298-7038-439e-b5c7-75fbe301beaa"
+content_hash = "sha256:7391600bf89dfb1283518165a0882ea3048146ed9a59be633f609a46b12b4f50"
+size = 94371840
+mtime_ms = 1794623045525
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/1ccc5298-7038-439e-b5c7-75fbe301beaa/c18e2240-0b2e-426d-93f9-4f180100a5c8"
+storage_version_token = "1794623204126364"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Lyi-UuPDLyR6jgTVTMZnD"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-006"
+type = "unspecified"
+title = "Verified master dataset — part 6 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
+logical_id = "09f993f8-9337-4369-8dce-b572c84b74ac"
+content_hash = "sha256:24d37566ac78def005b4f4c15b814576dd6599ef9c6de6a7d4ab1a47a7a91f1c"
+size = 94371840
+mtime_ms = 1794623046614
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/09f993f8-9337-4369-8dce-b572c84b74ac/0f636779-d683-454a-af03-0cb23b6d99be"
+storage_version_token = "1794623206454727"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "KJx_uRM0Ql9u9WEtz88es"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-007"
+type = "unspecified"
+title = "Verified master dataset — part 7 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
+logical_id = "9ee29410-9e7f-4a4a-82ef-1b88bf7d88e3"
+content_hash = "sha256:2d9ae5a509b5b3a42787a74179b1f69160d57c9fae09ec75957d2b10ffef766b"
+size = 94371840
+mtime_ms = 1794623047620
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9ee29410-9e7f-4a4a-82ef-1b88bf7d88e3/f4377006-e7b5-48ee-b98a-2cf44479ee98"
+storage_version_token = "1794623208735908"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "kCD0LZk4bqZ7pgCjidoKV"
+uri = "file://generated-artifacts/downloads/portable-rules-corpus.zip.part-008"
+type = "unspecified"
+title = "Verified master dataset — part 8 of 8"
+description = "An ordered byte part of the same ZIP. Download all eight and join using the instructions; this part cannot be opened independently."
+logical_id = "76a77ad7-da41-4674-9652-7a55a7f94a78"
+content_hash = "sha256:77870b5983e9d402046acd4425a8afb6b6b0b45f3a8f7a7b3028b83d92e50c2c"
+size = 15187944
+mtime_ms = 1794623047901
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/76a77ad7-da41-4674-9652-7a55a7f94a78/506d6833-7798-417d-ad89-69a499fa7d4b"
+storage_version_token = "1794623210286346"
+content_type = "application/octet-stream"

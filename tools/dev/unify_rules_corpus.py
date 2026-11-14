@@ -68,6 +68,11 @@ def projection_hash(inventory):
 
 def native_body_digest(value):
     """Distinguish original compressed bytes from the preserved expanded body."""
+    if value.get("transformation") == "credential_redaction":
+        digest = value.get("bodyByteSha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+            raise ValueError("A credential-redacted view requires an exact native-body hash.")
+        return digest
     if value.get("compression") == "gzip":
         if value.get("compressedByteSha256") != value.get("originalByteSha256"):
             raise ValueError("Compressed source identity differs from its original bytes.")
@@ -510,8 +515,28 @@ def dataset_overview(summary, inventory, population):
             "eligibility, program administration and quality control. It does not filter "
             "by product, program, jurisdiction, comments or filename. Parsing and linking "
             "do not by themselves prove policy meaning, legal currentness, correctness, "
-            "approval or complete program coverage. Unsupported formats and syntax errors "
-            "remain explicitly pending; the source body remains preserved.", "",
+            "approval or complete program coverage. Native readers retain complete text, "
+            "tables, markup, TOML, SMT-LIB and exact binary payloads; structural diagnostics "
+            "remain separate from content capture.", "",
+        ]
+    if "archiveExpansion" in summary:
+        lines += [
+            "## Nested archives and document text",
+            table(["Archive-member result", "Occurrences"],
+                  sorted(summary["archiveExpansion"]["counts"].items())),
+            table(["PDF extraction result", "Occurrences"],
+                  sorted(summary["documentExtraction"]["counts"].items())),
+            table(["Image/PDF OCR result", "Occurrences"],
+                  sorted(summary.get("ocrExtraction", {}).get("counts", {}).items())),
+            "Archive members are read without extracting their original paths or "
+            "running source/macros. Identical bodies reuse the existing native hash. "
+            "Original paths are metadata, never filesystem extraction targets. Link targets "
+            "are captured without being followed. Credential spans are removed from "
+            "explicitly transformed views while retaining surrounding source logic. "
+            "Binary data is preserved as exact bytes, not excluded for its type. Resource "
+            "limits and actual parser errors remain explicit. PDF/OCR text and word positions "
+            "stay checksum-linked to originals; recognition does not certify policy "
+            "meaning, diagrams or visual inspection.", "",
         ]
     lines += [
         "## Holistic implications and remaining work",
@@ -597,7 +622,23 @@ def build(root=ROOT):
         embedded = not hits
         if hits:
             withheld_sources.add(locator)
-            source_value = {"state": "withheld_possible_credentials", "patternKinds": hits}
+            redacted, spans = repository_module.redact_source_credentials(raw)
+            suffix = path.suffix.lstrip(".").lower()
+            suffix = suffix if re.fullmatch(r"[a-z0-9]{1,8}", suffix) else "txt"
+            name = f"source-bodies/{sha(redacted)}.{suffix}"
+            destination = out / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(redacted)
+            ledger.body_files[name] = {
+                "name": name, "sha256": sha(redacted), "bytes": len(redacted),
+                "mediaType": "credential_redacted_source",
+            }
+            source_value = {
+                "state": "credential_redacted_body_preserved", "patternKinds": hits,
+                "bodyFile": name, "originalByteSha256": identity["sha256"],
+                "bodyByteSha256": sha(redacted), "redactions": spans,
+                "transformation": "credential_redaction",
+            }
             evidence_kind = "source_register_pending"
         else:
             evidence_kind = "original_register_or_source"
@@ -686,6 +727,9 @@ def build(root=ROOT):
     for directory, kind in [
         ("sheets", "native_workbook_capture"),
         ("drive", "drive_metadata_page"),
+        ("drive-content", "drive_content_capture"),
+        ("neon-catalog-confirmation", "database_catalog_confirmation"),
+        ("replit", "database_catalog_confirmation"),
         ("notion", "notion_returned_representation"),
         ("notion-harvest", "notion_search_capture"),
     ]:
@@ -694,6 +738,28 @@ def build(root=ROOT):
             if not path.is_file():
                 continue
             _, raw, identity = bind(str(path.relative_to(root)))
+            if directory == "drive-content":
+                hits = [label for label, pattern in repository_module.PATTERNS if pattern.search(raw)]
+                if hits:
+                    ledger.add("external_capture_pending", identity, "", {
+                        "state": "withheld_possible_credentials", "patternKinds": hits,
+                    })
+                    continue
+                suffix = path.suffix.lstrip(".").lower()
+                if not suffix.isalnum() or len(suffix) > 8:
+                    suffix = "txt"
+                native_name = f"source-bodies/{sha(raw)}.{suffix}"
+                native_path = out / native_name
+                native_path.parent.mkdir(parents=True, exist_ok=True)
+                native_path.write_bytes(raw)
+                ledger.body_files[native_name] = {
+                    "name": native_name, "sha256": sha(raw), "bytes": len(raw),
+                    "mediaType": "captured_external_source",
+                }
+                ledger.add("external_source_body", identity, "", {
+                    "bodyFile": native_name, "originalByteSha256": sha(raw),
+                    "inspection": "Captured complete bytes; source-specific review remains separate.",
+                })
             try:
                 text = raw.decode("utf-8")
             except UnicodeDecodeError:
@@ -704,6 +770,21 @@ def build(root=ROOT):
                 except json.JSONDecodeError:
                     body = {"encoding": "utf-8", "originalText": text}
             ledger.add(kind, identity, "", body)
+    bind("tools/dev/corpus_formats.py")
+    format_spec = importlib.util.spec_from_file_location("corpus_formats", root / "tools/dev/corpus_formats.py")
+    format_module = importlib.util.module_from_spec(format_spec)
+    format_spec.loader.exec_module(format_module)
+    archive_expansion = format_module.expand_saved_archives(
+        ledger, root, repository_audit, bind, sha, repository_module,
+    )
+    document_extraction = format_module.capture_pdf_text(
+        ledger, root, sha, repository_module.PATTERNS,
+    )
+    bind("tools/dev/corpus_ocr.py")
+    ocr_spec = importlib.util.spec_from_file_location("corpus_ocr", root / "tools/dev/corpus_ocr.py")
+    ocr_module = importlib.util.module_from_spec(ocr_spec)
+    ocr_spec.loader.exec_module(ocr_module)
+    ocr_extraction = ocr_module.capture_ocr(ledger, root, sha, repository_module.PATTERNS)
     unit_spec = importlib.util.spec_from_file_location("corpus_units", root / "tools/dev/corpus_units.py")
     unit_module = importlib.util.module_from_spec(unit_spec)
     unit_spec.loader.exec_module(unit_module)
@@ -760,6 +841,9 @@ def build(root=ROOT):
         "sourceBodyFiles": len(ledger.body_files),
         "repositoryBodyAudit": repository_audit,
         "unitExtraction": unit_extraction,
+        "archiveExpansion": archive_expansion,
+        "documentExtraction": document_extraction,
+        "ocrExtraction": ocr_extraction,
         "compressedPopulationAccounting": None if population is None else {
             "sourceLocator": str(population_path.relative_to(root)),
             "scope": population["scope"],
