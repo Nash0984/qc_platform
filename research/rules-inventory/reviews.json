@@ -2,6 +2,27 @@
   "schemaVersion": 1,
   "reviews": [
     {
+      "locator": "generated-artifacts/portable-rules-corpus/source-bodies/7fef0d8820b2ec446627e8daa4521746eaf88040ef726e39b32684b995b7f005.pdf",
+      "sha256": "7fef0d8820b2ec446627e8daa4521746eaf88040ef726e39b32684b995b7f005",
+      "inspection": "classified_after_review",
+      "classification": "pdf_catalog_without_page_tree",
+      "note": "Entire 76-byte body read. It contains only a PDF-1.4 header, a Catalog object and a trailer referencing that object; there is no Pages entry, page tree or policy content. Poppler reports the missing Pages entry and zero pages. This is an incomplete source document, not an unsupported PDF format. Preserve the exact original bytes and parser diagnostics; do not invent pages or extrapolate this finding to other PDFs."
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-content/19i7wGlsYxSq0n-s9_-vuye6khT17fEjY/5/81351210dd2bb6da7b1c9f6dc6f0f75611d8f0a91bd9f31f479de001d17d18b2.md",
+      "sha256": "81351210dd2bb6da7b1c9f6dc6f0f75611d8f0a91bd9f31f479de001d17d18b2",
+      "inspection": "classified_after_review",
+      "classification": "portfolio_verification_context",
+      "note": "Entire 99-line body read. The version-witnessed Drive source describes portfolio design/verification context and points to capability/source records. Retain all claims as source-stated context, not current verification of referenced implementations and not additional executable benefit or tax rules. No referenced source is classified or excluded solely from its title."
+    },
+    {
+      "locator": "generated-artifacts/portable-rules-corpus/source-bodies/f9faf205c618af760f76e43784f29a3eb0b7c02d20881a1ff1ef4e32eb523be4.smt2",
+      "sha256": "f9faf205c618af760f76e43784f29a3eb0b7c02d20881a1ff1ef4e32eb523be4",
+      "inspection": "classified_after_review",
+      "classification": "synthetic_smtlib_gross_income_example",
+      "note": "Entire 162-line body read. Active code has three integer declarations, four assertions and two solver-query commands: fixed synthetic case/threshold values and a gross-income inequality. Net-income, deduction, resource and categorical-eligibility examples in comments are not active constraints. Preserve all source-stated citations and dates without certifying their legal currentness. No solver run was performed. This example does not establish a limitation of the portfolio's other eligibility or neurosymbolic implementations."
+    },
+    {
       "locator": "research/rules-mining/north-star-model-capture.json",
       "sha256": "aea226704183545fd473a639c48add285f92e117884cd9045bcc6625e516b682",
       "inspection": "classified_after_review",

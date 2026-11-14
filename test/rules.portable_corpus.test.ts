@@ -179,10 +179,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert audit["counts"]["uniqueCompressedDecodedBlobs"]==1
     assert audit["counts"]["compressedJsonlRecords"]==2
     assert audit["counts"]["existingNativeBodiesReused"]==1
-    assert len(ledger.body_files)==3
+    assert len(ledger.body_files)==5
     exported=b"".join((root/"out"/p).read_bytes() for p in ledger.body_files)
     assert ("ghp_"+"A"*24).encode() not in exported
-    assert bodies[0][1] in exported and bodies[1][1] in exported
+    assert b"token = '__REDACTED__'" in exported
+    assert bodies[0][1] in exported and bodies[1][1] in exported and bodies[3][1] in exported
     assert any("unexpectedProgram" in x["labels"] for x in ledger.fields.values())
 print("repository-bodies: ok")
 `,
