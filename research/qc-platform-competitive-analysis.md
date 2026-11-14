@@ -7,6 +7,20 @@
 
 ## Executive summary
 
+**Repository-preservation clarification, November 14, 2026:** captured sibling
+code and policy bodies are reusable evidence, not automatically installed
+QC Platform capabilities. The preservation audit verified all 23,758 native
+bodies against the archive; the earlier 6,458 figure was only six extensions,
+not the complete code or policy collection. A broader code/solver extension
+subset contains 9,380 bodies, without implying that all are executable
+eligibility rules. Git does not carry the local
+captures, exports or development databases. The existing downloadable corpus
+is a transferable snapshot, not proof of a tested fresh-machine restore or
+independent off-machine backup. See
+[the preservation assessment](rules-inventory/PRESERVATION.md) for all asset
+categories and the reproducible audit. This clarification does not extend the
+November 11 competitor-evidence cutoff or certify current-law validity.
+
 The product opportunity is a white-label, auditable analytics service that helps agencies prevent and investigate errors across public benefits and tax filing, with SNAP QC as a specialist module. The checked-out repository contains a working SNAP QC application with substantial case, review, policy, rules, and analytics capabilities; this report distinguishes that code inventory from the broader product strategy. The public research found separate markets for integrated eligibility operations, benefit-integrity and prevention tools, official sampled quality-control workflows, and volunteer tax preparation. They overlap in data quality, review workflows, and auditability, but their rules, error labels, legal limits, and outcome measures are not interchangeable.
 
 QC Platform has substantial SNAP-oriented analytics and a human-governed rules foundation: rules-based calculations, an advisory second-look list, candidate rule learning, evidence preparation, fairness analysis, accuracy monitoring, and error-rate forecasting. Its living manual now presents source editions, rule evidence, review flags, setup, and the existing streaming chat as one responsive application experience. The current code and test suite—not older readiness or parity reports—are the basis for the capability descriptions below. This review did not evaluate a live deployment or independently measure prediction outcomes.
