@@ -462,3 +462,31 @@ mtime_ms = 1794630824544
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/331aa5f2-273f-4014-894c-71535c1bf247/2d8f7536-8c8e-46f7-b2ff-959492237027"
 storage_version_token = "1794631362491238"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "2rXeFQ_g7C8ltmpmhAFII"
+uri = "file://generated-artifacts/reports/repository-portability-audit.json"
+type = "unspecified"
+title = "Full excluded-asset preservation audit"
+description = "File-level hash and archive coverage for 60,234 project artifacts; includes the subsequent owner-authorized upload removal. This is preservation evidence, not a second rules register."
+logical_id = "916ad507-9f56-4b36-90f2-907daf3dc7f6"
+content_hash = "sha256:0ee8083c33d5d2dbe0d7643647196835818ad40a968c85c7cba239082361f0ca"
+size = 28102200
+mtime_ms = 1794657388731
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/916ad507-9f56-4b36-90f2-907daf3dc7f6/d053c61d-bd92-4375-8a10-880c6dc25c5a"
+storage_version_token = "1794657419034719"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_W9tp06-WivnM_UU1AsNk"
+uri = "file://research/rules-inventory/PRESERVATION.md"
+type = "text"
+title = "Corpus preservation findings and limits"
+description = "Corrected counts, existing portable packages, database-capture distinctions and remaining restore-verification limits."
+logical_id = "ea11343a-0569-4758-a8e6-b738e651e96c"
+content_hash = "sha256:e960e24841ba2872b7cb41e9922a5e58e690fa2fe8f0014253913abfc2069c31"
+size = 5916
+mtime_ms = 1794657195619
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/ea11343a-0569-4758-a8e6-b738e651e96c/8b64e0ca-5220-47f9-8f44-e657a042ec98"
+storage_version_token = "1794657420353392"
+content_type = "text/markdown"
