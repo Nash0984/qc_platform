@@ -67,6 +67,7 @@
     "rules:compressed:reconcile": "node tools/dev/reconcile_compressed_sources.mjs",
     "rules:units:test": "node --import tsx --test test/rules.corpus_units.test.ts",
     "rules:corpus:check": "python3 -I tools/dev/unify_rules_corpus.py --check",
+    "rules:corpus:freshness": "python3 -I tools/dev/unify_rules_corpus.py --check-freshness",
     "rules:register:refresh": "npm run rules:inventory && npm run rules:corpus && npm run rules:inventory && npm run rules:corpus:check",
     "rules:register:check": "npm run rules:inventory:check && npm run rules:corpus:check",
     "rules:sql:review": "python3 -I tools/dev/review_sql_capture.py",

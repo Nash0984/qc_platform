@@ -199,6 +199,11 @@ def audit(root):
     return {
         "schemaVersion": 1,
         "role": "Repository preservation audit, not another rules register",
+        "assessmentBasis": "byte_preservation_only",
+        "contentInspectionComplete": None,
+        "nationwideCoverageComplete": None,
+        "backupRestoration": "not_checked",
+        "inventoryCompletionGate": False,
         "authority": str(index_path.relative_to(root)),
         "masterIndexSha256": digest(index_path),
         "archiveSha256": delivery["archiveSha256"],
