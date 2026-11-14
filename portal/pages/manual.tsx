@@ -83,7 +83,7 @@ export default function Manual({
           )}
         </TabsList>
         <TabsContent value="read">
-          <div className="pm-read-workspace grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,1fr)]">
+          <div className="pm-read-workspace grid min-w-0 gap-6">
             <div className="min-w-0">
               {mayRead ? (
                 <Reader
@@ -533,10 +533,10 @@ function Book({
         )}
       </section>
 
-      <div className="grid gap-5 p-3 sm:p-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-7">
+      <div className="pm-book-layout grid min-w-0 gap-5 p-3 sm:p-5">
         <button
           type="button"
-          className="pm-contents-toggle lg:hidden"
+          className="pm-contents-toggle"
           aria-expanded={contentsOpen}
           aria-controls="manual-contents-panel"
           onClick={() => setContentsOpen(value => !value)}
@@ -546,8 +546,8 @@ function Book({
         <aside
           id="manual-contents-panel"
           className={`pm-contents-panel h-fit rounded-xl border border-border bg-secondary/35 p-3 ${
-            contentsOpen ? 'block' : 'hidden'
-          } lg:block`}
+            contentsOpen ? 'is-open' : ''
+          }`}
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="font-bold">Contents</h3>
@@ -805,12 +805,14 @@ function Section({
                     )}
                     {r.status && <span>Rule status {r.status}</span>}
                   </div>
-                  {r.kind !== 'parameter' && r.expr != null && (
-                    <details className="pm-rule-details mt-2">
-                      <summary>View the rules-engine expression</summary>
-                      <pre>{JSON.stringify(r.expr, null, 2)}</pre>
-                    </details>
-                  )}
+                  {r.kind !== 'parameter' &&
+                    r.expr !== null &&
+                    r.expr !== undefined && (
+                      <details className="pm-rule-details mt-2">
+                        <summary>View the rules-engine expression</summary>
+                        <pre>{JSON.stringify(r.expr, null, 2)}</pre>
+                      </details>
+                    )}
                 </div>
                 <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <div>
