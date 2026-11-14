@@ -32,16 +32,6 @@ waitForPort = 5000
 outputType = "webview"
 
 [[ports]]
-localPort = 3310
-externalPort = 3003
-exposeLocalhost = true
-
-[[ports]]
-localPort = 3311
-externalPort = 3001
-exposeLocalhost = true
-
-[[ports]]
 localPort = 5000
 externalPort = 80
 
