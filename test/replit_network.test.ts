@@ -66,6 +66,11 @@ test('network guard fails closed and never rewrites offending configuration', ()
         ),
         1,
       ],
+      [
+        'browser fixture exposure',
+        baseline + internal(3999) + 'externalPort = 3002\n',
+        1,
+      ],
       ['localhost override', baseline + 'exposeLocalhost = true\n', 1],
       [
         'unclaimed service',

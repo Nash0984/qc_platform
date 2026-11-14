@@ -42,7 +42,7 @@ def check(path: Path) -> list[str]:
         if expected[local] is None:
             if "externalPort" in entry:
                 errors.append(
-                    f"internal scanner port {local} must not be mapped externally"
+                    f"internal service port {local} must not be mapped externally"
                 )
         elif type(external) is not int or external != expected[local]:
             errors.append(
