@@ -27,6 +27,8 @@ Keep source in these existing areas rather than creating parallel application ro
 
 For the consolidated rules corpus, start with [the inventory entry point](research/rules-inventory/README.md) and its machine-readable index. Generated downloads are outputs of that inventory, not competing registers. They and the local database are not recovered by cloning Git: retain their verified backups separately.
 
+The three explicitly retained plans under `.local/tasks/` are versioned historical project records, not current execution instructions. Other platform state under `.local/` remains excluded. Corpus source captures remain valuable reusable evidence even when stored outside Git; their manifests do not replace the underlying bytes.
+
 For the configured Replit preview, isolated owner database and owner-account setup, follow [the Replit setup instructions](replit.md). The generic commands below also support other development environments; they do not replace that preview configuration.
 
 ## Run it
