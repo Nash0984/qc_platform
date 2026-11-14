@@ -490,6 +490,29 @@ def dataset_overview(summary, inventory, population):
             table(["Raw program label", "Literal observations"], sorted(ts["literalProgramLabels"].items())),
             table(["Raw jurisdiction label", "Literal observations"], sorted(ts["literalJurisdictionLabels"].items())),
         ]
+    units = summary.get("unitExtraction")
+    if units:
+        lines += [
+            "## Whole-body software logic and rule-shape extraction",
+            f"The extractor accounted for **{units['bodyFilesAccounted']:,} native bodies** "
+            "in the existing master. Parsing supported a source format and complete "
+            "byte-range checksums before indexing complete declarations, objects, "
+            "parameters, statements or document structures as reusable source units. "
+            "Each unit links to its original body, exact byte range and parent evidence. "
+            "Unchanged bodies reuse parser caches; exact previously indexed text is linked "
+            "instead of counted as a new rule.",
+            table(["Structural processing state", "Native body files"], sorted(units["byState"].items())),
+            table(["Syntax-unit shape", "Occurrences"], sorted(units["bySyntax"].items())),
+            f'**{units["unitOccurrencesWithPriorExactText"]:,}** unit occurrences match '
+            "an exact text already present in the previous master. These matches are "
+            "provenance/overlap links, not new logic or rules.",
+            "This extracts reusable software units across tax filing, VITA, integrated "
+            "eligibility, program administration and quality control. It does not filter "
+            "by product, program, jurisdiction, comments or filename. Parsing and linking "
+            "do not by themselves prove policy meaning, legal currentness, correctness, "
+            "approval or complete program coverage. Unsupported formats and syntax errors "
+            "remain explicitly pending; the source body remains preserved.", "",
+        ]
     lines += [
         "## Holistic implications and remaining work",
         "- Reuse complete original fields: logic, citations, parameters, units, axioms, "
@@ -681,6 +704,10 @@ def build(root=ROOT):
                 except json.JSONDecodeError:
                     body = {"encoding": "utf-8", "originalText": text}
             ledger.add(kind, identity, "", body)
+    unit_spec = importlib.util.spec_from_file_location("corpus_units", root / "tools/dev/corpus_units.py")
+    unit_module = importlib.util.module_from_spec(unit_spec)
+    unit_spec.loader.exec_module(unit_module)
+    unit_extraction = unit_module.index_units(ledger, root, population, bind, sha)
     ledger.finish(inventory["glossary"])
     source_aliases = collections.defaultdict(list)
     for record in register_catalog:
@@ -698,7 +725,7 @@ def build(root=ROOT):
         encoding="utf-8",
     )
     files = []
-    for name in ["contents.jsonl", "evidence.jsonl", "sources.jsonl", "glossary.jsonl", "register-catalog.jsonl"]:
+    for name in ["contents.jsonl", "evidence.jsonl", "sources.jsonl", "glossary.jsonl", "register-catalog.jsonl", "unit-extraction-audit.jsonl"]:
         raw = (out / name).read_bytes()
         files.append({"name": name, "sha256": sha(raw), "bytes": len(raw)})
     files.extend(ledger.body_files[key] for key in sorted(ledger.body_files))
@@ -732,6 +759,7 @@ def build(root=ROOT):
         "sharedDefinitions": len(ledger.fields),
         "sourceBodyFiles": len(ledger.body_files),
         "repositoryBodyAudit": repository_audit,
+        "unitExtraction": unit_extraction,
         "compressedPopulationAccounting": None if population is None else {
             "sourceLocator": str(population_path.relative_to(root)),
             "scope": population["scope"],
