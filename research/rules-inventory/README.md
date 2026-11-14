@@ -2,6 +2,43 @@
 
 **Generated from the shared master and bound source projection. This is a derived reading guide, not a separate register.**
 
+## Closeout decision and findings
+Consolidated captured-corpus handoff with an explicit unfinished source frontier. This does not certify complete inspection of every known source or complete nationwide coverage.
+
+**Delivered:** the consolidated captured corpus, source/review history, full-dataset accounting, shared keys, findings and a resumable frontier. **Not claimed:** complete nationwide inspection, a unique legal-rule total, activation of captured policies or production readiness.
+
+| Bounded completed read | Population |
+| --- | --- |
+| Complete captured SQL definitions, technically reviewed | 1856 |
+| Complete captured workbook payload records | 389 |
+| Archive members read and matched to the exact Git tree | 5343 |
+
+### Adjudicated findings
+| Finding | Disposition | Meaning |
+| --- | --- | --- |
+| F001 | confirmed_within_record | The Philadelphia LOOP source record uses assessed_value_cents <= 3500000, which equals $35,000, while its prose says $350,000. Its code also references an identifier not listed in that record's input interface. |
+| F002 | confirmed_within_record | The Texas TANF source expression lacks the employment-month branch described by its accompanying prose. |
+| F003 | rejected_model_warning | 200000 cents correctly equals $2,000. The model's currency-mismatch warning was false. |
+| F004 | context_needed | Record-level interface, unit, period or encoding context remains unresolved. External guards and bindings may exist elsewhere. |
+
+These are source-record findings, not portfolio-wide deficiency or current-law conclusions. Original logic/prose and rejected model warnings remain separately attributable in the review ledgers.
+
+### Explicit source-content frontier
+| Measure | Current captured accounting |
+| --- | --- |
+| Latest listed Drive identities | 26585 |
+| Earlier identities absent from latest listing; unresolved, not excluded | 24 |
+| Distinct provider hashes not matched to source/native-body hashes | 13168 |
+| Bytes represented by unmatched provider hashes | 100251763982 |
+| Unmatched provider bodies above 512 MiB | 33 |
+
+Unmatched bytes are **not** a count of new rules or proof that no matching logic exists in another representation. Native documents/workbooks lack these binary checksums and need separate content review. The next workbook's full response exceeded 128 MiB; no completed capture was claimed. Use bounded ranges rather than repeating that full-response request.
+
+### Security and release decision
+**No-go for a production-readiness claim.** The scan returned zero dataflow findings, two high dependency findings for the same Zod issue in the separate mockup sandbox's two lockfiles, and four medium legacy federated-auth redirect findings. Callback return paths are same-origin fragments; provider destinations come from configured identity providers. Raw findings remain in the verification report; this is not advertised as a clean security scan. Nothing was deployed.
+
+Machine handoff: `CLOSEOUT.json`, `RESUME-QUEUE.json` and `manifest.json.sourceFrontier`. These are findings/checkpoints within the same master snapshot, not additional rules registers.
+
 ## Scope and overall assessment
 All United States social safety-net benefits and tax programs, at every applicable federal, state, DC, territorial, tribal, county, city, special district and other jurisdictional level, including historical rules, cross-program interactions, policy parameters, axioms and process logic. No fixed program list or application schema determines inclusion.
 
@@ -12,36 +49,40 @@ The captured material is reusable now for source-backed development and review. 
 ## Whole-dataset accounting
 | Measure | Count | Meaning |
 | --- | --- | --- |
-| Evidence occurrences | 1,202,960 | Source-specific observations |
-| Distinct content nodes | 712,509 | Exact payloads, not unique laws |
-| Source snapshots | 36,410 | Source identities and versions |
-| Native source bodies | 23,756 | Bodies, not semantic reviews |
-| Shared definition entries | 38,853 | Field keys and aliases |
+| Evidence occurrences | 1,205,224 | Source-specific observations |
+| Distinct content nodes | 714,508 | Exact payloads, not unique laws |
+| Source snapshots | 36,489 | Source identities and versions |
+| Native source bodies | 23,758 | Bodies, not semantic reviews |
+| Shared definition entries | 38,927 | Field keys and aliases |
 | Canonical-candidate observations | 3123 | One normalized subset only |
 | Unique legal rules | Not established | Requires scoped identity/version reconciliation |
 
 ### Every evidence representation
 | Representation | Occurrences |
 | --- | --- |
-| archive_member_capture | 3550 |
+| archive_member_capture | 3801 |
+| archive_source_alias | 1 |
+| bounded_record_review_proposal | 11 |
 | canonical_candidate | 3123 |
 | compressed_population_reconciliation | 1 |
 | database_catalog_confirmation | 46 |
 | document_ocr_capture | 201 |
 | document_page_text | 2946 |
 | document_text_extraction | 41 |
-| drive_content_capture | 4 |
+| drive_content_capture | 6 |
 | drive_metadata_page | 58 |
-| external_source_body | 4 |
+| external_source_body | 6 |
 | native_workbook_capture | 54 |
 | notion_returned_representation | 92 |
 | notion_search_capture | 2 |
-| original_register_or_source | 580 |
+| original_register_or_source | 584 |
 | reconstructed_source_body | 10988 |
-| repository_body_pending | 214 |
+| remote_source_byte_alias | 1916 |
+| remote_source_identity_capture | 59 |
+| repository_body_pending | 230 |
 | repository_file_reference | 12130 |
 | repository_source_body | 12129 |
-| reusable_source_unit | 1051313 |
+| reusable_source_unit | 1051315 |
 | source_asset:database_definition | 7344 |
 | source_asset:decision_graph_node | 2 |
 | source_asset:decision_table_row | 34 |
@@ -71,9 +112,9 @@ These are saved revisions, not today's GitHub main. Sibling-product code retains
 
 | Source-document inspection state | Documents |
 | --- | --- |
-| classified_after_review | 9 |
-| content_read_partial | 138 |
-| discovered_unread | 434 |
+| classified_after_review | 10 |
+| content_read_partial | 137 |
+| discovered_unread | 435 |
 
 This inspection table covers the original source-document projection, not every graph node. Byte capture, parsing, partial reading and complete semantic inspection are different states. Read bodies before classifying scope; comments and filenames do not override actual code.
 
@@ -591,14 +632,14 @@ These are separate raw label marginals, not a joint coverage matrix and not limi
 | wy | 4 |
 
 ## Whole-body software logic and rule-shape extraction
-The extractor accounted for **23,756 native bodies** in the existing master. Parsing supported a source format and complete byte-range checksums before indexing complete declarations, objects, parameters, statements or document structures as reusable source units. Each unit links to its original body, exact byte range and parent evidence. Unchanged bodies reuse parser caches; exact previously indexed text is linked instead of counted as a new rule.
+The extractor accounted for **23,758 native bodies** in the existing master. Parsing supported a source format and complete byte-range checksums before indexing complete declarations, objects, parameters, statements or document structures as reusable source units. Each unit links to its original body, exact byte range and parent evidence. Unchanged bodies reuse parser caches; exact previously indexed text is linked instead of counted as a new rule.
 | Structural processing state | Native body files |
 | --- | --- |
 | complete_binary_byte_capture_interpretation_separate | 99 |
 | complete_delimited_table_parse_not_semantic_review | 42 |
 | complete_html_parse_not_semantic_review | 73 |
 | complete_json_lines_parse_not_semantic_review | 2 |
-| complete_json_parse_not_semantic_review | 1101 |
+| complete_json_parse_not_semantic_review | 1103 |
 | complete_lexical_segmentation_not_semantic_review | 256 |
 | complete_python_syntax_traversal_not_semantic_review | 25 |
 | complete_smtlib_form_read_not_solver_validation | 1 |
@@ -622,7 +663,7 @@ The extractor accounted for **23,756 native bodies** in the existing master. Par
 | getter | 345 |
 | html_document | 73 |
 | interface | 8908 |
-| json_document | 1101 |
+| json_document | 1103 |
 | json_lines_document | 2 |
 | method | 9046 |
 | module_dependency | 55797 |
@@ -653,10 +694,10 @@ This extracts reusable software units across tax filing, VITA, integrated eligib
 | --- | --- |
 | credential_redacted_member_body_preserved | 9 |
 | directory_metadata | 38 |
-| existingNativeBodiesReused | 3220 |
-| native_binary_member_body_preserved | 2 |
-| native_member_body_preserved | 3929 |
-| repeatedParentByteIdentity | 3 |
+| existingNativeBodiesReused | 4191 |
+| native_binary_member_body_preserved | 4 |
+| native_member_body_preserved | 4178 |
+| repeatedParentByteIdentity | 5 |
 
 | PDF extraction result | Occurrences |
 | --- | --- |
@@ -686,7 +727,7 @@ Archive members are read without extracting their original paths or running sour
 ### Repository-body accounting
 | Audit measure | Count |
 | --- | --- |
-| archive_container_pendingOccurrences | 1 |
+| archive_container_pendingOccurrences | 16 |
 | binary_body_preserved_interpretation_separateOccurrences | 118 |
 | body_preserved_not_semantically_reviewedOccurrences | 11934 |
 | compressedJsonlRecords | 639192 |
@@ -694,7 +735,6 @@ Archive members are read without extracting their original paths or running sour
 | existingNativeBodiesReused | 11358 |
 | expandedCompressedBytes | 425989793 |
 | fileOccurrences | 12130 |
-| undecoded_binary_referenceOccurrences | 15 |
 | uniqueBinaryBlobs | 108 |
 | uniqueByteVerifiedBlobs | 11528 |
 | uniqueBytesVerified | 894096141 |

@@ -21,6 +21,23 @@ import zipfile
 MAX_EXPANDED_BYTES = 512 * 1024 * 1024
 
 
+def container_kind(raw):
+    """Identify containers by bytes, including ZIPs renamed as ordinary files."""
+    if raw.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")) or zipfile.is_zipfile(io.BytesIO(raw)):
+        return "zip"
+    for signature, kind in [
+        (b"\x1f\x8b", "gzip"), (b"BZh", "bzip2"), (b"\xfd7zXZ\x00", "xz"),
+        (b"\x28\xb5\x2f\xfd", "zstd"), (b"7z\xbc\xaf\x27\x1c", "7z"),
+        (b"Rar!\x1a\x07", "rar"), (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "ole"),
+        (b"SQLite format 3\x00", "sqlite"),
+    ]:
+        if raw.startswith(signature):
+            return kind
+    if len(raw) > 262 and raw[257:262] == b"ustar":
+        return "tar"
+    return None
+
+
 def decode_saved_body(raw, patterns, limit=MAX_EXPANDED_BYTES):
     """Decode saved gzip/text without executing sources or silently truncating them."""
     compression = {}
@@ -41,6 +58,9 @@ def decode_saved_body(raw, patterns, limit=MAX_EXPANDED_BYTES):
     hits = [label for label, pattern in patterns if pattern.search(raw)]
     if hits:
         return None, {**compression, "state": "withheld_possible_credentials", "patternKinds": hits}
+    kind = container_kind(raw)
+    if kind:
+        return None, {**compression, "state": "archive_container_pending", "format": kind}
     try:
         raw.decode("utf-8")
     except UnicodeDecodeError:

@@ -11,7 +11,7 @@ Keep only compact summaries and the current bounded source chunk in the executio
 
 Keep impure calls inline in the current execution block, or define and invoke their wrapper in that same block. Do not assume a persisted wrapper containing an impure call can be reused in a later block.
 
-**Why:** A wrapper can lose its execution context across blocks even though its notebook variables and authorized connections remain available. This is not evidence that provider credentials are missing.
+**Why:** A wrapper can lose its execution context across blocks even though its notebook variables and authorized connections remain available. This produced `executeJs is not defined` while a fresh inline call to the same connector worked. It is not evidence that provider credentials are missing.
 
 **How to apply:** Resume from saved checkpoints with a fresh inline impure call; do not reconnect providers or repeat completed discovery to address an execution-context error.
 

@@ -28,6 +28,18 @@ const HELPERS: Record<string, string> = {
     'imported by the ml-pipeline skill notebooks; copied from the skill, not run on its own',
   'analysis/qc_platform/topology_report.py':
     'loaded by analysis/qc_platform/extract_topology.py (npm run analysis:topology) through importlib',
+  'tools/dev/corpus_archive_alias.py':
+    'loaded by tools/dev/unify_rules_corpus.py through importlib; verifies captured Git archive equivalence',
+  'tools/dev/corpus_formats.py':
+    'loaded by tools/dev/unify_rules_corpus.py through importlib; reads bounded captured container formats',
+  'tools/dev/corpus_ocr.py':
+    'loaded by tools/dev/unify_rules_corpus.py through importlib; performs cached offline corpus OCR',
+  'tools/dev/corpus_repository.py':
+    'loaded by tools/dev/unify_rules_corpus.py through importlib; reconciles captured repository bodies',
+  'tools/dev/corpus_units.py':
+    'loaded by tools/dev/unify_rules_corpus.py through importlib; extracts reusable non-executing source units',
+  'tools/dev/capture_known_sheets.mjs':
+    'imported by authorized official-SDK execution wrappers and test/rules.sheets_capture.test.ts; requires injected connector proxies, not a standalone CLI',
 };
 
 /** `check:*` scripts that the merge gate does not run by name. Each entry says where the check runs instead. */
@@ -49,6 +61,7 @@ export function scriptFiles(): string[] {
       f =>
         SCRIPT_DIRS.some(d => f.startsWith(d)) &&
         EXTS.has(extname(f)) &&
+        !/\.d\.(?:ts|mts|cts)$/.test(f) &&
         existsSync(f),
     );
 }

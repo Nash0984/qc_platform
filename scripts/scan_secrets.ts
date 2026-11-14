@@ -13,7 +13,14 @@ import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 
 const root = process.argv[2] ?? '.';
-const SKIP = new Set(['node_modules', '.git', 'dist', 'data', 'coverage']);
+const SKIP = new Set([
+  'node_modules',
+  '.git',
+  '.cache',
+  'dist',
+  'data',
+  'coverage',
+]);
 const PATTERNS: [string, RegExp][] = [
   [
     'private key block',

@@ -10,11 +10,13 @@
 
 import collections
 import base64
+import bz2
 import csv
 import gzip
 import html.parser
 import io
 import json
+import lzma
 import math
 from pathlib import Path, PurePosixPath
 import shutil
@@ -149,8 +151,10 @@ def read_data_body(raw, suffix, sha):
 
 def archive_members(raw):
     """Yield archive metadata and full member bytes, never extracting archive paths."""
-    if raw.startswith(b"\x1f\x8b"):
-        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+    compressed = raw.startswith((b"\x1f\x8b", b"BZh", b"\xfd7zXZ\x00"))
+    if compressed:
+        opener = gzip.open if raw.startswith(b"\x1f\x8b") else bz2.BZ2File if raw.startswith(b"BZh") else lzma.LZMAFile
+        with opener(io.BytesIO(raw), "rb") as stream:
             raw = stream.read(ARCHIVE_LIMIT + 1)
         if len(raw) > ARCHIVE_LIMIT:
             yield {"state": "archive_expansion_limit_pending"}, None
@@ -161,6 +165,14 @@ def archive_members(raw):
     try:
         archive = zipfile.ZipFile(stream) if is_zip else tarfile.open(fileobj=stream, mode="r:")
     except (tarfile.TarError, zipfile.BadZipFile):
+        if compressed:
+            if len(raw) <= MEMBER_LIMIT:
+                yield {"member": "expanded-payload", "state": "complete_member_bytes",
+                       "bytes": len(raw)}, raw
+            else:
+                yield {"state": "member_size_limit_pending"}, None
+        else:
+            yield {"state": "container_reader_pending"}, None
         return
     with archive:
         entries = archive.infolist() if is_zip else archive.getmembers()
@@ -218,6 +230,46 @@ def archive_members(raw):
             yield {**metadata, "state": "complete_member_bytes"}, data
 
 
+def scan_container(raw, decoder):
+    """Recursively gate raw container export without extracting or executing it."""
+    budget = {"bytes": 0, "members": 0}
+    kinds = set()
+    def visit(body, depth):
+        if depth > 8:
+            return False
+        if any(pattern.search(body) for _, pattern in decoder.PATTERNS):
+            return False
+        kind = decoder.container_kind(body)
+        if not kind:
+            return True
+        kinds.add(kind)
+        if kind not in {"zip", "gzip", "bzip2", "xz", "tar"}:
+            return False
+        observed = False
+        try:
+            for metadata, child in archive_members(body):
+                observed = True
+                if metadata["state"] == "directory_metadata":
+                    continue
+                budget["members"] += 1
+                if budget["members"] > MEMBER_COUNT_LIMIT:
+                    return False
+                if child is None:
+                    return False
+                budget["bytes"] += len(child)
+                if budget["bytes"] > ARCHIVE_LIMIT:
+                    return False
+                if not visit(json.dumps(metadata).encode(), depth + 1) or not visit(child, depth + 1):
+                    return False
+        except (OSError, EOFError, ValueError, zipfile.BadZipFile, tarfile.TarError):
+            return False
+        return observed
+    permitted = visit(raw, 0)
+    return {"rawExportPermitted": permitted, "containerKinds": sorted(kinds),
+            "inspectedMembers": budget["members"], "expandedBytes": budget["bytes"],
+            "scope": "Credential/format gate only; not semantic or policy validation."}
+
+
 def expand_saved_archives(ledger, root, repository_audit, bind, sha, decoder):
     """Read previously pending containers; reuse existing native identities."""
     counts = collections.Counter()
@@ -233,7 +285,7 @@ def expand_saved_archives(ledger, root, repository_audit, bind, sha, decoder):
         if sha(raw) != source["sha256"]:
             raise ValueError("A saved archive parent changed.")
         # Recognize formats by bytes, not title or alleged program.
-        is_archive = raw.startswith(b"\x1f\x8b") or zipfile.is_zipfile(io.BytesIO(raw))
+        is_archive = decoder.container_kind(raw) is not None
         if not is_archive:
             continue
         if source["sha256"] in seen:
@@ -255,7 +307,16 @@ def expand_saved_archives(ledger, root, repository_audit, bind, sha, decoder):
                 cleaned["credentialMetadataRedacted"] = True
             metadata = cleaned
             if body is not None:
-                decoded, state = decoder.decode_saved_body(body, decoder.PATTERNS)
+                nested_kind = decoder.container_kind(body)
+                if nested_kind:
+                    # Never preserve an opaque nested container as a binary payload.
+                    # It must receive its own bounded member inspection first.
+                    decoded, state = None, {
+                        "state": "nested_container_pending_member_inspection",
+                        "format": nested_kind,
+                    }
+                else:
+                    decoded, state = decoder.decode_saved_body(body, decoder.PATTERNS)
                 if decoded is None and state["state"] == "withheld_possible_credentials":
                     expanded = gzip.decompress(body) if state.get("compression") == "gzip" else body
                     decoded, spans = decoder.redact_source_credentials(expanded)

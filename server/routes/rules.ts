@@ -189,11 +189,17 @@ export function registerRuleRoutes(
       'Content-Disposition',
       'attachment; filename="rules-inventory.json"',
     );
-    const inventory = await buildRulesInventory(await loadRuleRecords(d.db), undefined, {
-      inspectRuntimeEvidence: true,
-      includeSourceDetails: true,
-    });
-    return reply.type('application/json').send(inventoryExportStream(inventory));
+    const inventory = await buildRulesInventory(
+      await loadRuleRecords(d.db),
+      undefined,
+      {
+        inspectRuntimeEvidence: true,
+        includeSourceDetails: true,
+      },
+    );
+    return reply
+      .type('application/json')
+      .send(inventoryExportStream(inventory));
   });
 
   app.get(
@@ -224,20 +230,23 @@ export function registerRuleRoutes(
       },
     },
     async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
       d.need(req);
       await d.needInventory(req);
-      reply.header('Cache-Control', 'private, no-store');
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({
           error: 'invalid_occurrence_id',
           message: 'Use a 64-character source occurrence identifier.',
         });
-      const detail = await getCapturedInventoryAssetDetail(params.data.occurrenceId);
+      const detail = await getCapturedInventoryAssetDetail(
+        params.data.occurrenceId,
+      );
       if (!detail)
         return reply.status(404).send({
           error: 'not_found',
-          message: 'Captured source asset not found. Refresh the inventory if its source changed.',
+          message:
+            'Captured source asset not found. Refresh the inventory if its source changed.',
         });
       return detail;
     },
@@ -256,9 +265,9 @@ export function registerRuleRoutes(
       },
     },
     async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
       d.need(req);
       await d.needInventory(req);
-      reply.header('Cache-Control', 'private, no-store');
       const params = capturedRuleDetailParams.safeParse(req.params);
       if (!params.success)
         return reply.status(400).send({

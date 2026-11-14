@@ -2,14 +2,183 @@
   "schemaVersion": 1,
   "scope": "All United States social safety-net benefits and tax programs, at every applicable federal, state, DC, territorial, tribal, county, city, special district and other jurisdictional level, including historical rules, cross-program interactions, policy parameters, axioms and process logic. No fixed program list or application schema determines inclusion.",
   "productNeutral": true,
+  "closeout": {
+    "schemaVersion": 1,
+    "recordType": "task_closeout_and_findings",
+    "recordingAuthority": "research/rules-inventory/portable-corpus-index.json",
+    "scope": "All U.S. tax, filing, VITA, social-safety-net benefits, associated QC, cross-program and software logic, at every applicable jurisdictional level, including historical versions.",
+    "completionBoundary": "Consolidated captured-corpus handoff with an explicit unfinished source frontier. This does not certify complete inspection of every known source or complete nationwide coverage.",
+    "fullKnownSourceInspectionComplete": false,
+    "uniqueLegalRuleCountEstablished": false,
+    "runtimePoliciesActivated": false,
+    "productPublishedOrDeployed": false,
+    "completedReads": [
+      {
+        "source": "generated-artifacts/sql-definition-register.json",
+        "reviewLedger": "research/rules-inventory/sql-content-reviews.json",
+        "distinctCompleteDefinitions": 1856,
+        "scope": "Bounded technical behavior of complete captured definitions, not enclosing source files, external C implementations, entire databases or current-law validation."
+      },
+      {
+        "source": "research/rules-mining/recovered-jawnarch/workbook-payloads.json",
+        "reviewLedger": "research/rules-inventory/reviews.json",
+        "completeCapturedRecords": 389,
+        "priorReadsReused": 19,
+        "additionalReads": 370,
+        "scope": "Entire captured payload file, including all fields; original referenced source files are not thereby declared inspected."
+      },
+      {
+        "source": "generated-artifacts/source-census/drive-content/1CKpRNpVATDcdWwNyksiOqoBIC20rD2eu/1/d332cd6bffc4e76b576a6d65ce08df68efcd8004e9ab90ce8007f8af78fa4dd3.zip",
+        "capturedGitRevision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+        "membersReadAndMatched": 5343,
+        "scope": "Every archive file matches the captured Git tree, with exact two-way path coverage; byte equivalence reuses existing evidence, not a new semantic review."
+      }
+    ],
+    "findings": [
+      {
+        "id": "F001",
+        "state": "confirmed_within_record",
+        "sourcePointer": "research/rules-mining/recovered-jawnarch/workbook-payloads.json#/records/113",
+        "finding": "The Philadelphia LOOP source record uses assessed_value_cents <= 3500000, which equals $35,000, while its prose says $350,000. Its code also references an identifier not listed in that record's input interface.",
+        "handling": "Both original branches retained; neither silently corrected or activated. The enclosing system may bind additional inputs."
+      },
+      {
+        "id": "F002",
+        "state": "confirmed_within_record",
+        "sourcePointer": "research/rules-mining/recovered-jawnarch/workbook-payloads.json#/records/193",
+        "finding": "The Texas TANF source expression lacks the employment-month branch described by its accompanying prose.",
+        "handling": "Retained as a record-level code/prose difference, not a claim that the branch is absent across the portfolio."
+      },
+      {
+        "id": "F003",
+        "state": "rejected_model_warning",
+        "sourcePointers": [
+          "research/rules-mining/recovered-jawnarch/workbook-payloads.json#/records/187",
+          "research/rules-mining/recovered-jawnarch/workbook-payloads.json#/records/188"
+        ],
+        "finding": "200000 cents correctly equals $2,000. The model's currency-mismatch warning was false.",
+        "handling": "Rejected warning retained separately from accepted evidence; no inferred current-law or household-branch validation."
+      },
+      {
+        "id": "F004",
+        "state": "context_needed",
+        "sourceRecordIndices": [
+          119,
+          127,
+          128,
+          132,
+          134,
+          181,
+          182,
+          186,
+          189
+        ],
+        "finding": "Record-level interface, unit, period or encoding context remains unresolved. External guards and bindings may exist elsewhere.",
+        "handling": "Original fields preserved; uncertainty is not converted into a portfolio-wide missing-feature claim."
+      }
+    ],
+    "engineeringCorrections": [
+      "Archive aliases require a common root, exact two-way member coverage, matching Git bytes and rejection of special entries.",
+      "Container detection uses bytes rather than extensions; raw export is gated by bounded recursive member inspection.",
+      "Original and newly added workbook reviews are rechecked against complete record hashes and evidence pointers; output digests are explicitly versioned.",
+      "Original source records remain unchanged. Credential-like spans are transformed only in declared derived views."
+    ],
+    "openFrontier": [
+      {
+        "area": "Drive content",
+        "machineSelection": "Use captured drive-identities pages; compare provider SHA256 values with source snapshot and native-body SHA256 values in the same master. Group unmatched content by SHA256 before fetching.",
+        "limitation": "Provider checksum metadata is not a content review. Previously known IDs absent from the new listing remain unresolved, not out of scope."
+      },
+      {
+        "area": "Native workbooks",
+        "executionQueue": "generated-artifacts/queues/sheets-known-source-ids.json",
+        "executionState": "generated-artifacts/queues/sheets-capture-state.json",
+        "limitation": "The next full-grid response exceeded the collector's 128 MiB response budget. Its partial transport file was removed; no completed capture or semantic review was claimed. Bounded range capture is still needed."
+      },
+      {
+        "area": "Repository, database and other source reconciliation",
+        "limitation": "Remaining original source bodies, NorthStar differences, database-row depth, Notion workspace completeness and full program/jurisdiction reconciliation are not complete. A previously scanner-blocked response remains uncaptured, following the owner's instruction to continue other sources."
+      },
+      {
+        "area": "Runtime document OCR",
+        "limitation": "Offline inventory OCR exists; runtime document-upload OCR feeding the shared neurosymbolic engine is a separate unmet requirement, not delivered by this task."
+      }
+    ],
+    "securityAssessment": {
+      "deploymentDecision": "NO_GO_not_a_deployment_request",
+      "dataflowFindings": 0,
+      "dependencyHighFindings": 2,
+      "dependencyScope": "Both findings are the same Zod advisory represented in two mockup-sandbox lockfiles; no production application dependency finding was returned by this scan. The sandbox was not changed.",
+      "staticAnalysisMediumFindings": 4,
+      "staticAnalysisScope": "Legacy federated-auth redirect call sites; callback destinations use a same-origin fragment and provider-start destinations come from configured identity providers. Scanner findings are retained for review, not reported as a clean scan.",
+      "rawScanReport": "generated-artifacts/reports/verification/task41-security-scan.json",
+      "packagedRawScanReport": "SECURITY-SCAN.json",
+      "scopeLimit": "This is not a claim of production readiness or a universal security certification."
+    },
+    "readingInstructions": [
+      "Start with DATASET-OVERVIEW.md for whole-dataset counts, representation distinctions, source provenance and program/jurisdiction breakdowns.",
+      "Use CLOSEOUT.json for bounded review findings and unresolved work; it is a handoff record, not another rules register.",
+      "Use manifest.json for exact input/output identities and sourceFrontier for the mechanically computed source-accounting boundary.",
+      "Join evidence.contentId to contents.id and evidence.sourceId to sources.id. Use glossary.jsonl for common field keys and retained aliases.",
+      "Native bodies and captured observations are reusable development assets, not automatic eligibility decisions. Human approval remains required."
+    ]
+  },
+  "sourceFrontier": {
+    "scope": "Checksum accounting of saved remote identity observations, not a semantic inspection or rule count.",
+    "latestListedDriveIdentities": 26585,
+    "previouslyListedDriveIdentities": 26599,
+    "previousIdsNotReturnedByLatestListing": [
+      "10jIHEjyfCikZ1SMr5dj2flF8FSemlOvJ",
+      "13mQftvBZsyzdE1DFJXLCCItCN1GfdPAYEQZXWUtc7Lc",
+      "17YVHVfvejQ5gOYUbCUKQ309YoEsUaYn_iX1FgyDO8FQ",
+      "19m9IjerdB14yBQ9HqhIpp2lDi_sQPO7c4F1qUMUtlOw",
+      "1AMhGicJ382MaX2q-oDz5hlcbFAWijbx3QJ6tO_WkDVs",
+      "1MAeTso_YKEuQcfGw6IEHTis-CCoaRQZPm526ZBj_-Jw",
+      "1RY1m_n3jLTbC6Xas_1590Vtow_J8y4MDlnS08wfaX-w",
+      "1Sp9DwCDh-iHQZI1exn-baPKc5RcYGiVG8oxS643gXW4",
+      "1SxEA2bOxwKjCElsW0p880GypqmgD1XDk",
+      "1ZXpL2djGcur2zczMAeybOgEPChvPYuPbsJLRj1Gcs24",
+      "1azHG3ZK2sMAJ8N8yvE0QYDm-4rl9mxCd",
+      "1c-6avytgjcvHEqQNmsCM23XiR9P-wM4sZpTX2srTmfc",
+      "1e4nmRi_T-22drn6a2sIb06HpV8CS8Ad5",
+      "1flZBDa1Kh3ohg-jAIhSKxNGe-ppKf7dN",
+      "1fsbWIeOCPRMqxKFGQaErU1m5IwXvodmA_GrM2X0KOpA",
+      "1hyWJWXF5nOkj3ZMa3c2lwNcIbpmVW0r2rfvEgvlCwNg",
+      "1icynUGqa0BXeqOvUbEKn3ncmZFaVL06qrd_3lrIx_bM",
+      "1m3ysogunU8Va8cQQ8mOTwSCWi_ZCoz9y",
+      "1n9LY1ykyqO9abJddI5WnUcF2maX0hyp4Wq3BSrTFaNA",
+      "1rxZ3GGGFoj_jWLhC0b4euYQKQWPo1p9fhHR6Rq3z71c",
+      "1tFBmHOhVwoBjaB813vORKp47b0kH-Qqp",
+      "1xyndWDbR_HP_eyyLgTto5Cm6PITmmuN_iI1nDoCK3PY",
+      "1yjPiOaC4W3TKfrv7ccrF1enjlGfNAZFb",
+      "1ysclLNrMlURjorpfZ9WZn9vUXArfjmZK"
+    ],
+    "newIdsInLatestListing": [
+      "184RojrkCJ87NdxXk3BwYm6xDzAZRRmkr",
+      "1E89cn5Sx3A4IDGIQmjTe655sR2xpBNeR",
+      "1EXhxZIQyT-JgFghZldLyRvxqnWVR2579yzvnIDCprWE",
+      "1GYpLaFQyunVjJFO63z2Cj8Z3C_fADc2d",
+      "1Ss-usrQhBaXGGAG_IjzmcapGW_ZA-ccY",
+      "1ctOXeZ88xzCy8CiqysZ4vJTemRS1Mqj1",
+      "1jA1pzJ9AOvGN7jQg1mukLLHikxPqmKOcDLHl4Ls2C_o",
+      "1nrmWPSzoQ4MmADf8z-cEcga2ggt54ANb",
+      "1rw1IYe-YchU28BRMoyOVJ8PKvBEqEWtX",
+      "1ww73oDrSApar2jdEcJPdNjYx_WU0KjPGcqM3X1Z53GM"
+    ],
+    "unmatchedDistinctProviderByteHashes": 13168,
+    "unmatchedProviderBytes": 100251763982,
+    "unmatchedProviderBodiesAbove512MiB": 33,
+    "knownSourceInspectionComplete": false,
+    "selection": "Group provider sha256Checksum values from remote_source_identity_capture pages; anti-join source snapshot sha256 and native body sha256. Metadata-only/native documents require their own content inspection."
+  },
   "projectionLocator": "generated-artifacts/rules-inventory.json",
-  "projectionSha256": "32e28a394f2b14f32d6b247255c214c80f7cfc6649b0f355178682b725632aba",
+  "projectionSha256": "bd443748356f6b01b4612e3402f92ca932e84f2375e7514f083a25c99da84178",
   "authoritativeRole": "Shared evidence index over original registers; not a replacement policy authority.",
   "singleWriter": "npm run rules:register:refresh",
   "registerConsolidation": {
     "activeMaster": "research/rules-inventory/portable-corpus-index.json",
-    "sourceRegisterDocuments": 581,
-    "bytePreservedDocuments": 579,
+    "sourceRegisterDocuments": 582,
+    "bytePreservedDocuments": 580,
     "withheldDocuments": [
       "settings/sources/raw/va-medicaid-expansion-adults-page-2026-10-17.htm",
       "settings/sources/raw/va-medicaid-work-requirement-page-2026-10-17.htm"
@@ -35,12 +204,12 @@
     ]
   },
   "historicalEvidenceRetention": "Previous evidence/content/source nodes and native body files are inherited on refresh; unchanged observations are not duplicated.",
-  "previousIndexSha256": "130c5ac30facc173e77ea8e21c101777b9d9960949e5a63ebe939fd1bfca0064",
-  "evidenceOccurrences": 1202960,
-  "distinctContentNodes": 712509,
-  "sourceSnapshots": 36410,
-  "sharedDefinitions": 38853,
-  "sourceBodyFiles": 23756,
+  "previousIndexSha256": "abf14754b0f3c871a3579f1290a45e0f478bfb6cf2ceefbb6b13158741de736a",
+  "evidenceOccurrences": 1205224,
+  "distinctContentNodes": 714508,
+  "sourceSnapshots": 36489,
+  "sharedDefinitions": 38927,
+  "sourceBodyFiles": 23758,
   "repositoryBodyAudit": {
     "counts": {
       "fileOccurrences": 12130,
@@ -57,12 +226,11 @@
       "uniqueWithheldBlobs": 62,
       "uniqueRedactedBodiesPreserved": 61,
       "credential_redacted_body_preservedOccurrences": 61,
-      "undecoded_binary_referenceOccurrences": 15,
+      "archive_container_pendingOccurrences": 16,
       "uniqueCompressedDecodedBlobs": 16,
       "expandedCompressedBytes": 425989793,
       "compressedJsonlRecords": 639192,
-      "withheld_possible_credentialsOccurrences": 1,
-      "archive_container_pendingOccurrences": 1
+      "withheld_possible_credentialsOccurrences": 1
     },
     "pendingBodies": [
       {
@@ -71,8 +239,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/9c2db5aaab4bd2a4b99ff7e838b2bf46756e2fd1",
         "sha256": "dd014669b3727e1584bbb298e383d375ce390ae254dccb1ed971d053adad2d77",
         "sourcePath": "settings/sources/raw/ers-snap-policy-database.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/qc_platform",
@@ -80,8 +248,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/a79786037e9d388f9dce08904b6c4b03bfcd8377",
         "sha256": "d9c17296a688d9cc6041791f499e52f2fb2dcad92049a982831fd2868858f229",
         "sourcePath": "settings/sources/raw/me-snap-ch301-2026-217.docx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -89,8 +257,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/34396ff793397c4e4196f8724d7a822f6af50a21",
         "sha256": "9d4ca0f04f76b5cbd4b1dca460a0bbed462dbed1244afa4b630e429be25a433a",
         "sourcePath": "attached_assets/postgresql-database-inventory-2026-10-02-full_1791210534770.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -98,8 +266,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/6ab34bd79cdd0897885bb072c52eeeaeb8a11e54",
         "sha256": "be49f6bcf465d523b2bc37f73c38a8d0c9af67b4324763fb69384caff909046a",
         "sourcePath": "attached_assets/postgresql-database-inventory-2026-10-02-source-evidence.xlsx_1791166480778.zip",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -107,8 +275,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/6ab34bd79cdd0897885bb072c52eeeaeb8a11e54",
         "sha256": "be49f6bcf465d523b2bc37f73c38a8d0c9af67b4324763fb69384caff909046a",
         "sourcePath": "attached_assets/postgresql-database-inventory-2026-10-02-source-evidence_1791210212724.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -116,8 +284,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/1133a5a6ae838f6eb741c0b4b2ad706c4bb56cb6",
         "sha256": "4a234c50273c39f32eb76cf645fd6bab2bf9ef99736e9fca631e70049c6ed002",
         "sourcePath": "outputs/jawn-rule-source-inventory-2026-10-16/jawn-policy-rule-inventory.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -125,8 +293,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/f2b625016488922a74a0302452d68a4d0d6fd933",
         "sha256": "764c080253fb12e857300e5c59d8c1315ea65d1716fe184722fbf1d5142ee909",
         "sourcePath": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-candidate-corpus.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -134,8 +302,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/46eb2e3931877e33bb24c9de910568a770427e42",
         "sha256": "534c0cb4e75db8ed475d895bad3b8cfc50808ba5e6b865468eb35943ad35f12a",
         "sourcePath": "outputs/jawn-rule-source-inventory-2026-10-16/policyengine-us-policy-tests.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -158,8 +326,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/34396ff793397c4e4196f8724d7a822f6af50a21",
         "sha256": "9d4ca0f04f76b5cbd4b1dca460a0bbed462dbed1244afa4b630e429be25a433a",
         "sourcePath": "outputs/postgresql-database-inventory-2026-10-02-full.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -167,8 +335,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/6ab34bd79cdd0897885bb072c52eeeaeb8a11e54",
         "sha256": "be49f6bcf465d523b2bc37f73c38a8d0c9af67b4324763fb69384caff909046a",
         "sourcePath": "outputs/postgresql-database-inventory-2026-10-02-source-evidence.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -176,8 +344,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/23cae23425b8ee8fc1843e3df0a972e3b466a486",
         "sha256": "26f8fe3cbff5c7baea1cdabf954272e79d57df29f928ea8bedc12d62d34be1d3",
         "sourcePath": "outputs/postgresql-database-inventory-2026-10-02-verified.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/jawnarch",
@@ -185,8 +353,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/88146910f805c00439b60112fec7f41b354336d5",
         "sha256": "11be772a847251150d221bb9fb8d175c39e17445932724858e1180d5f11a75d2",
         "sourcePath": "outputs/postgresql-database-inventory-2026-10-02.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/JAWNmono1",
@@ -194,8 +362,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/6955672efd208b125b81e2f2824b7989b1090a5a",
         "sha256": "45fd420a10070e0ef13f872072ab8e7de60ba40f25b80dbf0634871b4beceb68",
         "sourcePath": "docs/archive/research/deliverables/JAWN-TV07-TV10-Verification-Matrix.xlsx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/JAWNmono1",
@@ -203,8 +371,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/04b8dd1311c8970d33f9dbc110bbd590a3769a0c",
         "sha256": "033931889624dfc8184ebba68dded96b79a0e007c9111041ef3170ca4f3220be",
         "sourcePath": "output/graham-oneill-resume.docx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/apsllccode",
@@ -212,8 +380,8 @@
         "locator": "generated-artifacts/source-census/git-blobs/b9d119f49f01a33b3f061e793efec6626a4d42a7",
         "sha256": "dab3c91480a5c0b4212eb5e118363daf2a7b9deeee529373d334844511676d41",
         "sourcePath": "artifacts/personal-portfolio/public/downloads/graham-oneill-resume.docx",
-        "state": "undecoded_binary_reference",
-        "format": null
+        "state": "archive_container_pending",
+        "format": "zip"
       },
       {
         "repository": "Nash0984/og2",
@@ -226,20 +394,20 @@
         "expandedByteSha256": "a5ee2c74427535ff1b62547e6b0c9ed4d390bc0ef21965ab1e7ed88e6b560473",
         "expandedBytes": 1208320,
         "state": "archive_container_pending",
-        "format": "application/x-tar"
+        "format": "tar"
       }
     ],
     "inspection": "Mechanical decoding and byte verification, not semantic rule inspection.",
     "credentialScan": "Conservative pattern gate; matched values are never exported or logged. Not a complete secret-detection guarantee; pending originals remain in place."
   },
   "unitExtraction": {
-    "bodyFilesAccounted": 23756,
+    "bodyFilesAccounted": 23758,
     "byState": {
       "complete_binary_byte_capture_interpretation_separate": 99,
       "complete_delimited_table_parse_not_semantic_review": 42,
       "complete_html_parse_not_semantic_review": 73,
       "complete_json_lines_parse_not_semantic_review": 2,
-      "complete_json_parse_not_semantic_review": 1101,
+      "complete_json_parse_not_semantic_review": 1103,
       "complete_lexical_segmentation_not_semantic_review": 256,
       "complete_python_syntax_traversal_not_semantic_review": 25,
       "complete_smtlib_form_read_not_solver_validation": 1,
@@ -250,7 +418,7 @@
       "complete_xml_parse_not_semantic_review": 545,
       "existing_capture_accounting_reused": 16
     },
-    "unitOccurrences": 1051313,
+    "unitOccurrences": 1051315,
     "bySyntax": {
       "arrow_function": 120782,
       "binary_payload": 99,
@@ -263,7 +431,7 @@
       "getter": 345,
       "html_document": 73,
       "interface": 8908,
-      "json_document": 1101,
+      "json_document": 1103,
       "json_lines_document": 2,
       "method": 9046,
       "module_dependency": 55797,
@@ -287,7 +455,7 @@
       "yaml_sequence": 53928
     },
     "unitOccurrencesWithPriorExactText": 2183,
-    "unchangedBodyCachesReused": 23036,
+    "unchangedBodyCachesReused": 23758,
     "auditLocator": "unit-extraction-audit.jsonl",
     "inspection": "Complete structural processing where supported, not full semantic/legal inspection.",
     "ruleCount": null,
@@ -438,14 +606,32 @@
           "directory_metadata": 34,
           "native_member_body_preserved": 148
         }
+      },
+      {
+        "locator": "settings/sources/raw/ers-snap-policy-database.xlsx",
+        "sha256": "dd014669b3727e1584bbb298e383d375ce390ae254dccb1ed971d053adad2d77",
+        "sourcePath": "settings/sources/raw/ers-snap-policy-database.xlsx",
+        "memberStates": {
+          "native_member_body_preserved": 12,
+          "native_binary_member_body_preserved": 1
+        }
+      },
+      {
+        "locator": "settings/sources/raw/me-snap-ch301-2026-217.docx",
+        "sha256": "d9c17296a688d9cc6041791f499e52f2fb2dcad92049a982831fd2868858f229",
+        "sourcePath": "settings/sources/raw/me-snap-ch301-2026-217.docx",
+        "memberStates": {
+          "native_member_body_preserved": 237,
+          "native_binary_member_body_preserved": 1
+        }
       }
     ],
     "counts": {
-      "existingNativeBodiesReused": 3220,
-      "native_member_body_preserved": 3929,
-      "native_binary_member_body_preserved": 2,
+      "existingNativeBodiesReused": 4191,
+      "native_member_body_preserved": 4178,
+      "native_binary_member_body_preserved": 4,
       "credential_redacted_member_body_preserved": 9,
-      "repeatedParentByteIdentity": 3,
+      "repeatedParentByteIdentity": 5,
       "directory_metadata": 38
     },
     "scope": "Nested container contents, not additional unique legal rules."
@@ -498,25 +684,29 @@
     }
   },
   "byEvidenceKind": {
-    "archive_member_capture": 3550,
+    "archive_member_capture": 3801,
+    "archive_source_alias": 1,
+    "bounded_record_review_proposal": 11,
     "canonical_candidate": 3123,
     "compressed_population_reconciliation": 1,
     "database_catalog_confirmation": 46,
     "document_ocr_capture": 201,
     "document_page_text": 2946,
     "document_text_extraction": 41,
-    "drive_content_capture": 4,
+    "drive_content_capture": 6,
     "drive_metadata_page": 58,
-    "external_source_body": 4,
+    "external_source_body": 6,
     "native_workbook_capture": 54,
     "notion_returned_representation": 92,
     "notion_search_capture": 2,
-    "original_register_or_source": 580,
+    "original_register_or_source": 584,
     "reconstructed_source_body": 10988,
-    "repository_body_pending": 214,
+    "remote_source_byte_alias": 1916,
+    "remote_source_identity_capture": 59,
+    "repository_body_pending": 230,
     "repository_file_reference": 12130,
     "repository_source_body": 12129,
-    "reusable_source_unit": 1051313,
+    "reusable_source_unit": 1051315,
     "source_asset:database_definition": 7344,
     "source_asset:decision_graph_node": 2,
     "source_asset:decision_table_row": 34,
@@ -551,8 +741,8 @@
   "inputFiles": [
     {
       "locator": "tools/dev/unify_rules_corpus.py",
-      "sha256": "921d788625ef83c7df831aa79654eb5f74313ef79e980f33891cb98a0eba0b4b",
-      "bytes": 63077
+      "sha256": "4531da943114e1326ee0e5eda0fe7c220d5452d5170b6cde593525c29b4dcc47",
+      "bytes": 74750
     },
     {
       "locator": "tools/dev/extract_inventory_workbooks.py",
@@ -561,8 +751,13 @@
     },
     {
       "locator": "tools/dev/corpus_repository.py",
-      "sha256": "f3000e0402f2e786e6b616fadd9a051d6541001afa3d83adfedc62f6fd815fed",
-      "bytes": 15028
+      "sha256": "da89fbb4abf3a9dfb9d726c209a5b7fac1c1f945c8990d28f58302fac8b74369",
+      "bytes": 15858
+    },
+    {
+      "locator": "tools/dev/corpus_formats.py",
+      "sha256": "7286049bdc47cbd6ed555730bebd261ee931282a4f0145e54ba32ecf438794fa",
+      "bytes": 21800
     },
     {
       "locator": "analysis/.gitignore",
@@ -956,13 +1151,13 @@
     },
     {
       "locator": "research/rules-inventory/reviews.json",
-      "sha256": "afbf003a36c2dcc2aaa388b5381322b86a41f08392442beb688196dbf81bbb9c",
-      "bytes": 147539
+      "sha256": "3cb02bca19a45f1869d52fa0272e80d56ced1e1eb07986b2a83adcf928abcace",
+      "bytes": 810763
     },
     {
       "locator": "research/rules-inventory/sql-content-reviews.json",
-      "sha256": "ed355eb033378b520c715cdf5f55fd1112fd3605671d2955b05242948936f0a3",
-      "bytes": 200856
+      "sha256": "e0cea2d0c0b310f095e1198414cea9879fd33409bdf63ecb8b6cbb1157f5d2d9",
+      "bytes": 1644111
     },
     {
       "locator": "research/rules-inventory/sql-proposal-accounting.json",
@@ -973,6 +1168,11 @@
       "locator": "research/rules-inventory/sql-reconciliation.json",
       "sha256": "b0e70f5c570288e4ac75ae7123d39f815e08ffc0e59e8548efaac7c43522fc4e",
       "bytes": 36595
+    },
+    {
+      "locator": "research/rules-inventory/task-closeout.json",
+      "sha256": "f0d2285843cdd30f82f5d4d6dfa88175ccc49e5888fc6a7aa3c8518ae2f17ed1",
+      "bytes": 7649
     },
     {
       "locator": "research/rules-mining/agent-out/_tbl_qcdata.md",
@@ -2641,8 +2841,8 @@
     },
     {
       "locator": "research/superhuman-communications-assessment-2026-11-13.html",
-      "sha256": "a245413ae68e0ff3ebefec9457428652bc45dcdd2378395a8e99115c72d4bb91",
-      "bytes": 61732
+      "sha256": "3f449d6c400820ffc9ff530733a1dde12cf2e49465fdc8a7b64fc5e9a0a69c46",
+      "bytes": 62044
     },
     {
       "locator": "research/tax-preparation-qc-competitors.md",
@@ -61175,6 +61375,11 @@
       "bytes": 2336708
     },
     {
+      "locator": "tools/dev/corpus_archive_alias.py",
+      "sha256": "82a14b79cb4ab726a32980f3084110559c58a945ed4d0e0f27535eb3f8419bf3",
+      "bytes": 3918
+    },
+    {
       "locator": "generated-artifacts/source-census/sheets/19rqldChqUChy9zPCDPkrMcQB78Ok41hnZzlZ8QUU05s.json",
       "sha256": "28613c9ff62caa9bf329cb8e49244078945f7790ad3543c022b861747fa8aaec",
       "bytes": 27748127
@@ -61735,6 +61940,301 @@
       "bytes": 133676
     },
     {
+      "locator": "generated-artifacts/source-census/drive-identities/capture-state.json",
+      "sha256": "f752f9526385b4b29b3b3baea0babef7ae44299c188e479c2e765b60392ec890",
+      "bytes": 328
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-001.json",
+      "sha256": "55699ce835e7a81dc9caca71589ddf7e30e146d4fef6d1769602aa5078574a1f",
+      "bytes": 203351
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-002.json",
+      "sha256": "b4965bdbbaf7943e34e0de77d8fd1e35e2a6be03b03e7c6a5703a7d39c2cd565",
+      "bytes": 207233
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-003.json",
+      "sha256": "d46e935db7b4f4bb55f37a68e1cbc092aad3950354e2e8c4df32a81d75df4d57",
+      "bytes": 213723
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-004.json",
+      "sha256": "b12457789ea45e9ae62e2cffeff39e0ab74afd79e4feab3a08957a2d8c0d2ece",
+      "bytes": 210010
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-005.json",
+      "sha256": "41dd6e761da549763d432ab2ec73067f2e8470ed63bb197bbafb28b08fd248ab",
+      "bytes": 204800
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-006.json",
+      "sha256": "e969aad7300f017e80554d34b689fc604eae9547e22e5247b16f7e86d7c1e98e",
+      "bytes": 209635
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-007.json",
+      "sha256": "34f136889586ab61aaee99323ae4f497d06ecb7416946ef4867ab02d72738cb6",
+      "bytes": 206201
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-008.json",
+      "sha256": "de2dd706bf28727aabfa4f11af23972ad03322b9105c5d6512315c28333ff801",
+      "bytes": 211126
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-009.json",
+      "sha256": "ab7bacb593a84beb9eb4db7b09a5700c47dbfc9a24094e4035fef04377de4e10",
+      "bytes": 207390
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-010.json",
+      "sha256": "950f85b389ec9458d30d49d110a60b5efcaada9d5ac1cb5ded8af2077b966557",
+      "bytes": 188257
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-011.json",
+      "sha256": "e83a0ebaece28351ecd3081f8538c6ed8285614153e5e98e68ccc81d2f6d2283",
+      "bytes": 136388
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-012.json",
+      "sha256": "62c4c517968e82bed8e03f40ce30fb46caf76a27651bdaa4af39b3f0790497df",
+      "bytes": 210305
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-013.json",
+      "sha256": "ecb4ef2f6bc6a0adc4fc3dc27ffd5f6688bbce29d74004f4c6b081328167aa6a",
+      "bytes": 210801
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-014.json",
+      "sha256": "b2a0849123ae0a515b2d526f8dcbdf214fc5d3c7c0330b0db9667d8766974ea9",
+      "bytes": 210903
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-015.json",
+      "sha256": "c0069618502dbf2816a65e7edaf85b7cede82b56b66a2e9d23129670110be5fa",
+      "bytes": 208672
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-016.json",
+      "sha256": "86fc5cfcdad381bf8b07d5e4898c546c944feea869da7c9c04ca1c335179a8ad",
+      "bytes": 210718
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-017.json",
+      "sha256": "5af8a388c5cb0f4de14826faf57b38f57ae2a8aa21721a192159e5a0199939d0",
+      "bytes": 198070
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-018.json",
+      "sha256": "4657261a5ce5fa5eef2f0085563c8c43f01eaf9a66580f1dc0e1d860d2030d6f",
+      "bytes": 157300
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-019.json",
+      "sha256": "636ec75ad8a9075f9bc142cd42c711864789100922c458d9dbe2de7572472661",
+      "bytes": 184125
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-020.json",
+      "sha256": "1e9533816c962ef310d34276fb8bdfc6db2e46bf3003af216313d48e69badef8",
+      "bytes": 207929
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-021.json",
+      "sha256": "b08afaf051cccd364953e90e9d2f25eac27b7ea18ab4cd6dccaf10c2924fd063",
+      "bytes": 207602
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-022.json",
+      "sha256": "a2c4d7c6458cb55c099c760c17ece441ec6c8f63229a5bf4d70cb0a634beab8f",
+      "bytes": 207567
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-023.json",
+      "sha256": "7ac685b0f669e3d2e86a70794b5f2fc031ff998b971dab3f0a11740409ce8a7b",
+      "bytes": 190468
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-024.json",
+      "sha256": "f3e8e20578c68591d2a36b8a55540fe0a816d6398aa1de3409feabd42f5d1bc9",
+      "bytes": 205010
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-025.json",
+      "sha256": "2de5f6b1094b4746342786d5ba4f929bcf4d098920284a533b377220a7e6ae73",
+      "bytes": 196210
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-026.json",
+      "sha256": "68feb6eeb304a6c1498922abd1b67b9e87db4d37ced773497036a729fc302306",
+      "bytes": 195268
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-027.json",
+      "sha256": "c5e91e7a5bd170ebb5ebb434c37d7395691f86ed83554942cfa662ac0db92d64",
+      "bytes": 204903
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-028.json",
+      "sha256": "27d8c8a46fa5dce22d65650dc2bbc1b02107114af05676107509132b19f67bb2",
+      "bytes": 203038
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-029.json",
+      "sha256": "304f59fc13d850718cb2dae4cd67e851985cb6c74ca4151284483aab3c906474",
+      "bytes": 185357
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-030.json",
+      "sha256": "65211b3dbacb9b7c7eb09169b8a93e0464a39d8254638e78e6e08425777ddfab",
+      "bytes": 200767
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-031.json",
+      "sha256": "69d3de9e4b89a9329c16061e3d8d4708fa577df5b62105915680290371bf4e60",
+      "bytes": 205821
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-032.json",
+      "sha256": "cfb15a60471c5f997289a7d609d269e4b1726741451573cf26fef7973d8bc544",
+      "bytes": 197407
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-033.json",
+      "sha256": "acc3b3cd89c492b5713688f83113aacd2d27e49e99eacf18c653c043ca5fc00a",
+      "bytes": 189995
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-034.json",
+      "sha256": "3d36016c73d65e132fe2bd5e79a606e6667ee25736ce0a9d66772492219aa22b",
+      "bytes": 202750
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-035.json",
+      "sha256": "826e095a6dd59118a2f32e8ef42b3579d56bf8f37447488614309e21a304ef69",
+      "bytes": 228783
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-036.json",
+      "sha256": "354e980d224863c1d5d802a9662d8fd8b52c792fdf44b32d2a352c108071e478",
+      "bytes": 228778
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-037.json",
+      "sha256": "95e83d322594095e82a7b410bf89097da1d71726fe78db24cc00f30e17c7f2ba",
+      "bytes": 212760
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-038.json",
+      "sha256": "7f4816ea88cfe42df0f910765f535abb187489b469a979ba6657ac16d2bd313e",
+      "bytes": 211211
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-039.json",
+      "sha256": "21d5655f22faa55d4163c07b777b3af62828a83855b7ea4d6fedd266db6a3a48",
+      "bytes": 210782
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-040.json",
+      "sha256": "0dd85a28531ede7d06007e81f04b4e57766e0a1817bbeec07bd6478cb37ba49a",
+      "bytes": 211600
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-041.json",
+      "sha256": "5f6a1a4c0756c872147a26f51eda88afe2846376724ea61a382e473935f43932",
+      "bytes": 211163
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-042.json",
+      "sha256": "54112a770d145889040f92cb77e3ad7c5e98763814be21aaa650f2247e914bac",
+      "bytes": 202863
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-043.json",
+      "sha256": "1e4a0410b61cae3e09376df8a577009e9ede54cb205a2423beea69896f74444c",
+      "bytes": 171964
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-044.json",
+      "sha256": "ecc23aecccf5516ca376802fb7e525ef03ac20ef7d8ea4036d04b24029afc45a",
+      "bytes": 206017
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-045.json",
+      "sha256": "7fbbb74d4b702f8d9fdb3d88046f2562c6300eeb3bd17ba27894ee021db3f21e",
+      "bytes": 196694
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-046.json",
+      "sha256": "233ee3297b616f89ca2f140344ddded130e7f634617cf55e6891f940d76949c9",
+      "bytes": 180055
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-047.json",
+      "sha256": "fc6b05fc18a42068a9c9d80299be713ef552fd996877cec277adcb98fd99f17a",
+      "bytes": 211321
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-048.json",
+      "sha256": "3097403acef891c9875c454e2baba96606a7ba22945239043c7404502d298e85",
+      "bytes": 207548
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-049.json",
+      "sha256": "e0cf4d089af1901357f165ac6b06870b5a64f2e4203d292102f3dd1055351ae0",
+      "bytes": 215232
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-050.json",
+      "sha256": "72be7d8a14721cf171d1e88a73f200d411ec98aecdfabfa01590727d1b5c29bd",
+      "bytes": 189950
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-051.json",
+      "sha256": "4064d9d089362311c792e270ba836eddd151f80d3cb4a443a4957cd8b0e3824c",
+      "bytes": 224139
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-052.json",
+      "sha256": "cff554dfd3dbc4d838679e814f7928d730da4f39e43548a0a697fa9e11ddd284",
+      "bytes": 178935
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-053.json",
+      "sha256": "ea173cee5ed68f15a0c27bef227835f55a157c69977062e226afdba1bfc0c999",
+      "bytes": 192334
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-054.json",
+      "sha256": "1ce7c408d563a9c5117336f737b13bf3c31fa5a8a06e57c499982a78f93edabf",
+      "bytes": 181680
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-055.json",
+      "sha256": "b2f00042b532dc326cd792e1a66cc9a3c9771476502f6a3e2b736c1b8780d49d",
+      "bytes": 193328
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-056.json",
+      "sha256": "6cf9c6976b19eae3923a4b5dbfe0c99c7ae08ac247eac6180a03257c2229e0a1",
+      "bytes": 197650
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-057.json",
+      "sha256": "b20904dc707e7ed8d544b147ebc84ae823576e9107cec0c8dd8781d72383f04c",
+      "bytes": 165275
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-identities/page-058.json",
+      "sha256": "d94ea86b4cca2a8b3b1749218e43c83be46d0f7a8e5531c95c89ef77cd37dfc8",
+      "bytes": 124382
+    },
+    {
       "locator": "generated-artifacts/source-census/drive-content/19i7wGlsYxSq0n-s9_-vuye6khT17fEjY/5/81351210dd2bb6da7b1c9f6dc6f0f75611d8f0a91bd9f31f479de001d17d18b2.md",
       "sha256": "81351210dd2bb6da7b1c9f6dc6f0f75611d8f0a91bd9f31f479de001d17d18b2",
       "bytes": 10095
@@ -61743,6 +62243,31 @@
       "locator": "generated-artifacts/source-census/drive-content/19i7wGlsYxSq0n-s9_-vuye6khT17fEjY/5/capture.json",
       "sha256": "93b3114b555ae2d64a6731f71525758dfd09d922439d691c5ae278be75f60c69",
       "bytes": 936
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-content/1CKpRNpVATDcdWwNyksiOqoBIC20rD2eu/1/archive-reconciliation.json",
+      "sha256": "af910fed0729cfe702bc2a736ed1358bdedbcaecd101e125cf3557bde9ed1eb5",
+      "bytes": 2157373
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-content/1CKpRNpVATDcdWwNyksiOqoBIC20rD2eu/1/d332cd6bffc4e76b576a6d65ce08df68efcd8004e9ab90ce8007f8af78fa4dd3.zip",
+      "sha256": "d332cd6bffc4e76b576a6d65ce08df68efcd8004e9ab90ce8007f8af78fa4dd3",
+      "bytes": 150644893
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-content/1CKpRNpVATDcdWwNyksiOqoBIC20rD2eu/1/archive-reconciliation.json",
+      "sha256": "af910fed0729cfe702bc2a736ed1358bdedbcaecd101e125cf3557bde9ed1eb5",
+      "bytes": 2157373
+    },
+    {
+      "locator": "generated-artifacts/source-census/github/jawnarch-tree.json",
+      "sha256": "f48d1b9e0506ed6bc5b470ec0ea31de460537fd2e2fa67376f7713982e142fc9",
+      "bytes": 1636377
+    },
+    {
+      "locator": "generated-artifacts/source-census/drive-content/1CKpRNpVATDcdWwNyksiOqoBIC20rD2eu/1/metadata.json",
+      "sha256": "13fbe12e5beb12e09f19bc436b488d8bb586e3e8075a4d36b87e3c6b73fb5dbd",
+      "bytes": 940
     },
     {
       "locator": "generated-artifacts/source-census/drive-content/1gGdUH3IZQrBGSCKTnrN_ISx9mxxa0oMu/7751721f5e55d4d81701258447d5e34120e289367e0edb41cfbb1d945d5bd67c.json",
@@ -61978,6 +62503,61 @@
       "locator": "generated-artifacts/source-census/neon-catalog-confirmation/super-silence-36335949-jawn_vita_efile_diy.json",
       "sha256": "0c83ad4c135e6d8c75c835c812c2f7321ec54ed59544eabd8e1998dd69715168",
       "bytes": 1040
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-001.json",
+      "sha256": "d9e48915300d1be083c97bd7a2ab7c4b45bcab6929b7d260755e0a82a64000e2",
+      "bytes": 13007
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-002.json",
+      "sha256": "f1c12b6f6c1c7842337c4b4eec5941c7abc426b7cc1e0bb50179be5a7d1c823e",
+      "bytes": 12090
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-003.json",
+      "sha256": "9c3a7c232fbbb7ee32cc32ad703065cbd9f019a9f6893fe91e1657aa1556105c",
+      "bytes": 12795
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-004.json",
+      "sha256": "89d465f2c6ca6effa469b07aacc95b81093a1ffdb4e5f0562f36571f30518ca2",
+      "bytes": 12472
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-005.json",
+      "sha256": "24497b2a5dad835eced647e2100083a338994cac838b295ff0b61b40e7c0608f",
+      "bytes": 12220
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-006.json",
+      "sha256": "5b3bf78e7e4c64b51f857be5a4472dbfa409e8f7a1160430c40b4c1c1a481c9b",
+      "bytes": 13813
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-007.json",
+      "sha256": "6bb30206b1c68c1c2d4273f92e0d28217193821c65c426667278f1b207054731",
+      "bytes": 11917
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-008.json",
+      "sha256": "d2663646d9cd9597d14c4f8cdd922749a72b4b456f427b9d04b23bf5cfaa1da9",
+      "bytes": 11830
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-009.json",
+      "sha256": "ce44bf91e96d0e34ff0a5aa8a7d1fb4dc3dab00029df1fcd4f890a0760bb5933",
+      "bytes": 13371
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-010.json",
+      "sha256": "73b23c8e0d7039eb2a972c913daed9dfd855a62cee7e316eb0f13d4c3858a173",
+      "bytes": 12685
+    },
+    {
+      "locator": "generated-artifacts/source-census/workbook-review/batch-011.json",
+      "sha256": "4a74d7f5e29b446dce9463936e806afc0bdba067093d541d770966b925e04cd1",
+      "bytes": 6028
     },
     {
       "locator": "generated-artifacts/source-census/replit/catalog-confirmation.json",
@@ -62455,11 +63035,6 @@
       "bytes": 151
     },
     {
-      "locator": "tools/dev/corpus_formats.py",
-      "sha256": "da65d992f5244f2f57eed899fc5968c3af1fe409e28e2238fdf915226d194f8a",
-      "bytes": 19154
-    },
-    {
       "locator": "generated-artifacts/source-census/git-blobs/9c2db5aaab4bd2a4b99ff7e838b2bf46756e2fd1",
       "sha256": "dd014669b3727e1584bbb298e383d375ce390ae254dccb1ed971d053adad2d77",
       "bytes": 3924513
@@ -62545,6 +63120,16 @@
       "bytes": 229210
     },
     {
+      "locator": "settings/sources/raw/ers-snap-policy-database.xlsx",
+      "sha256": "dd014669b3727e1584bbb298e383d375ce390ae254dccb1ed971d053adad2d77",
+      "bytes": 3924513
+    },
+    {
+      "locator": "settings/sources/raw/me-snap-ch301-2026-217.docx",
+      "sha256": "d9c17296a688d9cc6041791f499e52f2fb2dcad92049a982831fd2868858f229",
+      "bytes": 652700
+    },
+    {
       "locator": "tools/dev/corpus_ocr.py",
       "sha256": "7b6037dcc2de4646b472c46b377598413100d99eb44aa935001656bf74c07c89",
       "bytes": 6292
@@ -62558,38 +63143,63 @@
       "locator": "tools/dev/corpus_units.py",
       "sha256": "a56edbc916457f7a52cb0ae648735a4e89035a2424e4543058644a7c11269c4b",
       "bytes": 9877
+    },
+    {
+      "locator": "research/rules-inventory/task-closeout.json",
+      "sha256": "f0d2285843cdd30f82f5d4d6dfa88175ccc49e5888fc6a7aa3c8518ae2f17ed1",
+      "bytes": 7649
+    },
+    {
+      "locator": "generated-artifacts/queues/sheets-known-source-ids.json",
+      "sha256": "8654680c5f671e1ff962f64726ba8e8838c0de1096ed644af56527af75688ab6",
+      "bytes": 114069
+    },
+    {
+      "locator": "generated-artifacts/queues/sheets-capture-state.json",
+      "sha256": "8e2311ded3c925561731e9f9aa887d4f42bb10a24de9757baa5d7322d3aee6a8",
+      "bytes": 322
+    },
+    {
+      "locator": "generated-artifacts/queues/drive-known-identity-gaps.json",
+      "sha256": "acc502051d94a84804b84b3b602dbbdb393df6d11803662df43827da2fbf84eb",
+      "bytes": 11113
+    },
+    {
+      "locator": "generated-artifacts/reports/verification/task41-security-scan.json",
+      "sha256": "53bb8a5bff2fada00286924d63855cddd3940c48d3d56e6d6556104f1dfbcfe0",
+      "bytes": 11097
     }
   ],
   "outputFiles": [
     {
       "name": "contents.jsonl",
-      "sha256": "10ca0d1cd391f7f63a56cb0e7386aee93c71dfc2e472b0397da793f7fe947d9c",
-      "bytes": 2423840946
+      "sha256": "62872aee1715a8c99a32e1dcd0152f86c995b71bcc58c0dad45860aebf79eb2e",
+      "bytes": 2442953439
     },
     {
       "name": "evidence.jsonl",
-      "sha256": "2ffcb4457781ddc9b4b60ca2323a670e6e153243440e29fd8b7d31b632e75aaa",
-      "bytes": 1694911466
+      "sha256": "1d6a75bf588964fa68d88feb3ce4762cb59ac445f03d5e8b75f151433c94d3ca",
+      "bytes": 1696531740
     },
     {
       "name": "sources.jsonl",
-      "sha256": "542628db60039430e8227e0246c59a87321bb96eaf5566abdf46ff626db0fb3e",
-      "bytes": 19117769
+      "sha256": "35019e856cc4ea39fe718e7ee7f473f87aaabf72e97659f4c7658cb03f288c20",
+      "bytes": 19160138
     },
     {
       "name": "glossary.jsonl",
-      "sha256": "7860af1aea42f5a9021601480e9682363f6dfb23faf7e1de649ea4a49d7cc4b6",
-      "bytes": 12667913
+      "sha256": "8899c37dbcd84bbeb845612d3f276cd3965fd408d539c7f673d790d9d43e7ba4",
+      "bytes": 12692059
     },
     {
       "name": "register-catalog.jsonl",
-      "sha256": "ed0794881d9ee8d9f71c099d8c5f8d9dee746f77cb5effda15e76fcc817d6ea8",
-      "bytes": 896444
+      "sha256": "d95618c46a80b03fe9b2e37c66c2d4c24922394e2398a09ba7a29f85c8532628",
+      "bytes": 897011
     },
     {
       "name": "unit-extraction-audit.jsonl",
-      "sha256": "120eb679abca8831c036115d85aec104c0ee99107cdce01502fdaa120aeb1401",
-      "bytes": 18115123
+      "sha256": "2421071c11f562254b24a4efed83537acc3d768662dd8964f20a07ef02b89fd7",
+      "bytes": 18175336
     },
     {
       "name": "source-bodies/00005745f9f9bb27b950bd7a3584e925dc224ad792a83989d4225b437595acfc.yaml",
@@ -73768,6 +74378,12 @@
       "sha256": "13fb3e7c3bd77182105986a8fd802fd7c45ddd0bdb6b9c2c4b37d886359ca8b2",
       "bytes": 14483,
       "mediaType": "source_text"
+    },
+    {
+      "name": "source-bodies/13fbe12e5beb12e09f19bc436b488d8bb586e3e8075a4d36b87e3c6b73fb5dbd.json",
+      "sha256": "13fbe12e5beb12e09f19bc436b488d8bb586e3e8075a4d36b87e3c6b73fb5dbd",
+      "bytes": 940,
+      "mediaType": "captured_external_source"
     },
     {
       "name": "source-bodies/1402e83619a11a89b39e558615ddaad46d632ff5c39c990859cb37ce68a817cb.ts",
@@ -161412,6 +162028,12 @@
       "mediaType": "source_text"
     },
     {
+      "name": "source-bodies/af910fed0729cfe702bc2a736ed1358bdedbcaecd101e125cf3557bde9ed1eb5.json",
+      "sha256": "af910fed0729cfe702bc2a736ed1358bdedbcaecd101e125cf3557bde9ed1eb5",
+      "bytes": 2157373,
+      "mediaType": "captured_external_source"
+    },
+    {
       "name": "source-bodies/af92b6003c5b2e712c161dfa6678bcbeb6f1d1b2173248135c59fc0ce0fc11d5.yaml",
       "sha256": "af92b6003c5b2e712c161dfa6678bcbeb6f1d1b2173248135c59fc0ce0fc11d5",
       "bytes": 1517,
@@ -205128,14 +205750,29 @@
       "mediaType": "source_text"
     },
     {
+      "name": "CLOSEOUT.json",
+      "sha256": "f0d2285843cdd30f82f5d4d6dfa88175ccc49e5888fc6a7aa3c8518ae2f17ed1",
+      "bytes": 7649
+    },
+    {
+      "name": "RESUME-QUEUE.json",
+      "sha256": "b742b3597898661b60f1189dbb88348040149949bb0d6adbd6a6b9997ee3d508",
+      "bytes": 96941
+    },
+    {
+      "name": "SECURITY-SCAN.json",
+      "sha256": "53bb8a5bff2fada00286924d63855cddd3940c48d3d56e6d6556104f1dfbcfe0",
+      "bytes": 11097
+    },
+    {
       "name": "overview.html",
-      "sha256": "3af58a9aa661579b131390c98af579b207b053c3c3a0e8edb7fad5f604efeb55",
-      "bytes": 6150
+      "sha256": "7b1d1d33586a98ee5567efff6c01aba36be52904b36baf49b1d690f9ccb81e96",
+      "bytes": 6420
     },
     {
       "name": "DATASET-OVERVIEW.md",
-      "sha256": "44ae53b16880515343381677a1d5a2e1089c61eef9974dd330159a67396e819d",
-      "bytes": 101506
+      "sha256": "910c8369fb4f380985f7b0963524988b86d88dde49a166a5cf7de8f5655da9bb",
+      "bytes": 104752
     },
     {
       "name": "body-index.json",
