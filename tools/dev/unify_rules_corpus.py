@@ -97,6 +97,8 @@ class Ledger:
         self.fields = {}
         self.sources = {}
         self.body_files = {}
+        self.container_detector = None
+        self.container_guard = None
 
     def inherit(self, archive, summary):
         """Keep historical evidence and native bodies when refreshing the one register."""
@@ -136,6 +138,12 @@ class Ledger:
                 data = bundle.read(entry["name"])
                 if sha(data) != entry["sha256"]:
                     raise ValueError("A previous source body is corrupted.")
+                container = self.container_detector(data) if self.container_detector else (
+                    data.startswith((b"PK\x03\x04", b"\x1f\x8b", b"BZh", b"\xfd7zXZ\x00"))
+                    or data[257:262] == b"ustar"
+                )
+                if container and (not self.container_guard or not self.container_guard(data)):
+                    raise ValueError("A historical raw container requires safe member inspection before export.")
                 path.write_bytes(data)
                 self.body_files[entry["name"]] = entry
 
@@ -570,6 +578,57 @@ def dataset_overview(summary, inventory, population):
         "The ZIP is a snapshot of the same master. Delivery byte parts are portions "
         "of that ZIP, never separate datasets.", "",
     ]
+    if summary.get("closeout"):
+        closeout = summary["closeout"]
+        frontier = summary["sourceFrontier"]
+        lines[4:4] = [
+            "## Closeout decision and findings",
+            closeout["completionBoundary"], "",
+            "**Delivered:** the consolidated captured corpus, source/review history, "
+            "full-dataset accounting, shared keys, findings and a resumable frontier. "
+            "**Not claimed:** complete nationwide inspection, a unique legal-rule total, "
+            "activation of captured policies or production readiness.", "",
+            table(["Bounded completed read", "Population"], [
+                ("Complete captured SQL definitions, technically reviewed", 1856),
+                ("Complete captured workbook payload records", 389),
+                ("Archive members read and matched to the exact Git tree", 5343),
+            ]),
+            "### Adjudicated findings",
+            table(["Finding", "Disposition", "Meaning"], [
+                (row["id"], row["state"], row["finding"])
+                for row in closeout["findings"]
+            ]),
+            "These are source-record findings, not portfolio-wide deficiency or "
+            "current-law conclusions. Original logic/prose and rejected model warnings "
+            "remain separately attributable in the review ledgers.", "",
+            "### Explicit source-content frontier",
+            table(["Measure", "Current captured accounting"], [
+                ("Latest listed Drive identities", frontier["latestListedDriveIdentities"]),
+                ("Earlier identities absent from latest listing; unresolved, not excluded",
+                 len(frontier["previousIdsNotReturnedByLatestListing"])),
+                ("Distinct provider hashes not matched to source/native-body hashes",
+                 frontier["unmatchedDistinctProviderByteHashes"]),
+                ("Bytes represented by unmatched provider hashes",
+                 frontier["unmatchedProviderBytes"]),
+                ("Unmatched provider bodies above 512 MiB",
+                 frontier["unmatchedProviderBodiesAbove512MiB"]),
+            ]),
+            "Unmatched bytes are **not** a count of new rules or proof that no matching "
+            "logic exists in another representation. Native documents/workbooks lack "
+            "these binary checksums and need separate content review. The next workbook's "
+            "full response exceeded 128 MiB; no completed capture was claimed. "
+            "Use bounded ranges rather than repeating that full-response request.", "",
+            "### Security and release decision",
+            "**No-go for a production-readiness claim.** The scan returned zero dataflow "
+            "findings, two high dependency findings for the same Zod issue in the separate "
+            "mockup sandbox's two lockfiles, and four medium legacy federated-auth redirect "
+            "findings. Callback return paths are same-origin fragments; provider destinations "
+            "come from configured identity providers. Raw findings remain in the verification "
+            "report; this is not advertised as a clean security scan. Nothing was deployed.", "",
+            "Machine handoff: `CLOSEOUT.json`, `RESUME-QUEUE.json` and "
+            "`manifest.json.sourceFrontier`. These are findings/checkpoints within the "
+            "same master snapshot, not additional rules registers.", "",
+        ]
     return "\n".join(lines)
 
 
@@ -588,7 +647,6 @@ def build(root=ROOT):
     prior_index_path = safe_path(root, INDEX)
     if prior_index_path.exists():
         prior = json.loads(prior_index_path.read_text())
-        ledger.inherit(safe_path(root, prior["archiveLocator"]), prior)
     register_catalog = []
 
     def bind(locator):
@@ -604,7 +662,15 @@ def build(root=ROOT):
     spec = importlib.util.spec_from_file_location("repository_corpus", root / "tools/dev/corpus_repository.py")
     repository_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(repository_module)
+    bind("tools/dev/corpus_formats.py")
+    format_spec = importlib.util.spec_from_file_location("corpus_formats", root / "tools/dev/corpus_formats.py")
+    format_module = importlib.util.module_from_spec(format_spec)
+    format_spec.loader.exec_module(format_module)
+    ledger.container_detector = repository_module.container_kind
+    ledger.container_guard = lambda raw: format_module.scan_container(raw, repository_module)["rawExportPermitted"]
+    ledger.inherit(safe_path(root, prior["archiveLocator"]), prior)
     withheld_sources = set()
+    local_archive_sources = []
 
     # Preserve the original authoritative registers, not only their projections.
     for source in inventory["sources"]:
@@ -618,9 +684,24 @@ def build(root=ROOT):
         path, raw, identity = bind(locator)
         if identity["sha256"] != source["sha256"]:
             raise ValueError("The inventory export is stale against an original source.")
+        container = repository_module.container_kind(raw)
+        container_scan = format_module.scan_container(raw, repository_module) if container else None
+        if container:
+            local_archive_sources.append({
+                **identity, "sourcePath": locator, "state": "archive_container_pending",
+            })
         hits = [kind for kind, pattern in repository_module.PATTERNS if pattern.search(raw)]
         embedded = not hits
-        if hits:
+        if container_scan and not container_scan["rawExportPermitted"]:
+            embedded = False
+            withheld_sources.add(locator)
+            evidence_kind = "source_register_pending"
+            source_value = {
+                "state": "container_member_inspection_required",
+                "originalByteSha256": identity["sha256"], "format": container,
+                "containerCredentialInspection": container_scan,
+            }
+        elif hits:
             withheld_sources.add(locator)
             redacted, spans = repository_module.redact_source_credentials(raw)
             suffix = path.suffix.lstrip(".").lower()
@@ -722,13 +803,27 @@ def build(root=ROOT):
             "name": book["name"],
             **workbook_observations(ledger, path, book["sha256"], extractor),
         })
+    bind("tools/dev/corpus_archive_alias.py")
+    alias_spec = importlib.util.spec_from_file_location(
+        "corpus_archive_alias", root / "tools/dev/corpus_archive_alias.py",
+    )
+    alias_module = importlib.util.module_from_spec(alias_spec)
+    alias_spec.loader.exec_module(alias_module)
+    external_archive_sources = []
+    remote_files_by_id = {}
+    earlier_drive_ids = set()
+    known_source_ids_by_sha = {}
+    for source_id, source_value in sorted(ledger.sources.items()):
+        known_source_ids_by_sha.setdefault(source_value["sha256"], source_id)
     # All additional native grid captures are already preserved in original register
     # references. Include their saved returned data, not just the count of workbooks.
     for directory, kind in [
         ("sheets", "native_workbook_capture"),
         ("drive", "drive_metadata_page"),
+        ("drive-identities", "remote_source_identity_capture"),
         ("drive-content", "drive_content_capture"),
         ("neon-catalog-confirmation", "database_catalog_confirmation"),
+        ("workbook-review", "bounded_record_review_proposal"),
         ("replit", "database_catalog_confirmation"),
         ("notion", "notion_returned_representation"),
         ("notion-harvest", "notion_search_capture"),
@@ -739,6 +834,29 @@ def build(root=ROOT):
                 continue
             _, raw, identity = bind(str(path.relative_to(root)))
             if directory == "drive-content":
+                # Containers cannot be credential-scanned/exported as opaque bytes:
+                # their members must be matched to captured sources or read separately.
+                container = repository_module.container_kind(raw)
+                if container:
+                    proof_path = path.parent / "archive-reconciliation.json"
+                    if container == "zip" and proof_path.is_file():
+                        _, proof_raw, _ = bind(str(proof_path.relative_to(root)))
+                        proof = json.loads(proof_raw)
+                        _, tree_raw, tree_identity = bind(proof["capturedGitIndex"])
+                        result = alias_module.verify_git_archive(raw, json.loads(tree_raw))
+                        if (result["archiveSha256"] != proof["archiveSha256"]
+                                or tree_identity["sha256"] != proof["capturedGitIndexSha256"]):
+                            raise ValueError("Source archive equivalence evidence changed.")
+                        ledger.add("archive_source_alias", identity, "", {
+                            **result, "capturedGitIndex": proof["capturedGitIndex"],
+                            "capturedGitIndexSha256": tree_identity["sha256"],
+                        })
+                    else:
+                        external_archive_sources.append({
+                            **identity, "sourcePath": str(path.relative_to(root)),
+                            "state": "archive_container_pending",
+                        })
+                    continue
                 hits = [label for label, pattern in repository_module.PATTERNS if pattern.search(raw)]
                 if hits:
                     ledger.add("external_capture_pending", identity, "", {
@@ -770,12 +888,31 @@ def build(root=ROOT):
                 except json.JSONDecodeError:
                     body = {"encoding": "utf-8", "originalText": text}
             ledger.add(kind, identity, "", body)
-    bind("tools/dev/corpus_formats.py")
-    format_spec = importlib.util.spec_from_file_location("corpus_formats", root / "tools/dev/corpus_formats.py")
-    format_module = importlib.util.module_from_spec(format_spec)
-    format_spec.loader.exec_module(format_module)
+            if directory in ("drive", "drive-identities") and isinstance(body, dict):
+                for remote in body.get("files", []):
+                    if directory == "drive":
+                        earlier_drive_ids.add(remote["id"])
+                    else:
+                        remote_files_by_id[remote["id"]] = remote
+            if directory == "drive-identities" and isinstance(body, dict):
+                # A checksum match reuses bytes, not an unearned semantic review.
+                for position, remote in enumerate(body.get("files", [])):
+                    digest = remote.get("sha256Checksum")
+                    if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                        continue
+                    target = known_source_ids_by_sha.get(digest)
+                    if target:
+                        ledger.add("remote_source_byte_alias", identity, f"/files/{position}", {
+                            "providerFile": remote, "originalByteSha256": digest,
+                            "existingSourceId": target,
+                            "scope": "Provider checksum matches captured bytes; no new semantic inspection or policy activation.",
+                            "remoteBodyFetched": False, "runtimeActivation": False,
+                        })
     archive_expansion = format_module.expand_saved_archives(
-        ledger, root, repository_audit, bind, sha, repository_module,
+        ledger, root, {
+            **repository_audit,
+            "pendingBodies": repository_audit["pendingBodies"] + local_archive_sources + external_archive_sources,
+        }, bind, sha, repository_module,
     )
     document_extraction = format_module.capture_pdf_text(
         ledger, root, sha, repository_module.PATTERNS,
@@ -810,8 +947,54 @@ def build(root=ROOT):
         raw = (out / name).read_bytes()
         files.append({"name": name, "sha256": sha(raw), "bytes": len(raw)})
     files.extend(ledger.body_files[key] for key in sorted(ledger.body_files))
+    closeout = None
+    closeout_locator = "research/rules-inventory/task-closeout.json"
+    if safe_path(root, closeout_locator).is_file():
+        _, closeout_raw, _ = bind(closeout_locator)
+        closeout = json.loads(closeout_raw)
+        (out / "CLOSEOUT.json").write_bytes(closeout_raw)
+        files.append({"name": "CLOSEOUT.json", "sha256": sha(closeout_raw), "bytes": len(closeout_raw)})
+    queue_snapshot = {}
+    for label, locator in [
+        ("nativeWorkbooks", "generated-artifacts/queues/sheets-known-source-ids.json"),
+        ("workbookCaptureState", "generated-artifacts/queues/sheets-capture-state.json"),
+        ("driveIdentityDifferences", "generated-artifacts/queues/drive-known-identity-gaps.json"),
+    ]:
+        if safe_path(root, locator).is_file():
+            _, raw_queue, _ = bind(locator)
+            queue_snapshot[label] = json.loads(raw_queue)
+    if queue_snapshot:
+        raw_queue = canonical(queue_snapshot).encode("utf-8")
+        (out / "RESUME-QUEUE.json").write_bytes(raw_queue)
+        files.append({"name": "RESUME-QUEUE.json", "sha256": sha(raw_queue), "bytes": len(raw_queue)})
+    scan_locator = "generated-artifacts/reports/verification/task41-security-scan.json"
+    if safe_path(root, scan_locator).is_file():
+        _, scan_raw, _ = bind(scan_locator)
+        (out / "SECURITY-SCAN.json").write_bytes(scan_raw)
+        files.append({"name": "SECURITY-SCAN.json", "sha256": sha(scan_raw), "bytes": len(scan_raw)})
+    known_byte_hashes = {source["sha256"] for source in ledger.sources.values()}
+    known_byte_hashes.update(entry["sha256"] for entry in ledger.body_files.values())
+    unmatched_remote = {
+        item["sha256Checksum"]: int(item.get("size", 0))
+        for item in remote_files_by_id.values()
+        if re.fullmatch(r"[a-f0-9]{64}", str(item.get("sha256Checksum", "")))
+        and item["sha256Checksum"] not in known_byte_hashes
+    }
     summary = {
         "schemaVersion": 1, "scope": SCOPE, "productNeutral": True,
+        "closeout": closeout,
+        "sourceFrontier": {
+            "scope": "Checksum accounting of saved remote identity observations, not a semantic inspection or rule count.",
+            "latestListedDriveIdentities": len(remote_files_by_id),
+            "previouslyListedDriveIdentities": len(earlier_drive_ids),
+            "previousIdsNotReturnedByLatestListing": sorted(earlier_drive_ids - remote_files_by_id.keys()),
+            "newIdsInLatestListing": sorted(remote_files_by_id.keys() - earlier_drive_ids),
+            "unmatchedDistinctProviderByteHashes": len(unmatched_remote),
+            "unmatchedProviderBytes": sum(unmatched_remote.values()),
+            "unmatchedProviderBodiesAbove512MiB": sum(size > 512 * 1024 * 1024 for size in unmatched_remote.values()),
+            "knownSourceInspectionComplete": False,
+            "selection": "Group provider sha256Checksum values from remote_source_identity_capture pages; anti-join source snapshot sha256 and native body sha256. Metadata-only/native documents require their own content inspection.",
+        },
         "projectionLocator": str(export_path.relative_to(root)),
         "projectionSha256": projection_hash(inventory),
         "authoritativeRole": "Shared evidence index over original registers; not a replacement policy authority.",

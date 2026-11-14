@@ -43,13 +43,25 @@ function registeredRoutes(): {method: string; url: string}[] {
     for (const m of readFileSync(f, 'utf8').matchAll(
       /\b(?:app|r)\.(get|post|put|patch|delete)(?:<[^>]*>)?\(\s*['"`]([^'"`$]+)['"`]/g,
     )) {
-      const url = m[2].replace(/:[A-Za-z]+/g, 'x');
+      const url = m[2].replace(/:([A-Za-z]+)/g, (_match, name: string) =>
+        name === 'occurrenceId' ? '0'.repeat(64) : 'x',
+      );
       if (PUBLIC.some(p => p.test(url))) continue;
       out.set(`${m[1]} ${url}`, {method: m[1].toUpperCase(), url});
     }
   }
   return [...out.values()];
 }
+
+test('source-detail auth probes use syntactically valid occurrence identifiers', () => {
+  const routes = registeredRoutes();
+  for (const kind of ['assets', 'records'])
+    assert.ok(
+      routes.some(
+        r => r.url === `/api/rules/inventory/${kind}/${'0'.repeat(64)}`,
+      ),
+    );
+});
 
 test('every non-public route refuses a caller who has not signed in', async () => {
   const {app} = await bootWorld();

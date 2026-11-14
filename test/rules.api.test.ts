@@ -12,6 +12,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {currentJurisdictions} from '../server/rules/index.js';
+import {readFileSync} from 'node:fs';
 
 interface CoverageApiResponse {
   asOf: string;
@@ -37,9 +38,13 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const e = await apiEnv();
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
   assert.equal((await e.call({}, 'GET', '/api/rules/inventory')).status, 401);
-  assert.equal((await e.call({}, 'GET', '/api/rules/inventory/export')).status, 401);
   assert.equal(
-    (await e.call({}, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`)).status,
+    (await e.call({}, 'GET', '/api/rules/inventory/export')).status,
+    401,
+  );
+  assert.equal(
+    (await e.call({}, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`))
+      .status,
     401,
   );
   assert.equal(
@@ -54,9 +59,13 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(list.json.rows.length >= 50);
   assert.equal(list.json.health.total, list.json.rows.length);
   assert.equal((await e.call(jar, 'GET', '/api/rules/inventory')).status, 403);
-  assert.equal((await e.call(jar, 'GET', '/api/rules/inventory/export')).status, 403);
   assert.equal(
-    (await e.call(jar, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`)).status,
+    (await e.call(jar, 'GET', '/api/rules/inventory/export')).status,
+    403,
+  );
+  assert.equal(
+    (await e.call(jar, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`))
+      .status,
     403,
   );
   assert.equal(
@@ -78,7 +87,10 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     `/api/rules/inventory/assets/${parameterAsset.occurrenceId}`,
   );
   assert.equal(parameterDetail.status, 200);
-  assert.equal(parameterDetail.json.asset.occurrenceId, parameterAsset.occurrenceId);
+  assert.equal(
+    parameterDetail.json.asset.occurrenceId,
+    parameterAsset.occurrenceId,
+  );
   assert.equal(parameterDetail.json.asset.authorityVerified, false);
   assert.equal(parameterDetail.json.asset.installed, false);
   assert.ok(
@@ -93,11 +105,18 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(
     parameterDefinition.values.some(
       (value: unknown) =>
-        JSON.stringify(value) === JSON.stringify(parameterDetail.json.asset.capturedValue),
+        JSON.stringify(value) ===
+        JSON.stringify(parameterDetail.json.asset.capturedValue),
     ),
   );
   assert.equal(
-    (await e.call(inventoryJar, 'GET', `/api/rules/inventory/assets/${'0'.repeat(64)}`)).status,
+    (
+      await e.call(
+        inventoryJar,
+        'GET',
+        `/api/rules/inventory/assets/${'0'.repeat(64)}`,
+      )
+    ).status,
     404,
   );
   assert.equal(inventory.json.installed.totalRecords, list.json.health.total);
@@ -166,7 +185,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
       (record: {capturedValue?: unknown}) => record.capturedValue === undefined,
     ),
   );
-  const exported = await e.call(inventoryJar, 'GET', '/api/rules/inventory/export');
+  const exported = await e.call(
+    inventoryJar,
+    'GET',
+    '/api/rules/inventory/export',
+  );
   assert.equal(exported.status, 200);
   assert.equal(
     exported.json.sourceRecords.length,
@@ -202,7 +225,8 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   );
   assert.equal(
     exported.json.sqlDefinitionGroups.reduce(
-      (n: number, group: {occurrences: unknown[]}) => n + group.occurrences.length,
+      (n: number, group: {occurrences: unknown[]}) =>
+        n + group.occurrences.length,
       0,
     ),
     exported.json.sqlReconciliation.counts.definitionOccurrences,
@@ -212,11 +236,19 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     exported.json.sqlDefinitionGroups.filter(
       (group: {technicalReview: unknown}) => group.technicalReview !== null,
     ).length,
-    252,
+    (
+      JSON.parse(
+        readFileSync(
+          'research/rules-inventory/sql-content-reviews.json',
+          'utf8',
+        ),
+      ) as {definitions: unknown[]}
+    ).definitions.length,
   );
   const historicalGuard = exported.json.sqlDefinitionGroups.find(
     (group: {definition: string}) =>
-      group.definition === 'CHECK (decided_by IS NULL OR decided_by <> user_id)',
+      group.definition ===
+      'CHECK (decided_by IS NULL OR decided_by <> user_id)',
   );
   assert.equal(historicalGuard.technicalReview.category, 'access_control');
   assert.match(

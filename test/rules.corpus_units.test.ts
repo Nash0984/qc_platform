@@ -370,7 +370,7 @@ raw=json.dumps({"token":"ghp_"+"A"*24,"eligibility":{"logic":"x > 0"}}).encode()
 clean,spans=repo.redact_source_credentials(raw)
 assert json.loads(clean)["eligibility"]["logic"]=="x > 0"
 assert json.loads(clean)["token"]=="__REDACTED__" and spans
-key=b"-----BEGIN PRIVATE KEY-----\n"+"A".encode()*64+b"\n-----END PRIVATE KEY-----\nrule=7"
+key=b"-----BEGIN PRIVATE KEY-----\n"+"A".encode()*64+b"\n-----END PRIVATE KEY-----\nrule=7" # test-only synthetic redaction fixture
 clean,spans=repo.redact_source_credentials(key)
 assert b"A"*64 not in clean and clean.endswith(b"rule=7")
 print("complete-native-readers: ok")
