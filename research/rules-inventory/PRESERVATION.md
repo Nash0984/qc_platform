@@ -27,7 +27,10 @@ installation in QC Platform, or semantic review.
   packaged payload bytes; the other 869 need lineage-based recovery checks,
   not a presumption that they are absent or disposable.
 - Four historical analysis outputs and four owner attachments were also
-  accounted for. Live database contents, keys, installed dependencies and
+  accounted for at audit time. The owner subsequently authorized removing all
+  original uploads because durable originals are held elsewhere. Those four
+  local attachment files have been deleted, without making another archive;
+  the audit retains only their prior metadata. Live database contents, keys, installed dependencies and
   private platform state were deliberately not opened.
 
 The detailed file-level audit is a **local generated deliverable** at the path
@@ -44,7 +47,7 @@ snapshot, not an off-machine restore test.
 | Raw capture inputs and provider response pages | Local captures; some may also be represented inside corpus records | A listed input path/hash does not by itself preserve the original bytes |
 | Review inputs, adjudications, reports and inspection queues | Tracked ledgers plus local supporting artifacts | An adjudication summary is not necessarily the complete underlying review input |
 | Historical charts and exports | Local generated artifacts | They are not current coverage figures merely because they exist |
-| Owner-supplied attachments | Local uploaded files | They are not disposable caches or automatically included in the corpus ZIP |
+| Owner-supplied attachments | Original workspace uploads removed at the owner's request; the owner retains external originals | Do not create replacement archives simply because a file was uploaded; retain derived evidence already captured |
 | Local PGlite databases and key | Running, isolated development databases | Never copy a live directory as a consistent backup or version account/session/key material in Git |
 | Dependencies, private tool state and compiled frontend | Package locks, setup/build tools and environment configuration | Dependency recovery does not recover project captures or database contents |
 
