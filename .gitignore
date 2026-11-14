@@ -1,5 +1,11 @@
 node_modules
 portal/node_modules
+# Machine-local tool and platform state. Keep these exclusions portable;
+# a clone must not depend on Replit's global Git ignore configuration.
+/.cache/
+/.config/
+/.upm/
+/.ruff_cache/
 # local database and its key: never committed
 /data
 # Local Replit runtime downloads; not application source.
