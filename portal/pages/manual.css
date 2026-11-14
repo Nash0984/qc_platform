@@ -9,6 +9,8 @@
  * Access: none - presentation only; policy, flags, permissions and chat remain server-backed.
  */
 .pm-manual {
+  container-name: pm-manual;
+  container-type: inline-size;
   --pm-ink: #183642;
   --pm-muted: #52635f;
   --pm-teal: #176f68;
@@ -21,7 +23,8 @@
   background: var(--pm-page);
   border-radius: 1.15rem;
   color: var(--pm-ink);
-  font-family: 'Public Sans Web', 'Public Sans', 'Helvetica Neue', Arial, sans-serif;
+  font-family:
+    'Public Sans Web', 'Public Sans', 'Helvetica Neue', Arial, sans-serif;
   margin-inline: auto;
   max-width: 100rem;
   min-width: 0;
@@ -91,6 +94,7 @@
 
 .pm-manual .pm-read-workspace {
   align-items: start;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .pm-manual #manual-conversation {
@@ -104,6 +108,8 @@
 }
 
 .pm-manual .pm-book-card {
+  container-name: pm-book;
+  container-type: inline-size;
   background: var(--pm-paper);
   border-color: var(--pm-line);
   box-shadow: 0 8px 24px rgb(24 54 66 / 6%);
@@ -122,6 +128,15 @@
 .pm-manual .pm-contents-panel {
   background: var(--pm-page);
   border-color: var(--pm-line);
+  display: none;
+}
+
+.pm-manual .pm-contents-panel.is-open {
+  display: block;
+}
+
+.pm-manual .pm-book-layout {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .pm-manual .pm-contents-panel nav {
@@ -231,9 +246,13 @@
 }
 
 .pm-manual .pm-section-source-text {
+  box-sizing: border-box;
   color: var(--pm-ink);
   font-size: var(--pm-reading-size, 1.0625rem);
   line-height: 1.85;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  width: 100%;
 }
 
 .pm-manual .pm-rule-card {
@@ -310,14 +329,32 @@
   box-shadow: 0 8px 24px rgb(24 54 66 / 5%);
 }
 
-@media (min-width: 64rem) {
+/*
+ * The manual lives inside the app shell, so viewport breakpoints misread the
+ * space available to it. These named container queries keep the conversation
+ * beside the reader only when both columns retain a useful measure, and only
+ * pin contents beside source text when the book itself can support it.
+ */
+@container pm-manual (min-width: 76rem) {
+  .pm-manual .pm-read-workspace {
+    grid-template-columns: minmax(44rem, 1.2fr) minmax(24rem, 0.8fr);
+  }
+}
+
+@container pm-book (min-width: 64rem) {
   .pm-manual .pm-contents-toggle {
     display: none;
   }
 
   .pm-manual .pm-contents-panel {
+    display: block;
     position: sticky;
     top: 1rem;
+  }
+
+  .pm-manual .pm-book-layout {
+    gap: 1.75rem;
+    grid-template-columns: minmax(12rem, 13rem) minmax(0, 1fr);
   }
 }
 
