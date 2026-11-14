@@ -20,6 +20,7 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 npm run --silent check:headers || exit 1
+npm run --silent check:preview-network || exit 1
 npm run --silent check:scripts || exit 1
 npm run --silent check:links || exit 1
 npm run --silent check:api >/dev/null || {

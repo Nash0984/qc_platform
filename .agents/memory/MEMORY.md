@@ -13,3 +13,4 @@
 - [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate; optimize against current evidence and preserve source provenance.
 - [Superhuman connection identity](superhuman-connection-identity.md) — Primary-account flags are local to each handle; compare linked-account metadata across handles separately.
 - [Repository preservation](repository-preservation.md) — Keep durable plans outside platform-local paths; original uploads do not need replacement archives.
+- [Preview network boundary](preview-network-boundary.md) — Explicit local-only listener declarations prevent Replit from recreating external scanner mappings.
