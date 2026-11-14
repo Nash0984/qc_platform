@@ -15,3 +15,15 @@ local-only declarations survived restart. The configuration validator normalized
 pre-restart edit. Treat absent external mappings and a missing or false
 `exposeLocalhost` as private. Use the read-only network guard; do not fight the
 platform with a continuous configuration-rewriting process.
+
+Do not rely on these declarations to isolate HTTP browser-test fixtures.
+
+**Why:** A sufficiently long-running HTTP test listener triggered automatic
+external mapping even with an explicit local-only declaration. The declarations
+worked for the scanner daemons but were not a universal prohibition.
+
+**How to apply:** Verify configuration after browser testing as well as after
+workflow startup. The network guard detects unwanted HTTP test mappings, but
+does not prevent the platform from creating them. A Unix-socket transport
+experiment failed the real Clerk cookie/session lifecycle and was removed;
+do not claim that transport or universal auto-discovery prevention is working.
