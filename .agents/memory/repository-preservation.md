@@ -1,0 +1,25 @@
+---
+name: Repository preservation
+description: Durable project records versus platform-local state and original uploads.
+---
+
+Keep durable project plans in normal versioned documentation, not `.local/`.
+
+**Why:** An automated checkpoint removed manually committed `.local/tasks/`
+plans from the index. Manual Git inclusion did not make those paths reliable
+project records.
+
+**How to apply:** Preserve one canonical copy under ordinary project
+documentation and treat `.local/` as platform-local state. Check the actual
+tracked paths after checkpoints, not just an earlier successful Git add.
+
+Do not archive original uploads merely because the owner supplied them.
+
+**Why:** The owner explicitly confirmed that external durable originals are
+already retained and authorized removing all current `attached_assets` copies.
+Extra copies waste space and can drift.
+
+**How to apply:** Preserve extracted evidence and its provenance where needed,
+but do not invent a new upload-backup requirement. Before removing later
+uploads, confirm that their needed content has been captured and that no
+application/build dependency still needs the original.

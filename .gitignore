@@ -6,15 +6,8 @@ portal/node_modules
 /.config/
 /.upm/
 /.ruff_cache/
-# Preserve project task history despite machine-wide .local exclusions.
-# Everything else in .local remains private machine/platform state.
-!/.local/
-/.local/*
-!/.local/tasks/
-/.local/tasks/*
-!/.local/tasks/attach-superhuman-accounts.md
-!/.local/tasks/clerk-enabled-state-investigation.md
-!/.local/tasks/cross-repository-rules-inventory.md
+# Platform task state is local; durable project plans live in docs/task-history.
+/.local/
 # local database and its key: never committed
 /data
 # Local Replit runtime downloads; not application source.

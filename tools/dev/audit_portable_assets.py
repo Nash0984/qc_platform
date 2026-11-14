@@ -128,10 +128,13 @@ def audit(root):
     if delivery["masterIndexSha256"] != digest(index_path):
         raise ValueError("Delivery manifest points at a different master index")
     archive = (root / index["archiveLocator"]).resolve()
-    if not archive.is_relative_to(
-        (root / "generated-artifacts").resolve()
-    ) or archive.suffix != ".zip":
-        raise ValueError("Master archive must be a generated ZIP in this project")
+    if (
+        not archive.is_relative_to((root / "generated-artifacts").resolve())
+        or archive.suffix != ".zip"
+    ):
+        raise ValueError(
+            "Master archive must be a generated ZIP in this project"
+        )
     if (
         digest(archive) != delivery["archiveSha256"]
         or archive.stat().st_size != delivery["archiveBytes"]
