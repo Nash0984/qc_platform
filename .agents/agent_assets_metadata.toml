@@ -490,3 +490,17 @@ mtime_ms = 1794657195619
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/ea11343a-0569-4758-a8e6-b738e651e96c/8b64e0ca-5220-47f9-8f44-e657a042ec98"
 storage_version_token = "1794657420353392"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "g0k1pX4MAi8q4rEVE0Bup"
+uri = "file://generated-artifacts/reports/verification/living-policy-manual-reader-desktop.png"
+type = "image"
+title = "Actual application — living policy manual"
+description = "Authenticated Chromium screenshot of the application build using isolated synthetic fixtures, not the mockup sandbox."
+logical_id = "cde7247a-fdca-4e00-8277-e3dcded2c853"
+content_hash = "sha256:8312c10273d71ba1cefa8c98f8375659fe46793bfac8e83de5153b327ec5a878"
+size = 146717
+mtime_ms = 1794680719973
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/cde7247a-fdca-4e00-8277-e3dcded2c853/97296e6f-5b91-4e45-a0e3-ee8f9088de65"
+storage_version_token = "1794681018538488"
+content_type = "image/png"
