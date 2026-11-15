@@ -2,6 +2,7 @@
 
 - [Overview](README.md)
 - [Architecture](ARCHITECTURE.md)
+- [Current site map and every RBAC role](SITE_MAP.md)
 - [Database](DATABASE.md)
 
 ## Sign-in and accounts

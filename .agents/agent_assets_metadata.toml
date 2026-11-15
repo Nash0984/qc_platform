@@ -504,3 +504,31 @@ mtime_ms = 1794680719973
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/cde7247a-fdca-4e00-8277-e3dcded2c853/97296e6f-5b91-4e45-a0e3-ee8f9088de65"
 storage_version_token = "1794681018538488"
 content_type = "image/png"
+
+[[outputs]]
+id = "72iQyuxWU9c8jhEwJYHbm"
+uri = "file://docs/SITE_MAP.md"
+type = "text"
+title = "QC Platform site map — every RBAC role"
+description = "Complete frontend screen map and individual role breakdowns for all four configured jurisdictions/environments."
+logical_id = "85ef8ad0-3f02-42de-a400-40cbc0ec2025"
+content_hash = "sha256:ff3598d5445e3291ea6d38e1809701f1756c6b65333eba30c0fcc6585a5ab8c6"
+size = 61156
+mtime_ms = 1794707528543
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/85ef8ad0-3f02-42de-a400-40cbc0ec2025/03f7cd33-f08d-45a8-bd6d-1362d4fc947e"
+storage_version_token = "1794707544039305"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "UC1BhhEotfLE3PSQ2gwfM"
+uri = "file://docs/SITE_MAP.json"
+type = "unspecified"
+title = "Machine-readable site map and role permissions"
+description = "Screen admission rules, route addresses, effective permissions and page lists for every configured RBAC role."
+logical_id = "41dc72d0-a7ba-438a-b7e4-8f6b63a84dc7"
+content_hash = "sha256:0f7e113b3db21db732d69092541140450cac06c67600c629338cc8cf79d7bfbb"
+size = 84524
+mtime_ms = 1794707528543
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/41dc72d0-a7ba-438a-b7e4-8f6b63a84dc7/60c591bc-8654-4a14-b0d3-9c7ab5dd96c3"
+storage_version_token = "1794707545402267"
+content_type = "application/octet-stream"
