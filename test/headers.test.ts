@@ -12,7 +12,8 @@
 import {spawnSync} from 'node:child_process';
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -85,6 +86,53 @@ const problems = (name: string, text: string) => {
     .map(p => p.message)
     .filter(m => !m.startsWith('@module'));
 };
+
+test('immutable migration metadata stays hash-bound and automatic fixes never rewrite SQL', () => {
+  const file = join(dir, '001_synthetic.sql');
+  const text =
+    "-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n-- SPDX-License-Identifier: LicenseRef-Proprietary\n\nSELECT 'case:read';\n";
+  const metadata = {
+    schemaVersion: 1,
+    sourceSha256: createHash('sha256').update(text).digest('hex'),
+    description: 'Synthetic migration fixture.',
+    module: expectedModule(file),
+    dataHandled: 'None; synthetic fixture.',
+    access: 'Developer only; case:read.',
+  };
+  writeFileSync(file, text);
+  writeFileSync(`${file}.metadata.json`, JSON.stringify(metadata));
+  assert.deepEqual(checkFile(file, new Set(['case:read'])), []);
+  const fixed = spawnSync(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/check_headers.ts', '--fix', file],
+    {encoding: 'utf8'},
+  );
+  assert.notEqual(fixed.status, 0);
+  assert.match(fixed.stderr, /migrations are immutable/);
+  assert.equal(readFileSync(file, 'utf8'), text);
+  writeFileSync(
+    `${file}.metadata.json`,
+    JSON.stringify({...metadata, access: 'None.'}),
+  );
+  assert.ok(
+    checkFile(file, new Set(['case:read'])).some(p =>
+      p.message.includes('case:read'),
+    ),
+  );
+  writeFileSync(
+    `${file}.metadata.json`,
+    JSON.stringify({...metadata, see: ['X-999.1']}),
+  );
+  assert.ok(
+    checkFile(file, new Set(['case:read'])).some(p =>
+      p.message.includes('X-999.1'),
+    ),
+  );
+  writeFileSync(file, text + '\n');
+  assert.ok(
+    checkFile(file, new Set()).some(p => p.message.includes('source digest')),
+  );
+});
 
 test('@see: a spec row, a spec section and a real gate pass; an invented row or gate fails', () => {
   const refs = knownReferences();

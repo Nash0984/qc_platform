@@ -32,6 +32,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The SCIM provisioning token for the State identity provider (RFC 7644). Used on /scim/v2 only."
+      },
+      "clerkSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__session",
+        "description": "A Clerk session cookie verified by the backend SDK, including its signature, issuer, expiry and authorized party. Clerk-configured suffixed __session cookies are also accepted. Used only to exchange a linked provider identity for a QC Platform session; browser bearer tokens are not accepted."
       }
     },
     "responses": {
@@ -147,9 +153,11 @@
     "/api/auth/clerk/session": {
       "post": {
         "tags": ["auth"],
-        "security": [],
+        "security": [{"clerkSession": []}],
         "responses": {
           "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
         }
@@ -1933,7 +1941,7 @@
     "/api/admin/role-grants/{id}/decide": {
       "post": {
         "operationId": "admin.decideRoleGrant",
-        "summary": "Approve or refuse a privileged role request at gate HG-14, as a person other than the requester and the person; approval turns a turned-off account back on",
+        "summary": "Approve or refuse a privileged role request at gate HG-14 or, when configured, as an explicitly audited solo software owner; approval turns a turned-off account back on",
         "tags": ["admin"],
         "requestBody": {
           "required": true,
@@ -2119,6 +2127,288 @@
         "tags": ["rules"],
         "responses": {
           "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/inventory": {
+      "get": {
+        "tags": ["rules"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/inventory/export": {
+      "get": {
+        "tags": ["rules"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/inventory/assets/{occurrenceId}": {
+      "get": {
+        "tags": ["rules"],
+        "parameters": [
+          {
+            "schema": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "object",
+                      "propertyNames": {"type": "string"},
+                      "additionalProperties": {}
+                    },
+                    "sourceRecord": {"anyOf": [{}, {"type": "null"}]},
+                    "sourceDocumentMetadata": {
+                      "type": "object",
+                      "propertyNames": {"type": "string"},
+                      "additionalProperties": {}
+                    },
+                    "fieldDefinitions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {"type": "string"},
+                          "domain": {"type": "string"},
+                          "term": {"type": "string"},
+                          "aliases": {
+                            "type": "array",
+                            "items": {"type": "string"}
+                          },
+                          "definition": {"type": "string"},
+                          "definitionBasis": {"type": "string"}
+                        },
+                        "required": [
+                          "key",
+                          "domain",
+                          "term",
+                          "aliases",
+                          "definition",
+                          "definitionBasis"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "limitation": {"type": "string"}
+                  },
+                  "required": [
+                    "asset",
+                    "sourceRecord",
+                    "sourceDocumentMetadata",
+                    "fieldDefinitions",
+                    "limitation"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/inventory/records/{occurrenceId}": {
+      "get": {
+        "tags": ["rules"],
+        "parameters": [
+          {
+            "schema": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "occurrenceId": {"type": "string"},
+                    "sourceId": {"type": "string"},
+                    "locator": {"type": "string"},
+                    "sourceSha256": {"type": ["string", "null"]},
+                    "jsonPointer": {"type": "string"},
+                    "capturedValueJsonPointer": {"type": "string"},
+                    "contentSha256": {"type": "string"},
+                    "capturedValueSha256": {"type": "string"},
+                    "capturedValueIsSourceRecord": {"type": "boolean"},
+                    "policyPayloadIsCapturedValue": {"type": "boolean"},
+                    "sourceDocumentMetadata": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {"type": "string"},
+                          "additionalProperties": {}
+                        },
+                        {"type": "null"}
+                      ]
+                    },
+                    "sourceRecord": {},
+                    "capturedValue": {},
+                    "policyPayload": {},
+                    "citationFields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {"type": "string"},
+                          "key": {"type": "string"},
+                          "termKey": {"type": "string"},
+                          "value": {}
+                        },
+                        "required": ["path", "key", "termKey", "value"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "logicFields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {"type": "string"},
+                          "key": {"type": "string"},
+                          "termKey": {"type": "string"},
+                          "value": {}
+                        },
+                        "required": ["path", "key", "termKey", "value"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "occurrenceId",
+                    "sourceId",
+                    "locator",
+                    "sourceSha256",
+                    "jsonPointer",
+                    "capturedValueJsonPointer",
+                    "contentSha256",
+                    "capturedValueSha256",
+                    "capturedValueIsSourceRecord",
+                    "policyPayloadIsCapturedValue",
+                    "sourceDocumentMetadata",
+                    "sourceRecord",
+                    "capturedValue",
+                    "policyPayload",
+                    "citationFields",
+                    "logicFields"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {"type": "string"},
+                    "message": {"type": "string"}
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/coverage": {
+      "get": {
+        "tags": ["rules"],
+        "parameters": [
+          {
+            "schema": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+            "in": "query",
+            "name": "asOf",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}

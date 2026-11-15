@@ -1,0 +1,75 @@
+{
+  "reportStructure": [
+    {
+      "file": "jawn-policy-rule-inventory.xlsx",
+      "zipIntegrity": "passed",
+      "recordedSheetRowCounts": "passed",
+      "formulaCells": 0,
+      "oversizedCells": 0,
+      "credentialPatternHits": 0
+    },
+    {
+      "file": "policyengine-us-candidate-corpus.xlsx",
+      "zipIntegrity": "passed",
+      "recordedSheetRowCounts": "passed",
+      "formulaCells": 0,
+      "oversizedCells": 0,
+      "credentialPatternHits": 0
+    },
+    {
+      "file": "policyengine-us-policy-tests.xlsx",
+      "zipIntegrity": "passed",
+      "recordedSheetRowCounts": "passed",
+      "formulaCells": 0,
+      "oversizedCells": 0,
+      "credentialPatternHits": 0
+    }
+  ],
+  "exactRoundTrips": [
+    {
+      "sheet": "Workspace file paths",
+      "logicalRecords": 6348,
+      "physicalRows": 6348,
+      "allFieldsRoundTrip": "passed"
+    },
+    {
+      "sheet": "Structured rule payloads",
+      "logicalRecords": 389,
+      "physicalRows": 391,
+      "allFieldsRoundTrip": "passed"
+    },
+    {
+      "sheet": "Exact file paths",
+      "logicalRecords": 17256,
+      "physicalRows": 17256,
+      "allFieldsRoundTrip": "passed"
+    },
+    {
+      "sheet": "Complete parameter YAML",
+      "logicalRecords": 5964,
+      "physicalRows": 5985,
+      "allFieldsRoundTrip": "passed"
+    },
+    {
+      "sheet": "Complete test and other YAML",
+      "logicalRecords": 4635,
+      "physicalRows": 4668,
+      "allFieldsRoundTrip": "passed"
+    }
+  ],
+  "html": {
+    "sizeLimit": "passed",
+    "internalAnchors": "passed",
+    "externalResources": 0,
+    "scriptsOrEmbeds": 0
+  },
+  "curatedDecisionEvidence": "35 entries match findings.json and existing source paths",
+  "scope": "Report validation only; no application/browser/database/Git-cleanup validation performed",
+  "processingIssue": [
+    [
+      "research/sources/jawn-novelty/cslaw-smt-oracles.pdf",
+      "Source format mismatch",
+      "File is UTF-8 text, not PDF bytes. All text was scanned; original source was not renamed or changed."
+    ]
+  ]
+}

@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "dark-mud-86622639",
+    "branchId": "br-lingering-pond-b8967ml8",
+    "database": "core"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/dark-mud-86622639/core-0.json",
+  "rawCaptureSha256": "cc40135b18fc149eaab044acfa2b9cdbecf7b201a26cdb9510578b9b42d9eb4a",
+  "sourceObjectCount": 202,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "cases.created_at",
+      "signature": "24702",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "cases.data_class",
+      "signature": "24701",
+      "definition": "'pii'::text",
+      "definitionSha256": "3180733d524780db5d442540c2406eea9b07376c71086e11161bdb28a3cf9289",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "cases.id",
+      "signature": "24699",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "cases.status",
+      "signature": "24700",
+      "definition": "'draft'::text",
+      "definitionSha256": "465e7ba2b7715e69c0e0b45f365d8767283687aef1e384664e15d3b028e2e1db",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "consents.granted_at",
+      "signature": "24851",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "consents.id",
+      "signature": "24850",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "decisions.decided_at",
+      "signature": "24773",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "decisions.id",
+      "signature": "24772",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "delegations.id",
+      "signature": "24739",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "delegations.scope",
+      "signature": "24740",
+      "definition": "'read'::text",
+      "definitionSha256": "84e597787895da06be9e9f45ec4cf163a82832905b5d68d61e05cf746bf157e1",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "legal_holds.id",
+      "signature": "24883",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "legal_holds.placed_at",
+      "signature": "24885",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "legal_holds.status",
+      "signature": "24884",
+      "definition": "'active'::text",
+      "definitionSha256": "bc587d16fe04f2dc435392330ab3f1d862259110e3f739541615410e35793930",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "pii_records.created_at",
+      "signature": "24822",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "pii_records.id",
+      "signature": "24821",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "principals.created_at",
+      "signature": "24647",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "principals.id",
+      "signature": "24645",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "principals.status",
+      "signature": "24646",
+      "definition": "'active'::text",
+      "definitionSha256": "bc587d16fe04f2dc435392330ab3f1d862259110e3f739541615410e35793930",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "role_grants.created_at",
+      "signature": "24673",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "role_grants.id",
+      "signature": "24672",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "secrets.created_at",
+      "signature": "24624",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "submissions.created_at",
+      "signature": "24924",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "tenant_keys.created_at",
+      "signature": "24801",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "tenant_keys.status",
+      "signature": "24800",
+      "definition": "'active'::text",
+      "definitionSha256": "bc587d16fe04f2dc435392330ab3f1d862259110e3f739541615410e35793930",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "tenants.created_at",
+      "signature": "24598",
+      "definition": "now()",
+      "definitionSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "tenants.id",
+      "signature": "24595",
+      "definition": "gen_random_uuid()",
+      "definitionSha256": "eea9a3e7c2abe43835e2a6fdf92a7d1e6f145ad6dfbfd243fc5d395e5b390a33",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "tenants.isolation_tier",
+      "signature": "24597",
+      "definition": "'standard'::text",
+      "definitionSha256": "b4e0b7f795e88e8fc4095af23dc9c55303167388efeb253c6f2c149c1aeed829",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "column_default",
+      "schema_name": "core",
+      "object_name": "tenants.status",
+      "signature": "24596",
+      "definition": "'active'::text",
+      "definitionSha256": "bc587d16fe04f2dc435392330ab3f1d862259110e3f739541615410e35793930",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_created_at_not_null",
+      "signature": "24711",
+      "definition": "NOT NULL created_at",
+      "definitionSha256": "2af743a020ee4a6018285c0ec6165c67ece56507fc3276ac26cc9ac85ac9e55b",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_created_by_not_null",
+      "signature": "24710",
+      "definition": "NOT NULL created_by",
+      "definitionSha256": "9499ebb02ffa73095de78756d8422cb2c8dba67d78dfad1560cb4cb96ab7e417",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_data_class_check",
+      "signature": "24704",
+      "definition": "CHECK (data_class = ANY (ARRAY['pii'::text, 'phi'::text, 'fti'::text, 'public'::text]))",
+      "definitionSha256": "f9415a132e7715d742ad97351878329c4cc0d2579b5e583b390d2a4b20d55c92",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_data_class_not_null",
+      "signature": "24709",
+      "definition": "NOT NULL data_class",
+      "definitionSha256": "5f866f39c8410196e2ece1b0cabe23560664caa19cd37b6aea6802e3a2159f24",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_id_not_null",
+      "signature": "24706",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_pkey",
+      "signature": "24715",
+      "definition": "PRIMARY KEY (tenant_id, id)",
+      "definitionSha256": "04e3e9267c932cad7b3eb8e3523de4400e5b5ef89e0153b2568dbf838a4e6474",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_program_not_null",
+      "signature": "24707",
+      "definition": "NOT NULL program",
+      "definitionSha256": "88e57229340b835bde40471a66a8452432206d4ade58d80cf247c17ab8da7e57",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_status_check",
+      "signature": "24703",
+      "definition": "CHECK (status = ANY (ARRAY['draft'::text, 'submitted'::text, 'under_review'::text, 'decided'::text, 'closed'::text]))",
+      "definitionSha256": "98f713eb4e9a3550a79d81b91540f7ce306928fd1d54c5d9b9c9d03816c2b32f",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_status_not_null",
+      "signature": "24708",
+      "definition": "NOT NULL status",
+      "definitionSha256": "777d325c7cfc2c75fd337658016e00da904d9de1198da80cc973f0654a473621",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_tenant_id_assigned_principal_id_fkey",
+      "signature": "24726",
+      "definition": "FOREIGN KEY (tenant_id, assigned_principal_id) REFERENCES core.principals(tenant_id, id)",
+      "definitionSha256": "dc6b182ba3cb59653f97e238dbb69699d643d7ed729dfa80fac65b4008bc7f49",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_tenant_id_created_by_fkey",
+      "signature": "24731",
+      "definition": "FOREIGN KEY (tenant_id, created_by) REFERENCES core.principals(tenant_id, id)",
+      "definitionSha256": "7c829483481904432659977442407ae0727f43c89ee942ae08ea41b029fd7da5",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_tenant_id_fkey",
+      "signature": "24716",
+      "definition": "FOREIGN KEY (tenant_id) REFERENCES core.tenants(id)",
+      "definitionSha256": "49e14cf65df3c345c1515b31538453cc8a76020a70a7500cd5176d3284302753",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_tenant_id_not_null",
+      "signature": "24705",
+      "definition": "NOT NULL tenant_id",
+      "definitionSha256": "a072abac895898e7e09bb72d935d940846517331931e73b1792abc83ea7f23b9",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "cases_tenant_id_subject_principal_id_fkey",
+      "signature": "24721",
+      "definition": "FOREIGN KEY (tenant_id, subject_principal_id) REFERENCES core.principals(tenant_id, id)",
+      "definitionSha256": "cb57d14313de9148f40d86ea1580e1f7dee772cb34480367d4745d0d010ac8f3",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_granted_at_not_null",
+      "signature": "24859",
+      "definition": "NOT NULL granted_at",
+      "definitionSha256": "6ebe2f0bb8c27acd0bdb14f7274328fd90065da209f8dce0cdfb262c8fb134d2",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_granted_by_not_null",
+      "signature": "24858",
+      "definition": "NOT NULL granted_by",
+      "definitionSha256": "4456cf1fd5da234d14d4856924d88a7a4ba81b1be4c0562f517d64849b0f4835",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_id_not_null",
+      "signature": "24853",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_pkey",
+      "signature": "24863",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_purpose_fkey",
+      "signature": "24869",
+      "definition": "FOREIGN KEY (purpose) REFERENCES core.purposes(code)",
+      "definitionSha256": "f49228b05c9f1eada7f3aeb14a3b89ed820e9d3b29131b31662e484cf3772444",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_purpose_not_null",
+      "signature": "24855",
+      "definition": "NOT NULL purpose",
+      "definitionSha256": "9afb8812f20e282633f716f9662ab64a83f95ab15dfdf69e26052d67a1528b5b",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_subject_ref_not_null",
+      "signature": "24854",
+      "definition": "NOT NULL subject_ref",
+      "definitionSha256": "b92f2fbab6f8b3216aeb64206c6c15a22cabdac9cf8c831bdd205eb220841c77",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "core",
+      "object_name": "consents_tenant_id_fkey",
+      "signature": "24864",
+      "definition": "FOREIGN KEY (tenant_id) REFERENCES core.tenants(id)",
+      "definitionSha256": "49e14cf65df3c345c1515b31538453cc8a76020a70a7500cd5176d3284302753",
+      "observedAt": "2026-11-12T22:48:57.976Z",
+      "transactionSnapshot": "45057:45057:"
+    }
+  ]
+}

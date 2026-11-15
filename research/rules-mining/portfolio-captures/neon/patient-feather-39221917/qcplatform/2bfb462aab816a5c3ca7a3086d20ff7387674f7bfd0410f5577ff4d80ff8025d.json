@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "patient-feather-39221917",
+    "branchId": "br-fragrant-fog-b7sazagf",
+    "database": "qcplatform"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/patient-feather-39221917/qcplatform-1550.json",
+  "rawCaptureSha256": "2bfb462aab816a5c3ca7a3086d20ff7387674f7bfd0410f5577ff4d80ff8025d",
+  "sourceObjectCount": 2493,
+  "offset": 1550,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_records_rule_key_not_null",
+      "signature": "41464",
+      "definition": "NOT NULL rule_key",
+      "definitionSha256": "667bc818bb3e62b5da0298ddc58afd2ae2399ad0f2ecb84ead843ad6c1fb179c",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_records_status_not_null",
+      "signature": "41471",
+      "definition": "NOT NULL status",
+      "definitionSha256": "777d325c7cfc2c75fd337658016e00da904d9de1198da80cc973f0654a473621",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_records_tier_check",
+      "signature": "41462",
+      "definition": "CHECK (tier >= 0 AND tier <= 3)",
+      "definitionSha256": "2cd9b247b19472a2194947530f002e7d153f190469e846b83ce0a885536772b4",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_records_tier_not_null",
+      "signature": "41472",
+      "definition": "NOT NULL tier",
+      "definitionSha256": "443ae7b882bd2060b662f6f05f33b678d0449e04ae204cbc4b91675a1cf40785",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_records_updated_at_not_null",
+      "signature": "41476",
+      "definition": "NOT NULL updated_at",
+      "definitionSha256": "85acee4d0e8f8bc395e6bac7d6c61b52547b7b9a33e62132df1d5ddaa61479c8",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_agency_id_not_null",
+      "signature": "44593",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_corrected_at_not_null",
+      "signature": "43514",
+      "definition": "NOT NULL corrected_at",
+      "definitionSha256": "c5b4be9fcef71aac9c7c6df8240ecc5d16ecdcdbea22305684214e042ea1d3ae",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_id_not_null",
+      "signature": "43508",
+      "definition": "NOT NULL id",
+      "definitionSha256": "6d7506d8233cbea9d9fe6b8d8f27f360db0fbffb967f9b95f57bf6ecda6cbe3a",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_pkey",
+      "signature": "43518",
+      "definition": "PRIMARY KEY (id)",
+      "definitionSha256": "8c8464f42472e42ee190fc91ca8db79b5351d3a4609040516578d229c56f6fa5",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_rule_id_not_null",
+      "signature": "43509",
+      "definition": "NOT NULL rule_id",
+      "definitionSha256": "7429be519042ac4a020a15a8a5162a55b7ca38c097d31e16b400c2530c7d7d85",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_rule_key_after_not_null",
+      "signature": "43511",
+      "definition": "NOT NULL rule_key_after",
+      "definitionSha256": "d05151ad392569d489f9ea4700cb1de0514e108a0bcc3e820f9af0c4659375ac",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_rule_key_before_not_null",
+      "signature": "43510",
+      "definition": "NOT NULL rule_key_before",
+      "definitionSha256": "c45df59356eb09abb2de834cc0e2c9d15ed1f9485c248446d9efc0c8397a6480",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_start_after_not_null",
+      "signature": "43513",
+      "definition": "NOT NULL start_after",
+      "definitionSha256": "33e6034b42b9175efd72a9d49810f019f122e2dcbd7317c11b44caab42816124",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "rule_start_corrections_start_before_not_null",
+      "signature": "43512",
+      "definition": "NOT NULL start_before",
+      "definitionSha256": "c1ac6638922d44ef77af7dd859c9e06b0cbe5ae27d4e160fdba2b672d4173a34",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_agency_id_not_null",
+      "signature": "42816",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_case_type_check",
+      "signature": "42814",
+      "definition": "CHECK (case_type = ANY (ARRAY['Active'::text, 'Negative'::text]))",
+      "definitionSha256": "982a2a6c8b22d355650bc22bcea74f50fd2998b3a4c331bc75760f81353883ad",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_case_type_not_null",
+      "signature": "42818",
+      "definition": "NOT NULL case_type",
+      "definitionSha256": "6d67c3e5ad5d9a2ca64aa56728966f1759e21e693cd1c5e533e6229b63fafc81",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_pkey",
+      "signature": "42825",
+      "definition": "PRIMARY KEY (agency_id, sample_month, case_type)",
+      "definitionSha256": "136f0624926bff83c8f636b230f5a2aa716f06a00ae9dbdf43617e2de1b9f285",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_sample_month_check",
+      "signature": "42813",
+      "definition": "CHECK (sample_month ~ '^\\d{4}-(0[1-9]|1[0-2])$'::text)",
+      "definitionSha256": "ecc024ff73c6a3f03c4c6a11be12268a2c2ed6d02f2d84454d136ccd584b0d64",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_sample_month_not_null",
+      "signature": "42817",
+      "definition": "NOT NULL sample_month",
+      "definitionSha256": "cd3d32ed4357e2cef200b6efff03b8f3f4eea2cc9a8417aa74ebaab3bacee631",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_set_at_not_null",
+      "signature": "42821",
+      "definition": "NOT NULL set_at",
+      "definitionSha256": "c62997223d9452e49948c0104995d39c314603270199c0fa4b98b036bd2244f9",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_set_by_not_null",
+      "signature": "42820",
+      "definition": "NOT NULL set_by",
+      "definitionSha256": "3f4e0ecc4795ab60b6728216d5ddc8c935ec5f8faf256e6a069c85bad67abb69",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_universe_size_check",
+      "signature": "42815",
+      "definition": "CHECK (universe_size >= 0)",
+      "definitionSha256": "e6dea0ccf3fa3dc42756e39bc93eeea01086a172abbb0734cd9a1372f8634b05",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_frames_universe_size_not_null",
+      "signature": "42819",
+      "definition": "NOT NULL universe_size",
+      "definitionSha256": "7800b3a944b8bf5c1595c1f74341ab8540c33d6885f5eea37d4fb63eeb522513",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_agency_id_not_null",
+      "signature": "42855",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_case_id_fkey",
+      "signature": "42866",
+      "definition": "FOREIGN KEY (case_id) REFERENCES cases(id)",
+      "definitionSha256": "31f65f5d0984fade5262b8ad322189d3419da65a0efb117d49da899c85947b45",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_case_number_not_null",
+      "signature": "42859",
+      "definition": "NOT NULL case_number",
+      "definitionSha256": "235b427220cad3163529d3842fdf2b5f3d00b80a7e0ab8c5871c9643c7ffb6f1",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_case_type_check",
+      "signature": "42854",
+      "definition": "CHECK (case_type = ANY (ARRAY['Active'::text, 'Negative'::text]))",
+      "definitionSha256": "982a2a6c8b22d355650bc22bcea74f50fd2998b3a4c331bc75760f81353883ad",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_case_type_not_null",
+      "signature": "42857",
+      "definition": "NOT NULL case_type",
+      "definitionSha256": "6d67c3e5ad5d9a2ca64aa56728966f1759e21e693cd1c5e533e6229b63fafc81",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_loaded_at_not_null",
+      "signature": "42861",
+      "definition": "NOT NULL loaded_at",
+      "definitionSha256": "1d858cf8010a0e09dd458d54428056ef532220c64de3ad47cd719e71ab155dc0",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_loaded_by_not_null",
+      "signature": "42860",
+      "definition": "NOT NULL loaded_by",
+      "definitionSha256": "89165f59bb81b5cd66cb3e7314a13e0901a04ad7a6ddd69c3ba4e1c1b0a8516e",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_pkey",
+      "signature": "42865",
+      "definition": "PRIMARY KEY (agency_id, review_no)",
+      "definitionSha256": "d683223c46dbdc5b04d02c83fdd206e555ed749a0d0c47deb2e09fc936dd02ae",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_review_no_not_null",
+      "signature": "42858",
+      "definition": "NOT NULL review_no",
+      "definitionSha256": "8ddeac4fc465ba9351f81e40495d90c59d62476ceffec991a147942b2ce1b555",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_list_sample_month_not_null",
+      "signature": "42856",
+      "definition": "NOT NULL sample_month",
+      "definitionSha256": "cd3d32ed4357e2cef200b6efff03b8f3f4eea2cc9a8417aa74ebaab3bacee631",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_agency_id_not_null",
+      "signature": "42835",
+      "definition": "NOT NULL agency_id",
+      "definitionSha256": "0d4d2ffa94396ac7a976aba84efb352554102d6723dd8651fe0a5a08c132ee01",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_avg_monthly_caseload_check",
+      "signature": "42833",
+      "definition": "CHECK (avg_monthly_caseload >= 0)",
+      "definitionSha256": "dbdd94b84819c799c989b73dfdd9abd7ca429065bea92b2ef798fe5e5d91fa61",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_avg_monthly_caseload_not_null",
+      "signature": "42838",
+      "definition": "NOT NULL avg_monthly_caseload",
+      "definitionSha256": "2cf7e05e42ed5676f2c766d740689c74ce90db2ae88620f4220561376f8db69d",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_case_type_check",
+      "signature": "42832",
+      "definition": "CHECK (case_type = ANY (ARRAY['Active'::text, 'Negative'::text]))",
+      "definitionSha256": "982a2a6c8b22d355650bc22bcea74f50fd2998b3a4c331bc75760f81353883ad",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_case_type_not_null",
+      "signature": "42837",
+      "definition": "NOT NULL case_type",
+      "definitionSha256": "6d67c3e5ad5d9a2ca64aa56728966f1759e21e693cd1c5e533e6229b63fafc81",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_fiscal_year_check",
+      "signature": "42831",
+      "definition": "CHECK (fiscal_year >= 2000 AND fiscal_year <= 2100)",
+      "definitionSha256": "bd27f5f670ef474924a703a622ab5d70074cc5b6cba667503661d4a2a0539ac3",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_fiscal_year_not_null",
+      "signature": "42836",
+      "definition": "NOT NULL fiscal_year",
+      "definitionSha256": "08e57af7599e47bf359e44270433844f5cf43bbaf354c6ec9fe89e0966a40806",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_formula_check",
+      "signature": "42834",
+      "definition": "CHECK (formula = ANY (ARRAY['standard'::text, 'reduced'::text]))",
+      "definitionSha256": "ee6712f5e4c41966d1e948293834a462c8b771cd5fae196a84cdbce9e58ca182",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_formula_not_null",
+      "signature": "42839",
+      "definition": "NOT NULL formula",
+      "definitionSha256": "c73f2d086b3a6b5cc8ad28fd35a6c49ef71a72734ee034f6adef9b79604db9a7",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_pkey",
+      "signature": "42849",
+      "definition": "PRIMARY KEY (agency_id, fiscal_year, case_type)",
+      "definitionSha256": "8e3ee1069de4f8de87a7ae17a149c933e0ce1b657aa81791bcb3142ff7b6126b",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_reliability_statement_not_null",
+      "signature": "42843",
+      "definition": "NOT NULL reliability_statement",
+      "definitionSha256": "3e08aafa9abae55121783c59af43a9d4702978e30236f44ae249f9cafc98aa92",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_required_annual_not_null",
+      "signature": "42840",
+      "definition": "NOT NULL required_annual",
+      "definitionSha256": "c893b0a06ebec2624a9edaac3665b704b66eb303d58183f2c8c47efa5be8f6d7",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_rule_id_not_null",
+      "signature": "42841",
+      "definition": "NOT NULL rule_id",
+      "definitionSha256": "7429be519042ac4a020a15a8a5162a55b7ca38c097d31e16b400c2530c7d7d85",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_rule_tier_not_null",
+      "signature": "42842",
+      "definition": "NOT NULL rule_tier",
+      "definitionSha256": "a4b1e24b941af8a473ad9594665c20d3dac91cf0b1dc1549651f6823d23e91b6",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_set_at_not_null",
+      "signature": "42845",
+      "definition": "NOT NULL set_at",
+      "definitionSha256": "c62997223d9452e49948c0104995d39c314603270199c0fa4b98b036bd2244f9",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    },
+    {
+      "object_kind": "constraint",
+      "schema_name": "public",
+      "object_name": "sample_plans_set_by_not_null",
+      "signature": "42844",
+      "definition": "NOT NULL set_by",
+      "definitionSha256": "3f4e0ecc4795ab60b6728216d5ddc8c935ec5f8faf256e6a069c85bad67abb69",
+      "observedAt": "2026-11-12T22:46:44.991Z",
+      "transactionSnapshot": "47107:47107:"
+    }
+  ]
+}

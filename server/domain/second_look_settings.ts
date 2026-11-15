@@ -14,7 +14,7 @@
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import type {Db} from '../db/client.js';
+import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
@@ -526,6 +526,13 @@ export class SecondLookSettingsService {
     });
   }
 
+  /** Every writer of the active version takes the same agency/list lock. */
+  private async lockScope(tx: Queryable, scope: string | null) {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      JSON.stringify([this.cfg.agencyId, 'second_look_settings', scope]),
+    ]);
+  }
+
   /**
    * Switches the screen off at once. One QC Director with a fresh second factor and a written reason; no second person and no evidence, because stopping a screen cannot raise anyone's risk.
    * Recorded as a new active version flagged `emergency`; turning the screen back on still needs evidence and a second person.
@@ -551,6 +558,7 @@ export class SecondLookSettingsService {
     );
     const scope = this.elementScope(elementCode);
     const done = await this.db.transaction(async tx => {
+      await this.lockScope(tx, scope);
       const cur = (
         await tx.query<SettingsRow>(
           "SELECT * FROM second_look_settings WHERE agency_id=$1 AND status='active' AND element_code IS NOT DISTINCT FROM $2 ORDER BY version DESC LIMIT 1",
@@ -723,16 +731,7 @@ export class SecondLookSettingsService {
         'Or reject this change if the list cannot be used',
       );
     const done = await this.db.transaction(async tx => {
-      // Serialize approvals for this agency/list so a competing proposal
-      // rechecks the new base version instead of racing its version assignment.
-      const lockKey = JSON.stringify([
-        this.cfg.agencyId,
-        'second_look_settings',
-        scope,
-      ]);
-      await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
-        lockKey,
-      ]);
+      await this.lockScope(tx, scope);
       const live = (
         await tx.query<{v: number}>(
           "SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE agency_id=$1 AND status='active' AND element_code IS NOT DISTINCT FROM $2",

@@ -16,3 +16,15 @@ The user states that complete rule sets have been programmed for every jurisdict
 **Why:** This establishes the intended nationwide product scope, rather than a single-client or single-jurisdiction implementation. This is a user-reported scope statement, not an independent coverage or correctness audit.
 
 **How to apply:** Preserve nationwide scope in future work. Verify actual jurisdiction coverage, effective dates and rule completeness against evidence before describing them as independently validated.
+
+The intended neurosymbolic architecture combines deterministic eligibility, LLM-assisted natural-language explanations and a reconstructable case-level audit of decision-relevant AI activity.
+
+**Why:** The user clarified that explainability and the case audit are core product requirements, intended to support federal compliance—not merely optional chat features.
+
+**How to apply:** Keep approved rules authoritative. Assess bounded LLM/SMT orchestration and retain structured rationale, evidence, observable tool activity and verification/approval provenance under appropriate access and retention controls. Do not confuse inaccessible model-internal chain-of-thought with an audit record, or claim that formal verification alone establishes legal compliance.
+
+Every eligibility decision, favorable or adverse, must have an authorized human in the loop who explicitly reviews and approves it. No engine, LLM, agent or background job may autonomously finalize or act on an eligibility decision.
+
+**Why:** The user explicitly made human involvement mandatory for any eligibility decision, not only high-risk or adverse outcomes.
+
+**How to apply:** Distinguish calculated/proposed results from final determinations. Enforce approval at the server-side decision boundary, bind approval to the reviewed evidence/result version and preserve the human action in the case audit. Authorized solo-owner approval is still human approval; it is not permission for autonomous decisions.

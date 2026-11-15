@@ -1,7 +1,4 @@
 {
-  "extends": "../../policy/base.json",
-  "documents": {
-    "keepDays": 1096,
-    "maxUploadBytes": 2000000
-  }
+  "$comment": "Local federation development deployment; authentication configuration stays in this deployment, while synthetic document settings are shared.",
+  "extends": "../../policy/synthetic-development.json"
 }

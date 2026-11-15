@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-11-12T17:23:17.420632+00:00",
+  "repositories": [
+    {
+      "repository": "Nash0984/qc_platform",
+      "revision": "d605b31cdedf801409908c7721b84c933fe98e2f",
+      "committedAt": "2026-11-11T21:52:50Z",
+      "treeEntries": 1409,
+      "files": 1142,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "2fa7fca943693e13ad43568b8237feec8c5f32279fdbf395c4e224a3eb526c2a",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    },
+    {
+      "repository": "Nash0984/jawnarch",
+      "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+      "committedAt": "2026-11-09T21:11:52Z",
+      "treeEntries": 5989,
+      "files": 5343,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "f48d1b9e0506ed6bc5b470ec0ea31de460537fd2e2fa67376f7713982e142fc9",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    },
+    {
+      "repository": "Nash0984/JAWNmono1",
+      "revision": "09aaa591140bddbbc02ff50018860e80388f34c4",
+      "committedAt": "2026-11-08T15:10:12Z",
+      "treeEntries": 5377,
+      "files": 4713,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "c4b7995ff167ef1ad599f0eb5d2e905aaca97865930295a318efa412d4ed04dc",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    },
+    {
+      "repository": "Nash0984/income-verification-screens",
+      "revision": "0e00bf4b95c84a1f46c39fe9ca4471e2c8f2ed7b",
+      "committedAt": "2026-11-11T21:07:00Z",
+      "treeEntries": 217,
+      "files": 180,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "c8714e0395bb380f6bf6a46a3d6a1f94b06191f0966f9b8ff0bcc01903810f0c",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    },
+    {
+      "repository": "Nash0984/ogqc1",
+      "revision": "a34c03c635994bfea9819d8865ae0508f0827074",
+      "committedAt": "2026-04-28T16:50:17Z",
+      "treeEntries": 178,
+      "files": 148,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "241121c7e75bee8181243ca085dd088281ec53b305733aa043a0770fefdc2426",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    },
+    {
+      "repository": "Nash0984/apsllccode",
+      "revision": "91acaaa52d2786cef8470c3fbe206a7fc71381b8",
+      "committedAt": "2026-11-12T16:22:04Z",
+      "treeEntries": 706,
+      "files": 581,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "306b3982d212f19776293e0eebed5a5d5801e684bda3e83c528931c6c57a1804",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    },
+    {
+      "repository": "Nash0984/og2",
+      "revision": "584310cb36bb774e987e2658d8c7f95f871de42f",
+      "committedAt": "2026-04-29T15:24:33Z",
+      "treeEntries": 23,
+      "files": 23,
+      "recursiveTreeTruncated": false,
+      "treeSha256": "0760bf646d5a5847ec9c6fe229f364e03f182d5c3b022e54c3e342a0e642377c",
+      "inspection": "discovered_unread",
+      "method": "Read-only GitHub CLI fallback; SDK connection unavailable",
+      "status": "tree_catalog_only",
+      "note": "All returned paths retained; no file excluded from scope based on title. File content has not thereby been read."
+    }
+  ]
+}

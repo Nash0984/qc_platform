@@ -6,6 +6,7 @@
  * @module auth/service
  * @see DE-6.4, DE-7.4, DE-8.1 and DE-8.2 (docs/TEST_MAP.md); HG-13; HG-14; docs/AUTH_DESIGN.md; NIST SP 800-53 Rev. 5 AC-5, AC-2(7); NIST SP 800-63B-4 sec. 2.2.2; OMB M-22-09
  * @remarks
+ * When explicitly configured, solo software-owner role-grant decisions are a single-actor exception recorded in the request row and audit log; they are not independent approval.
  * Data handled: Email, display name, password, TOTP seed, session and API tokens, the reason given for a sign-in reset or a role request decision, and each role request's role set at sending (roles_at_request). Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, session tokens and API keys stored as SHA-256 hashes.
  * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict. Every role must be for the account's kind (person or service), and a service key carries only service roles. The same role sent twice counts once. A privileged role (accountManagement.privilegedRoles) that an administrator adds by hand, at creation or as a role change, waits in role_grant_requests. Deciding one is gate HG-14: its required role (security manager), a fresh second factor (auth.mfa.stepUpMinutes), no user:admin, and someone other than the requester and the person (NIST 800-53 AC-5). Approval is refused when the account's roles differ from roles_at_request, read before and again under the account row lock; when the requester is no longer an active administrator; and for the break-glass account. A role change replaces the account's roles with the set sent; a request keeps that whole set, and approval replaces the roles with it, never leaving fewer than two people to receive security notices or no active holder of HG-14's role. While a role waits the account keeps the roles that apply now, never an empty list; a later role change that drops the role, or turning the account off or on, closes the request. A turned-off account with a privileged role is turned back on only by approving a request sent while it is off, in the same transaction as the decision; enableAccount checks this under the account row lock, and one with no privileged role turns on in one step. An account made with only privileged roles is created turned off until approval. One request waits per account. A hand role change that removes HG-14's role from its last active holder is refused, under a per-agency advisory lock; turning that account off is always allowed and its audit row says lastDecider. Only the break-glass service makes the breakGlass.email account. Approval re-reads the break-glass, identity provider, role kind and sender checks under the account row lock. A role change never leaves fewer than two people to receive security notices. Accounts from the agency's identity provider and the break-glass account keep their own rules. A sign-in reset needs user:reset_sign_in and gate HG-13 (security manager, fresh second factor), and never on one's own account.
  */
@@ -641,7 +642,7 @@ export class AuthService {
   }
 
   /**
-   * The role of gate HG-14 (security manager) approves or refuses a privileged role request: a person with that role, a fresh second factor (auth.mfa.stepUpMinutes), no user:admin of their own, and neither the requester nor the person (NIST 800-53 AC-5).
+   * The role of gate HG-14 (security manager) approves or refuses a privileged role request: a person with that role, a fresh second factor (auth.mfa.stepUpMinutes), no user:admin of their own, and neither the requester nor the person, except for an explicitly configured and audited solo software-owner exception.
    * Approval checks the account as it is now: the setRoles checks, the break-glass rule, roles unchanged since the request (roles_at_request, read before and again under the account row lock), and a requester who is still an active administrator.
    * Approve replaces the roles with the set the request holds (never leaving fewer than two security notice receivers or no holder of HG-14's role), through the same write as setRoles, turns a turned-off account back on, and ends the person's sessions. The decision, the role change, the turn-on and their audit rows commit together. Every refusal writes a role_grant.decide deny row.
    */
@@ -742,14 +743,22 @@ export class AuthService {
           'SELECT id FROM users WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [r.user_id, this.cfg.agencyId],
         );
+        // The marker describes an actual self-request approval, not merely
+        // that the owner's solo-approval mode is enabled. Independent owner
+        // decisions and refusals must retain their ordinary classification.
+        const soloOwnerApproval =
+          decision === 'approve' &&
+          this.policy.soloOwner(p) &&
+          r.requested_by === p.id;
         const moved = await tx.query(
-          "UPDATE role_grant_requests SET status=$3, decided_by=$4, decided_at=now(), reason=$5 WHERE id=$1 AND agency_id=$2 AND status='pending'",
+          "UPDATE role_grant_requests SET status=$3, decided_by=$4, decided_at=now(), reason=$5, solo_owner_approval=$6 WHERE id=$1 AND agency_id=$2 AND status='pending'",
           [
             id,
             this.cfg.agencyId,
             decision === 'approve' ? 'approved' : 'refused',
             p.id,
             reason,
+            soloOwnerApproval,
           ],
         );
         if (moved.affectedRows !== 1)
@@ -780,7 +789,19 @@ export class AuthService {
             resourceType: 'user',
             resourceId: r.user_id,
             outcome: 'success',
-            detail: {request: id, decision, reason, roles, gate: 'HG-14'},
+            detail: {
+              request: id,
+              decision,
+              reason,
+              roles,
+              gate: 'HG-14',
+              ...(soloOwnerApproval
+                ? {
+                    soloApprovalEnabled: true,
+                    ownerException: 'SOFTWARE-OWNER-SOLO',
+                  }
+                : {}),
+            },
           }),
         );
         await this.tellRequester(tx, r.requested_by, r.user_id, p.id, {

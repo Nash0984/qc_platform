@@ -39,6 +39,10 @@ test('a script file that no package.json script runs is reported', () => {
   );
 });
 
+test('type declaration files are not classified as runnable scripts', () => {
+  assert.ok(!scriptFiles().some(file => /\.d\.(?:ts|mts|cts)$/.test(file)));
+});
+
 test('a package.json script that names a missing file is reported', () => {
   const problems = check({gone: 'tsx scripts/no-such-file.ts'}, [], () => '');
   assert.equal(problems.length, 1);

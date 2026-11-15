@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "dawn-mud-07166457",
+    "branchId": "br-silent-brook-b8k421yf",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/coherent/dawn-mud-07166457/neondb-f3006e47de77e077ac91dc20be0232d73b1004db93b956554b0908090178e592.json",
+  "rawCaptureSha256": "f3006e47de77e077ac91dc20be0232d73b1004db93b956554b0908090178e592",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "captureConsistency": "single_statement_snapshot",
+  "completeDatabaseInspection": false,
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. One read-only statement snapshot.",
+  "objects": []
+}

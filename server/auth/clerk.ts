@@ -43,7 +43,10 @@ export function clerkVerifier(
   const expectedIssuer = `https://${parsePublishableKey(publishableKey)?.frontendApi}`;
   const client = createClerkClient({
     ...(fixture
-      ? {jwtKey: fixture.jwtKey, secretKey: 'sk_test_synthetic_offline_fixture'}
+      ? {
+          jwtKey: fixture.jwtKey,
+          secretKey: 'sk_test_synthetic_offline_fixture', // test-only; never a provider credential
+        }
       : {secretKey: process.env.CLERK_SECRET_KEY}),
     publishableKey,
   });

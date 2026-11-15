@@ -6,8 +6,8 @@
  * @module routes/rules
  * @see DE-9.4 (named in this file)
  * @remarks
- * Data handled: Rule records and what-if inputs (household size and yes/no facts) supplied by the caller; the inputs are evaluated and not stored. Protection: none.
- * Access: any signed-in user with a completed sign-in (`need`); no specific permission is checked.
+ * Data handled: rule records and transient what-if inputs. Full captured source records are returned only by the inventory detail route.
+ * Access: signed-in rules access; source inventory routes additionally enforce `config:read`.
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
@@ -23,11 +23,20 @@ import {
   type RuleRecord,
   currentJurisdictions,
 } from '../rules/index.js';
+import {summarizeRuleCoverage} from '../rules/coverage.js';
+import {
+  buildRulesInventory,
+  getCapturedRuleSourceDetail,
+  hasCapturedRuleSourceDetails,
+} from '../rules/inventory.js';
 import {utilityStandard} from '../domain/utility.js';
+import {inventoryExportStream} from '../rules/inventory_export.js';
+import {getCapturedInventoryAssetDetail} from '../rules/inventory_asset_detail.js';
 
 export interface RuleRouteDeps {
   db: Db;
   need: (req: FastifyRequest) => unknown;
+  needInventory: (req: FastifyRequest) => Promise<void>;
   today: () => string;
 }
 
@@ -90,6 +99,40 @@ const rulesInForceOnSchema = z
     d => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
     'Not a real date',
   );
+const coverageQuerySchema = z
+  .object({asOf: rulesInForceOnSchema.optional()})
+  .strict();
+const capturedRuleDetailParams = z.object({
+  occurrenceId: z.string().regex(/^[a-f0-9]{64}$/),
+});
+const capturedRuleSourceFieldSchema = z.object({
+  path: z.string(),
+  key: z.string(),
+  termKey: z.string(),
+  value: z.unknown(),
+});
+const capturedRuleDetailError = z.object({
+  error: z.string(),
+  message: z.string(),
+});
+const capturedRuleDetailResponse = z.object({
+  occurrenceId: z.string(),
+  sourceId: z.string(),
+  locator: z.string(),
+  sourceSha256: z.string().nullable(),
+  jsonPointer: z.string(),
+  capturedValueJsonPointer: z.string(),
+  contentSha256: z.string(),
+  capturedValueSha256: z.string(),
+  capturedValueIsSourceRecord: z.boolean(),
+  policyPayloadIsCapturedValue: z.boolean(),
+  sourceDocumentMetadata: z.record(z.string(), z.unknown()).nullable(),
+  sourceRecord: z.unknown(),
+  capturedValue: z.unknown(),
+  policyPayload: z.unknown(),
+  citationFields: z.array(capturedRuleSourceFieldSchema),
+  logicFields: z.array(capturedRuleSourceFieldSchema),
+});
 const evalBody = z.object({
   rulesInForceOn: rulesInForceOnSchema,
   jurisdiction: z.string().max(40).optional(),
@@ -120,7 +163,7 @@ const utilityBody = z.object({
   }),
 });
 
-/** Read-only rules workspace API: list, versions with lint and hash status, and a what-if evaluation with its full trace. */
+/** Read-only rules workspace API, including individually requested source records for inventory reviewers. */
 export function registerRuleRoutes(
   app: FastifyInstance,
   d: RuleRouteDeps,
@@ -129,6 +172,140 @@ export function registerRuleRoutes(
     d.need(req);
     return summarize(await loadRuleRecords(d.db), d.today());
   });
+
+  app.get('/api/rules/inventory', async req => {
+    d.need(req);
+    await d.needInventory(req);
+    return buildRulesInventory(await loadRuleRecords(d.db), undefined, {
+      inspectRuntimeEvidence: true,
+    });
+  });
+
+  app.get('/api/rules/inventory/export', async (req, reply) => {
+    d.need(req);
+    await d.needInventory(req);
+    reply.header('Cache-Control', 'private, no-store');
+    reply.header(
+      'Content-Disposition',
+      'attachment; filename="rules-inventory.json"',
+    );
+    const inventory = await buildRulesInventory(
+      await loadRuleRecords(d.db),
+      undefined,
+      {
+        inspectRuntimeEvidence: true,
+        includeSourceDetails: true,
+      },
+    );
+    return reply
+      .type('application/json')
+      .send(inventoryExportStream(inventory));
+  });
+
+  app.get(
+    '/api/rules/inventory/assets/:occurrenceId',
+    {
+      schema: {
+        params: capturedRuleDetailParams,
+        response: {
+          200: z.object({
+            asset: z.record(z.string(), z.unknown()),
+            sourceRecord: z.unknown().nullable(),
+            sourceDocumentMetadata: z.record(z.string(), z.unknown()),
+            fieldDefinitions: z.array(
+              z.object({
+                key: z.string(),
+                domain: z.string(),
+                term: z.string(),
+                aliases: z.array(z.string()),
+                definition: z.string(),
+                definitionBasis: z.string(),
+              }),
+            ),
+            limitation: z.string(),
+          }),
+          400: capturedRuleDetailError,
+          404: capturedRuleDetailError,
+        },
+      },
+    },
+    async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      d.need(req);
+      await d.needInventory(req);
+      const params = capturedRuleDetailParams.safeParse(req.params);
+      if (!params.success)
+        return reply.status(400).send({
+          error: 'invalid_occurrence_id',
+          message: 'Use a 64-character source occurrence identifier.',
+        });
+      const detail = await getCapturedInventoryAssetDetail(
+        params.data.occurrenceId,
+      );
+      if (!detail)
+        return reply.status(404).send({
+          error: 'not_found',
+          message:
+            'Captured source asset not found. Refresh the inventory if its source changed.',
+        });
+      return detail;
+    },
+  );
+
+  app.get(
+    '/api/rules/inventory/records/:occurrenceId',
+    {
+      schema: {
+        params: capturedRuleDetailParams,
+        response: {
+          200: capturedRuleDetailResponse,
+          400: capturedRuleDetailError,
+          404: capturedRuleDetailError,
+        },
+      },
+    },
+    async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      d.need(req);
+      await d.needInventory(req);
+      const params = capturedRuleDetailParams.safeParse(req.params);
+      if (!params.success)
+        return reply.status(400).send({
+          error: 'invalid_occurrence_id',
+          message: 'Use a 64-character source occurrence identifier.',
+        });
+      if (!hasCapturedRuleSourceDetails())
+        await buildRulesInventory(await loadRuleRecords(d.db));
+      const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
+      if (!detail)
+        return reply.status(404).send({
+          error: 'not_found',
+          message: 'Captured source record not found.',
+        });
+      return detail;
+    },
+  );
+
+  // A visible inventory of stored rules by configured jurisdiction. This
+  // reports records, not a certification that all policy requirements exist.
+  app.get(
+    '/api/rules/coverage',
+    {schema: {querystring: coverageQuerySchema}},
+    async (req, reply) => {
+      d.need(req);
+      const query = coverageQuerySchema.safeParse(req.query);
+      if (!query.success)
+        return reply.status(400).send({
+          error: 'bad_date',
+          message: 'Use an optional asOf date in YYYY-MM-DD format.',
+        });
+      return summarizeRuleCoverage(
+        await loadRuleRecords(d.db),
+        currentJurisdictions(),
+        query.data.asOf ?? d.today(),
+      );
+    },
+  );
 
   // DE-9.4: the State's rules beside the Federal rules they stand in for.
   app.get('/api/rules/jurisdiction-comparison', async (req, reply) => {

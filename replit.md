@@ -7,11 +7,12 @@ another product's services.
 
 ## Run the app
 
-This repository requires Node.js 26.13.0, npm 12.2.1, and pnpm 12.16.1. The
-Replit-managed Node modules available during setup did not include Node 26, so
-the repository's setup hook downloaded Node 26.13.0 from nodejs.org and checked
-its published SHA-256 checksum. The Replit Nix packages in `.replit` provide
-the native libraries required by Node and Chromium.
+This repository requires Node.js 26.13.0 or newer and a working npm. The
+repository's setup hook downloads the pinned Node version from nodejs.org and
+checks its published SHA-256 checksum. npm is intentionally not pinned to an
+exact release; setup verifies that the available package manager runs. The
+Replit Nix packages in `.replit` provide the native libraries required by Node
+and Chromium.
 
 Build the portal, then run the configured **Start application** workflow:
 
@@ -19,10 +20,10 @@ Build the portal, then run the configured **Start application** workflow:
 bash scripts/replit_owner.sh start
 ```
 
-It explicitly ignores injected database URLs, uses the Replit preview host for
-passkey registration, and serves the actual portal using the local owner
-database at `data/replit-owner`. The owner account uses native QC Platform
-sign-in, not Clerk. No personal account details belong in this document.
+It explicitly ignores injected database URLs and serves the actual portal using
+the local owner database at `data/replit-owner`. The owner signs in through the
+configured Clerk identity provider; application-owned roles and permissions
+remain separate. No personal account details belong in this document.
 
 The previous demo database is preserved. To return to that separate demo copy,
 replace the workflow command with:
@@ -42,10 +43,11 @@ synthetic copy, use `npm run demo:seed -- <new-empty-folder>`.
 
 ## First owner account
 
-There is no unrestricted `owner` role in QC Platform. The first owner's
-administrative account uses the existing **Agency administrator** role
-(`system_admin`): it manages accounts and settings, not casework or security
-approvals. The product's separation of duties remains in force.
+The reserved `software_owner` role is the software owner's full-access account.
+It can perform every workflow role and, where explicitly configured, approve
+its own work for the authorized solo operation. Ordinary agency staff retain
+their separation-of-duties controls. Clerk sign-up, email matching, metadata,
+and normal role-management screens cannot claim software ownership.
 
 In Replit's private **Shell**, not a workflow or chat, run:
 
@@ -54,17 +56,17 @@ bash scripts/replit_owner.sh setup "Your Name" your-email@example.org
 ```
 
 While developing, use a fictional name and an `.example` email. This creates
-the first administrator in the separate, unseeded `data/replit-owner` database.
+the first account and claims software ownership in the separate, unseeded
+`data/replit-owner` database.
 It ignores injected database URLs and does not modify or replace the demo
 database. No public first-visitor registration is enabled.
 
-The one-time password appears only in your Shell. Do not paste it into chat.
-First sign-in requires changing it and enrolling a passkey/security key.
-Alternatively, set `QCP_OWNER_INITIAL_PASSWORD` through Replit's secure Secrets
-form and use `setup-secret` instead of `setup`. This mode never prints the
-password and can run without a private terminal. It does not create a new
-account when an administrator already exists. After first sign-in and the
-required password change, remove the temporary secret from Replit Secrets.
+Set `QCP_OWNER_INITIAL_PASSWORD` through Replit's secure Secrets form before
+setup. Both `setup` and `setup-secret` read it without printing it. Never paste
+credentials into chat. First sign-in requires changing it and enrolling a
+passkey/security key. Setup does not create a new account when an administrator
+already exists. After first sign-in and the required password change, remove
+the temporary secret from Replit Secrets.
 The `start` command removes it from the server process's environment.
 Running setup again refuses to create another administrator while an active
 administrator exists. The underlying bootstrap is also the documented recovery
@@ -74,15 +76,43 @@ The configured preview already uses `bash scripts/replit_owner.sh start`.
 To return to the untouched demo database, stop it, restore the demo workflow
 command above, then start it again. Do not run both copies on port 5000.
 
-A different person must hold the security manager role to approve privileged
-role requests. Set up that first account in the same private Shell:
+For ordinary agency staff, a different authorized person approves privileged
+role requests. Set up a security manager in the same private Shell:
 
 ```sh
 bash scripts/replit_owner.sh setup "Security Manager" security@example.org --security-manager
 ```
 
-Do not assign both roles to one person to bypass approval controls. This is a
-development-only setup, not a production onboarding procedure.
+Do not grant ordinary staff the reserved owner role to bypass controls. The
+configured owner wrapper enables authorized solo approval only for the claimed
+software owner. To claim an existing account, use
+`bash scripts/replit_owner.sh owner owner@example.org` in the private Shell.
+This is a development setup, not a production onboarding procedure. For each
+intended client database, `npm run owner:claim -- --help` documents the explicit
+target confirmation and production ownership process. No account or session is
+implicitly shared between databases or Clerk environments.
+
+## Rules inventory entry point
+
+Before repeating source discovery, consult **Rules → Coverage → Source
+inventory** and the existing registers under `research/rules-mining`,
+`research/rules-inventory`, and `analysis/jawnarch/harvest`.
+
+```sh
+source scripts/replit_env.sh
+npm run rules:inventory
+npm run rules:inventory:check
+npm run rules:recover:check
+npm run rules:workbooks:check
+```
+
+The JSON export is written under ignored `generated-artifacts/`. The CLI is a
+source-only snapshot; only the authenticated application response includes its
+scoped runtime records. Exact source hashes, original locators, overlapping
+occurrences, review status and runtime installation are separate. Tree listings,
+workbook extraction and historical claims are not full semantic inspection or
+proof of complete national policy coverage. The scope is the entire US safety
+net and tax preparation/filing across all jurisdictions and historical periods.
 
 ## Verification
 
@@ -103,6 +133,12 @@ system Chromium with `QCP_PDF_BROWSER_EXECUTABLE` when no override is supplied.
 Other environments can use an absolute system-browser path or install the
 Playwright browser and configure `PLAYWRIGHT_BROWSERS_PATH`. An invalid explicit
 executable fails rather than silently using a different browser.
+
+Applied numbered SQL migrations are byte-immutable, including comments. Do not
+edit one to satisfy documentation/header checks or rebuild an existing database
+to accommodate such edits. A hash-bound `.sql.metadata.json` sidecar can supply
+descriptive header metadata without changing the SQL; automatic header fixes
+refuse numbered migrations. Schema changes belong in a new numbered migration.
 
 `npm run test:reviewer-ui` rebuilds the real portal and checks the signed-in
 extra-check work list on desktop and phone in an isolated synthetic fixture.

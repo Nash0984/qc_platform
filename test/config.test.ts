@@ -22,6 +22,15 @@ import {
   validateInvariants,
 } from '../server/config.js';
 
+test('synthetic deployments share document policy values without changing jurisdiction policy', () => {
+  for (const state of ['demo', 'training', 'dev-keycloak']) {
+    const config = loadStateConfig(state);
+    assert.equal(config.documents?.keepDays, 1096, state);
+    assert.equal(config.documents?.maxUploadBytes, 2000000, state);
+  }
+  assert.equal(loadStateConfig('de').documents?.keepDays, undefined);
+});
+
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
   const de = loadStateConfig('de'),
     demo = loadStateConfig('demo');
