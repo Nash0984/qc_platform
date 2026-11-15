@@ -62,6 +62,8 @@
     "lint:sh": "shellcheck scripts/*.sh .githooks/pre-commit .claude/hooks/session-start.sh && shfmt -d scripts/*.sh .githooks/pre-commit .claude/hooks/session-start.sh",
     "lint:dead": "knip --no-progress",
     "docs:compliance": "tsx scripts/compliance_docs.ts",
+    "docs:sitemap": "tsx scripts/site_map.ts",
+    "check:sitemap": "tsx scripts/site_map.ts --check",
     "rules:hash": "tsx scripts/backfill_snippet_hashes.ts",
     "rules:inventory": "node --import tsx tools/dev/rules_inventory.ts",
     "rules:inventory:check": "node --import tsx tools/dev/rules_inventory.ts --check",

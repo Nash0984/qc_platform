@@ -1,0 +1,2534 @@
+# QC Platform — current site map and role breakdowns
+
+Generated from executable screen registration, the shared page registry and effective RBAC configuration. This describes **this QC Platform repository**, not sibling products or historical sandbox mockups.
+
+Regenerate: `node --import tsx scripts/site_map.ts`. Validate without rewriting: `node --import tsx scripts/site_map.ts --check`.
+
+Machine-readable companion: [SITE_MAP.json](SITE_MAP.json). Configuration files can extend shared roles, so each configuration is mapped separately. No individual account information is included.
+
+## Public entry and authentication
+
+Paths: `/`, `/sign-in`. The application renders sign-in until authentication and required application MFA are complete; authenticated screen addresses use URL hashes.
+
+These are frontend entry addresses, not a list of authentication callbacks or backend API endpoints. Unrecognized frontend routes show the application’s route notice; missing API routes return 404.
+
+## Access conditions
+
+- Role permissions combine for users holding multiple roles.
+- All flagged pages are listed assuming their flag is enabled; Calls additionally requires callCenter at runtime.
+- Screen access does not grant every action or every record. Server checks still enforce agency, assignment, office/unit, workflow state, MFA and human gates.
+- Software owner receives the union of configured human-role permissions; it is not an unrestricted authentication or cross-agency bypass.
+- Solo-owner approval is configuration-dependent and does not remove MFA, evidence or workflow-state requirements.
+- Chat and manual render the same living policy manual. Chat is hidden from the menu when manual is available, but its direct route remains.
+- Configuration is open as a screen to authenticated users; configuration changes require their own server permissions.
+- The shell moves owner administration links into Owner workspace; all other groups follow the registry.
+
+## Complete screen map
+
+| Group                 | Screen                       | Address                            | Screen admission                                                                         |
+| --------------------- | ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| My work               | Home                         | `/#/`                              | Every authenticated user                                                                 |
+| My work               | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| Linked detail/account | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| My work               | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                     |
+| My work               | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                       |
+| My work               | Supervisory review           | `/#/review`                        | `case:clear`                                                                             |
+| My work               | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| My work               | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                             |
+| My work               | Notifications                | `/#/notifications`                 | Every authenticated user                                                                 |
+| Send and respond      | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                       |
+| Reference             | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                 |
+| Send and respond      | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                     |
+| Send and respond      | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle` |
+| Send and respond      | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                          |
+| Send and respond      | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                        |
+| Send and respond      | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                    |
+| Results               | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                          |
+| Results               | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                             |
+| Results               | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                               |
+| Results               | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                 |
+| Results               | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                          |
+| Results               | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| Results               | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| Results               | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                   |
+| Results               | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`               |
+| Follow-up             | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                |
+| Follow-up             | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                |
+| Reference             | Training                     | `/#/training`                      | Every authenticated user                                                                 |
+| Follow-up             | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                            |
+| Follow-up             | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                     |
+| Reference             | Policy chat                  | `/#/chat`                          | Every authenticated user                                                                 |
+| Reference             | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                 |
+| Reference             | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                 |
+| Administration        | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                 |
+| Administration        | Accounts                     | `/#/accounts`                      | `user:admin`                                                                             |
+| Administration        | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                            |
+| Administration        | Audit log                    | `/#/audit`                         | `audit:read`                                                                             |
+| Administration        | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                            |
+| Administration        | Extra check list             | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure` |
+| Administration        | Access settings              | `/#/access`                        | `access:read`                                                                            |
+| Administration        | Security notices             | `/#/security-notices`              | `access:notices`                                                                         |
+| Administration        | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                         |
+| Administration        | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                             |
+| Administration        | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                               |
+| Linked detail/account | My account                   | `/#/account`                       | Every authenticated user                                                                 |
+
+## Configuration: de
+
+Agency: `delaware`. Environment: `test`. 17 configured roles.
+
+### Software owner (`software_owner`)
+
+Principal kind: **human**. 45 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC reviewer (`qc_reviewer`)
+
+Principal kind: **human**. 21 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC supervisor (`qc_supervisor`)
+
+Principal kind: **human**. 29 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### State QC director (`qc_director`)
+
+Principal kind: **human**. 35 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Policy staff (`policy_staff`)
+
+Principal kind: **human**. 16 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+
+**Results**
+
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Trainer (`trainer`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility supervisor (`iee_supervisor`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility worker (`iee_worker`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Local office lead (`county_staff`)
+
+Principal kind: **human**. 11 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Call center staff (`call_center_staff`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### FNA reviewer (`fna_reviewer`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Agency administrator (`system_admin`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Security auditor (`security_auditor`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Service adapter (`service_adapter`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
+
+### Security manager (`security_manager`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA contractor (`qa_contractor`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA vendor (`qa_vendor`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+## Configuration: demo
+
+Agency: `demo-state`. Environment: `test`. 17 configured roles.
+
+### Software owner (`software_owner`)
+
+Principal kind: **human**. 45 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC reviewer (`qc_reviewer`)
+
+Principal kind: **human**. 21 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC supervisor (`qc_supervisor`)
+
+Principal kind: **human**. 29 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### State QC director (`qc_director`)
+
+Principal kind: **human**. 35 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Policy staff (`policy_staff`)
+
+Principal kind: **human**. 16 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+
+**Results**
+
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Trainer (`trainer`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility supervisor (`iee_supervisor`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility worker (`iee_worker`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Local office lead (`county_staff`)
+
+Principal kind: **human**. 11 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Call center staff (`call_center_staff`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### FNA reviewer (`fna_reviewer`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Agency administrator (`system_admin`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Security auditor (`security_auditor`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Service adapter (`service_adapter`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
+
+### Security manager (`security_manager`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA contractor (`qa_contractor`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA vendor (`qa_vendor`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+## Configuration: dev-keycloak
+
+Agency: `demo-state`. Environment: `test`. 17 configured roles.
+
+### Software owner (`software_owner`)
+
+Principal kind: **human**. 45 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC reviewer (`qc_reviewer`)
+
+Principal kind: **human**. 21 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC supervisor (`qc_supervisor`)
+
+Principal kind: **human**. 29 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### State QC director (`qc_director`)
+
+Principal kind: **human**. 35 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Policy staff (`policy_staff`)
+
+Principal kind: **human**. 16 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+
+**Results**
+
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Trainer (`trainer`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility supervisor (`iee_supervisor`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility worker (`iee_worker`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Local office lead (`county_staff`)
+
+Principal kind: **human**. 11 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Call center staff (`call_center_staff`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### FNA reviewer (`fna_reviewer`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Agency administrator (`system_admin`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Security auditor (`security_auditor`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Service adapter (`service_adapter`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
+
+### Security manager (`security_manager`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA contractor (`qa_contractor`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA vendor (`qa_vendor`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+## Configuration: training
+
+Agency: `training-state`. Environment: `training`. 17 configured roles.
+
+### Software owner (`software_owner`)
+
+Principal kind: **human**. 45 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC reviewer (`qc_reviewer`)
+
+Principal kind: **human**. 21 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- My tasks: `/#/my-tasks`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### QC supervisor (`qc_supervisor`)
+
+Principal kind: **human**. 29 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Calls: `/#/calls` — requires callCenter
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### State QC director (`qc_director`)
+
+Principal kind: **human**. 35 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Fair hearings: `/#/hearings`
+- Language access: `/#/language-access`
+- Federal upload file: `/#/transmittal`
+- Disputes and arbitration: `/#/disputes`
+
+**Results**
+
+- QA reviews: `/#/qa-reviews`
+- QA follow-up: `/#/qa-follow-up`
+- Document checks: `/#/document-checks`
+- Post-QA audits: `/#/qa-audits`
+- Flagged cases: `/#/qa-flagged`
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Reviewer reports: `/#/reports`
+- Unit workload: `/#/unit-workload`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Policy staff (`policy_staff`)
+
+Principal kind: **human**. 16 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Send and respond**
+
+- Letters: `/#/letters`
+- Language access: `/#/language-access`
+
+**Results**
+
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Trainer (`trainer`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility supervisor (`iee_supervisor`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Eligibility worker (`iee_worker`)
+
+Principal kind: **human**. 14 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QA follow-up: `/#/qa-follow-up`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+- Findings for my work: `/#/my-findings`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Local office lead (`county_staff`)
+
+Principal kind: **human**. 11 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Error results: `/#/results`
+
+**Follow-up**
+
+- Corrective actions: `/#/corrective-actions`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Call center staff (`call_center_staff`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Extra checks before approval: `/#/pre-approval`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### FNA reviewer (`fna_reviewer`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Cases: `/#/cases`
+- Case board: `/#/board`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- QC summary: `/#/qc`
+- Timeliness: `/#/timeliness`
+- Payment error rate: `/#/payment-error-rate`
+- Error results: `/#/results`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+
+**Linked detail/account**
+
+- Case: `/#/case/:caseId`
+- My account: `/#/account`
+
+### Agency administrator (`system_admin`)
+
+Principal kind: **human**. 17 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Alerts: `/#/alerts`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Policy manual: `/#/manual (or /#/manual/:caseId)`
+- Training: `/#/training`
+- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Accounts: `/#/accounts`
+- Staff: `/#/staff`
+- Eligibility system: `/#/eligibility-system`
+- Extra check list: `/#/second-look`
+- Access settings: `/#/access`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Security auditor (`security_auditor`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### Service adapter (`service_adapter`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
+
+### Security manager (`security_manager`)
+
+Principal kind: **human**. 15 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+- Staff: `/#/staff`
+- Audit log: `/#/audit`
+- Access settings: `/#/access`
+- Security notices: `/#/security-notices`
+- Access reviews: `/#/access-reviews`
+- Emergency access: `/#/emergency`
+- System health: `/#/ops`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA contractor (`qa_contractor`)
+
+Principal kind: **human**. 8 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
+
+### QA vendor (`qa_vendor`)
+
+Principal kind: **human**. 9 screen entries.
+
+**My work**
+
+- Home: `/#/`
+- Notifications: `/#/notifications`
+
+**Results**
+
+- Post-QA audits: `/#/qa-audits`
+
+**Reference**
+
+- Training: `/#/training`
+- Policy chat: `/#/chat`
+- Rules and sources: `/#/rules`
+- How it works: `/#/how-it-works`
+
+**Administration**
+
+- Jurisdiction configuration: `/#/configuration`
+
+**Linked detail/account**
+
+- My account: `/#/account`
