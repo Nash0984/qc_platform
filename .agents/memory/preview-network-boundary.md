@@ -6,6 +6,19 @@ description: Replit automatic port discovery and explicit local-only scanner dec
 Keep explicit port declarations for internal preview listeners without an
 external mapping. Do not merely delete their declarations.
 
+Allow the optional registered historical design-artifact port separately from
+the required application and private scanner ports.
+
+**Why:** Replit restores forwarding for the registered artifact on port 23636
+even with its workflow stopped, and may assign a different external destination.
+Deleting that mapping and rejecting its return caused the main application
+startup guard to stop an otherwise valid application.
+
+**How to apply:** Keep the artifact optional, tolerate its platform-assigned
+valid external port, and retain strict checks on the main application's mapping,
+private scanner ports, localhost exposure, and unknown listeners. Do not restart
+the sandbox just to start the application.
+
 **Why:** Restarting the workflow after removing scanner port declarations caused
 Replit to recreate public mappings with `exposeLocalhost = true`. Explicit
 local-only declarations survived restart. The configuration validator normalized
