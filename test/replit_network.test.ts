@@ -15,7 +15,7 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 
 const internal = (port: number) => `[[ports]]\nlocalPort = ${port}\n`;
-const baseline = `${internal(3310)}${internal(3311)}${internal(5000)}externalPort = 80\n${internal(23636)}externalPort = 3000\n`;
+const baseline = `${internal(3310)}${internal(3311)}${internal(5000)}externalPort = 80\n`;
 
 function run(path: string) {
   const result = spawnSync(
@@ -42,6 +42,11 @@ test('network guard fails closed and never rewrites offending configuration', ()
   try {
     const fixtures: [string, string, number][] = [
       ['intended mappings', baseline, 0],
+      [
+        'retired sandbox mapping',
+        baseline + internal(23636) + 'externalPort = 3000\n',
+        1,
+      ],
       [
         'explicit false',
         baseline.replace(
