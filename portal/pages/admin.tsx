@@ -1045,12 +1045,27 @@ export function How() {
   );
 }
 
-export function Account() {
+export function Account({go}: {go: (to: string) => void}) {
   const m = S.me!;
   const [msg, setMsg] = useState<{ok: boolean; t: string} | null>(null);
   return (
     <>
       <PageHead title="My account" />
+      {m.softwareOwner?.enabled && (
+        <Panel
+          title="Software owner access"
+          hint={
+            m.softwareOwner.soloApproval
+              ? 'Explicitly authorized solo approval is enabled. Any such action is recorded as a single-owner exception, not an independent review.'
+              : 'Independent approval requirements remain in force. Owner actions do not replace the required independent approval.'
+          }
+          className="mb-4"
+        >
+          <Button variant="outline" onClick={() => go('/')}>
+            Open owner workspace
+          </Button>
+        </Panel>
+      )}
       <ClerkIdentityPanel />
       <Panel className="mb-4">
         <div>

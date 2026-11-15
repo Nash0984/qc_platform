@@ -478,5 +478,69 @@
     "publishedDate": "December 2025; retrieved 2026-11-11",
     "tier": 1,
     "evidencePath": "research/sources/verification-fns-risk-assessment-study.md"
+  },
+  {
+    "key": "jawnarch-current-source",
+    "title": "JAWN sibling source: current model approval, tenant/product binding and Clerk identity review",
+    "url": "https://github.com/Nash0984/jawnarch/tree/a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+    "publishedDate": "Main verified 2026-11-11; exact source revision pinned",
+    "tier": 2,
+    "evidencePath": "research/competitive-verification-ledger.md"
+  },
+  {
+    "key": "neurosymbolic-calfresh-facct-2026",
+    "title": "Sunny and Sivan-Sevilla: A Neuro-Symbolic Framework for Legal Accountability in Public-Sector AI",
+    "url": "https://arxiv.org/html/2512.12109v3",
+    "publishedDate": "Pinned version 2026-05-02; ACM FAccT 2026 DOI 10.1145/3805689.3812335; full text reviewed 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
+  },
+  {
+    "key": "beeck-ai-rules-as-code-benefits",
+    "title": "AI-Powered Rules as Code: Experiments with Public Benefits Policy",
+    "url": "https://beeckcenter.georgetown.edu/report/ai-powered-rules-as-code-experiments-with-public-benefits-policy",
+    "publishedDate": "Experiments 2024-2025; primary summary retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
+  },
+  {
+    "key": "beeck-rules-communication",
+    "title": "Exploring Rules Communication: Moving Beyond Static Documents to Standardized Code for U.S. Public Benefits Programs",
+    "url": "https://beeckcenter.georgetown.edu/report/exploring-rules-communication-moving-beyond-static-documents-to-standardized-code-for-u-s-public-benefits-programs",
+    "publishedDate": "Date not established; primary summary retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
+  },
+  {
+    "key": "irs-direct-file-historical-factgraph",
+    "title": "IRS Direct File: historical Fact Graph and archived-source warning",
+    "url": "https://github.com/IRS-Public/direct-file",
+    "publishedDate": "Tax Year 2024 source; archived and not for production; README retrieved 2026-11-11",
+    "tier": 2,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
+  },
+  {
+    "key": "snap-adverse-action-notices",
+    "title": "7 CFR 273.13: Notice of adverse action",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.13",
+    "publishedDate": "Current eCFR text retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
+  },
+  {
+    "key": "snap-fair-hearings",
+    "title": "7 CFR 273.15: Fair hearings",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.15",
+    "publishedDate": "Current eCFR text retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
+  },
+  {
+    "key": "snap-disclosure-retention",
+    "title": "7 CFR 272.1: General terms and conditions, disclosure and retention",
+    "url": "https://www.ecfr.gov/current/title-7/section-272.1",
+    "publishedDate": "Current eCFR text retrieved 2026-11-11",
+    "tier": 1,
+    "evidencePath": "research/qc-platform-competitive-analysis.md"
   }
 ]

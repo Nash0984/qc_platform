@@ -467,6 +467,48 @@ test('concurrent approvals based on one version cannot activate two settings', a
   assert.deepEqual(active.rows[0], {count: 1, version: 1});
 });
 
+test('an emergency shutoff and competing approval leave one active disabled version', async () => {
+  const {e, admin, director, director2, settings, activate, evidence} =
+    await world();
+  await activate(true);
+  const proposal = await settings.propose(admin, {
+    enabled: true,
+    listFile: FILE,
+    roles: 'core',
+    reason: 'Continue the approved list with refreshed evidence',
+    evidenceId: await evidence(),
+  });
+  const [approval, shutoff] = await Promise.allSettled([
+    settings.decide(director, proposal.id, {
+      approve: true,
+      note: 'Approve the refreshed evidence for the current list',
+    }),
+    settings.emergencyOff(
+      director2,
+      'Synthetic emergency requires the list to stop now',
+    ),
+  ]);
+  assert.equal(
+    shutoff.status,
+    'fulfilled',
+    'emergency shutoff must not lose to a version collision',
+  );
+  if (approval.status === 'rejected')
+    assert.equal((approval.reason as {code?: string}).code, 'stale');
+  const active = await e.db.query<{count: number; enabled: boolean}>(
+    "SELECT count(*)::int AS count, bool_or(enabled) AS enabled FROM second_look_settings WHERE agency_id=$1 AND status='active' AND element_code IS NULL",
+    [e.cfg.agencyId],
+  );
+  assert.deepEqual(active.rows[0], {count: 1, enabled: false});
+  const versions = (
+    await e.db.query<{version: number}>(
+      'SELECT version FROM second_look_settings WHERE agency_id=$1 AND element_code IS NULL AND version IS NOT NULL',
+      [e.cfg.agencyId],
+    )
+  ).rows.map(r => r.version);
+  assert.equal(new Set(versions).size, versions.length);
+});
+
 test('turning a list on needs an open record for its source in the model source register, at proposal and again at approval', async () => {
   const {e, admin, director, settings, evidence} = await world();
   const evidenceId = await evidence();

@@ -1,0 +1,1361 @@
+{
+  "generatedAt": "2026-10-17",
+  "note": "pg_stat_user_tables row counts are estimates, not completeness evidence; exact export counts are verified separately.",
+  "neon": [
+    {
+      "provider": "Neon",
+      "project": "qc-platform",
+      "database": "qcplatform",
+      "stats": [
+        {
+          "schemaname": "public",
+          "relname": "access_changes",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "73728"
+        },
+        {
+          "schemaname": "public",
+          "relname": "access_review_items",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "access_reviews",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "account_notices",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "alert_actions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "alert_emails",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "alert_preferences",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "alert_rules",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "alerts",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "api_keys",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "audit_log",
+          "n_live_tup": "1",
+          "n_dead_tup": "0",
+          "bytes": "65536"
+        },
+        {
+          "schemaname": "public",
+          "relname": "break_glass_requests",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "call_records",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "callback_requests",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "case_chat_facts",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "case_document_versions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "case_documents",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "case_events",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "case_results",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "cases",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "challenges",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "clearances",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "consent_events",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "contact_preferences",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "contacts",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "corrective_action_events",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "corrective_actions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "data_dictionary",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "db_login_agency",
+          "n_live_tup": "2",
+          "n_dead_tup": "1",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "deployment_marker",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "disputes",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "document_disposals",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "document_requirements",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "document_screenings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "document_verifications",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "employer_requests",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "feature_switches",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "hearing_continuances",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "hearings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "help_content",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "hitl_tasks",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "household_members",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_cases",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_extracts",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_mappings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "49152"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_recompute_results",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_recompute_runs",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_rejects",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "iee_schedules",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "income_consents",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "income_settings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "income_sources",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "income_verifications",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "interpreter_options",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "interpreter_requests",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "job_state",
+          "n_live_tup": "0",
+          "n_dead_tup": "2",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "language_preferences",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letter_batches",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letter_checks",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letter_languages",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letter_legal_sections",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letter_settings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letter_templates",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "letters",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "manual_books",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "manual_flags",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "manual_links",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "manual_pages",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "manual_passages",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "manual_profiles",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "model_sources",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "notice_anchors",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "notice_settings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "notification_messages",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "ops_evidence",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "ops_incident_updates",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "ops_incidents",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "ops_releases",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "ops_targets",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "person_counters",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "person_index",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "person_links",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "plain_language_terms",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "policy_chat_exchanges",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "policy_chat_feedback",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "policy_chat_threads",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "policy_documents",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "preapproval_flags",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "49152"
+        },
+        {
+          "schemaname": "public",
+          "relname": "preapproval_responses",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "preapproval_runs",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_audit_settings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_audits",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_causes",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_draws",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_errors",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_feedback",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_flag_items",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_flag_lists",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_flag_rules",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_pool_rows",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_reviews",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "qa_settings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "recovery_codes",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "regional_outcomes",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "rule_changes",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "rule_records",
+          "n_live_tup": "971",
+          "n_dead_tup": "0",
+          "bytes": "2113536"
+        },
+        {
+          "schemaname": "public",
+          "relname": "rule_start_corrections",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "sample_frames",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "sample_list",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "sample_plans",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "schema_migrations",
+          "n_live_tup": "1",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "scim_group_members",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "scim_groups",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "screening_measurements",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_assignments",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_dispositions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_evidence",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_predictions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_runs",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_settings",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "57344"
+        },
+        {
+          "schemaname": "public",
+          "relname": "second_look_worklist",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "40960"
+        },
+        {
+          "schemaname": "public",
+          "relname": "security_notice_recipients",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "security_notices",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "sessions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "sign_in_profiles",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "totp_secrets",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_assignments",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_badge_awards",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_badges",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_certificates",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_completions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_lessons",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "training_modules",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "transmittals",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "user_roles",
+          "n_live_tup": "1",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "public",
+          "relname": "users",
+          "n_live_tup": "1",
+          "n_dead_tup": "0",
+          "bytes": "81920"
+        },
+        {
+          "schemaname": "public",
+          "relname": "verification_sources",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "wage_batches",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "wage_records",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "webauthn_credentials",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "public",
+          "relname": "workflow_marks",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        }
+      ]
+    },
+    {
+      "provider": "Neon",
+      "project": "jawn_vita_efile_diy",
+      "database": "jawn_vita_efile_diy",
+      "stats": []
+    },
+    {
+      "provider": "Neon",
+      "project": "jawn_qc",
+      "database": "jawn_qc",
+      "stats": []
+    },
+    {
+      "provider": "Neon",
+      "project": "jawn_iee",
+      "database": "jawn_iee",
+      "stats": []
+    },
+    {
+      "provider": "Neon",
+      "project": "jawn_policy_reference",
+      "database": "jawn_policy_reference",
+      "stats": [
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "audit_event",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "authority_appointment",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "authority_identity",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "authority_role_assignment",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "authority_session",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "citation",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "comparison_snapshot",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "content_fragment",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "migration_history",
+          "n_live_tup": "2",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "publication",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "publication_limit",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "publication_revision",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "source_locator",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "jawn_policy_reference",
+          "relname": "source_snapshot",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        }
+      ]
+    },
+    {
+      "provider": "Neon",
+      "project": "app-platform",
+      "database": "app",
+      "stats": []
+    },
+    {
+      "provider": "Neon",
+      "project": "tenant-core-pg18",
+      "database": "core",
+      "stats": [
+        {
+          "schemaname": "core",
+          "relname": "cases",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "core",
+          "relname": "consents",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "core",
+          "relname": "decisions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "core",
+          "relname": "delegations",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "core",
+          "relname": "legal_holds",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "core",
+          "relname": "pii_records",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "core",
+          "relname": "principals",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "core",
+          "relname": "purposes",
+          "n_live_tup": "5",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "core",
+          "relname": "role_grants",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "core",
+          "relname": "secrets",
+          "n_live_tup": "3",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "core",
+          "relname": "submissions",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "core",
+          "relname": "tenant_keys",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "core",
+          "relname": "tenants",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        }
+      ]
+    },
+    {
+      "provider": "Neon",
+      "project": "jawn-prototype-pg18",
+      "database": "jawn",
+      "stats": [
+        {
+          "schemaname": "app",
+          "relname": "audit_log",
+          "n_live_tup": "0",
+          "n_dead_tup": "4",
+          "bytes": "49152"
+        },
+        {
+          "schemaname": "app",
+          "relname": "cases",
+          "n_live_tup": "0",
+          "n_dead_tup": "1",
+          "bytes": "40960"
+        },
+        {
+          "schemaname": "app",
+          "relname": "determinations",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        },
+        {
+          "schemaname": "app",
+          "relname": "households",
+          "n_live_tup": "0",
+          "n_dead_tup": "2",
+          "bytes": "49152"
+        },
+        {
+          "schemaname": "app",
+          "relname": "notices",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "app",
+          "relname": "tenants",
+          "n_live_tup": "0",
+          "n_dead_tup": "2",
+          "bytes": "49152"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "batch_sources",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "8192"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "concepts",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "documents",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "extraction_batches",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "param_sets",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "parameter_values",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "parameters",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "reference_history",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "rules",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "source_files",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "24576"
+        },
+        {
+          "schemaname": "policy",
+          "relname": "sources",
+          "n_live_tup": "0",
+          "n_dead_tup": "0",
+          "bytes": "16384"
+        },
+        {
+          "schemaname": "public",
+          "relname": "schema_migrations",
+          "n_live_tup": "2",
+          "n_dead_tup": "0",
+          "bytes": "32768"
+        }
+      ]
+    }
+  ],
+  "heliumCsv": "schemaname,relname,n_live_tup,n_dead_tup,bytes\njawn_architecture_review,approval,0,0,16384\njawn_architecture_review,audit_event,0,0,16384\njawn_architecture_review,boundary_metadata,0,0,32768\njawn_architecture_review,check_definition,0,0,16384\njawn_architecture_review,check_observation,0,0,16384\njawn_architecture_review,check_run,0,0,16384\njawn_architecture_review,evidence_capture,0,0,16384\njawn_architecture_review,finding,0,0,16384\njawn_architecture_review,migration_history,0,0,32768\njawn_architecture_review,owner_response,0,0,16384\njawn_architecture_review,release_package,0,0,16384\njawn_architecture_review,review_revision,0,0,16384\njawn_architecture_review,review_subject,0,0,16384\njawn_canvas,audit_event,0,0,16384\njawn_canvas,boundary_metadata,0,0,32768\njawn_canvas,canvas_session,0,0,16384\njawn_canvas,component_preview,0,0,16384\njawn_canvas,component_variant,0,0,16384\njawn_canvas,migration_history,0,0,32768\njawn_iee,__drizzle_migrations,0,0,32768\njawn_iee,abawd_exemption_verifications,0,0,16384\njawn_iee,abawd_month_tracker,0,0,16384\njawn_iee,abawd_time_limit_waivers,0,0,24576\njawn_iee,abawd_work_requirement_tracking,0,0,16384\njawn_iee,accessibility_features,0,0,16384\njawn_iee,ada_compliance_deadlines,0,0,16384\njawn_iee,admin_burden_assessments,0,0,16384\njawn_iee,admin_burden_components,0,0,24576\njawn_iee,admin_burden_config,0,0,24576\njawn_iee,admin_burden_doc_requirements,0,0,24576\njawn_iee,admin_burden_equity_metrics,0,0,24576\njawn_iee,admin_burden_initiatives,0,0,24576\njawn_iee,admin_burden_staff_feedback,0,0,16384\njawn_iee,admin_burden_uncertainty_factors,0,0,24576\njawn_iee,admin_config_settings,0,0,32768\njawn_iee,adverse_action_notices,0,0,32768\njawn_iee,agent_call_status,0,0,32768\njawn_iee,ai_fairness_reports,0,0,40960\njawn_iee,ai_intake_sessions,0,0,49152\njawn_iee,aive_evaluations,0,0,16384\njawn_iee,aive_test_cases,0,0,16384\njawn_iee,aive_test_runs,0,0,16384\njawn_iee,alert_history,0,0,16384\njawn_iee,alert_rules,0,0,16384\njawn_iee,analytics_aggregations,0,0,16384\njawn_iee,analytics_snapshots,0,0,49152\njawn_iee,anonymous_screening_sessions,0,0,24576\njawn_iee,api_keys,0,0,98304\njawn_iee,api_usage_logs,0,0,40960\njawn_iee,application_progress,0,0,40960\njawn_iee,appointments,0,0,49152\njawn_iee,apt_reports,0,0,49152\njawn_iee,assistive_tech_requirements,0,0,16384\njawn_iee,assistive_tech_testing,0,0,16384\njawn_iee,audit_event,0,0,16384\njawn_iee,audit_logs,0,0,376832\njawn_iee,audit_logs_archive,0,0,49152\njawn_iee,authority_appointments,0,0,40960\njawn_iee,authority_lifecycle_events,0,0,24576\njawn_iee,bar_reviews,0,0,65536\njawn_iee,benefit_freeze_records,0,0,49152\njawn_iee,benefit_programs,0,0,40960\njawn_iee,benefits_access_reviews,0,0,16384\njawn_iee,call_center_metrics_daily,0,0,24576\njawn_iee,call_logs,0,0,49152\njawn_iee,call_queue_entries,0,0,32768\njawn_iee,call_queues,0,0,24576\njawn_iee,call_recording_consents,0,0,16384\njawn_iee,call_scripts,0,0,32768\njawn_iee,callback_requests,0,0,57344\njawn_iee,cap_action_items,0,0,49152\njawn_iee,case_activity_events,0,0,32768\njawn_iee,case_assertions,0,0,49152\njawn_iee,case_compliance_flags,0,0,40960\njawn_iee,case_delegations,0,0,57344\njawn_iee,case_events,0,0,16384\njawn_iee,case_lifecycle_events,0,0,16384\njawn_iee,case_machine_status_map,0,0,32768\njawn_iee,case_notes,0,0,49152\njawn_iee,case_state_transitions,0,0,32768\njawn_iee,case_status_machine_map,0,0,32768\njawn_iee,case_transition_rules,0,0,32768\njawn_iee,caseload_twin_results,0,0,49152\njawn_iee,caseload_twin_runs,0,0,73728\njawn_iee,caseload_twin_snapshots,0,0,49152\njawn_iee,cases,0,0,81920\njawn_iee,categorical_eligibility_rules,0,0,24576\njawn_iee,ccdf_copay_schedule,0,0,32768\njawn_iee,ccdf_referrals,0,0,32768\njawn_iee,cejst_tract_cache,0,0,16384\njawn_iee,certification_period_config,0,0,32768\njawn_iee,change_reports,0,0,49152\njawn_iee,chipra_options,0,0,24576\njawn_iee,churn_retraining_history,0,0,32768\njawn_iee,churn_tracking,0,0,16384\njawn_iee,client_cases,0,0,40960\njawn_iee,client_consents,0,0,16384\njawn_iee,client_interaction_sessions,0,0,57344\njawn_iee,cliff_counseling_sessions,0,0,40960\njawn_iee,cms_bb_tokens,0,0,49152\njawn_iee,community_navigator_badge_awards,0,0,40960\njawn_iee,community_navigator_badge_definitions,0,0,24576\njawn_iee,community_navigator_kpis,0,0,32768\njawn_iee,community_navigator_referrals,0,0,40960\njawn_iee,community_partner_orgs,0,0,16384\njawn_iee,community_referrals,0,0,57344\njawn_iee,community_resource_search_terms,0,0,32768\njawn_iee,compliance_rules,0,0,24576\njawn_iee,compliance_trust_badges,0,0,16384\njawn_iee,consent_forms,0,0,24576\njawn_iee,contact_submissions,0,0,16384\njawn_iee,contextual_help,0,0,24576\njawn_iee,corrective_action_plans,0,0,180224\njawn_iee,counties,0,0,32768\njawn_iee,county_metrics,0,0,32768\njawn_iee,county_users,0,0,49152\njawn_iee,coverage_gap_reports,0,0,49152\njawn_iee,cross_enrollment_audit_events,0,0,16384\njawn_iee,cross_enrollment_opportunities,0,0,40960\njawn_iee,cross_enrollment_outcomes,0,0,40960\njawn_iee,cross_enrollment_predictions,0,0,16384\njawn_iee,cross_enrollment_recommendations,0,0,40960\njawn_iee,cross_enrollment_triggers,0,0,32768\njawn_iee,cross_state_rules,0,0,24576\njawn_iee,ctc_rules,0,0,16384\njawn_iee,data_disposal_logs,0,0,16384\njawn_iee,data_governance_audit_log,0,0,16384\njawn_iee,data_provenance,0,0,57344\njawn_iee,data_sharing_agreements,0,0,49152\njawn_iee,demo_sessions,0,0,16384\njawn_iee,desk_aid_generations,0,0,40960\njawn_iee,desk_aid_sections,0,0,32768\njawn_iee,desk_aid_templates,0,0,57344\njawn_iee,digital_twin_configs,0,0,16384\njawn_iee,direct_submission_queue,0,0,40960\njawn_iee,document_chunks,0,0,81920\njawn_iee,document_classification_feedback,0,0,49152\njawn_iee,document_processing_states,0,0,57344\njawn_iee,document_requests,0,0,40960\njawn_iee,document_requirement_rules,0,0,49152\njawn_iee,document_requirement_templates,0,0,57344\njawn_iee,document_review_queue,0,0,49152\njawn_iee,document_types,0,0,24576\njawn_iee,document_verifications,0,0,16384\njawn_iee,document_versions,0,0,49152\njawn_iee,documents,0,0,49152\njawn_iee,dss_offices,0,0,24576\njawn_iee,due_process_rights,0,0,24576\njawn_iee,dynamic_document_requirements,0,0,32768\njawn_iee,ebt_theft_claims,0,0,57344\njawn_iee,education_credit_config,0,0,16384\njawn_iee,ee_clients,0,0,40960\njawn_iee,ee_dataset_files,0,0,16384\njawn_iee,ee_datasets,0,0,16384\njawn_iee,ee_synthetic_abawd,0,0,32768\njawn_iee,ee_synthetic_cases,0,0,40960\njawn_iee,efile_acknowledgments,0,0,49152\njawn_iee,eitc_tables,0,0,8192\njawn_iee,eligibility_calculations,0,0,16384\njawn_iee,eligibility_determinations,0,0,40960\njawn_iee,eligibility_review_nudges,0,0,49152\njawn_iee,eligibility_worker_activity,0,0,40960\njawn_iee,encryption_keys,0,0,24576\njawn_iee,energy_benefit_tiers,0,0,16384\njawn_iee,energy_income_limits,0,0,32768\njawn_iee,energy_seasonal_factors,0,0,16384\njawn_iee,engine_runs,0,0,65536\njawn_iee,engine_runs_archive,0,0,57344\njawn_iee,enterprise_data_policies,0,0,24576\njawn_iee,env_health_checks,0,0,16384\njawn_iee,error_reports,0,0,81920\njawn_iee,et_opportunity_programs,0,0,16384\njawn_iee,et_program_recommendations,0,0,16384\njawn_iee,evaluation_results,0,0,57344\njawn_iee,evaluation_runs,0,0,49152\njawn_iee,evaluation_test_cases,0,0,57344\njawn_iee,ex_parte_renewal_configs,0,0,24576\njawn_iee,ex_parte_renewal_logs,0,0,16384\njawn_iee,explanation_assertions,0,0,32768\njawn_iee,explanation_clauses,0,0,32768\njawn_iee,external_api_sources,0,0,32768\njawn_iee,external_integration_readiness,0,0,81920\njawn_iee,external_integration_readiness_revisions,0,0,81920\njawn_iee,extraction_jobs,0,0,49152\njawn_iee,fair_hearing_content,0,0,24576\njawn_iee,fair_hearing_requests,0,0,40960\njawn_iee,feature_flags,0,0,24576\njawn_iee,federal_benefit_params,0,0,40960\njawn_iee,federal_bills,0,0,16384\njawn_iee,federal_compliance_grants,0,0,16384\njawn_iee,federal_poverty_levels,0,0,32768\njawn_iee,federal_standard_deductions,0,0,8192\njawn_iee,federal_tax_brackets,0,0,8192\njawn_iee,federal_tax_returns,0,0,65536\njawn_iee,feedback_submissions,0,0,16384\njawn_iee,fhir_resource_log,0,0,57344\njawn_iee,flagged_cases,0,0,16384\njawn_iee,fns_310_arbitration,0,0,40960\njawn_iee,fns_310_error_elements,0,0,57344\njawn_iee,fns_310_field_procedures,0,0,49152\njawn_iee,fns_310_negative_reviews,0,0,40960\njawn_iee,fns_310_sampling,0,0,49152\njawn_iee,fns_error_reports,0,0,73728\njawn_iee,fns_state_options,0,0,40960\njawn_iee,formal_rules,0,0,131072\njawn_iee,fti_access_logs,0,0,49152\njawn_iee,fti_access_logs_archive,0,0,40960\njawn_iee,gdpr_breach_incidents,0,0,16384\njawn_iee,gdpr_consents,0,0,16384\njawn_iee,gdpr_data_processing_activities,0,0,16384\njawn_iee,gdpr_data_subject_requests,0,0,57344\njawn_iee,gdpr_privacy_impact_assessments,0,0,16384\njawn_iee,generated_notices,0,0,16384\njawn_iee,good_cause_exception_types,0,0,24576\njawn_iee,hearing_authorized_representatives,0,0,40960\njawn_iee,hearing_compliance_deadlines,0,0,40960\njawn_iee,hearing_continuances,0,0,24576\njawn_iee,hearing_decisions,0,0,40960\njawn_iee,hearing_dockets,0,0,40960\njawn_iee,hearing_interpreter_requests,0,0,24576\njawn_iee,hearing_officer_program_grants,0,0,49152\njawn_iee,hearing_partner_outcomes,0,0,49152\njawn_iee,hearing_program_config,0,0,32768\njawn_iee,hearing_referral_consents,0,0,32768\njawn_iee,hipaa_audit_logs,0,0,16384\njawn_iee,hipaa_business_associate_agreements,0,0,24576\njawn_iee,hipaa_phi_access_logs,0,0,16384\njawn_iee,hipaa_risk_assessments,0,0,24576\njawn_iee,hipaa_security_incidents,0,0,24576\njawn_iee,hitl_override_logs,0,0,16384\njawn_iee,hitl_review_queue,0,0,49152\njawn_iee,household_members,0,0,57344\njawn_iee,household_profiles,0,0,65536\njawn_iee,household_scenarios,0,0,16384\njawn_iee,households,0,0,40960\njawn_iee,hsds_sync_log,0,0,40960\njawn_iee,hybrid_gateway_audit_logs,0,0,65536\njawn_iee,immigration_notices,0,0,24576\njawn_iee,immigration_status_configs,0,0,24576\njawn_iee,improper_payment_rates,0,0,40960\njawn_iee,improper_payment_state_breakdowns,0,0,49152\njawn_iee,income_limits,0,0,32768\njawn_iee,income_records,0,0,49152\njawn_iee,intake_sessions,0,0,16384\njawn_iee,intake_telemetry,0,0,16384\njawn_iee,interpreter_bookings,0,0,49152\njawn_iee,ivr_menu_options,0,0,24576\njawn_iee,ivr_menus,0,0,24576\njawn_iee,jawn_qc_assignments,0,0,40960\njawn_iee,jawn_qc_identity_lifecycle_audit,0,0,16384\njawn_iee,job_runs,0,0,40960\njawn_iee,jurisdiction_closure_reasons,0,0,32768\njawn_iee,jurisdiction_configurations,0,0,40960\njawn_iee,jurisdiction_eitc_rates,0,0,32768\njawn_iee,jurisdiction_localities,0,0,32768\njawn_iee,jurisdiction_offices,0,0,49152\njawn_iee,jurisdiction_onboard_approvals,0,0,49152\njawn_iee,jurisdiction_profiles,0,0,40960\njawn_iee,jurisdiction_routing_config,0,0,65536\njawn_iee,jurisdiction_waivers,0,0,40960\njawn_iee,jurisdictions,0,0,65536\njawn_iee,law_provisions,0,0,16384\njawn_iee,legal_holds,0,0,40960\njawn_iee,legislature_session_windows,0,0,24576\njawn_iee,lesson_plans,0,0,32768\njawn_iee,lesson_verifications,0,0,49152\njawn_iee,life_events,0,0,49152\njawn_iee,lifeline_nlad_queue,0,0,32768\njawn_iee,liheap_benefit_caps,0,0,32768\njawn_iee,liheap_benefit_tiers,0,0,16384\njawn_iee,liheap_lpiwg_metrics,0,0,16384\njawn_iee,liheap_seasonal_factors,0,0,16384\njawn_iee,local_tax_rates,0,0,49152\njawn_iee,manual_section_revisions,0,0,32768\njawn_iee,manual_sections,0,0,32768\njawn_iee,maryland_bills,0,0,49152\njawn_iee,maryland_county_tax_rates,0,0,16384\njawn_iee,maryland_state_credits,0,0,16384\njawn_iee,maryland_state_option_status,0,0,32768\njawn_iee,maryland_tax_rates,0,0,8192\njawn_iee,maryland_tax_returns,0,0,57344\njawn_iee,mco_encounter_discrepancies,0,0,49152\njawn_iee,mco_encounter_records,0,0,65536\njawn_iee,mco_encounter_submissions,0,0,49152\njawn_iee,medicaid_categories,0,0,16384\njawn_iee,medicaid_magi_rules,0,0,16384\njawn_iee,medicaid_non_magi_rules,0,0,16384\njawn_iee,medicaid_work_hours_tracking,0,0,65536\njawn_iee,mef_session_pool,0,0,49152\njawn_iee,mef_submission_queue,0,0,65536\njawn_iee,meqc_reviews,0,0,16384\njawn_iee,mes_apd_documents,0,0,40960\njawn_iee,mes_rfp_checklist,0,0,40960\njawn_iee,migration_history,0,0,32768\njawn_iee,ml_models,0,0,24576\njawn_iee,model_activation_history,0,0,24576\njawn_iee,model_performance_metrics,0,0,40960\njawn_iee,model_versions,0,0,49152\njawn_iee,monitoring_cost_snapshots,0,0,32768\njawn_iee,monitoring_metrics,0,0,40960\njawn_iee,multi_program_test_cases,0,0,57344\njawn_iee,multi_state_households,0,0,32768\njawn_iee,navigation_config,0,0,40960\njawn_iee,neuro_symbolic_audit_logs,0,0,49152\njawn_iee,notice_acknowledgements,0,0,32768\njawn_iee,notice_content_config,0,0,24576\njawn_iee,notice_generation_log,0,0,16384\njawn_iee,notice_generation_templates,0,0,24576\njawn_iee,notice_languages,0,0,16384\njawn_iee,notice_logs,0,0,65536\njawn_iee,notice_template_sections,0,0,24576\njawn_iee,notice_templates,0,0,16384\njawn_iee,notification_preferences,0,0,32768\njawn_iee,notification_templates,0,0,32768\njawn_iee,notification_type_preferences,0,0,24576\njawn_iee,notifications,0,0,73728\njawn_iee,offices,0,0,40960\njawn_iee,ohep_income_limits,0,0,24576\njawn_iee,ontology_concepts,0,0,73728\njawn_iee,ontology_publication_versions,0,0,40960\njawn_iee,ontology_relationships,0,0,57344\njawn_iee,ontology_rules,0,0,81920\njawn_iee,ontology_terms,0,0,57344\njawn_iee,ops_settings,0,0,24576\njawn_iee,outreach_contacts,0,0,40960\njawn_iee,overpayment_claims,0,0,57344\njawn_iee,page_role_overrides,0,0,32768\njawn_iee,partner_activity_submissions,0,0,16384\njawn_iee,partner_certification_submissions,0,0,16384\njawn_iee,partner_organizations,0,0,49152\njawn_iee,per_audit_logs,0,0,40960\njawn_iee,per_configurations,0,0,24576\njawn_iee,per_consistency_checks,0,0,32768\njawn_iee,per_correction_deadlines,0,0,49152\njawn_iee,per_duplicate_claims,0,0,32768\njawn_iee,per_error_type_mappings,0,0,49152\njawn_iee,per_income_verifications,0,0,24576\njawn_iee,per_perm_samples,0,0,32768\njawn_iee,per_priority_thresholds,0,0,40960\njawn_iee,per_review_queue,0,0,57344\njawn_iee,perm_sample_cases,0,0,16384\njawn_iee,pha_waiting_list,0,0,40960\njawn_iee,phone_call_records,0,0,49152\njawn_iee,phone_system_configs,0,0,24576\njawn_iee,plain_language_audits,0,0,16384\njawn_iee,plain_language_dictionary,0,0,24576\njawn_iee,plain_language_form_assessments,0,0,32768\njawn_iee,plain_language_header_analysis,0,0,32768\njawn_iee,plain_language_policy_catalog,0,0,49152\njawn_iee,plain_language_review_queue,0,0,49152\njawn_iee,plain_language_user_tests,0,0,32768\njawn_iee,platform_documentation,0,0,40960\njawn_iee,policy_changes,0,0,16384\njawn_iee,policy_citations,0,0,57344\njawn_iee,policy_documents,0,0,49152\njawn_iee,policy_embedding_backfill_checkpoints,0,0,16384\njawn_iee,policy_query_audits,0,0,65536\njawn_iee,policy_snapshots,0,0,65536\njawn_iee,policy_sources,0,0,40960\njawn_iee,policy_variables,0,0,57344\njawn_iee,policy_variances,0,0,57344\njawn_iee,poverty_levels,0,0,49152\njawn_iee,prediction_history,0,0,32768\njawn_iee,predictive_profiles,0,0,16384\njawn_iee,privacy_notices,0,0,32768\njawn_iee,profiling_opportunities,0,0,49152\njawn_iee,program_agency_mappings,0,0,40960\njawn_iee,program_catalog,0,0,40960\njawn_iee,program_enrollments,0,0,49152\njawn_iee,program_jargon_glossary,0,0,16384\njawn_iee,program_jurisdiction_citations,0,0,49152\njawn_iee,program_legal_disclosures,0,0,40960\njawn_iee,program_parameters,0,0,49152\njawn_iee,program_rules,0,0,49152\njawn_iee,provision_ontology_mappings,0,0,24576\njawn_iee,ptig_error_analysis,0,0,65536\njawn_iee,public_faq,0,0,16384\njawn_iee,public_laws,0,0,16384\njawn_iee,public_notice_templates,0,0,49152\njawn_iee,qc_anomaly_thresholds,0,0,32768\njawn_iee,qc_arithmetic_computation,0,0,24576\njawn_iee,qc_audit_log,0,0,57344\njawn_iee,qc_data_questions,0,0,32768\njawn_iee,qc_drift_outcome_checks,0,0,49152\njawn_iee,qc_error_elements,0,0,40960\njawn_iee,qc_error_patterns,0,0,32768\njawn_iee,qc_framework_config,0,0,24576\njawn_iee,qc_gateway_submissions,0,0,24576\njawn_iee,qc_income_entries,0,0,49152\njawn_iee,qc_reviews,0,0,73728\njawn_iee,qc_state_risk_coefficients,0,0,57344\njawn_iee,qc_verification_standards,0,0,32768\njawn_iee,qualifying_activity_logs,0,0,16384\njawn_iee,rac_rule_drafts,0,0,24576\njawn_iee,rac_rule_reviews,0,0,24576\njawn_iee,rac_rules,0,0,40960\njawn_iee,rbac_audit_schedules,0,0,32768\njawn_iee,reciprocity_agreements,0,0,24576\njawn_iee,referral_partners,0,0,40960\njawn_iee,remediation_actions,0,0,49152\njawn_iee,renewal_reminders_sent,0,0,32768\njawn_iee,review_samples,0,0,16384\njawn_iee,reviewer_feedback,0,0,16384\njawn_iee,risk_assessments,0,0,32768\njawn_iee,rmp_eligibility_events,0,0,40960\njawn_iee,rmp_locator_engagement,0,0,32768\njawn_iee,rmp_sms_log,0,0,40960\njawn_iee,rule_calibration_flags,0,0,40960\njawn_iee,rule_change_logs,0,0,57344\njawn_iee,rule_extraction_logs,0,0,49152\njawn_iee,rule_fragments,0,0,131072\njawn_iee,rule_versions,0,0,16384\njawn_iee,runbook_checklist_state,0,0,24576\njawn_iee,runbook_checklist_steps,0,0,32768\njawn_iee,scenario_calculations,0,0,16384\njawn_iee,scheduler_configs,0,0,24576\njawn_iee,screener_sessions,0,0,24576\njawn_iee,search_queries,0,0,32768\njawn_iee,sebt_program_limits,0,0,49152\njawn_iee,section8_dispatch_outbox,0,0,32768\njawn_iee,section8_income_schedule,0,0,40960\njawn_iee,section_cross_references,0,0,32768\njawn_iee,security_events,0,0,57344\njawn_iee,security_exception_alert_log,0,0,16384\njawn_iee,self_employment_tax_config,0,0,8192\njawn_iee,sessions,0,0,24576\njawn_iee,signature_audit_logs,0,0,40960\njawn_iee,signature_requests,0,0,40960\njawn_iee,smc_modules,0,0,24576\njawn_iee,smi_thresholds,0,0,40960\njawn_iee,sms_outreach_log,0,0,49152\njawn_iee,snap_allotments,0,0,24576\njawn_iee,snap_asset_limits,0,0,32768\njawn_iee,snap_deductions,0,0,49152\njawn_iee,snap_drift_outcome_checks,0,0,40960\njawn_iee,solver_runs,0,0,65536\njawn_iee,ssi_program_limits,0,0,32768\njawn_iee,ssi_state_supplements,0,0,32768\njawn_iee,standard_deductions,0,0,8192\njawn_iee,standard_utility_allowances,0,0,32768\njawn_iee,state_benefit_programs,0,0,16384\njawn_iee,state_option_adoptions,0,0,40960\njawn_iee,state_options_waivers,0,0,32768\njawn_iee,state_policy_rules,0,0,32768\njawn_iee,state_tax_brackets,0,0,8192\njawn_iee,state_tax_credits,0,0,32768\njawn_iee,state_work_requirement_config,0,0,16384\njawn_iee,statutory_sources,0,0,40960\njawn_iee,supervisor_alerts,0,0,40960\njawn_iee,supervisor_equity_snapshots,0,0,32768\njawn_iee,tanf_asset_limits,0,0,16384\njawn_iee,tanf_tdp_submissions,0,0,16384\njawn_iee,tanf_time_limits,0,0,16384\njawn_iee,tanf_work_requirements,0,0,16384\njawn_iee,tax_documents,0,0,16384\njawn_iee,tax_year_ctc_config,0,0,40960\njawn_iee,tax_year_eitc_config,0,0,40960\njawn_iee,taxpayer_messages,0,0,32768\njawn_iee,taxpayer_signature_consents,0,0,32768\njawn_iee,taxslayer_returns,0,0,24576\njawn_iee,tenant_ai_configs,0,0,24576\njawn_iee,tenant_branding,0,0,40960\njawn_iee,tenant_configs,0,0,32768\njawn_iee,tenant_configurations,0,0,49152\njawn_iee,tenant_partner_org_contracts,0,0,49152\njawn_iee,tenants,0,0,65536\njawn_iee,tmsis_compliance_status,0,0,16384\njawn_iee,training_completions,0,0,49152\njawn_iee,training_jobs,0,0,40960\njawn_iee,training_modules,0,0,49152\njawn_iee,transaction_logs,0,0,57344\njawn_iee,unified_intake_sessions,0,0,40960\njawn_iee,user_consents,0,0,24576\njawn_iee,user_profiles,0,0,32768\njawn_iee,user_program_scopes,0,0,57344\njawn_iee,users,0,0,90112\njawn_iee,utility_assistance_programs,0,0,24576\njawn_iee,ux_test_findings,0,0,32768\njawn_iee,ux_test_sessions,0,0,32768\njawn_iee,verification_records,0,0,40960\njawn_iee,verification_requirements_met,0,0,57344\njawn_iee,version_check_logs,0,0,16384\njawn_iee,veteran_verifications,0,0,40960\njawn_iee,violation_traces,0,0,49152\njawn_iee,vita_benefit_referral_events,0,0,16384\njawn_iee,vita_benefit_referrals,0,0,24576\njawn_iee,vita_coordinator_overrides,0,0,40960\njawn_iee,vita_ero_attestations,0,0,49152\njawn_iee,vita_intake_sessions,0,0,122880\njawn_iee,vita_knowledge_topics,0,0,24576\njawn_iee,vita_preparer_certifications,0,0,49152\njawn_iee,vita_return_summaries,0,0,49152\njawn_iee,vita_session_documents,0,0,32768\njawn_iee,vita_site_statistics,0,0,40960\njawn_iee,vita_sites,0,0,57344\njawn_iee,vita_sponsors,0,0,32768\njawn_iee,vita_state_support,0,0,40960\njawn_iee,wcag_compliance_audits,0,0,16384\njawn_iee,wcag_issue_tracking,0,0,16384\njawn_iee,wcag_success_criteria,0,0,24576\njawn_iee,webauthn_credentials,0,0,40960\njawn_iee,webhook_delivery_logs,0,0,32768\njawn_iee,webhooks,0,0,32768\njawn_iee,wic_income_limits,0,0,32768\njawn_iee,wizard_flow_configs,0,0,65536\njawn_iee,work_notice_template_sections,0,0,24576\njawn_iee,work_notice_template_versions,0,0,24576\njawn_iee,work_notice_templates,0,0,24576\njawn_iee,work_requirement_notice_types,0,0,24576\njawn_iee,worker_production_metrics,0,0,40960\njawn_iee,workflow_gates,0,0,32768\njawn_iee,workflow_instances,0,0,32768\njawn_iee,x12_transaction_log,0,0,57344\njawn_iee,z3_rule_skip_events,0,0,40960\njawn_iee,zen_decision_tables,0,0,40960\njawn_mobile,audit_event,0,0,16384\njawn_mobile,boundary_metadata,0,0,32768\njawn_mobile,migration_history,0,0,32768\njawn_mobile,mobile_capture_session,0,0,16384\njawn_mobile,mobile_session,0,0,16384\njawn_mobile,mobile_sync_state,0,0,16384\njawn_mobile,mobile_upload_workflow,0,0,16384\njawn_policy_reference,audit_event,0,0,16384\njawn_policy_reference,citation,0,0,16384\njawn_policy_reference,comparison_snapshot,0,0,16384\njawn_policy_reference,content_fragment,0,0,16384\njawn_policy_reference,migration_history,0,0,32768\njawn_policy_reference,publication,0,0,16384\njawn_policy_reference,publication_limit,0,0,16384\njawn_policy_reference,publication_revision,0,0,16384\njawn_policy_reference,source_locator,0,0,16384\njawn_portal,audit_event,0,0,16384\njawn_portal,boundary_metadata,0,0,32768\njawn_portal,migration_history,0,0,32768\njawn_portal,portal_interaction,0,0,16384\njawn_portal,portal_preference,0,0,16384\njawn_portal,portal_session,0,0,16384\njawn_portal,portal_upload_workflow,0,0,16384\njawn_qc,_jawn_migrations,0,0,32768\njawn_qc,audit_event,0,0,16384\njawn_qc,migration_history,0,0,32768\njawn_qc,qc_batch_records,0,0,40960\njawn_qc,qc_case_batches,0,0,40960\njawn_qc,qc_cms_connections,0,0,40960\njawn_qc,qc_policy_control_thresholds,0,0,73728\njawn_qc,qc_results,0,0,49152\njawn_qc,qc_submission_audit_log,0,0,40960\njawn_qc,qc_tenant_api_keys,0,0,49152\njawn_vita,_migration_runner_history,0,0,32768\njawn_vita,audit_event,0,0,16384\njawn_vita,audit_logs,0,0,32768\njawn_vita,benefit_programs,0,0,24576\njawn_vita,consent_records,0,0,32768\njawn_vita,county_tax_rates,0,0,16384\njawn_vita,document_chunks,0,0,24576\njawn_vita,documents,0,0,16384\njawn_vita,efile_transmissions,0,0,24576\njawn_vita,ero_attestations,0,0,24576\njawn_vita,federal_tax_returns,0,0,32768\njawn_vita,fti_access_logs,0,0,32768\njawn_vita,maryland_tax_returns,0,0,24576\njawn_vita,migration_history,0,0,32768\njawn_vita,session,0,0,16384\njawn_vita,signature_records,0,0,24576\njawn_vita,statutory_sources,0,0,16384\njawn_vita,users,0,0,24576\njawn_vita,vita_intake_sessions,0,0,32768\n"
+}

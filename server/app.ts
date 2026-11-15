@@ -7,7 +7,7 @@
  * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
  * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials. When the caller turns logging on, Fastify's Pino logger writes errors and scheduled-job failures, with their stack, to standard output, replaces a database error's message with "database error <code>" in the message and the stack (keeping the code, constraint and table names), and removes the row values, hint, context, query, parameters and query options a node-postgres or PGlite error carries; it writes no line per request.
- * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
+ * Access: the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every protected /api route, and each route module or service checks its own permissions. The portfolio source inventory additionally requires config:read.
  */
 import Fastify, {LogController, type FastifyInstance} from 'fastify';
 import cookie from '@fastify/cookie';
@@ -28,6 +28,7 @@ import {
 import {registerApiDocsRoutes} from './routes/api_docs.js';
 import {Audit} from './audit/chain.js';
 import {AuthService} from './auth/service.js';
+import {DomainError} from './domain/errors.js';
 import {Federation} from './auth/federation.js';
 import {WebAuthn} from './auth/webauthn.js';
 import {BreakGlassService} from './auth/break_glass.js';
@@ -376,7 +377,20 @@ async function createCoreServices(d: Deps) {
     preApproval,
   });
 
-  registerRuleRoutes(app, {db: d.db, need, today});
+  registerRuleRoutes(app, {
+    db: d.db,
+    need,
+    today,
+    needInventory: async req => {
+      const p = await principalOf(req);
+      if (!auth.policy.has(p, 'config:read'))
+        throw new DomainError(
+          'forbidden',
+          'Configuration access is required for the portfolio source inventory.',
+          403,
+        );
+    },
+  });
   registerPolicyDocumentRoutes(app, {
     svc: new PolicyDocumentService(d.db, d.cfg, audit, alertSvc),
     principalOf,

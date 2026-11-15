@@ -1,7 +1,4 @@
 {
-  "extends": "../../policy/base.json",
-  "documents": {
-    "keepDays": 1096,
-    "maxUploadBytes": 2000000
-  }
+  "$comment": "Synthetic training deployment; inherits the common development policy without changing live agency configuration.",
+  "extends": "../../policy/synthetic-development.json"
 }

@@ -1,0 +1,168 @@
+{
+  "project": "qc-platform",
+  "database": "qcplatform",
+  "page": 15,
+  "credentialValueRedactionApplied": true,
+  "objects": [
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "access_changes",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "access_review_items",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "access_reviews",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "account_notices",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "alert_actions",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "alert_emails",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "alert_preferences",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "alert_rules",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "alerts",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "api_keys",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "audit_log",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "break_glass_requests",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "call_records",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "callback_requests",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "case_chat_facts",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "case_document_versions",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "case_documents",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "case_events",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "case_results",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    },
+    {
+      "object_kind": "rls_policy",
+      "schema_name": "public",
+      "object_name": "cases",
+      "signature": "own_agency",
+      "definition": "USING=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency)); WITH CHECK=(agency_id = ( SELECT qcp_current_agency() AS qcp_current_agency))",
+      "redactionCount": 0
+    }
+  ]
+}

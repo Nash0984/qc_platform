@@ -148,6 +148,70 @@ test('home and worklist guide a reviewer to the existing case section on desktop
         'true',
       );
     }
+    // A stale deep link must explain role denial instead of silently showing
+    // the home screen, while keeping an explicit path back to authorized work.
+    await page.setViewportSize({width: 768, height: 900});
+    await page.goto(`${BASE_URL}/#/`);
+    await page
+      .getByText(`${next.label} — ${next.head}`, {exact: true})
+      .waitFor();
+    assert.equal(
+      await page.evaluate<boolean>(
+        'document.documentElement.scrollWidth <= innerWidth + 1',
+      ),
+      true,
+      'the tablet dashboard does not overflow',
+    );
+    for (const [width, height] of [
+      [390, 844],
+      [768, 900],
+      [1280, 900],
+    ]) {
+      await page.setViewportSize({width, height});
+      await page.goto(`${BASE_URL}/#/access`);
+      await page
+        .getByRole('heading', {
+          name: 'You don’t have access to this page',
+          exact: true,
+        })
+        .waitFor();
+      await page
+        .getByText(
+          'Your account is not allowed to open this page. Your access has not changed. Contact your agency administrator if you think you need access.',
+          {exact: true},
+        )
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole('link', {name: 'Return to Home', exact: true})
+          .count(),
+        1,
+      );
+      assert.equal(
+        await page.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth + 1',
+        ),
+        true,
+        `the access explanation fits ${width}px`,
+      );
+    }
+    const returnHome = page.getByRole('link', {
+      name: 'Return to Home',
+      exact: true,
+    });
+    await returnHome.focus();
+    await page.keyboard.press('Enter');
+    await page
+      .getByText(`${next.label} — ${next.head}`, {exact: true})
+      .waitFor();
+    await page.goto(`${BASE_URL}/#/not-a-real-page`);
+    await page
+      .getByRole('heading', {name: 'Page not found', exact: true})
+      .waitFor();
+    assert.equal(
+      await page.getByRole('link', {name: 'Return to Home'}).count(),
+      1,
+    );
     // A waiting decision now leads to actual, authorized controls.
     await page.goto(`${BASE_URL}/#/my-tasks`);
     await page.locator('summary').first().click();

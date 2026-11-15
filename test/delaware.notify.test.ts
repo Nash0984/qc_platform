@@ -302,7 +302,14 @@ test('reminders: two send runs at the same time (two servers, or a slow run and 
   );
 });
 
-test('reminders: a run that held its claim past the retry wait skips messages another run has since claimed, so none goes twice', async () => {
+test('reminders: a run that held its claim past the retry wait skips messages another run has since claimed, so none goes twice', async t => {
+  // Lease renewal uses the wall clock, unlike the historical batch timestamp.
+  // Keep that clock after the batch lease, during the recipient's allowed hours.
+  // Otherwise a legitimate nighttime deferral makes this concurrency test fail.
+  t.mock.timers.enable({
+    apis: ['Date'],
+    now: new Date('2026-10-14T15:20:00Z'),
+  });
   const w = await world('slow');
   await w.n.grantConsent(w.admin, consent());
   await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));

@@ -1,8 +1,37 @@
-# QC Platform (working name)
+# QC Platform
 
 White-label SNAP Quality Control platform. Runs standalone as a sidecar (receives case extracts, holds the whole QC workflow) or embedded beside an eligibility system. Roles, duties, human decision gates, vocabulary, auth policy and workflow are agency configuration (`settings/*.json`), not code.
 
-**Status: working prototype with synthetic data. Not for production use.** Rule values (thresholds, benefit tables) are unverified placeholders and flagged as such in the UI. Open work is tracked in the Open work tracker tab of the SNAP QC Platform Requirements Specification.
+**Development status:** this is the QC Platform application, developed with synthetic records and separate from sibling JAWN products. Development verification is not production certification. Inspect current code and source-specific review evidence before making claims about policy validity, coverage or release readiness; older reports are not authoritative for today's implementation.
+
+## Repository map
+
+The repository keeps the application, policy configuration and supporting tools in separate directories:
+
+| Path                        | Purpose                                                                    |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `server/`                   | Fastify API, authentication, domain services and database migrations       |
+| `portal/`                   | React application source and frontend dependencies                         |
+| `settings/`                 | Agency configuration, policy assets and attributed source material         |
+| `test/`                     | Automated regression and synthetic browser tests                           |
+| `scripts/`                  | Application administration, setup and quality checks                       |
+| `tools/`                    | Reusable developer and corpus-processing tools                             |
+| `ml_pipeline/`              | Machine-learning data preparation and validation                           |
+| `research/`, `analysis/`    | Source-backed research, inventory indexes and analysis code                |
+| `docs/`                     | Architecture, operating procedures and engineering conventions             |
+| `artifacts/mockup-sandbox/` | Separate design sandbox; not the application implementation                |
+| `generated-artifacts/`      | Local corpus captures, exports and verification outputs; excluded from Git |
+| `data/`, `public/`          | Local database files and compiled frontend output; excluded from Git       |
+
+Keep source in these existing areas rather than creating parallel application roots. Follow [the engineering conventions](docs/CONVENTIONS.md) for file headers, naming, script registration and checks. Preserve third-party attribution through `REUSE.toml` and `LICENSES/`.
+
+For the consolidated rules corpus, start with [the inventory entry point](research/rules-inventory/README.md) and its machine-readable index. Generated downloads are outputs of that inventory, not competing registers. They and the local database are not recovered by cloning Git: retain their verified backups separately.
+
+The three retained plans under `docs/task-history/` are versioned historical project records, not current execution instructions. Platform state under `.local/` remains excluded. Corpus source captures remain valuable reusable evidence even when stored outside Git; their manifests do not replace the underlying bytes.
+
+See [corpus preservation and portability](research/rules-inventory/PRESERVATION.md) for the full asset categories and remaining restore requirements. `npm run rules:portability:audit` verifies the saved archive and audits excluded project artifacts; it is not a semantic rules review or an off-machine backup.
+
+For the configured Replit preview, isolated owner database and owner-account setup, follow [the Replit setup instructions](replit.md). The generic commands below also support other development environments; they do not replace that preview configuration.
 
 ## Run it
 
@@ -10,7 +39,7 @@ Claude Code cloud sessions run these steps on their own through `.claude/hooks/s
 
 ```
 nvm use                          # the Node version in .nvmrc (on Windows, nvm-windows: nvm install, then nvm use, with that version)
-npm install -g npm@<version>     # the version in devEngines.packageManager in package.json; npm 12 runs no package install script unless allowScripts in package.json approves it
+npm --version                   # use a working npm satisfying package.json; no exact npm release is currently pinned
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
@@ -29,7 +58,7 @@ npm run typecheck
 
 Demo logins: `reviewer1@`, `supervisor@`, `director@`, `county@`, `policy@`, `corrective@`, `fns@`, `admin@`, `auditor@demo.example`; password `Demo-Passphrase-2026!`. First login forces authenticator enrolment: scan the QR, or type the key into any TOTP app. Seeding is refused when `NODE_ENV=production`.
 
-Data lives in an embedded Postgres (PGlite) under `./data`. No hosting or external database is assumed; the SQL is plain Postgres so any server can replace it later.
+Local data lives in an embedded Postgres (PGlite) under `./data`; hosted PostgreSQL is also supported through the documented database configuration. The configured Replit owner preview deliberately uses its isolated local database. See [database operations](docs/DATABASE.md); never point development or tests at another product's database.
 
 ## Docs
 

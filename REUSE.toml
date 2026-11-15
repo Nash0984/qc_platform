@@ -11,7 +11,6 @@ SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
 # Third-party files below keep their own authors and license. scripts/check_headers.ts skips them.
-
 # shadcn/ui components copied into the project.
 [[annotations]]
 path = "portal/components/ui/**"

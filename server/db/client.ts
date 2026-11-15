@@ -34,6 +34,7 @@ const MIGRATIONS = [
   'schema.sql',
   '001_software_owner_review.sql',
   '002_clerk_identity.sql',
+  '003_software_owner_role_grants.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

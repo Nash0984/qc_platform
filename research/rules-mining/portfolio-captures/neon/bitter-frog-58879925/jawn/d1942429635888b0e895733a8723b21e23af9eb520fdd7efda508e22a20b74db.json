@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "bitter-frog-58879925",
+    "branchId": "br-snowy-scene-b427x31r",
+    "database": "jawn"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/bitter-frog-58879925/jawn-400.json",
+  "rawCaptureSha256": "d1942429635888b0e895733a8723b21e23af9eb520fdd7efda508e22a20b74db",
+  "sourceObjectCount": 472,
+  "offset": 400,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": [
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_time_penalty",
+      "signature": "internal, internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_time_penalty(internal, internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_time_penalty$function$\n",
+      "definitionSha256": "79c91fd7d4111a5a54fee1db4f4423619ee41713d380b7f3fea516c7e0c6e9f3",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_time_picksplit",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_time_picksplit(internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_time_picksplit$function$\n",
+      "definitionSha256": "54e0ce28388af1779910ed63a9a8be157665554d8d1e95572732edae2b37ce41",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_time_same",
+      "signature": "gbtreekey16, gbtreekey16, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_time_same(gbtreekey16, gbtreekey16, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_time_same$function$\n",
+      "definitionSha256": "dfc3c8f25ba34c565c0536e0e099231b3e7c64d620234dcda07af021edab5eba",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_time_sortsupport",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_time_sortsupport(internal)\n RETURNS void\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_time_sortsupport$function$\n",
+      "definitionSha256": "af2373f42b8a97303a29963f8b8b27cd416402746865d85c0e4179bb5a9497ae",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_time_union",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_time_union(internal, internal)\n RETURNS gbtreekey16\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_time_union$function$\n",
+      "definitionSha256": "cd6c4643d69d0e85233eb43ff9e6c2f05cf2262001c03ad710ffb0b472ab2bb2",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_timetz_compress",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_timetz_compress(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_timetz_compress$function$\n",
+      "definitionSha256": "ae978aebdb207aca126c0f3d163303c7344dc7cafc177c1524255438d165176d",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_timetz_consistent",
+      "signature": "internal, time with time zone, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_timetz_consistent(internal, time with time zone, smallint, oid, internal)\n RETURNS boolean\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_timetz_consistent$function$\n",
+      "definitionSha256": "c36dee264b75fcb8175d4b406618065732a1161e0513b79a40fc7bc4f0b7e3c2",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_compress",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_compress(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_compress$function$\n",
+      "definitionSha256": "31442e566b971b719d7377c88ce11dd35faf73bde1027f00b8db8bab78a23230",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_consistent",
+      "signature": "internal, timestamp without time zone, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_consistent(internal, timestamp without time zone, smallint, oid, internal)\n RETURNS boolean\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_consistent$function$\n",
+      "definitionSha256": "7ebb4007deb94613f3a7b4d77ea4327992efd41b19e42f58fa4d4256d465a793",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_distance",
+      "signature": "internal, timestamp without time zone, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_distance(internal, timestamp without time zone, smallint, oid, internal)\n RETURNS double precision\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_distance$function$\n",
+      "definitionSha256": "a2b523136366339e241c81b312c75549e5795388e6321ac5efff3532cc61f72c",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_fetch",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_fetch(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_fetch$function$\n",
+      "definitionSha256": "17afcfdb115dd6423942d69ff8c02b36c7f9111528a70e24bd3fb55aa4df9a03",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_penalty",
+      "signature": "internal, internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_penalty(internal, internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_penalty$function$\n",
+      "definitionSha256": "9a26b00bb1e735137be9f325f83ff1d8c287c7c44936b6c9a68bc5e14cb43711",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_picksplit",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_picksplit(internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_picksplit$function$\n",
+      "definitionSha256": "cc5930d9ee510276230a906ae658be5b81aa73d2735169010f74074c7b80b787",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_same",
+      "signature": "gbtreekey16, gbtreekey16, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_same(gbtreekey16, gbtreekey16, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_same$function$\n",
+      "definitionSha256": "06719222111ca961ef2bf4177c63fdbb4dec9d5b1c7ebe0c8691769d13c33d52",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_sortsupport",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_sortsupport(internal)\n RETURNS void\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_sortsupport$function$\n",
+      "definitionSha256": "6b59ab905967ae93acdfa2010d5f0740a4ead83815313e48bd917035faf0cfec",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_ts_union",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_ts_union(internal, internal)\n RETURNS gbtreekey16\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_ts_union$function$\n",
+      "definitionSha256": "f396b3b4976d3210682972fea8aeb5cda0c993e042149a7e6e8fac19eadfc82c",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_tstz_compress",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_tstz_compress(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_tstz_compress$function$\n",
+      "definitionSha256": "442bc7a6e067b8d33fa004a9e3c50f492adc97bc754956610aedf2bb9762cd04",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_tstz_consistent",
+      "signature": "internal, timestamp with time zone, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_tstz_consistent(internal, timestamp with time zone, smallint, oid, internal)\n RETURNS boolean\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_tstz_consistent$function$\n",
+      "definitionSha256": "dcaef6821bdc546196e7460514c9f9dc7f36d9e379bf0a574198407c26283759",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_tstz_distance",
+      "signature": "internal, timestamp with time zone, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_tstz_distance(internal, timestamp with time zone, smallint, oid, internal)\n RETURNS double precision\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_tstz_distance$function$\n",
+      "definitionSha256": "119cc4c706b681aba782fefb56088a76f2956e260d657159ac008ea3e28c86be",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_compress",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_compress(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_compress$function$\n",
+      "definitionSha256": "1f529086db2f3c73e309103eaeba2824faad3bbec5c1959613fa019f1477a58c",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_consistent",
+      "signature": "internal, uuid, smallint, oid, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_consistent(internal, uuid, smallint, oid, internal)\n RETURNS boolean\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_consistent$function$\n",
+      "definitionSha256": "fb3549c9e6f81e6294f809d7e06883bb840d5d4c7a18d1c59f717b6a1680c27b",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_fetch",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_fetch(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_fetch$function$\n",
+      "definitionSha256": "f116f8ba5bcf97d37d6f013073de305a78de958809fbef1c6dafadf2a7593028",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_penalty",
+      "signature": "internal, internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_penalty(internal, internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_penalty$function$\n",
+      "definitionSha256": "3550755097b740f8cc00262b93e1feb1c9d47b5fa2c8cfc7e96a2303bd81b4a1",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_picksplit",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_picksplit(internal, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_picksplit$function$\n",
+      "definitionSha256": "7539fffa2646515a873d3eeede4346727bddd66b58ab6e3485a51d4c77c2daf2",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_same",
+      "signature": "gbtreekey32, gbtreekey32, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_same(gbtreekey32, gbtreekey32, internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_same$function$\n",
+      "definitionSha256": "a2f37caa1284591644e2176e1b6f2ea7f7cd29bca41f9802a167d908e12ba759",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_sortsupport",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_sortsupport(internal)\n RETURNS void\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_sortsupport$function$\n",
+      "definitionSha256": "37e14f165f7889c71361ff5ca1d4eab52aea4d5670da3385974c92e38a21e7c3",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_uuid_union",
+      "signature": "internal, internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_uuid_union(internal, internal)\n RETURNS gbtreekey32\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_uuid_union$function$\n",
+      "definitionSha256": "c0f9a09e788626260e2a8bad622ce2deb8d07a5494dfadfd820eef0a1a54485c",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_var_decompress",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_var_decompress(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_var_decompress$function$\n",
+      "definitionSha256": "87120d7a529f1e675268272a87ec6b35c49f7820f4369e00825992b8571fef05",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_var_fetch",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_var_fetch(internal)\n RETURNS internal\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_var_fetch$function$\n",
+      "definitionSha256": "f54ac626c2c0b32e39063442a3a0ff4c083c1bb59ed77e2481d83d3bd962b62e",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbt_varbit_sortsupport",
+      "signature": "internal",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbt_varbit_sortsupport(internal)\n RETURNS void\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbt_varbit_sortsupport$function$\n",
+      "definitionSha256": "f4a083db350584a6e002940549c9fbca57f71bf9c61357b0ec659626d4fb490a",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey16_in",
+      "signature": "cstring",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey16_in(cstring)\n RETURNS gbtreekey16\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_in$function$\n",
+      "definitionSha256": "ccba3ac5a6d6629c909c4570e9b52cf298711840f02c0c0a99cfc670f2444906",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey16_out",
+      "signature": "gbtreekey16",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey16_out(gbtreekey16)\n RETURNS cstring\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_out$function$\n",
+      "definitionSha256": "2402f2a79f21babed107aee6c0e07f8b434c6cf1a892eedab3a6f9b742a235e0",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey2_in",
+      "signature": "cstring",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey2_in(cstring)\n RETURNS gbtreekey2\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_in$function$\n",
+      "definitionSha256": "d4b9a3cd88738cde2a81ae19c93f4ee7f31c710bedc374884e2c91f7bfc9bc45",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey2_out",
+      "signature": "gbtreekey2",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey2_out(gbtreekey2)\n RETURNS cstring\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_out$function$\n",
+      "definitionSha256": "afd943838cbd7ddfa10da379c6038b548507fc99426ef3d0695445a496bcf200",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey32_in",
+      "signature": "cstring",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey32_in(cstring)\n RETURNS gbtreekey32\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_in$function$\n",
+      "definitionSha256": "2bc688a710e400e28c6c90a0f1e151220e51c1b0927dd075a160e88b8f825a40",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey32_out",
+      "signature": "gbtreekey32",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey32_out(gbtreekey32)\n RETURNS cstring\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_out$function$\n",
+      "definitionSha256": "dfa56392cd38150d9ed00885c0849cbd7a6dd171342eb8e0dbe35440d0db5692",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey4_in",
+      "signature": "cstring",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey4_in(cstring)\n RETURNS gbtreekey4\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_in$function$\n",
+      "definitionSha256": "d42e7ff01126aafcc0d76beb4111b58ad6d4a1cf1d5560283820caa91f2d4f8f",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey4_out",
+      "signature": "gbtreekey4",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey4_out(gbtreekey4)\n RETURNS cstring\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_out$function$\n",
+      "definitionSha256": "4d0055524e07f28fb80d542920989091ff80db7edaa0e2bbce21ef082ff40238",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey8_in",
+      "signature": "cstring",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey8_in(cstring)\n RETURNS gbtreekey8\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_in$function$\n",
+      "definitionSha256": "b2f8981c28e4fa01c3908c04c7d0cfe31045174a7082c029f490e666dd711b5f",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey8_out",
+      "signature": "gbtreekey8",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey8_out(gbtreekey8)\n RETURNS cstring\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_out$function$\n",
+      "definitionSha256": "6683fc8f02b6727b93ee98b637d2977c59a370f74e4569749119dccd0ccd013b",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey_var_in",
+      "signature": "cstring",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey_var_in(cstring)\n RETURNS gbtreekey_var\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_in$function$\n",
+      "definitionSha256": "8173e847cedd8b545ece5cf362b6ae6d6fd3812d370bb533deec6d7b39cd30e5",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gbtreekey_var_out",
+      "signature": "gbtreekey_var",
+      "definition": "CREATE OR REPLACE FUNCTION public.gbtreekey_var_out(gbtreekey_var)\n RETURNS cstring\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gbtreekey_out$function$\n",
+      "definitionSha256": "e303c38cc4aaccd5b295a63020b7ceb8702232537907880992d1cecee36e7428",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "gist_translate_cmptype_btree",
+      "signature": "integer",
+      "definition": "CREATE OR REPLACE FUNCTION public.gist_translate_cmptype_btree(integer)\n RETURNS smallint\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$gist_translate_cmptype_btree$function$\n",
+      "definitionSha256": "4c221aeab4f1869f38228038e36f602befe4a88ff7b4dc30df9a69acc4513216",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "int2_dist",
+      "signature": "smallint, smallint",
+      "definition": "CREATE OR REPLACE FUNCTION public.int2_dist(smallint, smallint)\n RETURNS smallint\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$int2_dist$function$\n",
+      "definitionSha256": "2be463cddafed5d9ec1d7854c212536161432d7fe82151fe7ea16021093836d2",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "int4_dist",
+      "signature": "integer, integer",
+      "definition": "CREATE OR REPLACE FUNCTION public.int4_dist(integer, integer)\n RETURNS integer\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$int4_dist$function$\n",
+      "definitionSha256": "af276df3bd2e20e2623d2a008e5ef4eb697bb597e1430b696ca7c5f2624b3fd0",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "int8_dist",
+      "signature": "bigint, bigint",
+      "definition": "CREATE OR REPLACE FUNCTION public.int8_dist(bigint, bigint)\n RETURNS bigint\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$int8_dist$function$\n",
+      "definitionSha256": "7539be3b098eed084df0e184b219f0904fef4e534735f302553b2dcce871f984",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "interval_dist",
+      "signature": "interval, interval",
+      "definition": "CREATE OR REPLACE FUNCTION public.interval_dist(interval, interval)\n RETURNS interval\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$interval_dist$function$\n",
+      "definitionSha256": "c90e1373d4e6ce8e36f75d391a2b41fdf1a0562def4aa887e8101ddc60951e3d",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "oid_dist",
+      "signature": "oid, oid",
+      "definition": "CREATE OR REPLACE FUNCTION public.oid_dist(oid, oid)\n RETURNS oid\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$oid_dist$function$\n",
+      "definitionSha256": "170b904520ccf88512e0b7e6eefb3630f5eb9c99d013707b7d947899a916b306",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "time_dist",
+      "signature": "time without time zone, time without time zone",
+      "definition": "CREATE OR REPLACE FUNCTION public.time_dist(time without time zone, time without time zone)\n RETURNS interval\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$time_dist$function$\n",
+      "definitionSha256": "2c74a65dbff9c632ce28105c127abe643fb8b10d4cadbaed57abcd45e151e010",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    },
+    {
+      "object_kind": "routine",
+      "schema_name": "public",
+      "object_name": "ts_dist",
+      "signature": "timestamp without time zone, timestamp without time zone",
+      "definition": "CREATE OR REPLACE FUNCTION public.ts_dist(timestamp without time zone, timestamp without time zone)\n RETURNS interval\n LANGUAGE c\n IMMUTABLE PARALLEL SAFE STRICT\nAS '$libdir/btree_gist', $function$ts_dist$function$\n",
+      "definitionSha256": "fdefe94856f6ed88723ebdb28c1f9b61f901fbd1c9b3a5884144ce64baf247cf",
+      "observedAt": "2026-11-12T22:56:41.545Z",
+      "transactionSnapshot": "47105:47105:"
+    }
+  ]
+}

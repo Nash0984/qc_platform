@@ -7,7 +7,7 @@
  * @see NIST SP 800-53 Rev. 5 AC-2(h), AC-2(12), AC-5; HG-14; docs/ACCOUNT_MANAGEMENT.md; docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: staff names and what happened to their accounts, and the roles on privileged role requests with the reason typed for a decision; no case data.
- * Access: open with access:notices (security manager, security auditor). With ops:read the page also reads System health to say when the automatic account checks are off. "Mark as looked at" needs access:review. Nobody sees notices about their own account here. The role requests show for the required role of gate HG-14, read from the settings; deciding one needs that role, a fresh second factor and no user:admin, checked by the server.
+ * Access: open with access:notices (security manager, security auditor). With ops:read the page also reads System health to say when the automatic account checks are off. "Mark as looked at" needs access:review. Nobody sees notices about their own account here. The role requests show for the required role of gate HG-14 and the software owner; owner decisions require enabled solo approval and are distinctly audited by the server.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -93,8 +93,18 @@ interface Grant {
 }
 const names = (roles: string[]) => roles.map(roleName).join(', ');
 
-/** Privileged role requests that wait for the role of gate HG-14. Shown only to people with that role. */
-function RoleGrants({decider}: {decider: string}) {
+/** Privileged role requests; owners can decide only when solo approval is explicitly enabled. */
+function RoleGrants({
+  decider,
+  isOwner,
+  canDecide,
+  soloApproval,
+}: {
+  decider: string;
+  isOwner: boolean;
+  canDecide: boolean;
+  soloApproval: boolean;
+}) {
   const {data, error, loading, reload} = useApi<Grant[]>(
     '/api/admin/role-grants',
   );
@@ -135,10 +145,19 @@ function RoleGrants({decider}: {decider: string}) {
         Privileged role requests
       </h2>
       <p className="usa-hint mb-3">
-        An administrator asks for a privileged role, or to turn back on a
-        turned-off account that has one. The {who} approves or refuses it, but
-        never a request they sent or one about their own account.
+        {isOwner
+          ? soloApproval
+            ? 'Your software-owner account may decide these requests under explicitly authorized solo approval. Any such decision is recorded as a single-owner exception, not an independent review.'
+            : `You can review these requests, but an independent ${who} must decide them.`
+          : `An administrator asks for a privileged role, or to turn back on a turned-off account that has one. The ${who} approves or refuses it, but never a request they sent or one about their own account.`}
       </p>
+      {!canDecide && (data?.length ?? 0) > 0 && (
+        <p className="usa-hint mb-3">
+          {isOwner
+            ? 'Decision controls are unavailable because independent approval is required.'
+            : 'Decision controls are unavailable to this account. An authorized, separate reviewer must decide.'}
+        </p>
+      )}
       <Panel>
         {!data?.length ? (
           <Empty>No requests are waiting.</Empty>
@@ -161,17 +180,26 @@ function RoleGrants({decider}: {decider: string}) {
                     {g.requestedByName}, {when(g.requestedAt)}
                   </TableCell>
                   <TableCell>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setOpen(g)}
-                    >
-                      Decide
-                      <span className="usa-sr-only">
-                        {' '}
-                        the request for {g.userName}
+                    {canDecide && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setOpen(g)}
+                      >
+                        Decide
+                        <span className="usa-sr-only">
+                          {' '}
+                          the request for {g.userName}
+                        </span>
+                      </Button>
+                    )}
+                    {!canDecide && (
+                      <span className="text-sm text-muted-foreground">
+                        {isOwner
+                          ? 'Independent approval required'
+                          : 'A separate reviewer must decide'}
                       </span>
-                    </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -231,6 +259,8 @@ export default function SecurityNotices() {
     '/api/how-it-works',
   );
   const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
+  const isOwner = S.me?.softwareOwner?.enabled === true;
+  const soloApproval = S.me?.softwareOwner?.soloApproval === true;
   // The account checks that make these notices run only on a server set to run scheduled work. System health reports whether they ran lately.
   const ops = useApi<{accountWatch?: {running?: boolean}}>(
     has('ops:read') ? '/api/ops/status' : null,
@@ -264,11 +294,17 @@ export default function SecurityNotices() {
           until they run. Ask the platform team to turn them on.
         </Banner>
       )}
-      {decider &&
-        (S.me?.softwareOwner?.enabled === true ||
-          S.me?.user?.roles.includes(decider) === true) && (
-          <RoleGrants decider={decider} />
-        )}
+      {decider && (isOwner || S.me?.user?.roles.includes(decider) === true) && (
+        <RoleGrants
+          decider={decider}
+          isOwner={isOwner}
+          soloApproval={soloApproval}
+          canDecide={
+            (isOwner && soloApproval) ||
+            (S.me?.user?.roles.includes(decider) === true && !has('user:admin'))
+          }
+        />
+      )}
       {!has('access:review') && (
         <Banner tone="info">
           You can read these notices. Only the security manager can mark them as

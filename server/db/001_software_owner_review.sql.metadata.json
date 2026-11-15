@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "438c438c1ad9555d788cf18bc738352a2f5a5a1ba34f0d7259cfc7a9074dee6d",
+  "description": "Adds auditable solo-owner access-review approval while preserving independent review by default.",
+  "module": "db/001_software_owner_review",
+  "dataHandled": "Access-review decisions and the software-owner role relationship.",
+  "access": "Trusted database migration; its trigger enforces software-owner identity for self-review."
+}

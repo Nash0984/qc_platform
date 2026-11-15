@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "connector": "Neon",
+    "projectId": "billowing-cell-59957064",
+    "branchId": "br-sweet-wildflower-b78ytdsy",
+    "database": "neondb"
+  },
+  "rawCapture": "generated-artifacts/source-census/neon/definitions/billowing-cell-59957064/neondb-0.json",
+  "rawCaptureSha256": "8e66459e2e772de3a1c5c2d43458c86d7b36a08372221e48b020bc67447202ef",
+  "sourceObjectCount": 0,
+  "offset": 0,
+  "inspection": "discovered_unread",
+  "scope": "Full definition text for queried routines, constraints, views, triggers, column defaults, indexes, row-security policies and enums. Semantic review, authority verification, other object kinds and table rows remain pending. Separate read-only statement snapshots.",
+  "objects": []
+}

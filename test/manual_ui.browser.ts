@@ -140,6 +140,27 @@ test('the live manual keeps source identity, rules, edition history and streamin
       await page.locator('.pm-manual').innerText(),
       /Current edition/,
     );
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({width, height: 900});
+      const sourceWidth = await page.evaluate<number>(
+        'document.querySelector(".pm-section-source-text").getBoundingClientRect().width',
+      );
+      assert.ok(
+        sourceWidth >= 360,
+        `policy prose retains a readable width at ${width}px (got ${sourceWidth}px)`,
+      );
+      assert.ok(
+        await page.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth + 1',
+        ),
+        `manual stays within the viewport at ${width}px`,
+      );
+    }
+    await page.setViewportSize({width: 1280, height: 900});
+    await page.evaluate('window.scrollTo(0, 0)');
+    await page.screenshot({
+      path: `${out}/living-policy-manual-reader-desktop.png`,
+    });
     const fingerprint = page.locator('.pm-source-fingerprint');
     await fingerprint.locator('summary').click();
     assert.match(

@@ -67,6 +67,8 @@ elif [ "$mode" = setup ] || [ "$mode" = setup-secret ]; then
   echo 'This copy uses data/replit-owner. It did not change the demo preview.'
   echo 'To use it in preview, change Start application to: bash scripts/replit_owner.sh start'
 else
+  # Reject accidental public scanner mappings before opening any listeners.
+  python3 -I scripts/check_replit_network.py
   if [ ! -d "$QCP_DB_DIR" ]; then
     echo "Set up the first account in a private Shell before starting this copy." >&2
     exit 1
