@@ -27,3 +27,15 @@ workflow startup. The network guard detects unwanted HTTP test mappings, but
 does not prevent the platform from creating them. A Unix-socket transport
 experiment failed the real Clerk cookie/session lifecycle and was removed;
 do not claim that transport or universal auto-discovery prevention is working.
+
+Prefer non-listening fixtures for isolated native-auth browser coverage, and keep
+live identity-provider tests separate.
+
+**Why:** Loopback HTTP test listeners can become externally mapped. Browser
+request interception can exercise the native application and its real
+authorization hooks without opening a listener, but it does not reproduce every
+network protocol characteristic or external identity-provider lifecycle.
+
+**How to apply:** Preserve password and passkey checks in these fixtures. Do not
+present buffered in-process responses as proof of progressive streaming, TLS,
+proxy behavior, or live Clerk interoperability.

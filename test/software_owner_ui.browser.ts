@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {cpSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 interface Me {
@@ -34,7 +35,9 @@ test('every advertised page opens for an owner-only account, with usable desktop
     cfg.softwareOwnership.soloApproval = true;
     cfg.softwareOwnership.localSignIn = true;
   });
-  cpSync('public', WEB_ROOT, {recursive: true});
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+    recursive: true,
+  });
   const browser = await chromium.launch(pdfBrowserOptions());
   try {
     await claimSoftwareOwner(
@@ -71,10 +74,10 @@ test('every advertised page opens for an owner-only account, with usable desktop
       owner,
       'Synthetic solo owner assignment',
     );
-    await e.app.listen({port: 3999, host: '127.0.0.1'});
     const context = await browser.newContext({
       viewport: {width: 1365, height: 900},
     });
+    await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');
     await context.addCookies([
       {
