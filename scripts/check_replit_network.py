@@ -15,7 +15,7 @@ import tomllib
 
 def check(path: Path) -> list[str]:
     """Return violations of the deliberately limited development network boundary."""
-    expected = {3310: None, 3311: None, 5000: 80, 23636: 3000}
+    expected = {3310: None, 3311: None, 5000: 80}
     with path.open("rb") as config_file:
         config = tomllib.load(config_file)
     ports = config.get("ports", [])

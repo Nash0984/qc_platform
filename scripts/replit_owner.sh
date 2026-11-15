@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Sets up the first persistent software owner in an isolated, unseeded Replit development database, claims an existing operator-identified account, or starts that copy. Never promotes a demo fixture.
+# @file Sets up the first persistent software owner in an isolated, unseeded Replit development database, claims an existing operator-identified account, or rebuilds and starts that copy. Never promotes a demo fixture.
 # @module scripts/replit_owner
 # @see scripts/create_admin.ts
 # @remarks
@@ -75,6 +75,10 @@ else
   fi
   # The running app does not need the temporary bootstrap credential.
   unset QCP_OWNER_INITIAL_PASSWORD
+  # public/ is generated and deliberately untracked. Rebuild from the checked-out
+  # portal so a fresh clone or branch change cannot serve missing or stale assets.
+  # A failed build stops startup instead of leaving a misleading API-only preview.
+  NODE_ENV=production npm run build
   # The preview scanner is local, TLS-wrapped, version-checked and tested with
   # synthetic clean and EICAR content before the app starts. Uploads still fail
   # closed if the optional scanner cannot be started.

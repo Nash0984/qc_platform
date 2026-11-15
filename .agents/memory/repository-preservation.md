@@ -3,6 +3,18 @@ name: Repository preservation
 description: Durable project records versus platform-local state and original uploads.
 ---
 
+Keep the running application workspace on `main` unless the owner explicitly
+requests another branch. Inspect historical branches without switching this
+shared checkout.
+
+**Why:** The owner explicitly requires `main`. An older feature-branch checkout
+removed the current startup scripts and generated entry page from the active
+workspace even though current work was already committed on `main`.
+
+**How to apply:** Verify the checked-out branch and upstream before repairs.
+Use `git show` for historical inspection; preserve committed feature branches
+instead of resetting them.
+
 Keep durable project plans in normal versioned documentation, not `.local/`.
 
 **Why:** An automated checkpoint removed manually committed `.local/tasks/`

@@ -30,7 +30,7 @@
     "scan:secrets": "tsx scripts/scan_secrets.ts .",
     "check:headers": "tsx scripts/check_headers.ts",
     "check:preview-network": "python3 -I scripts/check_replit_network.py",
-    "check:links": "remark . --frail --quiet --no-stdout --ignore-pattern \"settings/screening/giannella-snap-qc/**\" --ignore-pattern \".claude/**\"",
+    "check:links": "remark . --frail --quiet --no-stdout --ignore-path .gitignore --ignore-pattern \"settings/screening/giannella-snap-qc/**\" --ignore-pattern \".claude/**\"",
     "headers:fix": "tsx scripts/check_headers.ts --fix",
     "hooks": "git config core.hooksPath .githooks",
     "test:fast": "bash scripts/test_tier.sh fast",
