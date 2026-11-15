@@ -16,6 +16,9 @@ import tomllib
 def check(path: Path) -> list[str]:
     """Return violations of the deliberately limited development network boundary."""
     expected = {3310: None, 3311: None, 5000: 80}
+    # Replit may restore forwarding for the registered historical design artifact
+    # even when its workflow is stopped. It is not an internal scanner listener.
+    optional_artifact_port = 23636
     with path.open("rb") as config_file:
         config = tomllib.load(config_file)
     ports = config.get("ports", [])
@@ -28,7 +31,9 @@ def check(path: Path) -> list[str]:
             errors.append("each port entry must be a table")
             continue
         local = entry.get("localPort")
-        if type(local) is not int or local not in expected:
+        if type(local) is not int or (
+            local not in expected and local != optional_artifact_port
+        ):
             errors.append(
                 "unexpected local port; review the preview network policy"
             )
@@ -39,7 +44,14 @@ def check(path: Path) -> list[str]:
         if entry.get("exposeLocalhost", False) is not False:
             errors.append(f"port {local} must not enable localhost exposure")
         external = entry.get("externalPort")
-        if expected[local] is None:
+        if local == optional_artifact_port:
+            if "externalPort" in entry and (
+                type(external) is not int
+                or not 1 <= external <= 65535
+                or external in (80, 3310, 3311)
+            ):
+                errors.append("design artifact has an invalid external mapping")
+        elif expected[local] is None:
             if "externalPort" in entry:
                 errors.append(
                     f"internal service port {local} must not be mapped externally"
