@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 
 test('rule coverage inventory is understandable, navigable, and responsive', async () => {
@@ -29,14 +30,16 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
   const out = 'generated-artifacts/reports/verification';
   mkdirSync(out, {recursive: true});
   const e = await apiEnv();
-  cpSync('public', WEB_ROOT, {recursive: true});
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+    recursive: true,
+  });
   const browser = await chromium.launch(pdfBrowserOptions());
   const errors: string[] = [];
   const results: object[] = [];
   try {
     const jar = await e.signin('director@demo.example');
-    await e.app.listen({port: 3999, host: '127.0.0.1'});
     const context = await browser.newContext();
+    await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');
     await context.addCookies([
       {
@@ -135,25 +138,40 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
           {times: 1},
         );
       }
-      await supplements.getByText('Inspect original asset', {exact: true}).first().click();
+      await supplements
+        .getByText('Inspect original asset', {exact: true})
+        .first()
+        .click();
       if (label === 'phone') {
         await supplements.getByRole('alert').waitFor();
-        await supplements.getByRole('button', {name: 'Try again', exact: true}).click();
+        await supplements
+          .getByRole('button', {name: 'Try again', exact: true})
+          .click();
       }
-      const originalAsset = supplements.getByLabel('Original source asset content').first();
+      const originalAsset = supplements
+        .getByLabel('Original source asset content')
+        .first();
       await originalAsset.waitFor();
       assert.match(await originalAsset.innerText(), /jurisdiction_code/);
       await supplements
         .getByText('Enclosing source record and provenance', {exact: true})
         .first()
         .click();
-      await supplements.getByLabel('Original asset source context').first().waitFor();
+      await supplements
+        .getByLabel('Original asset source context')
+        .first()
+        .waitFor();
       assert.match(
-        await supplements.getByLabel('Original asset source context').first().innerText(),
+        await supplements
+          .getByLabel('Original asset source context')
+          .first()
+          .innerText(),
         /description/,
       );
       assert.ok(
-        await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),
+        await page.evaluate(
+          'document.documentElement.scrollWidth <= window.innerWidth + 1',
+        ),
         `${label}: opening source content must not create horizontal page overflow`,
       );
       await originalAsset.scrollIntoViewIfNeeded();
@@ -219,7 +237,9 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       );
       assert.ok(
         exported.supplemental.records
-          .filter((record: {kind: string}) => record.kind === 'database_definition')
+          .filter(
+            (record: {kind: string}) => record.kind === 'database_definition',
+          )
           .every(
             (record: {capturedValue: {definition?: string}}) =>
               typeof record.capturedValue.definition === 'string',
@@ -263,7 +283,9 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       assert.equal(exported.databaseSchemaCapture.matchesSourceBytes, true);
       assert.equal(exported.databaseSchemaCapture.queryObservedAt, null);
       const glossaryDownload = page.waitForEvent('download');
-      await page.getByRole('button', {name: 'Download projection glossary CSV'}).click();
+      await page
+        .getByRole('button', {name: 'Download projection glossary CSV'})
+        .click();
       const glossaryFile = await glossaryDownload;
       assert.equal(
         glossaryFile.suggestedFilename(),

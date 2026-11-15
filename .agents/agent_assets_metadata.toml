@@ -532,3 +532,31 @@ mtime_ms = 1794707528543
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/41dc72d0-a7ba-438a-b7e4-8f6b63a84dc7/60c591bc-8654-4a14-b0d3-9c7ab5dd96c3"
 storage_version_token = "1794707545402267"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "68p7y68xdQf5Rswa3AC1c"
+uri = "file://generated-artifacts/reports/verification/browser-verification.html"
+type = "html"
+title = "QC Platform — browser verification results"
+description = "All 720 role/screen checks, 377 tab checks, verified account and case handoff workflows, retained failures/rechecks, and explicit untested areas."
+logical_id = "d2009a71-7c83-4362-9528-c1e81d20736a"
+content_hash = "sha256:fbdfe699d606f16ce9d33f6a926ce6de80f63020441ce1b1ca465b1abff5dc67"
+size = 1520353
+mtime_ms = 1794712639409
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d2009a71-7c83-4362-9528-c1e81d20736a/d864dd63-b717-45cf-9894-ea75f0a3554d"
+storage_version_token = "1794712680166563"
+content_type = "text/html"
+
+[[outputs]]
+id = "t_M9h-m63m2SwCMJMilop"
+uri = "file://generated-artifacts/reports/verification/browser-verification.json"
+type = "unspecified"
+title = "Machine-readable browser verification evidence"
+description = "Per-role screen outcomes, observed API responses and controls, authentication checks, saved-record assertions and supporting test totals."
+logical_id = "d5efdfcd-ac18-4575-bf62-e3e5a3f6556f"
+content_hash = "sha256:1139b08f423b58699c2bbba9ed1dcb7a56f28132682d3577c6edf0af6fee14ed"
+size = 1124561
+mtime_ms = 1794712639405
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d5efdfcd-ac18-4575-bf62-e3e5a3f6556f/1e8cc834-d5b3-4ca5-8c43-0d523d2c758a"
+storage_version_token = "1794712681453352"
+content_type = "application/octet-stream"

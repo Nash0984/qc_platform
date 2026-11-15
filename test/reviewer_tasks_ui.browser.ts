@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {cpSync, mkdirSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import type {CaseData} from '../server/domain/cases.js';
 import {
@@ -32,7 +33,9 @@ test('home and worklist guide a reviewer to the existing case section on desktop
     'Browser checks require isolated synthetic storage.',
   );
   const e = await apiEnv();
-  cpSync('public', WEB_ROOT, {recursive: true});
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+    recursive: true,
+  });
   const browser = await chromium.launch(pdfBrowserOptions());
   try {
     const jar = await e.signin('reviewer1@demo.example');
@@ -82,8 +85,8 @@ test('home and worklist guide a reviewer to the existing case section on desktop
       'earlier task wins despite later case deadline',
     );
     const action = reviewerTaskAction(next);
-    await e.app.listen({port: 3999, host: '127.0.0.1'});
     const context = await browser.newContext();
+    await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');
     await context.addCookies([
       {

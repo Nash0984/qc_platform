@@ -1222,12 +1222,15 @@ function SettingsTab() {
 
 /** The extra check list: the work list for people who look at cases, and the settings and evidence for those who govern it. */
 export default function SecondLookList() {
-  const [tab, setTab] = useUrlTab(
-    has('second_look:work') || has('second_look:read') || has('second_look:run')
-      ? 'work'
-      : 'settings',
-    ['work', 'settings'],
-  );
+  const mayWork =
+    has('second_look:work') ||
+    has('second_look:read') ||
+    has('second_look:run');
+  const mayGovern = has('second_look:configure') || has('second_look:read');
+  const [tab, setTab] = useUrlTab(mayWork ? 'work' : 'settings', [
+    ...(mayWork ? ['work'] : []),
+    ...(mayGovern ? ['settings'] : []),
+  ]);
   return (
     <>
       <PageHead
@@ -1236,15 +1239,21 @@ export default function SecondLookList() {
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
-          <TabsTrigger value="work">Work list</TabsTrigger>
-          <TabsTrigger value="settings">Settings and evidence</TabsTrigger>
+          {mayWork && <TabsTrigger value="work">Work list</TabsTrigger>}
+          {mayGovern && (
+            <TabsTrigger value="settings">Settings and evidence</TabsTrigger>
+          )}
         </TabsList>
-        <TabsContent value="work">
-          <WorkTab />
-        </TabsContent>
-        <TabsContent value="settings">
-          <SettingsTab />
-        </TabsContent>
+        {mayWork && (
+          <TabsContent value="work">
+            <WorkTab />
+          </TabsContent>
+        )}
+        {mayGovern && (
+          <TabsContent value="settings">
+            <SettingsTab />
+          </TabsContent>
+        )}
       </Tabs>
     </>
   );

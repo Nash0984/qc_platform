@@ -17,6 +17,7 @@ import {AlertService} from '../server/domain/alerts.js';
 import {ManualService} from '../server/domain/manual.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {attachApplication} from './browser_transport.js';
 
 const fixture = (first: string) =>
   `1220 Synthetic source review
@@ -76,14 +77,16 @@ test('the live manual keeps source identity, rules, edition history and streamin
     text: fixture('This is the changed synthetic edition.'),
   });
 
-  cpSync('public', WEB_ROOT, {recursive: true});
+  cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
+    recursive: true,
+  });
   const browser = await chromium.launch(pdfBrowserOptions());
   const errors: string[] = [];
   const results: object[] = [];
   try {
     const jar = await e.signin('policy@demo.example');
-    await e.app.listen({port: 3999, host: '127.0.0.1'});
     const context = await browser.newContext();
+    await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');
     await context.addCookies([
       {
@@ -227,6 +230,9 @@ test('the live manual keeps source identity, rules, edition history and streamin
       .getByRole('button', {name: 'Ask about this section'})
       .first()
       .click();
+    await page.waitForFunction(
+      'document.activeElement === document.getElementById("chat-q")',
+    );
     assert.equal(
       await page.evaluate(
         'document.activeElement === document.getElementById("chat-q")',
