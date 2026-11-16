@@ -22,6 +22,8 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     /** The route answers without a session or service key. The gate and the API contract both read this flag. */
     public?: boolean;
+    /** A request body included in the API contract without validating it before the authentication gate. */
+    openapiBody?: z.ZodType;
   }
 }
 
@@ -313,7 +315,10 @@ export function withContractDefaults(
 ): SwaggerTransform {
   return arg => {
     const isPublic = arg.route?.config?.public === true;
-    const out = transform(arg);
+    const openapiBody = arg.route?.config?.openapiBody;
+    const out = transform(
+      openapiBody ? {...arg, schema: {...arg.schema, body: openapiBody}} : arg,
+    );
     const schema = {...(out.schema ?? {})};
     const url: string = out.url ?? arg.url;
     if (!schema.tags) {
