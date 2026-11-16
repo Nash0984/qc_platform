@@ -24,18 +24,9 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 ## Git
 
 - The merge gate is `npm run verify` on the pull request's head commit.
-- GitHub Actions runs it only when started by hand (`.github/workflows/verify.yml`, `workflow_dispatch`). Pushes do not start it.
-- CircleCI runs the same jobs on each push (`.circleci/config.yml`).
-- Both use the same 5 jobs: checks, 3 test parts on Postgres 18.6, and changed-line coverage.
-- With the repository variable `QCP_RUNNER` set to `qcp-ci`, the GitHub Actions jobs run on the self-hosted runner that `scripts/ci_runner_setup.sh` sets up (`docs/CONVENTIONS.md`, "Self-hosted runner").
-- Each service posts its own check on the PR when it runs.
-- A green run from either service on the head commit passes the gate.
-- A red run from either service blocks the merge until it is fixed.
-- A run the service could not start (billing, credits) counts as no result.
-- When neither service can run, the Claude Code session runs the gate on the head commit (`docs/CONVENTIONS.md`, "Running the tests").
-- The session posts its test counts on the PR.
-- Codacy reviews every pull request on either path.
-- The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
+- Semaphore CI uses `.semaphore/semaphore.yml` for the checks, three Postgres test shards, the manual UI browser test and the changed-line coverage gate.
+- GitHub Actions and CircleCI configuration have been retired. Do not add another CI provider without an explicit owner decision.
+- Commits do not run a local Git hook. Run `npm run verify` before opening a pull request; Semaphore reports the result for the branch or pull request.
 
 ## Skills for development tasks
 

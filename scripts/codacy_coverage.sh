@@ -7,7 +7,7 @@
 # @see https://github.com/codacy/codacy-coverage-reporter
 # @remarks
 # Data handled: no personal data. It sends line coverage counts and file paths of the repository's code to Codacy. The Codacy project token is read from the environment only; it is never printed or written to a file.
-# Access: run by the coverage job of .github/workflows/verify.yml and .circleci/config.yml after the three test parts; needs CODACY_PROJECT_TOKEN (a repository secret on GitHub, a project environment variable on CircleCI), network access to github.com and app.codacy.com, and Java on a non-x86_64 machine.
+# Access: optional coverage upload; the Semaphore verification gate does not require Codacy credentials. If run with CODACY_PROJECT_TOKEN, needs network access to github.com and app.codacy.com, and Java on a non-x86_64 machine.
 set -euo pipefail
 
 # Codacy coverage reporter release and the SHA-512 Codacy publishes for its x86_64 Linux build
@@ -46,7 +46,7 @@ if [ "$(uname -m)" = x86_64 ]; then
   reporter=("$bin")
 else
   if ! command -v java >/dev/null; then
-    echo "Java is not installed. Install a Java runtime (scripts/ci_runner_setup.sh does this on the ARM64 runner), then run this again." >&2
+    echo "Java is not installed. Install a Java runtime, then run this again." >&2
     exit 1
   fi
   jar="$work/codacy-coverage-reporter.jar"

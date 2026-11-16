@@ -12,7 +12,13 @@
 import {spawnSync} from 'node:child_process';
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -43,7 +49,6 @@ test('every tracked source file is checked, and REUSE.toml covers none of them',
     'the independent mockup artifact is outside QC Platform source checks',
   );
   for (const f of [
-    '.githooks/pre-commit',
     'portal/vite.config.ts',
     'portal/index.html',
     'portal/index.css',
@@ -58,6 +63,20 @@ test('every tracked source file is checked, and REUSE.toml covers none of them',
     reuseOverlaps(files).map(p => `${p.file}: ${p.message}`),
     [],
   );
+});
+test('Semaphore is the only configured CI provider and no Git commit hook is installed', () => {
+  const tracked = spawnSync('git', ['ls-files'], {encoding: 'utf8'});
+  assert.equal(tracked.status, 0, tracked.stderr);
+  const files = tracked.stdout.split('\n');
+  assert.ok(files.includes('.semaphore/semaphore.yml'));
+  assert.ok(!files.some(f => f.startsWith('.github/workflows/')));
+  assert.ok(!files.some(f => f.startsWith('.circleci/')));
+  assert.equal(existsSync('.githooks/pre-commit'), false);
+  const {scripts} = JSON.parse(readFileSync('package.json', 'utf8')) as {
+    scripts: Record<string, string>;
+  };
+  assert.equal(scripts.hooks, undefined);
+  assert.equal(scripts['ci:runner-setup'], undefined);
 });
 test('comment syntax comes from the extension, or from a shebang on a file with none', () => {
   assert.deepEqual(syntaxOf('a.css', ''), {open: '/*', close: '*/'});

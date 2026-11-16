@@ -133,7 +133,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| SA-11 | Developer testing and evaluation | Partial | Automated tests run before release; headers, types and secret scans run before every commit. No static code analysis or dependency audit runs in scripts/verify.sh yet. | code: `scripts/verify.sh`<br>code: `scripts/scan_secrets.ts`<br>code: `.githooks/pre-commit` |
+| SA-11 | Developer testing and evaluation | Partial | The Semaphore pipeline and explicit local verification run tests, type checks, linting, secret scanning, and dependency/license checks. The repository has no dedicated static application security testing step. | code: `scripts/verify.sh`<br>code: `scripts/scan_secrets.ts`<br>code: `.semaphore/semaphore.yml` |
 | SA-22 | Unsupported system components | Partial | Dependencies are pinned in a lock file; no automated end-of-life check. | code: `package.json` |
 
 ## SC: System and communications protection

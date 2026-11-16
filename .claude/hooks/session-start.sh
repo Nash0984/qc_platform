@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Claude Code SessionStart hook for cloud sessions: saves the session environment as soon as Node is in place, then installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), the git hooks and the Chromium build the locked playwright-core needs and puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment. Its stdout is one line for Claude: the tool versions it set up, or the line where it failed.
+# @file Claude Code SessionStart hook for cloud sessions: saves the session environment as soon as Node is in place, then installs Node from .nvmrc (checksum checked), npm from devEngines, pnpm from packageManager in portal/package.json, the hash-pinned Python lint tools from requirements-dev.txt into .venv, the npm and portal packages (only when a lockfile changed), and the Chromium build the locked playwright-core needs; puts Node, PLAYWRIGHT_BROWSERS_PATH and LANG in the session environment. Its stdout is one line for Claude: the tool versions it set up, or the line where it failed.
 # @module .claude/hooks/session-start
 # @see README.md "Run it"
 # @remarks
@@ -61,7 +61,7 @@ if [ "$(pnpm --dir portal -v 2>/dev/null || true)" != "$pnpm_version" ]; then
   npm install -g "pnpm@${pnpm_version}"
 fi
 
-# Lint and coverage tools the pre-commit hook and npm run verify need: npm run tools:python makes .venv and
+# Lint and coverage tools npm run verify needs: npm run tools:python makes .venv and
 # installs requirements-dev.txt with pip --require-hashes. Runs again only when that file or this script changes.
 pyhashes=.venv/.session-start.sha256
 if ! sha256sum --check --status "$pyhashes" 2>/dev/null; then
@@ -83,11 +83,6 @@ if ! sha256sum --check --status "$portal_hashes" 2>/dev/null; then
   rm -f "$portal_hashes"
   pnpm --dir portal install --frozen-lockfile
   sha256sum .claude/hooks/session-start.sh portal/package.json portal/pnpm-lock.yaml >"$portal_hashes"
-fi
-
-# The pre-commit checks in .githooks/ (git config needs a git checkout).
-if git rev-parse --git-dir >/dev/null 2>&1; then
-  npm run --silent hooks
 fi
 
 # Chromium for the letter PDF tests, at the build the locked playwright-core expects.

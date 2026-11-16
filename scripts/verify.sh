@@ -6,7 +6,7 @@
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
-# Access: run by a developer or a Claude Code session in the foreground before a merge, by `.circleci/config.yml` on each push, and by `.github/workflows/verify.yml` when started by hand; needs local node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
+# Access: run by a developer or CI from the repository root; Semaphore CI calls it from `.semaphore/semaphore.yml`. Needs local Node tooling, write access to a temp directory, and network access to download osv-scanner once into ~/.cache/qc-platform. When TEST_DATABASE_URL is set, tests connect to that disposable Postgres server (docs/CONVENTIONS.md, "Running the tests"). TEST_RESULTS_FILE names a JUnit report file to write.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 # The pinned Python tools live in .venv (npm run tools:python).
@@ -116,7 +116,7 @@ if [ "$part" = checks ]; then
   exit 0
 fi
 # Limit for the test step, about 25 percent above the measured time: a full run takes 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s) and 992 s on the embedded database (1240 s).
-# One part of 3 on a Postgres server took at most 369 s on GitHub Actions (part 2, 2 CPUs, 2026-10-25) and 367 s on CircleCI (2026-10-27), so a part gets 460 s. With the coverage report it took 445 s on CircleCI (part 2, 2026-10-27), so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
+# One part of 3 on a Postgres server took at most 369 s on a prior CI run, so a part gets 460 s. With the coverage report it took 445 s, so a part with coverage gets 560 s, about 25 percent over. A part on the embedded database is not measured and keeps the full-run limit.
 # A full run now writes coverage (about 25 percent slower: 445 s against 367 s for one part with and without it), so its limits are 1550 s on the embedded database and 900 s on a Postgres server.
 tests_secs=1240
 [ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
