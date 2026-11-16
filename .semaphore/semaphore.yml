@@ -53,8 +53,7 @@ blocks:
             - artifact push workflow coverage/part-3.lcov
 
   - name: Manual UI
-    dependencies:
-      - Checks
+    dependencies: []
     task:
       prologue:
         commands:
