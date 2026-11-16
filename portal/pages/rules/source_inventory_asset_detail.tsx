@@ -19,9 +19,14 @@ interface AssetDetail {
   fieldDefinitions: InventoryGlossaryEntry[];
   limitation: string;
 }
-const pretty = (value: unknown) => JSON.stringify(value, null, 2) ?? String(value);
+const pretty = (value: unknown) =>
+  JSON.stringify(value, null, 2) ?? String(value);
 
-export function SourceInventoryAssetDetail({occurrenceId}: {occurrenceId: string}) {
+export function SourceInventoryAssetDetail({
+  occurrenceId,
+}: {
+  occurrenceId: string;
+}) {
   const [data, setData] = useState<AssetDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -45,7 +50,8 @@ export function SourceInventoryAssetDetail({occurrenceId}: {occurrenceId: string
     <details
       className="mt-3 min-w-0"
       onToggle={event => {
-        if (event.currentTarget.open && !data && !loading && !error) void load();
+        if (event.currentTarget.open && !data && !loading && !error)
+          void load();
       }}
     >
       <summary className="min-h-11 cursor-pointer py-2 font-semibold underline">
@@ -55,7 +61,11 @@ export function SourceInventoryAssetDetail({occurrenceId}: {occurrenceId: string
       {error && (
         <div role="alert" className="mt-2">
           <p>{error}</p>
-          <button type="button" className="btn mt-2" onClick={() => void load()}>
+          <button
+            type="button"
+            className="btn mt-2"
+            onClick={() => void load()}
+          >
             Try again
           </button>
         </div>
@@ -70,7 +80,9 @@ export function SourceInventoryAssetDetail({occurrenceId}: {occurrenceId: string
             <dl className="space-y-2 text-sm">
               {data.fieldDefinitions.map(entry => (
                 <div key={entry.key} data-term-key={entry.key}>
-                  <dt className="break-all font-mono font-semibold">{entry.term}</dt>
+                  <dt className="break-all font-mono font-semibold">
+                    {entry.term}
+                  </dt>
                   <dd>{entry.definition}</dd>
                 </div>
               ))}

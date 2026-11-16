@@ -46,8 +46,10 @@ const sqlReconciliationSchema = z
       c.distinctDefinitionTexts <= c.definitionOccurrences &&
       c.textsWithConflictingProposals <= c.distinctDefinitionTexts &&
       c.occurrencesWithConflictingProposals <= c.definitionOccurrences &&
-      Object.values(c.proposedCategoryOccurrences).reduce((a, b) => a + b, 0) ===
-        c.definitionOccurrences
+      Object.values(c.proposedCategoryOccurrences).reduce(
+        (a, b) => a + b,
+        0,
+      ) === c.definitionOccurrences
     );
   });
 

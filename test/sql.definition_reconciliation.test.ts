@@ -17,7 +17,12 @@ import {inventoryExportStream} from '../server/rules/inventory_export.js';
 import {createHash} from 'node:crypto';
 
 test('SQL reconciliation preserves every source and rejects corrupt or incomplete evidence', () => {
-  const output = execFileSync('python3', ['-I', '-c', String.raw`
+  const output = execFileSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      String.raw`
 import hashlib, importlib.util, json, tempfile
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("reconcile", Path.cwd() / "tools/dev/reconcile_sql_definitions.py")
@@ -67,7 +72,10 @@ with tempfile.TemporaryDirectory() as directory:
         else:
             raise AssertionError("Invalid evidence was accepted")
 print("guard-tests: ok")
-`], {encoding: 'utf8', timeout: 30_000});
+`,
+    ],
+    {encoding: 'utf8', timeout: 30_000},
+  );
   assert.match(output, /guard-tests: ok/);
 });
 
@@ -80,38 +88,66 @@ test('SQL proposal counts expire when an input changes and cannot claim semantic
     inputAudit: input,
     inputSources: [input],
     counts: {
-      sourceFiles: 1, definitionOccurrences: 2, distinctDefinitionTexts: 1,
-      textsWithConflictingProposals: 1, occurrencesWithConflictingProposals: 2,
+      sourceFiles: 1,
+      definitionOccurrences: 2,
+      distinctDefinitionTexts: 1,
+      textsWithConflictingProposals: 1,
+      occurrencesWithConflictingProposals: 2,
       proposedCategoryOccurrences: {storage_integrity: 1, policy_logic: 1},
     },
     downloadableRegister: {
       locator: 'generated-artifacts/sql-definition-register.json',
-      sha256: '2'.repeat(64), bytes: 10,
+      sha256: '2'.repeat(64),
+      bytes: 10,
     },
   };
-  assert.equal(summarizeSqlReconciliation(fixture, [input])!.evidenceFreshness, 'current');
+  assert.equal(
+    summarizeSqlReconciliation(fixture, [input])!.evidenceFreshness,
+    'current',
+  );
   const stale = summarizeSqlReconciliation(fixture, [])!;
   assert.equal(stale.evidenceFreshness, 'changed_or_missing');
   assert.equal(stale.counts, null);
   assert.equal('downloadableRegister' in stale, false);
   assert.throws(() => buildSqlDefinitionGroups(stale, new Map()));
-  assert.throws(() => summarizeSqlReconciliation({
-    ...fixture, completeSemanticInspectionAccepted: true,
-  }, [input]));
-  assert.throws(() => summarizeSqlReconciliation({
-    ...fixture, counts: {...fixture.counts, definitionOccurrences: 3},
-  }, [input]));
+  assert.throws(() =>
+    summarizeSqlReconciliation(
+      {
+        ...fixture,
+        completeSemanticInspectionAccepted: true,
+      },
+      [input],
+    ),
+  );
+  assert.throws(() =>
+    summarizeSqlReconciliation(
+      {
+        ...fixture,
+        counts: {...fixture.counts, definitionOccurrences: 3},
+      },
+      [input],
+    ),
+  );
 });
 
 test('streamed exports preserve JSON data without a full serialized intermediate', async () => {
-  const value = {unicode: '全国', omitted: undefined, rows: Array.from(
-    {length: 5000}, (_, index) => ({index, sql: 'CHECK (x > 0)', null: null}),
-  )};
+  const value = {
+    unicode: '全国',
+    omitted: undefined,
+    rows: Array.from({length: 5000}, (_, index) => ({
+      index,
+      sql: 'CHECK (x > 0)',
+      null: null,
+    })),
+  };
   const chunks: Buffer[] = [];
   for await (const chunk of inventoryExportStream(value))
     chunks.push(Buffer.from(chunk));
   assert.ok(chunks.length > 1);
-  assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()), JSON.parse(JSON.stringify(value)));
+  assert.deepEqual(
+    JSON.parse(Buffer.concat(chunks).toString()),
+    JSON.parse(JSON.stringify(value)),
+  );
 });
 
 test('SQL groups rebuild from tracked source data without a generated register file', () => {
@@ -120,20 +156,57 @@ test('SQL groups rebuild from tracked source data without a generated register f
   const source = {locator: 'research/source.json', sha256: '1'.repeat(64)};
   const inputAudit = {locator: 'research/audit.json', sha256: '2'.repeat(64)};
   const fixture = {
-    schemaVersion: 1, completeSemanticInspectionAccepted: false, scope: 'Exact text',
-    inputAudit, inputSources: [source],
-    counts: {sourceFiles: 1, definitionOccurrences: 2, distinctDefinitionTexts: 1,
-      textsWithConflictingProposals: 1, occurrencesWithConflictingProposals: 2,
-      proposedCategoryOccurrences: {storage_integrity: 1, policy_logic: 1}},
-    downloadableRegister: {locator: 'generated-artifacts/sql-definition-register.json',
-      sha256: '3'.repeat(64), bytes: 10},
+    schemaVersion: 1,
+    completeSemanticInspectionAccepted: false,
+    scope: 'Exact text',
+    inputAudit,
+    inputSources: [source],
+    counts: {
+      sourceFiles: 1,
+      definitionOccurrences: 2,
+      distinctDefinitionTexts: 1,
+      textsWithConflictingProposals: 1,
+      occurrencesWithConflictingProposals: 2,
+      proposedCategoryOccurrences: {storage_integrity: 1, policy_logic: 1},
+    },
+    downloadableRegister: {
+      locator: 'generated-artifacts/sql-definition-register.json',
+      sha256: '3'.repeat(64),
+      bytes: 10,
+    },
   };
-  const reconciliation = summarizeSqlReconciliation(fixture, [source, inputAudit]);
+  const reconciliation = summarizeSqlReconciliation(fixture, [
+    source,
+    inputAudit,
+  ]);
   const snapshots = new Map<string, unknown>([
-    [source.locator, {objects: [{definition, object_name: 'one'}, {definition, object_name: 'two'}]}],
-    [inputAudit.locator, {schemaVersion: 1, accountingVerified: true,
-      completeSemanticInspectionAccepted: false, sources: [{...source, objectCount: 2,
-        citations: [[0, 'storage_integrity', 1, 1], [1, 'policy_logic', 1, 1]]}]}],
+    [
+      source.locator,
+      {
+        objects: [
+          {definition, object_name: 'one'},
+          {definition, object_name: 'two'},
+        ],
+      },
+    ],
+    [
+      inputAudit.locator,
+      {
+        schemaVersion: 1,
+        accountingVerified: true,
+        completeSemanticInspectionAccepted: false,
+        sources: [
+          {
+            ...source,
+            objectCount: 2,
+            citations: [
+              [0, 'storage_integrity', 1, 1],
+              [1, 'policy_logic', 1, 1],
+            ],
+          },
+        ],
+      },
+    ],
   ]);
   const groups = buildSqlDefinitionGroups(reconciliation, snapshots);
   assert.equal(groups.length, 1);
@@ -141,16 +214,25 @@ test('SQL groups rebuild from tracked source data without a generated register f
   assert.equal(groups[0].occurrences.length, 2);
   assert.equal(groups[0].technicalReview, null);
   const review = {
-    key: groups[0].key, definitionSha256: sha, category: 'storage_integrity',
+    key: groups[0].key,
+    definitionSha256: sha,
+    category: 'storage_integrity',
     summary: 'Requires a nonnegative amount if not NULL.',
     limitations: 'No statutory authority established.',
     evidence: {firstLine: 1, lastLine: 1, definitionSha256: sha},
-    reviewKind: 'technical_definition_read', policyAuthorityVerified: false,
+    reviewKind: 'technical_definition_read',
+    policyAuthorityVerified: false,
   };
   snapshots.set('research/rules-inventory/sql-content-reviews.json', {
-    schemaVersion: 1, completeSourceFilesInspected: false, definitions: [review],
+    schemaVersion: 1,
+    completeSourceFilesInspected: false,
+    definitions: [review],
   });
-  assert.equal(buildSqlDefinitionGroups(reconciliation, snapshots)[0].technicalReview!.category, 'storage_integrity');
+  assert.equal(
+    buildSqlDefinitionGroups(reconciliation, snapshots)[0].technicalReview!
+      .category,
+    'storage_integrity',
+  );
   review.evidence.lastLine = 2;
   assert.throws(() => buildSqlDefinitionGroups(reconciliation, snapshots));
   snapshots.delete(source.locator);

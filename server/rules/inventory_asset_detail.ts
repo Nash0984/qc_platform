@@ -10,7 +10,10 @@
  */
 import {createHash} from 'node:crypto';
 import {canonicalJson, collectInventorySources} from './inventory.js';
-import {captureSupplementalAssets, sourceAssetFieldNames} from './inventory_assets.js';
+import {
+  captureSupplementalAssets,
+  sourceAssetFieldNames,
+} from './inventory_assets.js';
 import {buildInventoryGlossary} from './inventory_glossary.js';
 
 export async function getCapturedInventoryAssetDetail(
@@ -26,7 +29,9 @@ export async function getCapturedInventoryAssetDetail(
     value => createHash('sha256').update(canonicalJson(value)).digest('hex'),
     true,
   );
-  const asset = captured.records.find(item => item.occurrenceId === occurrenceId);
+  const asset = captured.records.find(
+    item => item.occurrenceId === occurrenceId,
+  );
   if (!asset) return null;
   const sourceRecord =
     captured.sourceRecords?.find(
@@ -51,7 +56,9 @@ export async function getCapturedInventoryAssetDetail(
   const fieldDefinitions = buildInventoryGlossary(
     [...fieldNames].map(term => ({domain: 'field' as const, term})),
   ).filter(
-    entry => entry.domain === 'field' && entry.aliases.some(alias => fieldNames.has(alias)),
+    entry =>
+      entry.domain === 'field' &&
+      entry.aliases.some(alias => fieldNames.has(alias)),
   );
   return {
     asset,

@@ -1,7 +1,7 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import {useEffect, useState, type ComponentType} from 'react';
 
-import { modules as discoveredModules } from './.generated/mockup-components';
-import { previewStatus } from './preview-status';
+import {modules as discoveredModules} from './.generated/mockup-components';
+import {previewStatus} from './preview-status';
 
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 
@@ -10,7 +10,7 @@ function _resolveComponent(
   name: string,
 ): ComponentType | undefined {
   const fns = Object.values(mod).filter(
-    (v) => typeof v === 'function',
+    v => typeof v === 'function',
   ) as ComponentType[];
   return (
     (mod.default as ComponentType) ||
@@ -77,7 +77,7 @@ function PreviewRenderer({
 
   if (error) {
     return (
-      <pre style={{ color: 'red', padding: '2rem', fontFamily: 'system-ui' }}>
+      <pre style={{color: 'red', padding: '2rem', fontFamily: 'system-ui'}}>
         {error}
       </pre>
     );
@@ -106,8 +106,8 @@ function PreviewRenderer({
         </div>
         {status.applicationPath && (
           <div>
-            Actual implementation: <code>{status.applicationPath}</code>.
-            Open the QC Platform application preview to use it.
+            Actual implementation: <code>{status.applicationPath}</code>. Open
+            the QC Platform application preview to use it.
           </div>
         )}
       </aside>
@@ -133,8 +133,8 @@ function Gallery() {
           QC Platform — design references only
         </h1>
         <p className="text-gray-500 mb-4">
-          This separate sandbox renders historical and reference mockups.
-          It is not the QC Platform application.
+          This separate sandbox renders historical and reference mockups. It is
+          not the QC Platform application.
         </p>
         <p className="text-sm text-gray-400">
           Access component previews at{' '}
@@ -149,7 +149,7 @@ function Gallery() {
 
 function getPreviewPath(): string | null {
   const basePath = getBasePath();
-  const { pathname } = window.location;
+  const {pathname} = window.location;
   const local =
     basePath && pathname.startsWith(basePath)
       ? pathname.slice(basePath.length) || '/'
