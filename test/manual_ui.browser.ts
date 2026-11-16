@@ -230,9 +230,6 @@ test('the live manual keeps source identity, rules, edition history and streamin
       .getByRole('button', {name: 'Ask about this section'})
       .first()
       .click();
-    await page.waitForFunction(
-      'document.activeElement === document.getElementById("chat-q")',
-    );
     assert.equal(
       await page.evaluate(
         'document.activeElement === document.getElementById("chat-q")',
