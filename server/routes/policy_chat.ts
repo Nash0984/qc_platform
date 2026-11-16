@@ -147,10 +147,10 @@ export function registerPolicyChatRoutes(
   app.post(
     '/api/llm/switch',
     {
+      config: {openapiBody: LlmSwitch},
       schema: {
         operationId: 'llm.switch',
         summary: 'Set the shared language-model assistance switch',
-        body: LlmSwitch,
       },
     },
     async req => {
