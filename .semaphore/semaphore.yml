@@ -35,7 +35,7 @@ blocks:
         commands:
           - npx --no-install playwright-core install --with-deps chromium
           - docker run --detach --name qcp-postgres --publish 5432:5432 --env POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
-          - docker exec qcp-postgres pg_isready --timeout=30 -U postgres
+          - docker exec qcp-postgres sh -c 'for attempt in $(seq 1 30); do pg_isready -U postgres && break; sleep 2; done; pg_isready -U postgres'
       jobs:
         - name: Tests 1 of 3
           commands:
