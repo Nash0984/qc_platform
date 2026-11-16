@@ -141,11 +141,21 @@ export function registerPolicyChatRoutes(
       .parse(req.body);
     return d.svc.setSwitch(await d.principalOf(req), b.enabled, b.reason);
   });
-  app.post('/api/llm/switch', async req => {
-    const b = z
-      .object({enabled: z.boolean(), reason: z.string().trim().min(5).max(300)})
-      .strict()
-      .parse(req.body);
-    return d.svc.setLlmSwitch(await d.principalOf(req), b.enabled, b.reason);
-  });
+  const LlmSwitch = z
+    .object({enabled: z.boolean(), reason: z.string().trim().min(5).max(300)})
+    .strict();
+  app.post(
+    '/api/llm/switch',
+    {
+      schema: {
+        operationId: 'llm.switch',
+        summary: 'Set the shared language-model assistance switch',
+        body: LlmSwitch,
+      },
+    },
+    async req => {
+      const b = LlmSwitch.parse(req.body);
+      return d.svc.setLlmSwitch(await d.principalOf(req), b.enabled, b.reason);
+    },
+  );
 }

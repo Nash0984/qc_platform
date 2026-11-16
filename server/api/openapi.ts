@@ -86,6 +86,11 @@ export const TAGS = [
       'The rule store, rule changes, the policy manual and policy chat.',
   },
   {
+    name: 'llm',
+    description:
+      'Shared settings for language-model-assisted services and providers.',
+  },
+  {
     name: 'letters',
     description: 'Letters, notices, notifications and language access.',
   },
@@ -262,6 +267,7 @@ const AREA: Record<string, (typeof TAGS)[number]['name']> = {
   manual: 'rules',
   'policy-chat': 'rules',
   'policy-documents': 'rules',
+  llm: 'llm',
   letters: 'letters',
   'letter-batches': 'letters',
   'letter-templates': 'letters',
