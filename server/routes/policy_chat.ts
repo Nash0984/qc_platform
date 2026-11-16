@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the policy chat: ask a question (optionally about a case), list your own exchanges, check status, the administrator's off switch, and hold and the retention sweep for filed exchanges.
+ * @file HTTP routes for rules-grounded chat, the shared LLM-assistance switch, and retention of filed exchanges.
  * @module routes/policy_chat
  * @see X-10.5; X-19.14
  * @remarks
@@ -15,7 +15,7 @@ import type {Principal} from '../policy/permissions.js';
 import type {PolicyChatService} from '../domain/policy_chat/service.js';
 import type {ChatRecordKeepingService} from '../domain/policy_chat/retention.js';
 
-/** Policy chat: ask (optionally about a case), see your exchanges, check status, and the administrator's off switch (X-10.5). */
+/** The unified manual conversation uses rule-engine facts; its LLM switch is shared across LLM-backed services. */
 export function registerPolicyChatRoutes(
   app: FastifyInstance,
   d: {
@@ -132,8 +132,7 @@ export function registerPolicyChatRoutes(
     async req => d.retention.sweep(await d.principalOf(req)),
   );
   app.get('/api/policy-chat/status', async req => {
-    await d.principalOf(req);
-    return d.svc.status();
+    return d.svc.status(await d.principalOf(req));
   });
   app.post('/api/policy-chat/switch', async req => {
     const b = z
@@ -141,5 +140,12 @@ export function registerPolicyChatRoutes(
       .strict()
       .parse(req.body);
     return d.svc.setSwitch(await d.principalOf(req), b.enabled, b.reason);
+  });
+  app.post('/api/llm/switch', async req => {
+    const b = z
+      .object({enabled: z.boolean(), reason: z.string().trim().min(5).max(300)})
+      .strict()
+      .parse(req.body);
+    return d.svc.setLlmSwitch(await d.principalOf(req), b.enabled, b.reason);
   });
 }

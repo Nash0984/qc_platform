@@ -20,6 +20,7 @@ import {Policy, type Principal} from '../../policy/permissions.js';
 import {loadRuleRecords, type RuleRecord} from '../../rules/index.js';
 import {DomainError} from '../errors.js';
 import {hostedProviders} from './anthropic.js';
+import {LLM_ASSISTANCE_SWITCH, llmAssistanceEnabled} from '../llm/settings.js';
 import {
   checkModelOutput,
   providerFor,
@@ -117,14 +118,20 @@ const asPassage = (c: Chunk): Passage => ({
   text: c.text.slice(0, CHUNK_LIMIT),
 });
 
-/** The six case figures the chat may quote, as dollar amounts and codes. */
+/** Case state and solver evidence included with the values the chat may explain. */
 function caseFigures(
   caseId: string,
   V: Variance,
   tol: number | null,
+  state: {
+    stage: number;
+    stageName: string;
+    version: number;
+    disposition: string | null;
+  },
 ): ComputedFact[] {
   const counts = V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no';
-  return [
+  const figures: ComputedFact[] = [
     {
       id: `case:${caseId}:allotA`,
       label: 'Allotment the agency authorized for the sample month',
@@ -154,7 +161,30 @@ function caseFigures(
       label: 'FNS-380-1 Item 8 code',
       value: String(V.item8),
     },
+    {
+      id: `case:${caseId}:workflow-state`,
+      label: 'Current QC workflow state; the model must not change it',
+      value: `${state.stageName} (stage ${state.stage})`,
+    },
+    {
+      id: `case:${caseId}:record-version`,
+      label: 'Case record version read by the rules engine',
+      value: String(state.version),
+    },
+    {
+      id: `case:${caseId}:disposition`,
+      label: 'Recorded case disposition',
+      value: state.disposition ?? 'not recorded',
+    },
   ];
+  for (const rule of V.trace) {
+    figures.push({
+      id: `case:${caseId}:engine-rule:${rule.id}`,
+      label: `Rules-engine trace: ${rule.title}`,
+      value: `${rule.id} = ${JSON.stringify(rule.value)}; ${rule.jurisdiction}; effective from ${rule.effectiveFrom}; ${rule.citation}`,
+    });
+  }
+  return figures;
 }
 
 /**
@@ -194,7 +224,7 @@ export class PolicyChatService {
     });
   }
 
-  async status() {
+  async status(p?: Principal) {
     const row = await one<{
       enabled: boolean;
       reason: string | null;
@@ -209,12 +239,54 @@ export class PolicyChatService {
       enabled: configOn && row?.enabled !== false,
       configEnabled: configOn,
       switchedOffReason: row && !row.enabled ? row.reason : null,
+      llmEnabled: await llmAssistanceEnabled(this.db, this.cfg.agencyId),
+      canManageLlm:
+        !!p && p.kind === 'human' && this.policy.has(p, 'config:admin'),
       provider: this.provider.id,
       modelConfigured: this.provider.configured(),
       available: Object.entries(hostedProviders(this.cfg.policyChat)).map(
         ([name, make]) => ({name, keyPresent: make().configured()}),
       ),
     };
+  }
+
+  /** The agency administrator can disable model wording without disabling rule evaluation or source retrieval. */
+  async setLlmSwitch(p: Principal, enabled: boolean, reason: string) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'config:admin')) {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'llm.assistance.switch',
+        resourceType: 'llm_assistance',
+        outcome: 'deny',
+        detail: {reason: 'no permission'},
+      });
+      throw new DomainError(
+        'forbidden',
+        'Only an agency administrator can change language-model assistance.',
+        403,
+      );
+    }
+    if (reason.trim().length < 5)
+      throw new DomainError(
+        'reason_required',
+        'Give a reason for the change',
+        400,
+      );
+    await this.db.query(
+      `INSERT INTO feature_switches (agency_id,key,enabled,reason,changed_by) VALUES ($1,$2,$3,$4,$5)
+      ON CONFLICT (agency_id,key) DO UPDATE SET enabled=$3, reason=$4, changed_by=$5, changed_at=now()`,
+      [this.cfg.agencyId, LLM_ASSISTANCE_SWITCH, enabled, reason.trim(), p.id],
+    );
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'llm.assistance.switch',
+      resourceType: 'llm_assistance',
+      outcome: 'success',
+      detail: {enabled, reason: reason.trim()},
+    });
+    return this.status(p);
   }
 
   /** X-10.5: the agency administrator can turn the chat off and on. A reason is required either way, and the change is audited. */
@@ -344,13 +416,36 @@ export class PolicyChatService {
     return {caseId: t.case_id ?? undefined, earlier};
   }
 
-  /** The case's sample month and the figures the rules engine computed for it, with up to 8 rules from its trace. */
+  /** Permission-check and audit the case read; supply its current workflow state, version, figures, and solver trace. */
   private async caseFacts(p: Principal, caseId: string) {
     const c = await this.cases.get(p, caseId); // enforces who may read this case, and audits the read
     const V = c.variance;
     return {
       rulesInForceOn: `${c.summary.sampleMonth}-01`,
-      computed: V ? caseFigures(caseId, V, c.toleranceCents) : [],
+      computed: V
+        ? caseFigures(caseId, V, c.toleranceCents, {
+            stage: c.summary.stage,
+            stageName: c.summary.stageName,
+            version: c.summary.version,
+            disposition: c.summary.disposition,
+          })
+        : [
+            {
+              id: `case:${caseId}:workflow-state`,
+              label: 'Current QC workflow state; the model must not change it',
+              value: `${c.summary.stageName} (stage ${c.summary.stage})`,
+            },
+            {
+              id: `case:${caseId}:record-version`,
+              label: 'Case record version read by the rules engine',
+              value: String(c.summary.version),
+            },
+            {
+              id: `case:${caseId}:disposition`,
+              label: 'Recorded case disposition',
+              value: c.summary.disposition ?? 'not recorded',
+            },
+          ],
       traceRuleIds: V
         ? [...new Set<string>((V.trace ?? []).map(t => t.id))].slice(0, 8)
         : [],
@@ -427,6 +522,7 @@ export class PolicyChatService {
   private async word(asked: Asked, found: Found): Promise<Worded> {
     const {passages, notCoveredBySources} = found;
     if (
+      !(await llmAssistanceEnabled(this.db, this.cfg.agencyId)) ||
       !this.provider.configured() ||
       passages.length + asked.computed.length === 0
     )

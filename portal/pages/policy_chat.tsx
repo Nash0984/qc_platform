@@ -14,6 +14,9 @@ import {askPolicyStream as askStream} from '@/lib/policy_stream';
 import {useApi} from '@/lib/hooks';
 import {PageHead, Banner, Chip, Loading} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
+import {Switch} from '@/components/ui/switch';
 import {
   Sheet,
   SheetContent,
@@ -258,10 +261,15 @@ export default function PolicyChat({
   const [caseId, setCaseId] = useState(contextCaseId ?? '');
   const [src, setSrc] = useState<Passage | null>(null);
   const [showList, setShowList] = useState(false);
+  const [llmTarget, setLlmTarget] = useState<boolean | null>(null);
+  const [llmReason, setLlmReason] = useState('');
+  const [savingLlm, setSavingLlm] = useState(false);
   const status = useApi<{
     enabled: boolean;
     provider?: string;
     modelConfigured?: boolean;
+    llmEnabled: boolean;
+    canManageLlm: boolean;
   }>('/api/policy-chat/status');
   const threads = useApi<ThreadRow[]>('/api/policy-chat/threads', [
     threadId,
@@ -292,6 +300,30 @@ export default function PolicyChat({
   const maxQuestion = Math.max(0, 1000 - prefix.length);
   const patch = (key: string, p: Partial<Turn>) =>
     setTurns(all => all.map(t => (t.key === key ? {...t, ...p} : t)));
+  const saveLlmSwitch = async () => {
+    if (llmTarget === null || llmTarget === status.data?.llmEnabled) return;
+    if (llmReason.trim().length < 5) {
+      toast.error('Give a reason of at least five characters.');
+      return;
+    }
+    setSavingLlm(true);
+    try {
+      await api('POST', '/api/llm/switch', {
+        enabled: llmTarget,
+        reason: llmReason.trim(),
+      });
+      setLlmTarget(null);
+      setLlmReason('');
+      await status.reload();
+      toast.success(
+        llmTarget ? 'LLM assistance enabled.' : 'LLM assistance turned off.',
+      );
+    } catch (e) {
+      toast.error(errText(e));
+    } finally {
+      setSavingLlm(false);
+    }
+  };
 
   const send = async (text = q) => {
     const question = text.trim();
@@ -458,6 +490,87 @@ export default function PolicyChat({
             The policy chat is turned off by an agency administrator.
           </Banner>
         </div>
+      )}
+      {status.data && (
+        <section
+          aria-labelledby="llm-assistance-title"
+          className="mb-4 rounded-lg border bg-card p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="llm-assistance-title" className="font-semibold">
+                Rules-engine language assistance
+              </h2>
+              <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                The rules engine and solver determine results. When a provider
+                is configured, the language model can explain those
+                source-grounded results; it cannot decide eligibility or change
+                a case.
+              </p>
+            </div>
+            {status.data.canManageLlm ? (
+              <div className="flex items-center gap-3">
+                <Label htmlFor="llm-assistance-switch">
+                  Use language-model assistance
+                </Label>
+                <Switch
+                  id="llm-assistance-switch"
+                  aria-label="Use language-model assistance with rule-engine results"
+                  checked={llmTarget ?? status.data.llmEnabled}
+                  disabled={savingLlm}
+                  onCheckedChange={setLlmTarget}
+                />
+                <span className="text-sm" aria-live="polite">
+                  {(llmTarget ?? status.data.llmEnabled) ? 'On' : 'Off'}
+                </span>
+              </div>
+            ) : (
+              <Chip tone={status.data.llmEnabled ? 'ok' : 'neutral'}>
+                {status.data.llmEnabled ? 'Enabled' : 'Off'}
+              </Chip>
+            )}
+          </div>
+          {!status.data.modelConfigured && status.data.llmEnabled && (
+            <p className="mt-2 text-sm" role="status">
+              No model provider is configured. The rules and cited sources
+              remain available without a model-generated explanation.
+            </p>
+          )}
+          {llmTarget !== null && llmTarget !== status.data.llmEnabled && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+              <div>
+                <Label htmlFor="llm-switch-reason">
+                  Reason for this change
+                </Label>
+                <Input
+                  id="llm-switch-reason"
+                  value={llmReason}
+                  maxLength={300}
+                  onChange={e => setLlmReason(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <Button
+                type="button"
+                onClick={() => void saveLlmSwitch()}
+                disabled={savingLlm || llmReason.trim().length < 5}
+              >
+                {savingLlm ? 'Saving…' : 'Save setting'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setLlmTarget(null);
+                  setLlmReason('');
+                }}
+                disabled={savingLlm}
+              >
+                Keep current setting
+              </Button>
+            </div>
+          )}
+        </section>
       )}
       <div
         className={
