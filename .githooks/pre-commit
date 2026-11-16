@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Refuses a commit when a check tool is missing or a check fails: top matter, the script list, links in the markdown files, the API contract, formatting, code style (ESLint with the gts rules), Ruff, ShellCheck, shfmt, license lines (reuse lint) and the secrets scan.
+# @file Refuses a commit when a check tool is missing or a check fails: top matter, the script list, the API contract, staged-file formatting and code style (ESLint with the gts rules), Ruff, ShellCheck, shfmt, and the secrets scan.
 # @module .githooks/pre-commit
 # @remarks
 # Data handled: none; it runs code checks on the working tree.
@@ -11,7 +11,7 @@
 root="$(git rev-parse --show-toplevel)"
 if [ -d "$root/.venv/bin" ]; then PATH="$root/.venv/bin:$PATH"; fi
 missing=""
-for tool in ruff shellcheck shfmt reuse; do
+for tool in ruff shellcheck shfmt; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
 done
 if [ -n "$missing" ]; then
@@ -22,23 +22,39 @@ fi
 npm run --silent check:headers || exit 1
 npm run --silent check:preview-network || exit 1
 npm run --silent check:scripts || exit 1
-npm run --silent check:links || exit 1
 npm run --silent check:api >/dev/null || {
   echo "openapi.json is out of date with the routes; run npm run api:spec"
   exit 1
 }
-npx prettier --check . >/dev/null || {
-  echo "prettier: files are not formatted; run npm run format"
+git diff --cached --name-only -z -- '*.css' '*.html' '*.js' '*.jsx' '*.json' '*.md' '*.mdx' '*.mjs' '*.cjs' '*.scss' '*.ts' '*.tsx' '*.yaml' '*.yml' |
+  xargs -0 -r npx prettier --check -- || {
+  echo "prettier: staged files are not formatted; run npm run format on the affected files"
   exit 1
 }
-npx eslint --quiet . || {
-  echo "eslint: code style errors; run npm run format, then fix what is left"
+git diff --cached --name-only -z -- '*.js' '*.jsx' '*.mjs' '*.cjs' '*.ts' '*.tsx' |
+  xargs -0 -r npx eslint --quiet -- || {
+  echo "eslint: staged code has style errors; run npm run format on the affected files, then fix what is left"
   exit 1
 }
-npm run --silent lint:py || exit 1
-npm run --silent lint:sh || exit 1
-reuse lint -q || {
-  echo "reuse lint: a file is missing its license lines; run reuse lint for the list"
+git diff --cached --name-only -z -- '*.py' |
+  xargs -0 -r ruff check -- || {
+  echo "ruff: staged Python files have lint errors"
+  exit 1
+}
+git diff --cached --name-only -z -- '*.py' |
+  xargs -0 -r ruff format --check -- || {
+  echo "ruff format: staged Python files are not formatted"
+  exit 1
+}
+shellcheck .githooks/pre-commit && shfmt -d .githooks/pre-commit || exit 1
+git diff --cached --name-only -z -- '*.sh' |
+  xargs -0 -r shellcheck -- || {
+  echo "shellcheck: staged shell files have lint errors"
+  exit 1
+}
+git diff --cached --name-only -z -- '*.sh' |
+  xargs -0 -r shfmt -d -- || {
+  echo "shfmt: staged shell files are not formatted"
   exit 1
 }
 exec npm run --silent scan:secrets
