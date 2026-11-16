@@ -5941,8 +5941,28 @@
     },
     "/api/llm/switch": {
       "post": {
+        "operationId": "llm.switch",
+        "summary": "Set the shared language-model assistance switch",
+        "tags": ["llm"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {"type": "boolean"},
+                  "reason": {"type": "string", "minLength": 5, "maxLength": 300}
+                },
+                "required": ["enabled", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
@@ -7691,6 +7711,10 @@
     {
       "name": "rules",
       "description": "The rule store, rule changes, the policy manual and policy chat."
+    },
+    {
+      "name": "llm",
+      "description": "Shared settings for language-model-assisted services and providers."
     },
     {
       "name": "letters",
