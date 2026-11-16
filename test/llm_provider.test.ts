@@ -18,7 +18,7 @@ test('shared adapter serves feature-neutral prompts through Anthropic', async ()
   let requestUrl = '';
   let request: RequestInit | undefined;
   const provider = createLlmProvider('anthropic', {
-    apiKey: 'synthetic-test-key',
+    apiKey: 'synthetic-test-key', // test-only fake key
     outboundHosts: ['api.anthropic.com'],
     fetchFn: (url, init) => {
       requestUrl =
@@ -53,7 +53,7 @@ test('shared adapter supports tenant-selected OpenAI-compatible endpoints', asyn
   let requestUrl = '';
   const provider = createLlmProvider('openai-compatible', {
     model: 'tenant-model',
-    apiKey: 'synthetic-tenant-key',
+    apiKey: 'synthetic-tenant-key', // test-only fake key
     baseUrl: 'https://llm.tenant.example/v1/',
     outboundHosts: ['llm.tenant.example'],
     fetchFn: (url, init) => {
@@ -89,7 +89,7 @@ test('tenant provider settings select a shared adapter without exposing secrets'
 test('shared adapter fails closed on unapproved hosts and does not expose keys', async () => {
   let calls = 0;
   const blocked = createLlmProvider('anthropic', {
-    apiKey: 'synthetic-secret',
+    apiKey: 'synthetic-secret', // test-only fake key
     fetchFn: () => {
       calls++;
       return Promise.resolve(Response.json({}));
@@ -104,7 +104,7 @@ test('shared adapter fails closed on unapproved hosts and does not expose keys',
   assert.equal(calls, 0);
 
   const failed = createLlmProvider('anthropic', {
-    apiKey: 'synthetic-secret',
+    apiKey: 'synthetic-secret', // test-only fake key
     outboundHosts: ['api.anthropic.com'],
     fetchFn: () =>
       Promise.resolve(new Response('private provider detail', {status: 503})),
@@ -121,7 +121,7 @@ test('shared adapter fails closed on unapproved hosts and does not expose keys',
     'https://user:password@llm.tenant.example/v1',
   ]) {
     const invalid = createLlmProvider('openai-compatible', {
-      apiKey: 'synthetic-secret',
+      apiKey: 'synthetic-secret', // test-only fake key
       baseUrl,
       outboundHosts: ['llm.tenant.example'],
       fetchFn: () => {

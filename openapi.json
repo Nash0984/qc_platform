@@ -5939,6 +5939,16 @@
         }
       }
     },
+    "/api/llm/switch": {
+      "post": {
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/sample/frames": {
       "put": {
         "operationId": "sample.frameSet",

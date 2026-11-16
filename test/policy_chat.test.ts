@@ -11,6 +11,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {z} from 'zod';
 import {usd} from '../server/domain/lines.js';
 import {bootWorld, openTestDb} from './support.js';
 import {
@@ -403,6 +405,54 @@ test('the living manual conversation quotes the same case-engine figures and str
       ? 'not yet published by FNA'
       : usd(c.toleranceCents),
   );
+  assert.equal(
+    figures.get(`case:${caseId}:workflow-state`),
+    `${c.summary.stageName} (stage ${c.summary.stage})`,
+  );
+  assert.equal(
+    figures.get(`case:${caseId}:record-version`),
+    String(c.summary.version),
+  );
+  for (const rule of v.trace) {
+    const traceFact = figures.get(`case:${caseId}:engine-rule:${rule.id}`);
+    assert.ok(
+      traceFact?.includes(`${rule.id} = ${JSON.stringify(rule.value)}`),
+    );
+    assert.ok(traceFact?.includes(rule.citation));
+  }
+  const exchange = (
+    await w.db.query<{
+      case_id: string;
+      computed: string;
+      computed_hash: string;
+    }>(
+      'SELECT case_id, computed, computed_hash FROM policy_chat_exchanges WHERE id=$1',
+      [answer.id],
+    )
+  ).rows[0];
+  assert.ok(exchange, 'the case-linked exchange is stored');
+  assert.equal(exchange.case_id, caseId);
+  assert.deepEqual(JSON.parse(exchange.computed), answer.computed);
+  assert.equal(
+    exchange.computed_hash,
+    createHash('sha256').update(exchange.computed).digest('hex'),
+  );
+  const audit = (
+    await w.db.query<{detail: string | Record<string, unknown>}>(
+      `SELECT detail FROM audit_log WHERE action='policy_chat.ask' AND resource_id=$1
+      ORDER BY seq DESC LIMIT 1`,
+      [caseId],
+    )
+  ).rows[0];
+  assert.ok(audit, 'the case-linked chat audit event is stored');
+  const auditDetail = z
+    .record(z.string(), z.unknown())
+    .parse(
+      typeof audit.detail === 'string'
+        ? (JSON.parse(audit.detail) as unknown)
+        : audit.detail,
+    );
+  assert.equal(auditDetail.computedHash, exchange.computed_hash);
   assert.deepEqual(events, ['sources', 'answer']);
 });
 
@@ -495,6 +545,45 @@ test('S-15: the administrator can switch the chat off with a reason; asking then
       )
     ).enabled,
     true,
+  );
+});
+
+test('the agency-wide LLM switch defaults on, is admin-controlled, and never bypasses rule evaluation', async () => {
+  const model = fake(i => ({
+    text: 'See the standard deduction.',
+    cites: [i.passages[0].id],
+  }));
+  const w = await world(model);
+  const reviewer = await w.P('reviewer1@demo.example');
+  const admin = await w.P('admin@demo.example');
+
+  assert.equal((await w.chat.status(admin)).llmEnabled, true);
+  assert.equal((await w.chat.status(admin)).canManageLlm, true);
+  await assert.rejects(
+    () => w.chat.setLlmSwitch(reviewer, false, 'Review ended'),
+    /agency administrator/i,
+  );
+  await w.chat.setLlmSwitch(admin, false, 'Agency policy review');
+  const retrievalOnly = await w.chat.ask(reviewer, {
+    question: 'What is the standard deduction for a household?',
+  });
+  assert.equal(retrievalOnly.mode, 'retrieval_only');
+  assert.equal(model.seen.length, 0);
+
+  await w.chat.setLlmSwitch(admin, true, 'Agency review approved');
+  const explained = await w.chat.ask(reviewer, {
+    question: 'What is the standard deduction for a household?',
+  });
+  assert.equal(explained.mode, 'model');
+  assert.equal(model.seen.length, 1);
+  assert.ok(explained.passages.length > 0);
+  assert.equal(
+    (
+      await w.db.query<{n: number}>(
+        "SELECT count(*)::int AS n FROM audit_log WHERE action='llm.assistance.switch' AND outcome='success'",
+      )
+    ).rows[0]?.n,
+    2,
   );
 });
 

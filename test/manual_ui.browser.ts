@@ -305,7 +305,7 @@ test('the live manual keeps source identity, rules, edition history and streamin
     await page.screenshot({
       path: `${out}/living-policy-manual-desktop.png`,
     });
-    assert.deepEqual(errors, [], 'the browser reported no page errors');
+    assert.equal(errors.length, 0, 'the browser reported no page errors');
     await page.goto(`${BASE_URL}/#/chat`);
     await page
       .getByRole('heading', {name: 'Living policy manual'})
@@ -318,6 +318,56 @@ test('the live manual keeps source identity, rules, edition history and streamin
       await page.locator('.pm-book-card').isVisible(),
       'the chat address also retains source and rule context',
     );
+    const adminId = await e.db.query<{id: string}>(
+      'SELECT id FROM users WHERE email=$1',
+      ['admin@demo.example'],
+    );
+    assert.ok(adminId.rows[0], 'synthetic administrator account exists');
+    const adminJar = await e.signin('admin@demo.example');
+    const adminContext = await browser.newContext();
+    await attachApplication(adminContext, e.app);
+    const adminCookie = adminJar.cookie!.indexOf('=');
+    await adminContext.addCookies([
+      {
+        name: adminJar.cookie!.slice(0, adminCookie),
+        value: adminJar.cookie!.slice(adminCookie + 1),
+        url: BASE_URL,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const adminPage = await adminContext.newPage();
+    adminPage.on('pageerror', error => errors.push(error.message));
+    await adminPage.goto(`${BASE_URL}/#/manual`);
+    await adminPage
+      .getByRole('heading', {name: 'Living policy manual'})
+      .waitFor();
+    const llmSwitch = adminPage.getByRole('switch', {
+      name: 'Use language-model assistance with rule-engine results',
+    });
+    await llmSwitch.waitFor();
+    const waitForSwitch = async (expected: string) => {
+      let actual = await llmSwitch.getAttribute('aria-checked');
+      for (let attempt = 0; actual !== expected && attempt < 50; attempt++) {
+        await new Promise<void>(resolve => setTimeout(resolve, 100));
+        actual = await llmSwitch.getAttribute('aria-checked');
+      }
+      assert.equal(actual, expected);
+    };
+    assert.equal(await llmSwitch.getAttribute('aria-checked'), 'true');
+    await llmSwitch.click();
+    await adminPage
+      .getByLabel('Reason for this change')
+      .fill('Synthetic UI verification');
+    await adminPage.getByRole('button', {name: 'Save setting'}).click();
+    await waitForSwitch('false');
+    await llmSwitch.click();
+    await adminPage
+      .getByLabel('Reason for this change')
+      .fill('Synthetic UI verification restore');
+    await adminPage.getByRole('button', {name: 'Save setting'}).click();
+    await waitForSwitch('true');
+    await adminContext.close();
     results.push({
       viewport: 'desktop',
       noOverflow: desktopNoOverflow,
@@ -325,6 +375,7 @@ test('the live manual keeps source identity, rules, edition history and streamin
       sharedStreamingChat: true,
       flagsAndSetup: true,
       legacyChatRouteUsesManual: true,
+      agencyAdminLlmSwitch: true,
       pageErrors: errors,
     });
     writeFileSync(
