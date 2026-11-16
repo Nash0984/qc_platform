@@ -186,9 +186,11 @@ export default defineConfig([
       'data/',
       'test/data/',
       'research/',
+      '.local/',
       'settings/sources/raw/',
       'settings/screening/giannella-snap-qc/',
       'coverage/',
+      'generated-artifacts/',
       // Git worktrees that Claude Code agents make (git-ignored); each is a full second copy of the repo.
       '.claude/worktrees/',
     ],

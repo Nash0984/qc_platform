@@ -1,8 +1,8 @@
-import { mkdirSync, writeFileSync } from 'fs';
+import {mkdirSync, writeFileSync} from 'fs';
 import path from 'path';
-import chokidar, { type FSWatcher } from 'chokidar';
+import chokidar, {type FSWatcher} from 'chokidar';
 import glob from 'fast-glob';
-import type { Plugin } from 'vite';
+import type {Plugin} from 'vite';
 
 /**
  * Vite plugin that dynamically discovers mockup components and writes them to
@@ -54,7 +54,7 @@ export function mockupPreviewPlugin(): Plugin {
   function isPreviewTarget(relativeToMockups: string): boolean {
     return relativeToMockups
       .split(path.sep)
-      .every((segment) => !segment.startsWith('_'));
+      .every(segment => !segment.startsWith('_'));
   }
 
   async function discoverComponents(): Promise<Array<DiscoveredComponent>> {
@@ -63,7 +63,7 @@ export function mockupPreviewPlugin(): Plugin {
       ignore: ['**/_*/**', '**/_*.tsx'],
     });
 
-    return files.map((f) => ({
+    return files.map(f => ({
       globKey: './' + f.slice('src/'.length),
       importPath: path.posix.relative('src/.generated', f),
     }));
@@ -72,7 +72,7 @@ export function mockupPreviewPlugin(): Plugin {
   function generateSource(components: Array<DiscoveredComponent>): string {
     const entries = components
       .map(
-        (c) =>
+        c =>
           `  ${JSON.stringify(c.globKey)}: () => import(${JSON.stringify(c.importPath)})`,
       )
       .join(',\n');
@@ -111,7 +111,7 @@ export function mockupPreviewPlugin(): Plugin {
       if (newSource !== currentSource) {
         currentSource = newSource;
         const generatedModuleAbsPath = getGeneratedModuleAbsPath();
-        mkdirSync(path.dirname(generatedModuleAbsPath), { recursive: true });
+        mkdirSync(path.dirname(generatedModuleAbsPath), {recursive: true});
         writeFileSync(generatedModuleAbsPath, currentSource);
         changed = true;
       }
@@ -148,7 +148,7 @@ export function mockupPreviewPlugin(): Plugin {
       await refresh();
 
       const mockupsAbsDir = getMockupsAbsDir();
-      mkdirSync(mockupsAbsDir, { recursive: true });
+      mkdirSync(mockupsAbsDir, {recursive: true});
 
       watcher = chokidar.watch(mockupsAbsDir, {
         ignoreInitial: true,
@@ -158,7 +158,7 @@ export function mockupPreviewPlugin(): Plugin {
         },
       });
 
-      watcher.on('add', (file) => {
+      watcher.on('add', file => {
         if (
           isMockupFile(file) &&
           isPreviewTarget(path.relative(mockupsAbsDir, file))
@@ -167,7 +167,7 @@ export function mockupPreviewPlugin(): Plugin {
         }
       });
 
-      watcher.on('unlink', (file) => {
+      watcher.on('unlink', file => {
         if (isMockupFile(file)) {
           void onFileAddedOrRemoved();
         }

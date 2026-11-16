@@ -34,7 +34,6 @@ test('PDF browser: empty and relative overrides fail instead of falling back', (
   for (const value of ['', 'chromium', './chromium'])
     assert.throws(
       () => pdfBrowserOptions({QCP_PDF_BROWSER_EXECUTABLE: value}),
-      (e: unknown) =>
-        e instanceof DomainError && e.code === 'pdf_unavailable',
+      (e: unknown) => e instanceof DomainError && e.code === 'pdf_unavailable',
     );
 });

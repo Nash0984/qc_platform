@@ -2,6 +2,7 @@
 name: Software ownership
 description: User-authorized ownership scope across development and live client deployments.
 ---
+
 The software-owner account must have full QC Platform application access and human workflow capabilities in development and in live client deployments. The user explicitly authorized approving their own work for the solo operation; do not treat this owner as merely an agency administrator or a preview-only fixture.
 
 **Why:** The user repeatedly clarified that this is the software owner's master account, including client deployments and go-live, not a limited agency staff account.

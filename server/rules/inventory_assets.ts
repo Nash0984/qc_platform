@@ -215,7 +215,10 @@ export function captureSupplementalAssets(
           representation: payload.type,
         });
         const content = object(payload.content);
-        if (payload.type === 'decisionTableNode' && Array.isArray(content?.rules)) {
+        if (
+          payload.type === 'decisionTableNode' &&
+          Array.isArray(content?.rules)
+        ) {
           for (const [rowIndex, row] of content.rules.entries()) {
             const rule = object(row);
             if (!rule) continue;
