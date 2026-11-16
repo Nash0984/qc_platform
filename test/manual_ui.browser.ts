@@ -270,11 +270,21 @@ test('the live manual keeps source identity, rules, edition history and streamin
       (await page.locator('.pm-manual-subpage').innerText()).length > 0,
       'the live review queue remains inside the manual',
     );
+    await page
+      .locator('.pm-manual-subpage')
+      .getByText(/director decides|No open flags/i)
+      .waitFor({timeout: 30_000});
     assert.match(
       await page.locator('.pm-manual-subpage').innerText(),
       /director decides|No open flags/i,
     );
     await page.getByRole('tab', {name: 'Set up'}).click();
+    await page
+      .locator('.pm-manual-subpage')
+      .getByText('How each kind of document is cut into pages', {
+        exact: false,
+      })
+      .waitFor({timeout: 30_000});
     assert.match(
       await page.locator('.pm-manual-subpage').innerText(),
       /How each kind of document is cut into pages/i,
@@ -312,6 +322,7 @@ test('the live manual keeps source identity, rules, edition history and streamin
     await page
       .getByRole('heading', {name: 'Living policy manual'})
       .waitFor({timeout: 30_000});
+    await page.locator('.pm-book-card').waitFor({timeout: 30_000});
     assert.ok(
       await page.getByLabel('Your question').isVisible(),
       'the legacy chat address opens the same living manual experience',
