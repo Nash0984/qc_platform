@@ -14,3 +14,4 @@
 - [Superhuman connection identity](superhuman-connection-identity.md) — Primary-account flags are local to each handle; compare linked-account metadata across handles separately.
 - [Repository preservation](repository-preservation.md) — Keep durable plans outside platform-local paths; original uploads do not need replacement archives.
 - [Preview network boundary](preview-network-boundary.md) — Explicit local-only listener declarations prevent Replit from recreating external scanner mappings.
+- [Shared white-label LLM adapter](shared-llm-adapter.md) — All LLM-backed features use the shared tenant-configurable provider adapter; preserve feature-specific validation and human decision gates.
