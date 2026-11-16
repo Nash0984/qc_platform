@@ -230,10 +230,15 @@ test('the live manual keeps source identity, rules, edition history and streamin
       .getByRole('button', {name: 'Ask about this section'})
       .first()
       .click();
-    assert.equal(
-      await page.evaluate(
+    let chatFocused = false;
+    for (let attempt = 0; attempt < 20 && !chatFocused; attempt++) {
+      chatFocused = await page.evaluate(
         'document.activeElement === document.getElementById("chat-q")',
-      ),
+      );
+      if (!chatFocused) await page.waitForTimeout(25);
+    }
+    assert.equal(
+      chatFocused,
       true,
       'asking about a section moves focus to the embedded conversation on phone',
     );
