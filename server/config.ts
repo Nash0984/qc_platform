@@ -16,7 +16,7 @@ import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import {stageProblems} from './domain/stages.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
-import {hostedProviderUrl} from './domain/policy_chat/anthropic.js';
+import {hostedProviderUrl} from './domain/llm/provider.js';
 import type {OidcProvider, SamlProvider} from './auth/federation.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check an agency's brand color. */

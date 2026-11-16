@@ -638,11 +638,6 @@
       "count": 1
     }
   },
-  "server/domain/policy_chat/anthropic.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    }
-  },
   "server/domain/policy_chat/model_prompt.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
