@@ -11,6 +11,7 @@ global_job_config:
     commands:
       - checkout
       - sem-version node "$(cat .nvmrc)"
+      - sem-version python 3.12
       - npm install --global "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')"
       - npm install --global "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
       - npm ci
