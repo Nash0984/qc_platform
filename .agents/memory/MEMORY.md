@@ -1,5 +1,5 @@
 - [Preview database isolation](preview-database-isolation.md) — Keep preview data isolated; the owner chose to retain the existing seeded rules unless cleanup is separately approved.
-- [Replit toolchain persistence](replit-toolchain.md) — Keep the Node baseline, but do not pin npm; reload the Nix shell after system-package changes.
+- [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Owner cleared nationwide reuse, including BGL and overlaps; retain attribution and separately validate policy/models.
