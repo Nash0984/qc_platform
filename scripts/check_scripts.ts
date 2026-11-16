@@ -7,7 +7,7 @@
  * @see docs/CONVENTIONS.md
  * @remarks
  * Data handled: reads package.json, the merge gate script and the file list from git; no personal data.
- * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access and no credentials.
+ * Access: run by a developer, the test suite or CI from the repository root; needs read access and no credentials.
  */
 import {execSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
@@ -45,7 +45,7 @@ const HELPERS: Record<string, string> = {
 /** `check:*` scripts that the merge gate does not run by name. Each entry says where the check runs instead. */
 const NOT_IN_VERIFY: Record<string, string> = {
   'check:api':
-    'npm test runs the same comparison as test/api_contract.test.ts (contractText from scripts/api_spec.ts), and the commit hook runs the script',
+    'npm test runs the same comparison as test/api_contract.test.ts (contractText from scripts/api_spec.ts)',
 };
 
 interface Problem {

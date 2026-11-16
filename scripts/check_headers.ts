@@ -7,7 +7,7 @@
  * @see docs/CONVENTIONS.md
  * @remarks
  * Data handled: reads source files only; no personal data. It holds the words SSN, date of birth, address, name and income only as labels to look for in code.
- * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access (write access with --fix) and no credentials.
+ * Access: run by a developer, the test suite or CI from the repository root; needs read access (write access with --fix) and no credentials.
  */
 import {execSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
@@ -38,7 +38,7 @@ const OWN_LICENSE = `LicenseRef-${'Proprietary'}`;
 const COPYRIGHT = `${TAG}FileCopyrightText: 2026 Applied Policy Systems LLC`;
 const LICENSE = `${TAG}License-Identifier: ${OWN_LICENSE}`;
 
-/** The comment syntax of a file: by extension, or "#" for a file with no extension that starts with a shebang (a git hook, say). */
+/** The comment syntax of a file: by extension, or "#" for a file with no extension that starts with a shebang. */
 export function syntaxOf(file: string, text?: string): Syntax | undefined {
   const name = file.split('/').pop()!;
   if (name.includes('.')) return COMMENT[name.split('.').pop()!];

@@ -42,8 +42,7 @@ nvm use                          # the Node version in .nvmrc (on Windows, nvm-w
 npm --version                   # use a working npm satisfying package.json; no exact npm release is currently pinned
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
-npm run hooks                    # once per clone: turns on the pre-commit checks in .githooks/
-npm run tools:python             # the hash-pinned lint and coverage tools in .venv, which the pre-commit checks and npm run verify put on PATH
+npm run tools:python             # the hash-pinned lint and coverage tools in .venv, used by npm run verify
 npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # while no active account is an administrator
@@ -51,7 +50,7 @@ npm run admin:create -- --email isso@example.org --name "Their Name" --security-
 npm run db:migrate               # hosted database in production only: runs the schema files with DATABASE_URL_DIRECT (the migration login); the server then only checks them (docs/DATABASE.md)
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
-npm run verify                   # every check and every test; run it before you open a pull request (GitHub Actions and CircleCI also run it on each push; `docs/CONVENTIONS.md`, "Running the tests", says what counts for a merge)
+npm run verify                   # every check and every test; run it before opening a pull request (Semaphore CI runs the same verification gate; see `docs/CONVENTIONS.md`)
 npm test                         # every test in test/; to run them on Postgres, set TEST_DATABASE_URL to a throwaway server where the login may create databases (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck
 ```

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Python lint and coverage tools for the pre-commit hook and npm run verify, with every
+# Python lint and coverage tools for npm run verify, with every
 # dependency pinned by hash. Install with `npm run tools:python` (a .venv, pip --require-hashes).
 # Top-level pins, the newest stable PyPI releases read 2026-11-09: diff-cover 11.0.1,
 # reuse 6.3.0, ruff 0.17.3, shellcheck-py 0.11.0.1, shfmt-py 4.2.0, pandas 3.1.1,
