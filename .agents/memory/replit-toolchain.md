@@ -20,6 +20,17 @@ verify the supported baseline.
 **Why:** Workflow setup and ordinary shell commands can have different runtime
 search paths even within the same workspace.
 
+When local commands need the required Node version but the default shell only
+offers Node 24, the NixOS 26.05 `nodejs_26` package provides Node 26.13.1
+without changing project dependencies. Select the existing working npm
+separately when Nix supplies an older bundled npm.
+
+**Why:** The default Nix channel did not expose Node 26, while the 26.05 channel
+provided the required runtime without pinning a project dependency or npm.
+
+**How to apply:** Use an ephemeral Node 26 shell for local checks, then verify
+both `node --version` and `npm --version` before running project commands.
+
 **How to apply:** Load the project's runtime bootstrap before every validation,
 inventory export, build or application start. Check the command's Node version,
 not just the running application's version. Keep the Node minimum; allow any
