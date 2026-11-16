@@ -14,7 +14,7 @@ global_job_config:
       - install-package --update-new python3.12-venv
       - sem-version python 3.12
       - npm install --global "npm@$(node -p 'require("./package.json").devEngines.packageManager.version')"
-      - npm install --global "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
+      - npm install --global --allow-scripts=pnpm "pnpm@$(node -p 'require("./portal/package.json").packageManager.split("@")[1]')"
       - npm ci
       - pnpm --dir portal install --frozen-lockfile
       - npm run --silent tools:python
@@ -35,13 +35,7 @@ blocks:
         commands:
           - npx --no-install playwright-core install --with-deps chromium
           - docker run --detach --name qcp-postgres --publish 5432:5432 --env POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
-          - |
-            for attempt in $(seq 1 30); do
-              docker exec qcp-postgres pg_isready -U postgres && exit 0
-              sleep 2
-            done
-            echo "Postgres did not start" >&2
-            exit 1
+          - docker exec qcp-postgres pg_isready --timeout=30 -U postgres
       jobs:
         - name: Tests 1 of 3
           commands:
