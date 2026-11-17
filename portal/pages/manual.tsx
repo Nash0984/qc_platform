@@ -101,12 +101,18 @@ export default function Manual({
             <aside
               id="manual-conversation"
               aria-label="Living policy manual conversation"
-              className="min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4"
+              className="pm-chat-panel min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4"
             >
-              <h2 className="text-xl font-bold">Ask the manual</h2>
+              <div className="pm-chat-panel-head">
+                <div>
+                  <p className="pm-chat-kicker">Source-grounded assistance</p>
+                  <h2 className="text-xl font-bold">Policy chat</h2>
+                </div>
+                <span className="pm-chat-status">Advisory only</span>
+              </div>
               <p className="mb-3 mt-1 text-sm text-muted-foreground">
-                Case figures come from QC Platform’s rules engine, not the
-                language model. Answers do not change a case.
+                Verified sources first. Case figures come from QC Platform’s
+                rules engine; the assistant explains, never decides.
               </p>
               {chatContext && (
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary p-3 text-sm">

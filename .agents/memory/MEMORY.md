@@ -15,3 +15,4 @@
 - [Repository preservation](repository-preservation.md) — Keep durable plans outside platform-local paths; original uploads do not need replacement archives.
 - [Preview network boundary](preview-network-boundary.md) — Explicit local-only listener declarations prevent Replit from recreating external scanner mappings.
 - [Shared white-label LLM adapter](shared-llm-adapter.md) — All LLM-backed features use the shared tenant-configurable provider adapter; preserve feature-specific validation and human decision gates.
+- [Playwright on Nix workspaces](playwright-nix.md) — Chromium can need Nix runtime libraries; keep application browser environment allowlists intact and use a test-only launcher.
