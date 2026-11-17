@@ -20,6 +20,7 @@ import {
   todayYmd,
 } from '@/lib/api';
 import {useApi} from '@/lib/hooks';
+import {PasskeyHelp} from '@/components/app/passkey_help';
 import {
   PageHead,
   Panel,
@@ -1080,6 +1081,7 @@ export function Account({go}: {go: (to: string) => void}) {
         hint="Add a security key or passkey as another way to sign in and confirm decisions."
         className="mb-4"
       >
+        <PasskeyHelp />
         <Button
           onClick={async () => {
             try {

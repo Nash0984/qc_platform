@@ -533,11 +533,16 @@ const buf2b = (b: ArrayBuffer) =>
  * Turns an error from the browser's passkey call (navigator.credentials, Web Authentication Level 3, DOMException names) into words staff can act on.
  * The browser's own text, such as "This is an invalid domain.", names no next step (docs/COPY_STANDARD.md: errors say what to do).
  */
-export function passkeyProblem(e: unknown): Error {
+export function passkeyProblem(
+  e: unknown,
+  embedded = typeof window !== 'undefined' && window.self !== window.top,
+): Error {
   const name = e instanceof Error ? e.name : '';
   if (name === 'NotAllowedError' || name === 'AbortError')
     return new Error(
-      'The passkey or security key step was cancelled or took too long. Try again.',
+      embedded
+        ? 'The browser did not complete the passkey request. Embedded previews can block passkeys. Open this app in a new tab and try again with the device or password manager that holds your passkey.'
+        : 'The passkey request was cancelled, timed out, or no matching passkey was available. Try again with the device or password manager where you saved it, using the same app address.',
     );
   if (name === 'InvalidStateError')
     return new Error(

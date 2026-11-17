@@ -20,6 +20,7 @@ import {
   type ReactNode,
 } from 'react';
 import {api, ApiError, passkeyAuth, S} from './api';
+import {PasskeyHelp} from '@/components/app/passkey_help';
 import {
   Dialog,
   DialogContent,
@@ -187,6 +188,7 @@ export function StepUpProvider({children}: {children: ReactNode}) {
                 : 'This decision needs a recent second sign-in step. Enter the 6-digit code from your authenticator app, or use your security key.'}
             </DialogDescription>
           </DialogHeader>
+          <PasskeyHelp />
           {!keyOnly && (
             <Input
               inputMode="numeric"
