@@ -23,6 +23,7 @@ import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
 import {KeyRound, ShieldCheck} from 'lucide-react';
 import {ClerkSignIn} from './clerk_auth';
+import {PasskeyHelp} from './passkey_help';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
@@ -76,7 +77,10 @@ const Frame = ({children}: {children: ReactNode}) => (
       </p>
     </aside>
     <main className="flex items-center px-6 py-10 sm:px-12">
-      <div className="w-full max-w-sm">{children}</div>
+      <div className="w-full max-w-sm">
+        {children}
+        <PasskeyHelp />
+      </div>
     </main>
   </div>
 );
