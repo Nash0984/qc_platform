@@ -5,6 +5,13 @@ authority remains `portable-corpus-index.json` in this directory. Neither a
 file count nor a content hash establishes policy completeness, legal validity,
 installation in QC Platform, or semantic review.
 
+## Research continuation
+
+Read [RESEARCH-CHECKPOINT.md](RESEARCH-CHECKPOINT.md) before resuming repository
+discovery. It links the saved November 17 repository-tree evidence, exact
+revision differences, inspection limits and resume order. This checkpoint is
+supporting evidence, not another corpus authority or a completed policy review.
+
 ## Verified preservation audit — November 14, 2026
 
 - Read and hashed **60,234 excluded project artifacts**, totaling
