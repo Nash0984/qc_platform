@@ -76,6 +76,7 @@ function SourceJson({title, value}: {title: string; value: unknown}) {
     <details className="min-w-0 rounded border p-3">
       <summary className="cursor-pointer font-semibold">{title}</summary>
       <pre
+        role="region"
         tabIndex={0}
         aria-label={title}
         className="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs"
@@ -172,9 +173,7 @@ export function SourceInventoryRecord({
       </p>
       <p>
         Tax year declared in source:{' '}
-        {record.declaredTaxYear === null
-          ? 'Unknown / not recorded'
-          : record.declaredTaxYear}
+        {record.declaredTaxYear ?? 'Unknown / not recorded'}
       </p>
       <p>
         Effective {record.effective.from ?? 'date not recorded'} through{' '}

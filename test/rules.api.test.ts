@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {currentJurisdictions} from '../server/rules/index.js';
 import {readFileSync} from 'node:fs';
+import type {UtilityStandard} from '../server/domain/utility.js';
+import type {Evaluation, RuleRecord} from '../server/rules/types.js';
 
 interface CoverageApiResponse {
   asOf: string;
@@ -32,6 +34,86 @@ interface CoverageApiResponse {
     baselineCount: number;
     missing: {code: string; name: string}[];
   };
+}
+
+type ApiCall = Awaited<ReturnType<typeof apiEnv>>['call'];
+type RuleListResponse = ReturnType<
+  typeof import('../server/routes/rules.js').summarize
+>;
+type InventoryResponse = Awaited<
+  ReturnType<typeof import('../server/rules/inventory.js').buildRulesInventory>
+>;
+type InventoryExportResponse = InventoryResponse & {
+  sourceRecords: import('../server/rules/inventory.js').CapturedRuleSourceDetail[];
+  sqlDefinitionGroups: NonNullable<InventoryResponse['sqlDefinitionGroups']>;
+  sqlReconciliation: NonNullable<InventoryResponse['sqlReconciliation']> & {
+    counts: NonNullable<
+      NonNullable<InventoryResponse['sqlReconciliation']>['counts']
+    >;
+    downloadableRegister?: never;
+  };
+  supplemental: InventoryResponse['supplemental'] & {
+    sourceRecords: NonNullable<
+      InventoryResponse['supplemental']['sourceRecords']
+    >;
+  };
+};
+type AssetDetailResponse = NonNullable<
+  Awaited<
+    ReturnType<
+      typeof import('../server/rules/inventory_asset_detail.js').getCapturedInventoryAssetDetail
+    >
+  >
+>;
+interface SourceRecordData {
+  statutoryCitation?: string;
+  z3Logic?: unknown;
+  payload?: unknown;
+}
+type SourceDetailResponse = Omit<
+  import('../server/rules/inventory.js').CapturedRuleSourceDetail,
+  'sourceRecord'
+> & {sourceRecord: SourceRecordData};
+interface AssetSourceRecord {
+  sourceRecord: {
+    payload: Record<string, {description: string; values: unknown[]}>;
+  };
+}
+type ParameterAssetDetailResponse = Omit<
+  AssetDetailResponse,
+  'sourceRecord'
+> & {
+  sourceRecord: AssetSourceRecord | null;
+};
+interface RuleVersionsResponse {
+  versions: (RuleRecord & {
+    inForce: boolean;
+    hash: string;
+    problems: unknown[];
+  })[];
+}
+interface CaseListItem {
+  id: string;
+  stage: number;
+}
+interface CaseResponse {
+  summary: {version: number; sampleMonth: string};
+  data: {sq: {util: number}};
+}
+interface CaseUtilityResponse {
+  status: string;
+  entered?: number;
+  rulesInForceOn?: string;
+  amount?: number | null;
+  relation?: string;
+}
+
+async function callAs<T>(
+  call: ApiCall,
+  ...args: Parameters<ApiCall>
+): Promise<{status: number; json: T}> {
+  const response = await call(...args);
+  return {status: response.status, json: response.json as unknown as T};
 }
 
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
@@ -54,7 +136,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   );
   const jar = await e.signin('reviewer1@demo.example');
 
-  const list = await e.call(jar, 'GET', '/api/rules');
+  const list = await callAs<RuleListResponse>(e.call, jar, 'GET', '/api/rules');
   assert.equal(list.status, 200);
   assert.ok(list.json.rows.length >= 50);
   assert.equal(list.json.health.total, list.json.rows.length);
@@ -74,19 +156,27 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     403,
   );
   const inventoryJar = await e.signin('director@demo.example');
-  const inventory = await e.call(inventoryJar, 'GET', '/api/rules/inventory');
+  const inventory = await callAs<InventoryResponse>(
+    e.call,
+    inventoryJar,
+    'GET',
+    '/api/rules/inventory',
+  );
   assert.equal(inventory.status, 200);
   assert.equal(inventory.json.schemaVersion, 2);
   const parameterAsset = inventory.json.supplemental.records.find(
     (item: {kind: string}) => item.kind === 'parameter_value',
   );
   assert.ok(parameterAsset);
-  const parameterDetail = await e.call(
+  const parameterDetail = await callAs<ParameterAssetDetailResponse>(
+    e.call,
     inventoryJar,
     'GET',
     `/api/rules/inventory/assets/${parameterAsset.occurrenceId}`,
   );
   assert.equal(parameterDetail.status, 200);
+  assert.ok(parameterDetail.json.sourceRecord);
+  const parameterSourceRecord = parameterDetail.json.sourceRecord;
   assert.equal(
     parameterDetail.json.asset.occurrenceId,
     parameterAsset.occurrenceId,
@@ -100,7 +190,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     ),
   );
   const parameterDefinition =
-    parameterDetail.json.sourceRecord.sourceRecord.payload[parameterAsset.name];
+    parameterSourceRecord.sourceRecord.payload[parameterAsset.name];
   assert.equal(typeof parameterDefinition.description, 'string');
   assert.ok(
     parameterDefinition.values.some(
@@ -134,7 +224,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     ]),
   );
   for (const record of inventory.json.captured.records) {
-    for (const termKey of Object.values(record.termKeys) as (string | null)[]) {
+    for (const termKey of Object.values(record.termKeys)) {
       if (termKey) assert.ok(inventoryTerms.get(termKey));
     }
   }
@@ -144,8 +234,8 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     ['kind', capturedRule.kind],
     ['status', capturedRule.status],
     ['representation', capturedRule.representation],
-  ]) {
-    const termKey = capturedRule.termKeys[domain];
+  ] as const) {
+    const termKey: string = capturedRule.termKeys[domain];
     const entry = inventory.json.glossary.find(
       (term: {key: string}) => term.key === termKey,
     );
@@ -158,7 +248,8 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     false,
     'the summary remains compact and fetches complete source records on demand',
   );
-  const sourceDetail = await e.call(
+  const sourceDetail = await callAs<SourceDetailResponse>(
+    e.call,
     inventoryJar,
     'GET',
     `/api/rules/inventory/records/${capturedRule.occurrenceId}`,
@@ -185,7 +276,8 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
       (record: {capturedValue?: unknown}) => record.capturedValue === undefined,
     ),
   );
-  const exported = await e.call(
+  const exported = await callAs<InventoryExportResponse>(
+    e.call,
     inventoryJar,
     'GET',
     '/api/rules/inventory/export',
@@ -199,6 +291,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     (record: {occurrenceId: string}) =>
       record.occurrenceId === capturedRule.occurrenceId,
   );
+  assert.ok(exportedRule);
   assert.deepEqual(exportedRule.sourceRecord, sourceDetail.json.sourceRecord);
   assert.deepEqual(exportedRule.logicFields, sourceDetail.json.logicFields);
   assert.ok(
@@ -211,7 +304,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     exported.json.supplemental.sourceRecords.some(
       (item: {sourceRecord: {payload?: unknown}}) =>
         JSON.stringify(item.sourceRecord.payload) ===
-        JSON.stringify(parameterDetail.json.sourceRecord.sourceRecord.payload),
+        JSON.stringify(parameterSourceRecord.sourceRecord.payload),
     ),
   );
   assert.equal(exported.json.sqlReconciliation.evidenceFreshness, 'current');
@@ -250,6 +343,8 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
       group.definition ===
       'CHECK (decided_by IS NULL OR decided_by <> user_id)',
   );
+  assert.ok(historicalGuard);
+  assert.ok(historicalGuard.technicalReview);
   assert.equal(historicalGuard.technicalReview.category, 'access_control');
   assert.match(
     historicalGuard.technicalReview.limitations,
@@ -304,7 +399,12 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   );
   assert.ok(tolerance, 'the FY2027 tolerance is in force today');
 
-  const one = await e.call(jar, 'GET', '/api/rules/snap.param.tolerance');
+  const one = await callAs<RuleVersionsResponse>(
+    e.call,
+    jar,
+    'GET',
+    '/api/rules/snap.param.tolerance',
+  );
   assert.equal(one.status, 200);
   assert.ok(
     one.json.versions.length >= 2,
@@ -322,11 +422,17 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   );
 
   // FY2026 tolerance is $58 = 5800 cents (PM 25-04)
-  const ev = await e.call(jar, 'POST', '/api/rules/evaluate', {
-    rulesInForceOn: '2026-03-01',
-    facts: {},
-    targets: ['snap.param.tolerance'],
-  });
+  const ev = await callAs<Evaluation>(
+    e.call,
+    jar,
+    'POST',
+    '/api/rules/evaluate',
+    {
+      rulesInForceOn: '2026-03-01',
+      facts: {},
+      targets: ['snap.param.tolerance'],
+    },
+  );
   assert.equal(ev.status, 200);
   assert.equal(ev.json.values['snap.param.tolerance'], 5800);
   assert.equal(ev.json.trace[0].tier, 0);
@@ -336,13 +442,14 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   const e = await apiEnv();
   assert.equal((await e.call({}, 'GET', '/api/rules/coverage')).status, 401);
   const jar = await e.signin('reviewer1@demo.example');
-  const response = await e.call(
+  const response = await callAs<CoverageApiResponse>(
+    e.call,
     jar,
     'GET',
     '/api/rules/coverage?asOf=2026-10-01',
   );
   assert.equal(response.status, 200, JSON.stringify(response.json));
-  const coverage = response.json as CoverageApiResponse;
+  const coverage = response.json;
   assert.equal(coverage.asOf, '2026-10-01');
   assert.equal(coverage.programCount, 2);
   assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
@@ -396,11 +503,17 @@ test('rules API: bad input is rejected and a missing fact is a 422 that names th
     ).status,
     400,
   );
-  const noRule = await e.call(jar, 'POST', '/api/rules/evaluate', {
-    rulesInForceOn: '2026-03-01',
-    facts: {},
-    targets: ['no.such.rule'],
-  });
+  const noRule = await callAs<{error: string}>(
+    e.call,
+    jar,
+    'POST',
+    '/api/rules/evaluate',
+    {
+      rulesInForceOn: '2026-03-01',
+      facts: {},
+      targets: ['no.such.rule'],
+    },
+  );
   assert.equal(noRule.status, 422);
   assert.equal(noRule.json.error, 'no_rule');
   const noCsrf = await e.call(
@@ -427,30 +540,48 @@ test('rules API: utility standard resolves from the State rules and says plainly
     otherUtility: false,
     phone: false,
   };
-  const ok = await e.call(jar, 'POST', '/api/rules/utility-standard', {
-    rulesInForceOn: '2026-10-01',
-    jurisdiction: 'CA',
-    facts,
-  });
+  const ok = await callAs<UtilityStandard>(
+    e.call,
+    jar,
+    'POST',
+    '/api/rules/utility-standard',
+    {
+      rulesInForceOn: '2026-10-01',
+      jurisdiction: 'CA',
+      facts,
+    },
+  );
   assert.equal(ok.status, 200);
   assert.deepEqual(
     [ok.json.status, ok.json.basis, ok.json.amount, ok.json.ruleId],
     ['resolved', 'heating_cooling', 68600, 'snap.state.hcsua'],
   );
-  const noEd = await e.call(jar, 'POST', '/api/rules/utility-standard', {
-    rulesInForceOn: '2026-10-01',
-    jurisdiction: 'CA',
-    facts: {...facts, ed: false},
-  });
+  const noEd = await callAs<UtilityStandard>(
+    e.call,
+    jar,
+    'POST',
+    '/api/rules/utility-standard',
+    {
+      rulesInForceOn: '2026-10-01',
+      jurisdiction: 'CA',
+      facts: {...facts, ed: false},
+    },
+  );
   assert.deepEqual(
     [noEd.json.status, noEd.json.basis, noEd.json.amount],
     ['resolved', 'none', 0],
   );
-  const none = await e.call(jar, 'POST', '/api/rules/utility-standard', {
-    rulesInForceOn: '2026-10-01',
-    jurisdiction: 'DE',
-    facts: {...facts, heatCool: true, energyAssistance: false},
-  });
+  const none = await callAs<UtilityStandard>(
+    e.call,
+    jar,
+    'POST',
+    '/api/rules/utility-standard',
+    {
+      rulesInForceOn: '2026-10-01',
+      jurisdiction: 'DE',
+      facts: {...facts, heatCool: true, energyAssistance: false},
+    },
+  );
   assert.deepEqual(
     [none.status, none.json.status, none.json.amount],
     [200, 'no_rule', null],
@@ -483,11 +614,21 @@ test('case utility check: needs the facts, then compares the entered utilities w
     c.brand.jurisdictionId = 'CA';
   });
   const rev = await e.signin('reviewer1@demo.example');
-  const mine = (await e.call(rev, 'GET', '/api/cases')).json.find(
-    (x: {stage: number}) => x.stage < 99,
+  const cases = await callAs<CaseListItem[]>(e.call, rev, 'GET', '/api/cases');
+  const mine = cases.json.find(x => x.stage < 99);
+  assert.ok(mine);
+  const c = await callAs<CaseResponse>(
+    e.call,
+    rev,
+    'GET',
+    `/api/cases/${mine.id}`,
   );
-  const c = (await e.call(rev, 'GET', `/api/cases/${mine.id}`)).json;
-  const first = await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`);
+  const first = await callAs<CaseUtilityResponse>(
+    e.call,
+    rev,
+    'GET',
+    `/api/cases/${mine.id}/utility-check`,
+  );
   assert.equal(first.status, 200);
   assert.equal(first.json.status, 'facts_missing');
   const uf = {
@@ -497,17 +638,23 @@ test('case utility check: needs the facts, then compares the entered utilities w
     phone: false,
   };
   const set = await e.call(rev, 'PATCH', `/api/cases/${mine.id}`, {
-    version: c.summary.version,
-    patch: {sq: {...c.data.sq, uf}},
+    version: c.json.summary.version,
+    patch: {sq: {...c.json.data.sq, uf}},
   });
   assert.equal(set.status, 200, JSON.stringify(set.json));
-  const chk = (await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`))
-    .json;
+  const chk = (
+    await callAs<CaseUtilityResponse>(
+      e.call,
+      rev,
+      'GET',
+      `/api/cases/${mine.id}/utility-check`,
+    )
+  ).json;
   assert.ok(['resolved', 'no_rule'].includes(chk.status), JSON.stringify(chk));
-  assert.equal(chk.entered, c.data.sq.util);
+  assert.equal(chk.entered, c.json.data.sq.util);
   assert.equal(
     chk.rulesInForceOn,
-    c.summary.sampleMonth + '-01',
+    c.json.summary.sampleMonth + '-01',
     JSON.stringify(chk),
   );
   if (chk.status === 'resolved')

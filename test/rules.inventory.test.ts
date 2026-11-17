@@ -381,7 +381,7 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
           string,
           {description: string}
         >
-      )['synthetic_tax.credit']!.description,
+      )['synthetic_tax.credit'].description,
       'Credit amount stored in cents, not dollars.',
     );
     const source = sources.find(s => s.sha256)!;
@@ -397,14 +397,14 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
       schemaVersion: 1,
       sources: [capture, {...capture, repository: 'synthetic/overlap'}],
     });
-    assert.equal(linked.sources[0]!.upstreamCaptures.length, 2);
+    assert.equal(linked.sources[0].upstreamCaptures.length, 2);
     const changed = linkInventoryProvenance(
       [{...source, sha256: 'c'.repeat(64)}],
       {schemaVersion: 1, sources: [capture]},
     );
-    assert.equal(changed.sources[0]!.upstream, null);
+    assert.equal(changed.sources[0].upstream, null);
     assert.equal(
-      changed.sources[0]!.provenanceFreshness,
+      changed.sources[0].provenanceFreshness,
       'changed_since_capture',
     );
     const schema = {
@@ -467,7 +467,7 @@ test('captured architecture intent is downloadable without inventing policy cove
       true,
     );
     assert.equal(captured.records.length, 1);
-    const asset = captured.records[0]!;
+    const asset = captured.records[0];
     assert.equal(asset.kind, 'portfolio_architecture_model');
     assert.equal(asset.programNamespace, null);
     assert.equal(asset.jurisdiction, null);
@@ -480,7 +480,7 @@ test('captured architecture intent is downloadable without inventing policy cove
     );
     assert.equal(
       'capturedValue' in
-        captureSupplementalAssets(sources, snapshots, digest).records[0]!,
+        captureSupplementalAssets(sources, snapshots, digest).records[0],
       false,
     );
   } finally {

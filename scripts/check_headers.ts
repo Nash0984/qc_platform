@@ -300,12 +300,12 @@ function migrationMetadata(file: string, text: string): string {
   )
     throw new Error('Migration metadata references are invalid.');
   return [
-    `-- @file ${metadata.description}`,
-    `-- @module ${metadata.module}`,
+    `-- @file ${String(metadata.description)}`,
+    `-- @module ${String(metadata.module)}`,
     ...see.map(item => `-- @see ${item}`),
     '-- @remarks',
-    `-- Data handled: ${metadata.dataHandled}`,
-    `-- Access: ${metadata.access}`,
+    `-- Data handled: ${String(metadata.dataHandled)}`,
+    `-- Access: ${String(metadata.access)}`,
   ].join('\n');
 }
 

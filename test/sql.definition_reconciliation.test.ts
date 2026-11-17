@@ -140,12 +140,12 @@ test('streamed exports preserve JSON data without a full serialized intermediate
       null: null,
     })),
   };
-  const chunks: Buffer[] = [];
+  const chunks: string[] = [];
   for await (const chunk of inventoryExportStream(value))
-    chunks.push(Buffer.from(chunk));
+    chunks.push(String(chunk));
   assert.ok(chunks.length > 1);
   assert.deepEqual(
-    JSON.parse(Buffer.concat(chunks).toString()),
+    JSON.parse(chunks.join('')),
     JSON.parse(JSON.stringify(value)),
   );
 });

@@ -52,7 +52,7 @@ export async function buildContract(): Promise<Contract> {
     baseUrl: 'http://localhost:3999',
     webRoot: webRootFromEnv(),
     // Keep the route table stable in CI and local builds without requiring Clerk credentials.
-    clerkVerifier: async () => null,
+    clerkVerifier: () => Promise.resolve(null),
   });
   await app.ready();
   const doc = structuredClone(app.swagger()) as unknown as Contract;
