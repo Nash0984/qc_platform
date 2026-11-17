@@ -45,10 +45,14 @@ def package(root=ROOT, part_bytes=90 * 1024 * 1024):
     prefix = "portable-rules-corpus." + archive_hash[:16] + ".zip"
     prior_path = directory / "delivery-manifest.json"
     prior = json.loads(prior_path.read_text()) if prior_path.exists() else {}
-    reusable = prior.get("archiveSha256") == archive_hash and prior.get("partBytes") == part_bytes
+    reusable = (
+        prior.get("archiveSha256") == archive_hash
+        and prior.get("partBytes") == part_bytes
+    )
     prior_parts = (
         {part["filename"]: part for part in prior.get("parts", [])}
-        if reusable else {}
+        if reusable
+        else {}
     )
     parts = []
     with archive.open("rb") as source:
@@ -57,9 +61,13 @@ def package(root=ROOT, part_bytes=90 * 1024 * 1024):
             name = prefix + f".part-{ordinal:03d}"
             target = directory / name
             size = min(part_bytes, before.st_size - source.tell())
-            if (reusable and name in prior_parts and target.is_file()
-                    and target.stat().st_size == size
-                    and digest_file(target) == prior_parts[name]["sha256"]):
+            if (
+                reusable
+                and name in prior_parts
+                and target.is_file()
+                and target.stat().st_size == size
+                and digest_file(target) == prior_parts[name]["sha256"]
+            ):
                 source.seek(size, 1)
                 parts.append(prior_parts[name])
                 ordinal += 1
@@ -70,11 +78,15 @@ def package(root=ROOT, part_bytes=90 * 1024 * 1024):
                 while remaining:
                     block = source.read(min(1024 * 1024, remaining))
                     if not block:
-                        raise ValueError("Archive ended before the recorded size.")
+                        raise ValueError(
+                            "Archive ended before the recorded size."
+                        )
                     output.write(block)
                     h.update(block)
                     remaining -= len(block)
-            parts.append({"filename": name, "bytes": size, "sha256": h.hexdigest()})
+            parts.append(
+                {"filename": name, "bytes": size, "sha256": h.hexdigest()}
+            )
             ordinal += 1
     joined, joined_bytes = hashlib.sha256(), 0
     for part in parts:
@@ -87,27 +99,43 @@ def package(root=ROOT, part_bytes=90 * 1024 * 1024):
         if h.hexdigest() != part["sha256"]:
             raise ValueError("A saved delivery part failed verification.")
     after = archive.stat()
-    if ((before.st_ino, before.st_size, before.st_mtime_ns) !=
-            (after.st_ino, after.st_size, after.st_mtime_ns)
-            or joined_bytes != before.st_size or joined.hexdigest() != archive_hash
-            or index_path.read_bytes() != index_raw):
-        raise ValueError("Delivery bytes do not match one unchanged master snapshot.")
+    if (
+        (before.st_ino, before.st_size, before.st_mtime_ns)
+        != (after.st_ino, after.st_size, after.st_mtime_ns)
+        or joined_bytes != before.st_size
+        or joined.hexdigest() != archive_hash
+        or index_path.read_bytes() != index_raw
+    ):
+        raise ValueError(
+            "Delivery bytes do not match one unchanged master snapshot."
+        )
     manifest = {
-        "schemaVersion": 1, "role": "Exact byte delivery, not a separate rules register",
+        "schemaVersion": 1,
+        "role": "Exact byte delivery, not a separate rules register",
         "masterIndex": str(index_path.relative_to(root)),
         "masterIndexSha256": hashlib.sha256(index_raw).hexdigest(),
-        "archive": str(archive.relative_to(root)), "archiveBytes": before.st_size,
-        "archiveSha256": archive_hash, "reassembledBytesVerified": True,
+        "archive": str(archive.relative_to(root)),
+        "archiveBytes": before.st_size,
+        "archiveSha256": archive_hash,
+        "reassembledBytesVerified": True,
         "partBytes": part_bytes,
         "parts": parts,
-        "counts": {key: index[key] for key in [
-            "evidenceOccurrences", "distinctContentNodes", "sourceSnapshots",
-            "sharedDefinitions", "sourceBodyFiles",
-        ]},
+        "counts": {
+            key: index[key]
+            for key in [
+                "evidenceOccurrences",
+                "distinctContentNodes",
+                "sourceSnapshots",
+                "sharedDefinitions",
+                "sourceBodyFiles",
+            ]
+        },
         "sourceFrontier": index.get("sourceFrontier"),
         "fullKnownSourceInspectionComplete": False,
     }
-    (directory / "delivery-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (directory / "delivery-manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n"
+    )
     guide = (
         "CURRENT MASTER CORPUS — VERIFIED BYTE DELIVERY\n\n"
         "Use only parts carrying this exact hash prefix: " + prefix + "\n"
@@ -133,7 +161,10 @@ def package(root=ROOT, part_bytes=90 * 1024 * 1024):
         "RESUME-QUEUE.json preserves unfinished source work; SECURITY-SCAN.json keeps findings.\n"
         "The JSONL graph and native bodies are the corpus, not a master spreadsheet.\n"
         "Full known-source inspection and nationwide completeness are not certified.\n\n"
-        + "\n".join(f"{p['filename']}  {p['bytes']} bytes  {p['sha256']}" for p in parts) + "\n"
+        + "\n".join(
+            f"{p['filename']}  {p['bytes']} bytes  {p['sha256']}" for p in parts
+        )
+        + "\n"
     )
     (directory / "README.txt").write_text(guide)
     return manifest

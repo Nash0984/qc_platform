@@ -65,32 +65,6 @@ export function InventoryTerm({
   );
 }
 
-export function InventorySourceTerm({
-  domain,
-  value,
-  displayValue,
-  glossary,
-}: {
-  domain: InventoryGlossaryEntry['domain'];
-  value: string;
-  displayValue?: string;
-  glossary: InventoryGlossaryEntry[];
-}) {
-  const entry = glossary.find(
-    item => item.domain === domain && item.aliases.includes(value),
-  );
-  return entry ? (
-    <InventoryTerm
-      termKey={entry.key}
-      value={value}
-      displayValue={displayValue}
-      glossary={glossary}
-    />
-  ) : (
-    <span>{displayValue ?? value}</span>
-  );
-}
-
 export function SourceInventoryGlossary({
   entries,
   search,
