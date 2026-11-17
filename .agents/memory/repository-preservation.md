@@ -3,6 +3,18 @@ name: Repository preservation
 description: Durable project records versus platform-local state and original uploads.
 ---
 
+Keep `research/` static: documents, datasets and captured source evidence only.
+Do not place executable application code there or execute captured code as
+part of application startup, builds or research inspection.
+
+**Why:** The owner explicitly states that research files are static documents
+and must never be running code.
+
+**How to apply:** Keep processing tools outside `research/`, in the project's
+existing tooling directories. Captured code snippets and rule bodies are
+evidence/data, not modules to import or scripts to execute. Any runtime reuse
+requires an explicit integration into the appropriate application layer.
+
 Keep the running application workspace on `main` unless the owner explicitly
 requests another branch. Inspect historical branches without switching this
 shared checkout.
