@@ -43,6 +43,12 @@ One operational inventory master must bind earlier registers as preserved source
 
 The user says QC Platform is still in development and a new build. They expect senior-engineer-level judgment and want us to correct or redesign choices when current evidence shows a more reliable, effective, or maintainable approach; do not preserve a weak design merely because it already exists.
 
+Sibling repositories are read-only references for comparison and ideas; sibling executable code must not be copied, imported, vendored, or placed in QC Platform. Any needed capability must be implemented independently in QC Platform, using its own architecture, rules engine, data, authentication, and tests.
+
+**Why:** The owner explicitly stated that sibling code should not be in this project.
+
+**How to apply:** Inspect sibling code only in its own repository and revision. Transfer findings, requirements, and design ideas—not source code. Keep QC Platform's code and runtime boundaries separate.
+
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
 
 For workflow and product-improvement requests, deliver application code and tests, not new reports or documents unless explicitly requested. The user repeatedly clarified that competitive intelligence should inform implementation rather than become a documentation deliverable.
