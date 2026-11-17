@@ -5,6 +5,8 @@
  * @file Presentation for the source-grounded Policy chat workspace.
  * @module pages/policy_chat
  * @remarks Presentation only; conversation and policy behavior stay server-backed.
+ * Data handled: none; styles presentation only.
+ * Access: none; the chat page and server enforce authorization.
  */
 .pc-chat {
   --pc-ink: #193b3b;

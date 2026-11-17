@@ -5,7 +5,19 @@ description: Keep QC Platform distinct and optimize its active new build against
 
 The application under analysis is QC Platform in `Nash0984/qc_platform`. A registered mockup artifact may live in the same checkout but is not the runtime app. Research notes or extracts about JAWN and public competitor claims are not QC Platform code, approved rules, or implemented behavior.
 
+JAWNarch is an umbrella project containing multiple artifacts with distinct responsibilities; do not assume one artifact provides all capabilities in the repository or that behavior in one artifact exists in another. The artifacts are intended to remain aligned, but version drift occurs, so verify the actual revision and behavior of each artifact independently.
+
+**Why:** The owner clarified that JAWNarch contains several different artifacts and that their versions are meant to align but sometimes diverge.
+
+**How to apply:** Identify the specific JAWNarch artifact and pinned revision for each claim, then inspect that artifact's code and tests. Treat cross-artifact reuse as an explicit integration or version-alignment question, not as proof that the capability is already shared.
+
 When sibling code may help, compare it with the current QC Platform implementation and identify specific beneficial candidates, redundant capabilities, and unsafe or unverified candidates. Label the evidence date and source access; do not present dated extracts as current live code.
+
+Sibling seed files may contain valuable policy rules, axioms, parameters, and citations, but their migration and seeding mechanics are not trusted for reuse. The owner, a subject-matter expert in these programs, says the substantive policy content is useful even where those mechanics are faulty.
+
+**Why:** The owner explicitly authorized reuse of rule content in sibling seeds while warning that the existing seed/migration implementation is unreliable.
+
+**How to apply:** Extract and preserve the rule bodies and provenance as data, then adapt them to QC Platform's existing rule schema, validation, governance, and loader. Do not copy or replay sibling migration/seed scripts as the integration method; keep source policy content separate from its old deployment machinery.
 
 The user states that QC Platform is a white-label service for public-benefit and tax-filing error prevention, with SNAP QC as a special focus. QC Platform and sibling products/repos already have predictive-analytics and machine-learning capabilities; treat BGL as one module, not the whole product. Map existing capabilities and complementary gaps before creating parallel systems or proposing transfers.
 
@@ -40,6 +52,20 @@ For workflow and product-improvement requests, deliver application code and test
 **How to apply:** Design a shared white-label core with program- and jurisdiction-specific rules, data contracts, branding, and governance; keep SNAP QC specialized rather than assuming tax and benefit targets are interchangeable. Inspect current QC Platform and available sibling capabilities first. Prefer sound architecture over legacy assumptions, while preserving product and data boundaries. Before transferring code, identify the exact source/revision, verify behavior and license, explain compatibility and required changes, and keep sessions/databases separate. Do not move code without explicit direction.
 
 The user operates as a solo shop and says substantial policy, rules, and product work already exists across their applications and repositories. Record discovered rules and capabilities as they are found; do not make the user repeat work or treat “not found in QC Platform” as “does not exist in the portfolio.”
+
+Preserve research findings incrementally in the existing inventory's evidence
+and continuation records rather than relying on conversation recall or temporary
+files. Before restarting discovery, consult
+`research/rules-inventory/RESEARCH-CHECKPOINT.md` when present and verify its
+source revisions against the intended work.
+
+**Why:** The owner specifically raised context loss during lengthy research and
+requires continuation without repeated searches or loss of inspected evidence.
+
+**How to apply:** Save returned source evidence with exact provenance and
+inspection limits, record the next unfinished operation, and link it to the
+existing inventory. Keep detailed research state out of project memory; memory
+holds this continuation rule, not a duplicate dataset or implementation log.
 
 **Why:** The user explicitly expects the existing portfolio work to be gathered and reused because one person has already built it across products.
 
