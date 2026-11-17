@@ -37,6 +37,8 @@ import {
 } from '@/components/ui/sheet';
 import {
   Menu,
+  Search,
+  ChevronDown,
   LayoutGrid,
   ClipboardCheck,
   Users,
@@ -238,6 +240,7 @@ export function Shell({
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState(false);
   const [jump, setJump] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<string[] | null>(null);
   useEffect(() => {
     const f = () => setTick(t => t + 1);
     window.addEventListener('qc:notes', f);
@@ -272,26 +275,73 @@ export function Shell({
   if (menuRoute !== route) {
     setMenuRoute(route);
     setMenu(false);
+    setExpandedGroups(null);
   }
-  // The menu scrolls inside its own column; keep the current page's link in view after every page change.
-  useEffect(() => {
-    document
-      .querySelector('nav a[aria-current="page"]')
-      ?.scrollIntoView({block: 'nearest'});
-  }, [route]);
   const active = (to: string) =>
     to === '/' ? route === '/' : route === to || route.startsWith(to + '/');
-  const navBody = (
+  const groups = navGroups(counts);
+  const currentGroup = groups.find(g =>
+    g.items.some(item => active(item.to)),
+  )?.group;
+  // The menu scrolls inside its own column; wait for the active group's disclosure to open.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector('nav a[aria-current="page"]')
+        ?.scrollIntoView({block: 'nearest'});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [route]);
+  const toggleGroup = (group: string) =>
+    setExpandedGroups(current => {
+      const expanded = current ?? (currentGroup ? [currentGroup] : []);
+      return expanded.includes(group)
+        ? expanded.filter(name => name !== group)
+        : [...expanded, group];
+    });
+  const navBody = (surface: 'desktop' | 'mobile') => (
     <div className="flex-1 overflow-y-auto px-2 pb-4">
-      {navGroups(counts).map(g => {
+      {groups.map(g => {
         const items = g.items.filter(x => x.show);
         if (!items.length) return null;
+        const sectionId = `${surface}-nav-${g.group
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')}`;
+        const expanded =
+          expandedGroups === null
+            ? g.group === currentGroup
+            : expandedGroups.includes(g.group);
         return (
-          <div key={g.group} className="margin-top-2">
-            <p className="font-sans-xs text-base-dark text-bold margin-0 padding-x-2 padding-y-1">
-              {g.group}
-            </p>
-            <ul className="usa-sidenav [&_a]:py-2!">
+          <section
+            key={g.group}
+            aria-labelledby={`${sectionId}-label`}
+            className="mt-2"
+          >
+            <h2 className="m-0">
+              <button
+                id={`${sectionId}-label`}
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`${sectionId}-links`}
+                onClick={() => toggleGroup(g.group)}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded px-2 text-left text-sm font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span>{g.group}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  size={16}
+                  className={cn(
+                    'shrink-0 transition-transform',
+                    expanded && 'rotate-180',
+                  )}
+                />
+              </button>
+            </h2>
+            <ul
+              id={`${sectionId}-links`}
+              className={cn('usa-sidenav [&_a]:py-2!', !expanded && 'hidden')}
+              hidden={!expanded}
+            >
               {items.map(x => (
                 <li key={x.to} className={cn('usa-sidenav__item')}>
                   <a
@@ -313,11 +363,18 @@ export function Shell({
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         );
       })}
     </div>
   );
+  const routeKey = route.split('/').find(Boolean) ?? '';
+  const currentPageLabel =
+    routeKey === 'case'
+      ? 'Case details'
+      : routeKey === 'manual' || routeKey === 'chat'
+        ? 'Living policy manual'
+        : (S.me?.pages?.find(p => p.key === routeKey)?.label ?? 'Home');
   const navFoot = (
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
@@ -386,11 +443,11 @@ export function Shell({
           >
             <span className="min-w-0">Find a page or case</span>
             <kbd className="shrink-0 whitespace-nowrap font-sans text-xs">
-              Ctrl K
+              Ctrl / ⌘ K
             </kbd>
           </button>
         </div>
-        {navBody}
+        {navBody('desktop')}
         {navFoot}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -438,9 +495,24 @@ export function Shell({
             <Menu size={20} />
             <span className="text-sm font-bold">Menu</span>
           </button>
-          <span className="truncate text-sm font-semibold">
-            {S.pub?.brand?.product}
-          </span>
+          <div className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className="truncate text-xs text-muted-foreground">
+              {S.pub?.brand?.product}
+            </span>
+            <span className="truncate text-sm font-semibold">
+              {currentPageLabel}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setJump(true)}
+            aria-label="Find a page or case"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Search aria-hidden="true" size={20} />
+          </button>
         </header>
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetContent
@@ -453,8 +525,9 @@ export function Shell({
             <SheetDescription className="sr-only">
               Pages you can open
             </SheetDescription>
+            <BrandMark />
             <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
-              {navBody}
+              {navBody('mobile')}
             </nav>
             {navFoot}
           </SheetContent>

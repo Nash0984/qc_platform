@@ -25,53 +25,53 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 
 ## Complete screen map
 
-| Group                 | Screen                       | Address                            | Screen admission                                                                         |
-| --------------------- | ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| My work               | Home                         | `/#/`                              | Every authenticated user                                                                 |
-| My work               | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| Linked detail/account | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| My work               | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                     |
-| My work               | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                       |
-| My work               | Supervisory review           | `/#/review`                        | `case:clear`                                                                             |
-| My work               | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| My work               | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                             |
-| My work               | Notifications                | `/#/notifications`                 | Every authenticated user                                                                 |
-| Send and respond      | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                       |
-| Reference             | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                 |
-| Send and respond      | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                     |
-| Send and respond      | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle` |
-| Send and respond      | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                          |
-| Send and respond      | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                        |
-| Send and respond      | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                    |
-| Results               | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                          |
-| Results               | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                             |
-| Results               | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                               |
-| Results               | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                 |
-| Results               | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                          |
-| Results               | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| Results               | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| Results               | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                   |
-| Results               | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`               |
-| Follow-up             | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                |
-| Follow-up             | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                |
-| Reference             | Training                     | `/#/training`                      | Every authenticated user                                                                 |
-| Follow-up             | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                            |
-| Follow-up             | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                     |
-| Reference             | Policy chat                  | `/#/chat`                          | Every authenticated user                                                                 |
-| Reference             | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                 |
-| Reference             | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                 |
-| Administration        | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                 |
-| Administration        | Accounts                     | `/#/accounts`                      | `user:admin`                                                                             |
-| Administration        | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                            |
-| Administration        | Audit log                    | `/#/audit`                         | `audit:read`                                                                             |
-| Administration        | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                            |
-| Administration        | Extra check list             | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure` |
-| Administration        | Access settings              | `/#/access`                        | `access:read`                                                                            |
-| Administration        | Security notices             | `/#/security-notices`              | `access:notices`                                                                         |
-| Administration        | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                         |
-| Administration        | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                             |
-| Administration        | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                               |
-| Linked detail/account | My account                   | `/#/account`                       | Every authenticated user                                                                 |
+| Group                       | Screen                       | Address                            | Screen admission                                                                         |
+| --------------------------- | ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| My queue                    | Home                         | `/#/`                              | Every authenticated user                                                                 |
+| Casework                    | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| Linked detail/account       | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| My queue                    | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                     |
+| Casework                    | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                       |
+| Casework                    | Supervisory review           | `/#/review`                        | `case:clear`                                                                             |
+| Casework                    | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| My queue                    | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                             |
+| My queue                    | Notifications                | `/#/notifications`                 | Every authenticated user                                                                 |
+| Casework                    | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                       |
+| Policy and guidance         | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                 |
+| Casework                    | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                     |
+| Casework                    | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle` |
+| Casework                    | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                          |
+| Casework                    | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                        |
+| Casework                    | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                    |
+| Quality control             | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                          |
+| Quality control             | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                             |
+| Quality control             | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                               |
+| Quality control             | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                 |
+| Quality control             | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                          |
+| Quality control             | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| Quality control             | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
+| Quality control             | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                   |
+| Quality control             | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`               |
+| Performance and improvement | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                |
+| Performance and improvement | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                |
+| Policy and guidance         | Training                     | `/#/training`                      | Every authenticated user                                                                 |
+| Performance and improvement | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                            |
+| Performance and improvement | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                     |
+| Policy and guidance         | Policy chat                  | `/#/chat`                          | Every authenticated user                                                                 |
+| Policy and guidance         | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                 |
+| Policy and guidance         | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                 |
+| Administration              | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                 |
+| Administration              | Accounts                     | `/#/accounts`                      | `user:admin`                                                                             |
+| Administration              | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                            |
+| Administration              | Audit log                    | `/#/audit`                         | `audit:read`                                                                             |
+| Administration              | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                            |
+| Administration              | Extra check list             | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure` |
+| Administration              | Access settings              | `/#/access`                        | `access:read`                                                                            |
+| Administration              | Security notices             | `/#/security-notices`              | `access:notices`                                                                         |
+| Administration              | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                         |
+| Administration              | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                             |
+| Administration              | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                               |
+| Linked detail/account       | My account                   | `/#/account`                       | Every authenticated user                                                                 |
 
 ## Configuration: de
 
@@ -81,19 +81,19 @@ Agency: `delaware`. Environment: `test`. 17 configured roles.
 
 Principal kind: **human**. 45 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
@@ -101,7 +101,7 @@ Principal kind: **human**. 45 screen entries.
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -113,14 +113,14 @@ Principal kind: **human**. 45 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -151,28 +151,28 @@ Principal kind: **human**. 45 screen entries.
 
 Principal kind: **human**. 21 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -194,24 +194,24 @@ Principal kind: **human**. 21 screen entries.
 
 Principal kind: **human**. 29 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -221,12 +221,12 @@ Principal kind: **human**. 29 screen entries.
 - Timeliness: `/#/timeliness`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -248,23 +248,23 @@ Principal kind: **human**. 29 screen entries.
 
 Principal kind: **human**. 35 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -276,13 +276,13 @@ Principal kind: **human**. 35 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -308,26 +308,26 @@ Principal kind: **human**. 35 screen entries.
 
 Principal kind: **human**. 16 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Results**
+**Quality control**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -349,12 +349,12 @@ Principal kind: **human**. 16 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -373,24 +373,27 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -409,24 +412,27 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -445,21 +451,24 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 11 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -478,13 +487,16 @@ Principal kind: **human**. 11 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -503,21 +515,24 @@ Principal kind: **human**. 9 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+
+**Quality control**
 
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -539,13 +554,13 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -572,12 +587,12 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -609,12 +624,12 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -640,12 +655,12 @@ Principal kind: **human**. 15 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -664,16 +679,16 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -696,19 +711,19 @@ Agency: `demo-state`. Environment: `test`. 17 configured roles.
 
 Principal kind: **human**. 45 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
@@ -716,7 +731,7 @@ Principal kind: **human**. 45 screen entries.
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -728,14 +743,14 @@ Principal kind: **human**. 45 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -766,28 +781,28 @@ Principal kind: **human**. 45 screen entries.
 
 Principal kind: **human**. 21 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -809,24 +824,24 @@ Principal kind: **human**. 21 screen entries.
 
 Principal kind: **human**. 29 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -836,12 +851,12 @@ Principal kind: **human**. 29 screen entries.
 - Timeliness: `/#/timeliness`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -863,23 +878,23 @@ Principal kind: **human**. 29 screen entries.
 
 Principal kind: **human**. 35 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -891,13 +906,13 @@ Principal kind: **human**. 35 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -923,26 +938,26 @@ Principal kind: **human**. 35 screen entries.
 
 Principal kind: **human**. 16 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Results**
+**Quality control**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -964,12 +979,12 @@ Principal kind: **human**. 16 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -988,24 +1003,27 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1024,24 +1042,27 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1060,21 +1081,24 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 11 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1093,13 +1117,16 @@ Principal kind: **human**. 11 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1118,21 +1145,24 @@ Principal kind: **human**. 9 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+
+**Quality control**
 
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1154,13 +1184,13 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1187,12 +1217,12 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1224,12 +1254,12 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1255,12 +1285,12 @@ Principal kind: **human**. 15 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1279,16 +1309,16 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1311,19 +1341,19 @@ Agency: `demo-state`. Environment: `test`. 17 configured roles.
 
 Principal kind: **human**. 45 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
@@ -1331,7 +1361,7 @@ Principal kind: **human**. 45 screen entries.
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -1343,14 +1373,14 @@ Principal kind: **human**. 45 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1381,28 +1411,28 @@ Principal kind: **human**. 45 screen entries.
 
 Principal kind: **human**. 21 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1424,24 +1454,24 @@ Principal kind: **human**. 21 screen entries.
 
 Principal kind: **human**. 29 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -1451,12 +1481,12 @@ Principal kind: **human**. 29 screen entries.
 - Timeliness: `/#/timeliness`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1478,23 +1508,23 @@ Principal kind: **human**. 29 screen entries.
 
 Principal kind: **human**. 35 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -1506,13 +1536,13 @@ Principal kind: **human**. 35 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1538,26 +1568,26 @@ Principal kind: **human**. 35 screen entries.
 
 Principal kind: **human**. 16 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Results**
+**Quality control**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1579,12 +1609,12 @@ Principal kind: **human**. 16 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1603,24 +1633,27 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1639,24 +1672,27 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1675,21 +1711,24 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 11 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1708,13 +1747,16 @@ Principal kind: **human**. 11 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1733,21 +1775,24 @@ Principal kind: **human**. 9 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+
+**Quality control**
 
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1769,13 +1814,13 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1802,12 +1847,12 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1839,12 +1884,12 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1870,12 +1915,12 @@ Principal kind: **human**. 15 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1894,16 +1939,16 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -1926,19 +1971,19 @@ Agency: `training-state`. Environment: `training`. 17 configured roles.
 
 Principal kind: **human**. 45 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Extra checks before approval: `/#/pre-approval`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Extra checks before approval: `/#/pre-approval`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
@@ -1946,7 +1991,7 @@ Principal kind: **human**. 45 screen entries.
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -1958,14 +2003,14 @@ Principal kind: **human**. 45 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -1996,28 +2041,28 @@ Principal kind: **human**. 45 screen entries.
 
 Principal kind: **human**. 21 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
 - My tasks: `/#/my-tasks`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -2039,24 +2084,24 @@ Principal kind: **human**. 21 screen entries.
 
 Principal kind: **human**. 29 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Supervisory review: `/#/review`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Supervisory review: `/#/review`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -2066,12 +2111,12 @@ Principal kind: **human**. 29 screen entries.
 - Timeliness: `/#/timeliness`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2093,23 +2138,23 @@ Principal kind: **human**. 29 screen entries.
 
 Principal kind: **human**. 35 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
+- Cases: `/#/cases`
+- Case board: `/#/board`
 - Letters: `/#/letters`
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
-**Results**
+**Quality control**
 
 - QA reviews: `/#/qa-reviews`
 - QA follow-up: `/#/qa-follow-up`
@@ -2121,13 +2166,13 @@ Principal kind: **human**. 35 screen entries.
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Reviewer reports: `/#/reports`
 - Unit workload: `/#/unit-workload`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -2153,26 +2198,26 @@ Principal kind: **human**. 35 screen entries.
 
 Principal kind: **human**. 16 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Send and respond**
+**Casework**
 
 - Letters: `/#/letters`
 - Language access: `/#/language-access`
 
-**Results**
+**Quality control**
 
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -2194,12 +2239,12 @@ Principal kind: **human**. 16 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2218,24 +2263,27 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2254,24 +2302,27 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 14 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - QA follow-up: `/#/qa-follow-up`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 - Findings for my work: `/#/my-findings`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2290,21 +2341,24 @@ Principal kind: **human**. 14 screen entries.
 
 Principal kind: **human**. 11 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Quality control**
 
 - Error results: `/#/results`
 
-**Follow-up**
+**Performance and improvement**
 
 - Corrective actions: `/#/corrective-actions`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2323,13 +2377,16 @@ Principal kind: **human**. 11 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Extra checks before approval: `/#/pre-approval`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Casework**
+
+- Extra checks before approval: `/#/pre-approval`
+
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2348,21 +2405,24 @@ Principal kind: **human**. 9 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
-- Cases: `/#/cases`
-- Case board: `/#/board`
 - Notifications: `/#/notifications`
 
-**Results**
+**Casework**
+
+- Cases: `/#/cases`
+- Case board: `/#/board`
+
+**Quality control**
 
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
 - Payment error rate: `/#/payment-error-rate`
 - Error results: `/#/results`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2384,13 +2444,13 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 17 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
@@ -2417,12 +2477,12 @@ Principal kind: **human**. 17 screen entries.
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2454,12 +2514,12 @@ Service account: no interactive human site map. Its API abilities are listed in 
 
 Principal kind: **human**. 15 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2485,12 +2545,12 @@ Principal kind: **human**. 15 screen entries.
 
 Principal kind: **human**. 8 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`
@@ -2509,16 +2569,16 @@ Principal kind: **human**. 8 screen entries.
 
 Principal kind: **human**. 9 screen entries.
 
-**My work**
+**My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
-**Results**
+**Quality control**
 
 - Post-QA audits: `/#/qa-audits`
 
-**Reference**
+**Policy and guidance**
 
 - Training: `/#/training`
 - Policy chat: `/#/chat`

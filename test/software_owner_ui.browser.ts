@@ -113,6 +113,7 @@ test('every advertised page opens for an owner-only account, with usable desktop
       await mainNav.getByText('Owner workspace', {exact: true}).count(),
       'owner navigation has a dedicated workspace group',
     );
+    await mainNav.getByRole('button', {name: 'Owner workspace'}).click();
     for (const label of [
       'Accounts',
       'Access settings',
@@ -135,6 +136,25 @@ test('every advertised page opens for an owner-only account, with usable desktop
       /^(No privileged-role requests or access changes are pending\.|Pending owner work needs attention\.)$/,
       'the owner dashboard finishes loading a valid work status',
     );
+    const queue = mainNav.getByRole('button', {name: 'My queue'});
+    assert.equal(await queue.getAttribute('aria-expanded'), 'true');
+    await mainNav.getByRole('button', {name: 'Quality control'}).click();
+    assert.equal(
+      await mainNav
+        .getByRole('button', {name: 'Quality control'})
+        .getAttribute('aria-expanded'),
+      'true',
+    );
+    await mainNav.getByRole('button', {name: 'Find a page or case'}).click();
+    const finder = page.getByRole('combobox', {
+      name: 'Find a page or case',
+    });
+    await finder.fill('Rules and sources');
+    await page.getByRole('option', {name: /Rules and sources/}).click();
+    await page.waitForURL('**/#/rules');
+    await page
+      .getByRole('heading', {name: 'Rules and sources'})
+      .waitFor({timeout: 15_000});
     for (const target of pages) {
       const route = target.key === 'case' ? `case/${fixture.id}` : target.key;
       await page.goto(`${BASE_URL}/#/${route}`);
@@ -174,6 +194,45 @@ test('every advertised page opens for an owner-only account, with usable desktop
         'phone navigation is available',
       );
     }
+    await page.goto(`${BASE_URL}/#/manual`);
+    await page
+      .getByRole('heading', {level: 1})
+      .first()
+      .waitFor({timeout: 15_000});
+    const mobileHeader = page
+      .locator('header')
+      .filter({has: page.getByRole('button', {name: 'Open menu'})});
+    const mobilePageLabel = mobileHeader.getByText('Living policy manual', {
+      exact: true,
+    });
+    await mobilePageLabel.waitFor({state: 'visible', timeout: 15_000});
+    assert.ok(
+      await mobilePageLabel.isVisible(),
+      `the phone header identifies the current screen; url=${page.url()}, header=${await mobileHeader.innerText().catch(() => 'not found')}`,
+    );
+    await mobileHeader
+      .getByRole('button', {name: 'Find a page or case'})
+      .click();
+    const mobileFinder = page.getByRole('combobox', {
+      name: 'Find a page or case',
+    });
+    await mobileFinder.fill('Accounts');
+    await page.getByRole('option', {name: 'Accounts', exact: true}).click();
+    await page.waitForURL('**/#/accounts');
+    const mobileAccountsLabel = page
+      .locator('header')
+      .getByText('Accounts', {exact: true});
+    await mobileAccountsLabel.waitFor({state: 'visible', timeout: 15_000});
+    assert.ok(
+      await mobileAccountsLabel.isVisible(),
+      'the phone header follows navigation',
+    );
+    await page.getByRole('button', {name: 'Open menu'}).click();
+    const mobileNav = page.getByRole('navigation', {name: 'Main'}).last();
+    assert.ok(
+      await mobileNav.getByRole('link', {name: 'Accounts'}).isVisible(),
+      'the active owner section opens in the phone menu',
+    );
     e.cfg.softwareOwnership.soloApproval = false;
     await e.db.query(
       'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
