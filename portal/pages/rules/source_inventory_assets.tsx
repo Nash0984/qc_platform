@@ -102,11 +102,7 @@ export function SourceInventoryAssets({
 }) {
   const needle = search.trim().toLowerCase();
   return (
-    <SourceInventoryAssetsContent
-      key={needle}
-      data={data}
-      needle={needle}
-    />
+    <SourceInventoryAssetsContent key={needle} data={data} needle={needle} />
   );
 }
 
@@ -547,7 +543,7 @@ function SourceInventoryAssetsContent({
         />
       </section>
 
-      <HistoricalDatabaseSchema data={data} search={search} />
+      <HistoricalDatabaseSchema data={data} search={needle} />
 
       <section
         aria-labelledby="upstream-captures-heading"
