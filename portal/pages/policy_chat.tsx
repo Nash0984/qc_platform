@@ -25,6 +25,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import {toast} from 'sonner';
+import './policy_chat.css';
 
 interface Passage {
   id: string;
@@ -94,9 +95,9 @@ function SourceChip({
       onClick={() => open(p)}
       title={p.label}
       aria-label={`Source ${n}: ${p.label.split(' - ')[0]}`}
-      className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card px-3 py-1 text-left text-sm hover:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="pc-source-chip inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-left text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2"
     >
-      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+      <span className="pc-source-number grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold">
         {n}
       </span>
       <span className="truncate">{p.label.split(' - ')[0]}</span>
@@ -117,19 +118,32 @@ function Message({
 }) {
   const hasSources = !!t.passages?.length;
   return (
-    <div className="mb-8">
-      <div className="mb-3 flex justify-end">
-        <p className="max-w-[85%] whitespace-pre-wrap rounded-lg rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">
-          {t.question}
-        </p>
+    <article className="pc-turn">
+      <div className="pc-user-line">
+        <p className="pc-user-message whitespace-pre-wrap">{t.question}</p>
       </div>
-      <div className="max-w-prose" aria-live="polite">
+      <div className="pc-assistant" aria-live="polite">
+        <div className="pc-assistant-head">
+          <span className="pc-assistant-mark" aria-hidden="true">
+            PC
+          </span>
+          <span className="pc-assistant-name">Policy assistant</span>
+          {(t.state === 'waiting' || t.state === 'sources') && (
+            <span className="pc-live-label">
+              <span className="pc-live-dot" aria-hidden="true" />
+              {t.state === 'waiting' ? 'Checking sources' : 'Writing'}
+            </span>
+          )}
+        </div>
         {t.state === 'waiting' && (
           <div
-            className="flex items-center gap-2 text-sm text-muted-foreground"
+            className="pc-waiting flex items-center gap-2 text-sm"
             role="status"
           >
-            <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            <span
+              className="h-2 w-2 animate-pulse rounded-full bg-primary"
+              aria-hidden="true"
+            />
             Looking through the rules and sources…
           </div>
         )}
@@ -143,10 +157,7 @@ function Message({
             {t.computed && t.computed.length > 0 && (
               <dl className="mb-3 grid gap-2 sm:grid-cols-2">
                 {t.computed.map(c => (
-                  <div
-                    key={c.id}
-                    className="rounded-lg border bg-card px-3 py-2"
-                  >
+                  <div key={c.id} className="pc-computed rounded-lg border">
                     <dt className="text-xs text-muted-foreground">{c.label}</dt>
                     <dd className="font-bold">{c.value}</dd>
                   </div>
@@ -154,19 +165,34 @@ function Message({
               </dl>
             )}
             {t.state === 'sources' && (
-              <p className="mb-2 text-sm text-muted-foreground" role="status">
+              <p
+                className="pc-writing-status mb-2 text-sm text-muted-foreground"
+                role="status"
+              >
                 Found {t.passages?.length ?? 0}{' '}
                 {t.passages?.length === 1 ? 'source' : 'sources'}. Writing the
                 answer…
               </p>
             )}
+            {hasSources && (
+              <div
+                className="pc-source-area"
+                role="group"
+                aria-label="Verified sources"
+              >
+                <p className="pc-source-heading">Verified sources</p>
+                <div className="flex flex-wrap gap-2">
+                  {t.passages!.map((p, i) => (
+                    <SourceChip key={p.id} n={i + 1} p={p} open={open} />
+                  ))}
+                </div>
+              </div>
+            )}
             {t.state === 'done' && t.answer && (
-              <p className="mb-3 whitespace-pre-wrap text-base leading-relaxed">
-                {t.answer}
-              </p>
+              <p className="pc-answer mb-3 whitespace-pre-wrap">{t.answer}</p>
             )}
             {t.state === 'done' && t.mode === 'no_answer' && (
-              <p className="mb-3 text-base">
+              <p className="pc-advisory mb-3 text-sm">
                 The answer service failed, so no answer is shown. Try again
                 later, or ask your supervisor.
               </p>
@@ -176,7 +202,7 @@ function Message({
               !t.answer &&
               !hasSources &&
               !t.computed?.length && (
-                <p className="mb-3 text-base">
+                <p className="pc-advisory mb-3 text-sm">
                   No stored rule or source covers this question, so nothing was
                   answered. Try other words, or ask your supervisor.
                 </p>
@@ -184,28 +210,21 @@ function Message({
             {t.state === 'done' &&
               !t.answer &&
               (hasSources || !!t.computed?.length) && (
-                <p className="mb-3 text-base">
+                <p className="pc-advisory mb-3 text-sm">
                   {t.modelRejected
                     ? 'The drafted answer did not pass the checks, so only the sources are shown.'
                     : 'Here is what the rules and sources say. No summary was written.'}
                 </p>
               )}
             {t.state === 'done' && !!t.notCoveredBySources?.length && (
-              <p className="mb-3 text-base">
+              <p className="pc-advisory mb-3 text-sm">
                 No stored rule or source covers this part of your question:{' '}
                 {(t.notCoveredBySources ?? []).map(u => `"${u}"`).join(', ')}.
                 Ask your supervisor about it.
               </p>
             )}
-            {hasSources && (
-              <div className="mb-3 flex flex-wrap gap-2" aria-label="Sources">
-                {t.passages!.map((p, i) => (
-                  <SourceChip key={p.id} n={i + 1} p={p} open={open} />
-                ))}
-              </div>
-            )}
             {t.state === 'done' && (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="pc-answer-meta flex flex-wrap items-center gap-2 text-sm">
                 <Chip tone={t.mode === 'model' ? 'info' : 'neutral'}>
                   {t.mode === 'model'
                     ? 'Drafted by the policy assistant. Check the sources.'
@@ -225,13 +244,18 @@ function Message({
                     {d.label}
                   </Button>
                 ))}
-                <Button size="sm" variant="ghost" onClick={() => onCopy(t)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onCopy(t)}
+                  aria-label="Copy answer and citations"
+                >
                   Copy
                 </Button>
               </div>
             )}
             {t.state === 'done' && t.auditHead && (
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="pc-audit mt-2">
                 Saved in the audit log (entry{' '}
                 <span className="mono">{t.auditHead.slice(0, 12)}</span>).
                 Advice only: a person decides.
@@ -240,7 +264,7 @@ function Message({
           </>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -477,10 +501,10 @@ export default function PolicyChat({
   const caseList = cases.data ?? [];
 
   return (
-    <>
+    <div className={`pc-chat ${embedded ? 'pc-embedded' : 'pc-standalone'}`}>
       {!embedded && (
         <PageHead
-          title="Living policy manual"
+          title="Policy chat"
           sub="Ask what the rules say. Every answer shows its sources, and the existing eligibility rules do all the calculating."
         />
       )}
@@ -494,7 +518,7 @@ export default function PolicyChat({
       {status.data && (
         <section
           aria-labelledby="llm-assistance-title"
-          className="mb-4 rounded-lg border bg-card p-4"
+          className="pc-admin-settings mb-4 rounded-lg border p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -575,13 +599,13 @@ export default function PolicyChat({
       <div
         className={
           embedded
-            ? 'grid min-w-0 gap-3'
-            : 'grid gap-6 lg:grid-cols-[16rem_1fr]'
+            ? 'pc-workspace grid min-w-0 gap-3'
+            : 'pc-workspace grid gap-6 lg:grid-cols-[16rem_1fr]'
         }
       >
         <aside
           aria-label="Your conversations"
-          className={`${showList ? 'block' : 'hidden'} ${embedded ? '' : 'lg:block'}`}
+          className={`pc-thread-list ${showList ? 'block' : 'hidden'} ${embedded ? '' : 'lg:block'}`}
         >
           <Button
             className="mb-3 w-full"
@@ -598,7 +622,7 @@ export default function PolicyChat({
               Your conversations will show here.
             </p>
           ) : (
-            <ul className="max-h-[60vh] divide-y overflow-auto rounded-lg border">
+            <ul className="pc-thread-items max-h-[60vh] divide-y overflow-auto rounded-lg border">
               {threads.data.map(t => (
                 <li key={t.id}>
                   <button
@@ -618,9 +642,9 @@ export default function PolicyChat({
             </ul>
           )}
         </aside>
-        <section aria-label="Conversation" className="min-w-0">
+        <section aria-label="Conversation" className="pc-conversation min-w-0">
           <Button
-            className={embedded ? 'mb-3' : 'mb-3 lg:hidden'}
+            className={`pc-list-toggle ${embedded ? 'mb-3' : 'mb-3 lg:hidden'}`}
             variant="outline"
             size="sm"
             onClick={() => setShowList(v => !v)}
@@ -631,8 +655,8 @@ export default function PolicyChat({
             ref={transcript}
             className={
               embedded
-                ? 'max-h-[55vh] overflow-y-auto overscroll-contain pr-1'
-                : ''
+                ? 'pc-transcript overflow-y-auto overscroll-contain pr-1'
+                : 'pc-transcript'
             }
             role="log"
             aria-label="Policy conversation"
@@ -640,15 +664,18 @@ export default function PolicyChat({
             aria-relevant="additions text"
           >
             {!turns.length ? (
-              <div className="mb-6 rounded-lg border bg-card p-6">
-                <h2 className="mb-1 text-xl font-bold">
-                  What do you want to know?
+              <div className="pc-welcome mb-6">
+                <p className="pc-eyebrow mb-3">
+                  Policy, with its sources in view
+                </p>
+                <h2 className="mb-2 font-bold">
+                  What do you need to understand?
                 </h2>
                 <p className="mb-4 text-muted-foreground">
                   Ask in your own words. You can pick a case below to ask with
                   its figures in view.
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="pc-suggestions">
                   {SUGGESTIONS.map(s => (
                     <Button
                       key={s}
@@ -680,9 +707,9 @@ export default function PolicyChat({
               e.preventDefault();
               void send();
             }}
-            className="sticky bottom-0 -mx-1 border-t bg-background px-1 pb-3 pt-3"
+            className="pc-composer sticky bottom-0 -mx-1 border-t px-1 pb-3 pt-3"
           >
-            <div className="rounded-2xl border bg-card p-2 focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-2">
+            <div className="pc-composer-box">
               <label htmlFor="chat-q" className="sr-only">
                 Your question
               </label>
@@ -709,9 +736,9 @@ export default function PolicyChat({
                     ? 'Ask a follow-up'
                     : 'Ask about a rule, a deduction, or a case'
                 }
-                className="block max-h-52 w-full resize-none bg-transparent px-2 py-1"
+                className="pc-question-input block max-h-52 w-full resize-none bg-transparent"
               />
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <div className="pc-composer-tools mt-1 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm">
                   <label htmlFor="chat-case" className="text-muted-foreground">
                     About case
@@ -721,7 +748,7 @@ export default function PolicyChat({
                     value={caseId}
                     onChange={e => setCaseId(e.target.value)}
                     disabled={!!threadId || off || busy || !!contextCaseId}
-                    className="max-w-48 rounded-md border bg-background px-2 py-1"
+                    className="pc-case-select max-w-48 rounded-md border px-2 py-1"
                   >
                     <option value="">None</option>
                     {caseList.map(c => (
@@ -735,6 +762,7 @@ export default function PolicyChat({
                   <Button
                     type="button"
                     variant="outline"
+                    className="pc-stop-button"
                     onClick={() => request.current?.abort()}
                   >
                     Stop receiving
@@ -742,6 +770,7 @@ export default function PolicyChat({
                 ) : (
                   <Button
                     type="submit"
+                    className="pc-send-button"
                     disabled={
                       q.trim().length < 3 ||
                       q.trim().length > maxQuestion ||
@@ -754,7 +783,7 @@ export default function PolicyChat({
                 )}
               </div>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="pc-composer-note mt-2 text-xs text-muted-foreground">
               Press Enter to send, Shift and Enter for a new line. Do not enter
               a Social Security number; it is removed before the question is
               stored. Answers are advice only and never change a case.
@@ -774,7 +803,7 @@ export default function PolicyChat({
             <SheetTitle>{src?.label.split(' - ')[0]}</SheetTitle>
             <SheetDescription>{src?.citation}</SheetDescription>
           </SheetHeader>
-          <div className="px-4 pb-6">
+          <div className="pc-source-sheet px-4 pb-6">
             {src?.text ? (
               <blockquote className="border-l-4 pl-3 leading-relaxed">
                 {src.text}
@@ -799,6 +828,6 @@ export default function PolicyChat({
           </div>
         </SheetContent>
       </Sheet>
-    </>
+    </div>
   );
 }

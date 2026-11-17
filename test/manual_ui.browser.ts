@@ -26,7 +26,7 @@ TEST FIXTURE ONLY. ${first} No policy guidance or case decisions.
 TEST FIXTURE ONLY. This section exercises a linked engine expression only.
 `;
 
-test('the live manual keeps source identity, rules, edition history and streaming chat together', async () => {
+test('the living manual presents source-grounded chat alongside the source', async () => {
   assert.ok(
     [
       'DATABASE_URL',
@@ -105,6 +105,11 @@ test('the live manual keeps source identity, rules, edition history and streamin
     await page
       .getByRole('heading', {name: 'Living policy manual'})
       .waitFor({timeout: 30_000});
+    await page.getByRole('heading', {name: 'Policy chat'}).waitFor();
+    assert.ok(
+      await page.getByText('Advisory only', {exact: true}).isVisible(),
+      'the chat is clearly labeled as advisory',
+    );
     await page
       .getByText('TEST FIXTURE ONLY.', {exact: false})
       .first()
@@ -308,6 +313,38 @@ test('the live manual keeps source identity, rules, edition history and streamin
       await conversation.innerText(),
       /Advice only: a person decides/,
     );
+    assert.equal(
+      await conversation.locator('.pc-user-message').innerText(),
+      'What does the loaded synthetic policy say?',
+      'the question appears as a user message in the conversation',
+    );
+    assert.equal(
+      await conversation.locator('.pc-assistant-name').innerText(),
+      'Policy assistant',
+      'the response is visually identified as the assistant',
+    );
+    await conversation.getByText('Verified sources', {exact: true}).waitFor();
+
+    await page.setViewportSize({width: 390, height: 844});
+    await page.locator('#manual-conversation').scrollIntoViewIfNeeded();
+    assert.ok(
+      await conversation.locator('.pc-turn').isVisible(),
+      'the user and assistant turns remain visible on a phone',
+    );
+    assert.ok(
+      await page.evaluate<boolean>(
+        'document.documentElement.scrollWidth <= innerWidth + 1',
+      ),
+      'phone chat layout has no horizontal overflow',
+    );
+    await page.locator('#chat-q').scrollIntoViewIfNeeded();
+    assert.ok(
+      await page.locator('#chat-q').isVisible(),
+      'the phone composer remains available',
+    );
+    await page.screenshot({
+      path: `${out}/living-policy-manual-phone-chat.png`,
+    });
 
     await page.setViewportSize({width: 1280, height: 900});
     const desktopNoOverflow = await page.evaluate<boolean>(
