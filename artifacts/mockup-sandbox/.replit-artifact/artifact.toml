@@ -1,19 +1,7 @@
 kind = "design"
 previewPath = "/__mockup/"
 title = "QC Platform — historical and reference mockups"
-description = "Sandbox only, not the application. Historical policy-manual mockup and modern design reference; the working implementation is in portal/pages/manual.tsx."
+description = "Archived reference files only; no preview server. The working implementation is in portal/pages/manual.tsx."
 version = "1.0.0"
 id = "artifacts/mockup-sandbox"
 router = "path"
-
-[[services]]
-name = "Component Preview Server"
-paths = [ "/__mockup/" ]
-localPort = 23636
-
-[services.development]
-run = "npm run dev"
-
-[services.env]
-PORT = "23636"
-BASE_PATH = "/__mockup/"
