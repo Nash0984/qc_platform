@@ -5,6 +5,12 @@ description: Keep QC Platform distinct and optimize its active new build against
 
 The application under analysis is QC Platform in `Nash0984/qc_platform`. A registered mockup artifact may live in the same checkout but is not the runtime app. Research notes or extracts about JAWN and public competitor claims are not QC Platform code, approved rules, or implemented behavior.
 
+Treat JAWNmono1 as a historical pattern reference, not the current state of sibling products.
+
+**Why:** The owner described JAWNmono1 as a five-month-old snapshot containing useful patterns.
+
+**How to apply:** Compare useful patterns against the destination product's current implementation before recommending changes. Keep source inspection separate from implementation and do not infer current sibling capabilities or copy sibling code into QC Platform without explicit authorization.
+
 JAWNarch is an umbrella project containing multiple artifacts with distinct responsibilities; do not assume one artifact provides all capabilities in the repository or that behavior in one artifact exists in another. The artifacts are intended to remain aligned, but version drift occurs, so verify the actual revision and behavior of each artifact independently.
 
 **Why:** The owner clarified that JAWNarch contains several different artifacts and that their versions are meant to align but sometimes diverge.
