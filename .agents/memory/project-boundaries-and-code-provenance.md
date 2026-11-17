@@ -53,6 +53,20 @@ For workflow and product-improvement requests, deliver application code and test
 
 The user operates as a solo shop and says substantial policy, rules, and product work already exists across their applications and repositories. Record discovered rules and capabilities as they are found; do not make the user repeat work or treat “not found in QC Platform” as “does not exist in the portfolio.”
 
+Preserve research findings incrementally in the existing inventory's evidence
+and continuation records rather than relying on conversation recall or temporary
+files. Before restarting discovery, consult
+`research/rules-inventory/RESEARCH-CHECKPOINT.md` when present and verify its
+source revisions against the intended work.
+
+**Why:** The owner specifically raised context loss during lengthy research and
+requires continuation without repeated searches or loss of inspected evidence.
+
+**How to apply:** Save returned source evidence with exact provenance and
+inspection limits, record the next unfinished operation, and link it to the
+existing inventory. Keep detailed research state out of project memory; memory
+holds this continuation rule, not a duplicate dataset or implementation log.
+
 **Why:** The user explicitly expects the existing portfolio work to be gathered and reused because one person has already built it across products.
 
 **How to apply:** Maintain the source inventory incrementally, capturing repository and commit, file or data layer, stable IDs, program, jurisdiction, effective period, exceptions, citations, logic form, and verification status. Link duplicate representations rather than counting or importing them as independent rules.
