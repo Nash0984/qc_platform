@@ -14,6 +14,10 @@ and must never be running code.
 existing tooling directories. Captured code snippets and rule bodies are
 evidence/data, not modules to import or scripts to execute. Any runtime reuse
 requires an explicit integration into the appropriate application layer.
+If misplaced tooling has a useful purpose, explain that purpose to the owner
+and agree on an appropriate location rather than discarding it solely because
+it was under `research/`. Useful tooling is not prohibited; execution from the
+research directory is.
 
 Keep the running application workspace on `main` unless the owner explicitly
 requests another branch. Inspect historical branches without switching this
