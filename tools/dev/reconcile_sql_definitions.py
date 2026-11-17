@@ -19,19 +19,30 @@ AUDIT = "research/rules-inventory/sql-proposal-accounting.json"
 SUMMARY = "research/rules-inventory/sql-reconciliation.json"
 EXPORT = "generated-artifacts/sql-definition-register.json"
 CATEGORIES = {
-    "policy_logic", "policy_vocabulary", "workflow_logic", "access_control",
-    "storage_integrity", "storage_structure", "external_implementation",
+    "policy_logic",
+    "policy_vocabulary",
+    "workflow_logic",
+    "access_control",
+    "storage_integrity",
+    "storage_structure",
+    "external_implementation",
     "needs_context",
 }
 
 
 def digest(body: bytes) -> str:
+    """Return the SHA-256 hexadecimal digest of a byte string."""
     return hashlib.sha256(body).hexdigest()
 
 
 def source_path(root: Path, locator: str) -> Path:
+    """Resolve a validated research locator under the repository root."""
     path = Path(locator)
-    if path.is_absolute() or ".." in path.parts or path.parts[:1] != ("research",):
+    if (
+        path.is_absolute()
+        or ".." in path.parts
+        or path.parts[:1] != ("research",)
+    ):
         raise ValueError("Source locator must remain within research")
     resolved = (root / path).resolve()
     if not resolved.is_relative_to(root.resolve()):
@@ -40,6 +51,7 @@ def source_path(root: Path, locator: str) -> Path:
 
 
 def reconcile(root: Path) -> tuple[dict, dict]:
+    """Build the SQL reconciliation summary and full portable register."""
     audit_bytes = source_path(root, AUDIT).read_bytes()
     audit = json.loads(audit_bytes)
     if (
@@ -47,7 +59,9 @@ def reconcile(root: Path) -> tuple[dict, dict]:
         or audit.get("accountingVerified") is not True
         or audit.get("completeSemanticInspectionAccepted") is not False
     ):
-        raise ValueError("Require an accounted, explicitly unaccepted proposal audit")
+        raise ValueError(
+            "Require an accounted, explicitly unaccepted proposal audit"
+        )
     groups, sources, seen, categories = {}, [], set(), {}
     for source in audit["sources"]:
         locator = source["locator"]
@@ -70,7 +84,9 @@ def reconcile(root: Path) -> tuple[dict, dict]:
             )
             or sorted(c[0] for c in citations) != list(range(len(objects)))
         ):
-            raise ValueError("Citations must account for every object exactly once")
+            raise ValueError(
+                "Citations must account for every object exactly once"
+            )
         sources.append({"locator": locator, "sha256": source["sha256"]})
         for index, category, first, last in sorted(citations):
             obj = objects[index]
@@ -79,41 +95,51 @@ def reconcile(root: Path) -> tuple[dict, dict]:
                 raise ValueError("Invalid SQL text or proposal category")
             lines = definition.splitlines() or [""]
             if (
-                type(first) is not int or type(last) is not int
+                type(first) is not int
+                or type(last) is not int
                 or not 1 <= first <= last <= len(lines)
             ):
                 raise ValueError("Citation lies outside its source definition")
             sha = digest(definition.encode())
             if obj.get("definitionSha256", sha) != sha:
-                raise ValueError("Definition hash does not match its complete text")
-            group = groups.setdefault(sha, {
-                "key": f"qcp:sql-definition:{sha}",
-                "definitionSha256": sha,
-                "definition": definition,
-                "occurrences": [],
-            })
-            group["occurrences"].append({
-                "locator": locator,
-                "sourceSha256": source["sha256"],
-                "jsonPointer": f"/objects/{index}",
-                "sourceContext": {
-                    key: envelope[key] for key in ("source", "sourceDatabase")
-                    if key in envelope
+                raise ValueError(
+                    "Definition hash does not match its complete text"
+                )
+            group = groups.setdefault(
+                sha,
+                {
+                    "key": f"qcp:sql-definition:{sha}",
+                    "definitionSha256": sha,
+                    "definition": definition,
+                    "occurrences": [],
                 },
-                "objectMetadata": {
-                    key: value for key, value in obj.items()
-                    if key != "definition"
-                },
-                "proposedCategory": category,
-                "citation": {"firstLine": first, "lastLine": last},
-            })
+            )
+            group["occurrences"].append(
+                {
+                    "locator": locator,
+                    "sourceSha256": source["sha256"],
+                    "jsonPointer": f"/objects/{index}",
+                    "sourceContext": {
+                        key: envelope[key]
+                        for key in ("source", "sourceDatabase")
+                        if key in envelope
+                    },
+                    "objectMetadata": {
+                        key: value
+                        for key, value in obj.items()
+                        if key != "definition"
+                    },
+                    "proposedCategory": category,
+                    "citation": {"firstLine": first, "lastLine": last},
+                }
+            )
             categories[category] = categories.get(category, 0) + 1
     definitions = []
     conflicts = conflict_occurrences = 0
-    for sha, group in sorted(groups.items()):
-        group["proposedCategories"] = sorted({
-            row["proposedCategory"] for row in group["occurrences"]
-        })
+    for _, group in sorted(groups.items()):
+        group["proposedCategories"] = sorted(
+            {row["proposedCategory"] for row in group["occurrences"]}
+        )
         group["conflictingProposals"] = len(group["proposedCategories"]) > 1
         if group["conflictingProposals"]:
             conflicts += 1
@@ -145,7 +171,8 @@ def reconcile(root: Path) -> tuple[dict, dict]:
     compact = {
         **common,
         "downloadableRegister": {
-            "locator": EXPORT, "sha256": digest(full_bytes),
+            "locator": EXPORT,
+            "sha256": digest(full_bytes),
             "bytes": len(full_bytes),
         },
     }
@@ -153,10 +180,12 @@ def reconcile(root: Path) -> tuple[dict, dict]:
 
 
 def encode(value: dict) -> bytes:
+    """Serialize a register as readable UTF-8 JSON with a final newline."""
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
 
 
 def main() -> None:
+    """Run the SQL-definition reconciliation command."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()

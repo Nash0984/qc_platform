@@ -183,10 +183,14 @@ export function captureSupplementalAssets(
           typeof sql.object_name === 'string' &&
           typeof sql.schema_name === 'string'
         ) {
+          const signature =
+            typeof sql.signature === 'string'
+              ? sql.signature
+              : JSON.stringify(sql.signature);
           add(candidate, `/objects/${index}`, {
             kind: 'database_definition',
             representation: sql.object_kind,
-            name: `${sql.schema_name}.${sql.object_name}${sql.signature ? ` — ${String(sql.signature)}` : ''}`,
+            name: `${sql.schema_name}.${sql.object_name}${signature ? ` — ${signature}` : ''}`,
           });
         }
       }
@@ -215,7 +219,10 @@ export function captureSupplementalAssets(
           representation: payload.type,
         });
         const content = object(payload.content);
-        if (payload.type === 'decisionTableNode' && Array.isArray(content?.rules)) {
+        if (
+          payload.type === 'decisionTableNode' &&
+          Array.isArray(content?.rules)
+        ) {
           for (const [rowIndex, row] of content.rules.entries()) {
             const rule = object(row);
             if (!rule) continue;
@@ -244,7 +251,7 @@ export function captureSupplementalAssets(
               name,
               representation: 'parameter_value_snapshot',
               // This is a literal identifier namespace, not a verified program crosswalk.
-              programNamespace: name.includes('.') ? name.split('.')[0]! : null,
+              programNamespace: name.includes('.') ? name.split('.')[0] : null,
               jurisdiction: text(value.jurisdiction_code),
               effectiveFrom: text(value.start_date),
               effectiveTo: text(value.end_date),

@@ -5,6 +5,15 @@ ecosystem = "npm"
 license.ignore = true
 reason = "Unlicense public-domain dedication with unrestricted use; reviewed before Clerk routing integration"
 
+# fast-sha256 1.3.0 uses the Unlicense and is required by Clerk's webhook verifier.
+# Owner's call, 2026-11-17: allow this package only.
+[[PackageOverrides]]
+name = "fast-sha256"
+version = "1.3.0"
+ecosystem = "npm"
+license.ignore = true
+reason = "Owner-approved 2026-11-17: included Unlicense permits commercial use; this package only"
+
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 # Exceptions for osv-scanner, which the dependency-check step in scripts/verify.sh runs on package-lock.json and portal/pnpm-lock.yaml.
@@ -54,6 +63,14 @@ version = "2.0.0"
 ecosystem = "npm"
 license.override = ["MIT"]
 reason = "LICENSE file in the npm package is MIT"
+
+# rgbcolor 1.0.1 explicitly permits MIT and includes the full MIT terms in LICENSE.md.
+[[PackageOverrides]]
+name = "rgbcolor"
+version = "1.0.1"
+ecosystem = "npm"
+license.override = ["MIT"]
+reason = "package.json permits MIT and LICENSE.md contains the full MIT terms"
 
 # electron-to-chromium 1.5.472 (browserslist data, via @babel in eslint-plugin-react-hooks) declares ISC in its package.json and LICENSE file; osv-scanner reports it as UNKNOWN.
 [[PackageOverrides]]

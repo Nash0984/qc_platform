@@ -1,14 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { DayButton, DayPicker, getDefaultClassNames } from 'react-day-picker';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import {
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from 'lucide-react';
+import {DayButton, DayPicker, getDefaultClassNames} from 'react-day-picker';
+import {Button, buttonVariants} from '@/components/ui/button';
+import {cn} from '@/lib/utils';
+import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon} from 'lucide-react';
 
 function Calendar({
   className,
@@ -35,8 +31,8 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       formatters={{
-        formatMonthDropdown: (date) =>
-          date.toLocaleString('default', { month: 'short' }),
+        formatMonthDropdown: date =>
+          date.toLocaleString('default', {month: 'short'}),
         ...formatters,
       }}
       classNames={{
@@ -51,12 +47,12 @@ function Calendar({
           defaultClassNames.nav,
         ),
         button_previous: cn(
-          buttonVariants({ variant: buttonVariant }),
+          buttonVariants({variant: buttonVariant}),
           'h-[--cell-size] w-[--cell-size] select-none p-0 aria-disabled:opacity-50',
           defaultClassNames.button_previous,
         ),
         button_next: cn(
-          buttonVariants({ variant: buttonVariant }),
+          buttonVariants({variant: buttonVariant}),
           'h-[--cell-size] w-[--cell-size] select-none p-0 aria-disabled:opacity-50',
           defaultClassNames.button_next,
         ),
@@ -124,7 +120,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Root: ({ className, rootRef, ...props }) => {
+        Root: ({className, rootRef, ...props}) => {
           return (
             <div
               data-slot="calendar"
@@ -134,7 +130,7 @@ function Calendar({
             />
           );
         },
-        Chevron: ({ className, orientation, ...props }) => {
+        Chevron: ({className, orientation, ...props}) => {
           if (orientation === 'left') {
             return (
               <ChevronLeftIcon className={cn('size-4', className)} {...props} />
@@ -155,7 +151,7 @@ function Calendar({
           );
         },
         DayButton: CalendarDayButton,
-        WeekNumber: ({ children, ...props }) => {
+        WeekNumber: ({children, ...props}) => {
           return (
             <td {...props}>
               <div className="flex size-[--cell-size] items-center justify-center text-center">
@@ -209,4 +205,4 @@ function CalendarDayButton({
   );
 }
 
-export { Calendar, CalendarDayButton };
+export {Calendar, CalendarDayButton};

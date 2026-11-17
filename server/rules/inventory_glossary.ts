@@ -130,20 +130,27 @@ const fieldDefinitions: Record<string, string> = {
   result:
     'The source’s output value or expression, not necessarily a final eligibility decision.',
   position: 'Layout coordinates in the source model, not policy logic.',
-  _desc: 'A source description or annotation; actual expressions take precedence.',
+  _desc:
+    'A source description or annotation; actual expressions take precedence.',
   _meta:
     'Source-declared metadata, including possible historical counts; not verified coverage.',
   sourcepath: 'The original source file path recorded in the capture.',
   sourcepointer: 'The recorded location within the original source document.',
-  sourcesha256: 'The exact-byte SHA-256 recorded for the referenced source file.',
-  definition: 'A captured source declaration or expression; this inventory does not execute it.',
-  definitionsha256: 'The SHA-256 recorded for the exact captured definition text.',
-  claimedrepresentation: 'The representation label claimed by the source capture.',
+  sourcesha256:
+    'The exact-byte SHA-256 recorded for the referenced source file.',
+  definition:
+    'A captured source declaration or expression; this inventory does not execute it.',
+  definitionsha256:
+    'The SHA-256 recorded for the exact captured definition text.',
+  claimedrepresentation:
+    'The representation label claimed by the source capture.',
   sourceevidencelimit: 'The source capture’s stated limits on its evidence.',
   workbook: 'The workbook and sheet provenance recorded for a captured item.',
   rows: 'Source row locations or records; their meaning depends on the enclosing source.',
-  total_rows: 'A count declared by the source, not a mechanically verified inventory total.',
-  programs: 'Program labels recorded by the source, not verified complete program coverage.',
+  total_rows:
+    'A count declared by the source, not a mechanically verified inventory total.',
+  programs:
+    'Program labels recorded by the source, not verified complete program coverage.',
 };
 
 const kindDefinitions: Record<string, string> = {

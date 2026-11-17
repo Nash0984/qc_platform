@@ -2,6 +2,7 @@
 name: Portfolio source reuse authorization
 description: Owner-confirmed legal clearance for the nationwide benefits/tax register, including BGL, distinct from policy and model validation.
 ---
+
 The user explicitly confirmed permission for the intended uses of Better Government Lab's giannella/snap_qc work, including commercial product use. Do not repeatedly ask whether the user authorizes bringing that work into QC Platform.
 
 **Why:** The user requested the integration and subsequently reaffirmed that permission covers the intended uses.

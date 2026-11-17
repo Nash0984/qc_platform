@@ -36,7 +36,9 @@ export async function askPolicyStream(
     } | null;
     announceSignIn(response.status, problem?.error, url);
     throw new ApiError(
-      problem?.message || 'The policy chat did not answer. Try again.',
+      problem?.message?.trim()
+        ? problem.message
+        : 'The policy chat did not answer. Try again.',
       response.status,
       problem?.error,
     );

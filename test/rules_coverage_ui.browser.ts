@@ -14,6 +14,14 @@ import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
+
+type InventoryResponse = Awaited<
+  ReturnType<typeof import('../server/rules/inventory.js').buildRulesInventory>
+>;
+type InventoryExportResponse = InventoryResponse & {
+  sourceRecords: NonNullable<InventoryResponse['sourceRecords']>;
+  sqlDefinitionGroups: NonNullable<InventoryResponse['sqlDefinitionGroups']>;
+};
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 
 test('rule coverage inventory is understandable, navigable, and responsive', async () => {
@@ -209,8 +217,10 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       const download = await downloaded;
       assert.equal(download.suggestedFilename(), 'rules-inventory.json');
       const exported = JSON.parse(
-        readFileSync((await download.path())!, 'utf8'),
-      );
+        readFileSync(await download.path(), 'utf8'),
+      ) as InventoryExportResponse;
+      assert.ok(exported.workbookCapture);
+      assert.ok(exported.databaseSchemaCapture);
       const inventoryTerms = new Map(
         exported.glossary.map((term: {key: string; definition: string}) => [
           term.key,
@@ -241,7 +251,10 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
             (record: {kind: string}) => record.kind === 'database_definition',
           )
           .every(
-            (record: {capturedValue: {definition?: string}}) =>
+            record =>
+              typeof record.capturedValue === 'object' &&
+              record.capturedValue !== null &&
+              'definition' in record.capturedValue &&
               typeof record.capturedValue.definition === 'string',
           ),
       );
@@ -291,7 +304,7 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         glossaryFile.suggestedFilename(),
         'rules-inventory-glossary.csv',
       );
-      const glossaryCsv = readFileSync((await glossaryFile.path())!, 'utf8');
+      const glossaryCsv = readFileSync(await glossaryFile.path(), 'utf8');
       assert.match(glossaryCsv, /shared_term_key/);
       assert.match(glossaryCsv, /plain_language_definition/);
       assert.match(

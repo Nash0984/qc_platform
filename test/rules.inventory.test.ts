@@ -65,11 +65,14 @@ test('local discovery includes prior sources outside historical subfolder allowl
     for (const locator of locators) {
       const target = join(root, locator);
       await mkdir(join(target, '..'), {recursive: true});
-      await writeFile(target, JSON.stringify({
-        unfamiliarProgram: 'synthetic-local-program',
-        unfamiliarJurisdiction: 'synthetic-special-district',
-        parameters: {amount: 0, units: 'cents', optional: null},
-      }));
+      await writeFile(
+        target,
+        JSON.stringify({
+          unfamiliarProgram: 'synthetic-local-program',
+          unfamiliarJurisdiction: 'synthetic-special-district',
+          parameters: {amount: 0, units: 'cents', optional: null},
+        }),
+      );
     }
     const derivedViews = [
       'research/rules-inventory/portable-corpus-index.json',
@@ -354,11 +357,14 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
       true,
     );
     assert.ok(
-      detailedAssets.records.every(record => record.capturedValue !== undefined),
+      detailedAssets.records.every(
+        record => record.capturedValue !== undefined,
+      ),
     );
     assert.equal(
-      detailedAssets.records.find(record => record.kind === 'database_definition')!
-        .capturedValue instanceof Object,
+      detailedAssets.records.find(
+        record => record.kind === 'database_definition',
+      )!.capturedValue instanceof Object,
       true,
     );
     assert.equal(detailedAssets.sourceRecords!.length, 3);
@@ -370,9 +376,12 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
       'synthetic/parameters.yaml',
     );
     assert.equal(
-      (parameterContext.sourceRecord.payload as Record<string, {description: string}>)[
-        'synthetic_tax.credit'
-      ]!.description,
+      (
+        parameterContext.sourceRecord.payload as Record<
+          string,
+          {description: string}
+        >
+      )['synthetic_tax.credit'].description,
       'Credit amount stored in cents, not dollars.',
     );
     const source = sources.find(s => s.sha256)!;
@@ -388,14 +397,14 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
       schemaVersion: 1,
       sources: [capture, {...capture, repository: 'synthetic/overlap'}],
     });
-    assert.equal(linked.sources[0]!.upstreamCaptures.length, 2);
+    assert.equal(linked.sources[0].upstreamCaptures.length, 2);
     const changed = linkInventoryProvenance(
       [{...source, sha256: 'c'.repeat(64)}],
       {schemaVersion: 1, sources: [capture]},
     );
-    assert.equal(changed.sources[0]!.upstream, null);
+    assert.equal(changed.sources[0].upstream, null);
     assert.equal(
-      changed.sources[0]!.provenanceFreshness,
+      changed.sources[0].provenanceFreshness,
       'changed_since_capture',
     );
     const schema = {
@@ -451,9 +460,14 @@ test('captured architecture intent is downloadable without inventing policy cove
     const sources = await collectInventorySources(root, snapshots);
     const digest = (value: unknown) =>
       createHash('sha256').update(canonicalJson(value)).digest('hex');
-    const captured = captureSupplementalAssets(sources, snapshots, digest, true);
+    const captured = captureSupplementalAssets(
+      sources,
+      snapshots,
+      digest,
+      true,
+    );
     assert.equal(captured.records.length, 1);
-    const asset = captured.records[0]!;
+    const asset = captured.records[0];
     assert.equal(asset.kind, 'portfolio_architecture_model');
     assert.equal(asset.programNamespace, null);
     assert.equal(asset.jurisdiction, null);
@@ -465,7 +479,8 @@ test('captured architecture intent is downloadable without inventing policy cove
       0,
     );
     assert.equal(
-      'capturedValue' in captureSupplementalAssets(sources, snapshots, digest).records[0]!,
+      'capturedValue' in
+        captureSupplementalAssets(sources, snapshots, digest).records[0],
       false,
     );
   } finally {
