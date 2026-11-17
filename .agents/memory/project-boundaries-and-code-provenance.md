@@ -7,6 +7,12 @@ The application under analysis is QC Platform in `Nash0984/qc_platform`. A regis
 
 When sibling code may help, compare it with the current QC Platform implementation and identify specific beneficial candidates, redundant capabilities, and unsafe or unverified candidates. Label the evidence date and source access; do not present dated extracts as current live code.
 
+Sibling seed files may contain valuable policy rules, axioms, parameters, and citations, but their migration and seeding mechanics are not trusted for reuse. The owner, a subject-matter expert in these programs, says the substantive policy content is useful even where those mechanics are faulty.
+
+**Why:** The owner explicitly authorized reuse of rule content in sibling seeds while warning that the existing seed/migration implementation is unreliable.
+
+**How to apply:** Extract and preserve the rule bodies and provenance as data, then adapt them to QC Platform's existing rule schema, validation, governance, and loader. Do not copy or replay sibling migration/seed scripts as the integration method; keep source policy content separate from its old deployment machinery.
+
 The user states that QC Platform is a white-label service for public-benefit and tax-filing error prevention, with SNAP QC as a special focus. QC Platform and sibling products/repos already have predictive-analytics and machine-learning capabilities; treat BGL as one module, not the whole product. Map existing capabilities and complementary gaps before creating parallel systems or proposing transfers.
 
 For cross-repository rules inventory work, substantive benefit/tax rule bodies, axioms, parameters, calculations, ontologies and process logic are the core deliverable. Source viewers, architecture documents and SQL storage-integrity reviews support that work; they must not displace it or be presented as its completion.
