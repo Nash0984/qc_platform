@@ -9,6 +9,12 @@ Verify actual functionality with a minimally scoped read-only operation before d
 
 **How to apply:** Test a registered, documented read-only MCP function or an existing authorized CLI when appropriate. Report each tested access route accurately: a separate untested SDK route is not proof the whole provider is broken. Follow the SDK's credential-access requirements, never fetch credentials merely to check presence, and do not ask the owner to reconnect a functioning service. Retain catalog discrepancies as diagnostic metadata rather than blockers to working access.
 
+Semaphore's MCP route can reject reads as disabled while its separately connected API route remains usable.
+
+**Why:** The direct, token-backed API successfully returned pipeline states and complete job logs despite the MCP route's organization-level restriction.
+
+**How to apply:** Resolve both available routes before declaring CI evidence inaccessible. Use the connected API proxy without extracting or displaying its token.
+
 Preserve a working Linear API binding when another saved Linear connection cannot be attached alongside it.
 
 **Why:** The platform rejected a second Linear API binding because one was already assigned. Removing the working account would lose functionality rather than enable both.
