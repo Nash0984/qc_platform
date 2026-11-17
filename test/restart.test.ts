@@ -52,10 +52,7 @@ async function checkRestart(dir: string) {
         )
       ).rows[0];
       assert.equal(counts.seeded, expectedSeededCount);
-      assert.equal(
-        counts.total,
-        expectedSeededCount + (start === 0 ? 0 : 1),
-      );
+      assert.equal(counts.total, expectedSeededCount + (start === 0 ? 0 : 1));
 
       if (start === 0) {
         // Add an application-owned rule that is not part of the shipped seed.

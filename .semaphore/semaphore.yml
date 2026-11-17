@@ -23,6 +23,10 @@ blocks:
   - name: Checks
     dependencies: []
     task:
+      prologue:
+        commands:
+          # ESLint checks the archived mockup source too; resolve its types on clean agents.
+          - pnpm --dir artifacts/mockup-sandbox install --frozen-lockfile --ignore-scripts
       jobs:
         - name: Verification checks
           commands:

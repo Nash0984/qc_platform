@@ -5,6 +5,7 @@
 # Data handled: saved workbook-derived rule records, proposals, evidence pointers and review metadata.
 # Access: developer-only offline tool; updates the review ledger only with --apply.
 """Adjudicate complete captured-record reads into the existing review ledger."""
+
 import argparse
 import ast
 import hashlib
@@ -18,9 +19,14 @@ LEDGER = "research/rules-inventory/reviews.json"
 
 def value_hash(value):
     """Hash one complete JSON value using the review ledger's canonical encoding."""
-    return hashlib.sha256(json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-    ).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
 
 
 def resolve_pointer(value, pointer):
@@ -39,18 +45,30 @@ def logic_dependencies(payload):
         syntax = ast.parse(payload["hasLogic"])
     except (SyntaxError, ValueError):
         return {"state": "complete_text_retained_syntax_not_python"}
-    calls = {node.func.id for node in ast.walk(syntax)
-             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-    loads = {node.id for node in ast.walk(syntax)
-             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)} - calls
-    stores = {node.id for node in ast.walk(syntax)
-              if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+    calls = {
+        node.func.id
+        for node in ast.walk(syntax)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    loads = {
+        node.id
+        for node in ast.walk(syntax)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+    } - calls
+    stores = {
+        node.id
+        for node in ast.walk(syntax)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    }
     declared = set(payload["appliesTo"]) | set(payload["determines"])
     return {
         "state": "complete_nonexecuting_ast_read",
-        "readIdentifiers": sorted(loads), "assignedIdentifiers": sorted(stores),
+        "readIdentifiers": sorted(loads),
+        "assignedIdentifiers": sorted(stores),
         "calledSymbols": sorted(calls),
-        "identifiersNotListedInRecordInterface": sorted((loads | stores) - declared),
+        "identifiersNotListedInRecordInterface": sorted(
+            (loads | stores) - declared
+        ),
         "limitation": "An interface difference is not proof a binding is missing elsewhere.",
     }
 
@@ -59,7 +77,9 @@ def adjudicate(root):
     """Validate the frozen payload and reconcile its record-bound review evidence."""
     raw = (root / SOURCE).read_bytes()
     if hashlib.sha256(raw).hexdigest() != SOURCE_SHA:
-        raise ValueError("Captured workbook bytes changed; reviews must not carry forward")
+        raise ValueError(
+            "Captured workbook bytes changed; reviews must not carry forward"
+        )
     envelope = json.loads(raw)
     records = envelope["records"]
     ledger = json.loads((root / LEDGER).read_text())
@@ -70,42 +90,76 @@ def adjudicate(root):
     existing = {row["jsonPointer"]: row for row in prior["records"]}
     if len(existing) != len(prior["records"]):
         raise ValueError("Duplicate prior bounded review")
-    retained = {key: row for key, row in existing.items()
-                if key in {f"/records/{n}" for n in range(370, 389)}}
+    retained = {
+        key: row
+        for key, row in existing.items()
+        if key in {f"/records/{n}" for n in range(370, 389)}
+    }
     if set(retained) != {f"/records/{n}" for n in range(370, 389)}:
-        raise ValueError("Expected exactly the previously completed nineteen reads")
+        raise ValueError(
+            "Expected exactly the previously completed nineteen reads"
+        )
     proposals = {}
     inputs = []
-    for path in sorted((root / "generated-artifacts/source-census/workbook-review").glob("batch-*.json")):
+    for path in sorted(
+        (root / "generated-artifacts/source-census/workbook-review").glob(
+            "batch-*.json"
+        )
+    ):
         data = path.read_bytes()
         batch = json.loads(data)
         if batch["sourceSha256"] != SOURCE_SHA:
             raise ValueError("Proposal source changed")
         rows = batch["proposal"]["reviews"]
         indices = [row["index"] for row in rows]
-        if len(set(indices)) != len(indices) or set(indices) != set(batch["indices"]):
+        if len(set(indices)) != len(indices) or set(indices) != set(
+            batch["indices"]
+        ):
             raise ValueError("Incomplete or duplicate model review partition")
         for row in rows:
             i = row["index"]
-            if i in proposals or not 0 <= i < 370 or not row["evidencePointers"]:
+            if (
+                i in proposals
+                or not 0 <= i < 370
+                or not row["evidencePointers"]
+            ):
                 raise ValueError("Duplicate, unbounded or unsupported proposal")
-            if row["representation"] != "logical_rule" or not records[i]["payload"]["hasLogic"]:
+            if (
+                row["representation"] != "logical_rule"
+                or not records[i]["payload"]["hasLogic"]
+            ):
                 raise ValueError("Representation needs direct adjudication")
-            evidence = [{"jsonPointer": p, "valueSha256": value_hash(resolve_pointer(records[i], p))}
-                        for p in row["evidencePointers"]]
+            evidence = [
+                {
+                    "jsonPointer": p,
+                    "valueSha256": value_hash(resolve_pointer(records[i], p)),
+                }
+                for p in row["evidencePointers"]
+            ]
             proposals[i] = {
-                "jsonPointer": f"/records/{i}", "recordSha256": value_hash(records[i]),
+                "jsonPointer": f"/records/{i}",
+                "recordSha256": value_hash(records[i]),
                 "canonicalization": "sorted-key compact UTF-8 JSON; Unicode retained",
                 "reviewKind": "complete_captured_record_read_with_agent_adjudication",
-                "representation": "logical_rule", "summary": "Captured encoding: " + row["summary"],
-                "evidence": evidence, "modelConcerns": row["concerns"],
+                "representation": "logical_rule",
+                "summary": "Captured encoding: " + row["summary"],
+                "evidence": evidence,
+                "modelConcerns": row["concerns"],
                 "logicDependencies": logic_dependencies(records[i]["payload"]),
-                "policyAuthorityVerified": False, "runtimeActivation": False,
+                "policyAuthorityVerified": False,
+                "runtimeActivation": False,
                 "scope": "Complete captured record only; original source-file and runtime inspection remain separate.",
             }
-        inputs.append({"locator": str(path.relative_to(root)), "sha256": hashlib.sha256(data).hexdigest()})
+        inputs.append(
+            {
+                "locator": str(path.relative_to(root)),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
+        )
     if set(proposals) != set(range(370)):
-        raise ValueError("Every remaining captured record must be accounted for")
+        raise ValueError(
+            "Every remaining captured record must be accounted for"
+        )
     # Reject the model's ungrounded currency-error assumptions. The explicit
     # *_cents names prove that 200000 cents is $2000, not a contradictory limit.
     for i in (181, 182, 186):
@@ -141,15 +195,24 @@ def adjudicate(root):
         "Confirmed record-level code/prose difference: the formula lacks the employment-month "
         "branch described in its prose and uses 0.667. This is not a portfolio-wide omission finding."
     )
-    prior["records"] = [proposals[i] for i in range(370)] + [retained[f"/records/{i}"] for i in range(370, 389)]
+    prior["records"] = [proposals[i] for i in range(370)] + [
+        retained[f"/records/{i}"] for i in range(370, 389)
+    ]
     for row in prior["records"]:
         original = resolve_pointer(envelope, row["jsonPointer"])
         unicode_hash = value_hash(original)
-        legacy_ascii_hash = hashlib.sha256(json.dumps(
-            original, ensure_ascii=True, sort_keys=True, separators=(",", ":"),
-        ).encode()).hexdigest()
+        legacy_ascii_hash = hashlib.sha256(
+            json.dumps(
+                original,
+                ensure_ascii=True,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
         if row["recordSha256"] not in (unicode_hash, legacy_ascii_hash):
-            raise ValueError("Inherited or new record review no longer matches its complete source")
+            raise ValueError(
+                "Inherited or new record review no longer matches its complete source"
+            )
         for evidence in row.get("evidence", []):
             actual = resolve_pointer(original, evidence["jsonPointer"])
             if value_hash(actual) != evidence["valueSha256"]:
@@ -161,14 +224,20 @@ def adjudicate(root):
     prior["inputDigestScope"] = "Whole captured source file bytes"
     prior["reviewOutputDigestVersion"] = 2
     prior["reviewOutputSha256"] = value_hash(prior["records"])
-    prior["reviewOutputDigestScope"] = "Sorted-key compact UTF-8 JSON of boundedRecordReviews.records"
+    prior["reviewOutputDigestScope"] = (
+        "Sorted-key compact UTF-8 JSON of boundedRecordReviews.records"
+    )
     prior["sourceWholeFileInspected"] = True
     prior["originalSourceFilesInspected"] = False
     prior["capturedRecordsRead"] = 389
     prior["modelProposalInputs"] = inputs
-    prior["recordHashMethodForNewReads"] = "SHA-256 of sorted-key compact UTF-8 JSON"
+    prior["recordHashMethodForNewReads"] = (
+        "SHA-256 of sorted-key compact UTF-8 JSON"
+    )
     entry["inspection"] = "classified_after_review"
-    entry["classification"] = "complete_captured_workbook_payload_content_review"
+    entry["classification"] = (
+        "complete_captured_workbook_payload_content_review"
+    )
     entry["note"] = (
         "All 389 captured records and the capture envelope were read: 370 additional complete "
         "ontology records with hash-bound, pointer-checked model assistance and agent adjudication, "
@@ -188,6 +257,16 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
     result = adjudicate(root)
     if args.apply:
-        (root / LEDGER).write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
-    print(json.dumps({"capturedRecordsRead": 389, "previousReadsReused": 19,
-                      "additionalCompleteReads": 370, "runtimeActivation": False}))
+        (root / LEDGER).write_text(
+            json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+        )
+    print(
+        json.dumps(
+            {
+                "capturedRecordsRead": 389,
+                "previousReadsReused": 19,
+                "additionalCompleteReads": 370,
+                "runtimeActivation": False,
+            }
+        )
+    )

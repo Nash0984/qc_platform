@@ -14,7 +14,6 @@
  */
 import {
   createLlmProvider,
-  hostedProviderUrl,
   type LlmProvider,
   type LlmProviderName,
   type LlmProviderOptions,
@@ -22,7 +21,6 @@ import {
 import type {ComposeInput, ComposeOutput, ModelProvider} from './provider.js';
 import {SYSTEM, materialFor, readModelJson} from './model_prompt.js';
 
-export {hostedProviderUrl};
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 export type HostedOptions = LlmProviderOptions;

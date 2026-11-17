@@ -14,7 +14,10 @@ import {mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {canonicalJson, collectInventorySources} from '../server/rules/inventory.js';
+import {
+  canonicalJson,
+  collectInventorySources,
+} from '../server/rules/inventory.js';
 import {captureSupplementalAssets} from '../server/rules/inventory_assets.js';
 import {getCapturedInventoryAssetDetail} from '../server/rules/inventory_asset_detail.js';
 
@@ -42,7 +45,13 @@ test('source assets retain their complete context and reject changed-source iden
             content: {
               inputs: [{field: 'amount'}],
               outputs: [{field: 'result'}],
-              rules: [{id: 'synthetic-row', condition: 'amount >= 100', result: 'true'}],
+              rules: [
+                {
+                  id: 'synthetic-row',
+                  condition: 'amount >= 100',
+                  result: 'true',
+                },
+              ],
             },
           },
         },
@@ -60,25 +69,49 @@ test('source assets retain their complete context and reject changed-source iden
     );
     assert.equal(assets.totalOccurrences, 4);
     assert.equal(assets.byKind.decision_table_row, 1);
-    const row = assets.records.find(item => item.kind === 'decision_table_row')!;
+    const row = assets.records.find(
+      item => item.kind === 'decision_table_row',
+    )!;
     assert.equal(row.programNamespace, null);
     assert.equal(row.jurisdiction, null);
-    const detail = await getCapturedInventoryAssetDetail(row.occurrenceId, root);
+    const detail = await getCapturedInventoryAssetDetail(
+      row.occurrenceId,
+      root,
+    );
     assert.ok(detail);
-    assert.deepEqual(detail.asset.capturedValue, source.records[1]!.payload.content!.rules[0]);
+    assert.deepEqual(
+      detail.asset.capturedValue,
+      source.records[1].payload.content!.rules[0],
+    );
     assert.deepEqual(detail.sourceRecord!.sourceRecord, source.records[1]);
     assert.equal(detail.asset.installed, false);
     assert.equal(detail.asset.authorityVerified, false);
-    assert.equal(detail.sourceDocumentMetadata.sourcePlatform, 'synthetic-only');
+    assert.equal(
+      detail.sourceDocumentMetadata.sourcePlatform,
+      'synthetic-only',
+    );
     assert.ok(
-      detail.fieldDefinitions.some(entry => entry.term === 'condition' && entry.key.startsWith('qcp:rules:field:')),
+      detail.fieldDefinitions.some(
+        entry =>
+          entry.term === 'condition' &&
+          entry.key.startsWith('qcp:rules:field:'),
+      ),
     );
     assert.equal(
-      await getCapturedInventoryAssetDetail('../../outside-source-root', '/not/a/source'),
+      await getCapturedInventoryAssetDetail(
+        '../../outside-source-root',
+        '/not/a/source',
+      ),
       null,
     );
-    await writeFile(path, JSON.stringify({...source, changedSourceContext: true}));
-    assert.equal(await getCapturedInventoryAssetDetail(row.occurrenceId, root), null);
+    await writeFile(
+      path,
+      JSON.stringify({...source, changedSourceContext: true}),
+    );
+    assert.equal(
+      await getCapturedInventoryAssetDetail(row.occurrenceId, root),
+      null,
+    );
   } finally {
     await rm(root, {recursive: true, force: true});
   }

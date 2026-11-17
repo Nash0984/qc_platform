@@ -46,14 +46,18 @@ for soname in libstdc++.so.6 libgcc_s.so.1 libatomic.so.1; do
   fi
   runtime_dirs+=("$(dirname "$library")")
 done
-runtime_path="$(IFS=:; echo "${runtime_dirs[*]}")"
+runtime_path="$(
+  IFS=:
+  echo "${runtime_dirs[*]}"
+)"
 export LD_LIBRARY_PATH="$runtime_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # Replit's installed npm/pnpm are separate from the npm bundled in the archive.
 export PATH="$PWD/.config/npm/node_global/bin:$node_dir/bin:$PATH"
 # Use Replit's installed system Chromium explicitly, without pretending it is
 # a downloaded Playwright browser. A supplied override is never replaced.
 if [ -z "${QCP_PDF_BROWSER_EXECUTABLE+x}" ] && command -v chromium >/dev/null; then
-  export QCP_PDF_BROWSER_EXECUTABLE="$(command -v chromium)"
+  QCP_PDF_BROWSER_EXECUTABLE="$(command -v chromium)"
+  export QCP_PDF_BROWSER_EXECUTABLE
 fi
 node --input-type=module -e '
   const [major, minor] = process.versions.node.split(".").map(Number);

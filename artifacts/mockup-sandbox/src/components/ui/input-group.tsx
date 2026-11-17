@@ -1,11 +1,11 @@
 import * as React from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
-import { cva, type VariantProps } from 'class-variance-authority';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Textarea} from '@/components/ui/textarea';
+import {cn} from '@/lib/utils';
+import {cva, type VariantProps} from 'class-variance-authority';
 
-function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
+function InputGroup({className, ...props}: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="input-group"
@@ -64,8 +64,8 @@ function InputGroupAddon({
       role="group"
       data-slot="input-group-addon"
       data-align={align}
-      className={cn(inputGroupAddonVariants({ align }), className)}
-      onClick={(e) => {
+      className={cn(inputGroupAddonVariants({align}), className)}
+      onClick={e => {
         if ((e.target as HTMLElement).closest('button')) {
           return;
         }
@@ -107,13 +107,13 @@ function InputGroupButton({
       type={type}
       data-size={size}
       variant={variant}
-      className={cn(inputGroupButtonVariants({ size }), className)}
+      className={cn(inputGroupButtonVariants({size}), className)}
       {...props}
     />
   );
 }
 
-function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
+function InputGroupText({className, ...props}: React.ComponentProps<'span'>) {
   return (
     <span
       className={cn(
@@ -125,10 +125,7 @@ function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
   );
 }
 
-function InputGroupInput({
-  className,
-  ...props
-}: React.ComponentProps<'input'>) {
+function InputGroupInput({className, ...props}: React.ComponentProps<'input'>) {
   return (
     <Input
       data-slot="input-group-control"

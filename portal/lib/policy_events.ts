@@ -35,6 +35,8 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('The policy chat returned an invalid event.');
   const data = value as Record<string, unknown>;
+  const isRecord = (item: unknown): item is Record<string, unknown> =>
+    item !== null && typeof item === 'object' && !Array.isArray(item);
   const optionalText = (item: unknown) =>
     item === undefined || typeof item === 'string';
   if (
@@ -54,8 +56,7 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
       (!Array.isArray(data.passages) ||
         !data.passages.every(
           passage =>
-            passage &&
-            typeof passage === 'object' &&
+            isRecord(passage) &&
             typeof passage.id === 'string' &&
             typeof passage.label === 'string' &&
             optionalText(passage.text) &&
@@ -68,8 +69,7 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
       (!Array.isArray(data.computed) ||
         !data.computed.every(
           fact =>
-            fact &&
-            typeof fact === 'object' &&
+            isRecord(fact) &&
             typeof fact.id === 'string' &&
             typeof fact.label === 'string' &&
             typeof fact.value === 'string',
@@ -84,7 +84,7 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
     (event === 'problem' && typeof data.message !== 'string')
   )
     throw new Error('The policy chat returned an invalid event.');
-  return data as PolicyStreamData;
+  return data;
 }
 
 /** Decode fragmented SSE frames, including CRLF and multiline data. Never interpret event text as HTML. */

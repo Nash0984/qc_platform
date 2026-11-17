@@ -8,7 +8,7 @@
  * Data handled: extracted identifiers, hashes, source provenance, and workbook structure; no policy content is executed or approved.
  * Access: receives data from the protected Rules inventory endpoint.
  */
-import {useEffect, useMemo, useState} from 'react';
+import {useMemo, useState} from 'react';
 import {Chip, Empty} from '@/components/app/bits';
 import {HistoricalDatabaseSchema} from './source_inventory_database_schema';
 import {InventoryTerm} from './source_inventory_glossary';
@@ -18,9 +18,11 @@ import type {Inventory, SourceCapture} from './source_inventory_types';
 const readable = (value: string) =>
   value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (value: number | null | undefined) =>
-  value == null ? 'Unknown' : value.toLocaleString();
+  value === null || value === undefined ? 'Unknown' : value.toLocaleString();
 const dateOrUnknown = (value: string | null | undefined) =>
-  value == null || value.trim() === '' ? 'Unknown' : value;
+  value === null || value === undefined || value.trim() === ''
+    ? 'Unknown'
+    : value;
 
 function repositoryUrl(capture: SourceCapture): string | null {
   const repositoryParts = capture.repository.split('/');
@@ -99,18 +101,23 @@ export function SourceInventoryAssets({
   search: string;
 }) {
   const needle = search.trim().toLowerCase();
+  return (
+    <SourceInventoryAssetsContent key={needle} data={data} needle={needle} />
+  );
+}
+
+function SourceInventoryAssetsContent({
+  data,
+  needle,
+}: {
+  data: Inventory;
+  needle: string;
+}) {
   const [programPage, setProgramPage] = useState(0);
   const [supplementPage, setSupplementPage] = useState(0);
   const [supplementKind, setSupplementKind] = useState('all');
   const [workbookPage, setWorkbookPage] = useState(0);
   const [capturePage, setCapturePage] = useState(0);
-
-  useEffect(() => {
-    setProgramPage(0);
-    setSupplementPage(0);
-    setWorkbookPage(0);
-    setCapturePage(0);
-  }, [needle]);
 
   const programs = useMemo(
     () =>
@@ -536,7 +543,7 @@ export function SourceInventoryAssets({
         />
       </section>
 
-      <HistoricalDatabaseSchema data={data} search={search} />
+      <HistoricalDatabaseSchema data={data} search={needle} />
 
       <section
         aria-labelledby="upstream-captures-heading"

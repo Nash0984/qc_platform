@@ -134,10 +134,7 @@ export function SourceInventory() {
     setDownloading(true);
     setDownloadError('');
     try {
-      await saveFile(
-        '/api/rules/inventory/export',
-        'rules-inventory.json',
-      );
+      await saveFile('/api/rules/inventory/export', 'rules-inventory.json');
     } catch (e) {
       setDownloadError(errText(e));
     } finally {
@@ -216,17 +213,27 @@ export function SourceInventory() {
               <p className="text-sm">
                 Recorded master snapshot for reuse across software projects.
                 These are evidence counts, not unique legal rules. The tables
-                and JSON download below are a compatibility projection, not
-                the entire corpus.
+                and JSON download below are a compatibility projection, not the
+                entire corpus.
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Stat label="Evidence entries" value={data.portableCorpus.evidenceOccurrences} />
-                <Stat label="Source snapshots" value={data.portableCorpus.sourceSnapshots} />
-                <Stat label="Preserved native files" value={number(data.portableCorpus.sourceBodyFiles)} />
+                <Stat
+                  label="Evidence entries"
+                  value={data.portableCorpus.evidenceOccurrences}
+                />
+                <Stat
+                  label="Source snapshots"
+                  value={data.portableCorpus.sourceSnapshots}
+                />
+                <Stat
+                  label="Preserved native files"
+                  value={number(data.portableCorpus.sourceBodyFiles)}
+                />
               </div>
               <p className="text-sm break-words">
-                Master entry point: <code>research/rules-inventory/portable-corpus-index.json</code>.
-                Prior registers are source evidence; downloads and application
+                Master entry point:{' '}
+                <code>research/rules-inventory/portable-corpus-index.json</code>
+                . Prior registers are source evidence; downloads and application
                 tables are derived views. Missing source data is not excluded
                 from nationwide scope.
               </p>
@@ -370,7 +377,7 @@ export function SourceInventory() {
                             >
                               <dt>
                                 <InventoryTerm
-                                  termKey={item.termKeys.kinds[kind]!}
+                                  termKey={item.termKeys.kinds[kind]}
                                   value={kind}
                                   displayValue={readable(kind)}
                                   glossary={data.glossary}
@@ -398,7 +405,7 @@ export function SourceInventory() {
                               >
                                 <dt>
                                   <InventoryTerm
-                                    termKey={item.termKeys.statuses[status]!}
+                                    termKey={item.termKeys.statuses[status]}
                                     value={status}
                                     displayValue={readable(status)}
                                     glossary={data.glossary}

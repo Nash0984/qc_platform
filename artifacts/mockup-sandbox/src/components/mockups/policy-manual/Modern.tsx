@@ -1,8 +1,8 @@
 import './_group.css';
-import { useMemo, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import {useMemo, useState} from 'react';
+import type {KeyboardEvent, ReactNode} from 'react';
 
-type Section = {
+interface Section {
   id: string;
   title: string;
   page: string;
@@ -16,7 +16,7 @@ type Section = {
     tier: string;
     source: string;
   }[];
-};
+}
 
 const sections: Section[] = [
   {
@@ -27,15 +27,17 @@ const sections: Section[] = [
       'This section introduces a sample quality review manual and demonstrates how source text, derived rules, and edition history can sit together in one reading view.',
       'This is synthetic demonstration content. It is not approved policy and must not be used to make a service or case decision.',
     ],
-    rules: [{
-      id: 'R-100-A',
-      title: 'Sample review window',
-      kind: 'Value',
-      value: '12 months',
-      effective: 'Jan 1, 2026',
-      tier: 'A',
-      source: 'Derived from section 100 · Demonstration only',
-    }],
+    rules: [
+      {
+        id: 'R-100-A',
+        title: 'Sample review window',
+        kind: 'Value',
+        value: '12 months',
+        effective: 'Jan 1, 2026',
+        tier: 'A',
+        source: 'Derived from section 100 · Demonstration only',
+      },
+    ],
   },
   {
     id: '110',
@@ -45,15 +47,17 @@ const sections: Section[] = [
       'A reviewer checks the materials identified for a review, records the source for each decision, and requests clarification when the record is incomplete.',
       'For this preview, treat the paragraph as illustrative sample wording. The companion rule below shows how an operational rule can link back to its source section.',
     ],
-    rules: [{
-      id: 'R-110-B',
-      title: 'Sample evidence check',
-      kind: 'Formula',
-      value: 'Record source + review date',
-      effective: 'Jan 1, 2026',
-      tier: 'B',
-      source: 'Derived from section 110 · Demonstration only',
-    }],
+    rules: [
+      {
+        id: 'R-110-B',
+        title: 'Sample evidence check',
+        kind: 'Formula',
+        value: 'Record source + review date',
+        effective: 'Jan 1, 2026',
+        tier: 'B',
+        source: 'Derived from section 110 · Demonstration only',
+      },
+    ],
   },
   {
     id: '120',
@@ -72,42 +76,144 @@ const sections: Section[] = [
     text: [
       'Questions about a section can help staff locate related wording and rules. A response is advice only; it does not amend the manual, determine a case, or replace director review.',
     ],
-    rules: [{
-      id: 'R-130-A',
-      title: 'Sample interpretation note',
-      kind: 'Value',
-      value: 'Advice only · no case effect',
-      effective: 'Jan 1, 2026',
-      tier: 'C',
-      source: 'Demonstration reference',
-    }],
+    rules: [
+      {
+        id: 'R-130-A',
+        title: 'Sample interpretation note',
+        kind: 'Value',
+        value: 'Advice only · no case effect',
+        effective: 'Jan 1, 2026',
+        tier: 'C',
+        source: 'Demonstration reference',
+      },
+    ],
   },
 ];
 
 const editions = [
-  { edition: 'Demonstration edition 2', date: 'Jan 1, 2026', status: 'Current' },
-  { edition: 'Demonstration edition 1', date: 'Oct 1, 2025', status: 'Superseded' },
+  {edition: 'Demonstration edition 2', date: 'Jan 1, 2026', status: 'Current'},
+  {
+    edition: 'Demonstration edition 1',
+    date: 'Oct 1, 2025',
+    status: 'Superseded',
+  },
 ];
 
-function Icon({ name, size = 18 }: { name: 'search' | 'book' | 'history' | 'settings' | 'chevron' | 'arrow' | 'close' | 'menu' | 'expand' | 'bookmark' | 'flag' | 'question' | 'check' | 'clock' | 'external'; size?: number }) {
+function Icon({
+  name,
+  size = 18,
+}: {
+  name:
+    | 'search'
+    | 'book'
+    | 'history'
+    | 'settings'
+    | 'chevron'
+    | 'arrow'
+    | 'close'
+    | 'menu'
+    | 'expand'
+    | 'bookmark'
+    | 'flag'
+    | 'question'
+    | 'check'
+    | 'clock'
+    | 'external';
+  size?: number;
+}) {
   const paths: Record<string, ReactNode> = {
-    search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
-    book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 5.5v16M8 7h8M8 11h7" /></>,
-    history: <><path d="M3 11a8.5 8.5 0 1 1 2.3 5.8" /><path d="M3 4v7h7M12 7v5l3 2" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.2 1-.9 1.6-1.5-.5a7.7 7.7 0 0 1-1.7 1l-.3 1.6h-1.9l-.4-1.6a7.8 7.8 0 0 1-1.8-.1l-1 1.3-1.7-.8.4-1.6a7.4 7.4 0 0 1-1.2-1.5l-1.6.2-.7-1.8 1.3-.9a7.6 7.6 0 0 1-.1-1.9l-1.4-.9.7-1.8 1.6.4a7.5 7.5 0 0 1 1.4-1.3l-.1-1.6 1.8-.6.9 1.3a7.7 7.7 0 0 1 1.9-.1l.9-1.4 1.8.7-.4 1.6a7.5 7.5 0 0 1 1.3 1.4l1.6-.1.6 1.8-1.3.9a7.8 7.8 0 0 1 .1 1.9l1.4.9-.7 1.8z" /></>,
+    search: (
+      <>
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m16 16 4.5 4.5" />
+      </>
+    ),
+    book: (
+      <>
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" />
+        <path d="M4 5.5v16M8 7h8M8 11h7" />
+      </>
+    ),
+    history: (
+      <>
+        <path d="M3 11a8.5 8.5 0 1 1 2.3 5.8" />
+        <path d="M3 4v7h7M12 7v5l3 2" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="m19.4 15 .1.1 1.2 1-.9 1.6-1.5-.5a7.7 7.7 0 0 1-1.7 1l-.3 1.6h-1.9l-.4-1.6a7.8 7.8 0 0 1-1.8-.1l-1 1.3-1.7-.8.4-1.6a7.4 7.4 0 0 1-1.2-1.5l-1.6.2-.7-1.8 1.3-.9a7.6 7.6 0 0 1-.1-1.9l-1.4-.9.7-1.8 1.6.4a7.5 7.5 0 0 1 1.4-1.3l-.1-1.6 1.8-.6.9 1.3a7.7 7.7 0 0 1 1.9-.1l.9-1.4 1.8.7-.4 1.6a7.5 7.5 0 0 1 1.3 1.4l1.6-.1.6 1.8-1.3.9a7.8 7.8 0 0 1 .1 1.9l1.4.9-.7 1.8z" />
+      </>
+    ),
     chevron: <path d="m7 10 5 5 5-5" />,
-    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
-    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
-    menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
-    expand: <><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3" /></>,
-    bookmark: <><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z" /></>,
-    flag: <><path d="M5 21V4" /><path d="M5 4c5-3 9 3 14 0v11c-5 3-9-3-14 0" /></>,
-    question: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.6 2.6 0 1 1 4.4 1.9c-1 .9-1.9 1.3-1.9 2.6M12 17h.01" /></>,
+    arrow: (
+      <>
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
+      </>
+    ),
+    close: (
+      <>
+        <path d="m6 6 12 12M18 6 6 18" />
+      </>
+    ),
+    menu: (
+      <>
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </>
+    ),
+    expand: (
+      <>
+        <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3" />
+      </>
+    ),
+    bookmark: (
+      <>
+        <path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z" />
+      </>
+    ),
+    flag: (
+      <>
+        <path d="M5 21V4" />
+        <path d="M5 4c5-3 9 3 14 0v11c-5 3-9-3-14 0" />
+      </>
+    ),
+    question: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9a2.6 2.6 0 1 1 4.4 1.9c-1 .9-1.9 1.3-1.9 2.6M12 17h.01" />
+      </>
+    ),
     check: <path d="m5 12 4 4L19 6" />,
-    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-    external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" /></>,
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    external: (
+      <>
+        <path d="M14 4h6v6M20 4l-9 9" />
+        <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+      </>
+    ),
   };
-  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
+  );
 }
 
 export function Modern() {
@@ -129,28 +235,44 @@ export function Modern() {
     const term = query.trim().toLowerCase();
     if (!term) return sections;
     return sections.filter(section =>
-      `${section.id} ${section.title} ${section.text.join(' ')} ${section.rules.map(rule => `${rule.title} ${rule.value}`).join(' ')}`.toLowerCase().includes(term),
+      `${section.id} ${section.title} ${section.text.join(' ')} ${section.rules.map(rule => `${rule.title} ${rule.value}`).join(' ')}`
+        .toLowerCase()
+        .includes(term),
     );
   }, [query]);
 
   const jumpTo = (sectionId: string) => {
     setSelected(sectionId);
     setMobileContents(false);
-    document.getElementById(`modern-section-${sectionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document
+      .getElementById(`modern-section-${sectionId}`)
+      ?.scrollIntoView({behavior: 'smooth', block: 'start'});
   };
 
-  const toggleRule = (id: string) => setExpanded(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-  const handleTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: typeof tab) => {
+  const toggleRule = (id: string) =>
+    setExpanded(current =>
+      current.includes(id)
+        ? current.filter(item => item !== id)
+        : [...current, id],
+    );
+  const handleTabKey = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    current: typeof tab,
+  ) => {
     const order = ['read', 'flags', 'setup'] as const;
     let next: typeof tab | undefined;
-    if (event.key === 'ArrowRight') next = order[(order.indexOf(current) + 1) % order.length];
-    if (event.key === 'ArrowLeft') next = order[(order.indexOf(current) + order.length - 1) % order.length];
+    if (event.key === 'ArrowRight')
+      next = order[(order.indexOf(current) + 1) % order.length];
+    if (event.key === 'ArrowLeft')
+      next = order[(order.indexOf(current) + order.length - 1) % order.length];
     if (event.key === 'Home') next = order[0];
     if (event.key === 'End') next = order[order.length - 1];
     if (next) {
       event.preventDefault();
       setTab(next);
-      window.requestAnimationFrame(() => document.getElementById(`pm-tab-${next}`)?.focus());
+      window.requestAnimationFrame(() =>
+        document.getElementById(`pm-tab-${next}`)?.focus(),
+      );
     }
   };
 
@@ -357,12 +479,18 @@ export function Modern() {
       <div className="pm-shell">
         <header className="pm-masthead">
           <div className="pm-brand">
-            <span className="pm-brandmark"><Icon name="book" size={18} /></span>
-            <span><small>QC Platform</small>Policy library</span>
+            <span className="pm-brandmark">
+              <Icon name="book" size={18} />
+            </span>
+            <span>
+              <small>QC Platform</small>Policy library
+            </span>
           </div>
           <div className="pm-utility">
             <span className="pm-team-label">Quality control workspace</span>
-            <span className="pm-scope"><span className="pm-dot" /> Authorized staff</span>
+            <span className="pm-scope">
+              <span className="pm-dot" /> Authorized staff
+            </span>
           </div>
         </header>
 
@@ -372,134 +500,679 @@ export function Modern() {
             <h1>Policy manual</h1>
             <p>Read the source. Follow the rule. Keep the record connected.</p>
           </div>
-          <div className="pm-private"><span className="pm-dot" /> Staff reference</div>
+          <div className="pm-private">
+            <span className="pm-dot" /> Staff reference
+          </div>
         </div>
 
-        <nav className="pm-tabs" role="tablist" aria-label="Policy manual workspace">
-          <button id="pm-tab-read" className="pm-tab" type="button" role="tab" tabIndex={tab === 'read' ? 0 : -1} aria-controls="pm-panel-read" aria-selected={tab === 'read'} onKeyDown={event => handleTabKey(event, 'read')} onClick={() => setTab('read')}><Icon name="book" />Read</button>
-          <button id="pm-tab-flags" className="pm-tab" type="button" role="tab" tabIndex={tab === 'flags' ? 0 : -1} aria-controls="pm-panel-flags" aria-selected={tab === 'flags'} onKeyDown={event => handleTabKey(event, 'flags')} onClick={() => setTab('flags')}><Icon name="flag" />Flags and changes<span className="pm-tab-count">2</span></button>
-          <button id="pm-tab-setup" className="pm-tab" type="button" role="tab" tabIndex={tab === 'setup' ? 0 : -1} aria-controls="pm-panel-setup" aria-selected={tab === 'setup'} onKeyDown={event => handleTabKey(event, 'setup')} onClick={() => setTab('setup')}><Icon name="settings" />Set up</button>
+        <nav
+          className="pm-tabs"
+          role="tablist"
+          aria-label="Policy manual workspace"
+        >
+          <button
+            id="pm-tab-read"
+            className="pm-tab"
+            type="button"
+            role="tab"
+            tabIndex={tab === 'read' ? 0 : -1}
+            aria-controls="pm-panel-read"
+            aria-selected={tab === 'read'}
+            onKeyDown={event => handleTabKey(event, 'read')}
+            onClick={() => setTab('read')}
+          >
+            <Icon name="book" />
+            Read
+          </button>
+          <button
+            id="pm-tab-flags"
+            className="pm-tab"
+            type="button"
+            role="tab"
+            tabIndex={tab === 'flags' ? 0 : -1}
+            aria-controls="pm-panel-flags"
+            aria-selected={tab === 'flags'}
+            onKeyDown={event => handleTabKey(event, 'flags')}
+            onClick={() => setTab('flags')}
+          >
+            <Icon name="flag" />
+            Flags and changes<span className="pm-tab-count">2</span>
+          </button>
+          <button
+            id="pm-tab-setup"
+            className="pm-tab"
+            type="button"
+            role="tab"
+            tabIndex={tab === 'setup' ? 0 : -1}
+            aria-controls="pm-panel-setup"
+            aria-selected={tab === 'setup'}
+            onKeyDown={event => handleTabKey(event, 'setup')}
+            onClick={() => setTab('setup')}
+          >
+            <Icon name="settings" />
+            Set up
+          </button>
         </nav>
 
-        {tab === 'read' && <div id="pm-panel-read" role="tabpanel" aria-labelledby="pm-tab-read"><>
-          <div className="pm-reading-layout">
-            <button className="pm-contents-toggle" type="button" aria-expanded={mobileContents} onClick={() => setMobileContents(!mobileContents)}>
-              <span>Contents · {sections.length} sections</span><Icon name={mobileContents ? 'close' : 'menu'} size={16} />
-            </button>
-            <aside className={`pm-sidebar ${mobileContents ? 'pm-sidebar-open' : ''}`} aria-label="Manual navigation">
-              <label className="pm-side-heading" htmlFor="pm-edition">Choose a manual</label>
-              <select id="pm-edition" className="pm-manual-select" value={edition} onChange={event => setEdition(Number(event.target.value))}>
-                {editions.map((item, index) => <option value={index} key={item.edition}>Sample policy manual · Edition {index === 0 ? '2' : '1'}</option>)}
-              </select>
-              <div className="pm-current-label"><span className="pm-tiny-dot" />{edition === 0 ? 'Current edition' : 'Superseded edition'}</div>
-              <label className="pm-side-heading" htmlFor="pm-search">Find in this manual</label>
-              <div className="pm-search"><Icon name="search" size={16} /><input id="pm-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search words or section" /></div>
-              <div className="pm-side-heading">Contents <span style={{ fontWeight: 500, letterSpacing: 0 }}>({filteredSections.length})</span></div>
-              <nav aria-label="Manual contents">
-                <ul className="pm-outline">
-                  {filteredSections.length ? filteredSections.map(section => <li key={section.id}>
-                    <button type="button" aria-current={selected === section.id ? 'location' : undefined} onClick={() => jumpTo(section.id)}>
-                      <span className="pm-outline-id">{section.id}</span><span>{section.title}</span>
-                    </button>
-                  </li>) : <li className="pm-outline-empty">No matching sections. Try another term.</li>}
-                </ul>
-              </nav>
-              <p className="pm-side-note">A rule is shown with its source section, value or formula, effective date, and evidence level.</p>
-            </aside>
-
-            <div className="pm-maincol">
-              <div className="pm-editionbar">
-                <div className="pm-edition-meta"><span className="pm-edition-icon"><Icon name="book" size={19} /></span><div><div className="pm-edition-name">Sample policy manual · Demonstration edition {edition === 0 ? '2' : '1'}</div><div className="pm-edition-sub">In effect {edition === 0 ? 'Jan 1, 2026' : 'Oct 1, 2025'} · {sections.length} sections</div></div></div>
-                <span className="pm-status">{edition === 0 ? 'Current' : 'Older edition'}</span>
-              </div>
-              <div className="pm-controlbar" aria-label="Reading controls">
-                <div className="pm-control-group"><span className="pm-control-label">Reading</span>
-                  <button className="pm-control-btn pm-text-size" type="button" aria-label="Decrease text size" onClick={() => setFontScale(Math.max(.9, Number((fontScale - .1).toFixed(1))))}>A−</button>
-                  <button className="pm-control-btn pm-text-size" type="button" aria-label="Increase text size" onClick={() => setFontScale(Math.min(1.3, Number((fontScale + .1).toFixed(1))))}>A+</button>
-                </div>
-                <div className="pm-control-group">
-                  <button className="pm-control-btn pm-show-wide" type="button" aria-pressed={wideText} onClick={() => setWideText(!wideText)}><Icon name="expand" size={14} />{wideText ? 'Comfort width' : 'Wide text'}</button>
-                  <button className="pm-control-btn" type="button" onClick={() => setHistoryOpen(!historyOpen)}><Icon name="history" size={14} />Edition history</button>
-                </div>
-              </div>
-              <div className="pm-callout"><Icon name="question" size={16} /><span><strong>Demonstration content — not approved policy.</strong> This synthetic sample is for interface review only. Do not rely on it for a service or case decision.</span></div>
-              <div className="pm-book">
-                <div className="pm-book-info"><span><strong>Source text</strong> · Related rules appear with their source below.</span><span>Effective date: {edition === 0 ? 'Jan 1, 2026' : 'Oct 1, 2025'}</span></div>
-                {sections.map(section => <section className="pm-section" id={`modern-section-${section.id}`} key={section.id}>
-                  <div className="pm-section-head"><span className="pm-section-number">{section.page} / {sections.length.toString().padStart(2, '0')}</span><h2 className="pm-section-title"><span>{section.id}</span>{section.title}</h2></div>
-                  <div className="pm-section-body" style={{ maxWidth: wideText ? 'none' : 720, fontSize: `${15 * fontScale}px` }}>
-                    {section.text.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        {tab === 'read' && (
+          <div id="pm-panel-read" role="tabpanel" aria-labelledby="pm-tab-read">
+            <>
+              <div className="pm-reading-layout">
+                <button
+                  className="pm-contents-toggle"
+                  type="button"
+                  aria-expanded={mobileContents}
+                  onClick={() => setMobileContents(!mobileContents)}
+                >
+                  <span>Contents · {sections.length} sections</span>
+                  <Icon name={mobileContents ? 'close' : 'menu'} size={16} />
+                </button>
+                <aside
+                  className={`pm-sidebar ${mobileContents ? 'pm-sidebar-open' : ''}`}
+                  aria-label="Manual navigation"
+                >
+                  <label className="pm-side-heading" htmlFor="pm-edition">
+                    Choose a manual
+                  </label>
+                  <select
+                    id="pm-edition"
+                    className="pm-manual-select"
+                    value={edition}
+                    onChange={event => setEdition(Number(event.target.value))}
+                  >
+                    {editions.map((item, index) => (
+                      <option value={index} key={item.edition}>
+                        Sample policy manual · Edition {index === 0 ? '2' : '1'}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pm-current-label">
+                    <span className="pm-tiny-dot" />
+                    {edition === 0 ? 'Current edition' : 'Superseded edition'}
                   </div>
-                  <div className="pm-sample-line">SYNTHETIC SAMPLE TEXT · Not an approved policy statement</div>
-                  {section.rules.length > 0 && <div className="pm-rules">
-                    <div className="pm-rules-header"><strong>Rules derived from section {section.id}</strong><span>{section.rules.length} linked {section.rules.length === 1 ? 'rule' : 'rules'}</span></div>
-                    {section.rules.map(rule => <div className="pm-rule" key={rule.id}>
-                      <button type="button" className="pm-rule-trigger" aria-expanded={expanded.includes(rule.id)} onClick={() => toggleRule(rule.id)}>
-                        <span className="pm-rule-titlegroup"><span className="pm-rule-title">{rule.title}</span><span className="pm-rule-type">{rule.kind}</span><span className="pm-rule-value">{rule.value}</span></span>
-                        <Icon name="chevron" size={15} />
+                  <label className="pm-side-heading" htmlFor="pm-search">
+                    Find in this manual
+                  </label>
+                  <div className="pm-search">
+                    <Icon name="search" size={16} />
+                    <input
+                      id="pm-search"
+                      type="search"
+                      value={query}
+                      onChange={event => setQuery(event.target.value)}
+                      placeholder="Search words or section"
+                    />
+                  </div>
+                  <div className="pm-side-heading">
+                    Contents{' '}
+                    <span style={{fontWeight: 500, letterSpacing: 0}}>
+                      ({filteredSections.length})
+                    </span>
+                  </div>
+                  <nav aria-label="Manual contents">
+                    <ul className="pm-outline">
+                      {filteredSections.length ? (
+                        filteredSections.map(section => (
+                          <li key={section.id}>
+                            <button
+                              type="button"
+                              aria-current={
+                                selected === section.id ? 'location' : undefined
+                              }
+                              onClick={() => jumpTo(section.id)}
+                            >
+                              <span className="pm-outline-id">
+                                {section.id}
+                              </span>
+                              <span>{section.title}</span>
+                            </button>
+                          </li>
+                        ))
+                      ) : (
+                        <li className="pm-outline-empty">
+                          No matching sections. Try another term.
+                        </li>
+                      )}
+                    </ul>
+                  </nav>
+                  <p className="pm-side-note">
+                    A rule is shown with its source section, value or formula,
+                    effective date, and evidence level.
+                  </p>
+                </aside>
+
+                <div className="pm-maincol">
+                  <div className="pm-editionbar">
+                    <div className="pm-edition-meta">
+                      <span className="pm-edition-icon">
+                        <Icon name="book" size={19} />
+                      </span>
+                      <div>
+                        <div className="pm-edition-name">
+                          Sample policy manual · Demonstration edition{' '}
+                          {edition === 0 ? '2' : '1'}
+                        </div>
+                        <div className="pm-edition-sub">
+                          In effect{' '}
+                          {edition === 0 ? 'Jan 1, 2026' : 'Oct 1, 2025'} ·{' '}
+                          {sections.length} sections
+                        </div>
+                      </div>
+                    </div>
+                    <span className="pm-status">
+                      {edition === 0 ? 'Current' : 'Older edition'}
+                    </span>
+                  </div>
+                  <div className="pm-controlbar" aria-label="Reading controls">
+                    <div className="pm-control-group">
+                      <span className="pm-control-label">Reading</span>
+                      <button
+                        className="pm-control-btn pm-text-size"
+                        type="button"
+                        aria-label="Decrease text size"
+                        onClick={() =>
+                          setFontScale(
+                            Math.max(0.9, Number((fontScale - 0.1).toFixed(1))),
+                          )
+                        }
+                      >
+                        A−
                       </button>
-                      {expanded.includes(rule.id) && <div className="pm-rule-details"><dl><dt>Value / formula</dt><dd>{rule.value}</dd><dt>Effective from</dt><dd>{rule.effective}</dd><dt>Evidence level</dt><dd>{rule.tier}</dd><dt>Source link</dt><dd>{rule.source}</dd></dl></div>}
-                    </div>)}
-                  </div>}
-                  <div className="pm-section-actions">
-                    <button type="button" className="pm-action" onClick={() => { setAskId(askId === section.id ? null : section.id); setFlagId(null); }}><Icon name="question" size={15} />Ask about this section</button>
-                    <button type="button" className="pm-action secondary" onClick={() => { setFlagId(flagId === section.id ? null : section.id); setAskId(null); }}><Icon name="flag" size={15} />Flag unclear or wrong</button>
+                      <button
+                        className="pm-control-btn pm-text-size"
+                        type="button"
+                        aria-label="Increase text size"
+                        onClick={() =>
+                          setFontScale(
+                            Math.min(1.3, Number((fontScale + 0.1).toFixed(1))),
+                          )
+                        }
+                      >
+                        A+
+                      </button>
+                    </div>
+                    <div className="pm-control-group">
+                      <button
+                        className="pm-control-btn pm-show-wide"
+                        type="button"
+                        aria-pressed={wideText}
+                        onClick={() => setWideText(!wideText)}
+                      >
+                        <Icon name="expand" size={14} />
+                        {wideText ? 'Comfort width' : 'Wide text'}
+                      </button>
+                      <button
+                        className="pm-control-btn"
+                        type="button"
+                        onClick={() => setHistoryOpen(!historyOpen)}
+                      >
+                        <Icon name="history" size={14} />
+                        Edition history
+                      </button>
+                    </div>
                   </div>
-                  {askId === section.id && <div className="pm-inline-panel">
-                    <h4>Ask about section {section.id}</h4>
-                    <p>Questions are advice only. They do not change policy or determine a case. This preview does not send or retain questions.</p>
-                    <label className="pm-field-label" htmlFor={`pm-question-${section.id}`}>Your question</label>
-                    <textarea id={`pm-question-${section.id}`} className="pm-field" rows={2} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about wording or a linked rule" />
-                    <span className="pm-help">Do not enter personal or case-identifying information.</span>
-                    <div className="pm-preview-disabled"><button type="button" disabled>Ask unavailable in preview</button><span>Nothing will be submitted.</span></div>
-                  </div>}
-                  {flagId === section.id && <div className="pm-inline-panel">
-                    <h4>Flag section {section.id}</h4>
-                    <p>Staff flags go to director review. The person who raised a flag cannot decide it.</p>
-                    <label className="pm-field-label" htmlFor={`pm-flag-${section.id}`}>What is unclear or wrong?</label>
-                    <textarea id={`pm-flag-${section.id}`} className="pm-field" rows={2} value={flagNote} onChange={event => setFlagNote(event.target.value)} placeholder="Describe the concern; do not include case details" />
-                    <div className="pm-preview-disabled"><button type="button" disabled>Submit unavailable in preview</button><span>No flag is being sent.</span></div>
-                  </div>}
-                </section>)}
+                  <div className="pm-callout">
+                    <Icon name="question" size={16} />
+                    <span>
+                      <strong>
+                        Demonstration content — not approved policy.
+                      </strong>{' '}
+                      This synthetic sample is for interface review only. Do not
+                      rely on it for a service or case decision.
+                    </span>
+                  </div>
+                  <div className="pm-book">
+                    <div className="pm-book-info">
+                      <span>
+                        <strong>Source text</strong> · Related rules appear with
+                        their source below.
+                      </span>
+                      <span>
+                        Effective date:{' '}
+                        {edition === 0 ? 'Jan 1, 2026' : 'Oct 1, 2025'}
+                      </span>
+                    </div>
+                    {sections.map(section => (
+                      <section
+                        className="pm-section"
+                        id={`modern-section-${section.id}`}
+                        key={section.id}
+                      >
+                        <div className="pm-section-head">
+                          <span className="pm-section-number">
+                            {section.page} /{' '}
+                            {sections.length.toString().padStart(2, '0')}
+                          </span>
+                          <h2 className="pm-section-title">
+                            <span>{section.id}</span>
+                            {section.title}
+                          </h2>
+                        </div>
+                        <div
+                          className="pm-section-body"
+                          style={{
+                            maxWidth: wideText ? 'none' : 720,
+                            fontSize: `${15 * fontScale}px`,
+                          }}
+                        >
+                          {section.text.map((paragraph, index) => (
+                            <p key={index}>{paragraph}</p>
+                          ))}
+                        </div>
+                        <div className="pm-sample-line">
+                          SYNTHETIC SAMPLE TEXT · Not an approved policy
+                          statement
+                        </div>
+                        {section.rules.length > 0 && (
+                          <div className="pm-rules">
+                            <div className="pm-rules-header">
+                              <strong>
+                                Rules derived from section {section.id}
+                              </strong>
+                              <span>
+                                {section.rules.length} linked{' '}
+                                {section.rules.length === 1 ? 'rule' : 'rules'}
+                              </span>
+                            </div>
+                            {section.rules.map(rule => (
+                              <div className="pm-rule" key={rule.id}>
+                                <button
+                                  type="button"
+                                  className="pm-rule-trigger"
+                                  aria-expanded={expanded.includes(rule.id)}
+                                  onClick={() => toggleRule(rule.id)}
+                                >
+                                  <span className="pm-rule-titlegroup">
+                                    <span className="pm-rule-title">
+                                      {rule.title}
+                                    </span>
+                                    <span className="pm-rule-type">
+                                      {rule.kind}
+                                    </span>
+                                    <span className="pm-rule-value">
+                                      {rule.value}
+                                    </span>
+                                  </span>
+                                  <Icon name="chevron" size={15} />
+                                </button>
+                                {expanded.includes(rule.id) && (
+                                  <div className="pm-rule-details">
+                                    <dl>
+                                      <dt>Value / formula</dt>
+                                      <dd>{rule.value}</dd>
+                                      <dt>Effective from</dt>
+                                      <dd>{rule.effective}</dd>
+                                      <dt>Evidence level</dt>
+                                      <dd>{rule.tier}</dd>
+                                      <dt>Source link</dt>
+                                      <dd>{rule.source}</dd>
+                                    </dl>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="pm-section-actions">
+                          <button
+                            type="button"
+                            className="pm-action"
+                            onClick={() => {
+                              setAskId(
+                                askId === section.id ? null : section.id,
+                              );
+                              setFlagId(null);
+                            }}
+                          >
+                            <Icon name="question" size={15} />
+                            Ask about this section
+                          </button>
+                          <button
+                            type="button"
+                            className="pm-action secondary"
+                            onClick={() => {
+                              setFlagId(
+                                flagId === section.id ? null : section.id,
+                              );
+                              setAskId(null);
+                            }}
+                          >
+                            <Icon name="flag" size={15} />
+                            Flag unclear or wrong
+                          </button>
+                        </div>
+                        {askId === section.id && (
+                          <div className="pm-inline-panel">
+                            <h4>Ask about section {section.id}</h4>
+                            <p>
+                              Questions are advice only. They do not change
+                              policy or determine a case. This preview does not
+                              send or retain questions.
+                            </p>
+                            <label
+                              className="pm-field-label"
+                              htmlFor={`pm-question-${section.id}`}
+                            >
+                              Your question
+                            </label>
+                            <textarea
+                              id={`pm-question-${section.id}`}
+                              className="pm-field"
+                              rows={2}
+                              value={question}
+                              onChange={event =>
+                                setQuestion(event.target.value)
+                              }
+                              placeholder="Ask about wording or a linked rule"
+                            />
+                            <span className="pm-help">
+                              Do not enter personal or case-identifying
+                              information.
+                            </span>
+                            <div className="pm-preview-disabled">
+                              <button type="button" disabled>
+                                Ask unavailable in preview
+                              </button>
+                              <span>Nothing will be submitted.</span>
+                            </div>
+                          </div>
+                        )}
+                        {flagId === section.id && (
+                          <div className="pm-inline-panel">
+                            <h4>Flag section {section.id}</h4>
+                            <p>
+                              Staff flags go to director review. The person who
+                              raised a flag cannot decide it.
+                            </p>
+                            <label
+                              className="pm-field-label"
+                              htmlFor={`pm-flag-${section.id}`}
+                            >
+                              What is unclear or wrong?
+                            </label>
+                            <textarea
+                              id={`pm-flag-${section.id}`}
+                              className="pm-field"
+                              rows={2}
+                              value={flagNote}
+                              onChange={event =>
+                                setFlagNote(event.target.value)
+                              }
+                              placeholder="Describe the concern; do not include case details"
+                            />
+                            <div className="pm-preview-disabled">
+                              <button type="button" disabled>
+                                Submit unavailable in preview
+                              </button>
+                              <span>No flag is being sent.</span>
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="pm-lower">
+                <section className="pm-history-card">
+                  <button
+                    className="pm-history-toggle"
+                    type="button"
+                    aria-expanded={historyOpen}
+                    onClick={() => setHistoryOpen(!historyOpen)}
+                  >
+                    <span>
+                      <span className="pm-card-title">
+                        <Icon name="history" size={16} />
+                        Edition history
+                      </span>
+                      <span className="pm-card-hint">
+                        Manual editions retain their dates and status.
+                      </span>
+                    </span>
+                    <Icon name="chevron" size={16} />
+                  </button>
+                  {historyOpen &&
+                    editions.map((item, index) => (
+                      <div className="pm-edition-row" key={item.edition}>
+                        <div>
+                          <strong>{item.edition}</strong>
+                          <small>Effective {item.date}</small>
+                        </div>
+                        <span
+                          className={`pm-edition-tag ${index === 0 ? 'current' : ''}`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+                    ))}
+                </section>
+                <aside className="pm-feedback-card">
+                  <span className="pm-card-title">
+                    <Icon name="flag" size={16} />A note on staff feedback
+                  </span>
+                  <p>
+                    Flags are reviewed by a director. A person who raised a flag
+                    cannot decide its outcome. Sample entries in this mockup are
+                    illustrative only.
+                  </p>
+                  <button type="button" onClick={() => setTab('flags')}>
+                    View flags and changes <Icon name="arrow" size={13} />
+                  </button>
+                </aside>
+              </div>
+            </>
+          </div>
+        )}
+
+        {tab === 'flags' && (
+          <section
+            id="pm-panel-flags"
+            role="tabpanel"
+            aria-labelledby="pm-tab-flags"
+            className="pm-simple-page"
+          >
+            <div className="pm-page-banner">
+              <div className="pm-kicker">Review queue · Sample records</div>
+              <h2 id="pm-flags-title">Flags and edition changes</h2>
+              <p>
+                Trace staff feedback and compare what changed between manual
+                editions.
+              </p>
+            </div>
+            <div className="pm-page-content">
+              <div className="pm-review-note">
+                <Icon name="check" size={17} />
+                <span>
+                  <strong>Review safeguard.</strong> A director decides each
+                  staff flag. The person who raised it cannot decide it. This
+                  preview does not record decisions or submit changes.
+                </span>
+              </div>
+              <h3 className="pm-card-title" style={{marginTop: 24}}>
+                Open items <span className="pm-tab-count">2 samples</span>
+              </h3>
+              <div className="pm-flag-item">
+                <div>
+                  <div className="pm-flag-meta">
+                    <b>Section 110 · Reviewing a record</b>
+                    <span>Staff flag · Demonstration edition 2</span>
+                    <span>Raised Feb 12, 2026</span>
+                  </div>
+                  <p>
+                    Sample concern: the illustrative wording may need a clearer
+                    link to its derived evidence check. Synthetic note for
+                    display only.
+                  </p>
+                  <div className="pm-help">
+                    Raised by: Sample staff member · Demo entry
+                  </div>
+                </div>
+                <div>
+                  <span className="pm-review-status">Director review</span>
+                  <div className="pm-blocked" style={{marginTop: 8}}>
+                    Raised by this staff member — decision unavailable to them
+                  </div>
+                </div>
+              </div>
+              <div className="pm-flag-item">
+                <div>
+                  <div className="pm-flag-meta">
+                    <b>Section 120 · Recording a decision</b>
+                    <span>Edition change · Demonstration edition 1 → 2</span>
+                    <span>Effective Jan 1, 2026</span>
+                  </div>
+                  <p>
+                    Sample edition comparison: wording was revised in the
+                    demonstration text. No real policy change is represented.
+                  </p>
+                  <div className="pm-help">
+                    Linked rule impact: none in this sample · No case impact
+                    data
+                  </div>
+                </div>
+                <div>
+                  <span className="pm-review-status">Change notice</span>
+                </div>
+              </div>
+              <div className="pm-preview-disabled" style={{marginTop: 18}}>
+                <button type="button" disabled>
+                  Decision actions unavailable in preview
+                </button>
+                <span>
+                  Only an authorized, eligible director can decide a flag.
+                </span>
               </div>
             </div>
-          </div>
-          <div className="pm-lower">
-            <section className="pm-history-card">
-              <button className="pm-history-toggle" type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}>
-                <span><span className="pm-card-title"><Icon name="history" size={16} />Edition history</span><span className="pm-card-hint">Manual editions retain their dates and status.</span></span>
-                <Icon name="chevron" size={16} />
-              </button>
-              {historyOpen && editions.map((item, index) => <div className="pm-edition-row" key={item.edition}><div><strong>{item.edition}</strong><small>Effective {item.date}</small></div><span className={`pm-edition-tag ${index === 0 ? 'current' : ''}`}>{item.status}</span></div>)}
-            </section>
-            <aside className="pm-feedback-card"><span className="pm-card-title"><Icon name="flag" size={16} />A note on staff feedback</span><p>Flags are reviewed by a director. A person who raised a flag cannot decide its outcome. Sample entries in this mockup are illustrative only.</p><button type="button" onClick={() => setTab('flags')}>View flags and changes <Icon name="arrow" size={13} /></button></aside>
-          </div>
-        </></div>}
+          </section>
+        )}
 
-        {tab === 'flags' && <section id="pm-panel-flags" role="tabpanel" aria-labelledby="pm-tab-flags" className="pm-simple-page">
-          <div className="pm-page-banner"><div className="pm-kicker">Review queue · Sample records</div><h2 id="pm-flags-title">Flags and edition changes</h2><p>Trace staff feedback and compare what changed between manual editions.</p></div>
-          <div className="pm-page-content">
-            <div className="pm-review-note"><Icon name="check" size={17} /><span><strong>Review safeguard.</strong> A director decides each staff flag. The person who raised it cannot decide it. This preview does not record decisions or submit changes.</span></div>
-            <h3 className="pm-card-title" style={{ marginTop: 24 }}>Open items <span className="pm-tab-count">2 samples</span></h3>
-            <div className="pm-flag-item"><div><div className="pm-flag-meta"><b>Section 110 · Reviewing a record</b><span>Staff flag · Demonstration edition 2</span><span>Raised Feb 12, 2026</span></div><p>Sample concern: the illustrative wording may need a clearer link to its derived evidence check. Synthetic note for display only.</p><div className="pm-help">Raised by: Sample staff member · Demo entry</div></div><div><span className="pm-review-status">Director review</span><div className="pm-blocked" style={{ marginTop: 8 }}>Raised by this staff member — decision unavailable to them</div></div></div>
-            <div className="pm-flag-item"><div><div className="pm-flag-meta"><b>Section 120 · Recording a decision</b><span>Edition change · Demonstration edition 1 → 2</span><span>Effective Jan 1, 2026</span></div><p>Sample edition comparison: wording was revised in the demonstration text. No real policy change is represented.</p><div className="pm-help">Linked rule impact: none in this sample · No case impact data</div></div><div><span className="pm-review-status">Change notice</span></div></div>
-            <div className="pm-preview-disabled" style={{ marginTop: 18 }}><button type="button" disabled>Decision actions unavailable in preview</button><span>Only an authorized, eligible director can decide a flag.</span></div>
-          </div>
-        </section>}
-
-        {tab === 'setup' && <section id="pm-panel-setup" role="tabpanel" aria-labelledby="pm-tab-setup" className="pm-simple-page">
-          <div className="pm-page-banner"><div className="pm-kicker">Manual administration · Preview only</div><h2 id="pm-setup-title">Set up</h2><p>Edition loading and split profiles are presented as a workflow preview. Nothing is saved from this screen.</p></div>
-          <div className="pm-page-content">
-            <div className="pm-review-note"><Icon name="clock" size={17} /><span><strong>Traceable editions.</strong> Each loaded manual edition carries its own effective date. Older editions remain available for comparison rather than being overwritten.</span></div>
-            <div className="pm-setup-grid" style={{ marginTop: 18 }}>
-              <div className="pm-setup-card"><h3>Load a new edition</h3><p>Identify the manual, edition, effective date, and source before preparing a new edition for review.</p><label>Manual name<input disabled value="Sample policy manual" readOnly /></label><label>Edition<input disabled value="Demonstration edition 3" readOnly /></label><label>Effective from<input type="date" disabled value="2026-07-01" readOnly /></label><label>Split profile<select disabled value="numbered"><option value="numbered">Numbered headings · sample</option></select></label><div className="pm-preview-disabled"><button type="button" disabled>Loading unavailable in preview</button><span>Not saved or submitted.</span></div></div>
-              <div className="pm-setup-card"><h3>Compare editions</h3><p>Review sections added, removed, or changed, then inspect linked rules and any impacts before director review.</p><label>Older edition<select disabled value="edition1"><option value="edition1">Demonstration edition 1</option></select></label><label>Newer edition<select disabled value="edition2"><option value="edition2">Demonstration edition 2</option></select></label><div style={{ borderTop: '1px solid #e2eae5', marginTop: 15, paddingTop: 13, color: '#61746c', fontSize: 11 }}><strong style={{ color: '#375a50' }}>Example comparison</strong><div style={{ marginTop: 5 }}>1 changed section · 0 added · 0 removed · 1 linked sample rule</div></div><div className="pm-preview-disabled"><button type="button" disabled>Compare unavailable in preview</button><span>Example counts only.</span></div></div>
+        {tab === 'setup' && (
+          <section
+            id="pm-panel-setup"
+            role="tabpanel"
+            aria-labelledby="pm-tab-setup"
+            className="pm-simple-page"
+          >
+            <div className="pm-page-banner">
+              <div className="pm-kicker">
+                Manual administration · Preview only
+              </div>
+              <h2 id="pm-setup-title">Set up</h2>
+              <p>
+                Edition loading and split profiles are presented as a workflow
+                preview. Nothing is saved from this screen.
+              </p>
             </div>
-            <div className="pm-history-card" style={{ marginTop: 16 }}><h3 className="pm-card-title"><Icon name="settings" size={16} />Split profiles</h3><p className="pm-card-hint" style={{ marginBottom: 0 }}>Profiles describe how a source document is split into numbered manual sections. A later edition is split using the selected profile; existing editions retain their original section structure.</p></div>
-          </div>
-        </section>}
+            <div className="pm-page-content">
+              <div className="pm-review-note">
+                <Icon name="clock" size={17} />
+                <span>
+                  <strong>Traceable editions.</strong> Each loaded manual
+                  edition carries its own effective date. Older editions remain
+                  available for comparison rather than being overwritten.
+                </span>
+              </div>
+              <div className="pm-setup-grid" style={{marginTop: 18}}>
+                <div className="pm-setup-card">
+                  <h3>Load a new edition</h3>
+                  <p>
+                    Identify the manual, edition, effective date, and source
+                    before preparing a new edition for review.
+                  </p>
+                  <label>
+                    Manual name
+                    <input disabled value="Sample policy manual" readOnly />
+                  </label>
+                  <label>
+                    Edition
+                    <input disabled value="Demonstration edition 3" readOnly />
+                  </label>
+                  <label>
+                    Effective from
+                    <input type="date" disabled value="2026-07-01" readOnly />
+                  </label>
+                  <label>
+                    Split profile
+                    <select disabled value="numbered">
+                      <option value="numbered">
+                        Numbered headings · sample
+                      </option>
+                    </select>
+                  </label>
+                  <div className="pm-preview-disabled">
+                    <button type="button" disabled>
+                      Loading unavailable in preview
+                    </button>
+                    <span>Not saved or submitted.</span>
+                  </div>
+                </div>
+                <div className="pm-setup-card">
+                  <h3>Compare editions</h3>
+                  <p>
+                    Review sections added, removed, or changed, then inspect
+                    linked rules and any impacts before director review.
+                  </p>
+                  <label>
+                    Older edition
+                    <select disabled value="edition1">
+                      <option value="edition1">Demonstration edition 1</option>
+                    </select>
+                  </label>
+                  <label>
+                    Newer edition
+                    <select disabled value="edition2">
+                      <option value="edition2">Demonstration edition 2</option>
+                    </select>
+                  </label>
+                  <div
+                    style={{
+                      borderTop: '1px solid #e2eae5',
+                      marginTop: 15,
+                      paddingTop: 13,
+                      color: '#61746c',
+                      fontSize: 11,
+                    }}
+                  >
+                    <strong style={{color: '#375a50'}}>
+                      Example comparison
+                    </strong>
+                    <div style={{marginTop: 5}}>
+                      1 changed section · 0 added · 0 removed · 1 linked sample
+                      rule
+                    </div>
+                  </div>
+                  <div className="pm-preview-disabled">
+                    <button type="button" disabled>
+                      Compare unavailable in preview
+                    </button>
+                    <span>Example counts only.</span>
+                  </div>
+                </div>
+              </div>
+              <div className="pm-history-card" style={{marginTop: 16}}>
+                <h3 className="pm-card-title">
+                  <Icon name="settings" size={16} />
+                  Split profiles
+                </h3>
+                <p className="pm-card-hint" style={{marginBottom: 0}}>
+                  Profiles describe how a source document is split into numbered
+                  manual sections. A later edition is split using the selected
+                  profile; existing editions retain their original section
+                  structure.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
 
-        <footer className="pm-footer"><span>QC Platform · Policy reference</span><span>Synthetic content for interface review only · No actions are persisted</span></footer>
+        <footer className="pm-footer">
+          <span>QC Platform · Policy reference</span>
+          <span>
+            Synthetic content for interface review only · No actions are
+            persisted
+          </span>
+        </footer>
       </div>
     </main>
   );
