@@ -377,7 +377,7 @@ export function SourceInventory() {
                             >
                               <dt>
                                 <InventoryTerm
-                                  termKey={item.termKeys.kinds[kind]!}
+                                  termKey={item.termKeys.kinds[kind]}
                                   value={kind}
                                   displayValue={readable(kind)}
                                   glossary={data.glossary}
@@ -405,7 +405,7 @@ export function SourceInventory() {
                               >
                                 <dt>
                                   <InventoryTerm
-                                    termKey={item.termKeys.statuses[status]!}
+                                    termKey={item.termKeys.statuses[status]}
                                     value={status}
                                     displayValue={readable(status)}
                                     glossary={data.glossary}

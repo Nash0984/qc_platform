@@ -89,6 +89,7 @@ export function SourceInventoryAssetDetail({
             </dl>
           </details>
           <pre
+            role="region"
             aria-label="Original source asset content"
             tabIndex={0}
             className="max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all rounded bg-slate-50 p-3 text-xs"
@@ -100,6 +101,7 @@ export function SourceInventoryAssetDetail({
               Enclosing source record and provenance
             </summary>
             <pre
+              role="region"
               aria-label="Original asset source context"
               tabIndex={0}
               className="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all rounded bg-slate-50 p-3 text-xs"

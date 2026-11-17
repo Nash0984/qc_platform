@@ -81,7 +81,7 @@ test('source assets retain their complete context and reject changed-source iden
     assert.ok(detail);
     assert.deepEqual(
       detail.asset.capturedValue,
-      source.records[1]!.payload.content!.rules[0],
+      source.records[1].payload.content!.rules[0],
     );
     assert.deepEqual(detail.sourceRecord!.sourceRecord, source.records[1]);
     assert.equal(detail.asset.installed, false);

@@ -2,7 +2,7 @@ import './_group.css';
 import {useMemo, useState} from 'react';
 import type {KeyboardEvent, ReactNode} from 'react';
 
-type Section = {
+interface Section {
   id: string;
   title: string;
   page: string;
@@ -16,7 +16,7 @@ type Section = {
     tier: string;
     source: string;
   }[];
-};
+}
 
 const sections: Section[] = [
   {

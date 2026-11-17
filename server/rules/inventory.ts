@@ -493,7 +493,9 @@ const sourceFields = (
     } else if (current.value !== null && typeof current.value === 'object') {
       const entries = Object.entries(current.value);
       for (let index = entries.length - 1; index >= 0; index--) {
-        const [key, child] = entries[index]!;
+        const entry = entries[index];
+        if (!entry) continue;
+        const [key, child] = entry;
         const path = `${current.path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
         if (keyPattern.test(key))
           matches.push({
