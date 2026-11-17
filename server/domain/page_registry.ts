@@ -9,13 +9,13 @@
  * Access: pagesFor() runs for the signed-in user inside /api/auth/me. The server still checks the same abilities on every data route. The registry names these abilities: case:read:assigned, case:read:unit, case:read:all, case:read:transmitted, case:work:assigned, preapproval:read, case:clear, alert:own, alert:admin, letter:send, letter:edit, letter:approve, case:read:assigned, config:read, param:propose, hearing:manage, hearing:decide, language:manage, call:handle, transmit:create, dispute:respond, dispute:decide, sample:manage, finding:read:own, finding:read:team, doc:requirements:approve, audit:work:assigned, analytics:read:state, analytics:read:office, analytics:read:unit, ca:read, coaching:read:unit, coaching:read:state, user:admin, case:assign, audit:read, iee:read, iee:configure, second_look:work, second_look:read, second_look:run, second_look:configure, access:read, access:notices, breakglass:request, breakglass:approve, ops:read, ops:manage.
  */
 
-/** Menu groups in display order. */
+/** Navigation groups in display order. */
 export const MENU_GROUPS = [
-  'My work',
-  'Send and respond',
-  'Results',
-  'Follow-up',
-  'Reference',
+  'My queue',
+  'Casework',
+  'Quality control',
+  'Performance and improvement',
+  'Policy and guidance',
   'Administration',
 ] as const;
 export type MenuGroup = (typeof MENU_GROUPS)[number];
@@ -45,70 +45,70 @@ export const CASE_READ = [
 const OPEN: PageRule = {open: true};
 const any = (...a: readonly string[]): PageRule => ({any: a});
 
-/** Every page, in menu order within its group. */
+/** Every page, in navigation order within its group. */
 export const PAGES: readonly Page[] = [
-  {key: '', label: 'Home', group: 'My work', rule: OPEN},
-  {key: 'cases', label: 'Cases', group: 'My work', rule: any(...CASE_READ)},
+  {key: '', label: 'Home', group: 'My queue', rule: OPEN},
+  {key: 'cases', label: 'Cases', group: 'Casework', rule: any(...CASE_READ)},
   {key: 'case', label: 'Case', rule: any(...CASE_READ)},
   {
     key: 'my-tasks',
     label: 'My tasks',
-    group: 'My work',
+    group: 'My queue',
     rule: any('case:work:assigned'),
   },
   {
     key: 'pre-approval',
     label: 'Extra checks before approval',
-    group: 'My work',
+    group: 'Casework',
     rule: any('preapproval:read'),
   },
   {
     key: 'review',
     label: 'Supervisory review',
-    group: 'My work',
+    group: 'Casework',
     rule: any('case:clear'),
   },
   {
     key: 'board',
     label: 'Case board',
-    group: 'My work',
+    group: 'Casework',
     rule: any(...CASE_READ),
   },
   {
     key: 'alerts',
     label: 'Alerts',
-    group: 'My work',
+    group: 'My queue',
     rule: any('alert:own', 'alert:admin'),
   },
   {
     key: 'notifications',
     label: 'Notifications',
-    group: 'My work',
+    group: 'My queue',
     rule: OPEN,
   },
 
   {
     key: 'letters',
     label: 'Letters',
-    group: 'Send and respond',
+    group: 'Casework',
     rule: any('letter:send', 'letter:edit', 'letter:approve'),
   },
   {
     key: 'manual',
     label: 'Policy manual',
-    group: 'Reference',
+    group: 'Policy and guidance',
     rule: any('case:read:assigned', 'config:read', 'param:propose'),
   },
   {
     key: 'hearings',
     label: 'Fair hearings',
-    group: 'Send and respond',
+    group: 'Casework',
     rule: any('hearing:manage', 'hearing:decide'),
   },
   {
     key: 'language-access',
     label: 'Language access',
-    group: 'Send and respond',
+    group: 'Casework',
     rule: any(
       'language:manage',
       'letter:send',
@@ -120,70 +120,75 @@ export const PAGES: readonly Page[] = [
   {
     key: 'calls',
     label: 'Calls',
-    group: 'Send and respond',
+    group: 'Casework',
     rule: any('call:handle'),
     flag: 'callCenter',
   },
   {
     key: 'transmittal',
     label: 'Federal upload file',
-    group: 'Send and respond',
+    group: 'Casework',
     rule: any('transmit:create'),
   },
   {
     key: 'disputes',
     label: 'Disputes and arbitration',
-    group: 'Send and respond',
+    group: 'Casework',
     rule: any('dispute:respond', 'dispute:decide'),
   },
 
   {
     key: 'qa-reviews',
     label: 'QA reviews',
-    group: 'Results',
+    group: 'Quality control',
     rule: any('sample:manage'),
   },
   {
     key: 'qa-follow-up',
     label: 'QA follow-up',
-    group: 'Results',
+    group: 'Quality control',
     rule: any('sample:manage', 'finding:read:own', 'finding:read:team'),
   },
   {
     key: 'document-checks',
     label: 'Document checks',
-    group: 'Results',
+    group: 'Quality control',
     rule: any('doc:requirements:approve'),
   },
   {
     key: 'qa-audits',
     label: 'Post-QA audits',
-    group: 'Results',
+    group: 'Quality control',
     rule: any('sample:manage', 'audit:work:assigned'),
   },
   {
     key: 'qa-flagged',
     label: 'Flagged cases',
-    group: 'Results',
+    group: 'Quality control',
     rule: any('sample:manage'),
   },
-  {key: 'qc', label: 'QC summary', group: 'Results', rule: any(...CASE_READ)},
+  {
+    key: 'qc',
+    label: 'QC summary',
+    group: 'Quality control',
+    rule: any(...CASE_READ),
+  },
   {
     key: 'timeliness',
     label: 'Timeliness',
-    group: 'Results',
+    group: 'Quality control',
     rule: any(...CASE_READ),
   },
   {
     key: 'payment-error-rate',
     label: 'Payment error rate',
-    group: 'Results',
+    group: 'Quality control',
     rule: any('analytics:read:state'),
   },
   {
     key: 'results',
     label: 'Error results',
-    group: 'Results',
+    group: 'Quality control',
     rule: any(
       'analytics:read:state',
       'analytics:read:office',
@@ -194,35 +199,45 @@ export const PAGES: readonly Page[] = [
   {
     key: 'corrective-actions',
     label: 'Corrective actions',
-    group: 'Follow-up',
+    group: 'Performance and improvement',
     rule: any('ca:read'),
   },
   {
     key: 'my-findings',
     label: 'Findings for my work',
-    group: 'Follow-up',
+    group: 'Performance and improvement',
     rule: any('finding:read:own', 'finding:read:team'),
   },
-  {key: 'training', label: 'Training', group: 'Reference', rule: OPEN},
+  {
+    key: 'training',
+    label: 'Training',
+    group: 'Policy and guidance',
+    rule: OPEN,
+  },
   {
     key: 'reports',
     label: 'Reviewer reports',
-    group: 'Follow-up',
+    group: 'Performance and improvement',
     rule: any('coaching:read:unit', 'coaching:read:state'),
   },
   {
     key: 'unit-workload',
     label: 'Unit workload',
-    group: 'Follow-up',
+    group: 'Performance and improvement',
     rule: any('coaching:read:unit'),
   },
 
-  {key: 'chat', label: 'Policy chat', group: 'Reference', rule: OPEN},
-  {key: 'rules', label: 'Rules and sources', group: 'Reference', rule: OPEN},
+  {key: 'chat', label: 'Policy chat', group: 'Policy and guidance', rule: OPEN},
+  {
+    key: 'rules',
+    label: 'Rules and sources',
+    group: 'Policy and guidance',
+    rule: OPEN,
+  },
   {
     key: 'how-it-works',
     label: 'How it works',
-    group: 'Reference',
+    group: 'Policy and guidance',
     rule: OPEN,
   },
 

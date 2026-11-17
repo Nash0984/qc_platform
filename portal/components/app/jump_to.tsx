@@ -65,12 +65,13 @@ export function JumpTo({
       <DialogContent className="overflow-hidden p-0">
         <DialogTitle className="sr-only">Find a page or case</DialogTitle>
         <DialogDescription className="sr-only">
-          Type a page name, review number or household head, then press Enter.
+          Type a page name, review number, household head or office, then press
+          Enter.
         </DialogDescription>
         <Command>
           <CommandInput
             aria-label="Find a page or case"
-            placeholder="Type a page name or review number"
+            placeholder="Page, review number, household or office"
           />
           <CommandList>
             <CommandEmpty>

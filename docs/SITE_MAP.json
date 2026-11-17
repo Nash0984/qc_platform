@@ -27,14 +27,14 @@
     {
       "key": "",
       "label": "Home",
-      "group": "My work",
+      "group": "My queue",
       "rule": {"open": true},
       "address": "/#/"
     },
     {
       "key": "cases",
       "label": "Cases",
-      "group": "My work",
+      "group": "Casework",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -61,28 +61,28 @@
     {
       "key": "my-tasks",
       "label": "My tasks",
-      "group": "My work",
+      "group": "My queue",
       "rule": {"any": ["case:work:assigned"]},
       "address": "/#/my-tasks"
     },
     {
       "key": "pre-approval",
       "label": "Extra checks before approval",
-      "group": "My work",
+      "group": "Casework",
       "rule": {"any": ["preapproval:read"]},
       "address": "/#/pre-approval"
     },
     {
       "key": "review",
       "label": "Supervisory review",
-      "group": "My work",
+      "group": "Casework",
       "rule": {"any": ["case:clear"]},
       "address": "/#/review"
     },
     {
       "key": "board",
       "label": "Case board",
-      "group": "My work",
+      "group": "Casework",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -96,42 +96,42 @@
     {
       "key": "alerts",
       "label": "Alerts",
-      "group": "My work",
+      "group": "My queue",
       "rule": {"any": ["alert:own", "alert:admin"]},
       "address": "/#/alerts"
     },
     {
       "key": "notifications",
       "label": "Notifications",
-      "group": "My work",
+      "group": "My queue",
       "rule": {"open": true},
       "address": "/#/notifications"
     },
     {
       "key": "letters",
       "label": "Letters",
-      "group": "Send and respond",
+      "group": "Casework",
       "rule": {"any": ["letter:send", "letter:edit", "letter:approve"]},
       "address": "/#/letters"
     },
     {
       "key": "manual",
       "label": "Policy manual",
-      "group": "Reference",
+      "group": "Policy and guidance",
       "rule": {"any": ["case:read:assigned", "config:read", "param:propose"]},
       "address": "/#/manual (or /#/manual/:caseId)"
     },
     {
       "key": "hearings",
       "label": "Fair hearings",
-      "group": "Send and respond",
+      "group": "Casework",
       "rule": {"any": ["hearing:manage", "hearing:decide"]},
       "address": "/#/hearings"
     },
     {
       "key": "language-access",
       "label": "Language access",
-      "group": "Send and respond",
+      "group": "Casework",
       "rule": {
         "any": [
           "language:manage",
@@ -146,7 +146,7 @@
     {
       "key": "calls",
       "label": "Calls",
-      "group": "Send and respond",
+      "group": "Casework",
       "rule": {"any": ["call:handle"]},
       "flag": "callCenter",
       "address": "/#/calls"
@@ -154,28 +154,28 @@
     {
       "key": "transmittal",
       "label": "Federal upload file",
-      "group": "Send and respond",
+      "group": "Casework",
       "rule": {"any": ["transmit:create"]},
       "address": "/#/transmittal"
     },
     {
       "key": "disputes",
       "label": "Disputes and arbitration",
-      "group": "Send and respond",
+      "group": "Casework",
       "rule": {"any": ["dispute:respond", "dispute:decide"]},
       "address": "/#/disputes"
     },
     {
       "key": "qa-reviews",
       "label": "QA reviews",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {"any": ["sample:manage"]},
       "address": "/#/qa-reviews"
     },
     {
       "key": "qa-follow-up",
       "label": "QA follow-up",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {
         "any": ["sample:manage", "finding:read:own", "finding:read:team"]
       },
@@ -184,28 +184,28 @@
     {
       "key": "document-checks",
       "label": "Document checks",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {"any": ["doc:requirements:approve"]},
       "address": "/#/document-checks"
     },
     {
       "key": "qa-audits",
       "label": "Post-QA audits",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {"any": ["sample:manage", "audit:work:assigned"]},
       "address": "/#/qa-audits"
     },
     {
       "key": "qa-flagged",
       "label": "Flagged cases",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {"any": ["sample:manage"]},
       "address": "/#/qa-flagged"
     },
     {
       "key": "qc",
       "label": "QC summary",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -219,7 +219,7 @@
     {
       "key": "timeliness",
       "label": "Timeliness",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {
         "any": [
           "case:read:assigned",
@@ -233,14 +233,14 @@
     {
       "key": "payment-error-rate",
       "label": "Payment error rate",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {"any": ["analytics:read:state"]},
       "address": "/#/payment-error-rate"
     },
     {
       "key": "results",
       "label": "Error results",
-      "group": "Results",
+      "group": "Quality control",
       "rule": {
         "any": [
           "analytics:read:state",
@@ -253,56 +253,56 @@
     {
       "key": "corrective-actions",
       "label": "Corrective actions",
-      "group": "Follow-up",
+      "group": "Performance and improvement",
       "rule": {"any": ["ca:read"]},
       "address": "/#/corrective-actions"
     },
     {
       "key": "my-findings",
       "label": "Findings for my work",
-      "group": "Follow-up",
+      "group": "Performance and improvement",
       "rule": {"any": ["finding:read:own", "finding:read:team"]},
       "address": "/#/my-findings"
     },
     {
       "key": "training",
       "label": "Training",
-      "group": "Reference",
+      "group": "Policy and guidance",
       "rule": {"open": true},
       "address": "/#/training"
     },
     {
       "key": "reports",
       "label": "Reviewer reports",
-      "group": "Follow-up",
+      "group": "Performance and improvement",
       "rule": {"any": ["coaching:read:unit", "coaching:read:state"]},
       "address": "/#/reports"
     },
     {
       "key": "unit-workload",
       "label": "Unit workload",
-      "group": "Follow-up",
+      "group": "Performance and improvement",
       "rule": {"any": ["coaching:read:unit"]},
       "address": "/#/unit-workload"
     },
     {
       "key": "chat",
       "label": "Policy chat",
-      "group": "Reference",
+      "group": "Policy and guidance",
       "rule": {"open": true},
       "address": "/#/chat"
     },
     {
       "key": "rules",
       "label": "Rules and sources",
-      "group": "Reference",
+      "group": "Policy and guidance",
       "rule": {"open": true},
       "address": "/#/rules"
     },
     {
       "key": "how-it-works",
       "label": "How it works",
-      "group": "Reference",
+      "group": "Policy and guidance",
       "rule": {"open": true},
       "address": "/#/how-it-works"
     },

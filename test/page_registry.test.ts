@@ -45,6 +45,53 @@ test('menu groups are known and every rule names at least one ability or is open
   }
 });
 
+test('navigation groups follow the work users are trying to complete', () => {
+  const groupFor = (key: string) => PAGES.find(p => p.key === key)?.group;
+  assert.deepEqual(MENU_GROUPS, [
+    'My queue',
+    'Casework',
+    'Quality control',
+    'Performance and improvement',
+    'Policy and guidance',
+    'Administration',
+  ]);
+  for (const key of ['', 'my-tasks', 'alerts', 'notifications'])
+    assert.equal(groupFor(key), 'My queue', key || 'Home');
+  for (const key of [
+    'cases',
+    'board',
+    'pre-approval',
+    'review',
+    'letters',
+    'hearings',
+    'language-access',
+    'transmittal',
+    'disputes',
+  ])
+    assert.equal(groupFor(key), 'Casework', key);
+  for (const key of [
+    'qa-reviews',
+    'qa-follow-up',
+    'document-checks',
+    'qa-audits',
+    'qa-flagged',
+    'qc',
+    'timeliness',
+    'payment-error-rate',
+    'results',
+  ])
+    assert.equal(groupFor(key), 'Quality control', key);
+  for (const key of [
+    'corrective-actions',
+    'my-findings',
+    'reports',
+    'unit-workload',
+  ])
+    assert.equal(groupFor(key), 'Performance and improvement', key);
+  for (const key of ['manual', 'training', 'chat', 'rules', 'how-it-works'])
+    assert.equal(groupFor(key), 'Policy and guidance', key);
+});
+
 test('a user sees only the pages their abilities unlock, and the calls page also needs its switch', () => {
   const none = pagesFor([], {callCenter: true}).map(p => p.key);
   assert.deepEqual(none, [
