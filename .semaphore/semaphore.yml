@@ -59,7 +59,7 @@ blocks:
         commands:
           - npx --no-install playwright-core install --with-deps chromium
       jobs:
-        - name: Synthetic living-manual browser test
+        - name: Living policy manual browser test
           commands:
             - npm run test:manual-ui
 
