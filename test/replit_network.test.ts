@@ -43,26 +43,11 @@ test('network guard fails closed and never rewrites offending configuration', ()
     const fixtures: [string, string, number][] = [
       ['intended mappings', baseline, 0],
       [
-        'platform-restored historical sandbox mapping',
-        baseline + internal(23636) + 'externalPort = 3000\n',
-        0,
-      ],
-      [
-        'platform-reassigned historical sandbox mapping',
+        'archived mockup preview mapping',
         baseline + internal(23636) + 'externalPort = 3001\n',
-        0,
-      ],
-      ['unmapped historical sandbox', baseline + internal(23636), 0],
-      [
-        'sandbox cannot take the application destination',
-        baseline + internal(23636) + 'externalPort = 80\n',
         1,
       ],
-      [
-        'sandbox external port must be valid',
-        baseline + internal(23636) + 'externalPort = 65536\n',
-        1,
-      ],
+      ['unmapped archived mockup service', baseline + internal(23636), 1],
       [
         'explicit false',
         baseline.replace(
