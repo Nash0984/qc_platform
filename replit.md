@@ -5,6 +5,21 @@ local PGlite database and authentication. The Replit preview serves the existing
 React portal through the existing Fastify server; it does not use a mockup or
 another product's services.
 
+## Git branch roles
+
+Keep this shared application checkout on local `main`, tracking `origin/main`.
+`origin` is the QC Platform GitHub repository, `Nash0984/qc_platform`;
+`origin/main` is the locally recorded GitHub branch, not a second local branch.
+Check the live remote before declaring synchronization: a tracking ref can be
+stale. Use `git status --short --branch`, `git branch -avv`, and
+`git ls-remote --heads origin` to distinguish these states.
+
+`gitsafe-backup/main` belongs to Replit's internal backup remote. It is not
+another product branch, a development branch, or proof that GitHub is current.
+Do not rename or delete platform-managed backup refs. Inspect historical work
+without switching the shared checkout; remove obsolete user branches only with
+authorization and after checking both ancestry and source differences.
+
 ## Run the app
 
 This repository requires Node.js 26.13.0 or newer and a working npm. The
