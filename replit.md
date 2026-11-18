@@ -29,6 +29,12 @@ exact release; setup verifies that the available package manager runs. The
 Replit Nix packages in `.replit` provide the native libraries required by Node
 and Chromium.
 
+Replit currently offers Node 24 as its Node IDE module; it is not the
+application runtime. Before running Node or npm commands manually in the Shell,
+run `source scripts/replit_env.sh`. This selects and verifies the required
+Node 26.13.0 runtime and a working npm. The application workflow already loads
+this environment.
+
 Build the portal, then run the configured **Start application** workflow:
 
 ```sh
