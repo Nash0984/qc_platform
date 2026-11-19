@@ -2,9 +2,61 @@
 
 This is a work checkpoint, **not a second rules register**. The corpus authority
 remains [portable-corpus-index.json](portable-corpus-index.json). Read this
-checkpoint before repeating source discovery. Recorded on November 17, 2026.
+checkpoint before repeating source discovery. First recorded November 17, 2026;
+updated with the local content pass November 19, 2026.
 
-## Saved observations
+## November 19: local content pass before any GitHub refresh
+
+Checkout: `Nash0984/qc_platform` at `a5a00cf24f54eabf8f9e90684f7e892860357a2a`.
+The recursive walk had no directory-depth cutoff and did not follow symlinks.
+The mechanical pass checked 1,614 candidate files, including all 1,433 tracked
+files, for policy expressions, citations, workflow/QC, ML, and architecture or
+market evidence. It looked at text content, PDF text layers and readable
+container members; filenames or extensions alone were not relevance decisions.
+Of 580 file-level hits, 487 matched existing corpus source bytes. The remaining
+93 need lineage and content review; absence of an exact match is not new material
+or a reason to reject a body. Dependencies, protected runtime/credential state,
+live database storage, and caches were accounted for separately, not treated as
+reviewed policy sources. Binary, nested and oversized deferred items are recorded.
+The existing corpus native bodies also received separate pattern passes: 703
+paths matched rule-shape patterns and 1,200 matched the ML/architecture/research
+pattern set. These groups overlap and are leads, not rule totals or a full review.
+
+**Start with already captured material.**
+
+| Existing material | Verified reason to resume here |
+| --- | --- |
+| `generated-artifacts/portable-rules-corpus/body-index.json` | Three saved workbooks: JAWN policy, 60,274 rows and 389 reconstructed bodies; PolicyEngine US candidate corpus, 29,124 rows and 5,964 bodies; PolicyEngine US policy tests, 4,672 rows and 4,635 bodies. Do not add rows, bodies, and tests as if they were unique rules or claim those totals as QC Platform coverage. |
+| `research/rules-mining/recovered-jawnarch/jawn-iee/` | Actual payload, SMT logic, date and citation fields were located for Alabama Medicaid and TANF, Cook County homeowner exemption, WIC, LIHEAP, CCDF, EITC, CTC, and other policies. Examples: `rules-001.json#/rules/4`, `rules-001.json#/rules/25`, `rules-002.json#/rules/6`. These are source records; applicability and installation are separate. |
+| `generated-artifacts/source-census/repository-content/` | File bodies are already saved for seven pinned trees: QC Platform, JAWNarch, JAWNmono1, income-verification-screens, ogqc1, apsllccode and og2. JAWNarch alone has 5,343 captured files; JAWNmono1 has 4,713. Use the recorded body-to-original-path mappings before another fetch. This is not proof that all those files have been semantically reviewed. |
+| `analysis/jawnarch/harvest/`, `research/qc-platform-competitive-analysis.md`, and the locally captured `apsllccode` source `docs/demos/audited-neurosymbolic-eligibility.md` | Existing lineage, design and competitive research. Their product thesis is to reconstruct expected outcomes/steps with traceable rules and facts, explain the result in plain language, and preserve both the reproducible computation record and the AI interaction record. Recheck implementation claims against current code. |
+
+**Distinguish the implementations.** Current QC Platform source includes
+threshold-rule learning (`server/domain/second_look_train.ts`), an aggregate
+forecast route (`server/routes/analytics.ts`), and an independent state-and-period
+recomputation flow (`server/iee/recompute.ts`). Learning review signals is not
+setting eligibility policy. At saved JAWNarch revision
+`a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89`, the IEE artifact contains separate
+administrative-churn and error-direction code under
+`artifacts/jawn-iee/source/quality-control/prediction/`. In that same repo, VITA’s
+`artifacts/jawn-vita-efile-diy/server/tax/neuroSymbolicHybridGateway.ts` runs
+deterministic tax checks; the name alone does not imply a live LLM or a Z3 solver.
+At saved JAWNmono1 revision `09aaa591140bddbbc02ff50018860e80388f34c4`,
+`quality-control/prediction/churnPrediction.service.ts` has a trained-weight
+loading path distinct from its defaults. Those sibling reads were targeted
+source checks, not an end-to-end test of the siblings or their present branches.
+
+The local sidecar `generated-artifacts/queues/workspace-content-scan/` retains
+pattern definitions, the file and archive-member ledger, match lists, and a
+source-path crosswalk. The tracked checkpoint preserves the baseline if those
+local outputs are unavailable. No rule totals, source bodies or runtime
+configuration were changed. Next: verify the unlinked leads against the existing
+source/evidence graph, use type-appropriate review on material deferred by the
+first pass, and only then fetch changed or uncaptured GitHub bodies using the
+saved repository and branch census. No remote refresh was performed in this
+local pass.
+
+## November 17: saved GitHub observations
 
 The `repository-census/` directory preserves responses from this research pass:
 
