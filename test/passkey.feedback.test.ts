@@ -5,11 +5,12 @@
  * @file Checks actionable passkey feedback without accessing an account or key.
  * @module passkey.feedback.test
  * @remarks Synthetic browser errors only; no credentials are read.
+ * Data handled: In-memory browser error objects only; no account, passkey, or user data.
  * Access: developer test only.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {passkeyProblem} from '../portal/lib/api.js';
+import {passkeyProblem} from '../portal/lib/passkey_problem.js';
 
 test('embedded passkey failures explain the full-tab retry without claiming cancellation', () => {
   for (const name of ['NotAllowedError', 'AbortError']) {

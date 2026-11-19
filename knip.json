@@ -8,11 +8,7 @@
         "tools/**/*.ts",
         "test/**/*.ts"
       ],
-      "entry": [
-        "scripts/*.ts",
-        "tools/**/*.ts",
-        "test/**/*.test.ts"
-      ]
+      "entry": ["scripts/*.ts", "tools/**/*.ts", "test/**/*.test.ts"]
     },
     "portal": {
       "project": ["**/*.{ts,tsx,css}"]

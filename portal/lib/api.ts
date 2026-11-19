@@ -9,6 +9,8 @@
  * Data handled: Carries every API payload, including case data. The session is a same-origin cookie; the CSRF token and signed-in profile are held in memory only. Passkey credentials go straight to the server and are not stored.
  * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
  */
+import {passkeyProblem} from './passkey_problem.js';
+
 /** What /api/auth/me sends about the signed-in person. */
 export interface Me {
   authenticated: boolean;
@@ -529,37 +531,6 @@ const buf2b = (b: ArrayBuffer) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-/**
- * Turns an error from the browser's passkey call (navigator.credentials, Web Authentication Level 3, DOMException names) into words staff can act on.
- * The browser's own text, such as "This is an invalid domain.", names no next step (docs/COPY_STANDARD.md: errors say what to do).
- */
-export function passkeyProblem(
-  e: unknown,
-  embedded = typeof window !== 'undefined' && window.self !== window.top,
-): Error {
-  const name = e instanceof Error ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'AbortError')
-    return new Error(
-      embedded
-        ? 'The browser did not complete the passkey request. Embedded previews can block passkeys. Open this app in a new tab and try again with the device or password manager that holds your passkey.'
-        : 'The passkey request was cancelled, timed out, or no matching passkey was available. Try again with the device or password manager where you saved it, using the same app address.',
-    );
-  if (name === 'InvalidStateError')
-    return new Error(
-      'This passkey or security key is already set up for your account. Use it to sign in, or choose a different one.',
-    );
-  if (name === 'SecurityError')
-    return new Error(
-      'Your browser would not use a passkey at this web address. Open the platform at its usual web address and try again. If it still fails, ask the platform team.',
-    );
-  if (name === 'NotSupportedError')
-    return new Error(
-      'This browser cannot use passkeys or security keys. Use a current version of Chrome, Edge, Firefox or Safari.',
-    );
-  return new Error(
-    'The passkey or security key step did not work. Try again. If it keeps failing, ask the platform team.',
-  );
-}
 export async function passkeyRegister(label: string) {
   const o = await api<{
     challenge: string | ArrayBuffer;
@@ -572,7 +543,10 @@ export async function passkeyRegister(label: string) {
   const c = (await navigator.credentials
     .create({publicKey: o as unknown as PublicKeyCredentialCreationOptions})
     .catch((e: unknown) => {
-      throw passkeyProblem(e);
+      throw passkeyProblem(
+        e,
+        typeof window !== 'undefined' && window.self !== window.top,
+      );
     })) as PublicKeyCredential & {response: AuthenticatorAttestationResponse};
   const r = {
     id: c.id,
@@ -600,7 +574,10 @@ export async function passkeyAuth(purpose: 'login' | 'stepup') {
   const c = (await navigator.credentials
     .get({publicKey: o as unknown as PublicKeyCredentialRequestOptions})
     .catch((e: unknown) => {
-      throw passkeyProblem(e);
+      throw passkeyProblem(
+        e,
+        typeof window !== 'undefined' && window.self !== window.top,
+      );
     })) as PublicKeyCredential & {response: AuthenticatorAssertionResponse};
   const r = {
     id: c.id,
