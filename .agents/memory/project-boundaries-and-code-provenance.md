@@ -138,3 +138,9 @@ Rules as Code also includes the organizational and operational lifecycle: policy
 **Why:** The user clarifies that Rules as Code is not only a data format or solver implementation; it includes how organizations and their policy and engineering staff maintain the rules and engine over time.
 
 **How to apply:** Build role-appropriate policy and technical maintenance workflows with provenance, version history, effective-date scheduling, review and approval gates, regression evidence, audit trails, and safe rollback. Research relevant national and international Rules as Code guidance before claiming conformance, and turn applicable findings into product behavior and tests.
+
+Treat the JAWN portfolio as a U.S. social safety net operating system. SNAP QC and systemic error reduction are the first priority for QC Platform, not the boundaries of the portfolio or of an analytics assessment.
+
+**Why:** The owner explicitly clarified that JAWN’s scope extends to the full safety-net service lifecycle, not just predictions, QC, eligibility, or filing-error screens.
+
+**How to apply:** Trace how residents, community partners, staff, policy teams, and agencies use the portfolio from access and application through decisions, delivery, renewals, appeals, filing, and program improvement. Consider shared foundations and cross-program effects, distinguish where analytics helps from where rules or workflow design are better, and keep sibling products independently owned and operated.
