@@ -75,6 +75,8 @@ blocks:
       jobs:
         - name: Changed-line coverage
           commands:
-            - artifact pull workflow coverage
+            - artifact pull workflow part-1.lcov
+            - artifact pull workflow part-2.lcov
+            - artifact pull workflow part-3.lcov
             - git fetch --quiet origin main
-            - .venv/bin/diff-cover coverage/part-1.lcov coverage/part-2.lcov coverage/part-3.lcov --compare-branch=origin/main --fail-under=90
+            - .venv/bin/diff-cover part-1.lcov part-2.lcov part-3.lcov --compare-branch=origin/main --fail-under=90

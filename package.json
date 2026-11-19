@@ -9,7 +9,7 @@
   "devEngines": {
     "packageManager": {
       "name": "npm",
-      "version": "*",
+      "version": "12.2.1",
       "onFail": "error"
     }
   },
