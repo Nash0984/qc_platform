@@ -35,5 +35,7 @@ qcp-secrets.env
 
 # Browser verification evidence, not application source.
 /generated-artifacts/
+# Agency-scoped runtime copies and learned rule lists; keep tenant artifacts out of source control.
+/settings/screening/giannella-snap-qc/agencies/
 # The Python lint tools from requirements-dev.txt (npm run tools:python).
 .venv
