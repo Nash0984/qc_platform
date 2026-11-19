@@ -10,9 +10,9 @@
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
-- [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate; optimize against current evidence and preserve source provenance.
+- [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate, preserve provenance, and merge completed work rather than leaving it stranded.
 - [Superhuman connection identity](superhuman-connection-identity.md) — Primary-account flags are local to each handle; compare linked-account metadata across handles separately.
-- [Repository preservation](repository-preservation.md) — Keep durable plans outside platform-local paths; original uploads do not need replacement archives.
+- [Repository preservation](repository-preservation.md) — Use saved, synthesized source data for its intended analysis; avoid duplicate intake and preserve provenance.
 - [Preview network boundary](preview-network-boundary.md) — Explicit local-only listener declarations prevent Replit from recreating external scanner mappings.
 - [Shared white-label LLM adapter](shared-llm-adapter.md) — All LLM-backed features use the shared tenant-configurable provider adapter; preserve feature-specific validation and human decision gates.
 - [Playwright on Nix workspaces](playwright-nix.md) — Chromium can need Nix runtime libraries; keep application browser environment allowlists intact and use a test-only launcher.

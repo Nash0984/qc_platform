@@ -26,6 +26,8 @@ export interface LabelledCase {
   groups?: Record<string, string>;
   /** FNS 380-1 element codes of the error found. Present only on error cases, and only when the source reports them. */
   elements?: string[];
+  /** FNS 380-1 error direction, when the source has a usable Item 8 result. */
+  errorDirection?: 'over' | 'under' | 'ineligible';
 }
 
 export interface Interval {
@@ -61,11 +63,22 @@ export interface BacktestResult {
   /** Errors among the unavailable cases: the screen cannot help with these, so they are shown, not hidden. */
   nUnavailableErrors: number;
   nFlagged: number;
+  /** Scored cases split into true/false positives and negatives. */
+  confusion: {
+    truePositive: number;
+    falsePositive: number;
+    falseNegative: number;
+    trueNegative: number;
+  };
   flagRate: Interval;
   /** Error rate among scored cases. */
   baseRate: Interval;
   /** Errors among flagged cases. */
   precision: Interval;
+  /** Share of non-error cases that were flagged. */
+  falseFlagRate: Interval;
+  /** Share of non-error cases that were not flagged. */
+  specificity: Interval;
   /** Flagged errors among all scored errors. */
   recall: Interval;
   /** precision / base rate; null when either is missing or the base rate is zero. */
@@ -76,6 +89,18 @@ export interface BacktestResult {
   dollarRecall: number | null;
   /** Error dollars per flagged case. */
   dollarsPerFlag: number | null;
+  /** Directional error counts and supported dollar totals; unknown remains explicit. */
+  errorDirections: Record<
+    'over' | 'under' | 'ineligible' | 'unknown',
+    {
+      errors: number;
+      flaggedErrors: number;
+      recall: Interval;
+      errorDollars: number;
+      flaggedErrorDollars: number;
+      dollarRecall: number | null;
+    }
+  >;
 }
 
 export function backtest(
@@ -90,6 +115,20 @@ export function backtest(
   let flaggedErrors = 0;
   let dollarsAll = 0;
   let dollarsFlagged = 0;
+  const directionCounts = Object.fromEntries(
+    (['over', 'under', 'ineligible', 'unknown'] as const).map(direction => [
+      direction,
+      {errors: 0, flaggedErrors: 0, errorDollars: 0, flaggedErrorDollars: 0},
+    ]),
+  ) as Record<
+    'over' | 'under' | 'ineligible' | 'unknown',
+    {
+      errors: number;
+      flaggedErrors: number;
+      errorDollars: number;
+      flaggedErrorDollars: number;
+    }
+  >;
   for (const c of cases) {
     if (!Number.isFinite(c.errorDollars) || c.errorDollars < 0)
       throw new RangeError('errorDollars must be a number of at least 0');
@@ -103,6 +142,14 @@ export function backtest(
     if (c.error) {
       errors += 1;
       dollarsAll += c.errorDollars;
+      const direction = c.errorDirection ?? 'unknown';
+      const counts = directionCounts[direction];
+      counts.errors += 1;
+      counts.errorDollars += c.errorDollars;
+      if (s.status === 'flagged') {
+        counts.flaggedErrors += 1;
+        counts.flaggedErrorDollars += c.errorDollars;
+      }
     }
     if (s.status === 'flagged') {
       flagged += 1;
@@ -120,20 +167,44 @@ export function backtest(
       : null;
   const liftLow =
     prec.low !== null && base.estimate ? prec.low / base.estimate : null;
+  const falseFlags = flagged - flaggedErrors;
+  const nonErrors = scored - errors;
+  const errorDirections = Object.fromEntries(
+    Object.entries(directionCounts).map(([direction, counts]) => [
+      direction,
+      {
+        ...counts,
+        recall: wilson(counts.flaggedErrors, counts.errors),
+        dollarRecall:
+          counts.errorDollars > 0
+            ? counts.flaggedErrorDollars / counts.errorDollars
+            : null,
+      },
+    ]),
+  ) as BacktestResult['errorDirections'];
   return {
     nCases: cases.length,
     nScored: scored,
     nUnavailable: unavailable,
     nUnavailableErrors: unavailableErrors,
     nFlagged: flagged,
+    confusion: {
+      truePositive: flaggedErrors,
+      falsePositive: falseFlags,
+      falseNegative: errors - flaggedErrors,
+      trueNegative: nonErrors - falseFlags,
+    },
     flagRate: wilson(flagged, scored),
     baseRate: base,
     precision: prec,
+    falseFlagRate: wilson(falseFlags, nonErrors),
+    specificity: wilson(nonErrors - falseFlags, nonErrors),
     recall: wilson(flaggedErrors, errors),
     lift,
     liftLow,
     dollarRecall: dollarsAll > 0 ? dollarsFlagged / dollarsAll : null,
     dollarsPerFlag: flagged ? dollarsFlagged / flagged : null,
+    errorDirections,
   };
 }
 

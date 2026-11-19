@@ -170,3 +170,34 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
     403,
   );
 });
+
+test('the training endpoint limits access and rejects malformed date filters', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example');
+  const director = await e.signin('director@demo.example');
+  const reviewer = await e.signin('reviewer1@demo.example');
+  assert.equal(
+    (await e.call(director, 'GET', '/api/second-look/training')).status,
+    200,
+  );
+  assert.equal(
+    (await e.call(reviewer, 'GET', '/api/second-look/training')).status,
+    403,
+  );
+  assert.equal(
+    (
+      await e.call(director, 'POST', '/api/second-look/training', {
+        fromMonth: '2026-13',
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await e.call(admin, 'POST', '/api/second-look/training', {
+        unexpected: 'ignored fields are not accepted',
+      })
+    ).status,
+    400,
+  );
+});

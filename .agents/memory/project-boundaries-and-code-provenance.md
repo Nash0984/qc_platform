@@ -27,6 +27,24 @@ Sibling seed files may contain valuable policy rules, axioms, parameters, and ci
 
 The user states that QC Platform is a white-label service for public-benefit and tax-filing error prevention, with SNAP QC as a special focus. QC Platform and sibling products/repos already have predictive-analytics and machine-learning capabilities; treat BGL as one module, not the whole product. Map existing capabilities and complementary gaps before creating parallel systems or proposing transfers.
 
+The owner says many pragmatic capabilities and outcomes have already been achieved across the portfolio; the current goal is to assemble and connect them, not rebuild them. Treat this as a direction to verify and integrate existing work, not as proof that every capability is current, production-wired, or evaluated.
+
+**Why:** The owner explicitly clarified that the work is putting together goals already met, and asked for practical progress rather than duplicate implementation.
+
+**How to apply:** Trace saved evidence to current code, tests, data contracts, and executable workflows before proposing a new feature. Separate captured, coded, tested, executed, operational, and evaluated status. Integrate existing paths where possible; implement only a demonstrated gap needed to make the agreed workflow work end to end.
+
+The user says the U.S. program, jurisdiction, agency, and product universe is not finalized. Product design must let new agencies, benefit programs, tax programs, jurisdictions, and periods fit into the existing infrastructure without assuming a fixed allowlist or requiring compatibility shims for legacy behavior. Preserve original source labels and show unresolved mappings instead of forcing them into a closed catalog.
+
+**Why:** The owner explicitly said the portfolio must continue to grow and that current agency/program coverage is incomplete.
+
+**How to apply:** Derive coverage from the live or captured register, keep source identity and tenant identity distinct, make unknown values first-class, and verify that new configurations can use the existing rules, permissions, and evidence contracts.
+
+The owner emphasized that SNAP-first delivery must preserve existing functionality across the portfolio, especially Medicaid. The full competitive product is the goal, not a SNAP-only release or a high-level feature list.
+
+**Why:** A bounded first delivery can be useful without narrowing the overall product or dropping functionality the competitive research already identifies.
+
+**How to apply:** Keep Medicaid explicit in the benefits and independent QC roadmaps. Trace specific competitive requirements to existing product workflows and their evidence, distinguish coverage checks from missing implementations, and preserve existing program functionality when delivering a program-specific change.
+
 For cross-repository rules inventory work, substantive benefit/tax rule bodies, axioms, parameters, calculations, ontologies and process logic are the core deliverable. Source viewers, architecture documents and SQL storage-integrity reviews support that work; they must not displace it or be presented as its completion.
 
 **Why:** The owner repeatedly corrected a drift from the nationwide portfolio's existing policy logic toward QC-only counts and supporting technical work.
@@ -59,11 +77,23 @@ Research and competitor findings must feed product development, not end at a rep
 
 For workflow and product-improvement requests, deliver application code and tests, not new reports or documents unless explicitly requested. The user repeatedly clarified that competitive intelligence should inform implementation rather than become a documentation deliverable.
 
+The owner expects completed work to reach the main application through the merge process; a handoff or isolated checkpoint is only an interim state, not the desired endpoint.
+
+**Why:** The owner explicitly clarified that their goal is for the agent to merge the finished work.
+
+**How to apply:** Keep the task open while implementation or required validation remains incomplete. Once complete, use the assigned task's merge path and report any remaining no-go conditions plainly. Do not publish or deploy as a substitute for merging.
+
 **Why:** The user describes a wider white-label public-benefit/tax-filing accuracy product with a dedicated SNAP QC focus, and explicitly welcomes technically justified improvements during this new build.
 
 **How to apply:** Design a shared white-label core with program- and jurisdiction-specific rules, data contracts, branding, and governance; keep SNAP QC specialized rather than assuming tax and benefit targets are interchangeable. Inspect current QC Platform and available sibling capabilities first. Prefer sound architecture over legacy assumptions, while preserving product and data boundaries. Before transferring code, identify the exact source/revision, verify behavior and license, explain compatibility and required changes, and keep sessions/databases separate. Do not move code without explicit direction.
 
 The user operates as a solo shop and says substantial policy, rules, and product work already exists across their applications and repositories. Record discovered rules and capabilities as they are found; do not make the user repeat work or treat “not found in QC Platform” as “does not exist in the portfolio.”
+
+Treat an unmapped, unverified, or missing-looking portfolio capability as an evidence-discovery task, not evidence of absence. Search saved repository trees and full body captures, artifact roots, branches, historical lineages, existing registers, and authorized connected sources before concluding it is absent; ask the user when a required source or permission is genuinely inaccessible.
+
+**Why:** The owner clarified that gaps in the agent's own knowledge often mean the evidence has not yet been found, and expects continued internal source searches or a direct request for help.
+
+**How to apply:** Preserve the exact source revision and inspection depth; distinguish unavailable, partly inspected, and fully inspected evidence; state the next useful search when a capability remains unresolved.
 
 Preserve research findings incrementally in the existing inventory's evidence
 and continuation records rather than relying on conversation recall or temporary
@@ -139,8 +169,8 @@ Rules as Code also includes the organizational and operational lifecycle: policy
 
 **How to apply:** Build role-appropriate policy and technical maintenance workflows with provenance, version history, effective-date scheduling, review and approval gates, regression evidence, audit trails, and safe rollback. Research relevant national and international Rules as Code guidance before claiming conformance, and turn applicable findings into product behavior and tests.
 
-Treat the JAWN portfolio as a U.S. social safety net operating system. SNAP QC and systemic error reduction are the first priority for QC Platform, not the boundaries of the portfolio or of an analytics assessment.
+Treat the JAWN portfolio as a white-label U.S. social-safety-net and tax operating system across every applicable program, jurisdiction, and service stage. The goal is a suite of real, independently usable products for residents, partners, agencies, and government/regulatory operators that can compete with products used around these systems; do not narrow the product vision to QC, prediction, or a compatibility layer. SNAP QC and systemic error reduction are QC Platform's first delivery, not the boundaries of the portfolio or analytics assessment. Product readiness or government approval must be evidenced separately and never inferred from this goal.
 
-**Why:** The owner explicitly clarified that JAWN’s scope extends to the full safety-net service lifecycle, not just predictions, QC, eligibility, or filing-error screens.
+**Why:** The owner reiterated the goal of an all-jurisdiction, white-label social safety net and tax operating system that can be delivered as actual products for use around government/regulatory systems, and said not to limit scope to the first QC slice.
 
-**How to apply:** Trace how residents, community partners, staff, policy teams, and agencies use the portfolio from access and application through decisions, delivery, renewals, appeals, filing, and program improvement. Consider shared foundations and cross-program effects, distinguish where analytics helps from where rules or workflow design are better, and keep sibling products independently owned and operated.
+**How to apply:** Trace how residents, community partners, staff, policy teams, agencies, and oversight users use the portfolio from access and application through decisions, delivery, renewals, appeals, filing, reconciliation, and program improvement. Build the full portfolio roadmap alongside the first independently governed QC Platform slice; distinguish where analytics helps from where rules or workflow design are better, keep sibling products independently owned and operated, and do not treat present implementation or compatibility as a ceiling.

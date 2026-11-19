@@ -7,7 +7,7 @@
  * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
  * Data handled: certified household figures (income, expenses, size), yes/no household facts used as fairness groups (elderly or disabled member, children, married couple, ABAWD share) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Reads the extra check work list only to leave flagged cases out. Labels are aggregate inputs to training only.
- * Access: none of its own. The caller authorises the read; it is used by tools and services that hold the second_look:configure permission.
+ * Access: none of its own. The caller authorises the read; the training route checks the agency's second_look:train or second_look:configure permission before calling it.
  */
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
@@ -157,6 +157,18 @@ export function labelReview(
     features,
     error,
     errorDollars: error ? Math.round(Math.abs(r.errorAmountCents) / 100) : 0,
+    ...(error
+      ? {
+          errorDirection:
+            r.item8 === 2
+              ? ('over' as const)
+              : r.item8 === 3
+                ? ('under' as const)
+                : r.item8 === 4
+                  ? ('ineligible' as const)
+                  : undefined,
+        }
+      : {}),
     groups: {
       household: band(ew.hh),
       office: r.office,
@@ -187,7 +199,7 @@ interface ClosedReviewRow {
  * X-16.52 to store the Federal finding (D-63). The cleared stage is read in SQL from stage_mark('cleared'), the same mark the
  * database protections use. A cleared case with no frozen result stops the load with 'no_frozen_result', as the export does.
  * A case the extra check list flagged onto a work list (arm 'flagged') never gives a label: its extra review would let the list judge itself.
- * @public The training job is to call this (plan Phase 1); no caller yet.
+ * @public The authorized training service calls this for agency-local, cleared random SNAP QC labels.
  */
 export async function loadLabelledCases(
   db: Db,

@@ -11,9 +11,11 @@
  */
 import type {ModelMonitoringService} from '../domain/model_monitoring.js';
 import type {FastifyInstance, FastifyRequest} from 'fastify';
+import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
 import type {SecondLookService} from '../domain/second_look_service.js';
 import type {SecondLookSettingsService} from '../domain/second_look_settings.js';
+import type {SecondLookTrainingService} from '../domain/second_look_training.js';
 import {
   deliveredListNames,
   SECOND_LOOK_DIR,
@@ -21,6 +23,12 @@ import {
 
 /** Largest evidence upload: labelled cases carry 19 features each. */
 const EVIDENCE_BODY_LIMIT = 64 * 1024 * 1024;
+const trainingRequestSchema = z
+  .object({
+    fromMonth: z.string().optional(),
+    toMonth: z.string().optional(),
+  })
+  .strict();
 
 export function registerSecondLookRoutes(
   app: FastifyInstance,
@@ -28,6 +36,7 @@ export function registerSecondLookRoutes(
     svc: SecondLookService;
     readCase: (p: Principal, id: string) => Promise<unknown>;
     settings: SecondLookSettingsService;
+    training: SecondLookTrainingService;
     monitoring: ModelMonitoringService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
     listDir?: string;
@@ -120,13 +129,24 @@ export function registerSecondLookRoutes(
   app.get('/api/second-look/evidence', async req =>
     d.settings.evidence.list(await d.principalOf(req)),
   );
+  app.get('/api/second-look/training', async req =>
+    d.training.list(await d.principalOf(req)),
+  );
+  app.post('/api/second-look/training', async req =>
+    d.training.request(
+      await d.principalOf(req),
+      trainingRequestSchema.parse(body(req)),
+    ),
+  );
   app.post(
     '/api/second-look/evidence',
     {bodyLimit: EVIDENCE_BODY_LIMIT},
     async req =>
       d.settings.evidence.prepare(
         await d.principalOf(req),
-        body(req) as Parameters<typeof d.settings.evidence.prepare>[1],
+        body(req) as unknown as Parameters<
+          typeof d.settings.evidence.prepare
+        >[1],
       ),
   );
 }

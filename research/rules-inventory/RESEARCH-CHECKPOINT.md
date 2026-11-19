@@ -56,6 +56,12 @@ first pass, and only then fetch changed or uncaptured GitHub bodies using the
 saved repository and branch census. No remote refresh was performed in this
 local pass.
 
+The durable path-level queue is
+[`local-source-review-queue.json`](local-source-review-queue.json): 93 unique
+unlinked paths, from 94 scan representations because one ZIP contributed two
+matching members. It is a content/lineage review queue, not a finding that any
+source or capability is absent.
+
 ## November 17: saved GitHub observations
 
 The `repository-census/` directory preserves responses from this research pass:

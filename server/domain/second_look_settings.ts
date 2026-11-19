@@ -289,14 +289,20 @@ export class SecondLookSettingsService {
    * Refuses to turn a list on when the delivery folder's manifest names a source (`source`) that has no open record in the model source register (X-3.5).
    * A folder whose manifest names no source holds only lists the agency learned from its own reviews, and needs no record.
    */
-  private async checkSource(next: string): Promise<void> {
+  private async checkSource(listFile: string, next: string): Promise<void> {
     let source: unknown;
     try {
-      source = (
-        JSON.parse(readFileSync(join(this.dir, 'MANIFEST.json'), 'utf8')) as {
-          source?: unknown;
-        }
-      ).source;
+      const manifest = JSON.parse(
+        readFileSync(join(this.dir, 'MANIFEST.json'), 'utf8'),
+      ) as {
+        source?: unknown;
+        learned?: Record<string, {source?: unknown}>;
+      };
+      // Learned candidates use the agency's own closed reviews, not the
+      // delivery source for sibling lists in the same manifest.
+      source = Object.hasOwn(manifest.learned ?? {}, listFile)
+        ? manifest.learned?.[listFile]?.source
+        : manifest.source;
     } catch {
       source = undefined;
     }
@@ -430,7 +436,7 @@ export class SecondLookSettingsService {
         'Prepare new evidence for the list as it is now, then propose the change',
       );
       evidenceId = ev.id;
-      await this.checkSource('Then propose the change');
+      await this.checkSource(listFile, 'Then propose the change');
     }
     const id = randomUUID();
     await this.db.query(
@@ -728,6 +734,7 @@ export class SecondLookSettingsService {
       );
     if (r.enabled)
       await this.checkSource(
+        r.list_file,
         'Or reject this change if the list cannot be used',
       );
     const done = await this.db.transaction(async tx => {

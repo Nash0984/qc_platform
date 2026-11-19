@@ -88,6 +88,8 @@ import {CorrectiveActionService} from './domain/corrective_actions.js';
 import {StaffService} from './domain/staff.js';
 import {SecondLookService} from './domain/second_look_service.js';
 import {SecondLookSettingsService} from './domain/second_look_settings.js';
+import {SecondLookTrainingService} from './domain/second_look_training.js';
+import {agencySecondLookDir} from './domain/second_look_rules.js';
 import {MappingRegistry} from './iee/field_mapping_approvals.js';
 import {IeeExtractStore} from './iee/saved_extracts.js';
 import {IeeRecompute} from './iee/recompute.js';
@@ -359,8 +361,13 @@ async function createCoreServices(d: Deps) {
     (listId, date, n) => alertSvc.announceFlagList(listId, date, n),
   );
   const trainingSvc = new TrainingService(d.db, d.cfg, audit, alertSvc);
-  const preApproval = new PreApprovalService(d.db, d.cfg, audit, () =>
-    caseKeyFrom(loadDataKey()),
+  const secondLookDir = agencySecondLookDir(d.cfg.agencyId);
+  const preApproval = new PreApprovalService(
+    d.db,
+    d.cfg,
+    audit,
+    () => caseKeyFrom(loadDataKey()),
+    secondLookDir,
   );
   const watch = new AccountWatch(d.db, d.cfg, audit, auth, d.key);
   registerAccountWatchRoutes(app, {watch, principalOf});
@@ -441,6 +448,7 @@ async function createCoreServices(d: Deps) {
     qaFlags,
     trainingSvc,
     preApproval,
+    secondLookDir,
     watch,
     dictSvc,
   };
@@ -451,7 +459,17 @@ function registerFeatureRoutes(
   d: Deps,
   c: Awaited<ReturnType<typeof createCoreServices>>,
 ): void {
-  const {app, audit, today, svc, qc, principalOf, alertSvc, qaFlags} = c;
+  const {
+    app,
+    audit,
+    today,
+    svc,
+    qc,
+    principalOf,
+    alertSvc,
+    qaFlags,
+    secondLookDir,
+  } = c;
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
     ieeStore = new IeeExtractStore(d.db, d.cfg, audit);
   const ieeSchedules = new IeeScheduleService(
@@ -485,10 +503,25 @@ function registerFeatureRoutes(
     caseKey: () => caseKeyFrom(loadDataKey()),
     principalOf,
   });
+  const secondLookSettings = new SecondLookSettingsService(
+    d.db,
+    d.cfg,
+    audit,
+    secondLookDir,
+  );
   registerSecondLookRoutes(app, {
     readCase: (pr, id) => svc.get(pr, id),
-    svc: new SecondLookService(d.db, d.cfg, audit, qc),
-    settings: new SecondLookSettingsService(d.db, d.cfg, audit),
+    svc: new SecondLookService(d.db, d.cfg, audit, qc, secondLookDir),
+    settings: secondLookSettings,
+    training: new SecondLookTrainingService(
+      d.db,
+      d.cfg,
+      audit,
+      qc,
+      secondLookSettings,
+      secondLookDir,
+    ),
+    listDir: secondLookDir,
     monitoring: new ModelMonitoringService(d.db, d.cfg, audit, alertSvc),
     principalOf,
   });

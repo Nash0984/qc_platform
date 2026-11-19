@@ -47,6 +47,14 @@ const dateTime = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
+const effectivePeriod = (record: Inventory['captured']['records'][number]) =>
+  `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`;
+const periodTags = (record: Inventory['captured']['records'][number]) => [
+  `effective:${effectivePeriod(record)}`,
+  ...(record.declaredTaxYear === null
+    ? []
+    : [`tax-year:${record.declaredTaxYear}`]),
+];
 
 /** Read-only source and runtime inventory. Counts describe records, never verified unique rules. */
 export function SourceInventory() {
@@ -58,6 +66,11 @@ export function SourceInventory() {
   const [downloading, setDownloading] = useState(false);
   const [visibleSources, setVisibleSources] = useState(30);
   const [visibleRecords, setVisibleRecords] = useState(20);
+  const [visibleProgramGroups, setVisibleProgramGroups] = useState(30);
+  const [selectedProgram, setSelectedProgram] = useState('');
+  const [selectedJurisdiction, setSelectedJurisdiction] = useState('');
+  const [selectedPeriod, setSelectedPeriod] = useState('');
+  const [selectedShape, setSelectedShape] = useState('');
   const needle = search.trim().toLowerCase();
   const sources = useMemo(
     () =>
@@ -105,23 +118,91 @@ export function SourceInventory() {
   );
   const capturedRecords = useMemo(
     () =>
-      (data?.captured.records ?? []).filter(record =>
+      (data?.captured.records ?? []).filter(
+        record =>
+          (!selectedProgram || record.canonicalProgram === selectedProgram) &&
+          (!selectedJurisdiction ||
+            record.jurisdiction === selectedJurisdiction) &&
+          (!selectedPeriod || periodTags(record).includes(selectedPeriod)) &&
+          (!selectedShape || record.kind === selectedShape) &&
+          [
+            record.id,
+            record.program,
+            record.canonicalProgram,
+            record.mappingStatus,
+            record.jurisdiction,
+            record.locator,
+            record.kind,
+            record.status,
+            record.declaredTaxYear ?? 'unknown',
+            effectivePeriod(record),
+            record.representation,
+            record.contentSha256,
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle),
+      ),
+    [
+      data,
+      needle,
+      selectedProgram,
+      selectedJurisdiction,
+      selectedPeriod,
+      selectedShape,
+    ],
+  );
+  const canonicalProgramGroups = useMemo(
+    () =>
+      data?.captured.canonicalByProgram.filter(group =>
         [
-          record.id,
-          record.program,
-          record.jurisdiction,
-          record.locator,
-          record.kind,
-          record.status,
-          record.declaredTaxYear ?? 'unknown',
-          record.representation,
-          record.contentSha256,
+          group.canonicalProgram,
+          group.mappingStatus,
+          ...group.rawAliases,
+          ...group.jurisdictions,
+          ...group.effectivePeriods,
+          ...group.taxYears,
         ]
           .join(' ')
           .toLowerCase()
           .includes(needle),
-      ),
+      ) ?? [],
     [data, needle],
+  );
+  const canonicalOccurrenceTotal =
+    data?.captured.canonicalByProgram.reduce(
+      (total, group) => total + group.occurrences,
+      0,
+    ) ?? 0;
+  const programOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          (data?.captured.records ?? []).map(record => record.canonicalProgram),
+        ),
+      ].sort(),
+    [data],
+  );
+  const jurisdictionOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          (data?.captured.records ?? []).map(record => record.jurisdiction),
+        ),
+      ].sort(),
+    [data],
+  );
+  const periodOptions = useMemo(
+    () =>
+      [...new Set((data?.captured.records ?? []).flatMap(periodTags))].sort(),
+    [data],
+  );
+  const shapeOptions = useMemo(
+    () =>
+      [
+        ...new Set((data?.captured.records ?? []).map(record => record.kind)),
+      ].sort(),
+    [data],
   );
   const priorFamilies = (data?.priorRegisters.sourceFamilies ?? []).filter(
     family =>
@@ -168,7 +249,7 @@ export function SourceInventory() {
             onClick={() => void download()}
             disabled={downloading}
           >
-            {downloading ? 'Preparing JSON…' : 'Download compatibility JSON'}
+            {downloading ? 'Preparing JSON…' : 'Download source register JSON'}
           </button>
           <button
             type="button"
@@ -466,6 +547,7 @@ export function SourceInventory() {
               Source rule records
             </h4>
             <p className="text-sm">
+              Showing {capturedRecords.length.toLocaleString()} matching of{' '}
               {data.captured.totalOccurrences.toLocaleString()} local
               occurrences; {data.captured.distinctPayloads.toLocaleString()}{' '}
               distinct payloads;{' '}
@@ -475,6 +557,218 @@ export function SourceInventory() {
               citations, logic, and complete original source object.{' '}
               {data.captured.limitation}
             </p>
+            <details className="rounded border p-3">
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                Canonical program coverage and installation
+              </summary>
+              <p className="mt-2 text-sm">
+                The source-record groups sum to{' '}
+                {canonicalOccurrenceTotal.toLocaleString()} occurrences; the
+                register reports{' '}
+                {data.captured.totalOccurrences.toLocaleString()}. Exact payload
+                hashes identify byte-equivalent extracted values, not unique
+                laws. Installed counts and statuses come from this instance;
+                exact matches do not prove a record is active, executable,
+                authoritative, or exercised by a test. Select a program to
+                inspect its cited source records below. Engine support, per-rule
+                test execution, and semantic body deduplication are not yet
+                joined to this register and are marked as such rather than
+                inferred.
+              </p>
+              {canonicalOccurrenceTotal !== data.captured.totalOccurrences && (
+                <Banner tone="warn">
+                  The grouped occurrence total does not reconcile with the
+                  source-record total. Review the machine-readable export before
+                  relying on this summary.
+                </Banner>
+              )}
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Canonical program coverage groups"
+                className="mt-3 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <table className="w-full min-w-[1440px] text-left text-xs">
+                  <thead>
+                    <tr>
+                      <th className="py-2 pr-3">Canonical program</th>
+                      <th className="pr-3">Source occurrences</th>
+                      <th className="pr-3">Distinct payload hashes</th>
+                      <th className="pr-3">
+                        Jurisdiction labels / periods / tax years
+                      </th>
+                      <th className="pr-3">Rule shapes</th>
+                      <th className="pr-3">Installed records and statuses</th>
+                      <th>Exact source-payload matches</th>
+                      <th className="pr-3">Engine support</th>
+                      <th className="pr-3">Per-rule test trace</th>
+                      <th>Substantive body deduplication</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {canonicalProgramGroups
+                      .slice(0, visibleProgramGroups)
+                      .map(group => (
+                        <tr
+                          key={group.canonicalProgram}
+                          className="border-t align-top"
+                        >
+                          <td className="py-2 pr-3">
+                            <button
+                              type="button"
+                              className="min-h-11 text-left font-semibold underline underline-offset-2"
+                              aria-label={`Show source records for ${group.canonicalProgram}`}
+                              onClick={() =>
+                                setSelectedProgram(group.canonicalProgram)
+                              }
+                            >
+                              {group.canonicalProgram}
+                            </button>
+                            <div>
+                              {group.mappingStatus === 'unresolved'
+                                ? 'Unresolved source label'
+                                : 'Mapped; original labels retained'}
+                            </div>
+                            <details className="mt-1">
+                              <summary className="min-h-11 cursor-pointer">
+                                {group.rawAliases.length} original labels
+                              </summary>
+                              <p className="max-w-xl whitespace-normal">
+                                {group.rawAliases.join(', ')}
+                              </p>
+                            </details>
+                          </td>
+                          <td className="py-2 pr-3">
+                            {group.occurrences.toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {group.distinctPayloads.toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {group.jurisdictions.length} jurisdictions
+                            <br />
+                            {group.effectivePeriods.length} effective periods
+                            <br />
+                            {group.taxYears.length} declared tax years
+                          </td>
+                          <td className="py-2 pr-3 whitespace-normal">
+                            {Object.entries(group.ruleShapes)
+                              .map(
+                                ([shape, count]) =>
+                                  `${readable(shape)}: ${count}`,
+                              )
+                              .join('; ') || 'None extracted'}
+                          </td>
+                          <td className="py-2 pr-3 whitespace-normal">
+                            {group.installedRecords.toLocaleString()}
+                            {Object.keys(group.installedStatuses).length >
+                              0 && (
+                              <>
+                                <br />
+                                {Object.entries(group.installedStatuses)
+                                  .map(
+                                    ([status, count]) =>
+                                      `${readable(status)}: ${count}`,
+                                  )
+                                  .join('; ')}
+                              </>
+                            )}
+                          </td>
+                          <td className="py-2">
+                            {group.exactInstalledPayloadMatches.toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {readable(group.runtimeSupportStatus)}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {readable(group.exercisedTestTraceStatus)}
+                          </td>
+                          <td className="py-2">
+                            {readable(group.substantiveBodyStatus)}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+              {canonicalProgramGroups.length > visibleProgramGroups && (
+                <button
+                  type="button"
+                  className="usa-button usa-button--outline mt-3"
+                  onClick={() => setVisibleProgramGroups(n => n + 30)}
+                >
+                  Show more program groups (
+                  {canonicalProgramGroups.length - visibleProgramGroups}{' '}
+                  remaining)
+                </button>
+              )}
+            </details>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="block space-y-1 text-sm font-medium">
+                <span>Canonical program family</span>
+                <select
+                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+                  value={selectedProgram}
+                  onChange={event => setSelectedProgram(event.target.value)}
+                >
+                  <option value="">All program families</option>
+                  {programOptions.map(value => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1 text-sm font-medium">
+                <span>Source jurisdiction label</span>
+                <select
+                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+                  value={selectedJurisdiction}
+                  onChange={event =>
+                    setSelectedJurisdiction(event.target.value)
+                  }
+                >
+                  <option value="">All jurisdiction labels</option>
+                  {jurisdictionOptions.map(value => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1 text-sm font-medium">
+                <span>Effective period or tax year</span>
+                <select
+                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+                  value={selectedPeriod}
+                  onChange={event => setSelectedPeriod(event.target.value)}
+                >
+                  <option value="">All periods</option>
+                  {periodOptions.map(value => (
+                    <option key={value} value={value}>
+                      {value
+                        .replace(/^effective:/, 'Effective ')
+                        .replace(/^tax-year:/, 'Tax year ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1 text-sm font-medium">
+                <span>Rule shape</span>
+                <select
+                  className="block min-h-11 w-full rounded border bg-background px-3 py-2"
+                  value={selectedShape}
+                  onChange={event => setSelectedShape(event.target.value)}
+                >
+                  <option value="">All rule shapes</option>
+                  {shapeOptions.map(value => (
+                    <option key={value} value={value}>
+                      {readable(value)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <ul className="space-y-2">
               {capturedRecords.slice(0, visibleRecords).map(record => (
                 <SourceInventoryRecord
