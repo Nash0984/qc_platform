@@ -495,14 +495,14 @@ content_type = "text/markdown"
 id = "g0k1pX4MAi8q4rEVE0Bup"
 uri = "file://generated-artifacts/reports/verification/living-policy-manual-reader-desktop.png"
 type = "image"
-title = "Actual application — living policy manual"
-description = "Authenticated Chromium screenshot of the application build using isolated synthetic fixtures, not the mockup sandbox."
+title = "Living policy manual — desktop"
+description = "Isolated browser-test view of the manual reader, edition selector, section contents, linked rules and source fingerprint."
 logical_id = "cde7247a-fdca-4e00-8277-e3dcded2c853"
-content_hash = "sha256:8312c10273d71ba1cefa8c98f8375659fe46793bfac8e83de5153b327ec5a878"
-size = 146717
-mtime_ms = 1794680719973
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/cde7247a-fdca-4e00-8277-e3dcded2c853/97296e6f-5b91-4e45-a0e3-ee8f9088de65"
-storage_version_token = "1794681018538488"
+content_hash = "sha256:386af9e62174608d6c691ef487f8896b0ea47b1def3a07763478b6035aef6045"
+size = 146640
+mtime_ms = 1795082542280
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/cde7247a-fdca-4e00-8277-e3dcded2c853/12a8fffe-eab5-4d0e-b274-77e37cf1f03a"
+storage_version_token = "1795082591271076"
 content_type = "image/png"
 
 [[outputs]]
@@ -587,4 +587,18 @@ size = 135666
 mtime_ms = 1795081617767
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/5208c4ab-299d-4586-b107-ff9497d0efd0/0307ef9f-d8be-41c6-a7ed-7371c5a1d2c2"
 storage_version_token = "1795082115877912"
+content_type = "image/png"
+
+[[outputs]]
+id = "UdgKS--aN1ZJMZWr3YlQ9"
+uri = "file://generated-artifacts/reports/verification/living-policy-manual-phone-chat.png"
+type = "image"
+title = "Living policy manual — phone chat"
+description = "Isolated browser-test view of the shared conversation, citations and mobile composer. The test configuration had no model provider, so it uses rule/source-only assistance."
+logical_id = "bc9eda4d-6d08-4250-bcf6-74d777676cb8"
+content_hash = "sha256:93c780ddda27a4faf155e851afa161233ef7e9f056ee3e1d45580703841f62f1"
+size = 118809
+mtime_ms = 1795082545700
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/bc9eda4d-6d08-4250-bcf6-74d777676cb8/708317bf-a992-423a-8264-4d77d7aa1535"
+storage_version_token = "1795082592584624"
 content_type = "image/png"
