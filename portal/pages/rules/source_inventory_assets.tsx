@@ -114,6 +114,7 @@ function SourceInventoryAssetsContent({
   needle: string;
 }) {
   const [programPage, setProgramPage] = useState(0);
+  const [canonicalPage, setCanonicalPage] = useState(0);
   const [supplementPage, setSupplementPage] = useState(0);
   const [supplementKind, setSupplementKind] = useState('all');
   const [workbookPage, setWorkbookPage] = useState(0);
@@ -128,6 +129,28 @@ function SourceInventoryAssetsContent({
           item.distinctPayloads,
           item.jurisdictions,
           item.undated,
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(needle),
+      ),
+    [data, needle],
+  );
+  const canonicalPrograms = useMemo(
+    () =>
+      data.captured.canonicalByProgram.filter(item =>
+        [
+          item.canonicalProgram,
+          item.mappingStatus,
+          item.occurrences,
+          item.distinctPayloads,
+          item.rawAliases.join(' '),
+          item.jurisdictions.join(' '),
+          item.effectivePeriods.join(' '),
+          item.taxYears.join(' '),
+          Object.keys(item.ruleShapes).join(' '),
+          item.installedRecords,
+          item.exactInstalledPayloadMatches,
         ]
           .join(' ')
           .toLowerCase()
@@ -205,12 +228,98 @@ function SourceInventoryAssetsContent({
 
   const pageSize = 20;
   const programRows = paged(programs, programPage, pageSize);
+  const canonicalRows = paged(canonicalPrograms, canonicalPage, pageSize);
   const supplementRows = paged(supplemental, supplementPage, pageSize);
   const workbookRows = paged(workbookSheets, workbookPage, pageSize);
   const captureRows = paged(captures, capturePage, pageSize);
 
   return (
     <div className="space-y-6">
+      <section
+        aria-labelledby="canonical-programs-heading"
+        className="space-y-3 border-t pt-4"
+      >
+        <div>
+          <h3 id="canonical-programs-heading" className="text-lg font-bold">
+            Reconciled program-family coverage
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Conservative aliases group obvious jurisdiction-prefixed labels;
+            original source labels remain attached to every occurrence.
+            Unresolved labels stay visible. Payload hashes are not a count of
+            unique legal rules, and an exact match to an installed record does
+            not prove it is active or exercised by tests.
+          </p>
+        </div>
+        {canonicalRows.length ? (
+          <ul className="divide-y border-y">
+            {canonicalRows.map(item => (
+              <li key={item.canonicalProgram} className="space-y-2 py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h4 className="font-semibold">{item.canonicalProgram}</h4>
+                  <Chip
+                    tone={item.mappingStatus === 'mapped' ? 'ok' : 'warn'}
+                  >
+                    {item.mappingStatus === 'mapped'
+                      ? 'Alias mapped'
+                      : 'Unresolved'}
+                  </Chip>
+                </div>
+                <p className="text-sm">
+                  {count(item.occurrences)} source occurrences ·{' '}
+                  {count(item.distinctPayloads)} distinct record payload hashes
+                  · {count(item.installedRecords)} installed runtime records ·{' '}
+                  {count(item.exactInstalledPayloadMatches)} exact payload
+                  matches
+                </p>
+                <p className="text-sm">
+                  {count(item.jurisdictions.length)} jurisdiction labels ·{' '}
+                  {count(item.effectivePeriods.length)} effective-period labels
+                  · {count(item.taxYears.length)} tax-year labels ·{' '}
+                  {count(Object.keys(item.ruleShapes).length)} source shapes
+                </p>
+                <details className="text-sm">
+                  <summary className="cursor-pointer">
+                    View retained aliases and shape counts
+                  </summary>
+                  <p className="mt-2 break-words">
+                    Original labels: {item.rawAliases.join(', ') || 'none'}
+                  </p>
+                  <p className="mt-1 break-words">
+                    Source shapes:{' '}
+                    {Object.entries(item.ruleShapes)
+                      .map(([shape, total]) => `${shape} (${count(total)})`)
+                      .join(', ') || 'none'}
+                  </p>
+                  <p className="mt-1 break-words">
+                    Installed shapes:{' '}
+                    {Object.entries(item.installedRuleShapes)
+                      .map(([shape, total]) => `${shape} (${count(total)})`)
+                      .join(', ') || 'none'}
+                  </p>
+                  <p className="mt-1 break-words">
+                    Installed record IDs:{' '}
+                    {item.installedRuleIds.join(', ') || 'none'}
+                  </p>
+                </details>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty>
+            {needle
+              ? 'No canonical program families match this search.'
+              : 'No canonical program-family summary was reported.'}
+          </Empty>
+        )}
+        <PageControls
+          label="Canonical program families"
+          page={canonicalPage}
+          pageSize={pageSize}
+          total={canonicalPrograms.length}
+          onPage={setCanonicalPage}
+        />
+      </section>
       <section
         aria-labelledby="captured-programs-heading"
         className="space-y-3 border-t pt-4"
@@ -220,9 +329,9 @@ function SourceInventoryAssetsContent({
             Captured records by source program code
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            These are source-declared codes as captured, not harmonized or
-            verified program names. They are not comparable to installed-program
-            groupings without review.
+            Original source labels remain visible here. See the separate
+            reconciled family view above for conservative aliases and unresolved
+            mappings; alias grouping does not verify policy applicability.
           </p>
         </div>
         {programRows.length ? (

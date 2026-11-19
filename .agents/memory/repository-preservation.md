@@ -62,3 +62,25 @@ requirement. Byte-equivalence work had displaced content reconciliation.
 Do not require rebuilding a valid saved corpus merely because local inputs or
 presentation files changed. Unmatched provider hashes do not establish unread
 sources or additional rules; reconcile provenance before scheduling reinspection.
+
+The owner has emphasized that a large, already-captured policy and repository
+source trove exists in the workspace and must be pointed out before making
+absence claims or rebuilding it. Start with the tracked corpus index and its
+preservation/research checkpoints, then use the local extracted body indexes,
+source bodies and repository captures that those documents map.
+
+Use the already synthesized datasets for their intended analyses. Do not repeat
+source intake, workbook extraction, repository capture, or rule projection
+unless a specific missing, stale, or incompatible input is demonstrated.
+
+**Why:** The owner reminded us that this material had already been found in the
+workspace, asked that future work explicitly point to it, and clarified that its
+existing synthesis should be used rather than recreated.
+
+**How to apply:** Verify the current workspace paths and use exact saved pointers;
+read the source/body indexes and preserved workbook/repository syntheses before
+starting another import. Trace the selected evidence into its actual intended
+rule, analytics, or workflow consumer; do not claim full semantic review if only
+indexes or selected bodies were read. The large extracted artifacts are ignored
+by Git, so if they are missing, follow the documented checksum-verified restore
+path and state the portability limit.

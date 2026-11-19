@@ -109,10 +109,38 @@ test('backtest: counts, precision, recall, lift and dollar recall', () => {
   assert.equal(r.baseRate.estimate, 2 / 6);
   assert.equal(r.precision.estimate, 0.5);
   assert.equal(r.recall.estimate, 0.5);
+  assert.deepEqual(r.confusion, {
+    truePositive: 1,
+    falsePositive: 1,
+    falseNegative: 1,
+    trueNegative: 3,
+  });
+  assert.equal(r.falseFlagRate.estimate, 1 / 4);
+  assert.equal(r.specificity.estimate, 3 / 4);
   assert.ok(Math.abs(r.lift! - 1.5) < 1e-9);
   assert.ok(r.liftLow! < r.lift!);
   assert.equal(r.dollarRecall, 0.75);
   assert.equal(r.dollarsPerFlag, 150);
+});
+
+test('backtest reports direction-specific capture and dollars when labels include direction', () => {
+  const cases = [
+    {...c('over', '2024-01', 1, true, 100), errorDirection: 'over' as const},
+    {...c('under', '2024-01', 0, true, 50), errorDirection: 'under' as const},
+    {
+      ...c('ineligible', '2024-01', 0, true, 25),
+      errorDirection: 'ineligible' as const,
+    },
+  ];
+  const r = backtest(cases, idx(1));
+  assert.equal(r.errorDirections.over.errors, 1);
+  assert.equal(r.errorDirections.over.flaggedErrors, 1);
+  assert.equal(r.errorDirections.over.dollarRecall, 1);
+  assert.equal(r.errorDirections.under.flaggedErrors, 0);
+  assert.equal(r.errorDirections.under.dollarRecall, 0);
+  assert.equal(r.errorDirections.ineligible.dollarRecall, 0);
+  assert.equal(r.errorDirections.unknown.errors, 0);
+  assert.equal(r.errorDirections.unknown.dollarRecall, null);
 });
 
 test('backtest: unavailable cases are counted apart and never as right or wrong', () => {
@@ -138,6 +166,8 @@ test('backtest: nothing scored or nothing flagged gives nulls, not zeros', () =>
   assert.equal(none.lift, null);
   assert.equal(none.dollarRecall, null);
   assert.equal(none.dollarsPerFlag, null);
+  assert.equal(none.falseFlagRate.estimate, null);
+  assert.equal(none.specificity.estimate, null);
   const noFlag = backtest([c('a', '2024-01', 0, true, 10)], idx(1));
   assert.equal(noFlag.nFlagged, 0);
   assert.equal(noFlag.precision.estimate, null);
@@ -146,6 +176,8 @@ test('backtest: nothing scored or nothing flagged gives nulls, not zeros', () =>
   const noErrors = backtest([c('a', '2024-01', 1, false)], idx(1));
   assert.equal(noErrors.lift, null);
   assert.equal(noErrors.recall.estimate, null);
+  assert.equal(noErrors.falseFlagRate.estimate, 1);
+  assert.equal(noErrors.specificity.estimate, 0);
 });
 
 test('backtest refuses a negative or non-finite dollar figure', () => {

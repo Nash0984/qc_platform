@@ -129,6 +129,191 @@ export interface ProjectedCapturedRule {
   representation: string;
 }
 
+export interface CanonicalProgramMapping {
+  canonicalProgram: string;
+  mappingStatus: 'mapped' | 'unresolved';
+  mappingBasis: string;
+}
+
+const PROGRAM_ALIASES: Record<string, string> = {
+  snap: 'SNAP',
+  sna: 'SNAP',
+  snap_qc: 'SNAP',
+  snap_quality_control: 'SNAP',
+  supplemental_nutrition_assistance_program: 'SNAP',
+  food_stamps: 'SNAP',
+  medicaid: 'Medicaid',
+  medical_assistance: 'Medicaid',
+  medassist: 'Medicaid',
+  chip: 'CHIP',
+  children_health_insurance_program: 'CHIP',
+  tanf: 'TANF',
+  temporary_assistance_for_needy_families: 'TANF',
+  ssi: 'SSI',
+  supplemental_security_income: 'SSI',
+  wic: 'WIC',
+  liheap: 'LIHEAP',
+  low_income_home_energy_assistance_program: 'LIHEAP',
+  ohep: 'LIHEAP',
+  ccdf: 'Child care assistance (CCDF)',
+  ccap: 'Child care assistance (CCDF)',
+  child_care: 'Child care assistance (CCDF)',
+  child_care_assistance: 'Child care assistance (CCDF)',
+  sebt: 'Summer EBT',
+  summer_ebt: 'Summer EBT',
+  nslp: 'National School Lunch Program',
+  school_meals: 'National School Lunch Program',
+  lifeline: 'Lifeline',
+  section8: 'Section 8 Housing Choice Voucher',
+  section_8: 'Section 8 Housing Choice Voucher',
+  eitc: 'Earned Income Tax Credit',
+  earned_income_tax_credit: 'Earned Income Tax Credit',
+  ctc: 'Child Tax Credit',
+  child_tax_credit: 'Child Tax Credit',
+  aotc: 'American Opportunity Tax Credit',
+  aoc: 'American Opportunity Tax Credit',
+  llc: 'Lifetime Learning Credit',
+  lifetime_learning_credit: 'Lifetime Learning Credit',
+  cdcc: 'Child and Dependent Care Credit',
+  dependent_care: 'Child and Dependent Care Credit',
+  savers_credit: 'Saver’s Credit',
+  cross_enrollment: 'Cross-program enrollment',
+  cross_program_enrollment: 'Cross-program enrollment',
+};
+const JURISDICTION_PREFIXES = new Set([
+  'ak',
+  'al',
+  'ar',
+  'as',
+  'az',
+  'ca',
+  'co',
+  'ct',
+  'dc',
+  'de',
+  'fl',
+  'ga',
+  'gu',
+  'hi',
+  'ia',
+  'id',
+  'il',
+  'in',
+  'ks',
+  'ky',
+  'la',
+  'ma',
+  'md',
+  'me',
+  'mi',
+  'mn',
+  'mo',
+  'mp',
+  'ms',
+  'mt',
+  'nc',
+  'nd',
+  'ne',
+  'nh',
+  'nj',
+  'nm',
+  'nv',
+  'ny',
+  'nyc',
+  'oh',
+  'ok',
+  'or',
+  'pa',
+  'phl',
+  'pr',
+  'ri',
+  'sc',
+  'sd',
+  'tn',
+  'tx',
+  'ut',
+  'va',
+  'vi',
+  'vt',
+  'wa',
+  'wi',
+  'wv',
+  'wy',
+  'chi',
+  'cook',
+]);
+const canonicalKey = (value: string) =>
+  value.trim().toLowerCase().replace(/[ -]+/g, '_').replace(/_+/g, '_');
+
+/**
+ * Conservative family aliasing for source labels. The original label stays on
+ * every record; unknown values remain unresolved rather than being guessed.
+ */
+export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
+  const key = canonicalKey(raw);
+  const explicitLocal: Record<string, string> = {
+    cook_disability_exemption: 'Cook County disability exemption',
+    cook_homeowner_exemption: 'Cook County homeowner exemption',
+    cook_senior_exemption: 'Cook County senior exemption',
+    cook_senior_freeze: 'Cook County senior freeze',
+    chi_citykey: 'Chicago CityKey',
+    chi_emergency_aid: 'Chicago emergency aid',
+    chi_ubr: 'Chicago Utility Billing Relief',
+    phl_bsrp: 'Philadelphia Basic Systems Repair Program',
+    phl_city_id: 'Philadelphia City ID',
+    phl_homestead: 'Philadelphia Homestead Exemption',
+    phl_tax_freeze: 'Philadelphia property tax freeze',
+    phl_wage_tax_refund: 'Philadelphia wage tax refund',
+  };
+  if (explicitLocal[key])
+    return {
+      canonicalProgram: explicitLocal[key]!,
+      mappingStatus: 'mapped',
+      mappingBasis: 'explicit local-program label',
+    };
+  if (key === 'md_liheap')
+    return {
+      canonicalProgram: 'LIHEAP',
+      mappingStatus: 'mapped',
+      mappingBasis: 'explicit Maryland energy-assistance alias',
+    };
+  if (key === 'md_ohep')
+    return {
+      canonicalProgram: 'Maryland Office of Home Energy Programs',
+      mappingStatus: 'mapped',
+      mappingBasis: 'explicit Maryland program label',
+    };
+  if (key.startsWith('cross_enrollment_'))
+    return {
+      canonicalProgram: 'Cross-program enrollment',
+      mappingStatus: 'mapped',
+      mappingBasis: 'explicit cross-program alias',
+    };
+  const taxPrefix = key.startsWith('tax_') ? key.slice(4) : key;
+  const exact = PROGRAM_ALIASES[key] ?? PROGRAM_ALIASES[taxPrefix];
+  if (exact)
+    return {
+      canonicalProgram: exact,
+      mappingStatus: 'mapped',
+      mappingBasis: PROGRAM_ALIASES[key] ? 'exact alias' : 'tax-code alias',
+    };
+  const split = /^([a-z]{2,4})_(.+)$/.exec(key);
+  if (split && JURISDICTION_PREFIXES.has(split[1]!)) {
+    const family = PROGRAM_ALIASES[split[2]!];
+    if (family)
+      return {
+        canonicalProgram: family,
+        mappingStatus: 'mapped',
+        mappingBasis: `jurisdiction-prefixed alias (${split[1]})`,
+      };
+  }
+  return {
+    canonicalProgram: `Unresolved program label: ${raw}`,
+    mappingStatus: 'unresolved',
+    mappingBasis: 'no approved alias mapping',
+  };
+}
+
 /** Shape projection preserves native codes; it neither translates nor executes logic. */
 export function projectCapturedRule(
   candidate: unknown,
@@ -536,28 +721,29 @@ export function captureLocalRuleMetadata(
   parsedSnapshots: ReadonlyMap<string, unknown>,
 ) {
   const installedHashes = new Set(installed.map(r => digest(canonicalJson(r))));
-  const records: (NonNullable<ReturnType<typeof projectCapturedRule>> & {
-    termKeys: {
-      program: string;
-      jurisdiction: string;
-      kind: string;
-      status: string;
-      representation: string;
-      product: string | null;
-    };
-    identity: string;
-    occurrenceId: string;
-    contentSha256: string;
-    capturedValueSha256: string;
-    capturedValueJsonPointer: string;
-    sourceId: string;
-    locator: string;
-    jsonPointer: string;
-    matchesInstalledPayload: boolean;
-    inspection: InventorySource['inspection'];
-    authorityVerified: false;
-    interpretation: string;
-  })[] = [];
+  const records: (NonNullable<ReturnType<typeof projectCapturedRule>> &
+    CanonicalProgramMapping & {
+      termKeys: {
+        program: string;
+        jurisdiction: string;
+        kind: string;
+        status: string;
+        representation: string;
+        product: string | null;
+      };
+      identity: string;
+      occurrenceId: string;
+      contentSha256: string;
+      capturedValueSha256: string;
+      capturedValueJsonPointer: string;
+      sourceId: string;
+      locator: string;
+      jsonPointer: string;
+      matchesInstalledPayload: boolean;
+      inspection: InventorySource['inspection'];
+      authorityVerified: false;
+      interpretation: string;
+    })[] = [];
   const sourceDetails: CapturedRuleSourceDetail[] = [];
   const extractionCoverage = [];
   for (const source of sources.filter(s => s.extraction === 'parsed')) {
@@ -615,6 +801,7 @@ export function captureLocalRuleMetadata(
           : null);
       records.push({
         ...rule,
+        ...canonicalProgramOf(rule.program),
         termKeys: {
           program: inventoryTermKey('program', rule.program),
           jurisdiction: inventoryTermKey('jurisdiction', rule.jurisdiction),
@@ -702,6 +889,134 @@ export function captureLocalRuleMetadata(
         undated: group.filter(r => r.effective.from === null).length,
       };
     });
+  const canonicalPrograms = new Map<
+    string,
+    {
+      canonicalProgram: string;
+      mappingStatus: 'mapped' | 'unresolved';
+      occurrences: number;
+      distinctPayloads: Set<string>;
+      rawAliases: Set<string>;
+      jurisdictions: Set<string>;
+      effectivePeriods: Set<string>;
+      taxYears: Set<string>;
+      ruleShapes: Map<string, number>;
+      installedRecords: number;
+      installedRuleIds: Set<string>;
+      installedRuleShapes: Map<string, number>;
+      installedStatuses: Map<string, number>;
+      exactInstalledPayloadMatches: number;
+    }
+  >();
+  for (const record of records) {
+    let group = canonicalPrograms.get(record.canonicalProgram);
+    if (!group) {
+      group = {
+        canonicalProgram: record.canonicalProgram,
+        mappingStatus: record.mappingStatus,
+        occurrences: 0,
+        distinctPayloads: new Set(),
+        rawAliases: new Set(),
+        jurisdictions: new Set(),
+        effectivePeriods: new Set(),
+        taxYears: new Set(),
+        ruleShapes: new Map(),
+        installedRecords: 0,
+        installedRuleIds: new Set(),
+        installedRuleShapes: new Map(),
+        installedStatuses: new Map(),
+        exactInstalledPayloadMatches: 0,
+      };
+      canonicalPrograms.set(record.canonicalProgram, group);
+    }
+    group.occurrences++;
+    group.distinctPayloads.add(record.contentSha256);
+    group.rawAliases.add(record.program);
+    group.jurisdictions.add(record.jurisdiction);
+    group.effectivePeriods.add(
+      record.effective.from || record.effective.to
+        ? `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`
+        : 'undated',
+    );
+    if (record.declaredTaxYear !== null)
+      group.taxYears.add(String(record.declaredTaxYear));
+    group.ruleShapes.set(
+      record.kind,
+      (group.ruleShapes.get(record.kind) ?? 0) + 1,
+    );
+    if (record.matchesInstalledPayload) group.exactInstalledPayloadMatches++;
+  }
+  for (const record of installed) {
+    const mapping = canonicalProgramOf(record.program);
+    let group = canonicalPrograms.get(mapping.canonicalProgram);
+    if (!group) {
+      group = {
+        canonicalProgram: mapping.canonicalProgram,
+        mappingStatus: mapping.mappingStatus,
+        occurrences: 0,
+        distinctPayloads: new Set(),
+        rawAliases: new Set(),
+        jurisdictions: new Set(),
+        effectivePeriods: new Set(),
+        taxYears: new Set(),
+        ruleShapes: new Map(),
+        installedRecords: 0,
+        installedRuleIds: new Set(),
+        installedRuleShapes: new Map(),
+        installedStatuses: new Map(),
+        exactInstalledPayloadMatches: 0,
+      };
+      canonicalPrograms.set(mapping.canonicalProgram, group);
+    }
+    group.rawAliases.add(record.program);
+    group.jurisdictions.add(record.jurisdiction);
+    group.effectivePeriods.add(
+      record.effective.from || record.effective.to
+        ? `${record.effective.from ?? 'unknown'}..${record.effective.to ?? 'open'}`
+        : 'undated',
+    );
+    group.installedRecords++;
+    group.installedRuleIds.add(record.id);
+    group.installedRuleShapes.set(
+      record.kind,
+      (group.installedRuleShapes.get(record.kind) ?? 0) + 1,
+    );
+    group.installedStatuses.set(
+      record.status,
+      (group.installedStatuses.get(record.status) ?? 0) + 1,
+    );
+  }
+  const canonicalByProgram = [...canonicalPrograms.values()]
+    .sort((a, b) => a.canonicalProgram.localeCompare(b.canonicalProgram))
+    .map(group => ({
+      canonicalProgram: group.canonicalProgram,
+      mappingStatus: group.mappingStatus,
+      occurrences: group.occurrences,
+      distinctPayloads: group.distinctPayloads.size,
+      rawAliases: [...group.rawAliases].sort(),
+      jurisdictions: [...group.jurisdictions].sort(),
+      effectivePeriods: [...group.effectivePeriods].sort(),
+      taxYears: [...group.taxYears].sort(),
+      ruleShapes: Object.fromEntries(
+        [...group.ruleShapes.entries()].sort(([a], [b]) => a.localeCompare(b)),
+      ),
+      installedRecords: group.installedRecords,
+      installedRuleIds: [...group.installedRuleIds].sort(),
+      installedRuleShapes: Object.fromEntries(
+        [...group.installedRuleShapes.entries()].sort(([a], [b]) =>
+          a.localeCompare(b),
+        ),
+      ),
+      installedStatuses: Object.fromEntries(
+        [...group.installedStatuses.entries()].sort(([a], [b]) =>
+          a.localeCompare(b),
+        ),
+      ),
+      exactInstalledPayloadMatches: group.exactInstalledPayloadMatches,
+      runtimeSupportStatus: 'not_assessed' as const,
+      exercisedTestTraceStatus: 'not_linked' as const,
+      substantiveBodyStatus: 'not_semantically_deduplicated' as const,
+    }));
   const glossaryTerms: {domain: InventoryTermDomain; term: string}[] = [];
   for (const record of records) {
     glossaryTerms.push(
@@ -734,6 +1049,7 @@ export function captureLocalRuleMetadata(
     sourceDetails,
     glossary: buildInventoryGlossary(glossaryTerms),
     byProgram: programs,
+    canonicalByProgram,
     extractionCoverage,
     totalOccurrences: records.length,
     distinctPayloads: new Set(records.map(r => r.contentSha256)).size,

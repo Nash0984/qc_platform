@@ -22,6 +22,7 @@ import {
   inventoryRuleIdentity,
   projectCapturedRule,
   captureLocalRuleMetadata,
+  canonicalProgramOf,
 } from '../server/rules/inventory.js';
 import {
   buildInventoryGlossary,
@@ -52,6 +53,24 @@ test('structured counts describe actual arrays, not filenames or comments', () =
     inventoryRuleIdentity({...rule, program: 'TAX'}),
     inventoryRuleIdentity({...rule, program: 'BENEFIT'}),
   );
+});
+
+test('canonical program aliases normalize consistently without merging local programs', () => {
+  assert.equal(canonicalProgramOf('SNAP QC').canonicalProgram, 'SNAP');
+  assert.equal(canonicalProgramOf('nyc_sna').canonicalProgram, 'SNAP');
+  assert.equal(
+    canonicalProgramOf('tax_eitc').canonicalProgram,
+    'Earned Income Tax Credit',
+  );
+  assert.equal(
+    canonicalProgramOf('md_ohep').canonicalProgram,
+    'Maryland Office of Home Energy Programs',
+  );
+  assert.notEqual(
+    canonicalProgramOf('phl_bsrp').canonicalProgram,
+    canonicalProgramOf('phl_homestead').canonicalProgram,
+  );
+  assert.equal(canonicalProgramOf('phl_loop').mappingStatus, 'unresolved');
 });
 
 test('local discovery includes prior sources outside historical subfolder allowlists', async () => {
@@ -304,6 +323,21 @@ test('database, ontology, tax and parameter captures stay separate from runtime 
     const sources = await collectInventorySources(root, snapshots);
     const captured = captureLocalRuleMetadata(sources, [], snapshots);
     assert.equal(captured.totalOccurrences, 3);
+    assert.equal(
+      captured.canonicalByProgram.reduce(
+        (sum, group) => sum + group.occurrences,
+        0,
+      ),
+      captured.totalOccurrences,
+    );
+    assert.ok(
+      captured.canonicalByProgram.every(
+        group =>
+          group.runtimeSupportStatus === 'not_assessed' &&
+          group.exercisedTestTraceStatus === 'not_linked' &&
+          group.substantiveBodyStatus === 'not_semantically_deduplicated',
+      ),
+    );
     assert.deepEqual(
       captured.byProgram.map(p => p.program),
       ['housing', 'native_tax', 'synthetic_tax'],

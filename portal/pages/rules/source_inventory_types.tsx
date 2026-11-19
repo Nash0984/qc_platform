@@ -41,6 +41,9 @@ export interface SourceCapture {
 export interface CapturedRecord {
   id: string;
   program: string;
+  canonicalProgram: string;
+  mappingStatus: 'mapped' | 'unresolved';
+  mappingBasis: string;
   jurisdiction: string;
   kind: string;
   status: string;
@@ -179,6 +182,25 @@ export interface Inventory {
   };
   captured: {
     records: CapturedRecord[];
+    canonicalByProgram: {
+      canonicalProgram: string;
+      mappingStatus: 'mapped' | 'unresolved';
+      occurrences: number;
+      distinctPayloads: number;
+      rawAliases: string[];
+      jurisdictions: string[];
+      effectivePeriods: string[];
+      taxYears: string[];
+      ruleShapes: Record<string, number>;
+      installedRecords: number;
+      installedRuleIds: string[];
+      installedRuleShapes: Record<string, number>;
+      installedStatuses: Record<string, number>;
+      exactInstalledPayloadMatches: number;
+      runtimeSupportStatus: 'not_assessed';
+      exercisedTestTraceStatus: 'not_linked';
+      substantiveBodyStatus: 'not_semantically_deduplicated';
+    }[];
     byProgram: {
       program: string;
       termKey: string;

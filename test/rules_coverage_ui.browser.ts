@@ -207,18 +207,43 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       assert.equal(url.origin, 'https://github.com');
       assert.match(url.pathname, /^\/Nash0984\/jawnarch\/blob\/[a-f0-9]{40}\//);
       assert.match((await anchor.getAttribute('rel'))!, /noopener/);
+      const exportButton = page.getByRole('button', {
+        name: 'Download source register JSON',
+        exact: true,
+      });
       const downloaded = page.waitForEvent('download');
-      await page
-        .getByRole('button', {
-          name: 'Download compatibility JSON',
-          exact: true,
-        })
-        .click();
+      await exportButton.click();
       const download = await downloaded;
       assert.equal(download.suggestedFilename(), 'rules-inventory.json');
       const exported = JSON.parse(
         readFileSync(await download.path(), 'utf8'),
       ) as InventoryExportResponse;
+      const groupedOccurrences = exported.captured.canonicalByProgram.reduce(
+        (sum, group) => sum + group.occurrences,
+        0,
+      );
+      assert.equal(groupedOccurrences, exported.captured.totalOccurrences);
+      assert.ok(
+        exported.captured.canonicalByProgram.every(
+          group =>
+            group.runtimeSupportStatus === 'not_assessed' &&
+            group.exercisedTestTraceStatus === 'not_linked' &&
+            group.substantiveBodyStatus === 'not_semantically_deduplicated',
+        ),
+      );
+      await page
+        .getByText('Canonical program coverage and installation', {
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole('button', {name: 'Show source records for SNAP'})
+        .click();
+      assert.equal(
+        await page.getByLabel('Canonical program family').inputValue(),
+        'SNAP',
+      );
+      await page.getByLabel('Canonical program family').selectOption('');
       assert.ok(exported.workbookCapture);
       assert.ok(exported.databaseSchemaCapture);
       const inventoryTerms = new Map(

@@ -172,6 +172,11 @@ export function SourceInventoryRecord({
         .
       </p>
       <p>
+        Canonical program family: {record.canonicalProgram} (
+        {record.mappingStatus}; {record.mappingBasis}). Original source program
+        label remains {record.program}.
+      </p>
+      <p>
         Tax year declared in source:{' '}
         {record.declaredTaxYear ?? 'Unknown / not recorded'}
       </p>

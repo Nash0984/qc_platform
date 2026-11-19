@@ -9,7 +9,7 @@
  * Data handled: Case numbers and decisions on the work list; counts, rates, list names, user ids and free-text reasons elsewhere. A past-cases file chosen on the Settings tab is read in the browser (to list its groups), sent once for scoring and not kept; the server stores only counts and rates.
  * Access: Open the page with second_look:work, second_look:read, second_look:run or second_look:configure. Deciding a case needs second_look:work; starting a run needs second_look:run; proposing a change or preparing evidence needs second_look:configure; approving a change needs the QC director (qc_director) with step-up. The server checks the same permissions.
  */
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import {ApiError, api, has, fmtD, fmtM, S, roleName} from '@/lib/api';
 import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
@@ -51,10 +51,29 @@ interface Back {
   flagRate: Interval;
   baseRate: Interval;
   precision: Interval;
+  falseFlagRate?: Interval;
+  specificity?: Interval;
+  confusion?: {
+    truePositive: number;
+    falsePositive: number;
+    falseNegative: number;
+    trueNegative: number;
+  };
   recall: Interval;
   lift: number | null;
   liftLow: number | null;
   dollarRecall: number | null;
+  errorDirections?: Record<
+    'over' | 'under' | 'ineligible' | 'unknown',
+    {
+      errors: number;
+      flaggedErrors: number;
+      recall: Interval;
+      errorDollars: number;
+      flaggedErrorDollars: number;
+      dollarRecall: number | null;
+    }
+  >;
 }
 interface Fair {
   groupName: string;
@@ -113,6 +132,59 @@ interface SettingsView {
     rolesText: string;
   } | null;
   changes: Change[];
+}
+interface TrainingMetrics {
+  nCases: number;
+  nScored: number;
+  nUnavailable: number;
+  nUnavailableErrors: number;
+  nFlagged: number;
+  flagRate: Interval;
+  baseRate: Interval;
+  precision: Interval;
+  falseFlagRate: Interval;
+  specificity: Interval;
+  confusion: {
+    truePositive: number;
+    falsePositive: number;
+    falseNegative: number;
+    trueNegative: number;
+  };
+  recall: Interval;
+  lift: number | null;
+  liftLow: number | null;
+  dollarRecall: number | null;
+  dollarsPerFlag: number | null;
+  errorDirections: NonNullable<Back['errorDirections']>;
+}
+interface TrainingRun {
+  id: string;
+  status: 'candidate' | 'no_result' | 'evidence_failed';
+  createdAt: string;
+  candidateFile: string | null;
+  candidateSha256: string | null;
+  inputSha256: string | null;
+  trainingCodeSha256: string | null;
+  scoringCodeSha256: string | null;
+  evidenceId: string | null;
+  evidencePassed: boolean | null;
+  training: {year: string[]; nCases: number; nErrors: number};
+  validation: {year: string | null; nCases: number; nErrors: number};
+  evaluation: {
+    year: string | null;
+    nCases: number;
+    nErrors: number;
+    candidate: TrainingMetrics | null;
+    approvedBaseline: {
+      listFile: string;
+      version: number;
+      metrics: TrainingMetrics;
+    } | null;
+    fairness: Fair | null;
+  };
+  skipped: Record<string, number>;
+  noResultReason: string | null;
+  evidenceFailure: string | null;
 }
 interface Run {
   id: string;
@@ -278,6 +350,21 @@ function Backtest({b, label}: {b: Back; label: string}) {
           <dt>Share of all errors that were flagged</dt>
           <dd>{ci(b.recall)}</dd>
         </div>
+        {b.falseFlagRate && (
+          <div className="flex justify-between gap-3">
+            <dt>False flags among non-error cases</dt>
+            <dd>
+              {b.confusion?.falsePositive ?? 'Not recorded'} ·{' '}
+              {ci(b.falseFlagRate)}
+            </dd>
+          </div>
+        )}
+        {b.specificity && (
+          <div className="flex justify-between gap-3">
+            <dt>Non-error cases not flagged</dt>
+            <dd>{ci(b.specificity)}</dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3">
           <dt>How much more often flagged cases had errors</dt>
           <dd>
@@ -290,6 +377,38 @@ function Backtest({b, label}: {b: Back; label: string}) {
           <dt>Share of error dollars caught</dt>
           <dd>{pct(b.dollarRecall)}</dd>
         </div>
+        {b.errorDirections && (
+          <div className="sm:col-span-2">
+            <dt className="font-semibold">Error direction and dollars</dt>
+            <dd className="mt-1 overflow-x-auto">
+              <table className="w-full whitespace-nowrap text-left text-xs">
+                <thead>
+                  <tr>
+                    <th className="py-1 pr-3">Direction</th>
+                    <th className="pr-3">Errors flagged</th>
+                    <th className="pr-3">Error dollars</th>
+                    <th>Share of dollars caught</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(b.errorDirections).map(([direction, row]) => (
+                    <tr key={direction} className="border-t">
+                      <td className="py-1 pr-3 capitalize">{direction}</td>
+                      <td className="pr-3">
+                        {row.flaggedErrors} / {row.errors}
+                      </td>
+                      <td className="pr-3">
+                        ${row.flaggedErrorDollars.toLocaleString()} / $
+                        {row.errorDollars.toLocaleString()}
+                      </td>
+                      <td>{pct(row.dollarRecall)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   );
@@ -320,63 +439,65 @@ function EvidenceCard({e}: {e: Evidence}) {
             No year was held back for testing: the data covers one year or less.
           </p>
         )}
-        {e.fairness && (
-          <div className="mt-3">
-            <div className="font-semibold">
-              Groups by {e.fairness.groupName}
-            </div>
-            {!e.fairness.comparable && (
-              <p className="text-warn">
-                Fewer than two groups had enough cases to compare.
-              </p>
-            )}
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label={`Groups by ${e.fairness.groupName}: error-free cases flagged, errors found, flags and share of flags`}
-              className="mt-1 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <table className="w-full whitespace-nowrap text-left text-xs">
-                <thead>
-                  <tr>
-                    <th className="py-1 pr-3">Group</th>
-                    <th className="pr-3">Cases</th>
-                    <th className="pr-3">Flagged with no error</th>
-                    <th className="pr-3">Errors found</th>
-                    <th className="pr-3">Flagged</th>
-                    <th>Share of flags</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {e.fairness.rows.map(r => (
-                    <tr key={r.group} className="border-t">
-                      <td className="py-1 pr-3">
-                        {r.group}
-                        {r.status === 'insufficient_data'
-                          ? ' (too few to compare)'
-                          : ''}
-                      </td>
-                      <td className="pr-3">{r.n}</td>
-                      <td className="pr-3">{pct(r.falseFlagRate.estimate)}</td>
-                      <td className="pr-3">{pct(r.recall.estimate)}</td>
-                      <td className="pr-3">
-                        {r.nFlagged} ({pct(r.flagRate.estimate)})
-                      </td>
-                      <td>{pct(r.burdenShare)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {e.fairness.findings.map(f => (
-              <p key={f} className="mt-1 text-xs">
-                {f}
-              </p>
-            ))}
-          </div>
-        )}
+        {e.fairness && <FairnessSummary fair={e.fairness} />}
       </details>
     </li>
+  );
+}
+
+function FairnessSummary({fair}: {fair: Fair}) {
+  return (
+    <div className="mt-3">
+      <div className="font-semibold">Groups by {fair.groupName}</div>
+      {!fair.comparable && (
+        <p className="text-warn">
+          Fewer than two groups had enough cases to compare.
+        </p>
+      )}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={`Groups by ${fair.groupName}: error-free cases flagged, errors found, flags and share of flags`}
+        className="mt-1 overflow-x-auto focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <table className="w-full whitespace-nowrap text-left text-xs">
+          <thead>
+            <tr>
+              <th className="py-1 pr-3">Group</th>
+              <th className="pr-3">Cases</th>
+              <th className="pr-3">Flagged with no error</th>
+              <th className="pr-3">Errors found</th>
+              <th className="pr-3">Flagged</th>
+              <th>Share of flags</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fair.rows.map(r => (
+              <tr key={r.group} className="border-t">
+                <td className="py-1 pr-3">
+                  {r.group}
+                  {r.status === 'insufficient_data'
+                    ? ' (too few to compare)'
+                    : ''}
+                </td>
+                <td className="pr-3">{r.n}</td>
+                <td className="pr-3">{ci(r.falseFlagRate)}</td>
+                <td className="pr-3">{ci(r.recall)}</td>
+                <td className="pr-3">
+                  {r.nFlagged} ({pct(r.flagRate.estimate)})
+                </td>
+                <td>{pct(r.burdenShare)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {fair.findings.map(f => (
+        <p key={f} className="mt-1 text-xs">
+          {f}
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -687,7 +808,15 @@ function RolePick({
   );
 }
 
-function SettingsTab() {
+function SettingsTab({
+  trainingPreset,
+}: {
+  trainingPreset: {
+    id: string;
+    candidateFile: string;
+    evidenceId: string;
+  } | null;
+}) {
   const view = useApi<SettingsView>('/api/second-look/settings');
   const lists = useApi<{lists: string[]}>('/api/second-look/lists');
   const ev = useApi<Evidence[]>('/api/second-look/evidence');
@@ -709,6 +838,16 @@ function SettingsTab() {
   const [cases, setCases] = useState<unknown[] | null>(null);
   const [fileErr, setFileErr] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
+  useEffect(() => {
+    if (!trainingPreset) return;
+    setListFile(trainingPreset.candidateFile);
+    setEvidenceId(trainingPreset.evidenceId);
+    setRoles('core');
+    setEnabled('on');
+    setReason(
+      `Review trained candidate ${trainingPreset.id} with its held-out evidence.`,
+    );
+  }, [trainingPreset?.id]);
   const echk = useCheck([
     ['list', !!listFile, 'Choose a rule list'],
     ['file', !!cases, fileErr || 'Choose the file of past cases'],
@@ -1220,6 +1359,193 @@ function SettingsTab() {
   );
 }
 
+function TrainingTab({
+  onUseCandidate,
+}: {
+  onUseCandidate: (run: TrainingRun) => void;
+}) {
+  const runs = useApi<TrainingRun[]>('/api/second-look/training');
+  const [busy, setBusy] = useState(false);
+  const request = async () => {
+    setBusy(true);
+    try {
+      const result = await api<TrainingRun>(
+        'POST',
+        '/api/second-look/training',
+        {},
+      );
+      toast.success(
+        result.status === 'no_result'
+          ? 'Training stopped safely; no candidate was created.'
+          : 'Candidate and held-out evaluation are ready.',
+      );
+      void runs.reload();
+    } catch (e) {
+      err(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (runs.loading) return <Loading />;
+  if (runs.error) return <ErrorBox e={runs.error} />;
+  const mayTrain = has('second_look:train') || has('second_look:configure');
+  return (
+    <div className="space-y-4">
+      <Banner tone="info">
+        Training uses only this agency’s eligible, closed random SNAP QC
+        reviews. Training, validation, and the final evaluation are separated by
+        sample year. A candidate is never activated by training; it needs the
+        existing evidence and human approval process.
+      </Banner>
+      {mayTrain && (
+        <Panel
+          title="Train from completed reviews"
+          hint="The request excludes cases previously flagged by the list and uses frozen QC findings as labels. Only aggregate run details are retained."
+        >
+          <Button disabled={busy} onClick={request}>
+            {busy ? 'Training…' : 'Request training'}
+          </Button>
+        </Panel>
+      )}
+      {runs.data?.length ? (
+        runs.data.map(run => (
+          <Panel
+            key={run.id}
+            title={
+              run.status === 'no_result'
+                ? 'No candidate created'
+                : `Candidate ${run.candidateFile ?? ''}`
+            }
+            hint={`${fmtD(run.createdAt)} · ${run.status === 'candidate' ? 'Not active' : run.status === 'evidence_failed' ? 'Evidence could not be prepared' : 'No result'}`}
+          >
+            {run.status === 'no_result' ? (
+              <Banner tone="warn">
+                {run.noResultReason ??
+                  'The available reviews did not support a reliable candidate.'}
+              </Banner>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm">
+                  Training: {run.training.nCases} cases ({run.training.nErrors}{' '}
+                  errors) in {run.training.year.join(', ') || 'no years'}.
+                  Validation: {run.validation.nCases} cases in{' '}
+                  {run.validation.year ?? 'not available'}. Untouched
+                  evaluation: {run.evaluation.nCases} cases in{' '}
+                  {run.evaluation.year ?? 'not available'}.
+                </p>
+                {run.evaluation.candidate && (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <Stat
+                      label="Evaluation precision"
+                      value={ci(run.evaluation.candidate.precision)}
+                    />
+                    <Stat
+                      label="Evaluation recall"
+                      value={ci(run.evaluation.candidate.recall)}
+                    />
+                    <Stat
+                      label="Cases flagged"
+                      value={`${run.evaluation.candidate.nFlagged} / ${run.evaluation.candidate.nScored}`}
+                    />
+                    <Stat
+                      label="Unscorable cases"
+                      value={`${run.evaluation.candidate.nUnavailable} (${run.evaluation.candidate.nUnavailableErrors} errors)`}
+                    />
+                    <Stat
+                      label="False flags"
+                      value={`${run.evaluation.candidate.confusion.falsePositive} · ${ci(run.evaluation.candidate.falseFlagRate)}`}
+                    />
+                    <Stat
+                      label="Specificity"
+                      value={ci(run.evaluation.candidate.specificity)}
+                    />
+                  </div>
+                )}
+                {run.evaluation.fairness && (
+                  <FairnessSummary fair={run.evaluation.fairness} />
+                )}
+                <p className="text-sm">
+                  Random-baseline error rate:{' '}
+                  {pct(run.evaluation.candidate?.baseRate.estimate)}.
+                  {run.evaluation.approvedBaseline
+                    ? ` Approved list ${listLabel(run.evaluation.approvedBaseline.listFile)} (version ${run.evaluation.approvedBaseline.version}) precision: ${ci(run.evaluation.approvedBaseline.metrics.precision)}; recall: ${ci(run.evaluation.approvedBaseline.metrics.recall)}.`
+                    : ' No active approved list was available for a same-year comparison.'}
+                </p>
+                <p className="text-sm">
+                  Evidence:{' '}
+                  {run.evidencePassed === true
+                    ? 'all existing promotion checks passed'
+                    : run.evidencePassed === false
+                      ? 'one or more promotion checks did not pass'
+                      : 'not available'}
+                  {run.evidenceId ? ` · ${run.evidenceId}` : ''}
+                </p>
+                {run.evidenceFailure && (
+                  <Banner tone="warn">{run.evidenceFailure}</Banner>
+                )}
+                {run.evidencePassed && run.candidateFile && run.evidenceId && (
+                  <Button onClick={() => onUseCandidate(run)}>
+                    Review in settings
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  This evaluation is evidence about these agency reviews only;
+                  it is not an official SNAP payment error rate or a claim of
+                  national accuracy. False-flag rates and group differences are
+                  included in the saved fairness evidence.
+                </p>
+              </div>
+            )}
+            <details className="mt-3 rounded border p-3">
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                Reproducibility fingerprints
+              </summary>
+              <p className="mb-2 text-xs text-muted-foreground">
+                These hashes identify the in-memory training inputs and code
+                versions without saving case identifiers or feature rows.
+              </p>
+              <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="font-semibold">Input data</dt>
+                  <dd className="break-all font-mono">
+                    {run.inputSha256 ?? 'Not recorded for this earlier run'}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="font-semibold">
+                    Training and evaluation code
+                  </dt>
+                  <dd className="break-all font-mono">
+                    {run.trainingCodeSha256 ??
+                      'Not recorded for this earlier run'}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="font-semibold">Candidate scoring code</dt>
+                  <dd className="break-all font-mono">
+                    {run.scoringCodeSha256 ??
+                      'Not recorded for this earlier run'}
+                  </dd>
+                </div>
+                {run.candidateSha256 && (
+                  <div className="min-w-0">
+                    <dt className="font-semibold">Candidate list</dt>
+                    <dd className="break-all font-mono">
+                      {run.candidateSha256}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </details>
+          </Panel>
+        ))
+      ) : (
+        <Empty>No training requests have been recorded.</Empty>
+      )}
+    </div>
+  );
+}
+
 /** The extra check list: the work list for people who look at cases, and the settings and evidence for those who govern it. */
 export default function SecondLookList() {
   const mayWork =
@@ -1227,9 +1553,16 @@ export default function SecondLookList() {
     has('second_look:read') ||
     has('second_look:run');
   const mayGovern = has('second_look:configure') || has('second_look:read');
+  const mayTrain = has('second_look:train') || has('second_look:configure');
+  const [trainingPreset, setTrainingPreset] = useState<{
+    id: string;
+    candidateFile: string;
+    evidenceId: string;
+  } | null>(null);
   const [tab, setTab] = useUrlTab(mayWork ? 'work' : 'settings', [
     ...(mayWork ? ['work'] : []),
     ...(mayGovern ? ['settings'] : []),
+    ...(mayTrain ? ['training'] : []),
   ]);
   return (
     <>
@@ -1243,6 +1576,9 @@ export default function SecondLookList() {
           {mayGovern && (
             <TabsTrigger value="settings">Settings and evidence</TabsTrigger>
           )}
+          {mayTrain && (
+            <TabsTrigger value="training">Model training</TabsTrigger>
+          )}
         </TabsList>
         {mayWork && (
           <TabsContent value="work">
@@ -1251,7 +1587,22 @@ export default function SecondLookList() {
         )}
         {mayGovern && (
           <TabsContent value="settings">
-            <SettingsTab />
+            <SettingsTab trainingPreset={trainingPreset} />
+          </TabsContent>
+        )}
+        {mayTrain && (
+          <TabsContent value="training">
+            <TrainingTab
+              onUseCandidate={run => {
+                if (!run.candidateFile || !run.evidenceId) return;
+                setTrainingPreset({
+                  id: run.id,
+                  candidateFile: run.candidateFile,
+                  evidenceId: run.evidenceId,
+                });
+                setTab('settings');
+              }}
+            />
           </TabsContent>
         )}
       </Tabs>

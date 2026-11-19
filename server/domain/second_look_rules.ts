@@ -9,15 +9,19 @@
  * Data handled: rule lists and the numeric features of one case (no names, addresses or identifiers); nothing is stored here.
  * Access: none - pure computation and a read of vendored files and of the scoring code files; the caller decides who may screen a case.
  */
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {
   closeSync,
+  copyFileSync,
+  existsSync,
   fstatSync,
+  mkdirSync,
   openSync,
   readFileSync,
-  existsSync,
   readSync,
+  renameSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import {basename, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -506,6 +510,55 @@ export function deliveredListNames(dir: string): string[] {
 
 /** Where the delivered rule lists and their manifest live. */
 export const SECOND_LOOK_DIR = 'settings/screening/giannella-snap-qc';
+
+/**
+ * Each agency gets its own manifest and learned-list directory. Shared delivered
+ * lists are copied from the product bundle; agency-trained artifacts never share
+ * a filesystem namespace or list inventory with another agency.
+ */
+export function agencySecondLookDir(agencyId: string): string {
+  const suffix = createHash('sha256')
+    .update(agencyId)
+    .digest('hex')
+    .slice(0, 24);
+  const dir = join(SECOND_LOOK_DIR, 'agencies', suffix);
+  mkdirSync(join(dir, 'lists'), {recursive: true});
+  mkdirSync(join(dir, 'cards'), {recursive: true});
+  const base = JSON.parse(
+    readFileSync(join(SECOND_LOOK_DIR, 'MANIFEST.json'), 'utf8'),
+  ) as {
+    sha256?: Record<string, string>;
+    [key: string]: unknown;
+  };
+  const manifestPath = join(dir, 'MANIFEST.json');
+  const previous = existsSync(manifestPath)
+    ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+        sha256?: Record<string, string>;
+        learned?: Record<string, {cardFile?: string}>;
+      })
+    : {};
+  for (const file of Object.keys(base.sha256 ?? {})) {
+    const target = join(dir, 'lists', file);
+    const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`;
+    copyFileSync(join(SECOND_LOOK_DIR, 'lists', file), temporary);
+    renameSync(temporary, target);
+  }
+  const learned = previous.learned ?? {};
+  const learnedDigests = Object.fromEntries(
+    Object.keys(learned)
+      .filter(file => previous.sha256?.[file])
+      .map(file => [file, previous.sha256![file]]),
+  );
+  const merged = {
+    ...base,
+    sha256: {...base.sha256, ...learnedDigests},
+    ...(Object.keys(learned).length ? {learned} : {}),
+  };
+  const tmp = `${manifestPath}.${process.pid}.${randomUUID()}.tmp`;
+  writeFileSync(tmp, JSON.stringify(merged, null, 2) + '\n');
+  renameSync(tmp, manifestPath);
+  return dir;
+}
 
 export const strataOf = (hh: number): Stratum => {
   if (!Number.isInteger(hh) || hh < 1)

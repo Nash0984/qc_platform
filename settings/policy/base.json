@@ -163,6 +163,7 @@
         "person:review",
         "second_look:run",
         "second_look:read",
+        "second_look:train",
         "iee:load",
         "iee:read",
         "wage:load"

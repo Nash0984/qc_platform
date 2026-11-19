@@ -7,7 +7,7 @@
  * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
  * @remarks
  * Data handled: labelled cases are read in memory to compute counts and rates and are not stored; only a digest of the file, the digests of the rule list that was scored and of the scoring code that scored it, counts, rates, group names and user ids are kept. Labels must come from random-sample cases only (a caller attests to this).
- * Access: `second_look:configure` to prepare evidence (human only); `second_look:configure` or `second_look:read` to view it.
+ * Access: `second_look:configure` or `second_look:train` to prepare evidence (human only); `second_look:configure` or `second_look:read` to view it.
  */
 import {createHash, randomUUID} from 'node:crypto';
 import type {Db} from '../db/client.js';
@@ -91,6 +91,22 @@ export interface EvidenceRecord {
   preparedBy: string;
   preparedByName: string | null;
   preparedAt: string;
+}
+interface EvidencePrepareInput {
+  listFile: string;
+  roles?: string;
+  cases: unknown;
+  groupName?: string;
+  health?: {labelled: number; rollingPrecision: number | null};
+  requireHealth?: boolean;
+  attestRandomSample: boolean;
+}
+interface EvidencePrepareResult {
+  id: string;
+  gates: Gate[];
+  pass: boolean;
+  warnings: string[];
+  summary: string[];
 }
 /** One row of the second-look evidence table, with the preparer's name joined in. */
 interface EvidenceRow {
@@ -414,28 +430,38 @@ export class SecondLookEvidenceService {
 
   async prepare(
     p: Principal,
-    input: {
-      listFile: string;
-      roles?: string;
-      cases: unknown;
-      groupName?: string;
-      health?: {labelled: number; rollingPrecision: number | null};
-      requireHealth?: boolean;
-      attestRandomSample: boolean;
-    },
-  ): Promise<{
-    id: string;
-    gates: Gate[];
-    pass: boolean;
-    warnings: string[];
-    summary: string[];
-  }> {
+    input: EvidencePrepareInput,
+  ): Promise<EvidencePrepareResult> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure'))
       return this.deny(
         p,
         'second_look.evidence.prepare',
         'no permission to prepare second-look evidence',
       );
+    return this.prepareAuthorized(p, input);
+  }
+
+  /** The learner may prepare evidence only for labels it loaded from that agency's cleared random QC sample. */
+  async prepareForTraining(
+    p: Principal,
+    input: EvidencePrepareInput,
+  ): Promise<EvidencePrepareResult> {
+    if (
+      p.kind !== 'human' ||
+      !this.policy.hasAny(p, ['second_look:configure', 'second_look:train'])
+    )
+      return this.deny(
+        p,
+        'second_look.training.evidence.prepare',
+        'no permission to prepare evidence for a training candidate',
+      );
+    return this.prepareAuthorized(p, input);
+  }
+
+  private async prepareAuthorized(
+    p: Principal,
+    input: EvidencePrepareInput,
+  ): Promise<EvidencePrepareResult> {
     if (input.attestRandomSample !== true)
       throw new DomainError(
         'attestation_required',

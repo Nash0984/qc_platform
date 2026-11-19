@@ -7,7 +7,19 @@ SPDX-License-Identifier: LicenseRef-Proprietary
 
 Written 2026-11-07. The row-level table is `ml-capabilities.csv` beside this file: one row for every capability found, with its source file and line, commit, status, programs and the decision for its family.
 
-## The answer
+## Current reconciliation — 2026-11-19
+
+This file and its 455 observations are a **November 7 historical harvest**, not a current portfolio capability census. The 455 rows include duplicate source occurrences, documentation, research, stubs, wired and unwired behavior; 43 family labels are not 43 verified current products. Its route-absence and “what is missing” statements must not be reused as current claims without checking the named repository, artifact, branch, and commit.
+
+The checked-out QC Platform now has an authorized agency-scoped SNAP training route and portal workflow through its existing label loader, learner, publisher, evidence service, evaluation, and approval paths. The dated source-to-product reconciliation and open review queue are in [`portfolio-analytics-roadmap.json`](portfolio-analytics-roadmap.json); the product report is [`research/qc-platform-competitive-analysis.md`](../../../research/qc-platform-competitive-analysis.md).
+
+For that first QC slice, the current path uses only closed, cleared, random active SNAP QC reviews from the agency; cases previously flagged by the advisory list are excluded. Certified pre-review facts are features; the later frozen QC result is the label. The workflow uses chronological training/validation/untouched-evaluation years, shows false flags, coverage, group differences and error direction/dollars where supported, records input and code fingerprints, prepares existing evidence, and never activates a candidate. Insufficient data returns a reason. No real agency records were used; synthetic tests prove behavior, not model accuracy. Forecasted case-error rates are not the official payment error rate, and calibration is not reported because the candidate emits no probability.
+
+The coverage and source register now exposes open-ended canonical groupings, original aliases, unresolved labels, source occurrences, exact payload hashes, jurisdiction labels, periods, tax years, and installed-record status from the same register as its JSON export. Engine support, per-rule test linkage, and semantic substantive-body deduplication are explicitly marked unassessed/unlinked; the counts do not establish program or nationwide coverage. The wider product and source review remains partly read: the saved tree census enumerates repositories, but 93 file-level leads still need lineage/content review, non-default branch content is not fully reconciled, and captured bodies are not equivalent to current executable behavior.
+
+**Policy boundary:** keep binding/program authority, agency-specific policy, owner product controls, engineering guidance, and field-impact evidence separate. 7 CFR 275.11 protects the official SNAP sample boundary; the advisory training path does not change sample selection or eligibility. Human eligibility decisions are a product requirement. IRS confidentiality and IRC 7216 constraints apply separately to tax-return information. NIST AI RMF is voluntary guidance. Do not carry forward the old blanket statements that every predictive aid needs an FNS promotion gate or that employment-selection standards create an automatic SNAP model-release gate without identifying current, directly applicable authority. See the primary and contextual sources in the current product assessment.
+
+## The answer at the November 7 snapshot
 
 The code holds many machine-learning screens and routes, but few learned models. Of 455 capabilities found, 24 rows record weights learned from data: 22 in code and 2 in documents. They come from 7 sources:
 
@@ -19,7 +31,7 @@ The code holds many machine-learning screens and routes, but few learned models.
 - **A forecast fit.**
 - **Vendor embeddings.**
 
-The 12 per-program error predictors in JAWN run on hand-set weights, and nothing feeds them review results. qc_platform already holds the best-governed piece: the Extra check list, with a learner, a back-test, fairness gates and approval. What it lacks is a training job, a monthly drift and fairness watch, generated model cards, an FNS approval switch, and models for programs other than SNAP.
+At that snapshot, 12 per-program error predictors in JAWN were reported as using hand-set weights, and selected implementations had no review-result feedback. QC Platform had a SNAP Extra check list with a learner, back-test, fairness reporting and approval, but no operational training route. The later route-status claim is superseded above; all other items need current code and primary-authority review before being called missing.
 
 Real-world rules decide the design:
 
@@ -59,11 +71,11 @@ Our own back-test fails that fairness screen today. Households with earned incom
   - **Rebuild:** the source idea is right, but the code cannot be trusted.
   - **Raise:** the owner decides. Rule 14 forbids leaving a capability out on the builder's own judgment.
 
-## What qc_platform has today
+## What qc_platform had at the November 7 snapshot
 
 - **Extra check list:**
   - Built and wired: a screen, rule lists, 19 case features, evidence with a back-test, a hold-out year and Wilson intervals, a fairness report, 6 promotion gates, approval by a second person, and a model identity register.
-  - Training does not run: `learnRules` (`server/domain/second_look_train.ts:274`) and `publishLearned` (`second_look_publish.ts:63`) have tests but no route, job or script.
+  - At that snapshot, training did not run operationally: `learnRules` (`server/domain/second_look_train.ts:274`) and `publishLearned` (`second_look_publish.ts:63`) had tests but no route, job or script. This was superseded by the November 19 workflow above.
   - Monitoring has no screen: `model_monitoring` compares results with the approved precision, but no screen calls it.
 - **Back-test, 2026-11-07, on public USDA QC data** (train October 2021 to June 2022, test FY2023, 43,776 cases, base rate 11.4%):
   - 10% of cases flagged: 50.5% precision, recall 46.5%, lift 4.44, 60.6% of error dollars caught.
@@ -102,7 +114,7 @@ Our own back-test fails that fairness screen today. Households with earned incom
   - On main, tax chat sends form data to Gemini unscrubbed. Branch `sec001-public-tax-gemini-allowlist-2026-10-20` fixes it.
   - The accuracy report computes precision and recall wrong (`qcAccuracyReport.service.ts:128`).
 
-## What is only planned
+## What was only planned in the November 7 sources
 
 The Drive and Notion plans describe 52 capabilities that no code builds. The main ones:
 
@@ -117,7 +129,7 @@ The Drive and Notion plans describe 52 capabilities that no code builds. The mai
 - **A PER cost-share simulator.**
 - **An FNS approval gate.**
 
-## What is missing everywhere
+## What appeared missing in the November 7 harvest
 
 - No learned error model for any program other than SNAP.
 - No randomized holdout arm reported as such, and no measure of error dollars per review hour.
