@@ -560,3 +560,31 @@ mtime_ms = 1794712639405
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d5efdfcd-ac18-4575-bf62-e3e5a3f6556f/1e8cc834-d5b3-4ca5-8c43-0d523d2c758a"
 storage_version_token = "1794712681453352"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "DRd_35g60EkIgf9Jh-3uX"
+uri = "file://generated-artifacts/reports/verification/reviewer-tasks-1280.png"
+type = "image"
+title = "Reviewer tasks — desktop"
+description = "Screenshot from the isolated browser test. It shows the My tasks page with a case expanded, task statuses, deadlines, and links into the existing case workflow."
+logical_id = "42c09ebc-3433-46cd-b4f9-0e7cbdd55ed0"
+content_hash = "sha256:f4d460e8046d7a3f4fcbdb76a1b5d65a61c33c185e4382bebb1a7db56f0afd79"
+size = 169398
+mtime_ms = 1795081612588
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/42c09ebc-3433-46cd-b4f9-0e7cbdd55ed0/25d4663e-d1d3-4264-9c26-4b84280c683d"
+storage_version_token = "1795082114396991"
+content_type = "image/png"
+
+[[outputs]]
+id = "16tIKDx9axJ8UCzOMxTwu"
+uri = "file://generated-artifacts/reports/verification/reviewer-tasks-390.png"
+type = "image"
+title = "Reviewer tasks — phone"
+description = "Screenshot from the same isolated browser test at a 390px viewport, showing the responsive My tasks page."
+logical_id = "5208c4ab-299d-4586-b107-ff9497d0efd0"
+content_hash = "sha256:4f6d773fd3d32d35049b62cc5983005b3eeb1400be64af5c3c53a7552dceafc9"
+size = 135666
+mtime_ms = 1795081617767
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/5208c4ab-299d-4586-b107-ff9497d0efd0/0307ef9f-d8be-41c6-a7ed-7371c5a1d2c2"
+storage_version_token = "1795082115877912"
+content_type = "image/png"
