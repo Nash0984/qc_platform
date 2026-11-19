@@ -75,6 +75,8 @@ Sibling repositories are read-only references for comparison and ideas; sibling 
 
 Research and competitor findings must feed product development, not end at a report. For each material finding, verify current coverage and identify a concrete improvement with acceptance tests, a regression safeguard for an existing strength, or a reasoned decision not to adopt it. Seek to resolve unverified claims with available source and integration access; record specific blockers when verification cannot be completed.
 
+For the sibling analytics and QC architecture review, the owner clarified that a source comparison is not completion: useful, missing capabilities should become working QC Platform systems. The source boundary still applies; implement the verified capabilities with QC’s own data, permissions, rules, and tests rather than copying sibling code.
+
 For workflow and product-improvement requests, deliver application code and tests, not new reports or documents unless explicitly requested. The user repeatedly clarified that competitive intelligence should inform implementation rather than become a documentation deliverable.
 
 The owner expects completed work to reach the main application through the merge process; a handoff or isolated checkpoint is only an interim state, not the desired endpoint.

@@ -21,6 +21,7 @@ import {
   reviewResultsCsv,
 } from '../domain/state_review_report.js';
 import {forecastErrorRate} from '../domain/error_rate_forecast.js';
+import {reviewIntakeForecast} from '../domain/review_intake_forecast.js';
 import {
   federalAgreement,
   federalAgreementCsv,
@@ -35,6 +36,37 @@ export function registerAnalyticsRoutes(h: Hub): void {
   const {app, d, audit, auth, qc, svc, principalOf} = h;
   // ---------- analytics, coaching ----------
   app.get('/api/analytics', async req => svc.analytics(await principalOf(req)));
+  app.get('/api/reports/review-intake-forecast', async req => {
+    const p = await principalOf(req);
+    const allowed =
+      p.kind === 'human' &&
+      auth.policy.has(p, 'coaching:read:unit') &&
+      auth.policy.has(p, 'coaching:read:state');
+    if (!allowed) {
+      await audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'report.review_intake_forecast',
+        resourceType: 'report',
+        outcome: 'deny',
+      });
+      throw new AuthError('forbidden', 'Not permitted', 403);
+    }
+    const forecast = await reviewIntakeForecast(
+      d.db,
+      d.cfg.agencyId,
+      d.cfg.accountManagement.workHours.timeZone,
+    );
+    await audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'report.review_intake_forecast',
+      resourceType: 'report',
+      outcome: 'success',
+      detail: {months: forecast.history.length, status: forecast.status},
+    });
+    return forecast;
+  });
   // X-16.7: a planning estimate of next month's case error rate with the method used and a range. Not the official rate. Same released-cases source and access rules as the review results report.
   app.get('/api/reports/error-rate-forecast', async req => {
     const p = await principalOf(req);
