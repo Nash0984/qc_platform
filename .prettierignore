@@ -1,7 +1,16 @@
 # Generated, vendored or data files that keep their own layout.
+.cache/
+.config/
+.local/
+.pythonlibs/
+.ruff_cache/
+.upm/
 .venv/
 package-lock.json
 portal/pnpm-lock.yaml
+attached_assets/
+coverage/
+generated-artifacts/
 public/
 portal/public/
 data/
@@ -18,3 +27,8 @@ docs/LOAD_TEST.md
 # Written by analysis/qc_platform/extract_topology.py and the modernize-map viewer template; rerunning them owns the layout.
 analysis/**/topology.json
 analysis/**/TOPOLOGY.html
+# Local session notes and full-repository worktrees are not project source.
+.claude/handoff/
+.claude/worktrees/
+# Generated verification output.
+test-results/

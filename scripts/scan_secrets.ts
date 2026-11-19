@@ -2,25 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Scans text files in the repository for secrets (private keys, cloud and API tokens, connection strings with passwords, hard-coded secret assignments) that belong in the host's secret store. Prints file, line and kind of each hit and exits 1 if any are found; plainly marked examples are allowed.
+ * @file Scans tracked and non-ignored text files for private keys, API tokens, password-bearing connection strings and hard-coded secret assignments. Prints file, line and kind of each hit and exits 1 if any are found; plainly marked examples are allowed.
  * @module scripts/scan_secrets
  * @see DE-10.6 (cited in the original script comment)
  * @remarks
- * Data handled: reads repository files and reports only file, line number and kind of match, never the matched secret text; no personal data is stored.
- * Access: run by a developer or CI job from the command line against a folder (default: current); needs read access to the files only, with no credentials.
+ * Data handled: reads tracked and non-ignored repository text; reports only file, line number and kind of match, never the matched text.
+ * Access: read-only in a Git working tree; Git-ignored local files and environment state are not read.
  */
-import {readdirSync, readFileSync, statSync} from 'node:fs';
-import {join, relative} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {lstatSync, readFileSync} from 'node:fs';
+import {join, relative, resolve} from 'node:path';
 
-const root = process.argv[2] ?? '.';
-const SKIP = new Set([
-  'node_modules',
-  '.git',
-  '.cache',
-  'dist',
-  'data',
-  'coverage',
-]);
+const root = resolve(process.argv[2] ?? '.');
 const PATTERNS: [string, RegExp][] = [
   [
     'private key block',
@@ -46,27 +39,48 @@ const ALLOW =
 const TEXT = /\.(ts|tsx|js|mjs|cjs|json|sql|sh|env|ya?ml|toml|md|txt|html)$/i;
 
 const hits: string[] = [];
-function walk(dir: string) {
-  for (const name of readdirSync(dir)) {
-    if (SKIP.has(name)) continue;
-    const p = join(dir, name),
-      st = statSync(p);
-    if (st.isDirectory()) {
-      walk(p);
-      continue;
-    }
-    if ((!TEXT.test(name) && !name.startsWith('.env')) || st.size > 2_000_000)
-      continue;
-    readFileSync(p, 'utf8')
-      .split('\n')
-      .forEach((line, i) => {
-        for (const [label, re] of PATTERNS)
-          if (re.test(line) && !ALLOW.test(line))
-            hits.push(`${relative(root, p)}:${i + 1}  ${label}`);
-      });
-  }
+let files: string[];
+try {
+  files = execFileSync(
+    'git',
+    [
+      '-C',
+      root,
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '-z',
+    ],
+    {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+  )
+    .split('\0')
+    .filter(Boolean);
+} catch {
+  console.error(
+    'Secret scan requires a Git working tree and could not list its files.',
+  );
+  process.exit(2);
 }
-walk(root);
+for (const name of files) {
+  if (!TEXT.test(name) && !name.startsWith('.env')) continue;
+  const p = join(root, name);
+  let st;
+  try {
+    st = lstatSync(p);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+    throw error;
+  }
+  if (!st.isFile() || st.size > 2_000_000) continue;
+  readFileSync(p, 'utf8')
+    .split('\n')
+    .forEach((line, i) => {
+      for (const [label, re] of PATTERNS)
+        if (re.test(line) && !ALLOW.test(line))
+          hits.push(`${relative(root, p)}:${i + 1}  ${label}`);
+    });
+}
 if (hits.length) {
   console.error(`Possible secrets found (${hits.length}):\n${hits.join('\n')}`);
   process.exit(1);

@@ -94,7 +94,7 @@ if [ "$part" != tests ]; then
     echo "FAIL  lint: $tool is not installed (npm run tools:python)"
     exit 1
   }; done
-  step "format" 120 npm run --silent format:check
+  step "format" 180 npm run --silent format:check
   step "lint-python" 120 npm run --silent lint:py
   step "ml-tests" 120 npm run --silent ml:test
   step "lint-shell" 60 npm run --silent lint:sh

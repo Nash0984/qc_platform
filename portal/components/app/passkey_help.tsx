@@ -5,6 +5,7 @@
  * @file Provides a top-level retry path when embedded browsers restrict WebAuthn.
  * @module components/app/passkey_help
  * @remarks Uses only the current app URL; no credentials or session tokens are copied.
+ * Data handled: Current page URL (path, query and fragment) used as the same-app new-tab link.
  * Access: informational only; existing authentication and authorization still apply.
  */
 export function PasskeyHelp() {
