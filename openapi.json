@@ -1580,6 +1580,17 @@
         }
       }
     },
+    "/api/reports/review-intake-forecast": {
+      "get": {
+        "tags": ["reports"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/reports/error-rate-forecast": {
       "get": {
         "tags": ["reports"],

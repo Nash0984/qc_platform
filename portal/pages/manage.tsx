@@ -20,9 +20,11 @@ import {
   useCheck,
 } from '@/components/app/form';
 import {useState} from 'react';
+import {ReviewIntakeForecast} from '@/components/app/review_intake_forecast';
 import {
   S,
   api,
+  has,
   money,
   cite,
   fmtM,
@@ -89,6 +91,9 @@ export function Unit() {
         title="Unit workload"
         sub="Shows workload only. Error counts are left out so no one is rewarded for finding fewer errors (QC Policy Memo 16-02)."
       />
+      {has('coaching:read:state') && has('coaching:read:unit') && (
+        <ReviewIntakeForecast />
+      )}
       <Panel className="mb-4 overflow-x-auto p-0">
         <Table aria-label="Workload and rework by reviewer">
           <TableHeader>
