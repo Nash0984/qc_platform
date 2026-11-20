@@ -324,6 +324,38 @@ test('the living manual presents source-grounded chat alongside the source', asy
       'the response is visually identified as the assistant',
     );
     await conversation.getByText('Verified sources', {exact: true}).waitFor();
+    const manualSource = conversation
+      .getByRole('button', {
+        name: /^Source \d+: Synthetic policy source for UI verification/,
+      })
+      .first();
+    const sourceDialog = page.getByRole('dialog');
+    await manualSource.click();
+    const quote = sourceDialog.locator('blockquote');
+    const original = await quote.innerText();
+    assert.match(original, /TEST FIXTURE ONLY/);
+    const citationText = sourceDialog.getByText(
+      /^Synthetic policy source for UI verification \(2026\) section \d+$/,
+    );
+    const citation = await citationText.innerText();
+    await page.keyboard.press('Escape');
+    await sourceDialog.waitFor({state: 'hidden'});
+    await conversation
+      .getByRole('button', {name: 'Your conversations'})
+      .click();
+    await conversation
+      .getByRole('complementary', {name: 'Your conversations'})
+      .getByRole('listitem')
+      .getByRole('button')
+      .click();
+    await conversation
+      .getByRole('button', {name: 'Your conversations'})
+      .waitFor();
+    await manualSource.click();
+    assert.equal(await quote.innerText(), original);
+    assert.equal(await citationText.innerText(), citation);
+    await page.keyboard.press('Escape');
+    await sourceDialog.waitFor({state: 'hidden'});
 
     await page.setViewportSize({width: 390, height: 844});
     await page.locator('#manual-conversation').scrollIntoViewIfNeeded();

@@ -195,7 +195,8 @@ test('X-10.1: an exchange stores asker, provider, question, passages, computed v
   assert.equal(row.provider, r.provider);
   assert.equal(row.question, 'What is the standard deduction for a household?');
   assert.equal(row.answer, r.answer);
-  assert.ok(JSON.parse(row.passages).length > 0);
+  assert.ok(r.passages.length > 0);
+  assert.deepEqual(JSON.parse(row.passages), r.passages);
   assert.equal(row.computed_hash.length, 64);
   assert.equal(row.audit_head.length, 64);
   assert.ok(
@@ -841,6 +842,12 @@ test('X-9.2: a warm ask reuses the rule and manual indexes, is under 100 ms, and
   assert.ok(
     !after.passages.some(x => x.id === cited.id),
     'a withdrawn rule is no longer cited',
+  );
+  const history = await w.chat.thread(p, cold.threadId);
+  assert.deepEqual(
+    history.exchanges[0].passages.find(passage => passage.id === cited.id),
+    cited,
+    'the earlier conversation keeps the rule excerpt and citation it actually used',
   );
 });
 

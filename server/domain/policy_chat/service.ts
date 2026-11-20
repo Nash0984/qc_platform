@@ -26,16 +26,16 @@ import {
   providerFor,
   type ComputedFact,
   type ModelProvider,
-  type Passage,
 } from './provider.js';
 import {
-  CHUNK_LIMIT,
   citationFor,
+  quoteChunk,
   retrieve,
   ruleChunks,
   ruleIndex,
   sources,
   visibleTo,
+  type CitedPassage,
   type Chunk,
 } from './retrieval.js';
 import {uncoveredParts} from './coverage.js';
@@ -67,13 +67,7 @@ export interface ChatAnswer {
   /** Present only when a model composed it and it passed the checks. */
   answer: string | null;
   /** What the answer rests on: passages retrieved for the question and values the rules engine computed for the case. */
-  passages: {
-    id: string;
-    label: string;
-    text: string;
-    citation: string;
-    url?: string;
-  }[];
+  passages: CitedPassage[];
   computed: ComputedFact[];
   /** X-19.12: the parts of the question that no rule, source or manual passage covers, in the words asked. Empty when every part is covered. */
   notCoveredBySources: string[];
@@ -101,8 +95,7 @@ interface Asked {
 }
 /** The passages an answer rests on, as sent to the model and as shown with citations. */
 interface Found {
-  passages: Passage[];
-  shown: ChatAnswer['passages'];
+  passages: CitedPassage[];
   notCoveredBySources: string[];
 }
 interface Worded {
@@ -111,12 +104,6 @@ interface Worded {
   modelRejected?: string;
 }
 type Variance = NonNullable<Awaited<ReturnType<CaseReader['get']>>['variance']>;
-
-const asPassage = (c: Chunk): Passage => ({
-  id: c.id,
-  label: `${c.label} - ${c.citation}`,
-  text: c.text.slice(0, CHUNK_LIMIT),
-});
 
 /** Case state and solver evidence included with the values the chat may explain. */
 function caseFigures(
@@ -347,7 +334,11 @@ export class PolicyChatService {
       computed: facts?.computed ?? [],
     };
     const found = await this.material(asked, facts?.traceRuleIds ?? []);
-    emit?.({type: 'sources', passages: found.shown, computed: asked.computed});
+    emit?.({
+      type: 'sources',
+      passages: found.passages,
+      computed: asked.computed,
+    });
     const worded = await this.word(asked, found);
     const refused = worded.mode === 'no_answer';
     const kept = await this.keep(p, b.threadId, asked, found, worded);
@@ -356,7 +347,7 @@ export class PolicyChatService {
       threadId: kept.threadId,
       mode: worded.mode,
       answer: worded.answer,
-      passages: refused ? [] : found.shown,
+      passages: refused ? [] : found.passages,
       computed: refused ? [] : asked.computed,
       notCoveredBySources: found.notCoveredBySources,
       auditHead: kept.head,
@@ -458,11 +449,11 @@ export class PolicyChatService {
     const jurisdiction = this.cfg.brand.jurisdictionId;
     const max = this.cfg.policyChat?.maxPassages ?? 6;
     const rules = await this.rules();
-    const forced: Passage[] = ruleChunks(
+    const forced = ruleChunks(
       rules.filter(r => traceRuleIds.includes(r.id)),
       rulesInForceOn,
       jurisdiction,
-    ).map(asPassage);
+    ).map(quoteChunk);
     const found = retrieve(
       question,
       rules,
@@ -474,7 +465,7 @@ export class PolicyChatService {
     const manualHits: Chunk[] = this.manual
       ? await this.manual.chunksFor(question, Math.ceil(max / 2))
       : [];
-    const fromManual = manualHits.map(asPassage);
+    const fromManual = manualHits.map(quoteChunk);
     const passages = [
       ...forced,
       ...[...found, ...fromManual].filter(
@@ -483,17 +474,8 @@ export class PolicyChatService {
           all.findIndex(y => y.id === f.id) === i,
       ),
     ].slice(0, max + forced.length + fromManual.length);
-    const shown = passages.map(x => ({
-      ...x,
-      ...(x.id.startsWith('manual:')
-        ? {
-            id: x.id,
-            citation: manualHits.find(c => c.id === x.id)?.citation ?? x.id,
-          }
-        : citationFor(x.id, rules)),
-    }));
     const notCoveredBySources = await this.uncovered(question, rules, asked);
-    return {passages, shown, notCoveredBySources};
+    return {passages, notCoveredBySources};
   }
 
   /** X-19.12: the parts of the question no rule, source or manual passage covers. */
@@ -530,7 +512,7 @@ export class PolicyChatService {
     const input = {
       question: asked.question,
       rulesInForceOn: asked.rulesInForceOn,
-      passages,
+      passages: passages.map(({id, label, text}) => ({id, label, text})),
       computed: asked.computed,
       earlier: asked.earlier,
       notCoveredBySources,
@@ -610,7 +592,7 @@ export class PolicyChatService {
         mode,
         this.provider.id,
         modelRejected ?? null,
-        JSON.stringify(passages.map(x => ({id: x.id, label: x.label}))),
+        JSON.stringify(passages),
         computedJson,
         sha(computedJson),
         head,
@@ -683,7 +665,7 @@ export class PolicyChatService {
     );
   }
 
-  /** One conversation with each answer's sources (as stored: id and label) and your current decision on it. */
+  /** One conversation with its saved source excerpts and your current decision on each answer. */
   async thread(p: Principal, threadId: string) {
     const t = await one<{id: string; title: string; case_id: string | null}>(
       this.db,
@@ -711,7 +693,24 @@ export class PolicyChatService {
       FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`,
       [threadId, p.id],
     );
-    const rules = await this.rules();
+    type SavedPassage = Pick<CitedPassage, 'id' | 'label'> &
+      Partial<Omit<CitedPassage, 'id' | 'label'>>;
+    const isSnapshot = (x: SavedPassage): x is CitedPassage =>
+      typeof x.text === 'string' && typeof x.citation === 'string';
+    const exchanges = rows.map(r => ({
+      ...r,
+      passages:
+        r.mode === 'no_answer'
+          ? []
+          : (JSON.parse(r.passages) as SavedPassage[]),
+      computed: r.mode === 'no_answer' ? [] : JSON.parse(r.computed),
+      notCoveredBySources: JSON.parse(r.not_covered_by_sources),
+    }));
+    // Older records only kept ids and labels; preserve their existing lookup.
+    // New records remain readable even when a source changes or is withdrawn.
+    const rules = exchanges.some(r => r.passages.some(x => !isSnapshot(x)))
+      ? await this.rules()
+      : [];
     const textFor = (id: string, rulesInForceOn: string): string | undefined =>
       (id.startsWith('src:')
         ? sources().chunks
@@ -722,18 +721,17 @@ export class PolicyChatService {
       title: t.title,
       caseId: t.case_id,
       // A refused answer shows nothing in its place, now or later (X-19.12); the stored row still holds what reached the engine.
-      exchanges: rows.map(r => ({
+      exchanges: exchanges.map(r => ({
         ...r,
-        passages:
-          r.mode === 'no_answer'
-            ? []
-            : (JSON.parse(r.passages) as ChatAnswer['passages']).map(x => ({
+        passages: r.passages.map(x =>
+          isSnapshot(x)
+            ? x
+            : {
                 ...x,
                 ...citationFor(x.id, rules),
                 text: textFor(x.id, r.rulesInForceOn),
-              })),
-        computed: r.mode === 'no_answer' ? [] : JSON.parse(r.computed),
-        notCoveredBySources: JSON.parse(r.not_covered_by_sources),
+              },
+        ),
       })),
     };
   }
