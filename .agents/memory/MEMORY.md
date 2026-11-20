@@ -19,3 +19,4 @@
 - [Owner decision authority](owner-governance.md) — The owner is the sole project decision-maker; software self-approval does not replace human eligibility decisions.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
 - [Rule bodies as data](rule-bodies-as-data.md) — Keep eligibility rule bodies out of runtime constants; load versioned rule data through the UI and existing owner review flow.
+- [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.

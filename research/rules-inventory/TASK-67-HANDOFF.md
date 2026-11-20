@@ -63,7 +63,9 @@ Key files: `server/rules/inventory.ts`, `portal/pages/rules/source_inventory.tsx
 
 - Do not build a second trace store. Active-case clearance already freezes the outcome, dated rules and citations, input hash, and rule-trace hash. The release flow checks the current case inputs against the latest frozen round. The independent eligibility-import recomputation is a separate path and is not the source of that case evidence.
 - The roadmap's `verifiedRulePath` links `qc.amount` from the existing source-register occurrence and recovered full body to the local expression, input facts, runtime variance, and frozen case result. The captured and local expression, input declarations, effective scope, unit, citation, and snippet hash match. That is one tested workflow and one verified body link, not a proof of all jurisdictions or periods.
-- Hearing, dispute, and corrective-action screens and services exist. Their end-to-end linkage to a specific reconciled SNAP payment and verified resolution is **not yet checked**, not missing. Start from those screens, the corresponding tests, and saved evidence before recommending more code.
+- Hearing, dispute, and corrective-action screens and services exist. The generated-fixture test exercises their case links and separately records payment confirmation, dispute closure, and hearing-order compliance. Task 69 verifies application behavior only; it does not seek real case or payment records.
+- **Subsequent test-fixture run:** [SNAP review to correction](SNAP-REVIEW-TO-CORRECTION.md) records one generated underpayment case exercised through those workflows. It identifies the payment confirmation link added to corrective-action closure and the cases still unverified.
+- **System and adapter research:** [SNAP QC system profiles](../sources/snap-qc-system-profiles-2026-11-19.md) preserves the public federal/state/vendor evidence and the captured nationwide adapter inventory. The QC Platform's current extract contains an authorized allotment, not posted-payment evidence. Task 69 does not seek a live payment feed or real case data.
 
 ## Verification already performed
 
@@ -87,7 +89,7 @@ Not fully verified:
 - The last recorded workflow restart failed during ClamAV preview-scanner startup: its log was locked and the scanner then rejected a self-signed certificate. A prior restart after migration `005` succeeded. Check current workflow/log/process state before restarting; do not delete runtime data or locks blindly.
 - The screenshot showed the expected sign-in page. The changed signed-in screens were verified with isolated synthetic browser fixtures, not the unauthenticated preview.
 
-No real case/tax records, production database, sibling runtime, or external model were used. No publish/deploy was attempted.
+No real case/tax records, production database, sibling runtime, or external model were used or sought for Task 69. No publish/deploy was attempted.
 
 ## Resume order
 
