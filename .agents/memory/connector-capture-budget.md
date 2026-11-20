@@ -20,3 +20,9 @@ Library asset registration enforced a 104,857,600-byte (100 MiB) per-file upload
 **Why:** An otherwise verified corpus archive exceeded that limit. Splitting its bytes solved delivery without re-fetching source material, changing records or recompressing the corpus.
 
 **How to apply:** Make parts smaller than the observed limit, verify their concatenation against the intact archive's SHA-256, and provide ordered reassembly instructions. Reuse existing parts when the archive hash is unchanged. Treat any later callback-reported limit as current evidence.
+
+Use freshly fetched Drive MIME metadata to choose between exporting a native Google file and downloading an uploaded file.
+
+**Why:** A saved census labeled a presentation as native Google Slides, but the live record was an Office PowerPoint file. Both native export attempts returned `fileNotExportable`; Drive media download succeeded.
+
+**How to apply:** If a native export reports `fileNotExportable`, check the same Drive ID's current MIME type and download permission before treating the source as inaccessible. For Office files, fetch the media rather than calling native export.
