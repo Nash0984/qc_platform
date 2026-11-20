@@ -11,6 +11,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {PAGES} from '../server/domain/page_registry.js';
 import {loadStateConfig} from '../server/config.js';
+import {currentRoleMatrixMatchesSource} from './role_matrix_evidence.js';
 
 interface Observation {
   role: string;
@@ -120,11 +121,25 @@ const matrixEvidenceTime = shardSetComplete
         .filter(run => !run.name.startsWith('rbac-shard-'))
         .map(run => statSync(`${directory}/${run.name}.json`).mtimeMs),
     );
-const currentRoleMatrixVerified =
-  shardSetComplete &&
-  !roleSourceHasUncommittedChanges &&
-  !!latestRoleSourceCommitAt &&
-  Date.parse(latestRoleSourceCommitAt) <= matrixEvidenceTime;
+const singleFullMatrixRunPassed = runs.some(({data}) => {
+  const matrix = data.results.filter(r => r.page !== undefined && !r.action);
+  const keys = new Set(matrix.map(r => `${r.role}/${r.page}`));
+  return (
+    data.failures.length === 0 &&
+    matrix.length === roles.length * PAGES.length &&
+    keys.size === matrix.length &&
+    roles.every(
+      role => matrix.filter(r => r.role === role).length === PAGES.length,
+    )
+  );
+});
+const currentRoleMatrixVerified = currentRoleMatrixMatchesSource({
+  completeShardedSet: shardSetComplete,
+  singleFullMatrixRunPassed,
+  hasUncommittedRoleSourceChanges: roleSourceHasUncommittedChanges,
+  latestRoleSourceCommitAt: latestRoleSourceCommitAt || null,
+  matrixEvidenceTime,
+});
 for (const role of roles)
   for (const page of PAGES) {
     const matches = screens.filter(r => r.role === role && r.page === page.key);
@@ -144,18 +159,6 @@ const journeys = ['account-lifecycle-browser', 'case-handoff-browser'].map(
   }),
 );
 const failed = observations.filter(r => r.result === 'failed');
-const singleFullMatrixRunPassed = runs.some(({data}) => {
-  const matrix = data.results.filter(r => r.page !== undefined && !r.action);
-  const keys = new Set(matrix.map(r => `${r.role}/${r.page}`));
-  return (
-    data.failures.length === 0 &&
-    matrix.length === roles.length * PAGES.length &&
-    keys.size === matrix.length &&
-    roles.every(
-      role => matrix.filter(r => r.role === role).length === PAGES.length,
-    )
-  );
-});
 const supportingChecks = [
   'workflow-api-tests.log',
   'native-ui-regression-tests.log',
@@ -179,13 +182,23 @@ const report = {
     'demo (all configured human role IDs; not a separate browser pass for each deployment configuration)',
   latestScenarioMatrixPass:
     failed.length === 0 && journeys.every(j => j.complete),
-  sustainedSingleFullSuitePass:
+  singleFullMatrixAndKeyJourneysPass:
     singleFullMatrixRunPassed && journeys.every(j => j.complete),
   everyActionVerified: false,
   roleMatrixEvidence: {
     completeShardedSet: shardSetComplete,
+    completeSingleRun: singleFullMatrixRunPassed,
+    evidenceMode: shardSetComplete
+      ? 'four-shard'
+      : singleFullMatrixRunPassed
+        ? 'single-full-run'
+        : null,
     shardFiles: shards.map(({name}) => `${name}.json`),
-    roleScreenChecks: shardScreens.length,
+    roleScreenChecks: shardSetComplete
+      ? shardScreens.length
+      : singleFullMatrixRunPassed
+        ? roles.length * PAGES.length
+        : screens.length,
     recordedAt: new Date(matrixEvidenceTime).toISOString(),
     latestRoleSourceCommitAt: latestRoleSourceCommitAt || null,
     hasUncommittedRoleSourceChanges: roleSourceHasUncommittedChanges,
@@ -216,7 +229,7 @@ const report = {
           'A targeted FNA sign-in attempt timed out; review the retained failure and latest isolated result. Its cause is not established, so test stability is not certified.',
         ]
       : []),
-    ...(shardSetComplete
+    ...(shardSetComplete || singleFullMatrixRunPassed
       ? []
       : [
           'A complete four-shard role matrix was not found; saved shard counts are not a complete matrix.',

@@ -26,6 +26,7 @@ test('QC Director training tab is reachable and responsive', async t => {
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   const pageErrors: string[] = [];
+  let trainingRequestStatus: string;
   try {
     const jar = await e.signin('director@demo.example');
     const context = await browser.newContext();
@@ -45,6 +46,76 @@ test('QC Director training tab is reachable and responsive', async t => {
     await page.goto(BASE_URL + '/#/second-look');
     const trainingTab = page.getByRole('tab', {name: 'Model training'});
     await trainingTab.waitFor({timeout: 30_000});
+    const sessionBefore = await page.evaluate(async () => {
+      const response = await fetch('/api/auth/me');
+      const me = (await response.json()) as {
+        authenticated: boolean;
+        stage?: string;
+        csrf?: string;
+      };
+      return {
+        status: response.status,
+        authenticated: me.authenticated,
+        stage: me.stage,
+        hasCsrf: Boolean(me.csrf),
+      };
+    });
+    assert.equal(sessionBefore.status, 200);
+    assert.equal(sessionBefore.authenticated, true);
+    assert.equal(sessionBefore.stage, 'full');
+    assert.equal(sessionBefore.hasCsrf, true);
+    await trainingTab.click();
+    await page
+      .getByText(
+        /Training uses only this agency’s eligible, closed random SNAP QC reviews/,
+      )
+      .waitFor({timeout: 30_000});
+    const requested = page.waitForResponse(
+      response =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/second-look/training',
+    );
+    await page
+      .getByRole('button', {name: 'Request training', exact: true})
+      .click();
+    const response = await requested;
+    const responseBody = await response.text();
+    assert.equal(response.status(), 200, responseBody);
+    const run = JSON.parse(responseBody) as {
+      id: string;
+      status: string;
+      candidateFile: string | null;
+      noResultReason: string | null;
+      training: {nCases: number};
+    };
+    trainingRequestStatus = run.status;
+    assert.equal(run.status, 'no_result');
+    assert.equal(run.candidateFile, null);
+    assert.equal(run.training.nCases, 0);
+    assert.match(run.noResultReason ?? '', /three distinct sample years/);
+    await page
+      .getByRole('heading', {name: 'No candidate created', exact: true})
+      .waitFor();
+    const saved = (
+      await e.db.query<{
+        status: string;
+        candidate_file: string | null;
+        no_result_reason: string;
+      }>(
+        'SELECT status,candidate_file,no_result_reason FROM second_look_training_runs WHERE id=$1 AND agency_id=$2',
+        [run.id, e.cfg.agencyId],
+      )
+    ).rows[0];
+    assert.equal(saved.status, 'no_result');
+    assert.equal(saved.candidate_file, null);
+    assert.equal(saved.no_result_reason, run.noResultReason);
+    const auditCount = (
+      await e.db.query<{count: number}>(
+        "SELECT count(*)::int AS count FROM audit_log WHERE resource_id=$1 AND action='second_look.training.request' AND outcome='success'",
+        [run.id],
+      )
+    ).rows[0].count;
+    assert.equal(auditCount, 1);
     for (const [label, width, height] of [
       ['phone', 390, 844],
       ['tablet', 768, 1024],
@@ -73,7 +144,15 @@ test('QC Director training tab is reachable and responsive', async t => {
     assert.deepEqual(pageErrors, []);
     writeFileSync(
       `${out}/training-browser.json`,
-      JSON.stringify({data: 'synthetic demo account', pageErrors}, null, 2),
+      JSON.stringify(
+        {
+          data: 'synthetic demo account',
+          trainingRequestStatus,
+          pageErrors,
+        },
+        null,
+        2,
+      ),
     );
   } finally {
     await browser.close();
