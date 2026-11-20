@@ -2,6 +2,34 @@
   "schemaVersion": 1,
   "generatedAt": "2026-11-19",
   "purpose": "Derived product/workflow roadmap and review-state crosswalk. This supplements, and does not replace, the existing rules corpus, source register, capability ledgers, or source bodies.",
+  "coverageReconciliation": {
+    "report": "research/rules-inventory/PORTFOLIO-COVERAGE.md",
+    "scope": "Selected Medicaid, CHIP, other benefit, and tax rule bodies and workflows, with the saved source register and historical ML ledger kept in place.",
+    "reviewedJawnarchRevision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
+    "reviewedQcPlatformRevision": "5888e1c55a158b59a0897a6af424423680c6a226",
+    "sourceOnlyGrouping": {
+      "snapshotGeneratedAt": "2026-11-14T11:09:26.786Z",
+      "method": "Apply the checked-out canonicalProgramOf to captured.records; count raw jurisdiction labels, not legal regimes. A declared start is not proof of applicability.",
+      "medicaid": {
+        "occurrences": 169,
+        "rawJurisdictionLabels": 52,
+        "withDeclaredStart": 41
+      },
+      "chip": {
+        "occurrences": 12,
+        "rawJurisdictionLabels": 11,
+        "withDeclaredStart": 9
+      },
+      "notes": "Two cross_enrollment_chip bounds checks are in Cross-program enrollment. Some CHIP-related bodies retain raw Medicaid labels. Native repository parameters and test fixtures are not counted in these groups unless already projected. installed:null is unknown, not zero."
+    },
+    "evidenceStates": {
+      "capturedBodyAndSelectedWiring": "Checked at pinned source revisions; see the report for record pointers, paths and differences.",
+      "legalApplicabilityAndAgencyInstallation": "Not established for the selected non-SNAP examples; no live database was inspected.",
+      "siblingTests": "Selected test source inspected; no sibling suite or workflow executed.",
+      "qcPlatformTests": "22 tests passed across rules.inventory, rules.inventory_portfolio, rules.coverage and iee_recompute; these are local register, effective-rule and independent SNAP replay checks, not Medicaid or CHIP execution.",
+      "effectiveness": "No comparative performance, benefits access, official error rate or savings estimate follows from this review."
+    }
+  },
   "scope": {
     "productVision": "A white-label U.S. social-safety-net operating system, including benefits and tax services across applicable jurisdictions, with separately operated products and tenant data boundaries.",
     "jurisdictionUniverse": "Open and not finalized. Discover programs, agencies, jurisdictional units, tax years, waivers, local options, and historical periods from source/configuration evidence. Preserve unknown labels and leave unresolved mappings visible.",
@@ -258,10 +286,16 @@
       "medicaidEvidence": {
         "capturedBody": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-001.json#/rules/4",
         "inventoryOccurrenceId": "be71cbf7e9ac9416d7c8537c480f27c4609006461c6714c6bbe8f911055e4e9d",
-        "verified": "The existing source projection retains the Alabama axiom body, including its exact solver expression and raw al_medicaid label. The current register groups that label under Medicaid and retains the raw value. CHIP has a separate canonical group.",
-        "relatedEvidence": "analysis/jawnarch/harvest/benefits-lineage.md traces MAGI calculation, Medicaid/CHIP eligibility, and ex parte renewal. research/qc-platform-competitive-analysis.md distinguishes eligibility and renewal from claims and provider integrity.",
-        "limits": "This is captured policy evidence and documented implementation lineage, not independent current-law validation, nationwide coverage, or proof of QC Platform runtime installation.",
-        "nextAction": "Verify existing Medicaid paths by eligibility group, jurisdiction, and effective period, including MAGI/CHIP, ex parte renewal, evidence, notices, appeals, and independent validation. Evaluate claims/provider integrity as its own workflow rather than presuming SNAP QC or Medicaid eligibility covers it."
+        "verified": "The existing projection retains the Alabama 312% axiom under raw al_medicaid. The pinned IEE source replaces that form with a distinct Alabama children’s Medicaid body and separate AL CHIP parameter. The report maps exact federal MAGI, ex parte and reasonable-compatibility bodies to pinned source and distinguishes the code paths for case evidence and appeals.",
+        "relatedEvidence": "research/rules-inventory/PORTFOLIO-COVERAGE.md#substantive-bodies-already-held",
+        "limits": "Source comparison and selected test source only. No independent current-law validation, installed agency record, Medicaid/CHIP sibling execution, or nationwide coverage verified.",
+        "nextAction": "Bind selected dated groups and parameter keys to approved runtime rows, then run synthetic Medicaid/CHIP intake, evidence, renewal and hearing traces; validate the exact category/date boundaries before using them in independent QC."
+      },
+      "chipEvidence": {
+        "capturedBody": "research/rules-mining/recovered-jawnarch/jawn-iee/rules-005.json#/rules/61",
+        "inventoryOccurrenceId": "ec442bd4256bd0d43fdfc7425bd63faea2576810f8832522c653c783cf3b4ec4",
+        "verified": "The Georgia PeachCare CHIP income assertion matches pinned governed source. Portal and IEE have distinct CHIP submission wiring and IEE has an exact-jurisdiction and date CHIP parameter reader, separate from the stored history table and captured solver record.",
+        "limits": "The saved Portal test covers attestation, signature and failed submission with a mocked API. No approved Georgia parameter row, Medicaid-first child routing, CHIP enrollment, continuity, appeals or independent case replay was verified."
       },
       "decision": "Keep each separately maintained app and agency data boundary. Reuse validated contracts or design patterns only after current source/tests are reviewed; no QC Platform dependency or code transfer.",
       "nextAction": "Refresh exact artifact revisions and inspect current routes, jobs, contracts, policy payloads, tests, and downstream actions for each lifecycle stage."
@@ -271,6 +305,7 @@
       "repository": "Nash0984/jawnarch",
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "inspection": "partly_read",
+      "medicaidChipReview": "The pinned standalone evaluator has Medicaid review markers and community-engagement flags; a research cross-check classifies axiom text and returns a null Medicaid benefit amount, not a Medicaid eligibility recomputation. The Medicaid scorer and distinct Medicaid/CHIP PERM observations are not evidence of approved claims/provider integrity or independent eligibility-and-renewal replay. See the coverage reconciliation for the exact boundaries.",
       "paths": [
         "artifacts/jawn-quality-control/source/services/qcModelConfig.service.ts",
         "artifacts/jawn-quality-control/tests/unit/qcModelConfig.approval.transaction.test.ts",
@@ -305,6 +340,7 @@
       "repository": "Nash0984/jawnarch",
       "revision": "a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89",
       "inspection": "partly_read",
+      "taxCoverageReview": "The coverage reconciliation distinguishes federal TY2025 EITC parameter bodies, Maryland/DC TY2025 credit predicates, federal Form 1040 and Maryland Form 502 paths, and Cook County tax relief evidence in IEE. VITA's separate review, queue, acknowledgement and post-filing paths have test source, including a local TLS MeF fixture; no live filing, authorization or local/DC filing path was established.",
       "evidence": [
         "analysis/jawnarch/harvest/tax-lineage.md",
         "analysis/jawnarch/harvest/tax-capabilities.csv",
@@ -466,6 +502,21 @@
           "reviewer hours per confirmed error"
         ],
         "acceptance": "Out-of-time holdout, source/code/data fingerprints, leakage checks, reproducible candidate, explicit human record, no activation on training, and safe rejection/rollback."
+      },
+      {
+        "order": 4,
+        "work": "Verify independent Medicaid and CHIP eligibility and renewal replay",
+        "userDecision": "Can a reviewer reproduce the expected result without relying on the agency decision or changing the agency case?",
+        "availableEvidence": "Selected Medicaid/CHIP rule and parameter bodies, sibling determinations and renewal source paths, and the existing independent QC patterns. Use authorized synthetic input and observed output records first.",
+        "baseline": "JAWN standalone Medicaid checks, case risk and Medicaid/CHIP observations are existing capabilities, not verified independent eligibility replay. QC Platform's SNAP replay provides an evidence pattern, not a Medicaid or CHIP rule engine.",
+        "harm": "Incorrect coverage or procedural closure, using a rule from the wrong group, jurisdiction or date, or confusing eligibility review with claims/provider integrity.",
+        "outcomeMeasures": [
+          "rule-version and input-evidence trace coverage",
+          "expected-versus-observed discrepancy by eligibility group",
+          "unscorable cases with reasons",
+          "independently verified resolution"
+        ],
+        "acceptance": "Program-specific dated rules, distinct Medicaid and CHIP outcomes, missing-evidence abstention, notices and appeal deadlines, repeatable comparison, agency isolation and no case write-back. Do not claim official PERM/MEQC or claims/provider coverage from this replay."
       }
     ],
     "portfolio": [
@@ -495,6 +546,24 @@
           "inaccessible or confusing notices"
         ],
         "testPlan": "Role and tenant tests, accessibility/language checks, source-backed rules, document uncertainty/abstention, delivery/retry, dispute/appeal lifecycle, and synthetic end-to-end journeys."
+      },
+      {
+        "owner": "JAWN IEE and Benefits Portal",
+        "priority": "Verify Medicaid and CHIP case decisions using dated coverage-group parameters and evidence; follow an individual ex parte renewal and an adverse notice through human review and appeal.",
+        "users": ["applicant", "caseworker", "supervisor", "hearing officer"],
+        "baseline": "Separate applications, MAGI and exact CHIP lookup, evidence review, renewal and hearing routes already exist at the pinned revision. The individual sweep lineage and which records are installed still need evidence.",
+        "outcomes": [
+          "correct coverage group and dated parameter selection",
+          "renewal without unnecessary requests for information",
+          "traceable evidence and appropriate manual review",
+          "timely notice, appeal and confirmed correction"
+        ],
+        "harms": [
+          "procedural loss of Medicaid or CHIP coverage",
+          "incorrect renewal from defaulted or unverified facts",
+          "wrong notice, review right or continuation rule"
+        ],
+        "testPlan": "Exercise a child Medicaid-to-CHIP boundary and adult MAGI at a dated jurisdiction; use isolated evidence and renewal fixtures, including missing data, mixed household outcomes, age transition, notices and program-specific review rights."
       },
       {
         "owner": "VITA and tax products",

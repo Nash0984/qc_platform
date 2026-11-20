@@ -5,6 +5,11 @@ remains [portable-corpus-index.json](portable-corpus-index.json). Read this
 checkpoint before repeating source discovery. First recorded November 17, 2026;
 updated with the local content pass November 19, 2026.
 
+The [Medicaid, CHIP and tax coverage reconciliation](PORTFOLIO-COVERAGE.md)
+uses this saved corpus and the pinned repository bodies. It records selected
+rules and product paths, with separate limits for legal applicability,
+installation and test execution. It does not close the source-review queue.
+
 ## November 19: local content pass before any GitHub refresh
 
 Checkout: `Nash0984/qc_platform` at `a5a00cf24f54eabf8f9e90684f7e892860357a2a`.

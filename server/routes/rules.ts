@@ -23,12 +23,19 @@ import {
   type RuleRecord,
   currentJurisdictions,
 } from '../rules/index.js';
+import {solve} from '../rules/solve.js';
 import {summarizeRuleCoverage} from '../rules/coverage.js';
 import {
   buildRulesInventory,
   getCapturedRuleSourceDetail,
   hasCapturedRuleSourceDetails,
 } from '../rules/inventory.js';
+import {
+  CapturedZ3RuleError,
+  compileCapturedZ3Rule,
+  inspectCapturedZ3Rule,
+  prepareCapturedZ3RuleProposal,
+} from '../rules/captured_z3.js';
 import {utilityStandard} from '../domain/utility.js';
 import {inventoryExportStream} from '../rules/inventory_export.js';
 import {getCapturedInventoryAssetDetail} from '../rules/inventory_asset_detail.js';
@@ -283,6 +290,191 @@ export function registerRuleRoutes(
           message: 'Captured source record not found.',
         });
       return detail;
+    },
+  );
+
+  app.get(
+    '/api/rules/inventory/records/:occurrenceId/test-info',
+    async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      d.need(req);
+      await d.needInventory(req);
+      const params = capturedRuleDetailParams.safeParse(req.params);
+      if (!params.success)
+        return reply.status(400).send({
+          testable: false,
+          reason: 'Use a 64-character source occurrence identifier.',
+        });
+      if (!hasCapturedRuleSourceDetails())
+        await buildRulesInventory(await loadRuleRecords(d.db));
+      const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
+      if (!detail)
+        return reply.status(404).send({
+          testable: false,
+          reason: 'Captured source record not found.',
+        });
+      try {
+        const rule = inspectCapturedZ3Rule(detail);
+        return {
+          testable: true,
+          rule,
+          proposal: prepareCapturedZ3RuleProposal(detail),
+        };
+      } catch (error) {
+        if (!(error instanceof CapturedZ3RuleError)) throw error;
+        return {testable: false, reason: error.message};
+      }
+    },
+  );
+
+  app.post(
+    '/api/rules/inventory/records/:occurrenceId/test',
+    async (req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      d.need(req);
+      await d.needInventory(req);
+      const params = capturedRuleDetailParams.safeParse(req.params);
+      if (!params.success)
+        return reply.status(400).send({
+          error: 'invalid_occurrence_id',
+          message: 'Use a 64-character source occurrence identifier.',
+        });
+      const body = z
+        .object({
+          rulesInForceOn: z.iso.date(),
+          facts: z
+            .record(
+              z.string().regex(/^[A-Za-z_][A-Za-z0-9_.-]{0,159}$/),
+              z.union([z.number().refine(Number.isSafeInteger), z.boolean()]),
+            )
+            .refine(facts => Object.keys(facts).length <= 40),
+        })
+        .strict()
+        .safeParse(req.body);
+      if (!body.success)
+        return reply.status(400).send({
+          error: 'invalid_test_input',
+          message:
+            'Provide a valid test date and up to 40 whole-number or true/false facts.',
+        });
+      if (!hasCapturedRuleSourceDetails())
+        await buildRulesInventory(await loadRuleRecords(d.db));
+      const detail = getCapturedRuleSourceDetail(params.data.occurrenceId);
+      if (!detail)
+        return reply.status(404).send({
+          error: 'not_found',
+          message: 'Captured source record not found.',
+        });
+      try {
+        const compiled = compileCapturedZ3Rule(
+          detail,
+          body.data.rulesInForceOn,
+        );
+        const expected = compiled.inputTypes;
+        const supplied = body.data.facts;
+        const missing = Object.keys(expected).filter(
+          key => !Object.hasOwn(supplied, key),
+        );
+        const extra = Object.keys(supplied).filter(
+          key => !Object.hasOwn(expected, key),
+        );
+        const wrongType = Object.entries(expected)
+          .filter(([key, type]) => {
+            const value = supplied[key];
+            return (
+              value !== undefined &&
+              (type === 'number'
+                ? typeof value !== 'number'
+                : typeof value !== 'boolean')
+            );
+          })
+          .map(([key]) => key);
+        if (missing.length || extra.length || wrongType.length)
+          return reply.status(400).send({
+            error: 'facts_do_not_match_rule',
+            message:
+              'Enter exactly the facts and types shown for this captured rule.',
+            missing,
+            extra,
+            wrongType,
+          });
+
+        const scope = {
+          rulesInForceOn: body.data.rulesInForceOn,
+          jurisdiction: compiled.jurisdiction,
+        };
+        const rules = new RuleSet([compiled.rule]);
+        const evaluated = evaluate(rules, supplied, scope, [compiled.ruleId]);
+        const symbolic = await solve(
+          rules,
+          supplied,
+          scope,
+          [compiled.ruleId],
+          {timeoutMs: 2_000},
+        );
+        const stepValue = evaluated.values[compiled.ruleId];
+        const solverValue = symbolic.values[compiled.ruleId];
+        if (stepValue !== solverValue) {
+          req.log.error(
+            {
+              occurrenceId: detail.occurrenceId,
+              ruleId: compiled.ruleId,
+              stepValue,
+              solverValue,
+            },
+            'Captured source rule evaluators disagreed',
+          );
+          return reply.status(500).send({
+            error: 'engine_mismatch',
+            message:
+              'The rule engines disagreed. No test result is shown; report this issue.',
+          });
+        }
+        return {
+          testOnly: true,
+          installed: false,
+          testDate: body.data.rulesInForceOn,
+          testDateBasis: compiled.testDateBasis,
+          result: stepValue,
+          agreement: 'expression_evaluator_and_z3',
+          ruleId: compiled.ruleId,
+          program: compiled.program,
+          jurisdiction: compiled.jurisdiction,
+          citation: compiled.citation,
+          trace: evaluated.trace,
+          proof: {
+            ruleSetHash: symbolic.ruleSetHash,
+            scriptSha256: symbolic.scriptSha256,
+            rulesUsed: symbolic.rulesUsed,
+          },
+          evidence: {
+            sourceId: compiled.sourceId,
+            locator: compiled.locator,
+            jsonPointer: compiled.jsonPointer,
+            contentSha256: compiled.contentSha256,
+            sourceEffectiveFrom: compiled.sourceEffectiveFrom,
+            sourceEffectiveTo: compiled.sourceEffectiveTo,
+          },
+          limitation: compiled.sourceEffectiveFrom
+            ? 'This runs the captured expression only. It does not establish complete program eligibility, legal currency, evidence sufficiency, or an official agency decision.'
+            : 'The source did not record an effective date. The selected date is only a test input; it does not establish legal applicability. This runs the captured expression only and is not an official decision.',
+        };
+      } catch (error) {
+        if (error instanceof CapturedZ3RuleError)
+          return reply.status(422).send({
+            error: 'source_rule_not_testable',
+            message: error.message,
+          });
+        if (error instanceof RuleError)
+          return reply.status(422).send({
+            error: error.code,
+            message:
+              error.code === 'missing_fact' || error.code === 'no_rule'
+                ? error.message
+                : 'The captured source rule could not be evaluated.',
+          });
+        throw error;
+      }
     },
   );
 

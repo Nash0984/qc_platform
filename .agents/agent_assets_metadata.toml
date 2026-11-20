@@ -616,3 +616,58 @@ mtime_ms = 1795141451383
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/07799927-2be3-46f6-a0cd-fc915544b78b/cae8571d-21a0-48c8-83a4-94cc9a2176a5"
 storage_version_token = "1795141460888029"
 content_type = "text/csv"
+
+[[outputs]]
+id = "0jB8dkfe3ASVgUjws1GVi"
+uri = "file://generated-artifacts/reports/verification/medicaid-rule-try-it.png"
+type = "image"
+title = "Virginia Medicaid rule in the existing Rules workspace"
+description = "Signed-in synthetic test preview of Rules > Try it. It shows the dated Virginia activity-rule result and its source trace; this is not a Medicaid eligibility decision."
+logical_id = "d1224256-0821-4041-bed9-41b7ca523ccc"
+content_hash = "sha256:1f022a3cca016fdc47fdec3824e37e9319bb34c9100eff0e5fe4e2d2b41d67fe"
+size = 199671
+mtime_ms = 1795127096594
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/d1224256-0821-4041-bed9-41b7ca523ccc/fc05cb64-bd08-4ff2-9dcf-bf9f2e105d0d"
+storage_version_token = "1795127148365140"
+
+[[outputs]]
+id = "03zOg6wl-i8NCf_KcagIv"
+uri = "file://generated-artifacts/reports/verification/medicaid-proposal-test.png"
+type = "image"
+title = "Test a proposed rule before approval"
+description = "The actual QC Platform review panel, captured in a signed-in synthetic browser test. It shows the Virginia activity result and the cited rules used. The proposal stays pending."
+logical_id = "9d480bf5-495f-4656-8835-b2fdfcafea98"
+content_hash = "sha256:cda9d40964d3e625069aacc90e1cbafeca4859dac7e9298bdccc0cf5f052720d"
+size = 90881
+mtime_ms = 1795132048283
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9d480bf5-495f-4656-8835-b2fdfcafea98/afa3b05f-6205-44db-a11a-3f12d9f50ebd"
+storage_version_token = "1795132137823801"
+content_type = "image/png"
+
+[[outputs]]
+id = "24OEXtMCv4DJIAfRcI3kQ"
+uri = "file://generated-artifacts/reports/verification/captured-chip-source-test.png"
+type = "image"
+title = "Captured Georgia CHIP rule: test and proposal"
+description = "Signed-in browser test using synthetic facts. Shows the saved source, solver result, and inactive rule proposal. This is not an official eligibility decision."
+logical_id = "3fcd8c43-2062-4cee-8eea-84b3688c9608"
+content_hash = "sha256:c28c5bbcba3f6000cc6334ee0c94ffe9e065ac3f79665ed1528bac26b227d699"
+size = 241369
+mtime_ms = 1795145238219
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/3fcd8c43-2062-4cee-8eea-84b3688c9608/b911e8a9-ba74-46c7-b74f-374b18f8bcd7"
+storage_version_token = "1795145567147503"
+content_type = "image/png"
+
+[[outputs]]
+id = "0QXL3VHym7TRXd5f_aXMl"
+uri = "file://generated-artifacts/reports/verification/rule-bundle-import.png"
+type = "image"
+title = "Rule bundle upload screen"
+description = "Synthetic test rules only. Shows JSON upload preview and the proposal flow; uploading does not activate rules."
+logical_id = "ad6c7d7e-685f-4a62-a993-547358add37d"
+content_hash = "sha256:a1696c51b86a9c1a46b7e81dbef62bb8d6105c0d15b4cf94a940d9c91762360a"
+size = 68435
+mtime_ms = 1795145252887
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/ad6c7d7e-685f-4a62-a993-547358add37d/dccd1c73-551a-46db-91be-30cebaab2050"
+storage_version_token = "1795145569852681"
+content_type = "image/png"

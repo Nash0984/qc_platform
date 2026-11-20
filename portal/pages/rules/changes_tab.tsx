@@ -10,9 +10,10 @@
  * Access: config:read or param:propose (the tab is shown only with one).
  */
 import {useState} from 'react';
-import {fmtD} from '@/lib/api';
+import {fmtD, has} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
+import {Button} from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -24,6 +25,7 @@ import {
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle_group';
 import {ChangeReview} from './change_review';
 import {CHANGE_TONE, STATUS_WORDS, type RuleChangeRow} from './rule_display';
+import {RuleBundleImport} from './rule_bundle_import';
 
 /** "waiting for a decision", "approved": the status inside a sentence. */
 const inSentenceStatus = (s: string) => (STATUS_WORDS[s] ?? s).toLowerCase();
@@ -38,15 +40,17 @@ export function ChangesTab({
 }) {
   const [status, setStatus] = useState('proposed');
   const [open, setOpen] = useState<string | null>(focus ?? null);
+  const [importOpen, setImportOpen] = useState(false);
   const {data, error, loading, reload} = useApi<RuleChangeRow[]>(
     `/api/rule-changes?status=${status}`,
   );
   return (
     <>
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <ToggleGroup
           type="single"
           variant="outline"
+          className="flex-wrap"
           value={status}
           onValueChange={v => v && setStatus(v)}
           aria-label="Status"
@@ -57,6 +61,11 @@ export function ChangesTab({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {has('param:propose') && (
+          <Button onClick={() => setImportOpen(true)}>
+            Upload rule bundle
+          </Button>
+        )}
       </div>
       {loading ? (
         <Loading />
@@ -130,6 +139,14 @@ export function ChangesTab({
         id={open}
         onClose={() => setOpen(null)}
         onChanged={() => {
+          void reload();
+          onChanged();
+        }}
+      />
+      <RuleBundleImport
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => {
           void reload();
           onChanged();
         }}

@@ -13,7 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
 import {hashSnippet} from '../server/rules/index.js';
-import type {RuleRecord} from '../server/rules/types.js';
+import type {Evaluation, RuleRecord} from '../server/rules/types.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 const POLICY = 'policy@demo.example',
@@ -150,6 +150,35 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.equal(open.json.canDecide, true);
   assert.deepEqual(open.json.problems, []);
   assert.equal(open.json.stale, false);
+  const proposalPath = `/api/rule-changes/${(pr.json as {id: string}).id}`;
+  const testPath = `${proposalPath}/test`;
+  const sample = {rulesInForceOn: FY27, facts: {}};
+  assert.equal(
+    (await e.call(await e.signin(REVIEWER), 'POST', testPath, sample)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await e.call(dir, 'POST', testPath, {
+        ...sample,
+        rulesInForceOn: '2026-02-31',
+      })
+    ).status,
+    400,
+  );
+  const outside = await e.call(dir, 'POST', testPath, {
+    ...sample,
+    rulesInForceOn: '2016-12-21',
+  });
+  assert.equal((outside.json as {error: string}).error, 'not_in_force');
+  const trial = await e.call(dir, 'POST', testPath, sample);
+  assert.equal(trial.status, 200);
+  const evaluation = trial.json as Evaluation;
+  assert.equal(evaluation.values[TOL], 55);
+  assert.equal(evaluation.trace[0].citation, rec.source.citation);
+  assert.equal(live(e), 50, 'the live rule is unaffected by a test');
+  const pending = await e.call(dir, 'GET', proposalPath);
+  assert.equal((pending.json as {status: string}).status, 'proposed');
   assert.equal(
     (
       await e.call(pol, 'POST', '/api/rule-changes', {
@@ -169,6 +198,8 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   );
   assert.equal(ok.status, 200);
   assert.equal(ok.json.status, 'approved');
+  const decided = await e.call(dir, 'POST', testPath, sample);
+  assert.equal((decided.json as {error: string}).error, 'wrong_state');
   const after = await e.call(dir, 'GET', `/api/rules/${TOL}`);
   const v = after.json.versions.find((x: Served) => x.effective.from === FY27);
   assert.equal(v.value, 55);

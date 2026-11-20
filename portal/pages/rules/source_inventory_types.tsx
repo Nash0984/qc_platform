@@ -99,6 +99,77 @@ export interface CapturedRuleSourceDetail {
   logicFields: CapturedRuleSourceField[];
 }
 
+export interface CapturedRuleTestRule {
+  ruleId: string;
+  title: string;
+  program: string;
+  jurisdiction: string;
+  citation: string;
+  sourceEffectiveFrom: string | null;
+  sourceEffectiveTo: string | null;
+  inputTypes: Record<string, 'number' | 'boolean'>;
+  sourceId: string;
+  locator: string;
+  jsonPointer: string;
+  contentSha256: string;
+}
+
+export type CapturedRuleTestInfo =
+  | {
+      testable: true;
+      rule: CapturedRuleTestRule;
+      proposal:
+        | {
+            available: true;
+            record: Record<string, unknown>;
+            programMapping: {
+              canonicalProgram: string;
+              mappingStatus: 'mapped' | 'unresolved';
+              mappingBasis: string;
+            };
+          }
+        | {
+            available: false;
+            reason: string;
+            programMapping: {
+              canonicalProgram: string;
+              mappingStatus: 'mapped' | 'unresolved';
+              mappingBasis: string;
+            };
+          };
+    }
+  | {testable: false; reason: string};
+
+export interface CapturedRuleTestEvidence {
+  sourceId: string;
+  locator: string;
+  jsonPointer: string;
+  contentSha256: string;
+  sourceEffectiveFrom: string | null;
+  sourceEffectiveTo: string | null;
+}
+
+export interface CapturedRuleTestResponse {
+  testOnly: true;
+  installed: false;
+  testDate: string;
+  testDateBasis: 'source_effective_date' | 'user_selected_test_date';
+  result: unknown;
+  agreement: 'expression_evaluator_and_z3';
+  ruleId: string;
+  program: string;
+  jurisdiction: string;
+  citation: string;
+  trace: unknown;
+  proof: {
+    ruleSetHash: string;
+    scriptSha256: string;
+    rulesUsed: string[];
+  };
+  evidence: CapturedRuleTestEvidence;
+  limitation: string;
+}
+
 export interface HistoricalDatabaseSchemaCapture {
   schemaVersion: 2;
   sourceLocator: string;

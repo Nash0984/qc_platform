@@ -1,0 +1,191 @@
+{
+  "rules": [
+    {
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "status": "active",
+      "id": "medicaid.community_engagement.monthly_hours",
+      "kind": "parameter",
+      "title": "Monthly hours for the community engagement activity route",
+      "description": "Federal minimum for the monthly activity route; this is not a complete Medicaid eligibility test.",
+      "unit": "count",
+      "value": 80,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "Pub. L. 119-21, § 71119 (42 U.S.C. § 1396a(xx)(2)(E))",
+        "snippet": "The individual engages in any combination of the activities described in subparagraphs (A) through (D), for a total of not less than 80 hours.",
+        "snippetHash": "60954649795b2ff127cccb82a0d6bc190c15388f87a48afccd2e035c126b3265",
+        "tier": 0,
+        "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+        "governing": [
+          {
+            "identity": "pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, § 71119 (42 U.S.C. § 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "Replit Agent, checked against the stored statutory text on 2026-11-19",
+            "role": "establishes_requirement",
+            "roleExplanation": "Section 71119 establishes the federal activity-hour threshold."
+          }
+        ],
+        "verifiedAt": "2026-11-19"
+      },
+      "notes": "This threshold is for the monthly activity route only. It does not determine who is subject to the requirement or whether an exemption, exception, review-period rule, or other eligibility condition applies."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "active",
+      "id": "medicaid.va.community_engagement.income_floor_cents",
+      "kind": "parameter",
+      "title": "Virginia monthly income threshold for the engagement route",
+      "description": "Virginia DMAS states the 2027 threshold as $580 per month; stored in whole cents.",
+      "unit": "cents",
+      "value": 58000,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "Virginia DMAS, Federal Work Requirements page (2026-10-17)",
+        "snippet": "Earning at least $580 per month",
+        "snippetHash": "8d2e7eaf6e8782b4b1473130589054893f362a5af9efe3a535313c75b439ad04",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/news-updates/new-federal-requirements/federal-work-requirements/",
+        "governing": [
+          {
+            "identity": "pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, § 71119 (42 U.S.C. § 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "Replit Agent, checked against the stored statutory text on 2026-11-19",
+            "role": "establishes_requirement",
+            "roleExplanation": "The statute ties the income route to the applicable minimum wage multiplied by 80 hours."
+          },
+          {
+            "identity": "va-dmas-federal-work-requirements-2026-10-17",
+            "citation": "Virginia DMAS, Federal Work Requirements page",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/news-updates/new-federal-requirements/federal-work-requirements/",
+            "sha256": "sha256:feba1c4c237dbed1284585814fa9d8763377218006cf5c43893ea2d7eaec89c7",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "Replit Agent, checked against the stored agency text on 2026-11-19",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia DMAS publishes the threshold it will apply in Virginia."
+          }
+        ],
+        "verifiedAt": "2026-11-19"
+      },
+      "notes": "Use this Virginia value only. It is not a nationwide minimum-wage calculation or a rule for another State."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "active",
+      "id": "medicaid.va.community_engagement.monthly_activity_route_met",
+      "kind": "test",
+      "title": "One Virginia monthly community engagement activity route is met",
+      "description": "Tests the 80-hour, half-time education, monthly income, or seasonal-income route for one assessed month.",
+      "unit": "bool",
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "m.qualifying_activity_hours"
+              },
+              {
+                "ref": "medicaid.community_engagement.monthly_hours"
+              }
+            ]
+          },
+          {
+            "fact": "m.education_half_time"
+          },
+          {
+            "op": "ge",
+            "args": [
+              {
+                "fact": "m.qualifying_income_cents"
+              },
+              {
+                "ref": "medicaid.va.community_engagement.income_floor_cents"
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "fact": "m.seasonal_worker"
+              },
+              {
+                "op": "ge",
+                "args": [
+                  {
+                    "fact": "m.seasonal_six_month_average_income_cents"
+                  },
+                  {
+                    "ref": "medicaid.va.community_engagement.income_floor_cents"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:m.qualifying_activity_hours",
+        "medicaid.community_engagement.monthly_hours",
+        "fact:m.education_half_time",
+        "fact:m.qualifying_income_cents",
+        "medicaid.va.community_engagement.income_floor_cents",
+        "fact:m.seasonal_worker",
+        "fact:m.seasonal_six_month_average_income_cents"
+      ],
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "42 U.S.C. § 1396a(xx)(2); Virginia DMAS, Federal Work Requirements page",
+        "snippet": "Work, job training, education, and/or volunteering for at least 80 hours (including any combination of those activities)",
+        "snippetHash": "b3de2c72598a1939e36b86da79ff24edf282319014a33c47166c89bf1b6b2fd5",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/news-updates/new-federal-requirements/federal-work-requirements/",
+        "governing": [
+          {
+            "identity": "pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, § 71119 (42 U.S.C. § 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "Replit Agent, checked against the stored statutory text on 2026-11-19",
+            "role": "establishes_requirement",
+            "roleExplanation": "The statute defines the federal monthly activity routes and seasonal-income alternative."
+          },
+          {
+            "identity": "va-dmas-federal-work-requirements-2026-10-17",
+            "citation": "Virginia DMAS, Federal Work Requirements page",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/news-updates/new-federal-requirements/federal-work-requirements/",
+            "sha256": "sha256:feba1c4c237dbed1284585814fa9d8763377218006cf5c43893ea2d7eaec89c7",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "Replit Agent, checked against the stored agency text on 2026-11-19",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia DMAS specifies the state program's activity, education, and income paths."
+          }
+        ],
+        "verifiedAt": "2026-11-19"
+      },
+      "notes": "This result only means one monthly activity route was met using the supplied facts. It does not decide whether the requirement applies, which month is legally relevant, exemptions or exceptions, income methodology, MAGI eligibility, six-month renewals, ex parte processing, appeals, CHIP, or any other Medicaid eligibility condition. A false result is not an ineligibility finding. Do not infer Medicaid exemption from SNAP ABAWD status; that cross-program relationship is not modeled here."
+    }
+  ]
+}

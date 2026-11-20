@@ -62,7 +62,7 @@ export function TryIt({ids}: {ids: string[]}) {
       setOut(
         await api<RuleEvaluation>('POST', '/api/rules/evaluate', {
           rulesInForceOn,
-          ...(state ? {state: state.toUpperCase()} : {}),
+          ...(state ? {jurisdiction: state.toUpperCase()} : {}),
           facts: p.facts,
           targets: targets
             .split(',')
@@ -82,8 +82,9 @@ export function TryIt({ids}: {ids: string[]}) {
     }
   };
   return (
-    <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <Panel
+        className="min-w-0"
         title="Inputs"
         hint="Evaluates the rules in force on the date. Nothing is saved."
       >
@@ -139,7 +140,7 @@ export function TryIt({ids}: {ids: string[]}) {
           </Actions>
         </Form>
       </Panel>
-      <div className="space-y-3" aria-live="polite">
+      <div className="min-w-0 space-y-3" aria-live="polite">
         {err && (
           <Banner tone="bad">
             {err.message}
@@ -174,15 +175,15 @@ export function TryIt({ids}: {ids: string[]}) {
                   .map(([k, v]) => (
                     <li
                       key={k}
-                      className="flex items-baseline justify-between gap-3 py-2"
+                      className="flex min-w-0 items-baseline justify-between gap-3 py-2"
                     >
-                      <span className="text-sm">
+                      <span className="min-w-0 break-all text-sm">
                         {out.trace.find(t => t.id === k)?.title ?? k}
-                        <span className="mono block text-xs text-muted-foreground">
+                        <span className="mono block break-all text-xs text-muted-foreground">
                           {k}
                         </span>
                       </span>
-                      <span className="serif text-xl">
+                      <span className="serif shrink-0 text-xl">
                         {showValue(v, out.trace.find(t => t.id === k)?.unit)}
                       </span>
                     </li>
@@ -195,10 +196,13 @@ export function TryIt({ids}: {ids: string[]}) {
             >
               <ol className="space-y-2">
                 {out.trace.map(t => (
-                  <li key={t.id} className="rounded-md border p-2 text-sm">
+                  <li
+                    key={t.id}
+                    className="min-w-0 rounded-md border p-2 text-sm"
+                  >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{t.title}</span>
-                      <span className="mono text-xs text-muted-foreground">
+                      <span className="mono min-w-0 break-all text-xs text-muted-foreground">
                         {t.id}
                       </span>
                       <TierChip tier={t.tier} />
