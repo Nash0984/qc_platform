@@ -8,10 +8,12 @@
  * Data handled: captured policy records and source provenance, rendered as text.
  * Access: the source-detail API independently requires sign-in and config:read.
  */
-import {useState} from 'react';
-import {api, errText} from '@/lib/api';
+import {useState, type FormEvent} from 'react';
+import {api, errText, has} from '@/lib/api';
 import type {
   CapturedRecord,
+  CapturedRuleTestInfo,
+  CapturedRuleTestResponse,
   CapturedRuleSourceDetail,
   CapturedRuleSourceField,
   InventoryGlossaryEntry,
@@ -22,6 +24,10 @@ const pretty = (value: unknown) =>
   JSON.stringify(value, null, 2) ?? String(value);
 const readableTerm = (value: string) =>
   value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+const todayIso = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 
 function SourceFieldList({
   title,
@@ -98,7 +104,55 @@ export function SourceInventoryRecord({
   const [detail, setDetail] = useState<CapturedRuleSourceDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [testInfo, setTestInfo] = useState<CapturedRuleTestInfo | null>(null);
+  const [testInfoLoaded, setTestInfoLoaded] = useState(false);
+  const [testInfoLoading, setTestInfoLoading] = useState(false);
+  const [testInfoError, setTestInfoError] = useState('');
+  const [testDate, setTestDate] = useState('');
+  const [facts, setFacts] = useState<Record<string, string>>({});
+  const [testSubmitting, setTestSubmitting] = useState(false);
+  const [testError, setTestError] = useState('');
+  const [testResult, setTestResult] = useState<CapturedRuleTestResponse | null>(
+    null,
+  );
+  const [proposalReason, setProposalReason] = useState('');
+  const [proposalSubmitting, setProposalSubmitting] = useState(false);
+  const [proposalError, setProposalError] = useState('');
+  const [proposalId, setProposalId] = useState('');
+  const [testedInputs, setTestedInputs] = useState<{
+    rulesInForceOn: string;
+    facts: Record<string, number | boolean>;
+  } | null>(null);
   const panelId = `source-record-${record.occurrenceId}`;
+
+  const loadTestInfo = async () => {
+    if (testInfoLoaded || testInfoLoading) return;
+    setTestInfoLoading(true);
+    setTestInfoError('');
+    try {
+      const result = await api<CapturedRuleTestInfo>(
+        'GET',
+        `/api/rules/inventory/records/${encodeURIComponent(record.occurrenceId)}/test-info`,
+      );
+      setTestInfo(result);
+      setTestInfoLoaded(true);
+      if (result.testable) {
+        setTestDate(current => {
+          if (current) return current;
+          return result.rule.sourceEffectiveFrom ?? todayIso();
+        });
+        setFacts(
+          Object.fromEntries(
+            Object.keys(result.rule.inputTypes).map(name => [name, '']),
+          ),
+        );
+      }
+    } catch (cause) {
+      setTestInfoError(errText(cause));
+    } finally {
+      setTestInfoLoading(false);
+    }
+  };
 
   const toggleDetails = async () => {
     if (expanded) {
@@ -106,6 +160,7 @@ export function SourceInventoryRecord({
       return;
     }
     setExpanded(true);
+    void loadTestInfo();
     if (detail || loading) return;
     setLoading(true);
     setError('');
@@ -119,6 +174,76 @@ export function SourceInventoryRecord({
       setError(errText(cause));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const submitTest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!testInfo?.testable) return;
+    setTestError('');
+    setTestResult(null);
+    const submittedFacts: Record<string, number | boolean> = {};
+    for (const [name, kind] of Object.entries(testInfo.rule.inputTypes)) {
+      const value = facts[name] ?? '';
+      if (kind === 'number') {
+        const numberValue = Number(value);
+        if (value.trim() === '' || !Number.isSafeInteger(numberValue)) {
+          setTestError(`Enter a whole number for ${name}.`);
+          return;
+        }
+        submittedFacts[name] = numberValue;
+      } else {
+        if (value !== 'true' && value !== 'false') {
+          setTestError(`Choose true or false for ${name}.`);
+          return;
+        }
+        submittedFacts[name] = value === 'true';
+      }
+    }
+    if (!testDate) {
+      setTestError('Choose the date to test.');
+      return;
+    }
+    const requestInputs = {rulesInForceOn: testDate, facts: submittedFacts};
+    setTestSubmitting(true);
+    setTestResult(null);
+    setProposalError('');
+    try {
+      const result = await api<CapturedRuleTestResponse>(
+        'POST',
+        `/api/rules/inventory/records/${encodeURIComponent(record.occurrenceId)}/test`,
+        requestInputs,
+      );
+      setTestResult(result);
+      setTestedInputs(requestInputs);
+    } catch (cause) {
+      setTestError(errText(cause));
+    } finally {
+      setTestSubmitting(false);
+    }
+  };
+
+  const submitProposal = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (
+      !testInfo?.testable ||
+      !testInfo.proposal.available ||
+      !testResult ||
+      proposalReason.trim().length < 5
+    )
+      return;
+    setProposalSubmitting(true);
+    setProposalError('');
+    try {
+      const result = await api<{id: string}>('POST', '/api/rule-changes', {
+        record: testInfo.proposal.record,
+        reason: proposalReason.trim(),
+      });
+      setProposalId(result.id);
+    } catch (cause) {
+      setProposalError(errText(cause));
+    } finally {
+      setProposalSubmitting(false);
     }
   };
 
@@ -309,6 +434,437 @@ export function SourceInventoryRecord({
                 )}
               </>
             )}
+            <section
+              aria-labelledby={`${panelId}-test-heading`}
+              className="min-w-0 rounded-md border border-l-4 border-l-primary/70 bg-muted/30 p-3 sm:p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Isolated evaluation
+                  </p>
+                  <h6
+                    id={`${panelId}-test-heading`}
+                    className="mt-1 text-base font-semibold"
+                  >
+                    Try this captured rule
+                  </h6>
+                  <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                    A test-only evaluation of this captured rule body. It does
+                    not install policy and is not a full eligibility decision.
+                  </p>
+                  <p className="mt-1 max-w-3xl text-xs text-muted-foreground">
+                    Use synthetic test values. This does not create or save a
+                    case.
+                  </p>
+                </div>
+                {!testInfoLoaded && !testInfoLoading && (
+                  <button
+                    type="button"
+                    className="usa-button usa-button--outline min-h-11"
+                    onClick={() => void loadTestInfo()}
+                  >
+                    {testInfoError ? 'Retry test details' : 'Load test details'}
+                  </button>
+                )}
+              </div>
+              {testInfoLoading && (
+                <p
+                  role="status"
+                  className="mt-4 animate-pulse rounded bg-muted p-3 text-sm"
+                >
+                  Checking whether this captured rule can be tested…
+                </p>
+              )}
+              {testInfoError && (
+                <div className="mt-4 rounded border border-destructive/50 p-3">
+                  <p
+                    role="alert"
+                    className="break-words text-sm text-destructive"
+                  >
+                    {testInfoError}
+                  </p>
+                  <button
+                    type="button"
+                    className="usa-button usa-button--outline mt-2 min-h-11"
+                    onClick={() => void loadTestInfo()}
+                  >
+                    Try loading test details again
+                  </button>
+                </div>
+              )}
+              {testInfo && !testInfo.testable && (
+                <p className="mt-4 rounded border p-3 text-sm" role="status">
+                  This source rule cannot be tested: {testInfo.reason}
+                </p>
+              )}
+              {testInfo?.testable && (
+                <>
+                  <dl className="mt-4 grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 rounded bg-background/70 p-3 text-sm sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="font-semibold">Rule and program</dt>
+                      <dd className="mt-1 break-words">
+                        {testInfo.rule.title} · {testInfo.rule.program}
+                      </dd>
+                      <dd className="break-words text-muted-foreground">
+                        Program mapping:{' '}
+                        {testInfo.proposal.programMapping.mappingStatus ===
+                        'mapped'
+                          ? `${testInfo.proposal.programMapping.canonicalProgram} (${testInfo.proposal.programMapping.mappingBasis})`
+                          : testInfo.proposal.programMapping.canonicalProgram}
+                      </dd>
+                      <dd className="break-words text-muted-foreground">
+                        {testInfo.rule.ruleId}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="font-semibold">
+                        Jurisdiction and citation
+                      </dt>
+                      <dd className="mt-1 break-words">
+                        {testInfo.rule.jurisdiction}
+                      </dd>
+                      <dd className="break-words">{testInfo.rule.citation}</dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Source effective dates</dt>
+                      <dd className="mt-1 break-words">
+                        {testInfo.rule.sourceEffectiveFrom ??
+                          'Start date not recorded'}
+                        {' — '}
+                        {testInfo.rule.sourceEffectiveTo ??
+                          'End date not recorded'}
+                      </dd>
+                    </div>
+                    <div className="min-w-0 sm:col-span-2">
+                      <dt className="font-semibold">Exact source evidence</dt>
+                      <dd className="mt-1 break-all">
+                        {testInfo.rule.sourceId} · {testInfo.rule.locator}#
+                        {testInfo.rule.jsonPointer}
+                      </dd>
+                      <dd className="mt-1 break-all font-mono text-xs">
+                        Captured payload SHA-256: {testInfo.rule.contentSha256}
+                      </dd>
+                    </div>
+                  </dl>
+                  <form
+                    className="mt-4 space-y-4"
+                    onSubmit={event => void submitTest(event)}
+                  >
+                    <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor={`${panelId}-test-date`}
+                          className="mb-1 block font-semibold"
+                        >
+                          Rules in force on
+                        </label>
+                        <input
+                          id={`${panelId}-test-date`}
+                          className="usa-input min-h-11 w-full"
+                          type="date"
+                          required
+                          value={testDate}
+                          onChange={event => setTestDate(event.target.value)}
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          The selected date is only a test input. Source period:{' '}
+                          {testInfo.rule.sourceEffectiveFrom ?? 'not recorded'}{' '}
+                          to {testInfo.rule.sourceEffectiveTo ?? 'not recorded'}
+                          .
+                          {(!testInfo.rule.sourceEffectiveFrom ||
+                            !testInfo.rule.sourceEffectiveTo) &&
+                            ' At least one source effective date is not recorded; this date does not fill that evidence gap.'}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold">Rule inputs</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Enter values as defined by the rule. No units are
+                          supplied.
+                        </p>
+                        <div className="mt-2 grid grid-cols-1 gap-3">
+                          {Object.entries(testInfo.rule.inputTypes).map(
+                            ([name, kind], index) => (
+                              <div key={name} className="min-w-0">
+                                <label
+                                  htmlFor={`${panelId}-fact-${index}`}
+                                  className="mb-1 block break-words font-medium"
+                                >
+                                  {name}{' '}
+                                  <span className="font-normal text-muted-foreground">
+                                    ({kind})
+                                  </span>
+                                </label>
+                                {kind === 'number' ? (
+                                  <input
+                                    id={`${panelId}-fact-${index}`}
+                                    className="usa-input min-h-11 w-full"
+                                    type="number"
+                                    step="1"
+                                    required
+                                    value={facts[name] ?? ''}
+                                    onChange={event =>
+                                      setFacts(current => ({
+                                        ...current,
+                                        [name]: event.target.value,
+                                      }))
+                                    }
+                                  />
+                                ) : (
+                                  <select
+                                    id={`${panelId}-fact-${index}`}
+                                    className="usa-select min-h-11 w-full"
+                                    required
+                                    value={facts[name] ?? ''}
+                                    onChange={event =>
+                                      setFacts(current => ({
+                                        ...current,
+                                        [name]: event.target.value,
+                                      }))
+                                    }
+                                  >
+                                    <option value="">Choose a value</option>
+                                    <option value="true">true</option>
+                                    <option value="false">false</option>
+                                  </select>
+                                )}
+                              </div>
+                            ),
+                          )}
+                          {Object.keys(testInfo.rule.inputTypes).length ===
+                            0 && (
+                            <p className="text-sm text-muted-foreground">
+                              This rule declares no fact inputs.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {testError && (
+                      <p
+                        role="alert"
+                        className="break-words text-sm text-destructive"
+                      >
+                        {testError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      className="usa-button min-h-11 w-full sm:w-auto"
+                      disabled={testSubmitting}
+                    >
+                      {testSubmitting
+                        ? 'Evaluating captured rule…'
+                        : 'Run test only'}
+                    </button>
+                  </form>
+                  {testResult && testedInputs && (
+                    <section
+                      aria-label="Captured rule test result"
+                      aria-live="polite"
+                      className="mt-5 min-w-0 border-t pt-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="font-semibold">
+                          Test result and solver evidence
+                        </p>
+                        <span className="rounded border px-2 py-1 text-xs font-semibold">
+                          Test only · not installed
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm">
+                        Test date:{' '}
+                        <span className="font-mono">
+                          {testedInputs.rulesInForceOn}
+                        </span>
+                        {' · '}date basis: {testResult.testDateBasis}
+                      </p>
+                      <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">
+                            Exact inputs submitted
+                          </p>
+                          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-background p-3 text-xs">
+                            {pretty(testedInputs)}
+                          </pre>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">
+                            Evaluation result
+                          </p>
+                          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-background p-3 text-xs">
+                            {pretty(testResult.result)}
+                          </pre>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">Trace</p>
+                          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-background p-3 text-xs">
+                            {pretty(testResult.trace)}
+                          </pre>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">Solver proof</p>
+                          <dl className="mt-1 space-y-2 rounded bg-background p-3 text-xs">
+                            <div>
+                              <dt className="font-semibold">Agreement</dt>
+                              <dd className="break-all">
+                                {testResult.agreement}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-semibold">Rule-set hash</dt>
+                              <dd className="break-all font-mono">
+                                {testResult.proof.ruleSetHash}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-semibold">Script SHA-256</dt>
+                              <dd className="break-all font-mono">
+                                {testResult.proof.scriptSha256}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-semibold">Rules used</dt>
+                              <dd className="break-words">
+                                {pretty(testResult.proof.rulesUsed)}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
+                      </div>
+                      <div className="mt-3 rounded border p-3 text-xs">
+                        <p className="font-semibold">
+                          Evidence bound to this test
+                        </p>
+                        <p className="mt-1 break-all">
+                          {testResult.evidence.sourceId} ·{' '}
+                          {testResult.evidence.locator}#
+                          {testResult.evidence.jsonPointer}
+                        </p>
+                        <p className="mt-1 break-all font-mono">
+                          Content SHA-256: {testResult.evidence.contentSha256}
+                        </p>
+                        <p className="mt-1">
+                          Source effective period:{' '}
+                          {testResult.evidence.sourceEffectiveFrom ??
+                            'not recorded'}
+                          {' — '}
+                          {testResult.evidence.sourceEffectiveTo ??
+                            'not recorded'}
+                        </p>
+                      </div>
+                      <p className="mt-3 text-sm text-muted-foreground">
+                        {testResult.limitation}
+                      </p>
+                      <p className="mt-2 text-sm font-medium">
+                        This is not an official agency eligibility decision.
+                      </p>
+                    </section>
+                  )}
+                  {has('param:propose') && (
+                    <section
+                      aria-labelledby={`${panelId}-proposal-heading`}
+                      className="mt-5 min-w-0 rounded-md border p-3 sm:p-5"
+                    >
+                      <h6
+                        id={`${panelId}-proposal-heading`}
+                        className="font-semibold"
+                      >
+                        Add captured logic to QC rules
+                      </h6>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        This creates a rule proposal from the captured
+                        expression. It remains inactive until approved, and it
+                        is only one predicate—not a complete eligibility
+                        decision. Solver agreement does not verify legal
+                        authority or current law.
+                      </p>
+                      {!testInfo.proposal.available ? (
+                        <p
+                          role="status"
+                          className="mt-3 rounded border p-3 text-sm"
+                        >
+                          This source cannot be proposed yet:{' '}
+                          {testInfo.proposal.reason}
+                        </p>
+                      ) : proposalId ? (
+                        <p
+                          role="status"
+                          className="mt-3 rounded border p-3 text-sm"
+                        >
+                          Proposal created ({proposalId}). It is not active.
+                          Review it under Rules → Changes, test it there, and
+                          approve it to add the rule data to the database.
+                        </p>
+                      ) : testResult ? (
+                        <form
+                          className="mt-3 space-y-3"
+                          onSubmit={event => void submitProposal(event)}
+                        >
+                          <p className="break-all text-sm">
+                            The source date is{' '}
+                            {testInfo.rule.sourceEffectiveFrom}; program label
+                            maps to{' '}
+                            {testInfo.proposal.programMapping.canonicalProgram}
+                            {'. Source: '}
+                            {testInfo.rule.sourceId}
+                            {'#'}
+                            {testInfo.rule.jsonPointer}
+                            {'.'}
+                          </p>
+                          <label
+                            htmlFor={`${panelId}-proposal-reason`}
+                            className="block font-semibold"
+                          >
+                            Why propose this rule?
+                          </label>
+                          <textarea
+                            id={`${panelId}-proposal-reason`}
+                            required
+                            minLength={5}
+                            maxLength={2000}
+                            value={proposalReason}
+                            onChange={event =>
+                              setProposalReason(event.target.value)
+                            }
+                            disabled={proposalSubmitting}
+                            className="min-h-24 w-full rounded-sm border bg-background p-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            placeholder="Describe how this captured rule should be maintained in QC."
+                          />
+                          {proposalError && (
+                            <p
+                              role="alert"
+                              className="text-sm text-destructive"
+                            >
+                              {proposalError}
+                            </p>
+                          )}
+                          <button
+                            type="submit"
+                            className="usa-button min-h-11"
+                            disabled={
+                              proposalSubmitting ||
+                              proposalReason.trim().length < 5
+                            }
+                          >
+                            {proposalSubmitting
+                              ? 'Creating proposal…'
+                              : 'Create rule proposal'}
+                          </button>
+                        </form>
+                      ) : (
+                        <p role="status" className="mt-3 text-sm">
+                          Run the source test first. A proposal requires a
+                          source effective start date and a mapped program
+                          label.
+                        </p>
+                      )}
+                    </section>
+                  )}
+                </>
+              )}
+            </section>
           </>
         )}
       </section>

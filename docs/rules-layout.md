@@ -8,7 +8,7 @@ This page has two parts. Part 1 describes the layout in use today. Part 2 descri
 
 ## Part 1: the layout today
 
-All rule records sit in `settings/rules/`. Each file is one JSON object with a `rules` list. `server/rules/types.ts` defines the record format (`RuleRecord`). The server reads every `.json` file in the folder when it starts (`readRuleFiles` in `server/rules/store.ts`). The folder holds 20 files.
+Delivered rule records sit in `settings/rules/`. Each file is one JSON object with a `rules` list. `server/rules/types.ts` defines the record format (`RuleRecord`). The server reads every `.json` file in the folder when it starts (`readRuleFiles` in `server/rules/store.ts`).
 
 | Group                                       | Files                                                                                                                                    |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,6 +25,16 @@ All rule records sit in `settings/rules/`. Each file is one JSON object with a `
 - `source`, with a `citation`, a quoted `snippet`, a `tier` (0 to 3) and an optional `url`.
 
 `lintRule` in `server/rules/lint.ts` checks each record before approval. A tier 0 or tier 1 rule must quote its source. `server/rules/sources.ts` checks that the quoted passage appears in the stored copy of the document in `settings/sources/`.
+
+### How a rule gets evaluated
+
+The JSON files are seed data, not files that every request re-reads. At startup, `seedRules` adds delivered records that are not already in the database; existing records and edits are preserved. Tests can also load the JSON directly into an in-memory rule set.
+
+The read-only `POST /api/rules/evaluate` route accepts an as-of date, an optional jurisdiction, supplied facts, and one or more rule IDs (`targets`). It loads records from the database, resolves each target and its dependencies, and returns values plus a trace containing the selected jurisdiction, effective dates, facts and rule values read, units, citations, and evidence tiers. A missing fact, missing in-force rule, ambiguous jurisdiction, or invalid value is reported as an error rather than silently guessed. The Rules page's **Try it** tab calls this endpoint and does not save the supplied facts.
+
+The evaluator itself is the pure, deterministic `evaluate(rules, facts, scope, targets)` function. The SNAP calculation path calls it for SNAP-specific result IDs. The what-if endpoint is not a Medicaid eligibility endpoint. The Virginia Medicaid activity example is a test fixture, not approved policy.
+
+Rule changes made in the application follow a proposal and separate approval flow; approval rechecks the candidate before saving it to the database. In **Changes**, **Test proposed rule** exercises a pending proposal in its issuing jurisdiction with installed dependencies. The result is read-only and does not install or approve the candidate. Updating a seed JSON file alone does not overwrite an existing database record.
 
 ### How a jurisdiction's rule replaces the rule above it
 

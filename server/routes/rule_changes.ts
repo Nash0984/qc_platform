@@ -45,6 +45,27 @@ export function registerRuleChangeRoutes(
   app.get('/api/rule-changes/:id', async req =>
     d.svc.get(await d.principalOf(req), id(req)),
   );
+  app.post('/api/rule-changes/:id/test', async req =>
+    d.svc.testProposal(
+      await d.principalOf(req),
+      id(req),
+      z
+        .object({
+          rulesInForceOn: z.iso.date(),
+          facts: z
+            .record(
+              z.string().regex(/^[a-zA-Z0-9_.-]{1,160}$/),
+              z.union([z.number(), z.boolean(), z.string().max(200), z.null()]),
+            )
+            .refine(
+              facts => Object.keys(facts).length <= 100,
+              'Too many inputs',
+            ),
+        })
+        .strict()
+        .parse(req.body),
+    ),
+  );
   app.post('/api/rule-changes/:id/withdraw', async req => {
     await d.svc.withdraw(await d.principalOf(req), id(req));
     return {ok: true};

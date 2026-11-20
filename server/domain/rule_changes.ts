@@ -29,6 +29,9 @@ import {
   GOVERNING_ROLES,
   AUTHORITIES,
   currentJurisdictions,
+  evaluate,
+  RuleError,
+  type Facts,
   type RuleRecord,
 } from '../rules/index.js';
 import {todayYmd} from './deadlines.js';
@@ -302,7 +305,8 @@ export class RuleChangeService {
         `Jurisdiction ${parsed.jurisdiction} is not in the jurisdiction list`,
         400,
       );
-    if (tree.get(parsed.jurisdiction).parents.length) {
+    const portfolioOwner = this.policy.isSoftwareOwner(p);
+    if (tree.get(parsed.jurisdiction).parents.length && !portfolioOwner) {
       const own = this.cfg.brand.jurisdictionId;
       if (!own)
         throw new DomainError(
@@ -423,7 +427,13 @@ export class RuleChangeService {
       resourceType: 'rule_change',
       resourceId: id,
       outcome: 'success',
-      detail: {rule: rec.id, key, kind, fields: changes.map(c => c.field)},
+      detail: {
+        rule: rec.id,
+        key,
+        kind,
+        fields: changes.map(c => c.field),
+        portfolioOwnerScope: portfolioOwner,
+      },
     });
     return {id, kind, changes};
   }
@@ -462,11 +472,10 @@ export class RuleChangeService {
     );
     const nm = (x?: string | null) =>
       names.find(n => n.id === x)?.display_name ?? null;
+    const all = r.status === 'proposed' ? await loadRuleRecords(this.db) : [];
     const live =
-      r.status === 'proposed'
-        ? this.problemsWith(r.proposed, await loadRuleRecords(this.db))
-        : [];
-    const stale = r.status === 'proposed' ? await this.isStale(r) : false;
+      r.status === 'proposed' ? this.problemsWith(r.proposed, all) : [];
+    const stale = r.status === 'proposed' && this.isStaleAgainst(r, all);
     const gate = this.policy.canDecide(p, 'HG-7', {
       proposedBy: r.proposed_by,
     });
@@ -492,14 +501,85 @@ export class RuleChangeService {
     };
   }
 
-  private async isStale(r: {
-    rule_key: string;
-    kind: 'new' | 'revise';
-    base: RuleRecord | null;
-  }): Promise<boolean> {
-    const cur = (await loadRuleRecords(this.db)).find(
-      x => ruleKey(x) === r.rule_key,
-    );
+  /** Evaluates only the pending proposal version, with currently installed dependencies. Nothing is written. */
+  async testProposal(
+    p: Principal,
+    id: string,
+    input: {rulesInForceOn: string; facts: Facts},
+  ) {
+    if (!this.readable(p))
+      return this.deny(
+        p,
+        'rule.change.test',
+        id,
+        'no permission to view rule changes',
+      );
+    const r = await this.row(id);
+    if (r.status !== 'proposed' || r.proposed.status !== 'active')
+      throw new DomainError(
+        'wrong_state',
+        'Only a pending change that would put a rule in force can be tested here.',
+        409,
+      );
+    const all = await loadRuleRecords(this.db);
+    if (
+      r.proposed_digest !== proposalDigest(r.proposed) ||
+      this.isStaleAgainst(r, all)
+    )
+      throw new DomainError(
+        'stale',
+        'This proposal no longer matches the rule it would change. Refresh or propose a new change before testing it.',
+        409,
+      );
+    const problems = this.problemsWith(r.proposed, all);
+    if (problems.length)
+      throw new DomainError(
+        'lint_failed',
+        'Fix the problems with this rule before testing it.',
+        422,
+      );
+    const scope = {
+      rulesInForceOn: input.rulesInForceOn,
+      jurisdiction: r.proposed.jurisdiction,
+    };
+    const set = new RuleSet([
+      ...all.filter(rule => ruleKey(rule) !== r.rule_key),
+      r.proposed,
+    ]);
+    try {
+      if (
+        r.proposed.effective.from > scope.rulesInForceOn ||
+        (r.proposed.effective.to &&
+          r.proposed.effective.to < scope.rulesInForceOn) ||
+        set.resolve(r.proposed.id, scope).rule !== r.proposed
+      )
+        throw new DomainError(
+          'not_in_force',
+          'Choose a date when this proposed version would be in force.',
+          422,
+        );
+      return evaluate(set, input.facts, scope, [r.proposed.id]);
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error;
+      throw new DomainError(
+        error.code,
+        error.code === 'missing_fact' || error.code === 'no_rule'
+          ? error.message
+          : 'The rule could not be evaluated with these facts.',
+        422,
+      );
+    }
+  }
+
+  private isStaleAgainst(
+    r: {
+      rule_key: string;
+      kind: 'new' | 'revise';
+      base: RuleRecord | null;
+    },
+    rules: RuleRecord[],
+  ): boolean {
+    const cur = rules.find(x => ruleKey(x) === r.rule_key);
     return r.kind === 'revise' ? !cur || canon(cur) !== canon(r.base) : !!cur;
   }
 
@@ -595,7 +675,7 @@ export class RuleChangeService {
         409,
       );
     const all = await loadRuleRecords(this.db);
-    if (await this.isStale(r))
+    if (this.isStaleAgainst(r, all))
       throw new DomainError(
         'stale',
         'The rule has changed since this was proposed. Withdraw it and propose again from the current version',

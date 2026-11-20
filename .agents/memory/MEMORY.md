@@ -18,3 +18,4 @@
 - [Playwright on Nix workspaces](playwright-nix.md) — Chromium can need Nix runtime libraries; keep application browser environment allowlists intact and use a test-only launcher.
 - [Owner decision authority](owner-governance.md) — The owner is the sole project decision-maker; software self-approval does not replace human eligibility decisions.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
+- [Rule bodies as data](rule-bodies-as-data.md) — Keep eligibility rule bodies out of runtime constants; load versioned rule data through the UI and existing owner review flow.

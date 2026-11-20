@@ -248,6 +248,90 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     false,
     'the summary remains compact and fetches complete source records on demand',
   );
+  const chipRule = inventory.json.captured.records.find(
+    (record: {id: string}) => record.id === 'fr_ga_chip_income_247fpl',
+  );
+  assert.ok(chipRule, 'the existing source register contains the GA CHIP rule');
+  assert.equal(
+    (
+      await e.call(
+        {},
+        'GET',
+        `/api/rules/inventory/records/${chipRule.occurrenceId}/test-info`,
+      )
+    ).status,
+    401,
+    'source-rule tests require a signed-in session',
+  );
+  const testInfo = await callAs<{
+    testable: boolean;
+    rule?: {
+      ruleId: string;
+      program: string;
+      jurisdiction: string;
+      sourceEffectiveFrom: string | null;
+      inputTypes: Record<string, string>;
+    };
+  }>(
+    e.call,
+    inventoryJar,
+    'GET',
+    `/api/rules/inventory/records/${chipRule.occurrenceId}/test-info`,
+  );
+  assert.equal(testInfo.status, 200);
+  assert.equal(testInfo.json.testable, true);
+  assert.equal(testInfo.json.rule?.ruleId, 'fr_ga_chip_income_247fpl');
+  assert.equal(testInfo.json.rule?.program, 'ga_chip');
+  assert.equal(testInfo.json.rule?.jurisdiction, 'GA');
+  assert.equal(testInfo.json.rule?.sourceEffectiveFrom, '2025-10-01');
+  assert.deepEqual(testInfo.json.rule?.inputTypes, {
+    federalPovertyLevel: 'number',
+    monthlyGrossIncome: 'number',
+  });
+  const sourceTrial = await callAs<{
+    testOnly: boolean;
+    installed: boolean;
+    result: boolean;
+    agreement: string;
+    testDateBasis: string;
+    proof: {ruleSetHash: string; scriptSha256: string};
+    evidence: {contentSha256: string};
+  }>(
+    e.call,
+    inventoryJar,
+    'POST',
+    `/api/rules/inventory/records/${chipRule.occurrenceId}/test`,
+    {
+      rulesInForceOn: '2026-01-01',
+      facts: {monthlyGrossIncome: 4_000, federalPovertyLevel: 1_775},
+    },
+  );
+  assert.equal(sourceTrial.status, 200);
+  assert.equal(sourceTrial.json.testOnly, true);
+  assert.equal(sourceTrial.json.installed, false);
+  assert.equal(sourceTrial.json.result, true);
+  assert.equal(sourceTrial.json.agreement, 'expression_evaluator_and_z3');
+  assert.equal(sourceTrial.json.testDateBasis, 'source_effective_date');
+  assert.match(sourceTrial.json.proof.ruleSetHash, /^[a-f0-9]{64}$/);
+  assert.match(sourceTrial.json.proof.scriptSha256, /^[a-f0-9]{64}$/);
+  assert.equal(sourceTrial.json.evidence.contentSha256, chipRule.contentSha256);
+  const stillNotInstalled = await e.call(
+    inventoryJar,
+    'POST',
+    '/api/rules/evaluate',
+    {
+      rulesInForceOn: '2026-01-01',
+      jurisdiction: 'GA',
+      facts: {monthlyGrossIncome: 4_000, federalPovertyLevel: 1_775},
+      targets: ['fr_ga_chip_income_247fpl'],
+    },
+  );
+  assert.equal(stillNotInstalled.status, 422);
+  assert.equal(
+    (stillNotInstalled.json as {error: string}).error,
+    'no_rule',
+    'running a source trial does not install it into the runtime rules',
+  );
   const sourceDetail = await callAs<SourceDetailResponse>(
     e.call,
     inventoryJar,

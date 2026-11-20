@@ -131,6 +131,12 @@ Sources include current federal regulation and guidance, FY 2026 federal grant a
 
 ## Broader market: public benefits and tax accuracy
 
+The [portfolio coverage reconciliation](rules-inventory/PORTFOLIO-COVERAGE.md)
+checks selected Medicaid, CHIP and tax rule bodies and existing sibling code
+paths against the saved evidence. It separates eligibility and renewal,
+independent QC, and claims/provider integrity, and records where installation,
+test execution and comparative outcomes remain unverified.
+
 The landscape is not one unified “government error analytics” category. It contains products with distinct buyers, workflows, evidence, and legal boundaries. An integrated eligibility system records and processes applications; payment-integrity tools search for anomalies or potential fraud/waste; SNAP QC measures error under federal sampling and review rules; VITA software prepares returns and supports a required second-person quality review. A white-label analytics platform may connect these workflows, but it must not collapse their definitions of error, official outcomes, or responsibility.
 
 | Market category | Examples in the evidence | What overlaps with QC Platform's direction | Boundary and evidence limit |

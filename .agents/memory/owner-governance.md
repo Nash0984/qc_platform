@@ -8,3 +8,9 @@ The owner is the sole human involved in this project and the sole decision-maker
 **Why:** The owner explicitly stated this is a solo project and that they alone make project decisions.
 
 **How to apply:** Apply this to development planning and software approval workflows. Keep it distinct from the product requirement that an authorized human makes each real-world eligibility decision; an LLM or rules engine must not decide eligibility.
+
+The owner says they are the solo developer and have already approved the rule bodies.
+
+**Why:** The owner stated this directly while clarifying that a second approver is not required.
+
+**How to apply:** Do not add a separate human approver for those bodies. Continue to distinguish owner approval from source provenance, installation, effective dates, runtime tests, and final staff eligibility decisions.

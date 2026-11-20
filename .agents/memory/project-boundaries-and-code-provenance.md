@@ -79,6 +79,12 @@ For the sibling analytics and QC architecture review, the owner clarified that a
 
 For workflow and product-improvement requests, deliver application code and tests, not new reports or documents unless explicitly requested. The user repeatedly clarified that competitive intelligence should inform implementation rather than become a documentation deliverable.
 
+Keep unapproved demonstrations of policy logic out of startup rules, even when future-dated. Show the actual review action with a pending proposal and synthetic facts.
+
+**Why:** Startup rule files install policy, not just examples; removing a file does not undo an earlier installation. A screenshot of a developer evaluator is not evidence of a working review journey.
+
+**How to apply:** Exercise the existing proposal workflow in an isolated test environment. If an example was already installed, preserve its history and protect any separately approved changes when taking it out of force.
+
 The owner expects completed work to reach the main application through the merge process; a handoff or isolated checkpoint is only an interim state, not the desired endpoint.
 
 **Why:** The owner explicitly clarified that their goal is for the agent to merge the finished work.
@@ -146,6 +152,12 @@ The user expects end-to-end quality control across agency eligibility/applicatio
 **Why:** The user explicitly asked to validate independent eligibility and lifecycle capabilities so QC Platform can monitor all relevant parts of agency platforms, noting substantial existing work in sister repositories.
 
 **How to apply:** Assess complete reference eligibility, calculations and lifecycle conformance by program, jurisdiction and period. Distinguish that capability from operating a replacement agency system or an authorized filing transmitter. Read-only integration is current behavior, not a ceiling on product scope. Identify existing sibling implementation before proposing new work, and distinguish historical inventory from currently verified source.
+
+The owner declined migration to a multi-package workspace and requires continuing in the current project structure. Do not propose that migration again unless the owner asks.
+
+**Why:** The owner explicitly declined the migration and asked to continue in the existing structure.
+
+**How to apply:** Implement approved work within the current project; do not re-open the package-manager/workspace migration decision.
 
 The required scope is a complete, source-backed rules system for the U.S. social safety net and tax-policy domain across every applicable jurisdiction: federal, state, local (including New York City), DC, Tribal Nations, territories, and other program-specific jurisdictions. Include current and historical rule/regulation versions already captured across the portfolio, in addition to specialized SNAP and SNAP-QC rule sets. An empty or unverified rule set is an uncovered area, never evidence that a jurisdiction has no applicable policy; every eligibility decision remains with a human.
 

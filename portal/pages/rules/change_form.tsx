@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Dialog for proposing a change to a rule, or a new version of one, with evidence tier, citation and reason. It carries the version's governing sources into the proposal and shows them read-only. Nothing takes effect until a director approves it.
+ * @file Dialog for proposing a change to a rule, or a new version of one, with evidence tier, citation and reason. It carries the version's governing sources into the proposal and shows them read-only. Nothing takes effect until the proposal is approved.
  * @module pages/rules/change_form
  * @see docs/rules-layout.md
  * @remarks
@@ -65,7 +65,7 @@ const ROLE_WORDS: Record<GoverningRole, string> = {
 };
 
 /**
- * Proposes a new version of a rule, or a revision of an existing version. Nothing changes until a director approves it.
+ * Proposes a new version of a rule, or a revision of an existing version. Nothing changes until the proposal is approved.
  * Identity fields (id, jurisdiction, start date) are fixed when revising, because they are what names the version.
  * The governing sources come from the version the form opened on and are sent unchanged. This form cannot add or edit them.
  */
@@ -230,8 +230,8 @@ export function ChangeForm({
               : 'Propose a new version'}
           </DialogTitle>
           <DialogDescription>
-            <span className="mono">{base.id}</span> · {base.jurisdiction}.
-            Nothing changes until a director other than you approves it.
+            {base.id} · {base.jurisdiction}. The proposed rule stays inactive
+            until it is approved in Changes.
           </DialogDescription>
         </DialogHeader>
         <Form check={chk} onSubmit={chk.submit(submit)}>

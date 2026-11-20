@@ -7,7 +7,7 @@
  * @see docs/rules-layout.md
  * @remarks
  * Data handled: Names of the proposer and decider and the rule text under review.
- * Access: Opening the list needs config:read or param:propose; approving or rejecting is for a director other than the proposer, with step-up. The server decides canDecide.
+ * Access: Opening the list needs config:read or param:propose; the server decides whether this person may approve or reject, including the configured solo-owner exception and step-up.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -32,6 +32,7 @@ import {
   type RuleChangeDetail,
 } from './rule_display';
 import {fmtLong} from '@/lib/terms';
+import {ChangeTest} from './change_test';
 
 const show = (v: unknown) =>
   v === null || v === undefined
@@ -86,10 +87,10 @@ export function ChangeReview({
     );
   return (
     <Sheet open={!!id} onOpenChange={o => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+      <SheetContent className="w-full overflow-x-hidden overflow-y-auto sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle className="serif mono text-base">
-            {c?.proposed?.id ?? 'Change'}
+          <SheetTitle className="serif break-words text-base">
+            {c?.proposed?.title ?? 'Rule change'}
           </SheetTitle>
           <SheetDescription>
             {c
@@ -97,7 +98,7 @@ export function ChangeReview({
               : 'Loading'}
           </SheetDescription>
         </SheetHeader>
-        <div className="space-y-4 px-4 pb-6">
+        <div className="min-w-0 space-y-4 px-4 pb-6">
           {loading && <Loading />}
           {error && <ErrorBox e={error} />}
           {c && (
@@ -149,20 +150,25 @@ export function ChangeReview({
                   </table>
                 )}
                 {c.kind === 'new' && (
-                  <pre
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Scrollable text"
-                    className="mono mt-2 max-h-48 overflow-auto rounded-sm bg-secondary p-2 text-xs"
-                  >
-                    {JSON.stringify(
-                      c.proposed.kind === 'parameter'
-                        ? c.proposed.value
-                        : c.proposed.expr,
-                      null,
-                      2,
-                    )}
-                  </pre>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      View rule definition
+                    </summary>
+                    <pre
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Rule definition"
+                      className="mono mt-2 max-h-48 overflow-auto rounded-sm bg-secondary p-2 text-xs"
+                    >
+                      {JSON.stringify(
+                        c.proposed.kind === 'parameter'
+                          ? c.proposed.value
+                          : c.proposed.expr,
+                        null,
+                        2,
+                      )}
+                    </pre>
+                  </details>
                 )}
               </section>
               <section>
@@ -180,6 +186,10 @@ export function ChangeReview({
                     : ''}
                 </p>
               </section>
+              {c.status === 'proposed' &&
+                c.proposed.status === 'active' &&
+                !c.stale &&
+                c.problems.length === 0 && <ChangeTest key={c.id} change={c} />}
               {c.status === 'proposed' && c.stale && (
                 <Banner tone="bad">
                   The rule has changed since this was proposed, so it cannot be
@@ -237,7 +247,10 @@ export function ChangeReview({
                   ) : (
                     <p className="text-sm text-muted-foreground">
                       {mine
-                        ? 'You proposed this, so someone else has to decide it.'
+                        ? S.me?.softwareOwner?.enabled &&
+                          S.me.softwareOwner.soloApproval
+                          ? 'You proposed this. As the solo software owner, you may decide it after the required sign-in check.'
+                          : 'You proposed this, so another authorized person must decide it.'
                         : (c.decideBlockedBy ?? 'Only a director can decide.')}
                     </p>
                   )}

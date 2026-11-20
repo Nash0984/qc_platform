@@ -22,6 +22,8 @@ import {
   MigrationChangedError,
   MigrationPendingError,
 } from '../server/db/client.js';
+import {readRuleFiles, seedRules} from '../server/rules/store.js';
+import {bindAgency} from '../server/db/agency.js';
 
 const baseline = migrationChecksum(
   readFileSync(new URL('../server/db/schema.sql', import.meta.url), 'utf8'),
@@ -51,6 +53,56 @@ test('a new database records the baseline once, with its checksum, and a second 
       files,
     );
     await again.close();
+  }));
+
+test('retirement keeps the unapproved sample history and does not change approved or SNAP rules', async () =>
+  withDir(async dir => {
+    const migration = '006_retire_unapproved_medicaid_example.sql';
+    const fixture = readRuleFiles(new URL('./fixtures/', import.meta.url));
+    const governed = fixture[0].rule.id;
+    const db = await openLocalDb(dir);
+    try {
+      await bindAgency(db, 'test-agency', {allowMigrationLogin: true});
+      await seedRules(db, [...fixture, ...readRuleFiles().slice(0, 1)]);
+      await db.query(
+        "UPDATE rule_records SET record = jsonb_set(record, '{changedBy}', '\"test-approver\"') WHERE id=$1",
+        [governed],
+      );
+      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+        migration,
+      ]);
+    } finally {
+      await db.close();
+    }
+    const migrated = await openLocalDb(dir);
+    try {
+      const {rows} = await migrated.query<{
+        id: string;
+        status: string;
+        jsonStatus: string;
+      }>(
+        `SELECT id, status, record->>'status' AS "jsonStatus" FROM rule_records
+         WHERE seeded_from = $1 ORDER BY id`,
+        [fixture[0].file],
+      );
+      assert.equal(rows.length, 3);
+      for (const row of rows) {
+        const status = row.id === governed ? 'active' : 'retired';
+        assert.equal(row.status, status);
+        assert.equal(row.jsonStatus, status);
+      }
+      const snap = readRuleFiles()[0].rule;
+      assert.deepEqual(
+        (
+          await migrated.query('SELECT status FROM rule_records WHERE id=$1', [
+            snap.id,
+          ])
+        ).rows,
+        [{status: snap.status}],
+      );
+    } finally {
+      await migrated.close();
+    }
   }));
 
 test('a database that ran an older copy of the baseline refuses to start and says what to do', async () =>
