@@ -6,7 +6,7 @@
  * @module domain/corrective_actions
  * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N
  * @remarks
- * Data handled: plan title, office, element, owner and notes, and the review number of the case a plan answers (a case key, with no client name or benefit); no client data. Plans come from finalized results and cannot change a finding. The trigger test reads yearly rates, and counts the active and negative cases of the year by their disposition code without reading any case record.
+ * Data handled: plan details and, only for payment correction tracking, the linked frozen result, observed issuance and agency evidence reference. Plans cannot change a finding. The trigger test reads yearly rates and counts cases by disposition without reading their individual records.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office, and the case link only for a case in that office); `ca:write` to create and move plans and to run the trigger check. Nobody approves a plan they wrote.
  */
 import {randomUUID} from 'node:crypto';
@@ -23,6 +23,13 @@ import {diffDays} from './deadlines.js';
 import {monthsOfFiscalYear} from './sampling.js';
 import {DISP_COMPLETE, DISP_INCOMPLETE} from './codes.js';
 import {todayYmd} from './deadlines.js';
+import {
+  paymentReviewFromFrozen,
+  readPaymentReview,
+  reconcileSnapPayment,
+  snapPaymentEvidence,
+  type SnapPaymentEvidence,
+} from './snap_payment_correction.js';
 import {
   asPercent,
   PERCENT_MAX,
@@ -59,6 +66,8 @@ interface PlanRow {
   created_at: Date;
   closed_at: Date | null;
   due_text: string | null;
+  payment_review_round: number | null;
+  payment_evidence: SnapPaymentEvidence | null;
 }
 
 /** The only moves a plan may make. Returning a submitted plan to draft needs a note. */
@@ -332,7 +341,7 @@ async function provedOrDomainError(
   }
 }
 
-const Create = z
+export const createCorrectiveAction = z
   .object({
     title: z.string().trim().min(3).max(200),
     description: z.string().trim().max(2000).optional(),
@@ -347,6 +356,12 @@ const Create = z
     trainingModuleId: z.string().trim().max(60).optional(),
     /** The review number on the case sheet that the plan answers. */
     reviewNo: z.string().trim().min(1).max(40).optional(),
+    trackSnapPayment: z
+      .boolean()
+      .describe(
+        'Require payment reconciliation before closing this plan for a released SNAP underpayment review.',
+      )
+      .optional(),
   })
   .strict();
 
@@ -575,10 +590,20 @@ export class CorrectiveActionService {
         owner_name: string | null;
         review_no: string | null;
         case_office: string | null;
+        frozen_payment: Parameters<typeof paymentReviewFromFrozen>[0] | null;
       }
     >(
       this.db,
-      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name, k.review_no AS review_no, k.office AS case_office FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id LEFT JOIN cases k ON k.id=c.case_id
+      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name, k.review_no AS review_no, k.office AS case_office,
+        ${
+          all
+            ? `CASE WHEN r.round IS NOT NULL THEN json_build_object(
+          'round', r.round, 'sample_month', k.sample_month, 'allotment_cents', r.allotment_cents::text,
+          'error_amount_cents', r.error_amount_cents::text, 'item8', r.item8, 'rule_trace', r.rule_trace) END`
+            : 'NULL'
+        } AS frozen_payment
+      FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id LEFT JOIN cases k ON k.id=c.case_id AND k.agency_id=c.agency_id
+      ${all ? 'LEFT JOIN case_results r ON r.case_id=k.id AND r.agency_id=c.agency_id AND r.round=c.payment_review_round' : ''}
       WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`,
       all ? [this.cfg.agencyId] : [this.cfg.agencyId, p.office],
     );
@@ -598,6 +623,12 @@ export class CorrectiveActionService {
       trainingModuleId: r.training_module_id,
       caseId: sees(r) ? r.case_id : null,
       reviewNo: sees(r) ? r.review_no : null,
+      tracksSnapPayment: all && r.payment_review_round !== null,
+      paymentReview:
+        all && r.frozen_payment
+          ? paymentReviewFromFrozen(r.frozen_payment)
+          : null,
+      paymentEvidence: all ? r.payment_evidence : null,
       closedAt: r.closed_at,
       createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
@@ -628,13 +659,23 @@ export class CorrectiveActionService {
         undefined,
         'no permission to write corrective actions',
       );
-    const b = Create.parse(input);
+    const b = createCorrectiveAction.parse(input);
     if (b.trainingModuleId) await this.moduleExists(b.trainingModuleId);
     const caseId = b.reviewNo ? await this.caseForReview(b.reviewNo) : null;
+    const paymentReview =
+      b.trackSnapPayment && caseId
+        ? await readPaymentReview(this.db, this.cfg.agencyId, caseId)
+        : null;
+    if (b.trackSnapPayment && !paymentReview)
+      throw new DomainError(
+        'payment_review_required',
+        'Enter the review number of a complete active SNAP underpayment with a frozen result released in a QC upload file.',
+        409,
+      );
     const id = randomUUID();
     await this.db.transaction(async tx => {
       await tx.query(
-        'INSERT INTO corrective_actions (id,agency_id,office,element,title,description,owner,owner_user_id,due,training_module_id,case_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+        'INSERT INTO corrective_actions (id,agency_id,office,element,title,description,owner,owner_user_id,due,training_module_id,case_id,created_by,payment_review_round) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
         [
           id,
           this.cfg.agencyId,
@@ -648,6 +689,7 @@ export class CorrectiveActionService {
           b.trainingModuleId ?? null,
           caseId,
           p.id,
+          paymentReview?.round ?? null,
         ],
       );
       await tx.query(
@@ -701,6 +743,7 @@ export class CorrectiveActionService {
     note?: string,
     due?: string,
     owner?: string,
+    paymentEvidence?: SnapPaymentEvidence,
   ): Promise<{status: PlanStatus}> {
     if (p.kind !== 'human' || !this.policy.has(p, 'ca:write'))
       return this.deny(
@@ -792,11 +835,49 @@ export class CorrectiveActionService {
           409,
         );
     }
+    const verifyPayment = to === 'closed' && a.payment_review_round !== null;
+    if (paymentEvidence && !verifyPayment)
+      throw new DomainError(
+        'unexpected_payment_evidence',
+        'Record payment evidence only when closing a plan that tracks a SNAP underpayment.',
+        400,
+      );
+    let verifiedEvidence: SnapPaymentEvidence | null = null;
+    if (verifyPayment) {
+      if (!paymentEvidence)
+        throw new DomainError(
+          'payment_evidence_required',
+          'Enter the observed payments and the agency evidence reference before closing this plan.',
+          409,
+        );
+      const review = a.case_id
+        ? await readPaymentReview(
+            this.db,
+            this.cfg.agencyId,
+            a.case_id,
+            a.payment_review_round,
+          )
+        : null;
+      if (!review)
+        throw new DomainError(
+          'payment_review_required',
+          'The frozen payment review linked to this plan could not be read. The plan has not been closed.',
+          409,
+        );
+      verifiedEvidence = snapPaymentEvidence.parse(paymentEvidence);
+      reconcileSnapPayment(review, verifiedEvidence);
+    }
     await this.db.transaction(async tx => {
       // The move applies only if the plan is still where this request found it; a move that lost a race changes nothing.
       const moved = await tx.query(
-        "UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END WHERE id=$1 AND status=$3",
-        [id, to, from],
+        "UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END, payment_evidence=$4 WHERE id=$1 AND status=$3 AND agency_id=$5",
+        [
+          id,
+          to,
+          from,
+          verifiedEvidence ? JSON.stringify(verifiedEvidence) : null,
+          this.cfg.agencyId,
+        ],
       );
       if (!moved.affectedRows)
         throw new DomainError(
@@ -819,7 +900,11 @@ export class CorrectiveActionService {
         [this.cfg.agencyId, id, from, to, n || null, p.id],
       );
     });
-    await this.log(p, 'ca.move', id, {from, to});
+    await this.log(p, 'ca.move', id, {
+      from,
+      to,
+      ...(verifyPayment ? {paymentReviewRound: a.payment_review_round} : {}),
+    });
     return {status: to};
   }
 }

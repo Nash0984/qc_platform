@@ -188,3 +188,21 @@ Treat the JAWN portfolio as a white-label U.S. social-safety-net and tax operati
 **Why:** The owner reiterated the goal of an all-jurisdiction, white-label social safety net and tax operating system that can be delivered as actual products for use around government/regulatory systems, and said not to limit scope to the first QC slice.
 
 **How to apply:** Trace how residents, community partners, staff, policy teams, agencies, and oversight users use the portfolio from access and application through decisions, delivery, renewals, appeals, filing, reconciliation, and program improvement. Build the full portfolio roadmap alongside the first independently governed QC Platform slice; distinguish where analytics helps from where rules or workflow design are better, keep sibling products independently owned and operated, and do not treat present implementation or compatibility as a ceiling.
+
+Treat this as a white-label, agency-configurable, sovereign system, not a product tied to one universal vendor or authority. Use accessible, plain language to reduce administrative burden for residents seeking benefits and for the workers processing applications, as well as other users.
+
+**Why:** The owner explicitly describes the product as configurable and sovereign, and says it should start with residents who need benefits and workers who process applications.
+
+**How to apply:** Let each authorized agency configure its own real sources, rule scope, language, and workflow without crossing tenant boundaries. Never label manually invented or unverified data as a live government record or a real-world outcome. Make the actual source and provenance visible; keep real-case decisions with authorized people.
+
+For SNAP QC, the QC Platform is a white-label product for 50+ jurisdictions and agencies, not the system that performs all casework. Each jurisdiction has its own laws, rules, and existing operational systems; those are real constraints, not interchangeable settings. The platform must monitor applicable federal specifications while handling that local variation.
+
+**Why:** The owner clarified that source and law differences are inherent across SNAP QC jurisdictions, and that existing systems do the underlying work while the QC platform monitors federal specifications.
+
+**How to apply:** Model jurisdiction-specific law, source-system facts, federal requirements, and QC checks as distinct but linked layers. Do not assume agencies can choose away laws or their existing systems, and do not present the QC platform as replacing those systems unless separately requested.
+
+There is no client yet. Continue nationwide system research from the portfolio's existing integrated-eligibility adapters and saved evidence; do not ask the owner to choose a client just to proceed. Verify which artifact and revision owns each adapter, and distinguish live, configurable, stub, simulated, and test-only behavior. An adapter file or a test result is not proof of a live agency connection or actual payment.
+
+**Why:** The owner clarified that no client has been selected and that the portfolio already contains nationwide eligibility-system adapters and related research. The owner wants those sources used rather than being asked to select one state or client.
+
+**How to apply:** Profile and reconcile the existing adapters and source research first. Preserve product boundaries, avoid transferring sibling code, and do not report synthetic/manual evidence as real application behavior. Only a confirmed, authorized data source can establish live payment provenance.

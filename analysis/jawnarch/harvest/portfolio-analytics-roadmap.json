@@ -192,7 +192,7 @@
           "test/rules.inventory.test.ts",
           "test/rules_coverage_ui.browser.ts"
         ],
-        "limits": "No real agency records or production accuracy were used or claimed. The active-case freeze was exercised; linkage from every lifecycle stage to reconciliation and independently verified correction was not assessed end to end. The wider source-to-policy map and all-program execution coverage remain incomplete."
+        "limits": "No real agency records or production accuracy were used or claimed. One active SNAP underpayment was exercised through correction as recorded below. The wider source-to-policy map and all-program execution coverage remain incomplete."
       },
       "verifiedRulePath": {
         "ruleId": "qc.amount",
@@ -212,6 +212,19 @@
         "runtime": "server/domain/calc.ts evaluates the variance rule; server/domain/cases.ts freezes the active-case outcome and dated rule trace at clearance. Release checks the latest frozen input hash.",
         "testEvidence": "test/findings.verify.test.ts exercises immutable case-result traces across rule changes; test/case_lines.verify.test.ts exercises line recomputation. These are synthetic checks, not production installation or national coverage evidence.",
         "sourceAuthority": "FNS-380-1 (OMB 0584-0299), Item 10, as cited in the matched body and seed. The match does not independently validate the source's historical applicability."
+      },
+      "verifiedSnapCorrection": {
+        "status": "executed",
+        "scope": "One generated active SNAP QC test case, sampled for October 2025 and released locally to a QC upload file. No live transmission or payment was made.",
+        "result": "Frozen QC expectation 29800 cents; agency authorization and separately recorded original issuance 19800 cents; supplemental issuance 10000 cents; confirmed total 29800 cents.",
+        "handoffs": "One case links to a notice and household hearing, a separate Regional Office dispute, and a corrective action plan. Staff confirmed the matching issuance evidence against the frozen round before closing the plan and separately recorded the hearing order as carried out.",
+        "preserved": "The before-and-after frozen review, case records, official sample list, frame, plan and release file matched. No rules, human decision permissions or agency transaction paths changed.",
+        "evidence": "research/rules-inventory/SNAP-REVIEW-TO-CORRECTION.md",
+        "executionEvidence": [
+          "test/snap_payment_correction.test.ts",
+          "test/snap_payment_correction.browser.ts"
+        ],
+        "limits": "Staff checked a fixture evidence reference, not a live ledger feed. Task 69 verifies application behavior only and does not seek or use real case records, payment data, or production data. Covers a matched original issuance and one supplemental amount, not overissuance, reversals, alternate hearing or dispute outcomes, or other programs and periods."
       },
       "roles": [
         "agency QC director",
@@ -236,7 +249,7 @@
         "payment-rate forecasting, kept distinct from official rates"
       ],
       "decision": "Keep and extend the independent QC product. The agency or tax product performs authorized transactions; QC Platform recomputes, compares, explains, routes corrective work, and verifies resolution. Never let a score decide eligibility or alter official samples.",
-      "nextAction": "Use the existing case, notice/hearing, dispute, and corrective-action workflows to verify one expected-versus-observed case through resolution. Record the delivered links and exact unverified handoffs before proposing a change; extend the source-body map using the existing register without a fixed program list."
+      "nextAction": "Use generated test fixtures to verify application behavior only; do not seek real case records, payment data, or production data for this task. Extend the source-body map using the existing register without a fixed program list."
     },
     {
       "product": "JAWN IEE, Portal, and Mobile",
@@ -459,6 +472,7 @@
       {
         "order": 1,
         "work": "Verify and connect the existing SNAP review-to-resolution workflow",
+        "deliveryEvidence": "One generated test case exercised through the active-underpayment correction path. Task 69 verifies application behavior only and does not seek real agency records. See productWorkflows[0].verifiedSnapCorrection for evidence and limits.",
         "userDecision": "Can an authorized reviewer reproduce the expected result and explain/remediate the difference?",
         "availableEvidence": "Application-owned frozen QC review, certified facts, full rules/source bodies, agency settings, deadlines/notices and authorized payment records where supplied.",
         "baseline": "Independent SNAP rules and calculations, active/negative reviews, frozen active-case traces, and existing notice/hearing, dispute, and corrective-action surfaces. Verify the connections between them; do not assume an unverified handoff is missing.",

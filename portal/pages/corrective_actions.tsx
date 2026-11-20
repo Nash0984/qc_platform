@@ -6,12 +6,12 @@
  * @module pages/corrective_actions
  * @see X-18
  * @remarks
- * Data handled: plan titles, offices, elements, owners and notes; no client data.
+ * Data handled: plan details and, for SNAP payment corrections, agency evidence references and payment amounts.
  * Access: Viewing needs ca:read; adding and moving need ca:write. The server enforces both, including that a plan's writer cannot approve it.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD, S} from '@/lib/api';
+import {api, has, fmtD, money, S} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   TextField,
@@ -59,6 +59,19 @@ interface Plan {
   due?: string | null;
   caseId?: string | null;
   reviewNo?: string | null;
+  tracksSnapPayment: boolean;
+  paymentReview: {
+    round: number;
+    sampleMonth: string;
+    authorizedCents: number;
+    expectedCents: number;
+    citation: string;
+  } | null;
+  paymentEvidence: {
+    originalIssuedCents: number;
+    supplementalIssuedCents: number;
+    reference: string;
+  } | null;
   status: string;
   daysLeft: number | null;
   flag: 'overdue' | 'due_soon' | null;
@@ -82,20 +95,31 @@ const MOVE: Record<string, string> = {
 };
 const NEEDS_NOTE = ['draft', 'withdrawn'];
 
+const EMPTY_PLAN = {
+  title: '',
+  office: '',
+  element: '',
+  owner: '',
+  due: '',
+  review: '',
+  description: '',
+  trackSnapPayment: false,
+};
+
+/** Parse money as whole cents without rounding an input with too many places. */
+function dollarsToCents(input: string): number | null {
+  const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.trim());
+  if (!parts) return null;
+  const cents = Number(parts[1] + (parts[2] ?? '').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 /** Corrective action plans. */
 export default function CorrectiveActions() {
   const {data, error, loading, reload} = useApi<Plan[]>(
     '/api/corrective-actions',
   );
-  const [f, setF] = useState({
-    title: '',
-    office: '',
-    element: '',
-    owner: '',
-    due: '',
-    review: '',
-    description: '',
-  });
+  const [f, setF] = useState(EMPTY_PLAN);
   const [moving, setMoving] = useState<Plan | null>(null);
   const [seeing, setSeeing] = useState<Plan | null>(null);
   const chk = useCheck([
@@ -103,6 +127,11 @@ export default function CorrectiveActions() {
       'title',
       f.title.trim().length >= 3,
       'Enter a title of at least 3 characters',
+    ],
+    [
+      'review',
+      !f.trackSnapPayment || !!f.review.trim(),
+      'Enter the review number for this SNAP payment correction',
     ],
   ]);
   if (loading) return <Loading />;
@@ -133,21 +162,16 @@ export default function CorrectiveActions() {
             check={chk}
             onSubmit={chk.submit(async () => {
               try {
-                const b: Record<string, string> = {title: f.title.trim()};
+                const b: Record<string, string | boolean> = {
+                  title: f.title.trim(),
+                };
                 (
                   ['office', 'element', 'owner', 'due', 'description'] as const
                 ).forEach(k => f[k] && (b[k] = f[k].trim()));
                 if (f.review.trim()) b.reviewNo = f.review.trim();
+                if (f.trackSnapPayment) b.trackSnapPayment = true;
                 await api('POST', '/api/corrective-actions', b);
-                setF({
-                  title: '',
-                  office: '',
-                  element: '',
-                  owner: '',
-                  due: '',
-                  review: '',
-                  description: '',
-                });
+                setF(EMPTY_PLAN);
                 toast.success('Plan added as a draft');
                 void reload();
               } catch (e) {
@@ -181,13 +205,36 @@ export default function CorrectiveActions() {
               options={elOpts}
             />
             <TextField
+              id={chk.id('review')}
               className="max-w-48"
               label="Review number"
-              optional
+              optional={!f.trackSnapPayment}
               hint="The review this plan answers, from the case sheet. The plan links to that case."
               value={f.review}
               onChange={set('review')}
+              error={chk.err('review')}
             />
+            <div>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  aria-describedby="snap-payment-plan-hint"
+                  checked={f.trackSnapPayment}
+                  onChange={e =>
+                    setF({...f, trackSnapPayment: e.target.checked})
+                  }
+                />
+                Verify a SNAP underpayment correction
+              </label>
+              <p
+                id="snap-payment-plan-hint"
+                className="text-sm text-muted-foreground"
+              >
+                Use a complete, released active review. An authorized staff
+                member must check the agency payment record before closing the
+                plan.
+              </p>
+            </div>
             <TextField
               className="max-w-md"
               label="Owner"
@@ -262,6 +309,13 @@ export default function CorrectiveActions() {
                         {p.description}
                       </div>
                     )}
+                    {p.tracksSnapPayment && (
+                      <div className="text-sm">
+                        {p.paymentEvidence
+                          ? 'Payment correction confirmed'
+                          : 'SNAP payment correction'}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>{p.office}</TableCell>
                   <TableCell>{elName(p.element)}</TableCell>
@@ -287,7 +341,9 @@ export default function CorrectiveActions() {
                           variant="outline"
                           onClick={() => setMoving({...p, moves: [m]})}
                         >
-                          {MOVE[m]}
+                          {m === 'closed' && p.tracksSnapPayment
+                            ? 'Verify payment'
+                            : MOVE[m]}
                           <span className="sr-only"> {p.title}</span>
                         </Button>
                       ))}
@@ -331,10 +387,32 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
   // A plan needs an owner before it goes for approval (X-2.7).
   const askOwner = askDue && !p.owner;
   const [owner, setOwner] = useState('');
+  const verifyPayment = to === 'closed' && p.tracksSnapPayment;
+  const [original, setOriginal] = useState('');
+  const [supplemental, setSupplemental] = useState('');
+  const [reference, setReference] = useState('');
+  const originalCents = dollarsToCents(original);
+  const supplementalCents = dollarsToCents(supplemental);
+  const action = verifyPayment ? 'Confirm payment and close' : MOVE[to];
   const chk = useCheck([
     ['note', !need || note.trim().length >= 5, 'Write at least 5 characters'],
     ['due', !askDue || due !== '', 'Enter a due date'],
     ['owner', !askOwner || owner.trim() !== '', 'Enter who owns the plan'],
+    [
+      'original',
+      !verifyPayment || originalCents !== null,
+      'Enter the original payment in dollars and cents',
+    ],
+    [
+      'supplemental',
+      !verifyPayment || (supplementalCents !== null && supplementalCents > 0),
+      'Enter a supplemental payment greater than $0',
+    ],
+    [
+      'reference',
+      !verifyPayment || !!reference.trim(),
+      'Enter the agency payment record reference',
+    ],
   ]);
   const go = async () => {
     setBusy(true);
@@ -344,6 +422,13 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
         note: note.trim() || undefined,
         due: askDue ? due : undefined,
         owner: askOwner ? owner.trim() : undefined,
+        paymentEvidence: verifyPayment
+          ? {
+              originalIssuedCents: originalCents,
+              supplementalIssuedCents: supplementalCents,
+              reference: reference.trim(),
+            }
+          : undefined,
       });
       toast.success(`${p.title}: ${STATUS[to].toLowerCase()}`);
       onClose(true);
@@ -356,7 +441,7 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
     <Dialog open onOpenChange={o => !o && onClose(false)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{MOVE[to]}</DialogTitle>
+          <DialogTitle>{action}</DialogTitle>
           <DialogDescription>
             {p.title}. This is recorded in the plan history.
           </DialogDescription>
@@ -387,6 +472,44 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
             error={chk.err('owner')}
           />
         )}
+        {verifyPayment && (
+          <>
+            {p.paymentReview ? (
+              <PaymentBaseline review={p.paymentReview} />
+            ) : (
+              <p role="alert">
+                The frozen payment review is unavailable. This plan cannot be
+                confirmed.
+              </p>
+            )}
+            <TextField
+              id={chk.id('original')}
+              label="Original payment ($)"
+              hint="Enter what the agency actually issued for the sampled month."
+              inputMode="decimal"
+              value={original}
+              onChange={e => setOriginal(e.target.value)}
+              error={chk.err('original')}
+            />
+            <TextField
+              id={chk.id('supplemental')}
+              label="Supplemental payment ($)"
+              inputMode="decimal"
+              value={supplemental}
+              onChange={e => setSupplemental(e.target.value)}
+              error={chk.err('supplemental')}
+            />
+            <TextField
+              id={chk.id('reference')}
+              label="Agency payment record reference"
+              hint="Use a reference you checked, not a household name, card number, or other personal information. This does not issue a payment."
+              maxLength={120}
+              value={reference}
+              onChange={e => setReference(e.target.value)}
+              error={chk.err('reference')}
+            />
+          </>
+        )}
         <AreaField
           label={need ? 'Reason' : 'Note'}
           optional={!need}
@@ -397,8 +520,11 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
           onChange={e => setNote(e.target.value)}
         />
         <DialogFooter>
-          <Button disabled={busy} onClick={chk.submit(go)}>
-            {MOVE[to]}
+          <Button
+            disabled={busy || (verifyPayment && !p.paymentReview)}
+            onClick={chk.submit(go)}
+          >
+            {action}
           </Button>
           <Button variant="outline" onClick={() => onClose(false)}>
             Close without saving
@@ -406,6 +532,23 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PaymentBaseline({
+  review,
+}: {
+  review: NonNullable<Plan['paymentReview']>;
+}) {
+  return (
+    <div className="grid gap-1 text-sm">
+      <div>
+        Sample month {review.sampleMonth} · Frozen review round {review.round}
+      </div>
+      <div>Original agency authorization: {money(review.authorizedCents)}</div>
+      <div>Expected QC amount: {money(review.expectedCents)}</div>
+      <div className="text-muted-foreground">{review.citation}</div>
+    </div>
   );
 }
 
@@ -426,6 +569,29 @@ function History({p, onClose}: {p: Plan; onClose: () => void}) {
           <DialogTitle>History</DialogTitle>
           <DialogDescription>{p.title}</DialogDescription>
         </DialogHeader>
+        {p.paymentReview && <PaymentBaseline review={p.paymentReview} />}
+        {p.paymentEvidence && (
+          <div className="grid gap-1 text-sm">
+            <b>Payment correction confirmed</b>
+            <div>
+              Original payment: {money(p.paymentEvidence.originalIssuedCents)}
+            </div>
+            <div>
+              Supplemental payment:{' '}
+              {money(p.paymentEvidence.supplementalIssuedCents)}
+            </div>
+            <div>
+              Confirmed total:{' '}
+              {money(
+                p.paymentEvidence.originalIssuedCents +
+                  p.paymentEvidence.supplementalIssuedCents,
+              )}
+            </div>
+            <div className="break-all">
+              Agency payment record: {p.paymentEvidence.reference}
+            </div>
+          </div>
+        )}
         {loading ? (
           <Loading />
         ) : error ? (
