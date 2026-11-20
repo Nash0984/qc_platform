@@ -28,3 +28,15 @@ Every eligibility decision, favorable or adverse, must have an authorized human 
 **Why:** The user explicitly made human involvement mandatory for any eligibility decision, not only high-risk or adverse outcomes.
 
 **How to apply:** Distinguish calculated/proposed results from final determinations. Enforce approval at the server-side decision boundary, bind approval to the reviewed evidence/result version and preserve the human action in the case audit. Authorized solo-owner approval is still human approval; it is not permission for autonomous decisions.
+
+The owner wants the actual living manual to feel like a modern chat, not a pile of cards. The interface does not need to say “neurosymbolic”; the interaction should make the distinction between a case calculation, an explanation, a policy quote, and a human decision clear.
+
+**Why:** Staff should be able to ask a question, follow the response, and inspect the evidence without losing their place in the manual or mistaking the assistant's wording for an authoritative decision.
+
+**How to apply:** Start with the existing manual mockups and the saved JAWN architecture and living-policy research before doing more external research. Use a continuous transcript, an easy-to-reach composer, compact citation controls that open the exact quote, and a case context that stays visible when it applies. Relevant reference patterns already reviewed include [NotebookLM's jump to a quoted passage](https://support.google.com/notebooklm/answer/16179559), [Copilot's citations next to claims](https://support.microsoft.com/en-us/microsoft-365-copilot/control-review-sources-copilot-chat), and [Perplexity's source details on demand](https://www.perplexity.ai/help-center/en/articles/20260806-understanding-source-labels). These are interaction references, not evidence of equivalent regulatory or computational behavior. The saved JAWN architecture calls for structured interpretation, deterministic evaluation and formal checks, and a cited explanation with human control. Verify each layer in the product being changed; do not infer a direct LLM-to-solver loop or portfolio-wide deployment from an architecture note.
+
+Preserve what was actually cited when the question was answered. Reopening a conversation must not substitute today's rule text or a newer citation for the excerpt and rule edition the user saw. For records that predate saved excerpts, do not imply the original evidence was reconstructed if it was not stored.
+
+**Why:** A rule can be revised or withdrawn after a conversation. The saved conversation is a record of the evidence presented then, not a fresh evaluation.
+
+**How to apply:** Bind the quote, citation and source link to the same selected rule version at retrieval time. Verify them both in stored history and in the browser after reopening a thread. For version-selection tests, use a query unique to the fixture so general search ranking does not obscure the result being tested.

@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {AgencyConfigSchema} from '../server/config.js';
+import {currentJurisdictions} from '../server/rules/jurisdictions.js';
 import {loadRuleFiles} from '../server/rules/load.js';
 import {
   documentText,
@@ -43,6 +44,53 @@ const ASKED_ON = '2026-05-01';
 const SHOWN = AgencyConfigSchema.shape.policyChat
   .unwrap()
   .parse({}).maxPassages;
+
+test('a retrieved rule excerpt carries the citation for the version in force on the question date', () => {
+  const template = rules.find(r => r.kind === 'parameter');
+  assert.ok(template?.kind === 'parameter');
+  const keyword = 'glacierorchardtest';
+  const title = `Test rule: ${keyword}`;
+  const first = {
+    ...template,
+    id: 'test.dated_allowance',
+    title,
+    jurisdiction: currentJurisdictions().roots()[0],
+    status: 'active' as const,
+    value: 123,
+    effective: {from: '2025-01-01', to: '2025-12-31'},
+    source: {
+      ...template.source,
+      citation: 'Test 2025 rule',
+      url: 'https://example.test/2025',
+    },
+  };
+  const second = {
+    ...first,
+    value: 456,
+    effective: {from: '2026-01-01', to: '2026-12-31'},
+    source: {
+      ...first.source,
+      citation: 'Test 2026 rule',
+      url: 'https://example.test/2026',
+    },
+  };
+  for (const [date, expected] of [
+    ['2025-05-01', first],
+    ['2026-05-01', second],
+  ] as const) {
+    const quote = retrieve(
+      keyword,
+      [first, second],
+      date,
+      undefined,
+      SHOWN,
+    ).find(x => x.id === `rule:${first.id}`);
+    assert.ok(quote);
+    assert.ok(quote.text.includes(`value ${expected.value}`));
+    assert.equal(quote.citation, expected.source.citation);
+    assert.equal(quote.url, expected.source.url);
+  }
+});
 
 test('retrieval: a section reference stays whole and also matches its shorter forms', () => {
   const t = tokens('See 7 CFR 273.9(d)(6)(iii) for the rule.');

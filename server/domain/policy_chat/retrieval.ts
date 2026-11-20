@@ -57,6 +57,19 @@ export interface Chunk {
   jurisdiction?: string;
 }
 
+export interface CitedPassage extends Passage {
+  citation: string;
+  url?: string;
+}
+
+export const quoteChunk = (chunk: Chunk): CitedPassage => ({
+  id: chunk.id,
+  label: `${chunk.label} - ${chunk.citation}`,
+  text: chunk.text.slice(0, CHUNK_LIMIT),
+  citation: chunk.citation,
+  ...(chunk.url ? {url: chunk.url} : {}),
+});
+
 export class Bm25 {
   private tf: Map<string, number>[] = [];
   private len: number[] = [];
@@ -275,7 +288,7 @@ export function retrieve(
   state: string | undefined,
   max: number,
   extraTerms = '',
-): Passage[] & {_meta?: never} {
+): CitedPassage[] {
   const q = `${question} ${extraTerms}`;
   const r = ruleIndex(rules, rulesInForceOn, state).search(
     q,
@@ -285,7 +298,7 @@ export function retrieve(
     .search(q, max * 8)
     .filter(x => visibleTo(x.chunk, state))
     .slice(0, max);
-  let picked = [...r, ...s.filter(x => x.score > 0)].sort(
+  const picked = [...r, ...s.filter(x => x.score > 0)].sort(
     (a, b) => b.score - a.score,
   );
   if (vectorIndex.configured()) {
@@ -304,12 +317,7 @@ export function retrieve(
       }
     }
   }
-  picked = picked.slice(0, max);
-  return picked.map(({chunk}) => ({
-    id: chunk.id,
-    label: `${chunk.label} - ${chunk.citation}`,
-    text: chunk.text.slice(0, CHUNK_LIMIT),
-  }));
+  return picked.slice(0, max).map(({chunk}) => quoteChunk(chunk));
 }
 export function citationFor(
   id: string,
