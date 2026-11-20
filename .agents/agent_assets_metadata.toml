@@ -602,3 +602,17 @@ mtime_ms = 1795082545700
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/bc9eda4d-6d08-4250-bcf6-74d777676cb8/708317bf-a992-423a-8264-4d77d7aa1535"
 storage_version_token = "1795082592584624"
 content_type = "image/png"
+
+[[outputs]]
+id = "LFbVSjc-krKjcuFyWhn1M"
+uri = "file://generated-artifacts/drive-source-discovery/drive-source-register.csv"
+type = "table"
+title = "Google Drive source register — 14,002 candidates"
+description = "All first-pass candidates, one row per Drive file ID. Includes matched topics, evidence status, and links that require existing Drive access. Reviewed sources are named and listed first."
+logical_id = "07799927-2be3-46f6-a0cd-fc915544b78b"
+content_hash = "sha256:bceb5a68ed3f381122f6011cd393331b9c552fc09f4046ae270d7bcf4fbeaccd"
+size = 3583834
+mtime_ms = 1795135985905
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/07799927-2be3-46f6-a0cd-fc915544b78b/d214daf5-75a5-4b95-be07-c3b95e1ac10f"
+storage_version_token = "1795136000521004"
+content_type = "text/csv"
