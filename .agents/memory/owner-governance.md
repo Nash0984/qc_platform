@@ -14,3 +14,9 @@ The owner says they are the solo developer and have already approved the rule bo
 **Why:** The owner stated this directly while clarifying that a second approver is not required.
 
 **How to apply:** Do not add a separate human approver for those bodies. Continue to distinguish owner approval from source provenance, installation, effective dates, runtime tests, and final staff eligibility decisions.
+
+Treat project materials the owner supplied as owner-provided; do not repeatedly ask who supplied them. Verify the material's actual content and implementation behavior rather than challenging its provenance.
+
+**Why:** The owner explicitly said the project is a solo operation and the materials in question came from them.
+
+**How to apply:** Use owner-supplied materials as authorized inputs. Check their contents, citations, and behavior where relevant, but do not make the owner re-establish authorship.
