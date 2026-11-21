@@ -671,3 +671,17 @@ mtime_ms = 1795145252887
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/ad6c7d7e-685f-4a62-a993-547358add37d/dccd1c73-551a-46db-91be-30cebaab2050"
 storage_version_token = "1795145569852681"
 content_type = "image/png"
+
+[[outputs]]
+id = "ZPYQEA4gFM1Ko-4GziHpm"
+uri = "file://generated-artifacts/branch-comparison/jawnarch-qc-platform-branch-comparison.html"
+type = "html"
+title = "Branch comparison: jawnarch and qc_platform"
+description = "Every current non-main branch, what it contains, and which branches to keep, archive, or consider for cleanup."
+logical_id = "f08a24f6-99e0-4348-9fe1-1b51200077a7"
+content_hash = "sha256:00701e53da290639f93d06198ff94b95cf29931554a97966dfb91dd8fb437498"
+size = 25419
+mtime_ms = 1795259032264
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f08a24f6-99e0-4348-9fe1-1b51200077a7/3fface37-ccda-447f-81ac-65e868bbce14"
+storage_version_token = "1795259056576654"
+content_type = "text/html"
