@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Supplies policy bundle fixtures and renewal rule proposal helpers for tests.
+ * @module support/renewal_review
+ * @remarks
+ * Data handled: checked-in policy proposals, synthetic rules, and test-session information.
+ * Access: isolated test environment only.
+ */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chipReviewProposals} from '../../contracts/renewal_rule_proposals.js';

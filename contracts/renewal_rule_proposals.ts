@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Converts published Medicaid and CHIP policy thresholds into reviewable rule proposals.
+ * @module contracts/renewal_rule_proposals
+ * @remarks
+ * Data handled: policy thresholds, jurisdiction and source citations; no individual records.
+ * Access: none for conversion; proposal submission and approval are separate authorized actions.
+ */
 /** Turn reviewed threshold data into the existing Rules upload format. */
 export interface PercentageIncomeRuleData<Source extends object = object> {
   jurisdiction: string;

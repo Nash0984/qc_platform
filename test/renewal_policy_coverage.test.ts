@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Tests renewal policy coverage and the treatment of cited evidence and rule proposals.
+ * @module renewal_policy_coverage.test
+ * @remarks
+ * Data handled: synthetic rule records and checked-in policy reference fixtures.
+ * Access: local tests only.
+ */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';

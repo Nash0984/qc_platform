@@ -1,3 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# @file Assemble dated public CMS observations into candidate Rules imports.
+# @module tools/dev/assemble_cms_renewal_evidence
+# @remarks
+# Data handled: public CMS materials, jurisdiction references and cited thresholds.
+# Access: developer command reads public sources and writes the explicitly named output; no rule installation.
+
 """Assemble dated CMS observations in the Rules import format, never as active case rules."""
 
 from __future__ import annotations

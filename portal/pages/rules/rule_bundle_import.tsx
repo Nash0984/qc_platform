@@ -5,6 +5,8 @@
  * @file Previews a JSON rule bundle and proposes each record through the governed rule-change API.
  * @module pages/rules/rule_bundle_import
  * @remarks
+ * Data handled: uploaded rule definitions, source citations, and a staff explanation for the proposal.
+ * Access: the caller opens the Rules workspace; the proposal API enforces `param:propose`.
  * Rule bodies stay as JSON data and are validated by the server. Upload creates proposals only; approval installs them in the database-backed rule store.
  */
 import {useRef, useState, type FormEvent} from 'react';

@@ -1,5 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# @file Test exact source links and unresolved candidates in the renewal-source review queue.
+# @module tools/dev/test_reconcile_renewal_sources
+# @remarks
+# Data handled: synthetic captures and temporary local outputs only.
+# Access: local tests only.
+
 """Verify exact links and unresolved candidates survive renewal-source reconciliation."""
 
 import json
@@ -135,3 +142,7 @@ class ReconciliationTest(unittest.TestCase):
             self.assertNotIn(
                 "Synthetic", (out / "captured-candidates.jsonl").read_text()
             )
+
+
+if __name__ == "__main__":
+    unittest.main()

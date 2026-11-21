@@ -9,7 +9,7 @@
  * Data handled: Case numbers and decisions on the work list; counts, rates, list names, user ids and free-text reasons elsewhere. A past-cases file chosen on the Settings tab is read in the browser (to list its groups), sent once for scoring and not kept; the server stores only counts and rates.
  * Access: Open the page with second_look:work, second_look:read, second_look:run or second_look:configure. Deciding a case needs second_look:work; starting a run needs second_look:run; proposing a change or preparing evidence needs second_look:configure; approving a change needs the QC director (qc_director) with step-up. The server checks the same permissions.
  */
-import {useEffect, useMemo, useState} from 'react';
+import {useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import {ApiError, api, has, fmtD, fmtM, S, roleName} from '@/lib/api';
 import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
@@ -720,7 +720,7 @@ function WorkTab() {
                           size="sm"
                           variant="outline"
                           className="mb-3 min-h-11"
-                          onClick={() => assign(it)}
+                          onClick={() => void assign(it)}
                         >
                           Assign
                         </Button>
@@ -745,20 +745,22 @@ function WorkTab() {
                         <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
-                            onClick={() => decide(it, 'reviewed_no_issue')}
+                            onClick={() => void decide(it, 'reviewed_no_issue')}
                           >
                             Reviewed, no issue
                           </Button>
                           <Button
                             size="sm"
-                            onClick={() => decide(it, 'reviewed_corrected')}
+                            onClick={() =>
+                              void decide(it, 'reviewed_corrected')
+                            }
                           >
                             Reviewed and corrected
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => decide(it, 'not_reviewed')}
+                            onClick={() => void decide(it, 'not_reviewed')}
                           >
                             Not reviewed
                           </Button>
@@ -838,16 +840,20 @@ function SettingsTab({
   const [cases, setCases] = useState<unknown[] | null>(null);
   const [fileErr, setFileErr] = useState('');
   const [groups, setGroups] = useState<string[]>([]);
-  useEffect(() => {
-    if (!trainingPreset) return;
-    setListFile(trainingPreset.candidateFile);
-    setEvidenceId(trainingPreset.evidenceId);
-    setRoles('core');
-    setEnabled('on');
-    setReason(
-      `Review trained candidate ${trainingPreset.id} with its held-out evidence.`,
-    );
-  }, [trainingPreset?.id]);
+  const presetId = trainingPreset?.id ?? null;
+  const [appliedPresetId, setAppliedPresetId] = useState<string | null>(null);
+  if (appliedPresetId !== presetId) {
+    setAppliedPresetId(presetId);
+    if (trainingPreset) {
+      setListFile(trainingPreset.candidateFile);
+      setEvidenceId(trainingPreset.evidenceId);
+      setRoles('core');
+      setEnabled('on');
+      setReason(
+        `Review trained candidate ${trainingPreset.id} with its held-out evidence.`,
+      );
+    }
+  }
   const echk = useCheck([
     ['list', !!listFile, 'Choose a rule list'],
     ['file', !!cases, fileErr || 'Choose the file of past cases'],
@@ -1103,7 +1109,7 @@ function SettingsTab({
                     </>
                   }
                   accept="application/json,.json"
-                  onFile={pickFile}
+                  onFile={file => void pickFile(file)}
                 />
                 {groups.length > 0 && (
                   <PickField
@@ -1309,13 +1315,13 @@ function SettingsTab({
                     (c.proposedBy !== mine ||
                       S.me?.softwareOwner?.soloApproval) && (
                       <>
-                        <Button size="sm" onClick={() => decide(c, true)}>
+                        <Button size="sm" onClick={() => void decide(c, true)}>
                           Approve
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => decide(c, false)}
+                          onClick={() => void decide(c, false)}
                         >
                           Reject
                         </Button>
@@ -1325,7 +1331,7 @@ function SettingsTab({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => withdraw(c)}
+                      onClick={() => void withdraw(c)}
                     >
                       Withdraw
                     </Button>
@@ -1402,7 +1408,7 @@ function TrainingTab({
           title="Train from completed reviews"
           hint="The request excludes cases previously flagged by the list and uses frozen QC findings as labels. Only aggregate run details are retained."
         >
-          <Button disabled={busy} onClick={request}>
+          <Button disabled={busy} onClick={() => void request()}>
             {busy ? 'Training…' : 'Request training'}
           </Button>
         </Panel>

@@ -5,7 +5,8 @@
  * @file Verifies rule-bundle preview and proposal creation in the authenticated Rules workspace.
  * @module rule_bundle_import_ui.browser
  * @remarks
- * Uses a server-created synthetic test session and synthetic rule bodies, not live policy data or a live Clerk identity.
+ * Data handled: synthetic rule bodies and proposal results; no live policy data.
+ * Access: server-created synthetic staff session, not a live Clerk identity.
  */
 import {cpSync, mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';

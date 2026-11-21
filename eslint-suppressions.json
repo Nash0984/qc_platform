@@ -260,9 +260,6 @@
     }
   },
   "portal/pages/manage.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -335,11 +332,6 @@
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
-    }
-  },
-  "portal/pages/second_look_list.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 8
     }
   },
   "portal/pages/security_notices.tsx": {
