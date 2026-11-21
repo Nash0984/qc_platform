@@ -179,6 +179,9 @@ test('full review: reviewer completes, supervisor clears in supervisory review, 
     /\{380\.A\.Supervisor\}Dana Whitfield|\{380\.A\.Supervisor\}/,
   );
   await svc.approveTransmittal(dir, t.id);
+  assert.equal((await svc.getTransmittal(dir, t.id)).status, 'approved');
+  assert.equal((await svc.get(dir, a.summary.id)).summary.stageName, 'Cleared');
+  await svc.recordTransmittalSent(dir, t.id);
   g = await svc.get(dir, a.summary.id);
   assert.equal(g.summary.stageName, 'Transmitted');
   assert.equal((await w.audit.verify()).ok, true);
@@ -213,6 +216,12 @@ test('statewide roles see nothing before transmission and only results after; co
   );
   const t = await svc.draftTransmittal(dir, 2026);
   await svc.approveTransmittal(dir, t.id);
+  assert.equal(
+    (await svc.analytics(pol)).cases,
+    0,
+    'approval is not submission',
+  );
+  await svc.recordTransmittalSent(dir, t.id);
   assert.equal((await svc.analytics(pol)).cases, 1);
   const c = await svc.analytics(county);
   assert.ok(c.cases <= 1 && c.scope === 'office');
@@ -371,7 +380,7 @@ test('calc matches the workbench and thresholds are respected', async () => {
   assert.equal(v2.item8, 2);
 });
 
-test('transmittal approval releases only the cases in its draft; a case cleared after drafting stays cleared', async () => {
+test('recording the upload as sent releases only its approved cases', async () => {
   const w = await world();
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
@@ -385,6 +394,11 @@ test('transmittal approval releases only the cases in its draft; a case cleared 
   const second = await workCase(w, rev1, mine[1].id);
   await svc.clearance(sup, second.summary.id, {decision: 'cleared'});
   await svc.approveTransmittal(dir, t.id);
+  await assert.rejects(
+    () => svc.recordTransmittalSent(sup, t.id),
+    (e: {code?: string}) => e.code === 'forbidden',
+  );
+  await svc.recordTransmittalSent(dir, t.id);
   assert.equal(
     (await svc.get(dir, first.summary.id)).summary.stageName,
     'Transmitted',
@@ -420,7 +434,7 @@ test('case patch rejects wrong types instead of storing them', async () => {
   );
 });
 
-test('a case cannot be drafted into two transmittals, a wrong fiscal year finds nothing, and a released transmittal cannot be approved twice', async () => {
+test('draft, approval and recorded submission cannot be skipped or duplicated', async () => {
   const w = await world();
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
@@ -437,6 +451,10 @@ test('a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1);
   await assert.rejects(
+    () => svc.recordTransmittalSent(dir, t.id),
+    (e: {code?: string}) => e.code === 'wrong_state',
+  );
+  await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
     (e: {message: string}) =>
       e.message.includes('not already in an upload file'),
@@ -444,9 +462,18 @@ test('a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   );
   await svc.approveTransmittal(dir, t.id);
   await assert.rejects(
+    () => svc.draftTransmittal(dir, 2026),
+    /not already in an upload file/,
+  );
+  await assert.rejects(
     () => svc.approveTransmittal(dir, t.id),
     (e: {code?: string}) => e.code === 'wrong_state',
     'approval happens once',
+  );
+  await svc.recordTransmittalSent(dir, t.id);
+  await assert.rejects(
+    () => svc.recordTransmittalSent(dir, t.id),
+    (e: {code?: string}) => e.code === 'wrong_state',
   );
 });
 
@@ -582,6 +609,7 @@ test('findings of a case released to FNA cannot be changed (Handbook 310 section
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1, 'no minimum batch size: cases are not held');
   await svc.approveTransmittal(dir, t.id);
+  await svc.recordTransmittalSent(dir, t.id);
   await assert.rejects(
     () =>
       db.query(
@@ -690,6 +718,7 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
   for (const r of before)
     await db.query('UPDATE cases SET data=$2 WHERE id=$1', [r.id, r.data]);
   await svc.approveTransmittal(dir, t.id);
+  await svc.recordTransmittalSent(dir, t.id);
   assert.equal(
     (await svc.get(dir, a.summary.id)).summary.stageName,
     'Transmitted',
@@ -782,6 +811,7 @@ test('REP-18: the frozen hash covers the findings, and a result frozen before it
   );
   await db.query('UPDATE cases SET data=$2 WHERE id=$1', [a, before]);
   await svc.approveTransmittal(dir, t.id);
+  await svc.recordTransmittalSent(dir, t.id);
   for (const id of [a, b])
     assert.equal((await svc.get(dir, id)).summary.stageName, 'Transmitted');
 });
@@ -1310,6 +1340,7 @@ test('REP-18 with reopen: a case changed after clearing is refused at release, r
   const t2 = await svc.draftTransmittal(dir, 2026);
   assert.equal(t2.count, 1);
   await svc.approveTransmittal(dir, t2.id);
+  await svc.recordTransmittalSent(dir, t2.id);
   assert.equal((await svc.get(dir, id)).summary.stageName, 'Transmitted');
   assert.equal((await w.audit.verify()).ok, true);
 });
@@ -1325,6 +1356,7 @@ test('reopen is refused for a case released to FNA and for the supervisor who re
   await svc.clearance(sup, a.summary.id, {decision: 'cleared'});
   const t = await svc.draftTransmittal(dir, 2026);
   await svc.approveTransmittal(dir, t.id);
+  await svc.recordTransmittalSent(dir, t.id);
   await assert.rejects(
     () => svc.reopen(sup, a.summary.id, WHY),
     (e: {code?: string; status?: number; message?: string}) =>
@@ -1364,7 +1396,7 @@ test('reopen is refused for a case released to FNA and for the supervisor who re
   assert.equal(own.detail.rule, sod8.id);
 });
 
-test('approval and reopen take turns: a reopen started while the approval runs waits for it and is refused and audited, so a released upload never holds a case back in supervisory review', async () => {
+test('recording submission and reopening serialize so a sent file cannot include a reopened case', async () => {
   const w = await world();
   const {svc, db} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
@@ -1375,7 +1407,8 @@ test('approval and reopen take turns: a reopen started while the approval runs w
   const id = a.summary.id;
   await svc.clearance(sup, id, {decision: 'cleared'});
   const t = await svc.draftTransmittal(dir, 2026);
-  // The approval runs on a database that starts the reopen right after the upload file is marked released.
+  await svc.approveTransmittal(dir, t.id);
+  // Start the reopen immediately after the recording transaction marks the file released.
   let reopening: Promise<unknown> | undefined;
   const RELEASE = "SET status='released'";
   const watch =
@@ -1384,7 +1417,7 @@ test('approval and reopen take turns: a reopen started while the approval runs w
       const out = await run(sql, params);
       if (sql.includes(RELEASE) && !reopening) {
         reopening = svc.reopen(sup, id, WHY).catch((e: unknown) => e);
-        // Outside a transaction nothing stops the reopen, so it runs to the end before the approval moves on.
+        // Outside a transaction nothing stops the reopen, so it runs to the end before recording moves on.
         if (!inTx) await reopening;
       }
       return out as never;
@@ -1402,11 +1435,11 @@ test('approval and reopen take turns: a reopen started while the approval runs w
     },
   });
   const approver = new CaseService(watched, w.cfg, w.audit, svc.qc);
-  await approver.approveTransmittal(dir, t.id);
-  assert.ok(reopening, 'the approval marked the upload file released');
+  await approver.recordTransmittalSent(dir, t.id);
+  assert.ok(reopening, 'recording submission marked the upload file released');
   const refusal = (await reopening) as {code?: string; status?: number};
   assert.equal(refusal.status, 409);
-  // PGlite runs the reopen after the approval (already_released); Postgres lets it read first, then its update waits on the row lock and finds the case moved (conflict).
+  // PGlite reads after the transaction; Postgres can read first, then wait on the row lock and find the case moved.
   assert.ok(
     ['already_released', 'conflict'].includes(String(refusal.code)),
     String(refusal.code),
