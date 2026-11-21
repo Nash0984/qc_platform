@@ -95,6 +95,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   await e.svc.clearance(sup, caseId, {decision: 'cleared'});
   const t = await e.svc.draftTransmittal(dir, 2026);
   await e.svc.approveTransmittal(dir, t.id);
+  await e.svc.recordTransmittalSent(dir, t.id);
   const ev = (await e.svc.events(sup, caseId)).filter(x => x.kind === 'stage');
   assert.deepEqual(
     ev.map(x => [x.from, x.to]),
@@ -124,7 +125,10 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   // Why: the system and supervisory review moves carry a reason.
   assert.equal(ev[0].reason, 'Case received from the sample list');
   assert.equal(ev[5].reason, 'A supervisor cleared the case');
-  assert.equal(ev[6].reason, 'Approved in a Federal upload file');
+  assert.equal(
+    ev[6].reason,
+    'State QC staff recorded sending this upload to SNAP-QCS',
+  );
   // When: every row has a time and the times do not go backwards.
   const times = ev.map(x => new Date(x.at).getTime());
   assert.ok(times.every(n => Number.isFinite(n)));

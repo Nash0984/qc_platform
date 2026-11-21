@@ -1569,6 +1569,43 @@
         }
       }
     },
+    "/api/transmittals/{id}/record-sent": {
+      "post": {
+        "summary": "Record a staff-confirmed send of an approved SNAP-QCS file",
+        "tags": ["federal"],
+        "description": "Records a send performed outside this system. It does not upload the file or verify federal acceptance.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmed": {"type": "boolean", "enum": [true]}
+                },
+                "required": ["confirmed"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/analytics": {
       "get": {
         "tags": ["reports"],

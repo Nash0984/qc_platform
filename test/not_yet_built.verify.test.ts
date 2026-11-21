@@ -202,6 +202,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
     await e.svc.clearance(sup, caseId, {decision: 'cleared'});
     const t = await e.svc.draftTransmittal(dir, 2026);
     await e.svc.approveTransmittal(dir, t.id);
+    await e.svc.recordTransmittalSent(dir, t.id);
     const row = (
       await e.db.query<{transmitted_at: unknown}>(
         'SELECT transmitted_at FROM cases WHERE id=$1',
