@@ -7,4 +7,6 @@ For filing or other external writes, check the outbound delivery, response, and 
 
 **Why:** The pinned VITA rejection path returned an explicit acknowledgement classification but the request audit caused the database transaction to roll back after the transmission had already left. The resulting status could mislead someone into sending again.
 
-**How to apply:** Exercise the real endpoint with separate authenticated roles, an isolated local database, and a network namespace with only loopback enabled. On Replit, `unshare -Unc --keep-caps` lets the runner bring loopback up while keeping its non-root identity, which PostgreSQL requires. Check the next status read and durable attempts as well as HTTP responses, and never use fixture acceptance to claim schema or agency acceptance.
+**How to apply:** Test the real authenticated routes and committed database state on a loopback-only network. Use already-installed tools so dependency commands do not try the registry. Verify the stored attempt after restart, and keep fixture, schema, and agency acceptance separate.
+
+For Form 1040, inspect nested IMF archives, not only filenames containing “1040” or “MeF.” Verify the extracted package's release against the IRS release table and distinguish ATS from production. Keep authorized packages out of Git.

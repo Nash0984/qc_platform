@@ -39,4 +39,42 @@ The executable year-specific records included `federal.income_tax.standard_deduc
 - **53 saved tests passed**: `tests/integration/filingLifecycle.postgres.test.ts`, `tests/integration/taxCalculations.test.ts`, and `tests/e2e/efileFailureFlow.test.ts`. The saved PostgreSQL test uses a transient HTTP 503 TLS fixture, the saved rejection suite substitutes the database and network, and some saved calculation tests validate fixture shape rather than calculating tax.
 - **Three additional PostgreSQL/TLS scenarios passed their observation checks**: immediate rejection rollback, separately recorded federal rejection followed by correction and local acceptance, and that same federal flow with a Maryland record. These checks assert the observed failures as well as successes; a passing harness does not make the filing paths compliant.
 
-**Filing-path score: 1 of 3 passed.** The separate federal acknowledgement path completed locally; immediate federal rejection persistence and Maryland electronic filing did not pass. No VITA or QC application behavior was changed.
+**Baseline filing-path score: 1 of 3 passed.** The separate federal acknowledgement path completed locally; immediate federal rejection persistence and Maryland electronic filing did not pass. No VITA or QC application behavior was changed during that baseline run.
+
+## Federal fix and review evidence — November 21, 2026
+
+The implementation is in **`Nash0984/jawnarch`, `artifacts/jawn-vita-efile-diy`**. The QC Platform diff is not the implementation; QC supervisory review and SNAP-QCS changes are separate and are not evidence for this task.
+
+- [Full federal code comparison](https://github.com/Nash0984/jawnarch/compare/a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89...71ae774574cf05fbaaa0b8b442d4f8a5d3343c2a) · [unified diff](https://github.com/Nash0984/jawnarch/compare/a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89...71ae774574cf05fbaaa0b8b442d4f8a5d3343c2a.diff).
+- [Merged calculation, XML and tracking changes](https://github.com/Nash0984/jawnarch/pull/59) · [whole-return verification and final XML changes](https://github.com/Nash0984/jawnarch/pull/60).
+- The path-limited `git diff --binary --full-index <base> <head> -- artifacts/jawn-vita-efile-diy` contains 19 changed files. Its checked patch has SHA-256 `160ccd566dbbadf7e0f592226712c34495da8167686e0df1cd77d2c10289f751` and is available in this workspace at `generated-artifacts/task77/jawn_vita_efile_diy-ty2025-filing.patch`. It is review evidence only, not part of the QC runtime or tracked source.
+
+### Reproduce in the product checkout
+
+Check out the comparison's head in `jawnarch`. Before isolating the network, install the locked product dependencies, PostgreSQL server/CLI, OpenSSL, libxml2 (`xmllint`), and iproute2. Extract the authorized TY2025 MeF schema outside Git. Point `VITA_TY2025_MEF_SCHEMA_DIR` at the version directory containing `Common` and `IndividualIncomeTax`. Run from `artifacts/jawn-vita-efile-diy`:
+
+```sh
+unshare -Unc --keep-caps bash -c '
+  ip link set lo up &&
+  env -i PATH="$PATH" HOME="$HOME" \
+    VITA_TY2025_MEF_SCHEMA_DIR="$VITA_TY2025_MEF_SCHEMA_DIR" \
+    ./node_modules/.bin/vitest run \
+      tests/integration/filingLifecycle.postgres.test.ts \
+      tests/integration/form1040-mef-amounts.test.ts \
+      tests/integration/efile.test.ts \
+      tests/integration/taxCalculations.test.ts \
+      tests/e2e/efileFailureFlow.test.ts \
+      tests/integration/apiContract.test.ts
+'
+```
+
+Export `VITA_TY2025_MEF_SCHEMA_DIR` before running that command. All **185** selected tests passed with v5.7; the **10** tax and XML tests also passed with v5.4. Server TypeScript and `git diff --check` passed.
+
+| Check | Expected and observed |
+| --- | --- |
+| Ordinary single-filer Form 1040 line 16 | $29,250 taxable income → $3,275; $30,250 → $3,395. These are the IRS Tax Table values, not a direct calculation at bracket boundaries. |
+| Cents and complete XML | $45,000.49 → `45000`; two 25-cent components of the same line → `1`; a −$1.50 adjustment → `-2`. The IRS amount schema rejects cents represented as a decimal. A completed synthetic wages-only XML document validates with explicitly supplied synthetic IRS header fields. |
+| Submission ID | 20 characters: 6-digit originator EFIN, 4-digit processing year, 3-digit ordinal day and 7 lowercase alphanumerics. Includes a leap year's last day, rollover into the next year, and invalid-format cases. PostgreSQL already holds the ID and attempt when the local HTTPS fixture receives the signed document. |
+| Acknowledgement | Matching acceptance/rejection persists after restart. An acknowledgement with a different ID leaves the return unsettled and does not trigger a retry; the later matching acknowledgement settles it without a second send. The accepted/rejected XML fixtures pass `efileAttachments.xsd`. |
+
+Authority: [TY2025 Form 1040 Instructions](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf) line 16, rounding instructions and Tax Table; [Publication 4164](https://www.irs.gov/pub/irs-pdf/p4164.pdf) §§1.5.6, 5.2, 5.5 and Exhibit 2; archived TY2025 v5.4 and v5.7 `Return1040.xsd`, `IRS1040.xsd`, and `efileAttachments.xsd`; TY2025 v3.0 test business rule F1040-066-09 for payments arithmetic. The [IRS release table](https://www.irs.gov/tax-professionals/tax-year-2025-modernized-e-file-schema-and-business-rules-for-individual-tax-returns-and-extensions) distinguishes the checked ATS packages from listed production v5.3. These offline results do not certify the production release, all supported schedules, or actual filing acceptance.
