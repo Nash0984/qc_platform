@@ -5,6 +5,12 @@
     {"id": "AK", "name": "Alaska", "type": "state", "parents": ["US"]},
     {"id": "AL", "name": "Alabama", "type": "state", "parents": ["US"]},
     {"id": "AR", "name": "Arkansas", "type": "state", "parents": ["US"]},
+    {
+      "id": "AS",
+      "name": "American Samoa",
+      "type": "territory",
+      "parents": ["US"]
+    },
     {"id": "AZ", "name": "Arizona", "type": "state", "parents": ["US"]},
     {"id": "CA", "name": "California", "type": "state", "parents": ["US"]},
     {"id": "CO", "name": "Colorado", "type": "state", "parents": ["US"]},
@@ -33,6 +39,12 @@
     {"id": "MI", "name": "Michigan", "type": "state", "parents": ["US"]},
     {"id": "MN", "name": "Minnesota", "type": "state", "parents": ["US"]},
     {"id": "MO", "name": "Missouri", "type": "state", "parents": ["US"]},
+    {
+      "id": "MP",
+      "name": "Northern Mariana Islands",
+      "type": "territory",
+      "parents": ["US"]
+    },
     {"id": "MS", "name": "Mississippi", "type": "state", "parents": ["US"]},
     {"id": "MT", "name": "Montana", "type": "state", "parents": ["US"]},
     {"id": "NC", "name": "North Carolina", "type": "state", "parents": ["US"]},
@@ -47,6 +59,7 @@
     {"id": "OK", "name": "Oklahoma", "type": "state", "parents": ["US"]},
     {"id": "OR", "name": "Oregon", "type": "state", "parents": ["US"]},
     {"id": "PA", "name": "Pennsylvania", "type": "state", "parents": ["US"]},
+    {"id": "PR", "name": "Puerto Rico", "type": "territory", "parents": ["US"]},
     {"id": "RI", "name": "Rhode Island", "type": "state", "parents": ["US"]},
     {"id": "SC", "name": "South Carolina", "type": "state", "parents": ["US"]},
     {"id": "SD", "name": "South Dakota", "type": "state", "parents": ["US"]},

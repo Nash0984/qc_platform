@@ -45,7 +45,11 @@ export function registerPolicyChatRoutes(
         send(
           e.type,
           e.type === 'sources'
-            ? {passages: e.passages, computed: e.computed}
+            ? {
+                passages: e.passages,
+                computed: e.computed,
+                rulesInForceOn: e.rulesInForceOn,
+              }
             : e.answer,
         ),
       );

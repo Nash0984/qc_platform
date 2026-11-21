@@ -12,3 +12,9 @@ Do not presume QC Platform or its sibling products have narrower capabilities or
 **Why:** The user has repeatedly corrected assumptions that understate this product and the sibling portfolio, said older reported gaps are stale, and requires file scope decisions to follow complete content review. Unequal evidence standards misrepresent product capability and source coverage.
 
 **How to apply:** Assume the capability may already exist and actively look for it before proposing anything. Start with the existing UI and workflow, then follow routes, services, configuration, jobs, tests, and the saved repository and source evidence; search by what the user does, not just by the name in an old proposal. Record what is verified, what remains unverified, and the specific check that would resolve it. An unsuccessful search is not proof of absence; a claim in a proposal is not proof it stayed proposed. Recommend reuse or integration first, and new code only for a demonstrated gap in the intended product. For comparisons, distinguish implemented here, implemented in a named sibling, competitor-claimed, verified, and not yet verified; apply the same evidence standard to all. For inventories, log each file's revision, complete-content coverage, method, review status, and post-review classification.
+
+For isolated sibling rule tests, check the source-export keys against the actual lookup using a disposable database. Use a stripped process environment and check the database identity before fixture writes.
+
+**Why:** A source record marked approved can still fail the runtime lookup. An isolated row marked approved for test purposes does not prove the row is installed or approved in any actual operating environment.
+
+**How to apply:** Report the source value, synthetic lookup result, and actual installed approval as separate claims. A successful assertion of an expected failure is defect evidence, not an end-to-end pass.

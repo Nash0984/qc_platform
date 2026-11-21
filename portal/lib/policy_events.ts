@@ -14,6 +14,14 @@ export interface PolicyPassage {
   text?: string;
   citation?: string;
   url?: string;
+  authority?:
+    | {
+        kind: 'rule';
+        jurisdiction: string;
+        effectiveFrom: string;
+        effectiveTo?: string;
+      }
+    | {kind: 'manual'; edition: string; effectiveFrom?: string};
 }
 
 export interface PolicyStreamData {
@@ -29,6 +37,7 @@ export interface PolicyStreamData {
   auditHead?: string;
   message?: string;
   status?: number;
+  rulesInForceOn?: string;
 }
 
 function checkedData(event: string, value: unknown): PolicyStreamData {
@@ -39,6 +48,19 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
     item !== null && typeof item === 'object' && !Array.isArray(item);
   const optionalText = (item: unknown) =>
     item === undefined || typeof item === 'string';
+  const date = (item: unknown) =>
+    typeof item === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item);
+  const optionalDate = (item: unknown) => item === undefined || date(item);
+  const validAuthority = (item: unknown) =>
+    item === undefined ||
+    (isRecord(item) &&
+      ((item.kind === 'manual' &&
+        typeof item.edition === 'string' &&
+        optionalDate(item.effectiveFrom)) ||
+        (item.kind === 'rule' &&
+          typeof item.jurisdiction === 'string' &&
+          date(item.effectiveFrom) &&
+          optionalDate(item.effectiveTo))));
   if (
     ![
       'threadId',
@@ -52,6 +74,7 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
     (data.answer !== undefined &&
       data.answer !== null &&
       typeof data.answer !== 'string') ||
+    !optionalDate(data.rulesInForceOn) ||
     (data.passages !== undefined &&
       (!Array.isArray(data.passages) ||
         !data.passages.every(
@@ -60,7 +83,8 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
             typeof passage.id === 'string' &&
             typeof passage.label === 'string' &&
             optionalText(passage.text) &&
-            optionalText(passage.citation),
+            optionalText(passage.citation) &&
+            validAuthority(passage.authority),
         ))) ||
     (data.notCoveredBySources !== undefined &&
       (!Array.isArray(data.notCoveredBySources) ||

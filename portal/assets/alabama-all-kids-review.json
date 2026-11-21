@@ -1,0 +1,49 @@
+{
+  "jurisdiction": "AL",
+  "effective": {"from": "2025-06-03"},
+  "reviewPath": "program_specific",
+  "source": {
+    "citation": "CMS-approved Alabama CHIP State Plan, AL-25-0033-NPP / AL-25-0033-NPPR, § 12.1",
+    "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
+    "tier": 0,
+    "verifiedBy": "Replit Agent",
+    "verifiedAt": "2026-11-21",
+    "governing": [
+      {
+        "identity": "cms-chip-al-25-0033-npp-section-12-1",
+        "citation": "AL-25-0033-NPP / AL-25-0033-NPPR, Alabama CHIP State Plan § 12.1, pp. 12–13",
+        "documentType": "state_plan",
+        "url": "https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf",
+        "readOnline": true,
+        "retrievedAt": "2026-11-21",
+        "reviewedBy": "Replit Agent",
+        "role": "implements_requirement",
+        "roleExplanation": "Selects program-specific review and sets the sequence and deadlines for ALL Kids eligibility and enrollment review requests."
+      }
+    ]
+  },
+  "pathSnippet": "Alabama’s review process meets the requirements of the Program Specific Review as outlined in CFR.457.1120 – 457.1180. The review process for children enrolled in a CHIP Medicaid expansion is the same as the review process for children enrolled in other Medicaid full service children’s programs.",
+  "stages": [
+    {
+      "code": "informal",
+      "label": "Informal review requested within 60 days of the original decision",
+      "maxDays": 60,
+      "requiresWrittenRequest": false,
+      "snippet": "The applicant can initiate an Informal Review by contacting the ALL Kids office by telephone, e-mail, or letter. This request must be made to ALL Kids within 60 days of the date of the decision with which the applicant is dissatisfied."
+    },
+    {
+      "code": "administrative",
+      "label": "Written administrative review request received within 10 days of the informal decision",
+      "maxDays": 10,
+      "requiresWrittenRequest": true,
+      "snippet": "A written request for Administrative Review must be received within ten days of the final decision from the Informal Review."
+    },
+    {
+      "code": "formal",
+      "label": "Written formal review request submitted within 10 days of the administrative decision",
+      "maxDays": 10,
+      "requiresWrittenRequest": true,
+      "snippet": "To be considered by the State Health Officer or designee, a written request for a Formal Review must be submitted to the ALL Kids office within ten days of the final decision of the Administrative Review Committee."
+    }
+  ]
+}

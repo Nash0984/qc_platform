@@ -16,6 +16,7 @@ import {chromium} from 'playwright-core';
 import {AlertService} from '../server/domain/alerts.js';
 import {ManualService} from '../server/domain/manual.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 
@@ -84,23 +85,38 @@ test('the living manual presents source-grounded chat alongside the source', asy
   const errors: string[] = [];
   const results: object[] = [];
   try {
-    const jar = await e.signin('policy@demo.example');
     const context = await browser.newContext();
     await attachApplication(context, e.app);
-    const cut = jar.cookie!.indexOf('=');
-    await context.addCookies([
-      {
-        name: jar.cookie!.slice(0, cut),
-        value: jar.cookie!.slice(cut + 1),
-        url: BASE_URL,
-        httpOnly: true,
-        sameSite: 'Lax',
-      },
-    ]);
     const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
     page.on('pageerror', error => errors.push(error.message));
 
     await page.setViewportSize({width: 1280, height: 900});
+    await page.goto(BASE_URL);
+    await page.getByLabel('Email', {exact: true}).fill('policy@demo.example');
+    await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
+    await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+    await page
+      .getByRole('button', {
+        name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
+      })
+      .click();
+    await page.waitForFunction(async () => {
+      const response = await fetch('/api/auth/me');
+      const session = (await response.json()) as {stage?: string};
+      return response.ok && session.stage === 'full';
+    });
     await page.goto(`${BASE_URL}/#/manual`);
     await page
       .getByRole('heading', {name: 'Living policy manual'})
@@ -144,10 +160,7 @@ test('the living manual presents source-grounded chat alongside the source', asy
       '3px',
       'keyboard focus stays visible',
     );
-    assert.match(
-      await page.locator('.pm-manual').innerText(),
-      /Current edition/,
-    );
+    await page.getByText('Current edition', {exact: true}).waitFor();
     for (const width of [1024, 1280, 1440, 1920]) {
       await page.setViewportSize({width, height: 900});
       const sourceWidth = await page.evaluate<number>(
@@ -297,7 +310,10 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await page.getByRole('tab', {name: 'Read and ask'}).click();
 
     const question = page.getByLabel('Your question');
-    await question.fill('What does the loaded synthetic policy say?');
+    const policyDate = page.getByLabel('Policy as of', {exact: true});
+    const prompt = 'What does section 1220 say about the synthetic edition?';
+    await policyDate.fill('2026-06-30');
+    await question.fill(prompt);
     await question.press('Enter');
     const conversation = page.locator('#manual-conversation');
     await conversation
@@ -315,7 +331,7 @@ test('the living manual presents source-grounded chat alongside the source', asy
     );
     assert.equal(
       await conversation.locator('.pc-user-message').innerText(),
-      'What does the loaded synthetic policy say?',
+      prompt,
       'the question appears as a user message in the conversation',
     );
     assert.equal(
@@ -324,20 +340,25 @@ test('the living manual presents source-grounded chat alongside the source', asy
       'the response is visually identified as the assistant',
     );
     await conversation.getByText('Verified sources', {exact: true}).waitFor();
+    await conversation.getByText('2026-06-30', {exact: true}).waitFor();
     const manualSource = conversation
       .getByRole('button', {
-        name: /^Source \d+: Synthetic policy source for UI verification/,
+        name: /^Source \d+: Synthetic policy source for UI verification, 2025, 1220/,
       })
       .first();
     const sourceDialog = page.getByRole('dialog');
     await manualSource.click();
     const quote = sourceDialog.locator('blockquote');
     const original = await quote.innerText();
-    assert.match(original, /TEST FIXTURE ONLY/);
+    assert.match(original, /original synthetic edition/);
     const citationText = sourceDialog.getByText(
-      /^Synthetic policy source for UI verification \(2026\) section \d+$/,
+      /^Synthetic policy source for UI verification \(2025\) section \d+$/,
     );
     const citation = await citationText.innerText();
+    await sourceDialog
+      .getByText('Manual edition 2025', {exact: true})
+      .waitFor();
+    await sourceDialog.getByText('2025-01-01', {exact: true}).waitFor();
     await page.keyboard.press('Escape');
     await sourceDialog.waitFor({state: 'hidden'});
     await conversation
@@ -354,6 +375,7 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await manualSource.click();
     assert.equal(await quote.innerText(), original);
     assert.equal(await citationText.innerText(), citation);
+    assert.equal(await policyDate.inputValue(), '2026-06-30');
     await page.keyboard.press('Escape');
     await sourceDialog.waitFor({state: 'hidden'});
 
@@ -386,6 +408,28 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await page.screenshot({
       path: `${out}/living-policy-manual-desktop.png`,
     });
+    await policyDate.fill('2026-07-01');
+    await question.fill(prompt);
+    await question.press('Enter');
+    const laterTurn = conversation.locator('.pc-turn').last();
+    await laterTurn.getByText('2026-07-01', {exact: true}).waitFor();
+    await laterTurn.getByText('Verified sources', {exact: true}).waitFor();
+    await laterTurn
+      .getByRole('button', {
+        name: /^Source \d+: Synthetic policy source for UI verification, 2026, 1220/,
+      })
+      .click();
+    assert.match(await quote.innerText(), /changed synthetic edition/);
+    await sourceDialog
+      .getByText('Manual edition 2026', {exact: true})
+      .waitFor();
+    await sourceDialog.getByText('2026-07-01', {exact: true}).waitFor();
+    await page.screenshot({
+      path: `${out}/living-policy-manual-dated-evidence.png`,
+      animations: 'disabled',
+    });
+    await page.keyboard.press('Escape');
+    await sourceDialog.waitFor({state: 'hidden'});
     assert.equal(errors.length, 0, 'the browser reported no page errors');
     await page.goto(`${BASE_URL}/#/chat`);
     await page
@@ -400,6 +444,20 @@ test('the living manual presents source-grounded chat alongside the source', asy
       await page.locator('.pm-book-card').isVisible(),
       'the chat address also retains source and rule context',
     );
+    await question.fill('What counts as an active case in the QC sample?');
+    await question.press('Enter');
+    const definitionTurn = conversation.locator('.pc-turn').last();
+    await definitionTurn.getByText('Verified sources', {exact: true}).waitFor();
+    await definitionTurn
+      .getByRole('button', {name: /^Source [12]:.*7 CFR Part 271/i})
+      .first()
+      .click();
+    assert.match(
+      await sourceDialog.locator('blockquote').innerText(),
+      /active case means a household which was certified prior to, or during, the sample month and issued SNAP benefits for the sample month/i,
+    );
+    await page.keyboard.press('Escape');
+    await sourceDialog.waitFor({state: 'hidden'});
     const adminId = await e.db.query<{id: string}>(
       'SELECT id FROM users WHERE email=$1',
       ['admin@demo.example'],

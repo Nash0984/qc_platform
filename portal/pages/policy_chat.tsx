@@ -11,6 +11,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {api, errText, fmtD, type Case} from '@/lib/api';
 import {askPolicyStream as askStream} from '@/lib/policy_stream';
+import type {PolicyPassage as Passage} from '@/lib/policy_events';
 import {useApi} from '@/lib/hooks';
 import {PageHead, Banner, Chip, Loading} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
@@ -27,13 +28,6 @@ import {
 import {toast} from 'sonner';
 import './policy_chat.css';
 
-interface Passage {
-  id: string;
-  label: string;
-  text?: string;
-  citation?: string;
-  url?: string;
-}
 interface Computed {
   id: string;
   label: string;
@@ -43,6 +37,7 @@ interface Turn {
   key: string;
   id?: string;
   question: string;
+  rulesInForceOn?: string;
   answer?: string | null;
   mode?: string;
   provider?: string;
@@ -135,6 +130,12 @@ function Message({
             </span>
           )}
         </div>
+        {t.rulesInForceOn && (
+          <p className="pc-policy-date">
+            Policy date{' '}
+            <time dateTime={t.rulesInForceOn}>{t.rulesInForceOn}</time>
+          </p>
+        )}
         {t.state === 'waiting' && (
           <div
             className="pc-waiting flex items-center gap-2 text-sm"
@@ -283,6 +284,7 @@ export default function PolicyChat({
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [caseId, setCaseId] = useState(contextCaseId ?? '');
+  const [policyDate, setPolicyDate] = useState('');
   const [src, setSrc] = useState<Passage | null>(null);
   const [showList, setShowList] = useState(false);
   const [llmTarget, setLlmTarget] = useState<boolean | null>(null);
@@ -372,6 +374,7 @@ export default function PolicyChat({
         {
           question: prefix + question,
           ...(threadId ? {threadId} : caseId ? {caseId} : {}),
+          ...(!caseId && policyDate ? {rulesInForceOn: policyDate} : {}),
         },
         (event, d) => {
           if (ended || controller.signal.aborted) return;
@@ -381,6 +384,7 @@ export default function PolicyChat({
               state: 'sources',
               passages: d.passages,
               computed: d.computed,
+              rulesInForceOn: d.rulesInForceOn,
             });
           else if (event === 'answer') {
             setThreadId(d.threadId);
@@ -395,6 +399,7 @@ export default function PolicyChat({
               passages: d.passages,
               computed: d.computed,
               auditHead: d.auditHead,
+              rulesInForceOn: d.rulesInForceOn,
             });
           } else if (event === 'problem')
             patch(key, {
@@ -445,6 +450,7 @@ export default function PolicyChat({
   const copy = async (t: Turn) => {
     const text = [
       t.answer,
+      t.rulesInForceOn ? `Policy date: ${t.rulesInForceOn}` : null,
       ...(t.computed ?? []).map(c => `${c.label}: ${c.value}`),
       ...(t.passages ?? []).map(
         (p, i) => `[${i + 1}] ${p.citation ?? p.label}`,
@@ -463,6 +469,7 @@ export default function PolicyChat({
     if (busy) return;
     setTurns([]);
     setThreadId(undefined);
+    setPolicyDate('');
     setQ('');
     setShowList(false);
     box.current?.focus();
@@ -477,12 +484,14 @@ export default function PolicyChat({
       }
       setThreadId(t.id);
       setCaseId(t.caseId ?? '');
+      setPolicyDate(t.caseId ? '' : (t.exchanges.at(-1)?.rulesInForceOn ?? ''));
       setShowList(false);
       setTurns(
         t.exchanges.map(x => ({
           key: x.id,
           id: x.id,
           question: x.question,
+          rulesInForceOn: x.rulesInForceOn,
           answer: x.answer,
           mode: x.mode,
           provider: x.provider,
@@ -758,6 +767,24 @@ export default function PolicyChat({
                     ))}
                   </select>
                 </div>
+                {caseId ? (
+                  <p className="text-sm text-muted-foreground">
+                    Uses the case sample month
+                  </p>
+                ) : (
+                  <div className="pc-date-control">
+                    <Label htmlFor="chat-policy-date">Policy as of</Label>
+                    <Input
+                      id="chat-policy-date"
+                      type="date"
+                      value={policyDate}
+                      onChange={e => setPolicyDate(e.target.value)}
+                      disabled={off || busy}
+                      aria-describedby="chat-policy-date-help"
+                    />
+                    <span id="chat-policy-date-help">Today if left blank</span>
+                  </div>
+                )}
                 {busy ? (
                   <Button
                     type="button"
@@ -788,7 +815,7 @@ export default function PolicyChat({
               a Social Security number; it is removed before the question is
               stored. Answers are advice only and never change a case.
               {embedded
-                ? ' The reading section is reference context. Applicable rules use the case sample month, or today when no case is selected.'
+                ? ' The reading section is reference context. Case questions use the sample month.'
                 : ''}
               {status.data && !status.data.modelConfigured
                 ? ' Answers show sources only. No summary is written.'
@@ -804,6 +831,30 @@ export default function PolicyChat({
             <SheetDescription>{src?.citation}</SheetDescription>
           </SheetHeader>
           <div className="pc-source-sheet px-4 pb-6">
+            <dl className="pc-authority-details">
+              <dt>Evidence type</dt>
+              <dd>
+                {src?.authority?.kind === 'rule'
+                  ? 'Rule selected by the engine'
+                  : src?.authority?.kind === 'manual'
+                    ? `Manual edition ${src.authority.edition}`
+                    : 'Reference text'}
+              </dd>
+              {src?.authority?.kind === 'rule' && (
+                <>
+                  <dt>Jurisdiction</dt>
+                  <dd>{src.authority.jurisdiction}</dd>
+                </>
+              )}
+              <dt>Effective dates</dt>
+              <dd>
+                {src?.authority?.effectiveFrom ??
+                  'Not verified for this passage'}
+                {src?.authority?.kind === 'rule' && src.authority.effectiveTo
+                  ? ` through ${src.authority.effectiveTo}`
+                  : ''}
+              </dd>
+            </dl>
             {src?.text ? (
               <blockquote className="border-l-4 pl-3 leading-relaxed">
                 {src.text}

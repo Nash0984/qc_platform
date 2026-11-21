@@ -8,3 +8,17 @@ Policy and parameter bodies must be data loaded and maintained through the appli
 **Why:** The owner explicitly requires uploadable, maintainable rule parameters and a shared rule-driven system across programs and jurisdictions.
 
 **How to apply:** Store rule content as versioned data records with source and effective-period evidence. Keep official eligibility outcomes subject to staff confirmation; solver agreement and source capture alone do not establish legal authority or a complete decision.
+
+When a proposal reads a new parameter, deliver the parameter proposals separately and have them installed through the existing approval flow before offering the dependent check proposals.
+
+**Why:** The governed proposal flow validates dependencies against installed rules, not other unapproved proposals. This preserves independent approval of the underlying policy values without bypassing validation.
+
+For Medicaid and CHIP historical review, an eCFR page labeled current does not establish what requirement applied on the case date. Check the historical regulation and the CMS November 18, 2025 guidance on the Section 71102 moratorium before encoding amendments with deferred compliance.
+
+**Why:** Congress limited enforcement of certain 2024 amendments; the earlier termination-review continuation requirement still matters even while newly published language has a later compliance path.
+
+Build toward equivalent Medicaid and CHIP coverage across jurisdictions. Encode both the federal baseline and separately sourced state, territorial, and applicable local policy options and roles. Capture who can make an eligibility decision, when authority is delegated, and who handles appeals where those responsibilities differ.
+
+**Why:** The owner requires full coverage at each level where overlapping rules exist. A federal baseline can coexist with a jurisdiction-specific election or assignment; it is not a substitute for the latter.
+
+**How to apply:** Match existing source material to the checks the software needs. Distinguish supported inheritance, jurisdiction-specific rules, and unresolved coverage; a common checklist or a historical figure does not constitute parity. Put the verified rules to work in the existing product rather than creating another corpus.

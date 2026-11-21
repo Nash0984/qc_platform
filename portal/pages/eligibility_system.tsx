@@ -10,6 +10,7 @@
  * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the QC director (qc_director) with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
  */
 import {useState} from 'react';
+import {RenewalReview} from './eligibility/renewal_review';
 import {toast} from 'sonner';
 import {
   ApiError,
@@ -342,6 +343,8 @@ export default function EligibilitySystem() {
         and it recomputes every figure itself rather than trusting the system's
         own. A jurisdiction with no approved mapping has nothing to load.
       </Banner>
+
+      {has('iee:read') && <RenewalReview />}
 
       {!states.length ? (
         <p className="mb-4 text-base">

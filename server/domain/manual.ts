@@ -591,30 +591,38 @@ export class ManualService {
     return this.chunksFor(question, k);
   }
 
-  /** The same search without its own permission check, for policy chat, which has already checked who is asking. */
-  private chunkIndex?: {fp: string; idx: Bm25};
-  async chunksFor(question: string, k = 6): Promise<Chunk[]> {
-    // The index is rebuilt only when the set of current books or the passage count changes (a new edition, a load or an edit).
-    const f = await one<{books: string; n: number; size: string | null}>(
+  /** Chat uses the latest dated edition in effect for each family, not the last load. */
+  private chunkIndexes = new Map<string, Bm25>();
+  async chunksFor(question: string, k = 6, on?: string): Promise<Chunk[]> {
+    const books = await q<{id: string}>(
       this.db,
-      "SELECT (SELECT string_agg(id || ':' || edition, ',' ORDER BY id) FROM manual_books WHERE agency_id=$1 AND status='current') AS books, (SELECT count(*)::int FROM manual_passages WHERE agency_id=$1) AS n, (SELECT coalesce(sum(length(body)),0)::text FROM manual_passages WHERE agency_id=$1) AS size",
-      [this.cfg.agencyId],
+      on
+        ? `SELECT DISTINCT ON (family) id FROM manual_books
+           WHERE agency_id=$1 AND (effective_on <= $2::date OR (effective_on IS NULL AND status='current'))
+           ORDER BY family, effective_on DESC NULLS LAST, loaded_at DESC, id`
+        : `SELECT id FROM manual_books
+           WHERE agency_id=$1 AND status='current' ORDER BY id`,
+      on ? [this.cfg.agencyId, on] : [this.cfg.agencyId],
     );
-    const fp = `${f?.books}|${f?.n}|${f?.size}`;
-    if (this.chunkIndex?.fp !== fp) {
+    if (!books.length) return [];
+    const ids = books.map(b => b.id).sort();
+    const fp = ids.join(',');
+    let index = this.chunkIndexes.get(fp);
+    if (!index) {
       const rows = await q<{
         id: string;
         body: string;
-        page_id: string;
         section: string;
         title: string;
         book: string;
         edition: string;
+        effective_on: string | null;
       }>(
         this.db,
-        `SELECT s.id, s.body, g.id AS page_id, g.section, g.title, b.title AS book, b.edition FROM manual_passages s JOIN manual_pages g ON g.id=s.page_id JOIN manual_books b ON b.id=g.book_id
-        WHERE b.agency_id=$1 AND b.status='current'`,
-        [this.cfg.agencyId],
+        `SELECT s.id, s.body, g.section, g.title, b.title AS book, b.edition, b.effective_on::text
+         FROM manual_passages s JOIN manual_pages g ON g.id=s.page_id JOIN manual_books b ON b.id=g.book_id
+         WHERE b.agency_id=$1 AND b.id = ANY($2::text[])`,
+        [this.cfg.agencyId, ids],
       );
       const chunks: Chunk[] = rows.map(r => ({
         id: `manual:${r.id}`,
@@ -622,10 +630,21 @@ export class ManualService {
         label: `${r.book}, ${r.edition}, ${r.section} ${r.title}`,
         text: r.body,
         citation: `${r.book} (${r.edition}) section ${r.section}`,
+        authority: {
+          kind: 'manual',
+          edition: r.edition,
+          ...(r.effective_on ? {effectiveFrom: r.effective_on} : {}),
+        },
       }));
-      this.chunkIndex = {fp, idx: new Bm25(chunks)};
+      index = new Bm25(chunks);
+      if (this.chunkIndexes.size >= 8)
+        for (const key of this.chunkIndexes.keys()) {
+          this.chunkIndexes.delete(key);
+          break;
+        }
+      this.chunkIndexes.set(fp, index);
     }
-    return this.chunkIndex.idx
+    return index
       .search(question, Math.min(Math.max(k, 1), 12))
       .map(h => h.chunk);
   }

@@ -187,6 +187,35 @@
   margin-bottom: 0.9rem;
 }
 
+.pc-chat .pc-policy-date {
+  border-left: 3px solid var(--pc-teal-deep);
+  color: var(--pc-teal-deep);
+  font-size: 0.8rem;
+  font-weight: 650;
+  margin-bottom: 0.9rem;
+  padding-left: 0.55rem;
+}
+
+.pc-authority-details {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.5rem 1rem;
+  grid-template-columns: minmax(6.75rem, auto) minmax(0, 1fr);
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+  font-size: 0.875rem;
+}
+
+.pc-authority-details dt {
+  font-weight: 650;
+}
+
+.pc-authority-details dd {
+  overflow-wrap: anywhere;
+}
+
 .pc-chat .pc-assistant-mark {
   align-items: center;
   background: var(--pc-teal-deep);
@@ -356,6 +385,23 @@
   border-top: 1px solid #edf1ed;
   margin-top: 0.55rem;
   padding: 0.55rem 0.15rem 0;
+}
+
+.pc-chat .pc-date-control {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+}
+
+.pc-chat .pc-date-control input {
+  min-height: 2.45rem;
+  width: auto;
+}
+
+.pc-chat .pc-date-control span {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
 }
 
 .pc-chat .pc-case-select {

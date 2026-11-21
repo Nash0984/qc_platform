@@ -1,0 +1,648 @@
+{
+  "rules": [
+    {
+      "id": "medicaid.qc.renewal.ex_parte",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Review available data before Medicaid renewal contact",
+      "effective": {"from": "2024-11-26"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {"fact": "reliable_data_checked"},
+          {
+            "op": "eq",
+            "args": [
+              {"fact": "could_renew_from_data"},
+              {"fact": "renewed_without_contact"}
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:reliable_data_checked",
+        "fact:could_renew_from_data",
+        "fact:renewed_without_contact"
+      ],
+      "notes": "A limited renewal process check. Could renew means verified information was sufficient to support continued eligibility, not merely that a data source responded. The review version starts with the CMS guidance date, not the first date of the underlying obligation.",
+      "source": {
+        "citation": "42 CFR § 435.916(a)(2), (b); CMS CIB, November 26, 2024",
+        "snippet": "The agency must make a redetermination of eligibility without requiring information from the individual if able to do so based on reliable information contained in the individual's account or other more current information available to the agency",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr435-916",
+            "citation": "42 CFR § 435.916(a)(2), (b)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Establishes the use of reliable available data for renewal."
+          },
+          {
+            "identity": "cms-2024-11-26",
+            "citation": "CMS CIB, November 26, 2024",
+            "documentType": "memo",
+            "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "interprets_requirement",
+            "roleExplanation": "Explains applying the renewal check to each beneficiary."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.ex_parte",
+      "jurisdiction": "US",
+      "program": "CHIP",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Review available data before separate CHIP renewal contact",
+      "effective": {"from": "2024-11-26"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {"fact": "reliable_data_checked"},
+          {
+            "op": "eq",
+            "args": [
+              {"fact": "could_renew_from_data"},
+              {"fact": "renewed_without_contact"}
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:reliable_data_checked",
+        "fact:could_renew_from_data",
+        "fact:renewed_without_contact"
+      ],
+      "notes": "Applies to separate CHIP. Verification must follow CHIP's own rules. Not a check of cross-program screening or eligibility.",
+      "source": {
+        "citation": "42 CFR §§ 457.343, 435.916(a)(2); CMS CIB, November 26, 2024",
+        "snippet": "The renewal procedures described in § 435.916 of this chapter apply equally to the State in administering a separate CHIP",
+        "url": "https://www.ecfr.gov/current/title-42/section-457.343",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr457-343",
+            "citation": "42 CFR § 457.343",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-457.343",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Applies Medicaid renewal procedures with separate CHIP verification and notice provisions."
+          },
+          {
+            "identity": "42cfr435-916",
+            "citation": "42 CFR § 435.916(a)(2)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Specifies the available-information renewal requirement incorporated by CHIP."
+          },
+          {
+            "identity": "cms-2024-11-26",
+            "citation": "CMS CIB, November 26, 2024",
+            "documentType": "memo",
+            "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "interprets_requirement",
+            "roleExplanation": "Explains individual-level ex parte renewal across both programs."
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.form.magi",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "MAGI Medicaid renewal form and response window",
+      "effective": {"from": "2024-12-20"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {"fact": "prepopulated"},
+          {"op": "ge", "args": [{"fact": "response_days"}, 30]},
+          {"op": "not", "args": [{"fact": "closed_before_due"}]}
+        ]
+      },
+      "inputs": [
+        "fact:prepopulated",
+        "fact:response_days",
+        "fact:closed_before_due"
+      ],
+      "notes": "MAGI renewal unable to complete using available information. Does not encode reconsideration, notice after expiration, or non-MAGI implementation.",
+      "source": {
+        "citation": "42 CFR § 435.916(a)(3)(i); CMS CIB, December 20, 2024",
+        "snippet": "At least 30 days from the date of the renewal form to respond and provide any necessary information",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr435-916",
+            "citation": "42 CFR § 435.916(a)(3)(i)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires prepopulated forms and time to respond for MAGI renewals."
+          },
+          {
+            "identity": "cms-2024-12-20",
+            "citation": "CMS CIB, December 20, 2024",
+            "documentType": "memo",
+            "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib-12202024.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "interprets_requirement",
+            "roleExplanation": "Explains providing, prepopulating, and accepting renewal forms."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.form",
+      "jurisdiction": "US",
+      "program": "CHIP",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Separate CHIP renewal form and response window",
+      "effective": {"from": "2024-12-20"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {"fact": "prepopulated"},
+          {"op": "ge", "args": [{"fact": "response_days"}, 30]},
+          {"op": "not", "args": [{"fact": "closed_before_due"}]}
+        ]
+      },
+      "inputs": [
+        "fact:prepopulated",
+        "fact:response_days",
+        "fact:closed_before_due"
+      ],
+      "notes": "The form check follows the incorporated renewal procedure. Separate CHIP verification, notice, and screening rules still apply.",
+      "source": {
+        "citation": "42 CFR §§ 457.343, 435.916(a)(3)(i); CMS CIB, December 20, 2024",
+        "snippet": "At least 30 days from the date of the renewal form to respond and provide any necessary information",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr457-343",
+            "citation": "42 CFR § 457.343",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-457.343",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Incorporates the Medicaid renewal form procedures for separate CHIP."
+          },
+          {
+            "identity": "42cfr435-916",
+            "citation": "42 CFR § 435.916(a)(3)(i)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Specifies the form and response period incorporated for CHIP."
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.notice",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Standard Medicaid termination notice",
+      "effective": {"from": "2024-11-26"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {"op": "ge", "args": [{"fact": "notice_days"}, 10]},
+          {"fact": "notice_basis"},
+          {"fact": "notice_rights"},
+          {"fact": "notice_authority"},
+          {"fact": "notice_continuation"}
+        ]
+      },
+      "inputs": [
+        "fact:notice_days",
+        "fact:notice_basis",
+        "fact:notice_rights",
+        "fact:notice_authority",
+        "fact:notice_continuation"
+      ],
+      "notes": "Checks standard advance notice only; shorter notice or changes in law require separate review. The effective date must be stated in the notice.",
+      "source": {
+        "citation": "42 CFR §§ 431.210 and 431.211",
+        "snippet": "The State or local agency must send a notice at least 10 days before the date of action, except as permitted under §§ 431.213 and 431.214.",
+        "url": "https://www.ecfr.gov/current/title-42/section-431.211",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr431-211",
+            "citation": "42 CFR § 431.211",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-431.211",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Sets minimum advance days for the ordinary notice path."
+          },
+          {
+            "identity": "42cfr431-210",
+            "citation": "42 CFR § 431.210",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-431.210",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "defines_procedure",
+            "roleExplanation": "Defines the required content of a Medicaid adverse action notice."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.notice",
+      "jurisdiction": "US",
+      "program": "CHIP",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Separate CHIP termination notice content",
+      "effective": {"from": "2024-11-26"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {"op": "ge", "args": [{"fact": "notice_days"}, 0]},
+          {"fact": "notice_basis"},
+          {"fact": "notice_rights"}
+        ]
+      },
+      "inputs": ["fact:notice_days", "fact:notice_basis", "fact:notice_rights"],
+      "notes": "Checks the action date, reason, and review information, and flags notice sent after action. A match does not establish timeliness, accessibility, or jurisdiction-specific language requirements.",
+      "source": {
+        "citation": "42 CFR § 457.340(e)(1)(ii)(A)–(B)",
+        "snippet": "The basis supporting the action and the effective date,",
+        "url": "https://www.ecfr.gov/current/title-42/section-457.340",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr457-340",
+            "citation": "42 CFR § 457.340(e)(1)(ii)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-457.340",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires a separate CHIP notice with the basis, date, and review rights."
+          },
+          {
+            "identity": "42cfr457-1180",
+            "citation": "42 CFR § 457.1180",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-457.1180",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "defines_procedure",
+            "roleExplanation": "Defines information about the right to a separate CHIP review."
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.continuation",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Medicaid coverage while a pre-action hearing is pending",
+      "effective": {"from": "2024-11-26"},
+      "expr": {"fact": "coverage_continued"},
+      "inputs": ["fact:coverage_continued"],
+      "notes": "Run only for standard notice and a request before the effective date, when no exception applies. Not a check of reinstatement, fair hearing filing limits, or a hearing decision.",
+      "source": {
+        "citation": "42 CFR § 431.230(a)",
+        "snippet": "the agency may not terminate or reduce services until a decision is rendered after the hearing unless—",
+        "url": "https://www.ecfr.gov/current/title-42/section-431.230",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr431-230",
+            "citation": "42 CFR § 431.230(a)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-42/section-431.230",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires continued services for the specified pre-action hearing path, with exceptions."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.continuation",
+      "jurisdiction": "US",
+      "program": "CHIP",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Separate CHIP option to continue enrollment while termination review is pending",
+      "effective": {"from": "2024-11-26"},
+      "expr": {"fact": "continuation_offered"},
+      "inputs": ["fact:continuation_offered"],
+      "notes": "Uses the pre-amendment rule for an opportunity to continue enrollment pending suspension or termination review. Does not apply the 2024 amendment on untimely determinations or presume the enrollee accepted continuation. See CMS's November 18, 2025 bulletin on the statutory moratorium.",
+      "source": {
+        "citation": "42 CFR § 457.1170 (June 2, 2024 edition)",
+        "snippet": "A State must ensure the opportunity for continuation of enrollment pending the completion of review of a suspension or termination of enrollment, including a decision to disenroll for failure to pay cost sharing.",
+        "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "42cfr457-1170-2024-06-02",
+            "citation": "42 CFR § 457.1170 (June 2, 2024 edition)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires the opportunity for continued enrollment pending termination review."
+          },
+          {
+            "identity": "cms-2025-11-18",
+            "citation": "CMS CIB, November 18, 2025, § 71102 and Appendix F",
+            "documentType": "memo",
+            "url": "https://www.medicaid.gov/federal-policy-guidance/downloads/cib11182025.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "interprets_requirement",
+            "roleExplanation": "Explains non-enforcement of amendments with future compliance dates under the statutory moratorium."
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.limit.children",
+      "jurisdiction": "AL",
+      "program": "Medicaid",
+      "kind": "parameter",
+      "unit": "json",
+      "status": "active",
+      "title": "Alabama Medicaid children’s maximum monthly income, whole dollars",
+      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "value": {
+        "1": 1942,
+        "2": 2633,
+        "3": 3324,
+        "4": 4015,
+        "5": 4707,
+        "6": 5398,
+        "7": 6089,
+        "8": 6780
+      },
+      "notes": "Reviewed only for the published 2026 chart and listed family sizes; do not clamp a larger household or assume that the policy ends on the last supported date.",
+      "source": {
+        "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026; ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
+        "snippet": "Income after deductions cannot exceed $1,942 per month for a family of 1.",
+        "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "al-medicaid-2026",
+            "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026",
+            "documentType": "manual",
+            "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Publishes the state’s children’s MAGI income guideline for February 2026."
+          },
+          {
+            "identity": "al-all-kids-2026",
+            "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
+            "documentType": "manual",
+            "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Publishes the Medicaid and separate CHIP dollar bands by family size."
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.income.magi.children",
+      "jurisdiction": "AL",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Alabama Medicaid children’s published income screen",
+      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "expr": {
+        "op": "le",
+        "args": [
+          {"fact": "monthly_income_dollars"},
+          {
+            "op": "lookup",
+            "table": "medicaid.qc.renewal.limit.children",
+            "key": {"fact": "household_size"}
+          }
+        ]
+      },
+      "inputs": [
+        "fact:monthly_income_dollars",
+        "fact:household_size",
+        "medicaid.qc.renewal.limit.children"
+      ],
+      "notes": "Use verified countable monthly income, after applicable deductions, in the whole-dollar units of the published guide. This is not a MAGI calculation, a determination, or an age/household-composition check.",
+      "source": {
+        "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026",
+        "snippet": "Income after deductions cannot exceed $1,942 per month for a family of 1.",
+        "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "al-medicaid-2026",
+            "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026",
+            "documentType": "manual",
+            "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Publishes that the child’s countable income cannot exceed the applicable guideline."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.limit.children",
+      "jurisdiction": "AL",
+      "program": "CHIP",
+      "kind": "parameter",
+      "unit": "json",
+      "status": "active",
+      "title": "Alabama ALL Kids maximum monthly income, whole dollars",
+      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "value": {
+        "1": 4217,
+        "2": 5717,
+        "3": 7218,
+        "4": 8718,
+        "5": 10218,
+        "6": 11719,
+        "7": 13219,
+        "8": 14720
+      },
+      "notes": "The upper end of the fee band, not a premium calculation. Only family sizes and dates covered by this reviewed chart are available.",
+      "source": {
+        "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
+        "snippet": "ALL Kids Monthly Income Guidelines Effective 2/1/2026",
+        "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "al-all-kids-2026",
+            "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
+            "documentType": "manual",
+            "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Publishes the upper ends of Alabama’s ALL Kids income bands."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.income.children",
+      "jurisdiction": "AL",
+      "program": "CHIP",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Alabama ALL Kids published income screen",
+      "effective": {"from": "2026-02-01", "to": "2026-12-31"},
+      "expr": {
+        "op": "and",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {"fact": "monthly_income_dollars"},
+              {
+                "op": "lookup",
+                "table": "medicaid.qc.renewal.limit.children",
+                "key": {"fact": "household_size"}
+              }
+            ]
+          },
+          {
+            "op": "le",
+            "args": [
+              {"fact": "monthly_income_dollars"},
+              {
+                "op": "lookup",
+                "table": "chip.qc.renewal.limit.children",
+                "key": {"fact": "household_size"}
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:monthly_income_dollars",
+        "fact:household_size",
+        "medicaid.qc.renewal.limit.children",
+        "chip.qc.renewal.limit.children"
+      ],
+      "notes": "Uses the separate CHIP income band for listed family sizes. Income alone cannot determine Medicaid or CHIP eligibility or routing.",
+      "source": {
+        "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
+        "snippet": "ALL Kids Monthly Income Guidelines Effective 2/1/2026",
+        "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "al-all-kids-2026",
+            "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
+            "documentType": "manual",
+            "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Publishes distinct Medicaid and ALL Kids bands for the same family sizes."
+          }
+        ]
+      }
+    }
+  ]
+}

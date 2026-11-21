@@ -108,6 +108,7 @@ import {registerAnalyticsRoutes} from './routes/analytics.js';
 import {registerAdminRoutes} from './routes/admin.js';
 import {registerWebRoutes} from './routes/web.js';
 import {registerRuleRoutes} from './routes/rules.js';
+import {registerRenewalReviewRoutes} from './routes/renewal_review.js';
 import {registerRuleChangeRoutes} from './routes/rule_changes.js';
 import {registerPolicyDocumentRoutes} from './routes/policy_documents.js';
 import {registerModelSourceRoutes} from './routes/model_sources.js';
@@ -501,6 +502,12 @@ function registerFeatureRoutes(
     recompute: new IeeRecompute(d.db, d.cfg, audit),
     schedules: ieeSchedules,
     caseKey: () => caseKeyFrom(loadDataKey()),
+    principalOf,
+  });
+  registerRenewalReviewRoutes(app, {
+    db: d.db,
+    config: d.cfg,
+    audit,
     principalOf,
   });
   const secondLookSettings = new SecondLookSettingsService(
