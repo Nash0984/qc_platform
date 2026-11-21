@@ -760,6 +760,76 @@
                           "additionalProperties": {}
                         }
                       },
+                      "fns245": {
+                        "description": "Current FNS-245 reporting answers for a negative case. Partial answers can be saved; review progression and clearance require all applicable answers.",
+                        "type": "object",
+                        "properties": {
+                          "stratum": {
+                            "type": "string",
+                            "pattern": "^\\d{1,2}$"
+                          },
+                          "noticeSent": {"type": "string"},
+                          "noticeDate": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "actionDate": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "actionType": {"type": "string"},
+                          "classification": {"type": "string"},
+                          "nstrReason": {"type": "string"},
+                          "finding": {"type": "string"},
+                          "recordedReason": {"type": "string"},
+                          "recordedReasonAccuracy": {"type": "string"},
+                          "noticeRequirements": {"type": "string"},
+                          "noticeLanguage": {"type": "string"},
+                          "noticeClarity": {"type": "string"},
+                          "noticeReason": {"type": "string"},
+                          "noticeReasonAccuracy": {"type": "string"},
+                          "missedInterview": {"type": "string"},
+                          "requestContact": {"type": "string"},
+                          "requestVerification": {"type": "string"},
+                          "periodicReport": {"type": "string"},
+                          "actionTimeliness": {"type": "string"},
+                          "actionDays": {
+                            "type": "string",
+                            "pattern": "^\\d{1,2}$"
+                          },
+                          "noticeTimeliness": {"type": "string"},
+                          "noticeDays": {
+                            "type": "string",
+                            "pattern": "^\\d{1,2}$"
+                          },
+                          "contact": {"type": "string"},
+                          "initiatedBy": {"type": "string"},
+                          "narrative": {
+                            "type": "string",
+                            "maxLength": 7000,
+                            "pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f]*$"
+                          },
+                          "variances": {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "element": {"type": "string"},
+                                "nature": {
+                                  "type": "string",
+                                  "pattern": "^\\d{3}$"
+                                }
+                              },
+                              "required": ["element", "nature"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
                       "negativeReview": {
                         "description": "The FNS-245 findings of a negative case. The case service checks each item code.",
                         "type": "object",
@@ -1521,8 +1591,33 @@
       },
       "post": {
         "tags": ["federal"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fiscalYear": {
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2100
+                  },
+                  "caseType": {
+                    "default": "Active",
+                    "type": "string",
+                    "enum": ["Active", "Negative"]
+                  }
+                },
+                "required": ["fiscalYear"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}

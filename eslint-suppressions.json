@@ -260,9 +260,6 @@
     }
   },
   "portal/pages/manage.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     }
