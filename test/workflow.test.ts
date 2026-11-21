@@ -33,6 +33,7 @@ import {roleName, rolesFor} from '../server/config.js';
 import {CaseService} from '../server/domain/cases.js';
 import type {Queryable} from '../server/db/client.js';
 import type {NegativeReview} from '../server/domain/negative_review.js';
+import {completeFns245, fns245Identification} from './fns245_fixture.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -641,6 +642,7 @@ async function negativeToSupervisoryReview(
     {
       findings: [],
       disposition: DISP_COMPLETE,
+      fns245: completeFns245,
       negativeReview: {
         actionType: '1',
         notice: '1',
@@ -684,11 +686,8 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
   assert.equal(n.summary.stageName, 'Cleared');
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1, 'the draft holds the active case only');
-  // Transmittals hold active cases only. The migration login adds the cleared negative case to the draft so the check covers both freeze tables.
-  await db.query(
-    'UPDATE transmittals SET case_ids = (case_ids::jsonb || to_jsonb($2::text))::text WHERE id=$1',
-    [t.id, n.summary.id],
-  );
+  const nt = await svc.draftTransmittal(dir, 2026, 'Negative');
+  assert.equal(nt.count, 1, 'the negative draft holds only the negative case');
   const before = (
     await db.query<{id: string; data: string}>(
       'SELECT id, data FROM cases WHERE id = ANY($1::text[])',
@@ -701,24 +700,28 @@ test('REP-18: release recomputes each case hash; a case changed after clearing i
     [a.summary.id],
   );
   await db.query(
-    "UPDATE cases SET data = jsonb_set(data::jsonb, '{negativeReview,notice}', '\"2\"')::text WHERE id=$1",
+    "UPDATE cases SET data = jsonb_set(data::jsonb, '{fns245,noticeLanguage}', '\"2\"')::text WHERE id=$1",
     [n.summary.id],
   );
-  const named = [a.summary.reviewNo, n.summary.reviewNo].sort().join(', ');
-  await assert.rejects(
-    () => svc.approveTransmittal(dir, t.id),
-    (e: {code?: string; status?: number; message?: string}) =>
-      e.code === 'frozen_result_changed' &&
-      e.status === 409 &&
-      e.message ===
-        `These cases changed after they were cleared, so this upload was not approved: ${named}. Reopen each case, clear it again in supervisory review, then make a new Federal upload file.`,
-  );
+  for (const [id, reviewNo] of [
+    [t.id, a.summary.reviewNo],
+    [nt.id, n.summary.reviewNo],
+  ])
+    await assert.rejects(
+      () => svc.approveTransmittal(dir, id),
+      (e: {code?: string; status?: number; message?: string}) =>
+        e.code === 'frozen_result_changed' &&
+        e.status === 409 &&
+        e.message?.includes(`was not approved: ${reviewNo}.`),
+    );
   assert.equal((await svc.get(dir, a.summary.id)).summary.stageName, 'Cleared');
   assert.equal((await svc.getTransmittal(dir, t.id)).status, 'drafted');
   for (const r of before)
     await db.query('UPDATE cases SET data=$2 WHERE id=$1', [r.id, r.data]);
   await svc.approveTransmittal(dir, t.id);
   await svc.recordTransmittalSent(dir, t.id);
+  await svc.approveTransmittal(dir, nt.id);
+  await svc.recordTransmittalSent(dir, nt.id);
   assert.equal(
     (await svc.get(dir, a.summary.id)).summary.stageName,
     'Transmitted',
@@ -992,7 +995,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
     {
       findings: [],
       disposition: DISP_COMPLETE,
-      negativeReview: {actionType: '1', notice: '1'},
+      fns245: fns245Identification,
     },
     g.summary.version,
   );
@@ -1000,8 +1003,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
   assert.ok(
     g.gate.items.some(
       i =>
-        !i.ok &&
-        i.text === 'Record the reason the agency gave (Form FNS-245 item K)',
+        !i.ok && i.text === 'Record FNS-245 12(a). Reason in the case record.',
     ),
     'a completed review asks for each FNS-245 item it lacks',
   );
@@ -1010,20 +1012,20 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
       svc.update(
         rev1,
         c.id,
-        {negativeReview: {actionType: '1', notice: '1', reason: '34'}},
+        {fns245: {...fns245Identification, recordedReason: '35'}},
         g.summary.version,
       ),
-    /^Error: Choose a code from Form FNS-245 item K\.$/,
+    /Choose a code for 12\(a\). Reason in the case record/,
   );
   await svc.update(
     rev1,
     c.id,
     {
-      negativeReview: {
-        actionType: '1',
-        notice: '2',
-        reason: '11',
-        reasonValid: '1',
+      fns245: {
+        ...completeFns245,
+        finding: '2',
+        noticeClarity: '2',
+        variances: [{element: '540', nature: '091'}],
       },
     },
     g.summary.version,
@@ -1031,8 +1033,7 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
   g = await svc.get(rev1, c.id);
   assert.ok(
     g.gate.items.some(
-      i =>
-        i.ok && i.text === 'FNS-245 findings recorded: the action is invalid',
+      i => i.ok && i.text === 'Current FNS-245 reporting answers recorded',
     ),
     'a notice that broke the rules makes the action invalid (Handbook 310 s.1350.2)',
   );
@@ -1063,23 +1064,19 @@ test('FNS-245: a negative case with its findings moves through supervisory revie
     await w.db.query<{
       disposition: string;
       finding: string;
-      notice: string;
-      reason: string;
+      fns245_report: {report: {noticeClarity: string; recordedReason: string}};
       round: number;
     }>(
-      'SELECT disposition, finding, notice, reason, round FROM negative_case_results WHERE case_id=$1',
+      'SELECT disposition, finding, fns245_report, round FROM negative_case_results WHERE case_id=$1',
       [c.id],
     )
   ).rows;
-  assert.deepEqual(frozen, [
-    {
-      disposition: DISP_COMPLETE,
-      finding: 'invalid',
-      notice: '2',
-      reason: '11',
-      round: 1,
-    },
-  ]);
+  assert.equal(frozen.length, 1);
+  assert.equal(frozen[0].disposition, DISP_COMPLETE);
+  assert.equal(frozen[0].finding, 'invalid');
+  assert.equal(frozen[0].fns245_report.report.noticeClarity, '2');
+  assert.equal(frozen[0].fns245_report.report.recordedReason, '11');
+  assert.equal(frozen[0].round, 1);
   await assert.rejects(
     () =>
       w.db.query(
@@ -1570,14 +1567,14 @@ test('REV-05: an active case the agency issued nothing for, once restored benefi
   assert.ok(!g.gate.items.some(i => i.text === ask));
 });
 
-test('REV-29: a negative case dropped by the oversampling correction (item N code 4) or listed in error (code 2) needs no FNS-245 findings and is cleared with no valid or invalid result', async () => {
+test('FNS-245 item 10(a) codes 2 and 4 clear without findings; code 2 requires a reason', async () => {
   const w = await world();
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');
   const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
   // 7 CFR 275.13(e)(2): "(i) A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame."
-  // FNS-245 item N: "If Code 2 is entered in this item, no further entries are required on this schedule."
+  // Current FNS-245: codes 2 and 4 require no findings; code 2 needs item 10(b).
   const codes = [DISP_NOT_SUBJECT, '4'];
   for (const [i, code] of codes.entries()) {
     const id = mine[i].id;
@@ -1587,14 +1584,24 @@ test('REV-29: a negative case dropped by the oversampling correction (item N cod
     await svc.update(
       rev1,
       id,
-      {findings: [], disposition: code},
+      {findings: [], disposition: code, fns245: fns245Identification},
       g.summary.version,
     );
     g = await svc.get(rev1, id);
+    if (code === '2') {
+      assert.ok(g.gate.items.some(x => !x.ok && x.text.includes('10(b)')));
+      await svc.update(
+        rev1,
+        id,
+        {fns245: {...fns245Identification, nstrReason: '08'}},
+        g.summary.version,
+      );
+      g = await svc.get(rev1, id);
+    }
     assert.deepEqual(
       g.gate.items.filter(x => !x.ok),
       [],
-      `code ${code} asks for no FNS-245 item`,
+      `code ${code} needs no analysis fields after its applicable answers are recorded`,
     );
     assert.ok(!g.gate.items.some(x => x.text.startsWith('FNS-245 findings')));
     await svc.advance(rev1, id, g.summary.version);
@@ -2110,6 +2117,7 @@ async function negativeAt(
     {
       findings: [],
       disposition,
+      fns245: disposition === '1' ? completeFns245 : fns245Identification,
       ...(negativeReview ? {negativeReview} : {}),
     },
     g.summary.version,
@@ -2142,7 +2150,7 @@ async function clearNegative(
   await w.svc.clearance(sup, id, {decision: 'cleared'});
 }
 
-test('REV-27: a negative action that rested on a wrong SAVE result counts as valid when all five SAVE facts are recorded, and clearing freezes the facts', async () => {
+test('REV-27: clearing a negative case still requires all five SAVE exclusion facts', async () => {
   const w = await world();
   const rev1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');
@@ -2187,7 +2195,7 @@ test('REV-27: a negative action that rested on a wrong SAVE result counts as val
   );
   assert.ok(
     g.gate.items.some(
-      i => i.ok && i.text === 'FNS-245 findings recorded: the action is valid',
+      i => i.ok && i.text === 'Current FNS-245 reporting answers recorded',
     ),
   );
   await clearNegative(w, rev1, sup, mine[0].id);
@@ -2205,7 +2213,7 @@ test('REV-27: a negative action that rested on a wrong SAVE result counts as val
   });
 });
 
-test('FNS-245 items O and P: a negative action with item L code 2 and item M not completed needs its variances, and clearing freezes them with the case', async () => {
+test('FNS-245 items 17 and 18: an invalid finding needs variances, which clearance freezes', async () => {
   const w = await world();
   const rev1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');
@@ -2217,18 +2225,32 @@ test('FNS-245 items O and P: a negative action with item L code 2 and item M not
     reasonValid: '2',
   };
   let g = await negativeAt(w, rev1, mine[0].id, DISP_COMPLETE, invalid);
+  const invalidReport = {
+    ...completeFns245,
+    finding: '2',
+    recordedReasonAccuracy: '2',
+  };
+  await w.svc.update(
+    rev1,
+    mine[0].id,
+    {fns245: invalidReport},
+    g.summary.version,
+  );
+  g = await w.svc.get(rev1, mine[0].id);
   assert.ok(
-    g.gate.items.some(i => !i.ok && i.text.startsWith('Record each variance')),
+    g.gate.items.some(
+      i => !i.ok && i.text.startsWith('Record at least one element and nature'),
+    ),
     'the variances are asked for before the case can leave',
   );
   const variances = [
-    {element: '111', nature: '1'},
-    {element: '140', nature: '98'},
+    {element: '111', nature: '001'},
+    {element: '540', nature: '091'},
   ];
   await w.svc.update(
     rev1,
     mine[0].id,
-    {negativeReview: {...invalid, variances}},
+    {fns245: {...invalidReport, variances}},
     g.summary.version,
   );
   g = await w.svc.get(rev1, mine[0].id);
@@ -2238,14 +2260,17 @@ test('FNS-245 items O and P: a negative action with item L code 2 and item M not
   );
   await clearNegative(w, rev1, sup, mine[0].id);
   const frozen = (
-    await w.db.query<{variances: string | null; finding: string}>(
-      'SELECT variances, finding FROM negative_case_results WHERE case_id=$1',
+    await w.db.query<{
+      fns245_report: {report: {variances: unknown}};
+      finding: string;
+    }>(
+      'SELECT fns245_report, finding FROM negative_case_results WHERE case_id=$1',
       [mine[0].id],
     )
   ).rows;
   assert.equal(frozen.length, 1);
   assert.equal(frozen[0].finding, 'invalid');
-  assert.deepEqual(JSON.parse(frozen[0].variances!), variances);
+  assert.deepEqual(frozen[0].fns245_report.report.variances, variances);
 });
 
 test('REV-28: a negative case coded not complete needs one of the two reasons in 7 CFR 275.13(e)(1); "unable to process" is refused with what to do', async () => {

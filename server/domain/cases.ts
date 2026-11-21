@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work, findings and disposition (FNS-380-1 item 7 for an active case, FNS-245 item N for a negative case), computes the variance of an active case (asks the reviewer to accept the computation sheet again when the excluded variances change after Comparison II is entered, Handbook 310 s.622, and asks for code 2 not subject to review when the agency issued nothing once restored benefits are left out) or records the FNS-245 findings of a negative case (valid or invalid under Handbook 310 s.1350.2), handles supervisory review, the reopening of a cleared case that is not yet released (back to supervisory review, withdrawing any draft upload file that holds it) and Regional Office-ready results, freezes each cleared result (case_results for active cases, negative_case_results for negative cases) in one transaction with the clearance, the stage change and its audit entry, after checking each recorded variance exclusion again (a refusal is audited and writes nothing else), and drafts and approves the SNAP-QCS transmittal with each case's stored disposition, refusing the release when a case's inputs no longer hash to its latest frozen round. Also draws analytics from completed reviews. An excluded variance (7 CFR 275.12(d)(2)) is left out of the record preview's Section 2 (except a cause 8 variance, which must be recorded), of the eligibility worker's findings and of the error counts by element and cause; clearing freezes each recorded exclusion's rules in the trace and its result, window and early-start setting entry in the audit entry, and the input hash covers the findings (release still accepts a result frozen before that in its old form, since the two forms cannot match each other); a finding with the Federal source exclusion must be coded cause 8.
+ * @file Runs sampled case intake, review, supervisory clearance, frozen results, transmittals, reopening and QC analytics.
  * @module domain/cases
- * @see Handbook 310 ss.130, 332, 621.3, 1231; 7 CFR 275.11(c)(1); 7 CFR 275.12(f); 7 CFR 275.12(g); 7 CFR 275.13(e); FNS-245 item N; DE-1.7; DE-2.5; HG-2; HG-3; HG-5; SOD-8; REP-18; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
+ * @see Handbook 310 ss.130, 332, 621.3, 622, 1231, 1350.2; 7 CFR 275.11(c)(1), 275.12(d)(2), 275.12(f), 275.12(g), 275.13(e); FNS-245 item 10(a); FNS-380-1 item 7; REP-18.
  * @remarks
- * Data handled: staff display names (read from users to name who made each change in the work log and who cleared a case) and staff reference numbers (the reviewer and supervisor in the upload file); the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks, row locks that make an upload approval and a reopen take turns, and an audit entry for each read and change (a reopen and an approval write theirs in the same transaction as the change); a change's entry holds each changed field's value before and after, so case content is on the audit chain; the transmittal file is hashed.
- * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `case:reopen` with the HG-3 checks and SOD-8 to reopen a cleared case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
+ * Data handled: household name, address, income and expenses; staff references; case findings and frozen reporting answers. FNS-245 edits are audited without copying their narrative into the log. Files and cleared inputs are hashed.
+ * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend; `case:clear` or `case:return` for supervisory decisions; `hitl:queue:unit` for the unit queue; `case:reopen` with HG-3 and SOD-8 to reopen. Agency scope and per-case policy govern reads and writes (`case:read:grade` is read-only). `transmit:create` or `case:read:all` to read transmittals; HG-2, HG-3 and HG-5 for decisions; `finding:read:own` or `finding:read:team` for released findings.
  */
 import {randomUUID, createHash} from 'node:crypto';
 import {z} from 'zod';
@@ -50,15 +50,24 @@ import {workerFlags} from './case_flags.js';
 import {
   NegativeReviewSchema,
   negativeFinding,
-  negativeReviewProblems,
   type NegativeReview,
-  variancePairProblems,
 } from './negative_review.js';
+import {
+  Fns245ReportSchema,
+  fns245Problems,
+  reportableFns245,
+} from './fns245_reporting.js';
+import type {Fns245Report} from '../../shared/fns245_fields.js';
 import {
   buildUpload,
   validateExport,
   type ExportCase,
 } from '../export/snapqcs.js';
+import {
+  buildNegativeUpload,
+  validateNegativeExport,
+  type NegativeExportCase,
+} from '../export/snapqcs_negative.js';
 
 import {DomainError} from './errors.js';
 import type {FieldChange} from './rule_changes.js';
@@ -90,6 +99,7 @@ export interface CaseData {
   };
   /** The reviewer's FNS-245 findings on a negative case (items H, J, K, L, M), Handbook 310 s.1350.4. */
   negativeReview?: NegativeReview;
+  fns245?: Fns245Report;
   /** Comparison II inputs: the reviewer's verified budget-month circumstances, excluding variances as appropriate (Handbook 310 s.622.1). Needed only when Comparison I exceeds the threshold. */
   cmp2?: Inputs;
   tasks: {
@@ -208,6 +218,7 @@ const PATCH_SCHEMA = z
     compReviewed: z.boolean(),
     negDone: z.boolean(),
     negativeReview: NegativeReviewSchema,
+    fns245: Fns245ReportSchema,
     sq: INPUTS_SCHEMA,
     sqCopied: z.array(
       z.enum(QC_FIGURE_KEYS as [QcFigureKey, ...QcFigureKey[]]),
@@ -239,6 +250,7 @@ const WORK_FIELDS = [
   'compReviewed',
   'negDone',
   'negativeReview',
+  'fns245',
   'sq',
   'sqCopied',
   'cmp2',
@@ -256,6 +268,7 @@ const FIELD_LABEL: Record<(typeof WORK_FIELDS)[number], string> = {
   compReviewed: 'computation review',
   negDone: 'negative case check',
   negativeReview: 'negative review findings',
+  fns245: 'current FNS-245 reporting answers',
   sq: 'QC figures',
   sqCopied: 'confirmed QC figures',
   cmp2: 'Comparison II figures',
@@ -325,24 +338,14 @@ function dispositionItem(s: CaseShape): {ok: boolean; text: string} {
       };
 }
 
-/** Handbook 310 s.1350.4: a negative case coded complete (FNS-245 item N code 1) carries its FNS-245 findings before it leaves Determination; codes 2 to 4 need no further entries. */
-function negativeItems(
-  s: CaseShape,
-  saveExcluded: boolean,
-): {ok: boolean; text: string}[] {
-  if (s.disposition !== DISP_COMPLETE) return [];
-  const problems = [
-    ...negativeReviewProblems(s.data.negativeReview),
-    ...variancePairProblems(s.data.negativeReview?.variances),
-  ];
+function negativeItems(s: CaseShape): {ok: boolean; text: string}[] {
+  if (!s.disposition) return [];
+  const problems = fns245Problems(s.data.fns245, s.disposition);
+  if (!s.local_agency_code)
+    problems.push('Record the three-digit local agency code (FNS-245 item 3).');
   return problems.length
     ? problems.map(text => ({ok: false, text}))
-    : [
-        {
-          ok: true,
-          text: `FNS-245 findings recorded: the action is ${negativeFinding(s.data.negativeReview!, saveExcluded)}`,
-        },
-      ];
+    : [{ok: true, text: 'Current FNS-245 reporting answers recorded'}];
 }
 
 /** File assembly stage checks: both narratives written and no verification document marked Missing. A document marked Requested is not counted as filed. */
@@ -395,6 +398,7 @@ const ymd = (v: unknown): string =>
 /** The columns of a Federal upload file that its approval reads. */
 interface TransmittalRow {
   case_ids: string;
+  case_type: 'Active' | 'Negative';
   review_count: number;
   file_hash: string;
   status: 'drafted' | 'approved' | 'released' | 'withdrawn';
@@ -440,6 +444,20 @@ type CaseShape = Omit<CaseTableRow, 'data' | 'due_date' | 'assigned_date'> & {
   due_date: string;
   assigned_date: string | null;
 };
+function negativeExportCase(s: CaseShape): NegativeExportCase {
+  return {
+    reviewNo: s.review_no,
+    caseNumber: s.case_number,
+    lac: s.local_agency_code!,
+    sampleMonth: s.sample_month,
+    disposition: s.disposition!,
+    report: reportableFns245(s.data.fns245!, s.disposition!),
+  };
+}
+
+const currentNegativeFinding = (s: CaseShape): 'valid' | 'invalid' =>
+  s.data.fns245?.finding === '1' ? 'valid' : 'invalid';
+
 /** The result frozen when a case was cleared. */
 interface FrozenResult {
   case_id: string;
@@ -481,6 +499,17 @@ const excludedKey = (findings: Finding[]): string =>
 const frozenInputHash = (s: CaseShape, saveExcluded = false): string => {
   if (s.case_type === 'Negative') {
     const nr = s.data.negativeReview ?? {};
+    if (s.data.fns245 && s.disposition)
+      return createHash('sha256')
+        .update(
+          stableJson({
+            report: negativeExportCase(s),
+            saveExclusion: nr.saveExclusion ?? null,
+            saveExcluded,
+            notCompleteReason: nr.notCompleteReason ?? null,
+          }),
+        )
+        .digest('hex');
     const findings = {
       disposition: s.disposition,
       ...(s.disposition === DISP_COMPLETE
@@ -1365,8 +1394,7 @@ export class CaseService {
       }
     }
     items.push(dispositionItem(s));
-    if (s.case_type === 'Negative')
-      items.push(...negativeItems(s, this.saveExcluded(s)));
+    if (s.case_type === 'Negative') items.push(...negativeItems(s));
     // Until every QC figure is entered or confirmed there is no result to check.
     if (copied.length) return items;
     if (V) items.push(...this.varianceItems(s, V));
@@ -1693,6 +1721,12 @@ export class CaseService {
               ok.error.issues.map(i => i.path.join('.')).join(', '),
         400,
       );
+    if (ok.data.fns245 && s.case_type !== 'Negative')
+      throw new DomainError(
+        'bad_value',
+        'FNS-245 is only for negative reviews.',
+        400,
+      );
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
     if (ok.data.docs) await this.checkFiledDocs(id, s.data, ok.data.docs);
     if (s.data.sqCopied || ok.data.sqCopied) {
@@ -1707,14 +1741,14 @@ export class CaseService {
           400,
         );
     }
-    // Each changed field's value before and after goes on the audit chain, so a finding, income line or allotment can be rebuilt from it alone.
-    const changes: FieldChange[] = Object.entries(ok.data).map(
-      ([field, to]) => ({
+    // Record the FNS-245 edit without copying its narrative into the audit log.
+    const changes: FieldChange[] = Object.entries(ok.data)
+      .filter(([field]) => field !== 'fns245')
+      .map(([field, to]) => ({
         field,
         from: s.data[field as keyof CaseData] ?? null,
         to: to ?? null,
-      }),
-    );
+      }));
     const excludedBefore = excludedKey(s.data.findings);
     s.data = {...s.data, ...ok.data};
     this.hist(s.data, p, `Updated ${keys.map(fieldLabel).join(', ')}`);
@@ -1854,10 +1888,7 @@ export class CaseService {
                   disposition: s.disposition,
                   negative:
                     s.disposition === DISP_COMPLETE
-                      ? negativeFinding(
-                          s.data.negativeReview!,
-                          this.saveExcluded(s),
-                        )
+                      ? currentNegativeFinding(s)
                       : null,
                 },
           ),
@@ -2797,14 +2828,14 @@ export class CaseService {
     const inputHash = frozenInputHash(s, saveExcluded);
     const round = await this.frozenRound('negative_case_results', r.id, db);
     await db.query(
-      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, variances, input_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (case_id, round) DO NOTHING',
+      'INSERT INTO negative_case_results (case_id, round, agency_id, disposition, finding, action_type, notice, reason, reason_valid, expanded, other_reason, save_exclusion, variances, input_hash, frozen_by, fns245_report) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
         round,
         this.cfg.agencyId,
         s.disposition,
-        complete ? negativeFinding(nr, saveExcluded) : null,
-        nr.actionType ?? null,
+        complete ? currentNegativeFinding(s) : null,
+        s.data.fns245?.actionType ?? null,
         nr.notice ?? null,
         nr.reason ?? null,
         nr.reasonValid ?? null,
@@ -2816,6 +2847,7 @@ export class CaseService {
         complete && nr.variances?.length ? JSON.stringify(nr.variances) : null,
         inputHash,
         p.id,
+        JSON.stringify(negativeExportCase(s)),
       ],
     );
     return {inputHash, ruleSetHash: '', questions: 0, scriptSha256: []};
@@ -2856,7 +2888,7 @@ export class CaseService {
         `These cases have no result frozen at supervisory review: ${missing.join(', ')}`,
         409,
       );
-    // 7 CFR 275.12(g) and 275.21(a): every sampled active case is accounted for with its stored disposition, never an assumed one. Transmittals hold active cases only.
+    // 7 CFR 275.12(g) and 275.21(a): every sampled active case is accounted for with its stored disposition, never an assumed one.
     const undisposed = rows.filter(r => !r.disposition).map(r => r.review_no);
     if (undisposed.length)
       throw new DomainError(
@@ -2951,7 +2983,11 @@ export class CaseService {
       );
     return ref;
   }
-  async draftTransmittal(p: Principal, fy: number) {
+  async draftTransmittal(
+    p: Principal,
+    fy: number,
+    caseType: 'Active' | 'Negative' = 'Active',
+  ) {
     if (!this.policy.has(p, 'transmit:create'))
       return this.deny(
         p,
@@ -2970,8 +3006,8 @@ export class CaseService {
     const fyOf = fiscalYearOf;
     const all = await q<CaseTableRow>(
       this.db,
-      "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type='Active' ORDER BY review_no",
-      [this.cfg.agencyId, this.marks.cleared],
+      "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type=$3 ORDER BY review_no",
+      [this.cfg.agencyId, this.marks.cleared, caseType],
     );
     const rows = all.filter(
       r => !taken.has(r.id) && fyOf(r.sample_month) === fy,
@@ -2982,21 +3018,23 @@ export class CaseService {
         `No cleared cases for fiscal year ${fy} that are not already in an upload file`,
         409,
       );
-    const cases = await this.exportRows(rows);
-    const errs = validateExport(cases, fy, this.cfg.brand.jurisdictionFips);
-    if (errs.length)
-      throw new DomainError(
-        'export_invalid',
-        'The upload file has errors, so it was not made. Fix the cases it lists, then try again.',
-        422,
-        errs,
-      );
-    const file = buildUpload(cases, {
-      caseType: 'Active',
+    const options = {
       fy,
       jurisdictionFips: this.cfg.brand.jurisdictionFips,
       jurisdictionName: this.cfg.brand.jurisdictionName,
-    });
+    };
+    let file: string;
+    if (caseType === 'Negative') {
+      const reports = await this.negativeExportRows(rows);
+      this.rejectExportProblems(validateNegativeExport(reports, options));
+      file = buildNegativeUpload(reports, options);
+    } else {
+      const cases = await this.exportRows(rows);
+      this.rejectExportProblems(
+        validateExport(cases, fy, options.jurisdictionFips),
+      );
+      file = buildUpload(cases, {...options, caseType});
+    }
     const id = randomUUID();
     await this.db.query(
       'INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
@@ -3004,8 +3042,8 @@ export class CaseService {
         id,
         this.cfg.agencyId,
         fy,
-        'Active',
-        cases.length,
+        caseType,
+        rows.length,
         JSON.stringify(rows.map(r => r.id)),
         file,
         createHash('sha256').update(file).digest('hex'),
@@ -3019,9 +3057,59 @@ export class CaseService {
       resourceType: 'transmittal',
       resourceId: id,
       outcome: 'success',
-      detail: {count: cases.length, fy},
+      detail: {count: rows.length, fy, caseType},
     });
-    return {id, count: cases.length};
+    return {id, count: rows.length};
+  }
+
+  private rejectExportProblems(problems: string[]) {
+    if (problems.length)
+      throw new DomainError(
+        'export_invalid',
+        'The upload file has errors, so it was not made. Fix the cases it lists, then try again.',
+        422,
+        problems,
+      );
+  }
+
+  private async negativeExportRows(
+    rows: CaseTableRow[],
+  ): Promise<NegativeExportCase[]> {
+    const results = await q<{
+      case_id: string;
+      fns245_report: NegativeExportCase | null;
+    }>(
+      this.db,
+      'SELECT DISTINCT ON (case_id) case_id, fns245_report FROM negative_case_results WHERE agency_id=$1 AND case_id = ANY($2::text[]) ORDER BY case_id, round DESC',
+      [this.cfg.agencyId, rows.map(r => r.id)],
+    );
+    const snapshots = new Map(
+      results.map(result => [result.case_id, result.fns245_report]),
+    );
+    const missing = rows.filter(r => !snapshots.get(r.id));
+    if (missing.length)
+      throw new DomainError(
+        'fns245_report_missing',
+        'These reviews were cleared without the current FNS-245. Reopen them, complete the reporting fields, and clear them again before making the file.',
+        409,
+        missing.map(r => r.review_no),
+      );
+    const mismatches = rows.filter(r => {
+      const s = this.shape(r);
+      return (
+        !s.data.fns245 ||
+        !s.disposition ||
+        stableJson(snapshots.get(r.id)) !== stableJson(negativeExportCase(s))
+      );
+    });
+    if (mismatches.length)
+      throw new DomainError(
+        'frozen_result_changed',
+        'The FNS-245 answers changed after clearance. Reopen and clear these reviews again before making the file.',
+        409,
+        mismatches.map(r => r.review_no),
+      );
+    return rows.map(r => snapshots.get(r.id)!);
   }
   /** REP-18 (Handbook 310 s.623, s.1240): before release, each case's inputs are hashed again as at clearing and compared with its latest frozen round.
    *  The cases trigger fixes the findings of a cleared case but not its data, and the migration login can turn triggers off; this catches both.
@@ -3116,7 +3204,7 @@ export class CaseService {
       );
     const first = await one<TransmittalRow>(
       this.db,
-      'SELECT case_ids, review_count, file_hash, status FROM transmittals WHERE id=$1 AND agency_id=$2',
+      'SELECT case_ids, case_type, review_count, file_hash, status FROM transmittals WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
     if (!first) throw notFound();
@@ -3134,15 +3222,18 @@ export class CaseService {
         );
         const t = await one<TransmittalRow>(
           tx,
-          'SELECT case_ids, review_count, file_hash, status FROM transmittals WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+          'SELECT case_ids, case_type, review_count, file_hash, status FROM transmittals WHERE id=$1 AND agency_id=$2 FOR UPDATE',
           [id, this.cfg.agencyId],
         );
         if (!t) throw notFound();
         if (t.status !== requiredStatus) throw wrongState();
         if (
           t.case_ids !== first.case_ids ||
+          t.case_type !== first.case_type ||
           rows.length !== ids.length ||
-          rows.some(r => r.stage !== this.marks.cleared)
+          rows.some(
+            r => r.stage !== this.marks.cleared || r.case_type !== t.case_type,
+          )
         )
           throw setChanged();
         const changed = await this.frozenMismatch(tx, rows);
