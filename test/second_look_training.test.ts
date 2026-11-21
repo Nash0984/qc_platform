@@ -39,7 +39,7 @@ function labelledCases(): LabelledCase[] {
   const out: LabelledCase[] = [];
   for (const year of ['2023', '2024', '2025']) {
     for (let i = 0; i < 600; i++) {
-      const householdSize = [1, 2, 4][i % 3]!;
+      const householdSize = [1, 2, 4][i % 3];
       const earned = random() < 0.4 ? Math.round(200 + random() * 1200) : 0;
       const error = random() < (earned > 0 ? 0.45 : 0.05);
       const features = Object.fromEntries(
@@ -112,7 +112,7 @@ test('an agency QC director can train a candidate and prepare evidence without a
       ['director@demo.example'],
     );
     const actor: Principal = {
-      id: director.rows[0]!.id,
+      id: director.rows[0].id,
       kind: 'human',
       roles: ['qc_director'],
       aal: 2,
@@ -120,12 +120,9 @@ test('an agency QC director can train a candidate and prepare evidence without a
     };
     const source = labelledCases();
     let requestedAgency = '';
-    const load = async (
-      _db: typeof e.db,
-      agencyId: string,
-    ): Promise<LabelledSet> => {
+    const load = (_db: typeof e.db, agencyId: string): Promise<LabelledSet> => {
       requestedAgency = agencyId;
-      return {
+      return Promise.resolve({
         cases: source,
         skipped: {
           no_authorized_allotment: 0,
@@ -133,7 +130,7 @@ test('an agency QC director can train a candidate and prepare evidence without a
           not_snap: 0,
           no_tolerance: 0,
         },
-      };
+      });
     };
     const service = new SecondLookTrainingService(
       e.db,

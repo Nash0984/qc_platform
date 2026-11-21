@@ -10,6 +10,24 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
+# Project-authored data structures, policy mappings and test fixtures. The
+# cited public policy and source material retain their own legal status.
+[[annotations]]
+path = [
+  "portal/assets/alabama-all-kids-review.json",
+  "portal/assets/cms-medicaid-chip-jurisdiction-evidence.json",
+  "portal/assets/federal-medicaid-chip-renewal-role-proposals.json",
+  "portal/assets/georgia-peachcare-renewal-income.json",
+  "portal/assets/medicaid-chip-renewal-rule-proposals.json",
+  "portal/assets/minnesota-chip-fcep-renewal-income.json",
+  "portal/assets/minnesota-medicaid-renewal-income.json",
+  "portal/assets/minnesota-medicaid-renewal-role-proposals.json",
+  "test/fixtures/medicaid-va-community-engagement.json",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
+SPDX-License-Identifier = "LicenseRef-Proprietary"
+
 # These captures came from the owner's Nash0984/jawnarch repository.
 [[annotations]]
 path = "research/rules-mining/recovered-jawnarch/**"

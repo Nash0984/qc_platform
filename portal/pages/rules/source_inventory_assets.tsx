@@ -257,9 +257,7 @@ function SourceInventoryAssetsContent({
               <li key={item.canonicalProgram} className="space-y-2 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h4 className="font-semibold">{item.canonicalProgram}</h4>
-                  <Chip
-                    tone={item.mappingStatus === 'mapped' ? 'ok' : 'warn'}
-                  >
+                  <Chip tone={item.mappingStatus === 'mapped' ? 'ok' : 'warn'}>
                     {item.mappingStatus === 'mapped'
                       ? 'Alias mapped'
                       : 'Unresolved'}

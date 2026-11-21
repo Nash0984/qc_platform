@@ -1,5 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
+#
+# @file Link captured renewal policy material to a resumable review queue without treating candidates as installed rules.
+# @module tools/dev/reconcile_renewal_sources
+# @remarks
+# Data handled: captured corpus paths, Drive index pages, proposal summaries and source fingerprints.
+# Access: developer command reads supplied captures and writes explicitly named local outputs.
+
 """Build a resumable, pointer-only renewal review queue from the existing captures."""
 
 import argparse

@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Shows Medicaid and CHIP renewal policy coverage, cited evidence and available proposals.
+ * @module pages/eligibility/renewal_policy_coverage
+ * @remarks
+ * Data handled: jurisdiction policy coverage and public reference material; no household records.
+ * Access: the coverage endpoint requires `iee:read`; proposal actions follow their own API permissions.
+ */
 import {Chip, ErrorBox, Loading} from '@/components/app/bits';
 import {has} from '@/lib/api';
 import {useApi} from '@/lib/hooks';

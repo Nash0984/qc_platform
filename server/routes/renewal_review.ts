@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Exposes staff-only Medicaid and CHIP renewal review and published-policy coverage endpoints.
+ * @module routes/renewal_review
+ * @remarks
+ * Data handled: submitted household member facts, income, procedural dates, results and review audit metadata; responses are not cacheable.
+ * Access: a signed-in human with `iee:read`; rules and audit records are bound to the configured agency.
+ */
 import {randomUUID} from 'node:crypto';
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {

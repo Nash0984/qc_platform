@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Checks Medicaid and CHIP renewal review behavior under synthetic sets of facts and rules.
+ * @module renewal_review.test
+ * @remarks
+ * Data handled: synthetic member facts, procedural dates and rule fixtures.
+ * Access: local tests only.
+ */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {

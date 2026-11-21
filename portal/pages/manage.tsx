@@ -195,6 +195,53 @@ export function Transmit() {
     }
     setBusy(false);
   };
+  const viewFile = async (t: {
+    id: string;
+    fiscal_year: number;
+    case_type: string;
+  }) => {
+    try {
+      const f = await api<{hash: string; file: string; status: string}>(
+        'GET',
+        `/api/transmittals/${t.id}`,
+      );
+      setFile({
+        hash: f.hash,
+        file: f.file,
+        name: `snap-qcs-upload-fy${t.fiscal_year}-${t.case_type.toLowerCase()}.txt`,
+        approved: f.status === 'approved' || f.status === 'released',
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  const approve = async (id: string) => {
+    try {
+      await stepUp(() => api('POST', `/api/transmittals/${id}/approve`, {}));
+      toast.success('Upload file approved. Send it to SNAP-QCS yourself.');
+      void reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  const recordSent = async () => {
+    if (!confirmSent) return;
+    setRecording(true);
+    try {
+      await stepUp(() =>
+        api('POST', `/api/transmittals/${confirmSent}/record-sent`, {
+          confirmed: true,
+        }),
+      );
+      toast.success('Staff confirmation recorded.');
+      setConfirmSent(null);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      void reload();
+      setRecording(false);
+    }
+  };
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const stages: string[] = S.ref!.stages;
@@ -276,44 +323,12 @@ export function Transmit() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={async () => {
-                  try {
-                    const f = await api<{
-                      hash: string;
-                      file: string;
-                      status: string;
-                    }>('GET', `/api/transmittals/${t.id}`);
-                    setFile({
-                      hash: f.hash,
-                      file: f.file,
-                      name: `snap-qcs-upload-fy${t.fiscal_year}-${t.case_type.toLowerCase()}.txt`,
-                      approved:
-                        f.status === 'approved' || f.status === 'released',
-                    });
-                  } catch (e) {
-                    toast.error((e as Error).message);
-                  }
-                }}
+                onClick={() => void viewFile(t)}
               >
                 View file
               </Button>
               {t.status === 'drafted' && (
-                <Button
-                  size="sm"
-                  onClick={async () => {
-                    try {
-                      await stepUp(() =>
-                        api('POST', `/api/transmittals/${t.id}/approve`, {}),
-                      );
-                      toast.success(
-                        'Upload file approved. Send it to SNAP-QCS yourself.',
-                      );
-                      void reload();
-                    } catch (e) {
-                      toast.error((e as Error).message);
-                    }
-                  }}
-                >
+                <Button size="sm" onClick={() => void approve(t.id)}>
                   Approve the upload file
                 </Button>
               )}
@@ -353,34 +368,9 @@ export function Transmit() {
               disabled={recording}
               onClick={() => setConfirmSent(null)}
             >
-              Cancel
+              Close without recording
             </Button>
-            <Button
-              disabled={recording}
-              onClick={async () => {
-                if (!confirmSent) return;
-                setRecording(true);
-                try {
-                  await stepUp(() =>
-                    api(
-                      'POST',
-                      `/api/transmittals/${confirmSent}/record-sent`,
-                      {
-                        confirmed: true,
-                      },
-                    ),
-                  );
-                  toast.success('Staff confirmation recorded.');
-                  setConfirmSent(null);
-                  void reload();
-                } catch (e) {
-                  toast.error((e as Error).message);
-                  void reload();
-                } finally {
-                  setRecording(false);
-                }
-              }}
-            >
+            <Button disabled={recording} onClick={() => void recordSent()}>
               Confirm it was sent
             </Button>
           </div>

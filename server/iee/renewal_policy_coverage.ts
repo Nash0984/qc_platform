@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Identifies which Medicaid and CHIP renewal checks have published policy for a jurisdiction and date.
+ * @module iee/renewal_policy_coverage
+ * @remarks
+ * Data handled: jurisdiction, policy dates, rule coverage and income threshold references; no case records.
+ * Access: none for evaluation; the route enforces staff access when exposing results.
+ */
 import type {
   RenewalPolicyCoverage,
   RenewalPolicyLayer,

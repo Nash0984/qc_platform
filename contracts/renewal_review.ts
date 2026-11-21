@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Validates Medicaid and CHIP renewal review requests and defines their response contracts.
+ * @module contracts/renewal_review
+ * @remarks
+ * Data handled: household and member review facts, including income, procedural dates, and agency actions.
+ * Access: none here; the receiving API enforces the staff permission and agency scope.
+ */
 import {z} from 'zod';
 
 const date = z.iso.date();

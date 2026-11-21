@@ -367,14 +367,12 @@ export class SecondLookTrainingService {
         400,
       );
     const id = randomUUID();
+    const errorLabel = this.cfg.qcSafeguards?.errorLabel ?? 'fns';
     const labelled = await this.load(this.db, this.cfg.agencyId, this.qc, {
       fromMonth: input.fromMonth,
       toMonth: input.toMonth,
-      errorLabel: (this.cfg.qcSafeguards?.errorLabel ??
-        'fns') as ErrorLabelRule,
+      errorLabel,
     });
-    const errorLabel = (this.cfg.qcSafeguards?.errorLabel ??
-      'fns') as ErrorLabelRule;
     const inputSha256 = trainingInputSha256(labelled.cases, errorLabel);
     const trainingCodeSha256 = trainingPipelineSha256();
     const scoringCodeSha256 = runningCodeSha256();
