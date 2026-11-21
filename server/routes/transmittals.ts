@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Transmittal routes: list, draft for a fiscal year, read, and approve.
+ * @file Transmittal routes: list, draft, read, approve, and record an external upload.
  * @module routes/transmittals
  * @remarks
  * Data handled: Counts and a file hash for each transmittal; case data stays in the case service.
@@ -10,6 +10,8 @@
  */
 import type {Hub} from './hub.js';
 import {z} from 'zod';
+
+const sendConfirmation = z.strictObject({confirmed: z.literal(true)});
 
 export function registerTransmittalRoutes(h: Hub): void {
   const {app, svc, principalOf} = h;
@@ -41,4 +43,22 @@ export function registerTransmittalRoutes(h: Hub): void {
     );
     return {ok: true};
   });
+  app.post(
+    '/api/transmittals/:id/record-sent',
+    {
+      config: {openapiBody: sendConfirmation},
+      schema: {
+        summary: 'Record a staff-confirmed send of an approved SNAP-QCS file',
+        description:
+          'Records a send performed outside this system. It does not upload the file or verify federal acceptance.',
+      },
+    },
+    async req => {
+      const principal = await principalOf(req);
+      const {id} = z.object({id: z.uuid()}).parse(req.params);
+      sendConfirmation.parse(req.body);
+      await svc.recordTransmittalSent(principal, id);
+      return {ok: true};
+    },
+  );
 }

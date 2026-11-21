@@ -37,6 +37,7 @@ import {Textarea} from '@/components/ui/textarea';
 import {
   S,
   api,
+  canOpen,
   has,
   hasAny,
   money,
@@ -743,6 +744,9 @@ export default function CasePage({
   id: string;
   go: (t: string) => void;
 }) {
+  const fromReview =
+    new URLSearchParams(location.hash.split('?')[1] ?? '').get('from') ===
+      'review' && canOpen('review');
   const {
     data: C,
     error,
@@ -969,9 +973,9 @@ export default function CasePage({
       <Button
         variant="link"
         className="mb-2 h-auto p-0"
-        onClick={() => go('/cases')}
+        onClick={() => go(fromReview ? '/review' : '/cases')}
       >
-        Back to all cases
+        {fromReview ? 'Back to supervisory review' : 'Back to all cases'}
       </Button>
       <PageHead
         title={s.head}

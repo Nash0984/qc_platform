@@ -2184,6 +2184,19 @@ export class CaseService {
     },
   ) {
     const r = await this.row(id);
+    if (
+      !this.policy.canReadCase(p, this.ref(r)).allow ||
+      !this.policy.has(
+        p,
+        body.decision === 'cleared' ? 'case:clear' : 'case:return',
+      )
+    )
+      return this.deny(
+        p,
+        'case.clearance',
+        id,
+        'You do not have permission to make this decision on this review.',
+      );
     if (r.stage !== this.marks.supervisory_review)
       throw new DomainError(
         'wrong_stage',
@@ -2455,7 +2468,7 @@ export class CaseService {
 
   /** A supervisor reopens a cleared case that is not yet sent to the Federal office, with a reason. The case goes back to supervisory review and the next clearing freezes a new round.
    *  It needs `case:reopen`, the HG-3 checks (a person, AAL2, a fresh second step) and SOD-8 (not the case's reviewer). A released case is reopened only by a Regional Office return.
-   *  A draft upload file that holds the case is withdrawn, since its file text came from the old round. Every reopen and every refused reopen is audited with its reason. */
+   *  An unsent upload file that holds the case is withdrawn, since its file text came from the old round. Every reopen and every refused reopen is audited with its reason. */
   async reopen(
     p: Principal,
     id: string,
@@ -2563,7 +2576,7 @@ export class CaseService {
             ],
           );
         const w = await tx.query<{id: string}>(
-          "UPDATE transmittals SET status='withdrawn' WHERE agency_id=$1 AND status='drafted' AND case_ids::jsonb @> jsonb_build_array($2::text) RETURNING id",
+          "UPDATE transmittals SET status='withdrawn' WHERE agency_id=$1 AND status IN ('drafted','approved') AND case_ids::jsonb @> jsonb_build_array($2::text) RETURNING id",
           [this.cfg.agencyId, id],
         );
         const withdrawn = w.rows.map(x => x.id);
@@ -2609,11 +2622,22 @@ export class CaseService {
       decided_at: Date | null;
       review_no: string;
       case_number: string;
+      case_type: 'Active' | 'Negative';
       office: string;
+      due_date: Date;
+      stage: number;
       reviewer_id: string | null;
+      reviewer_supervisor_id: string | null;
+      reviewer_name: string | null;
     }>(
       this.db,
-      "SELECT t.*, c.review_no, c.case_number, c.office, c.reviewer_id FROM hitl_tasks t JOIN cases c ON c.id=t.case_id WHERE t.agency_id=$1 AND t.status='open' ORDER BY t.created_at",
+      `SELECT t.*, c.review_no, c.case_number, c.case_type, c.office, c.due_date, c.stage,
+              c.reviewer_id, u.supervisor_id AS reviewer_supervisor_id, u.display_name AS reviewer_name
+       FROM hitl_tasks t
+       JOIN cases c ON c.id=t.case_id AND c.agency_id=t.agency_id
+       LEFT JOIN users u ON u.id=c.reviewer_id AND u.agency_id=c.agency_id
+       WHERE t.agency_id=$1 AND t.status='open'
+       ORDER BY t.created_at, t.id`,
       [this.cfg.agencyId],
     );
     const out = rows
@@ -2624,7 +2648,15 @@ export class CaseService {
         )
           return false;
         if (rolesFor(this.cfg, 'reviewer').includes(t.required_role))
-          return t.assignee_id === p.id || t.reviewer_id === p.id;
+          return t.reviewer_id === p.id;
+        if (t.gate_id === 'HG-3')
+          return (
+            t.case_id !== null &&
+            t.stage === this.marks.supervisory_review &&
+            this.policy.has(p, 'hitl:queue:unit') &&
+            this.policy.hasAny(p, ['case:clear', 'case:return']) &&
+            this.policy.canReadCase(p, {...t, id: t.case_id}).allow
+          );
         return true;
       })
       .map(t => ({
@@ -2637,6 +2669,18 @@ export class CaseService {
         office: t.office,
         payload: JSON.parse(t.payload),
         createdAt: t.created_at,
+        ...(t.gate_id === 'HG-3'
+          ? {
+              reviewerName: t.reviewer_name,
+              due: ymd(t.due_date),
+              caseType: t.case_type,
+              independentReviewRequired: !this.policy.sod(
+                p,
+                'case:clear',
+                t.case_id ? {...t, id: t.case_id} : undefined,
+              ).allow,
+            }
+          : {}),
       }));
     return out;
   }
@@ -2917,7 +2961,7 @@ export class CaseService {
       );
     const open = await q<{case_ids: string}>(
       this.db,
-      "SELECT case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','released')",
+      "SELECT case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','approved','released')",
       [this.cfg.agencyId],
     );
     const taken = new Set<string>(
@@ -3011,15 +3055,31 @@ export class CaseService {
       .sort((x, y) => x.review_no.localeCompare(y.review_no))
       .map(r => r.review_no);
   }
-  /** HG-5: a second person approves a drafted Federal upload file and its cases move to released.
-   *  One transaction holds the cases and then the file row FOR UPDATE, the same order `reopen` takes them, so a reopen waits for the approval or the approval sees the reopen; the case checks, REP-18 and SOD-3 run on the locked rows.
-   *  A refusal is audited after the rollback, so the refusal row stays. */
   async approveTransmittal(p: Principal, id: string) {
+    return this.updateTransmittal(p, id, 'approve');
+  }
+
+  async recordTransmittalSent(p: Principal, id: string) {
+    return this.updateTransmittal(p, id, 'recordSent');
+  }
+
+  /** HG-5: approve the frozen file for upload, then record a person's confirmation of the external send.
+   * Lock cases before the file, as reopen does, and recheck the frozen inputs on both transitions. */
+  private async updateTransmittal(
+    p: Principal,
+    id: string,
+    operation: 'approve' | 'recordSent',
+  ) {
+    const approving = operation === 'approve';
+    const requiredStatus = approving ? 'drafted' : 'approved';
+    const action = approving
+      ? 'transmittal.approve'
+      : 'transmittal.record_sent';
     const deny = (detail: Record<string, unknown>) =>
       this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: 'transmittal.approve',
+        action,
         resourceType: 'transmittal',
         resourceId: id,
         outcome: 'deny',
@@ -3040,10 +3100,12 @@ export class CaseService {
         'That upload file was not found. Check the list and try again.',
         404,
       );
-    const notDrafted = () =>
+    const wrongState = () =>
       new DomainError(
         'wrong_state',
-        'This upload has already been approved or is not ready. Refresh the page to see its status.',
+        approving
+          ? 'This upload is not awaiting approval. Refresh the page to see its status.'
+          : 'Only an approved upload that has not already been recorded as sent can be confirmed.',
         409,
       );
     const setChanged = () =>
@@ -3058,7 +3120,7 @@ export class CaseService {
       [id, this.cfg.agencyId],
     );
     if (!first) throw notFound();
-    if (first.status !== 'drafted') throw notDrafted();
+    if (first.status !== requiredStatus) throw wrongState();
     const ids: string[] = JSON.parse(first.case_ids);
     // Set before a refusal thrown inside the transaction; written after the rollback.
     let refusal: Record<string, unknown> | undefined;
@@ -3076,7 +3138,7 @@ export class CaseService {
           [id, this.cfg.agencyId],
         );
         if (!t) throw notFound();
-        if (t.status !== 'drafted') throw notDrafted();
+        if (t.status !== requiredStatus) throw wrongState();
         if (
           t.case_ids !== first.case_ids ||
           rows.length !== ids.length ||
@@ -3088,7 +3150,7 @@ export class CaseService {
           refusal = {rule: 'REP-18', changed};
           throw new DomainError(
             'frozen_result_changed',
-            `These cases changed after they were cleared, so this upload was not approved: ${changed.join(', ')}. Reopen each case, clear it again in supervisory review, then make a new Federal upload file.`,
+            `These cases changed after they were cleared, so this upload was not ${approving ? 'approved' : 'recorded as sent'}: ${changed.join(', ')}. Reopen each case, clear it again in supervisory review, then make a new Federal upload file.`,
             409,
           );
         }
@@ -3100,39 +3162,45 @@ export class CaseService {
             403,
           );
         }
-        await tx.query(
-          "UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1 AND agency_id=$3",
-          [id, p.id, this.cfg.agencyId],
-        );
-        await tx.query(
-          'UPDATE cases SET stage=$3, transmitted_at=now(), version=version+1 WHERE agency_id=$1 AND id = ANY($2::text[])',
-          [this.cfg.agencyId, ids, this.marks.released],
-        );
-        const from = this.stageName(this.marks.cleared),
-          to = this.stageName(this.marks.released);
-        for (const cid of ids)
+        if (approving) {
           await tx.query(
-            "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,'stage',$3,$4,'normal',$5,$6)",
-            [
-              this.cfg.agencyId,
-              cid,
-              from,
-              to,
-              'Approved in a Federal upload file',
-              p.id,
-            ],
+            "UPDATE transmittals SET status='approved', approved_by=$2, approved_at=now() WHERE id=$1 AND agency_id=$3",
+            [id, p.id, this.cfg.agencyId],
           );
+        } else {
+          await tx.query(
+            "UPDATE transmittals SET status='released' WHERE id=$1 AND agency_id=$2",
+            [id, this.cfg.agencyId],
+          );
+          await tx.query(
+            'UPDATE cases SET stage=$3, transmitted_at=now(), version=version+1 WHERE agency_id=$1 AND id = ANY($2::text[])',
+            [this.cfg.agencyId, ids, this.marks.released],
+          );
+          for (const cid of ids)
+            await this.eventIn(
+              tx,
+              p,
+              cid,
+              'stage',
+              this.stageName(this.marks.cleared),
+              this.stageName(this.marks.released),
+              'normal',
+              'State QC staff recorded sending this upload to SNAP-QCS',
+            );
+        }
         return this.audit.appendIn(tx, {
           actorId: p.id,
           actorRoles: p.roles,
-          action: 'transmittal.approve',
+          action,
           resourceType: 'transmittal',
           resourceId: id,
           outcome: 'success',
           detail: {
             count: t.review_count,
             fileHash: t.file_hash,
-            note: 'Released in this demo to a file only; no live submission to SNAP-QCS',
+            note: approving
+              ? 'Approved for upload only; no transmission recorded'
+              : 'Staff confirmed an external upload; not a federal acceptance',
           },
         });
       });
@@ -3141,7 +3209,7 @@ export class CaseService {
       throw e;
     }
     notify();
-    for (const cid of ids) await this.notify(cid);
+    if (!approving) for (const cid of ids) await this.notify(cid);
   }
   async getTransmittal(p: Principal, id: string) {
     if (

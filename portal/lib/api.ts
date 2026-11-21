@@ -489,8 +489,12 @@ export interface HitlTask {
   reviewNo: string;
   caseNumber: string;
   office: string;
-  payload: {item8: number; amount: number};
+  payload: {item8: number; amount: number; reopened?: string};
   createdAt: string;
+  reviewerName?: string | null;
+  due?: string;
+  caseType?: 'Active' | 'Negative';
+  independentReviewRequired?: boolean;
 }
 /** Stage positions come from the server's named milestones, never from fixed numbers. */
 export const marks = (): {
@@ -507,7 +511,11 @@ export const isDueSoon = (c: {due: string}) => {
 
 /** Supervisory review tasks this person can decide: open gate HG-3 tasks, less cases they reviewed themselves (no one clears their own case). The Supervisory review page, its menu badge and Home all count this one list. */
 export const supervisoryReviewQueue = <
-  T extends {gate: string; caseId?: string | null},
+  T extends {
+    gate: string;
+    caseId?: string | null;
+    independentReviewRequired?: boolean;
+  },
 >(
   tasks: T[],
   cases: Case[],
@@ -516,7 +524,9 @@ export const supervisoryReviewQueue = <
     cases.filter(c => c.reviewerId === S.me?.user?.id).map(c => c.id),
   );
   return tasks.filter(
-    t => t.gate === 'HG-3' && !(t.caseId && own.has(t.caseId)),
+    t =>
+      t.gate === 'HG-3' &&
+      !(t.independentReviewRequired ?? (t.caseId && own.has(t.caseId))),
   );
 };
 
