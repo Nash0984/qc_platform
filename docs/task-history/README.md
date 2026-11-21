@@ -9,3 +9,7 @@ They were originally stored under `.local/tasks/`. The platform's checkpoint
 process did not retain those paths even after an explicit Git add. This normal
 documentation directory is their canonical versioned home; no second body copy
 is maintained in `.local/tasks/`.
+
+- [Branch preservation for `jawnarch` and `qc_platform`](jawnarch-qc-platform-branch-preservation.md):
+  what is on `main`, what needs a product or history home, and which cleanup
+  candidates have no unique changes to recover.
