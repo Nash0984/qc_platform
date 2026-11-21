@@ -1,0 +1,87 @@
+{
+  "jurisdiction": "MN",
+  "program": "Medicaid",
+  "groupBasis": "magi",
+  "effective": {"from": "2026-07-01", "to": "2027-06-30"},
+  "notes": "Checks only the published MA-FCA base income standard for an established coverage group. Compare the verified countable percentage after any applicable five-point disregard, using the required income period. This does not determine household composition, disregard applicability, continuous eligibility, spenddown, or the safety net. CHIP-funded Medical Assistance for some infants remains Medicaid in review. Minnesota's separate CHIP coverage for the from-conception-to-end-of-pregnancy population is a different group and is not encoded here.",
+  "source": {
+    "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3 and DHS-3461A, July 2026–June 2027 MA income guideline edition",
+    "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
+    "tier": 0,
+    "verifiedBy": "Replit Agent",
+    "verifiedAt": "2026-11-20",
+    "governing": [
+      {
+        "identity": "mn-epm-2-2-3-3",
+        "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.3.3",
+        "documentType": "manual",
+        "url": "https://hcopub.dhs.state.mn.us/epm/2_2_3_3.htm",
+        "readOnline": true,
+        "retrievedAt": "2026-11-20",
+        "reviewedBy": "Replit Agent",
+        "role": "implements_requirement",
+        "roleExplanation": "Specifies the base percentage for each group and the five-point disregard procedure."
+      },
+      {
+        "identity": "mn-dhs-3461a",
+        "citation": "Minnesota DHS-3461A, MA income guidelines effective July 1, 2026 through June 30, 2027",
+        "documentType": "manual",
+        "url": "https://edocs.dhs.state.mn.us/lfserver/Public/DHS-3461A-ENG",
+        "readOnline": true,
+        "retrievedAt": "2026-11-20",
+        "reviewedBy": "Replit Agent",
+        "role": "interprets_requirement",
+        "roleExplanation": "Corroborates the published group percentages and guideline period. Its approximate dollar amounts are not used."
+      },
+      {
+        "identity": "42cfr435-603",
+        "citation": "42 CFR § 435.603(d)(4)",
+        "documentType": "regulation",
+        "url": "https://www.ecfr.gov/current/title-42/section-435.603",
+        "readOnline": true,
+        "retrievedAt": "2026-11-20",
+        "reviewedBy": "Replit Agent",
+        "role": "establishes_requirement",
+        "roleExplanation": "Sets the federal MAGI disregard and limits when it applies; an unadjusted percentage is not interchangeable with the verified countable percentage."
+      }
+    ]
+  },
+  "groups": [
+    {
+      "code": "infants_under_2",
+      "label": "Infants under 2",
+      "maxPercent": 283,
+      "snippet": "Infants under 2: less than or equal to 283% FPG"
+    },
+    {
+      "code": "children_2_to_18",
+      "label": "Children ages 2 through 18",
+      "maxPercent": 275,
+      "snippet": "Children 2 through 18: less than or equal to 275% FPG"
+    },
+    {
+      "code": "pregnant",
+      "label": "Pregnant people",
+      "maxPercent": 278,
+      "snippet": "Pregnant people: less than or equal to 278% FPG"
+    },
+    {
+      "code": "young_adults_19_to_20",
+      "label": "Ages 19 through 20",
+      "maxPercent": 133,
+      "snippet": "Children 19 and 20: less than or equal to133% FPG"
+    },
+    {
+      "code": "parent_caretaker",
+      "label": "Parents and caretaker relatives",
+      "maxPercent": 133,
+      "snippet": "Parent and caretaker relatives: less than or equal to 133% FPG"
+    },
+    {
+      "code": "adult_without_children",
+      "label": "Adults without children",
+      "maxPercent": 133,
+      "snippet": "Adults without children: less than or equal to 133% FPG"
+    }
+  ]
+}

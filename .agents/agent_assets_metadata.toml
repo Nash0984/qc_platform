@@ -685,3 +685,59 @@ mtime_ms = 1795259032264
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f08a24f6-99e0-4348-9fe1-1b51200077a7/3fface37-ccda-447f-81ac-65e868bbce14"
 storage_version_token = "1795259056576654"
 content_type = "text/html"
+
+[[outputs]]
+id = "f6Cw-BLuM-fjFDLK2a7iX"
+uri = "file://generated-artifacts/reports/verification/alabama-renewal-review.png"
+type = "image"
+title = "Signed-in Alabama Medicaid and CHIP renewal review"
+description = "Results from an isolated synthetic household after browser sign-in and passkey verification. The findings show the applicable editions, source-check dates, and what remains unverified. No live case data."
+logical_id = "2367b393-eeff-4705-9bbf-81286e048011"
+content_hash = "sha256:0330877855550ad900cad220f319017c62f69fe55078eebaf8efa36f72ad69f7"
+size = 256262
+mtime_ms = 1795254642157
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/2367b393-eeff-4705-9bbf-81286e048011/90243c19-f650-4b75-89cd-15f02458194c"
+storage_version_token = "1795254674836307"
+content_type = "image/png"
+
+[[outputs]]
+id = "2-ZMGVW7uRw_syR0anYr7"
+uri = "file://generated-artifacts/reports/verification/living-policy-manual-dated-evidence.png"
+type = "image"
+title = "Living policy manual: dated evidence after sign-in"
+description = "The signed-in manual shows the exact source passage, edition, and effective date selected for a synthetic question."
+logical_id = "9e8979f7-b543-464f-b514-6115e8fbbbaf"
+content_hash = "sha256:5f18c9410ec1010a693d750b21d89bba2cddf1748be41c26285a7acb675321c4"
+size = 127820
+mtime_ms = 1795255357017
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/9e8979f7-b543-464f-b514-6115e8fbbbaf/06974ad1-0090-4c7d-bbc5-7fc9567d961c"
+storage_version_token = "1795255389703921"
+content_type = "image/png"
+
+[[outputs]]
+id = "y_bE_Bqim-AmyW3Q1W0jU"
+uri = "file://generated-artifacts/reports/snap-policy-navigator-comparison.pdf"
+type = "pdf"
+title = "SNAP Policy Navigator — one-page comparison"
+description = "What Code for America and Anthropic have published, what seven jawn products demonstrate, and what would prove a meaningful advantage for caseworkers."
+logical_id = "7e25f7c1-55c3-464d-8642-ab6bdd80cfa2"
+content_hash = "sha256:deb4e95724aa3f5497c74075e581df8aa41ba2f4ec6c4433a1020490e8dabb7c"
+size = 8348
+mtime_ms = 1795264697030
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/7e25f7c1-55c3-464d-8642-ab6bdd80cfa2/b4173256-60bb-43cf-a2e2-7b80dd4e6dfd"
+storage_version_token = "1795264715723021"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "ovezNWG5euJ65lSFguTXC"
+uri = "file://research/rules-inventory/medicaid-chip-policy-tools-closeout.html"
+type = "html"
+title = "Medicaid, CHIP, and policy tools — consolidated closeout"
+description = "One offline-readable file with the implementation record, exact Alabama synthetic results, jurisdiction and portfolio findings, the SNAP Policy Navigator comparison, and outstanding verification limits."
+logical_id = "ee2d2d69-cf5e-445c-a733-bb3cc1908dd1"
+content_hash = "sha256:fed47b6ec6967b6bfde780a3e20fa413b1708e497ca696bf1bc62d2213941cdb"
+size = 23093
+mtime_ms = 1795265080838
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/ee2d2d69-cf5e-445c-a733-bb3cc1908dd1/f9539f8a-5977-45c1-aee5-389cbc6f9bfc"
+storage_version_token = "1795265104381141"
+content_type = "text/html"

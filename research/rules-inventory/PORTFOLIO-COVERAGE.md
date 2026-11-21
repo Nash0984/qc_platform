@@ -135,6 +135,134 @@ not encode or test them. [CMS §71107 implementation deck
 [CMS ex parte renewal bulletin
 (November 2024)](https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf).
 
+### Reconcile earlier renewal evidence into the QC review workflow
+
+The existing source register remains the source of captured evidence. Run
+[`reconcile_renewal_sources.py`](../../tools/dev/reconcile_renewal_sources.py)
+with the restored portable corpus, saved Drive metadata pages, and the
+actual renewal import bundles to regenerate the source-pointer queue. Use a
+fresh `generated-artifacts/` output directory. For Minnesota's income groups,
+include the bundle emitted by the app's `percentageIncomeProposals` function,
+not the UI input data it converts. The queue fingerprints the inputs and
+keeps exact record matches, same-key differences, and unmatched references
+separate. An unmatched reference may have been implemented under a different
+rule ID or representation; it is not proof of a product gap. Neither equal
+file size and extension nor an exact byte match establishes legal equivalence.
+
+| Earlier source record | Destination or remaining gap |
+| --- | --- |
+| [`jawn_iee` AL, `/rules/4`](../rules-mining/recovered-jawnarch/jawn-iee/rules-001.json) | The saved program code says Medicaid, but the rule names ALL Kids and checks only a 312% upper bound. Keep the source label as recorded; do not import under Medicaid. The newly sourced Alabama `chip.qc.renewal.income.children` checks the lower Medicaid boundary and upper CHIP ceiling using the dated dollar table. That is not an exact replacement for every date or eligibility group. |
+| [`jawn_iee` US, `/rules/92`](../rules-mining/recovered-jawnarch/jawn-iee/rules-001.json) | Captures one ex parte approval implication, with no start date. `medicaid.qc.renewal.ex_parte` checks the recorded use of reliable data and whether renewal without contact was supported. It does not establish that a sibling sweep ran or that incomplete evidence can be treated as an approval. |
+| [`jawn_iee` MN, `/rules/42`](../rules-mining/recovered-jawnarch/jawn-iee/rules-003.json) | The saved expression compares with 138% FPL. The Minnesota import uses the 133% base for the applicable groups and expects the verified countable percentage after any applicable disregard. Do not equate those two interfaces or apply the lower adult limits to children or pregnant people. |
+| [`jawn_iee` NYC, `/rules/76`](../rules-mining/recovered-jawnarch/jawn-iee/rules-003.json) | Keep the New York policy basis and the NYC administering role separate. Verify the current New York standard and local assignment before encoding them. This record has not been converted into a dated NYC renewal check. |
+| [`jawn_iee` GA, `/rules/61`](../rules-mining/recovered-jawnarch/jawn-iee/rules-005.json) | Reused the 247% upper-ceiling check as `chip.qc.renewal.income.peachcare_children`, corroborated by [Georgia DCH](https://dch.georgia.gov/peachcare-kids/eligibility-criteria). The import expects a verified countable percentage for the established PeachCare group; it does not itself check Medicaid eligibility, age, or other coverage. This does not establish which row the sibling runtime installed. |
+| Minnesota [DHS eligibility manual](https://hcopub.dhs.state.mn.us/epm/2_2_2_1_2.htm) and [CMS-approved MN-24-0026](https://www.medicaid.gov/CHIP/Downloads/MN-24-0026.pdf) | `chip.qc.renewal.income.fcep` checks the 278% base for separate CHIP from conception to end of pregnancy, distinct from the Title XIX pregnancy group and CHIP-funded Medicaid for some infants. The state plan identifies the program and continuous-eligibility protections; the state manual supplies the ceiling. This income check alone does not establish that coverage may end. |
+
+The captured `jawn_iee` CHIP lookup reads governed, dated program parameters
+rather than falling back to the historical income table. The captured legacy
+seed rejects direct writes, and its historical entries can differ from the
+formerly embedded table (for example, Maryland shows 322% and 300%,
+respectively). Carry forward the governed lookup pattern and use the approved
+edition and income basis for each group; do not bulk-copy these tables as
+interchangeable current thresholds.
+
+The backward pass is a discovery and reconciliation step, not a policy sign-off.
+Keep unresolved identities and unsupported formats visible rather than impute
+missing jurisdiction, authority, or effective dates.
+
+### Alabama renewal and review verification — November 21, 2026
+
+- **QC synthetic approvals:** The two Alabama `*.qc.renewal.limit.children`
+  rows in the [renewal proposal bundle](../../portal/assets/medicaid-chip-renewal-rule-proposals.json)
+  were approved through the test API and read back from the isolated QC
+  database. The stored values are monthly whole dollars for sizes 1–8:
+  Medicaid `[1942,2633,3324,4015,4707,5398,6089,6780]` and ALL Kids
+  `[4217,5717,7218,8718,10218,11719,13219,14720]`. Both editions cover
+  2026-02-01 through 2026-12-31 for this check. The tests check the exact
+  boundary and the next dollar, missing evidence, and non-applicable
+  dates, groups and jurisdictions. These are not approvals in `jawn_iee`
+  or endorsements to activate rules in a client environment.
+- **Separate CHIP review:** CMS [AL-25-0033-NPP / AL-25-0033-NPPR §12.1](https://www.medicaid.gov/CHIP/Downloads/AL-25-0033-NPP-NPPR.pdf)
+  lists program-specific review for ALL Kids: informal request within
+  60 days of the challenged decision; written administrative request
+  received within 10 days of the final informal decision; written formal
+  request submitted within 10 days of the final administrative decision.
+  `AL-25-0034-JIY` changes the transition to Medicaid for eligible
+  incarcerated youth, and `AL-25-0035-ROR2` changes health services
+  initiatives; neither replaces the ordinary §12.1 request procedure.
+  The checks do not decide an exception, whether coverage continues,
+  or the merits of a request. CHIP-funded Medicaid uses the Medicaid pathway.
+- **`jawn_iee` sibling verification:** At the saved source revision, in a
+  separate checkout with local synthetic storage, the source
+  registry and publication-contract tests passed (15) and the coverage-group
+  binding tests passed (4). The mounted `/api/ex-parte-renewal` route calls the
+  general batch and case service. The certification docket reads individual
+  statuses from `programs/medicaid/medicaidExParteIndividualSweep.service.ts`;
+  the matched source has no caller of either `runMedicaidIndividualExParteSweep`
+  export. This identifies the wired entry points, not a running schedule or
+  an end-to-end sibling case result. The generic reference publisher rejects
+  writes for `program-parameters`. On the later observed source revision
+  `3bb97bcc09e0cc1014a6b912cb6f72a445073c2d`, neither individual sweep
+  export had a caller in `jawn_iee`, and the same missing jurisdiction
+  and generic notice citation remained in the source.
+- **Sibling synthetic database readback:** Both Alabama catalogue keys were
+  present in the local fixture but unrecognized by the actual lookup code.
+  With the fixture rows below, the lookups returned the expected values on
+  2026-02-01 and rejected a lookup in Alabama on 2026-01-31 or in Minnesota
+  on 2026-02-01. All four rows had jurisdiction `AL`, `status=approved`,
+  effective date `2026-02-01`, no expiration or supersession, and the
+  test-only approver marker `synthetic-verification-only`. They are **not**
+  installed/approved sibling records.
+
+  | ID | Program | Exact parameter key | Monthly cents | FPL % | Lookup matched |
+  | --- | --- | --- | ---: | ---: | --- |
+  | 1 | MEDICAID | `medicaid.children_income_limit_fpl_pct` | — | 146 | No |
+  | 2 | CHIP | `chip.income_limit_fpl_pct` | — | 317 | No |
+  | 3 | MEDICAID | `medicaid_monthly_income_limit_children_1person` | 194200 | 146 | Yes |
+  | 4 | CHIP | `chip_fpl_percent` | — | 317 | Yes |
+
+- **Sibling synthetic workflow results:** Four checks passed in the isolated
+  checkout: catalogue key rejection, compatible parameter readback, a mixed
+  household calling the batch, and notice generation plus appeal intake
+  with the mounted route's argument shape. Passing assertions reproduced
+  failures; they do not establish readiness. A case with an adult, a child,
+  and a member with no recorded age or verified income source returned
+  `error` with `action_required` because the income comparison passed no
+  jurisdiction to the federal poverty guideline resolver. It left the
+  case unchanged and wrote no renewal log. The adverse notice helper used
+  `7 CFR 273.13` (SNAP) for both Medicaid and CHIP and returned November 30
+  for a September 1 notice. The registered hearing endpoint omits the
+  tenant argument; its intake service rejected that call shape as
+  `INVALID_APPEAL` before it looked up the notice or opened a hearing.
+  External evidence, the eligibility facade and the language simplifier
+  were not operated against real providers. This was not an authenticated
+  Portal run. The actual scheduled environment, installed approved rows,
+  full coverage-group decisions, and successful program-specific review
+  remain unverified. No live case or cross-product connection was used.
+
+- **Isolated sibling correction and rerun:** On the user-approved local
+  branch `fix/alabama-renewal-and-appeal-verification`, the batch reads the
+  case's jurisdiction, compares monthly cents against the dated guideline,
+  and puts unavailable verification into `pending_review` without issuing
+  an adverse notice or changing coverage. The test case with one adult, one
+  child, and one unknown age produced a review log; the age split was a
+  trace, not a coverage-group determination. The Medicaid notice cites
+  [Ala. Admin. Code 560-X-3-.03](https://admincode.legislature.state.al.us/api/rule/560-X-3-.03),
+  effective July 13, 2026: the ordinary written request must be received
+  within 60 days of mailing, unless another rule, waiver, or statute
+  prescribes a different window. For a September 1 synthetic notice, the
+  request was recorded on October 31 (day 60); November 1 (day 61) was rejected.
+  The case moved to `hearing_requested` through the repository's PostgreSQL
+  authority function. A forced write failure rolled back the case status
+  and transition record; a mismatched tenant or program was rejected, and
+  re-submitting did not create another request. The patch does not claim a
+  hearing was decided, or that the separately administered ALL Kids review
+  was filed. The portal component no longer shows a SNAP deadline on
+  non-SNAP determinations; only its syntax was verified, not a signed-in
+  journey. Five isolated checks, seven existing focused tests, and the
+  sibling TypeScript check passed. The catalogue-key mismatch and installed
+  approvals were not corrected or verified by this patch.
+
 ### What this supports in a competitive comparison
 
 - **Integrated eligibility and frontline assistance:** Portal/IEE's separate
@@ -181,7 +309,8 @@ not encode or test them. [CMS §71107 implementation deck
    parameter to a scoped published record with version, source digest,
    effective range and runtime trace in the intended product. Query only an
    authorized isolated environment; a registry import or YAML `approved` flag
-   is not installation evidence. No sibling runtime, live data or secrets were used.
+   is not installation evidence. Local sibling tests are described above;
+   no connected sibling runtime, live data or secrets were used.
 3. **Execution and outcomes:** Run pinned sibling fixtures with synthetic cases:
    Medicaid/CHIP intake → dated eligibility/renewal evidence → notice →
    appeal/correction; separately replay expected vs observed outcomes in the

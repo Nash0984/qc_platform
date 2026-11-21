@@ -92,6 +92,54 @@ test('a retrieved rule excerpt carries the citation for the version in force on 
   }
 });
 
+test('chat evidence uses the same rule precedence as evaluation, including overlapping dates', () => {
+  const template = rules.find(r => r.kind === 'parameter');
+  assert.ok(template?.kind === 'parameter');
+  const root = currentJurisdictions().roots()[0];
+  const federal = {
+    ...template,
+    id: 'test.overlapping_allowance',
+    title: 'Glacierorchardprecedence',
+    jurisdiction: root,
+    status: 'active' as const,
+    value: 123,
+    effective: {from: '2025-01-01'},
+    source: {...template.source, citation: 'Synthetic federal rule'},
+  };
+  const first = {
+    ...federal,
+    jurisdiction: 'AL',
+    value: 456,
+    effective: {from: '2026-01-01'},
+    source: {...template.source, citation: 'Synthetic Alabama rule'},
+  };
+  const next = {
+    ...first,
+    value: 789,
+    effective: {from: '2026-07-01'},
+    source: {...template.source, citation: 'Revised synthetic Alabama rule'},
+  };
+  const versions = [next, first, federal];
+  for (const [date, jurisdiction, expected] of [
+    ['2025-12-31', 'AL', federal],
+    ['2026-06-30', 'AL', first],
+    ['2026-07-01', 'AL', next],
+    ['2026-07-01', 'MN', federal],
+  ] as const) {
+    const result = retrieve(
+      federal.title,
+      versions,
+      date,
+      jurisdiction,
+      SHOWN,
+    ).filter(p => p.id === `rule:${federal.id}`);
+    assert.equal(result.length, 1);
+    assert.equal(result[0].citation, expected.source.citation);
+    assert.match(result[0].text, new RegExp(`value ${expected.value}`));
+    assert.equal(result[0].authority?.effectiveFrom, expected.effective.from);
+  }
+});
+
 test('retrieval: a section reference stays whole and also matches its shorter forms', () => {
   const t = tokens('See 7 CFR 273.9(d)(6)(iii) for the rule.');
   for (const form of ['273.9(d)(6)(iii)', '273.9(d)(6)', '273.9(d)', '273.9'])
@@ -218,28 +266,31 @@ for (const [question, ruleId] of FROM_RULES)
     );
   });
 
-test(
-  'retrieval: "What counts as an active case in the QC sample?" finds the definition in 7 CFR 271',
-  {
-    todo: 'Keyword ranking puts a handbook passage and a rule ahead of the definition, which says "means" where the question says "counts as".',
-  },
-  () => {
-    const found = retrieve(
-      'What counts as an active case in the QC sample?',
-      rules,
-      ASKED_ON,
-      undefined,
-      SHOWN,
-    );
+for (const [question, definition] of [
+  [
+    'What counts as an active case in the QC sample?',
+    'active case means a household which was certified prior to, or during, the sample month and issued snap benefits for the sample month',
+  ],
+  [
+    'About section 1220 Quality control: Sampling: What counts as an active case in the QC sample?',
+    'active case means a household which was certified prior to, or during, the sample month and issued snap benefits for the sample month',
+  ],
+  [
+    'What does negative case mean in SNAP?',
+    'negative case means any action taken to deny, suspend, or terminate a case',
+  ],
+] as const)
+  test(`retrieval: "${question}" prioritizes the exact 7 CFR 271 definition`, () => {
+    const found = retrieve(question, rules, ASKED_ON, undefined, SHOWN);
     assert.ok(
-      found.some(p =>
-        p.text.includes(
-          'active case means a household which was certified prior to, or during, the sample month',
+      found
+        .slice(0, 2)
+        .some(
+          p => p.citation === '7 CFR Part 271' && p.text.includes(definition),
         ),
-      ),
     );
-  },
-);
+    assert.equal(found.length, new Set(found.map(p => p.id)).size);
+  });
 
 test('meaning search: every passage of every source sits in exactly one section, in order, and no section crosses documents', () => {
   const passages = sourceChunks();

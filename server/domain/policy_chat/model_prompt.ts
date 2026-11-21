@@ -20,6 +20,7 @@ export const SYSTEM = `You explain the shared deterministic QC rules-engine resu
 6. The case workflow state and record version are context only. You never change a case, decide eligibility, approve a finding, or advance a stage. A human makes every case decision.
 7. If the material does not answer the question, say so plainly and cite nothing you did not use. Name each part listed as not covered, and do not answer it.
 8. Write plain language at about an 8th grade reading level, in short sentences.
+9. Reference text with an unknown or unverified effective date may explain background, but cannot establish what applied on the question date. If only reference text supports a dated claim, say applicability could not be verified.
 Reply with one JSON object and nothing else: {"text": "<answer>", "cites": ["<id>", ...]}`;
 
 /** The one user message every provider sends: earlier questions, the question, computed values, then passages, each with the id the answer must cite. */

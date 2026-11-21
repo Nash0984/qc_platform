@@ -1,0 +1,49 @@
+{
+  "rules": [
+    {
+      "id": "medicaid.qc.renewal.role.appeal_referral",
+      "jurisdiction": "MN",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Minnesota servicing agency forwarded the appeal to the DHS Appeals Office",
+      "effective": {"from": "2026-11-20"},
+      "inputs": ["fact:referred_to_hearing_office"],
+      "expr": {"fact": "referred_to_hearing_office"},
+      "notes": "Covers only referral of a Medicaid appeal received by a servicing agency, not forwarding timeliness, a directly filed appeal, or local conference. The start is the verified current edition used for this check; older cases need a separately confirmed edition.",
+      "source": {
+        "citation": "Minnesota DHS Eligibility Policy Manual § 1.3.1.1 and Minn. Stat. § 256B.05, subd. 1",
+        "snippet": "County, tribal and state servicing agencies must forward appeals for MHCP coverage to the DHS Appeals Office.",
+        "url": "https://hcopub.dhs.state.mn.us/epm/1_3_1_1.htm",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "mn-epm-1-3-1-1",
+            "citation": "Minnesota DHS Eligibility Policy Manual § 1.3.1.1",
+            "documentType": "manual",
+            "url": "https://hcopub.dhs.state.mn.us/epm/1_3_1_1.htm",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "implements_requirement",
+            "roleExplanation": "Assigns the responsibility for forwarding appeals to the servicing agency."
+          },
+          {
+            "identity": "mn-256b-05-2026",
+            "citation": "Minn. Stat. § 256B.05, subd. 1 (2026)",
+            "documentType": "statute",
+            "url": "https://www.revisor.mn.gov/statutes/2026/cite/256B.05",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Provides that county agencies administer Medical Assistance under state supervision."
+          }
+        ]
+      }
+    }
+  ]
+}

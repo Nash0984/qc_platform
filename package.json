@@ -22,7 +22,7 @@
     "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
     "test:reviewer-ui": "bash scripts/browser_tests.sh test/second_look_ui.browser.ts test/reviewer_tasks_ui.browser.ts",
     "test:manual-ui": "bash scripts/browser_tests.sh test/manual_ui.browser.ts",
-    "test:rules-ui": "bash scripts/browser_tests.sh test/rules_coverage_ui.browser.ts test/medicaid_rules_ui.browser.ts test/captured_rule_ui.browser.ts test/rule_bundle_import_ui.browser.ts",
+    "test:rules-ui": "bash scripts/browser_tests.sh test/rules_coverage_ui.browser.ts test/medicaid_rules_ui.browser.ts test/captured_rule_ui.browser.ts test/rule_bundle_import_ui.browser.ts test/renewal_review.browser.ts",
     "test:coverage": "c8 --merge-async --reporter=lcovonly --exclude='test/**' npm run --silent test",
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "verify": "bash scripts/verify.sh",

@@ -1,0 +1,45 @@
+{
+  "jurisdiction": "MN",
+  "program": "CHIP",
+  "effective": {"from": "2026-11-21", "to": "2026-12-31"},
+  "notes": "Checks only the base income ceiling for Minnesota's separate CHIP from-conception-to-end-of-pregnancy population. Minnesota administers this coverage as CHIP-funded Medical Assistance. This does not apply to the Title XIX MA pregnancy group, CHIP-funded Medicaid infant category, other insurance exclusions, spenddown, or termination during a continuous-eligibility period. The dates delimit this checked edition rather than establishing when Minnesota first adopted the standard.",
+  "source": {
+    "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.2.1.2 and CMS-approved MN-24-0026",
+    "url": "https://hcopub.dhs.state.mn.us/epm/2_2_2_1_2.htm",
+    "tier": 0,
+    "verifiedBy": "Replit Agent",
+    "verifiedAt": "2026-11-21",
+    "governing": [
+      {
+        "identity": "mn-epm-2-2-2-1-2",
+        "citation": "Minnesota DHS Eligibility Policy Manual § 2.2.2.1.2, published February 6, 2026",
+        "documentType": "manual",
+        "url": "https://hcopub.dhs.state.mn.us/epm/2_2_2_1_2.htm",
+        "readOnline": true,
+        "retrievedAt": "2026-11-21",
+        "reviewedBy": "Replit Agent",
+        "role": "implements_requirement",
+        "roleExplanation": "Specifies the 278% income standard and no spenddown for the CHIP-funded pregnancy group."
+      },
+      {
+        "identity": "cms-mn-24-0026",
+        "citation": "CMS-approved Minnesota CHIP State Plan Amendment MN-24-0026",
+        "documentType": "state_plan_amendment",
+        "url": "https://www.medicaid.gov/CHIP/Downloads/MN-24-0026.pdf",
+        "readOnline": true,
+        "retrievedAt": "2026-11-21",
+        "reviewedBy": "Replit Agent",
+        "role": "establishes_requirement",
+        "roleExplanation": "Identifies the population as Minnesota's separate CHIP from-conception-to-end-of-pregnancy group and establishes its continuous eligibility protections; does not establish the income figure."
+      }
+    ]
+  },
+  "groups": [
+    {
+      "code": "fcep",
+      "label": "From conception to end of pregnancy",
+      "maxPercent": 278,
+      "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA."
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "rules": [
+    {
+      "id": "medicaid.qc.renewal.role.eligibility_agency",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Medicaid eligibility decision made by state agency or under documented delegation",
+      "effective": {"from": "2024-06-03"},
+      "inputs": ["fact:state_medicaid_agency", "fact:delegation_documented"],
+      "expr": {
+        "op": "if",
+        "args": [
+          {"fact": "state_medicaid_agency"},
+          true,
+          {"fact": "delegation_documented"}
+        ]
+      },
+      "notes": "Partial evidence check: a recorded delegation must be supported by the approved state plan and written agreement for this agency and eligibility group. Does not establish that the delegation satisfies all federal conditions, does not cover hearing delegation, and does not authorize a local agency to issue Medicaid policy. June 3, 2024 is the start of this encoded edition, not the first day of federal delegation authority.",
+      "source": {
+        "citation": "42 CFR § 431.10(c)(1)(i), (d), (e), June 3, 2024 edition",
+        "snippet": "The plan must provide for written agreements between the Medicaid agency and the Exchange or any other State or local agency that has been delegated authority under paragraph (c)(1)(i) of this section to determine Medicaid eligibility",
+        "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.10",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "ecfr-431-10-2024-06-03",
+            "citation": "42 CFR § 431.10(c), (d), (e)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.10",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires eligibility delegation and its scope to be set in the approved state plan and supported by an agreement; reserves policy authority to the state Medicaid agency."
+          }
+        ]
+      }
+    },
+    {
+      "id": "medicaid.qc.renewal.role.hearing_official",
+      "jurisdiction": "US",
+      "program": "Medicaid",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Medicaid fair hearing conducted by an impartial official",
+      "effective": {"from": "2024-06-03"},
+      "inputs": ["fact:independent_reviewer"],
+      "expr": {"fact": "independent_reviewer"},
+      "notes": "Checks independence only, not the hearing official’s appointment, delegation, hearing procedures, timing, or merits. This encoded edition starts June 3, 2024; the requirement predates that date.",
+      "source": {
+        "citation": "42 CFR § 431.240(a)(3), June 3, 2024 edition",
+        "snippet": "By one or more impartial officials or other individuals who have not been directly involved in the initial determination of the action in question.",
+        "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.240",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "ecfr-431-240-2024-06-03",
+            "citation": "42 CFR § 431.240(a)(3)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-431.240",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires an impartial hearing official without direct participation in the action under review."
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip.qc.renewal.role.program_specific_reviewer",
+      "jurisdiction": "US",
+      "program": "CHIP",
+      "kind": "test",
+      "unit": "bool",
+      "status": "active",
+      "title": "Separate CHIP program-specific eligibility review conducted by an impartial reviewer",
+      "effective": {"from": "2024-06-03"},
+      "inputs": ["fact:independent_reviewer"],
+      "expr": {"fact": "independent_reviewer"},
+      "notes": "Applies only when the separate CHIP plan uses the program-specific review option. Does not apply this standard to statewide-standard review; that process requires its own governing authority. This encoded edition starts June 3, 2024; the requirement predates that date.",
+      "source": {
+        "citation": "42 CFR §§ 457.1120(a)(1), 457.1140(a), and 457.1150(a), June 3, 2024 edition",
+        "snippet": "must be conducted by a person or entity who has not been directly involved in the matter under review.",
+        "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1150",
+        "tier": 0,
+        "verifiedBy": "Replit Agent",
+        "verifiedAt": "2026-11-20",
+        "governing": [
+          {
+            "identity": "ecfr-457-1150-2024-06-03",
+            "citation": "42 CFR § 457.1150(a)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1150",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires an impartial reviewer for program-specific eligibility or enrollment reviews."
+          },
+          {
+            "identity": "ecfr-457-1120-2024-06-03",
+            "citation": "42 CFR § 457.1120(a)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2024-06-03/title-42/section-457.1120",
+            "readOnline": true,
+            "retrievedAt": "2026-11-20",
+            "reviewedBy": "Replit Agent",
+            "role": "establishes_requirement",
+            "roleExplanation": "Distinguishes the program-specific and statewide-standard review pathways."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -49,10 +49,7 @@ const AskSchema = z
     question: z.string().trim().min(3).max(1000),
     caseId: z.string().max(80).optional(),
     threadId: z.string().max(80).optional(),
-    rulesInForceOn: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
+    rulesInForceOn: z.iso.date().optional(),
   })
   .strict();
 export const SWITCH_KEY = 'policy_chat';
@@ -61,6 +58,7 @@ export interface ChatAnswer {
   id: string;
   /** The conversation this exchange belongs to; send it back with the next question so a follow-up is read in context. */
   threadId: string;
+  rulesInForceOn: string;
   /** 'model' when a configured model worded the answer from the material below; 'retrieval_only' when no model is configured; 'no_answer' when the configured model engine failed,
    *  so nothing is shown in its place (X-19.12). The service writes no sentences of its own. */
   mode: 'retrieval_only' | 'model' | 'no_answer';
@@ -79,6 +77,7 @@ export interface ChatAnswer {
 export type ChatEvent =
   | {
       type: 'sources';
+      rulesInForceOn: string;
       passages: ChatAnswer['passages'];
       computed: ComputedFact[];
     }
@@ -336,6 +335,7 @@ export class PolicyChatService {
     const found = await this.material(asked, facts?.traceRuleIds ?? []);
     emit?.({
       type: 'sources',
+      rulesInForceOn: asked.rulesInForceOn,
       passages: found.passages,
       computed: asked.computed,
     });
@@ -345,6 +345,7 @@ export class PolicyChatService {
     const result: ChatAnswer = {
       id: kept.id,
       threadId: kept.threadId,
+      rulesInForceOn: asked.rulesInForceOn,
       mode: worded.mode,
       answer: worded.answer,
       passages: refused ? [] : found.passages,
@@ -463,7 +464,11 @@ export class PolicyChatService {
       asked.earlier.slice(-1).join(' '),
     );
     const manualHits: Chunk[] = this.manual
-      ? await this.manual.chunksFor(question, Math.ceil(max / 2))
+      ? await this.manual.chunksFor(
+          question,
+          Math.ceil(max / 2),
+          rulesInForceOn,
+        )
       : [];
     const fromManual = manualHits.map(quoteChunk);
     const passages = [
@@ -496,7 +501,9 @@ export class PolicyChatService {
         .filter(h => visibleTo(h.chunk, jurisdiction))
         .slice(0, max)
         .map(h => h.chunk),
-      ...(this.manual ? await this.manual.chunksFor(part, manualMax) : []),
+      ...(this.manual
+        ? await this.manual.chunksFor(part, manualMax, asked.rulesInForceOn)
+        : []),
     ]);
   }
 
@@ -512,7 +519,13 @@ export class PolicyChatService {
     const input = {
       question: asked.question,
       rulesInForceOn: asked.rulesInForceOn,
-      passages: passages.map(({id, label, text}) => ({id, label, text})),
+      passages: passages.map(({id, label, text, authority}) => ({
+        id,
+        label: authority
+          ? `${label} — ${authority.effectiveFrom ? `effective from ${authority.effectiveFrom}` : 'effective date not recorded (reference only)'}`
+          : `${label} — reference text; effective date not verified here`,
+        text,
+      })),
       computed: asked.computed,
       earlier: asked.earlier,
       notCoveredBySources,
@@ -688,7 +701,7 @@ export class PolicyChatService {
       decision: 'used' | 'not_useful' | 'wrong' | null;
     }>(
       this.db,
-      `SELECT e.id, e.question, e.as_of AS "rulesInForceOn", e.answer, e.mode, e.provider, e.passages, e.computed, e.not_covered_by_sources, e.audit_head AS "auditHead", e.created_at AS "at",
+      `SELECT e.id, e.question, e.as_of::text AS "rulesInForceOn", e.answer, e.mode, e.provider, e.passages, e.computed, e.not_covered_by_sources, e.audit_head AS "auditHead", e.created_at AS "at",
       (SELECT f.decision FROM policy_chat_feedback f WHERE f.exchange_id=e.id AND f.user_id=$2 ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS decision
       FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`,
       [threadId, p.id],

@@ -77,7 +77,15 @@ Research and competitor findings must feed product development, not end at a rep
 
 For the sibling analytics and QC architecture review, the owner clarified that a source comparison is not completion: useful, missing capabilities should become working QC Platform systems. The source boundary still applies; implement the verified capabilities with QC’s own data, permissions, rules, and tests rather than copying sibling code.
 
-For workflow and product-improvement requests, deliver application code and tests, not new reports or documents unless explicitly requested. The user repeatedly clarified that competitive intelligence should inform implementation rather than become a documentation deliverable.
+For workflow reconstruction and product-improvement requests, reuse the corpora and code already saved in the workspace. Search recursively across current source and captured sibling trees, then trace several leads through their registrations, callers, and tests before choosing a reference. Do not create another corpus or make a report the deliverable unless explicitly requested; use the evidence to build and verify the workflow. A saved revision is a reference, not authority on whether the owner's current system works.
+
+Start integrated QC workflow investigations with `jawn_iee`, then trace its reviewer and supervisor surfaces through `jawn_benefits_portal` and its case and document surfaces through `jawn_benefits_mobile`. Check the current upstream before relying on saved source. Treat `jawn_quality_control` and QC Platform as separate implementations, not substitutes for that integrated workflow.
+
+**Why:** The owner identified the original integrated QC work in `jawn_iee`, with the web portal and mobile app as related surfaces, and asked that its established casework, machine learning, and analytics be understood before rebuilding anything.
+
+Do not introduce record exchange between separately owned systems, even within the portfolio. Keep protections enforceable in code. Distinguish processing inside one system and its own client-to-backend requests from exchange between independent products.
+
+**Why:** The owner explicitly requires separation for federally protected data and describes the system as compliance by design and compliance as code.
 
 Keep unapproved demonstrations of policy logic out of startup rules, even when future-dated. Show the actual review action with a pending proposal and synthetic facts.
 

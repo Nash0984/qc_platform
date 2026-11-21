@@ -10,7 +10,8 @@
  * Access: none - pure computation; caller enforces access.
  */
 import {currentJurisdictions} from '../../rules/jurisdictions.js';
-import type {RuleRecord} from '../../rules/types.js';
+import {RuleSet} from '../../rules/ruleset.js';
+import {RuleError, type RuleRecord} from '../../rules/types.js';
 import {
   loadSourceManifest,
   documentText,
@@ -55,11 +56,20 @@ export interface Chunk {
   citation: string;
   url?: string;
   jurisdiction?: string;
+  authority?: CitedPassage['authority'];
 }
 
 export interface CitedPassage extends Passage {
   citation: string;
   url?: string;
+  authority?:
+    | {
+        kind: 'rule';
+        jurisdiction: string;
+        effectiveFrom: string;
+        effectiveTo?: string;
+      }
+    | {kind: 'manual'; edition: string; effectiveFrom?: string};
 }
 
 export const quoteChunk = (chunk: Chunk): CitedPassage => ({
@@ -68,6 +78,7 @@ export const quoteChunk = (chunk: Chunk): CitedPassage => ({
   text: chunk.text.slice(0, CHUNK_LIMIT),
   citation: chunk.citation,
   ...(chunk.url ? {url: chunk.url} : {}),
+  ...(chunk.authority ? {authority: chunk.authority} : {}),
 });
 
 export class Bm25 {
@@ -114,10 +125,6 @@ export class Bm25 {
 /** A State's own documents are shown only to that State; federal material (no jurisdiction) is shown to all. */
 export const visibleTo = (c: Chunk, state?: string): boolean =>
   !c.jurisdiction || c.jurisdiction === state;
-const inForce = (r: RuleRecord, rulesInForceOn: string) =>
-  r.status === 'active' &&
-  r.effective.from <= rulesInForceOn &&
-  (!r.effective.to || r.effective.to >= rulesInForceOn);
 
 /** One BM25 index per (rule set, date, state). The rule array is the cache key by identity, so a reloaded rule set builds a fresh index and the old one is freed. */
 const ruleIndexes = new WeakMap<RuleRecord[], Map<string, Bm25>>();
@@ -143,27 +150,39 @@ export function ruleChunks(
   jurisdiction?: string,
 ): Chunk[] {
   const tree = currentJurisdictions();
-  const reach = new Set(
-    jurisdiction && tree.has(jurisdiction)
-      ? tree.chain(jurisdiction).map(l => l.id)
-      : tree.roots(),
-  );
-  return rules
-    .filter(r => inForce(r, rulesInForceOn) && reach.has(r.jurisdiction))
-    .map(r => ({
-      id: `rule:${r.id}`,
-      kind: 'rule' as const,
-      label: `${r.title} (${tree.has(r.jurisdiction) ? tree.get(r.jurisdiction).name : r.jurisdiction} rule, tier ${r.source.tier})`,
-      text: [
-        r.title,
-        r.source.snippet ?? '',
-        r.kind === 'parameter' ? `value ${JSON.stringify(r.value)}` : '',
-      ]
-        .filter(Boolean)
-        .join('. '),
-      citation: r.source.citation,
-      url: r.source.url,
-    }));
+  const ruleSet = new RuleSet(rules, tree);
+  return ruleSet.ids().flatMap(id => {
+    let r: RuleRecord;
+    try {
+      r = ruleSet.resolve(id, {rulesInForceOn, jurisdiction}).rule;
+    } catch (e) {
+      if (e instanceof RuleError && ['no_rule', 'ambiguous'].includes(e.code))
+        return [];
+      throw e;
+    }
+    return [
+      {
+        id: `rule:${r.id}`,
+        kind: 'rule' as const,
+        label: `${r.title} (${tree.has(r.jurisdiction) ? tree.get(r.jurisdiction).name : r.jurisdiction} rule, tier ${r.source.tier})`,
+        text: [
+          r.title,
+          r.source.snippet ?? '',
+          r.kind === 'parameter' ? `value ${JSON.stringify(r.value)}` : '',
+        ]
+          .filter(Boolean)
+          .join('. '),
+        citation: r.source.citation,
+        url: r.source.url,
+        authority: {
+          kind: 'rule',
+          jurisdiction: tree.get(r.jurisdiction).name,
+          effectiveFrom: r.effective.from,
+          ...(r.effective.to ? {effectiveTo: r.effective.to} : {}),
+        },
+      },
+    ];
+  });
 }
 
 let sourceIndex: Bm25 | undefined;
@@ -280,6 +299,49 @@ export function setVectorIndex(v: VectorIndex): void {
   vectorIndex = v;
 }
 
+/** Extract a short term from an explicit definition question, not from earlier turns. */
+function definitionTerm(question: string): string | undefined {
+  const normalized = question.toLowerCase().normalize('NFKC').trim();
+  // The manual supplies its reading context before the question. Titles may contain colons.
+  const q = normalized.startsWith('about section ')
+    ? normalized.replace(/^about section .+?:\s+(?=(?:what |define ))/, '')
+    : normalized;
+  const term =
+    /^what does (?:the term )?(.+?) mean\b/.exec(q)?.[1] ??
+    /^(?:define |what (?:is|are|counts as) )(.+?)(?=\s+(?:in|under|for|when)\b|[?.!,;]|$)/.exec(
+      q,
+    )?.[1];
+  const subject = term?.replace(/^(?:a|an|the)\s+/, '').trim();
+  return subject &&
+    /^[a-z][a-z0-9-]*(?: +[a-z0-9][a-z0-9-]*){0,5}$/.test(subject)
+    ? subject
+    : undefined;
+}
+
+/** Prefer an actual definition to a passage that only discusses the term. */
+function directDefinitions(question: string, jurisdiction?: string): Chunk[] {
+  const subject = definitionTerm(question);
+  if (!subject) return [];
+  const clause = new RegExp(
+    `(?:^|[.;:]\\s+)(?:the term\\s+)?${subject.replace(/ +/g, '\\s+')}\\s+(?:means|is defined as)\\b`,
+  );
+  const chunks = sources().chunks.filter(
+    c => visibleTo(c, jurisdiction) && clause.test(c.text),
+  );
+  if (chunks.length === 0) return [];
+  const seen = new Set<string>();
+  return new Bm25(chunks)
+    .search(question, chunks.length)
+    .map(hit => hit.chunk)
+    .filter(c => {
+      const sourceId = c.id.split('#')[0];
+      if (seen.has(sourceId)) return false;
+      seen.add(sourceId);
+      return true;
+    })
+    .slice(0, 2);
+}
+
 /** Best passages for a question: rules in force first (they are what the engine runs), then source text. */
 export function retrieve(
   question: string,
@@ -317,7 +379,14 @@ export function retrieve(
       }
     }
   }
-  return picked.slice(0, max).map(({chunk}) => quoteChunk(chunk));
+  const definitions = directDefinitions(question, state);
+  const exactIds = new Set(definitions.map(c => c.id));
+  return [
+    ...definitions,
+    ...picked.map(hit => hit.chunk).filter(c => !exactIds.has(c.id)),
+  ]
+    .slice(0, max)
+    .map(quoteChunk);
 }
 export function citationFor(
   id: string,
