@@ -1,0 +1,662 @@
+{
+  "source": "https://snapqcs.fns.usda.gov/Welcome/Doc/FNS-245WithInstructions.pdf",
+  "recordedReasons": {
+    "10": "Refusal to supply SSN",
+    "11": "Gross monthly income exceeds maximum allowance",
+    "12": "Net Monthly income exceeds maximum allowance",
+    "13": "Exceeds resource standard",
+    "14": "Transfer of resources",
+    "15": "Failure to comply, without good cause, with work registration/job search requirements",
+    "16": "Voluntary quit",
+    "17": "Failure to submit/complete report",
+    "18": "Voluntary withdrawal after certification",
+    "19": "Termination/denial due to TANF termination/denial",
+    "20": "Intentional program violation",
+    "21": "Termination/denial due to program disqualification",
+    "22": "Termination/denial of household of able bodied adult(s) whose time limited period of SNAP eligibility has",
+    "23": "Failure to comply, without good cause, with SNAP work requirements",
+    "24": "Eligible for zero benefits",
+    "25": "Failure to access EBT benefits",
+    "26": "Loss of contact with household",
+    "27": "Applicant/household deceased",
+    "28": "Not eligible for separate household status",
+    "29": "Not eligible due to status as fleeing felon, parole violation, drug conviction etc.",
+    "30": "Reason for denial/termination/suspension not documented",
+    "31": "Household received benefits in another SNAP household for same time period",
+    "32": "Household received benefits in another state for the same time period",
+    "33": "Household received tribal commodities and is not eligible to receive SNAP benefits",
+    "34": "Household termination due to receipt of substantial lottery or gambling winnings",
+    "99": "Other",
+    "01": "Resident of an institution not authorized by FNS",
+    "02": "Outside of project area or State",
+    "03": "Ineligible striker",
+    "04": "Ineligible noncitizen",
+    "05": "Ineligible student",
+    "06": "Ineligible boarder",
+    "07": "Missed scheduled interview(s)",
+    "08": "Failed to provide verification",
+    "09": "Refusal to cooperate",
+    "00": "Cannot be determined"
+  },
+  "varianceElements": {
+    "111": {
+      "name": "Student Status",
+      "natures": {
+        "131": "Eligible student excluded and met exemption – 17 and younger / 50 and older",
+        "132": "Eligible student excluded and met exemption – Enrollment as part of Job",
+        "133": "Eligible student excluded and met exemption – On-the-job training",
+        "134": "Eligible student excluded and met exemption – Employment requirements met",
+        "135": "Eligible student excluded and met exemption – Physically or mentally unfit",
+        "136": "Eligible student excluded and met exemption – Receiving TANF",
+        "137": "Eligible student excluded and met exemption – Responsible for care of child under 6",
+        "138": "Eligible student excluded and met exemption – Single parent, child under 12, enrolled full time",
+        "139": "Eligible student excluded and met exemption – State or Federal Work Study",
+        "001": "Eligible person(s) excluded",
+        "002": "Ineligible person(s) included",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "014": "Eligible student incorrect income",
+        "015": "Eligible student incorrect student deductions",
+        "019": "Eligible student was denied for failing to verify student status which was previously verified",
+        "044": "Failed to consider or incorrectly considered Eligible Student status",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "130": {
+      "name": "Citizenship and Non-Citizen Status",
+      "natures": {
+        "140": "Eligible qualified alien excluded – Amerasians",
+        "141": "Eligible qualified alien excluded – Asylees or Deportation Withheld",
+        "142": "Eligible qualified alien excluded – Certain American Indians born Abroad",
+        "143": "Eligible qualified alien excluded – Children under 18",
+        "144": "Eligible qualified alien excluded – Cuban or Haitian Entrant",
+        "145": "Eligible qualified alien excluded – Elderly lawfully residing in U.S. age 65 or older on August 22, 1996",
+        "146": "Eligible qualified alien excluded – Hmong or Highland Laotian tribal members",
+        "147": "Eligible qualified alien excluded – Individuals receiving benefits for blindness or disability",
+        "148": "Eligible qualified alien excluded – Iraqi or Afghan Special Immigrants",
+        "149": "Eligible qualified alien excluded – LPR with 40 qualifying quarters of work",
+        "150": "Eligible qualified alien excluded – LPR with living in US 5 years",
+        "151": "Eligible qualified alien excluded – military connection",
+        "152": "Eligible qualified alien excluded – Refugee",
+        "153": "Eligible qualified alien excluded – Victims of Severe Trafficking",
+        "179": "Eligible qualified alien excluded – Battered non-citizens (certain circumstances)",
+        "001": "Eligible person(s) excluded",
+        "002": "Ineligible person(s) included",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "140": {
+      "name": "Residency",
+      "natures": {
+        "154": "Improper denial – Homeless household denied for failing to provide address",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "088": "Improper denial or termination, not out of the project area",
+        "096": "Policy incorrectly applied  – no other codes applicable",
+        "099": "Other"
+      }
+    },
+    "150": {
+      "name": "Household Composition",
+      "natures": {
+        "002": "Ineligible person(s) included",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "006": "Entitled to separate status",
+        "007": "Eligible person(s) with no income, resources, or deductible expenses excluded",
+        "008": "Eligible person(s) with income excluded",
+        "009": "Eligible person(s) with resources excluded",
+        "010": "Eligible person(s) with deductible expenses excluded",
+        "011": "Newborn infant improperly excluded",
+        "096": "Policy incorrectly applied  – no other codes applicable"
+      }
+    },
+    "151": {
+      "name": "Recipient Disqualification",
+      "natures": {
+        "002": "Ineligible person(s) included",
+        "018": "Eligible person(s) disqualified",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "160": {
+      "name": "Employment & Training Programs",
+      "natures": {
+        "155": "Individual inappropriately sanctioned",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "018": "Eligible person(s) disqualified",
+        "054": "Failure to cooperate with work program when not required to register for work program",
+        "060": "Household not notified of requirement to register with work program",
+        "096": "Policy incorrectly applied  – no other codes applicable"
+      }
+    },
+    "161": {
+      "name": "Time-limited participation",
+      "natures": {
+        "156": "Improper denial – met ABAWD exemption",
+        "157": "Months incorrectly calculated",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "018": "Eligible person(s) disqualified",
+        "096": "Policy incorrectly applied– no other codes applicable"
+      }
+    },
+    "162": {
+      "name": "Work Registration Requirements",
+      "natures": {
+        "158": "Eligible person(s) excluded – exempt from work requirements – care for dependent under age 6 or incapacitated person",
+        "159": "Eligible person(s) excluded – exempt from work requirements – due to age",
+        "160": "Eligible person(s) excluded – exempt from work requirements – employed",
+        "161": "Eligible person(s) excluded – exempt from work requirements – participation in drug addiction or alcohol treatment program",
+        "162": "Eligible person(s) excluded – exempt from work requirements – physically or mentally unfit",
+        "163": "Eligible person(s) excluded – exempt from work requirements – received or applied for unemployment compensation",
+        "164": "Eligible person(s) excluded – exempt from work requirements – student enrolled at least half time",
+        "165": "Eligible person(s) excluded – exempt from work requirements – subject to and in compliance with TANF work requirements",
+        "001": "Eligible person(s) excluded",
+        "002": "Ineligible person(s) included",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "163": {
+      "name": "Voluntary Quit/Reduced Work Effort",
+      "natures": {
+        "166": "Improper Sanction – entire household sanction for non-head of household voluntarily quit",
+        "167": "Household member met good cause",
+        "016": "Head of household did not voluntarily quit",
+        "017": "Voluntary quit of non-head of household",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "164": {
+      "name": "Workfare and Comparable Workfare",
+      "natures": {
+        "155": "Individual inappropriately sanctioned",
+        "018": "Eligible person(s) disqualified",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "165": {
+      "name": "Employment Status/Job Availability",
+      "natures": {
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "018": "Eligible person(s) disqualified",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "166": {
+      "name": "Acceptance of Employment",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "018": "Eligible person(s) disqualified",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "170": {
+      "name": "Social Security Number",
+      "natures": {
+        "018": "Eligible person(s) disqualified",
+        "020": "Good cause for failure/refusal",
+        "021": "Social Security Numbers provided",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "211": {
+      "name": "Bank Accounts or Cash on Hand",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "024": "Resource should have been excluded",
+        "031": "Incorrect limit applied",
+        "074": "Improper denial – resource counted as income",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "212": {
+      "name": "Nonrecurring Lump-sum Payment",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "024": "Resource should have been excluded",
+        "031": "Incorrect limit applied",
+        "074": "Improper denial – resource counted as income",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "213": {
+      "name": "Other Liquid Assets",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "024": "Resource should have been excluded",
+        "031": "Incorrect limit applied",
+        "074": "Improper denial – resource counted as income",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "221": {
+      "name": "Real Property",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "024": "Resource should have been excluded",
+        "027": "Used for self-employment",
+        "028": "Fair market value incorrect",
+        "029": "Equity value incorrect",
+        "031": "Incorrect limit applied",
+        "074": "Improper denial – resource counted as income",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "222": {
+      "name": "Vehicles",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "024": "Resource should have been excluded",
+        "027": "Used for self-employment",
+        "028": "Fair market value incorrect",
+        "029": "Equity value incorrect",
+        "031": "Incorrect limit applied",
+        "074": "Improper denial – resource counted as income",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "224": {
+      "name": "Other Non-Liquid Resources",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "024": "Resource should have been excluded",
+        "027": "Used for self-employment",
+        "028": "Fair market value incorrect",
+        "029": "Equity value incorrect",
+        "031": "Incorrect limit applied",
+        "074": "Improper denial – resource counted as income",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "225": {
+      "name": "Combined Resources",
+      "natures": {
+        "022": "Did not transfer resources",
+        "023": "Did not exceed limit",
+        "025": "Incorrectly applied resources of non-citizen sponsor",
+        "026": "Included resources of a non-household member",
+        "030": "Does not exceed prescribed limit",
+        "031": "Incorrect limit applied",
+        "096": "Policy incorrectly applied  – no other codes applicable",
+        "097": "Resource counted as income"
+      }
+    },
+    "311": {
+      "name": "Wages and Salaries",
+      "natures": {
+        "168": "Improper income calculation",
+        "169": "Improper calculation – Income included holiday or overtime pay",
+        "170": "Improper calculation – Income averaged incorrectly",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "032": "Failed to consider or incorrectly considered income of an ineligible member",
+        "033": "Rounding used/not used or incorrectly applied",
+        "034": "Income from known/processed source included that should not have been",
+        "035": "Household unemployed",
+        "036": "Conversion to monthly amount not used or incorrectly applied",
+        "037": "Averaging not used or incorrectly applied",
+        "038": "MRRB household not temporarily over the limit",
+        "039": "Employment status changed from unemployed to employed",
+        "041": "Change only in amount of earnings",
+        "042": "Failed to consider/anticipate month with extra pay date",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "312": {
+      "name": "Self-Employment",
+      "natures": {
+        "168": "Improper income calculation",
+        "170": "Improper calculation – Income averaged incorrectly",
+        "171": "Income is Self-Employment income – not identified as Self-Employment",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "032": "Failed to consider or incorrectly considered income of an ineligible member",
+        "033": "Rounding used/not used or incorrectly applied",
+        "034": "Income from known/processed source included that should not have been",
+        "035": "Household unemployed",
+        "036": "Conversion to monthly amount not used or incorrectly applied",
+        "037": "Averaging not used or incorrectly applied",
+        "038": "MRRB household not temporarily over the limit",
+        "039": "Employment status changed from unemployed to employed",
+        "041": "Change only in amount of earnings",
+        "042": "Failed to consider/anticipate month with extra pay date",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "313": {
+      "name": "Other Earned Income",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "032": "Failed to consider or incorrectly considered income of an ineligible member",
+        "033": "Rounding used/not used or incorrectly applied",
+        "034": "Income from known/processed source included that should not have been",
+        "035": "Household unemployed",
+        "036": "Conversion to monthly amount not used or incorrectly applied",
+        "037": "Averaging not used or incorrectly applied",
+        "038": "MRRB household not temporarily over the limit",
+        "039": "Employment status changed from unemployed to employed",
+        "041": "Change only in amount of earnings",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "321": {
+      "name": "Earned Income Deductions",
+      "natures": {
+        "125": "Deduction applied to earnings after child support exclusion",
+        "043": "Deduction that should have been included was not",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "323": {
+      "name": "Dependent Care Deduction",
+      "natures": {
+        "043": "Deduction that should have been included was not",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "331": {
+      "name": "RSDI Benefits",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "332": {
+      "name": "Veterans Benefits",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "333": {
+      "name": "SSI and/or State SSI Supplement",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "334": {
+      "name": "Unemployment Compensation",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "335": {
+      "name": "Worker's Compensation",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "336": {
+      "name": "Other Government Benefits",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "342": {
+      "name": "Contributions",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "343": {
+      "name": "Deemed Income",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "344": {
+      "name": "TANF, PA OR GA",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "345": {
+      "name": "Educational Grants/Scholarships/Loans",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "346": {
+      "name": "Other Unearned Income",
+      "natures": {
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "350": {
+      "name": "Child Support Payments Received from Absent Parent",
+      "natures": {
+        "111": "Child support payments(s) not considered or incorrectly applied for initial month(s) of eligibility",
+        "112": "Retained child support payment(s) not considered or incorrectly applied",
+        "127": "Pass through not considered or incorrectly applied",
+        "170": "Improper calculation – Income averaged incorrectly",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "034": "Income from known/processed source included that should not have been",
+        "046": "Failed to consider or incorrectly considered reported information",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "361": {
+      "name": "Standard Deduction",
+      "natures": {
+        "043": "Deduction that should have been included was not",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "363": {
+      "name": "Shelter Deduction",
+      "natures": {
+        "043": "Deduction that should have been included was not",
+        "047": "Failed to consider or incorrectly considered Shelter deductions",
+        "051": "Incorrect amount used resulting from a change in residence",
+        "053": "Incorrectly prorated",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "364": {
+      "name": "Standard Utility Allowance",
+      "natures": {
+        "043": "Deduction that should have been included was not",
+        "048": "Failed to consider or incorrectly considered SUA deductions",
+        "050": "Incorrect standard used (Not as a result of a change in household size or move)",
+        "051": "Incorrect amount used resulting from a change in residence",
+        "052": "Incorrect standard used resulting from a change in household size",
+        "053": "Incorrectly prorated",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "365": {
+      "name": "Medical Deductions",
+      "natures": {
+        "043": "Deduction that should have been included was not",
+        "045": "Failed to consider or incorrectly considered Medical deductions",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "366": {
+      "name": "Child Support Payment Deductions (includes Exclusions)",
+      "natures": {
+        "111": "Child support payment(s) not considered or incorrectly applied for initial month(s) of eligibility",
+        "040": "Failed to consider or incorrectly considered Child Support deductions (exclusions)",
+        "043": "Deduction (exclusion) that should have been included was not",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "371": {
+      "name": "Combined Gross Income",
+      "natures": {
+        "030": "Does not exceed prescribed limit",
+        "031": "Incorrect limit applied",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "372": {
+      "name": "Combined Net Income",
+      "natures": {
+        "030": "Does not exceed prescribed limit",
+        "031": "Incorrect limit applied",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "412": {
+      "name": "Budgeting System",
+      "natures": {
+        "101": "Simplified reporting household",
+        "063": "Deductions excluded that should not have been",
+        "064": "Household improperly participating under retrospective budgeting",
+        "065": "Household improperly participating under prospective budgeting",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "413": {
+      "name": "Application",
+      "natures": {
+        "117": "Failed to process the reapplication timely (recertification application)",
+        "059": "Household expedited and should have received postponed verification",
+        "066": "Improper denial within 30-day period for missing interview(s)",
+        "073": "Improper denial - failed to screen for expedited service",
+        "076": "Failed to provide expedited service to expedited eligible household",
+        "077": "Failed to issue a required Notice of Missed Interview (NOMI)",
+        "078": "Denial before the 30th day",
+        "079": "Incorrect use of allotment tables",
+        "081": "Late denial agency failed to process the application timely",
+        "082": "Improper denial for missing interview when interview never scheduled",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "414": {
+      "name": "Joint TANF/SNAP Processing and Reporting",
+      "natures": {
+        "067": "Improper termination/denial/suspension when TANF was terminated/denied",
+        "068": "Benefits improperly terminated due to non-submission of monthly report",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "415": {
+      "name": "Verification",
+      "natures": {
+        "102": "Verification of income requested for a person not associated with current application",
+        "103": "Verification of resources requested for a person not associated with current application",
+        "105": "Verification was in case file",
+        "172": "Improper Denial/Termination – failure to provide – case should have been processed without the deduction",
+        "173": "Improper Denial/Termination – failure to provide – categorically eligible household with deemed eligibility elements",
+        "174": "Improper Denial/Termination – failure to provide – failed to send a request for contact",
+        "175": "Improper Denial/Termination – failure to provide – verification requested was for another program",
+        "176": "Improper Denial/Termination – failure to provide – household never notified of needed verification",
+        "177": "Improper Denial/Termination – failure to provide – household not given at least 10 days to provide",
+        "178": "Improper Denial/Termination – failure to provide – prior to the 30th day",
+        "003": "Agency failed to follow up on inconsistent or incomplete information",
+        "004": "Agency failed to follow up on known and reported impending changes",
+        "056": "Improper Denial/Termination – failure to provide – verification was received or was in case file",
+        "069": "Improper denial prior to end of timeframe for providing verification",
+        "080": "No application or case record information to support denial/termination/suspension",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "416": {
+      "name": "Action Type",
+      "natures": {
+        "070": "Improper denial or termination when the case should have been suspended",
+        "071": "Improper suspension when the case should have been denied or terminated",
+        "072": "Improper termination or suspension for failure to meet reporting requirements",
+        "096": "Policy incorrectly applied  – no other codes applicable"
+      }
+    },
+    "511": {
+      "name": "Other",
+      "natures": {
+        "005": "Computer programming error",
+        "012": "Computer user error (improper use of system or unauthorized process or work around)",
+        "013": "Data entry and/or coding error (includes selection of incorrect codes)",
+        "055": "Failure to provide verification for a period of time not associated with current application",
+        "084": "Information reported by a bank or financial institution contact inaccurate",
+        "085": "Information reported by a collateral contact inaccurate",
+        "086": "Information reported by an employer contact inaccurate",
+        "087": "Information reported by a landlord contact inaccurate",
+        "095": "Other public assistance case was terminated / denied",
+        "096": "Policy incorrectly applied – no other codes applicable",
+        "099": "Other. This code is to be used in situations not covered by the other existing element codes."
+      }
+    },
+    "520": {
+      "name": "Arithmetic Computation",
+      "natures": {
+        "061": "Benefit/allotment/eligibility incorrectly computed",
+        "062": "Incorrect use of allotment tables",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    },
+    "530": {
+      "name": "Transitional Benefits",
+      "natures": {
+        "075": "Eligible for transitional benefits",
+        "096": "Policy incorrectly applied– no other codes applicable"
+      }
+    },
+    "540": {
+      "name": "Notices",
+      "natures": {
+        "049": "Failed to send notice of action",
+        "089": "Notice did not include date of intended action",
+        "090": "Notice did not include rights of household",
+        "091": "Notice not clearly understandable",
+        "092": "Notice reason does not match reason for action",
+        "093": "Notice was not complete",
+        "094": "Notice was sent to wrong address",
+        "096": "Policy incorrectly applied – no other codes applicable"
+      }
+    }
+  }
+}
