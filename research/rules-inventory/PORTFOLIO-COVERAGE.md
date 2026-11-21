@@ -185,11 +185,11 @@ not encode or test them. [CMS §71107 implementation deck
 3. **Execution and outcomes:** Run pinned sibling fixtures with synthetic cases:
    Medicaid/CHIP intake → dated eligibility/renewal evidence → notice →
    appeal/correction; separately replay expected vs observed outcomes in the
-   intended QC product without changing agency records. For VITA, test
-   exact year/worksheet, separate review, rejection, resubmission and
-   acknowledgement against isolated endpoints. Record rule/version, fixtures,
-   assertions and run results; no claim of real operational outcomes without
-   authorized evidence and a comparable measurement design.
+   intended QC product without changing agency records. The pinned
+   [TY2025 local filing verification](VITA-TY2025-FILING-VERIFICATION.md)
+   records the executed VITA assertions, including the federal rejection
+   persistence failure and the Maryland e-file gap. It provides no evidence
+   of real operational outcomes or agency acceptance.
 4. **Frontier:** The [research checkpoint](RESEARCH-CHECKPOINT.md) and
    [93-path queue](local-source-review-queue.json) remain open. The selected
    comparisons here do not complete body review across all artifacts,

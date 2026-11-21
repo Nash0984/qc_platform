@@ -1,0 +1,42 @@
+# jawn_vita_efile_diy — TY2025 local filing verification
+
+**Run date:** November 20, 2026. **Result:** Federal correction and resubmission worked after a separately retrieved acknowledgement was recorded. An immediate rejection did not persist, and Maryland electronic filing could not complete.
+
+## Revision and isolation
+
+- Product: `Nash0984/jawnarch`, `artifacts/jawn-vita-efile-diy`, revision `a68b9b4f2b2729495d70ad7beb16fdc8c4d61e89`, as pinned in [the portfolio crosswalk](PORTFOLIO-COVERAGE.md). Restored 412 selected source and dependency files from the saved Git-object manifest, checked both Git blob hashes and SHA-256 digests, and rechecked the digests after the runs. No pinned application files were modified.
+- Used the product's production server entry point and migration runner against a disposable PostgreSQL 16 cluster and the restricted product runtime role. Test users had real server-created sessions. Staff signed in via the password and WebAuthn challenge routes with synthetic passkeys. The isolated database supplied the synthetic identities, preparer assignment and reviewer certification.
+- Test processes had a clean environment and a network namespace with only loopback up and no external route. Each submission went over HTTPS to a local fixture with an explicitly trusted throwaway certificate. No IRS or Maryland filing endpoint, existing database, shared credential, or customer data was used. The local acknowledgement IDs were fabricated for this test; this was not an IRS assurance test or a Maryland acceptance test.
+
+## Calculation assertions
+
+Both fixtures used a single taxpayer under 65 with no dependents or credits, wages as the sole income, and full-year Baltimore City residency. One fixture had only a federal filing record; the other had a linked Maryland record seeded from the calculation response because the mounted calculation route persisted only the federal record. The preparer corrected wages from **$45,000 to $46,000**. Money columns below are in dollars, not application storage cents.
+
+| TY2025 assertion | Original | Corrected | Evidence |
+| --- | ---: | ---: | --- |
+| Federal adjusted gross income | $45,000 | $46,000 | Calculated and persisted after each preparation. |
+| Federal standard deduction; taxable income | $15,750; $29,250 | $15,750; $30,250 | Matched the [2025 Form 1040 instructions](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf), line 12e. |
+| Federal tax before credits | $3,271.50 | $3,391.50 | **Mismatch.** The pinned engine applied brackets directly. The official single-filer Tax Table entries for these amounts are **$3,275** and **$3,395**. |
+| Maryland taxable net income | $38,450 | $39,450 | Matched the $3,350 single standard deduction and $3,200 personal exemption in the [2025 Resident Instruction Booklet](https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/instructions/2025/resident-booklet.pdf), Instructions 10 and 16. |
+| Maryland state tax | $1,775 | $1,823 | Matched the booklet's state tax table rows. |
+| Baltimore City local tax, before form rounding | $1,230.40 | $1,262.40 | Matched the engine's 3.20% calculation under Instruction 19. |
+
+The executable year-specific records included `federal.income_tax.standard_deduction.2025` and `maryland.income_tax.resident_worksheets.2025`, both effective January 1 through December 31, 2025. The engine returned the TY2025 Maryland state-table and local-rate citations. The [IRS Publication 1345](https://www.irs.gov/pub/irs-pdf/p1345.pdf) distinction matters here: a rejected return is not filed, and the $1,000 income correction exceeds its $50 threshold for retransmitting without new signatures or authorization.
+
+## Filing assertions and observations
+
+| Scenario | Observed result |
+| --- | --- |
+| Role separation and signature | The preparer calculated and attested; the taxpayer consented for TY2025 and signed; the certified reviewer reviewed and submitted. The preparer could neither review nor submit. The reviewer could not correct. Submit requests before approvals sent no bytes. The stored taxpayer signature hash matched the exact federal XML sent over TLS, for both the original and corrected filings. |
+| Immediate federal rejection | The local HTTPS fixture received the Form 1040 XML and returned HTTP 200 with a `Rejected` acknowledgement and fixture rule code `FIXTURE-WAGES`. The submit route returned HTTP 422 with `classification: rejected`, but the next status request and PostgreSQL showed `ready`, no attempt, and no submission ID or reject code. The correction route returned HTTP 500; uploading the acknowledgement returned HTTP 409 `ACKNOWLEDGEMENT_NOT_EXPECTED`. The external send cannot be rolled back: `efile.routes.ts` returns 422, `compliance/audit.ts` marks the audited request for rollback, and `platform/tenantContext.ts` rolls back the recorded outcome. This leaves the return looking eligible to send again. |
+| Separately retrieved federal rejection | In a separate scenario, the local fixture received the initial POST and returned HTTP 503. The app returned 202 and persisted a `transmitted` return with a `transient_error` attempt. The harness retrieved the rejected acknowledgement via HTTPS from the same local fixture and submitted the exact XML as the reviewer. The rejection, code, reason and acknowledgement ID persisted, a second upload was idempotent, and the retry route returned HTTP 422 `NOT_RETRYABLE`. The preparer was denied acknowledgement upload. This test did not recover the original immediate-rejection record. |
+| Federal correction and resubmission | The preparer created a new draft linked to the original, edited wages and recalculated. The draft could not send without fresh attestation, consent, signature and independent review. The changed signed XML went to the fixture once, and its synthetic `Accepted` acknowledgement produced a persisted `accepted` status. The original stayed rejected and another submit of the accepted correction was refused without a second send. This worked in both the federal-only and Maryland-linked scenarios. The correction row was flagged `isAmended`, but the outgoing document was a Form 1040, not Form 1040-X. |
+| Maryland record and Form 502 | The paired fixture generated a printable TY2025 Form 502 in the authenticated PDF export, before and after the wage change. The linked Maryland record did not carry over to the correction and had to be independently seeded in the isolated database. The attestation path passed an incomplete Maryland result into the Form 502 XML generator (`federalAGI` absent; `toFixed` on `undefined`) and persisted no state filing XML. The fixture saw federal XML only. Neither federal acknowledgement changed state status or timestamps; both state records stayed `draft`, and there were zero state transmission rows. No mounted Maryland submission, acknowledgement, or resubmission path was found in the pinned product. |
+| Federal payload conformance | The local fixture accepted the bytes for lifecycle testing only. The federal XML serialized AGI as `4500000` and `4600000` from the cents-based calculation, and its generated `SUB…` identifier differed from the format required by the product's MeF acknowledgement parser. The fixture used a separate, parser-shaped ID; the tested acceptance does not prove submission-ID correlation or payload conformance with IRS requirements. |
+
+## Validation
+
+- **53 saved tests passed**: `tests/integration/filingLifecycle.postgres.test.ts`, `tests/integration/taxCalculations.test.ts`, and `tests/e2e/efileFailureFlow.test.ts`. The saved PostgreSQL test uses a transient HTTP 503 TLS fixture, the saved rejection suite substitutes the database and network, and some saved calculation tests validate fixture shape rather than calculating tax.
+- **Three additional PostgreSQL/TLS scenarios passed their observation checks**: immediate rejection rollback, separately recorded federal rejection followed by correction and local acceptance, and that same federal flow with a Maryland record. These checks assert the observed failures as well as successes; a passing harness does not make the filing paths compliant.
+
+**Filing-path score: 1 of 3 passed.** The separate federal acknowledgement path completed locally; immediate federal rejection persistence and Maryland electronic filing did not pass. No VITA or QC application behavior was changed.
