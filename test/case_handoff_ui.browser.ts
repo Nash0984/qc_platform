@@ -123,7 +123,18 @@ test(
       steps.push(
         'Reviewer submitted through browser; persisted stage became Supervisory review.',
       );
-      await supervisorPage.goto(`${BASE_URL}/#/case/${fixture.id}`);
+      await supervisorPage.setViewportSize({width: 402, height: 874});
+      await supervisorPage.goto(`${BASE_URL}/#/review`);
+      const reviewCase = supervisorPage.getByRole('button', {
+        name: 'Review case',
+        exact: true,
+      });
+      await reviewCase.click();
+      await supervisorPage
+        .getByRole('button', {name: 'Back to supervisory review', exact: true})
+        .click();
+      await reviewCase.click();
+      await supervisorPage.setViewportSize({width: 1100, height: 860});
       const reason =
         'Synthetic supervisor return: clarify the recorded evidence source.';
       await supervisorPage
@@ -252,6 +263,27 @@ test(
         .first()
         .click();
       assert.equal((await approving).status(), 200);
+      const beforeRecording = (
+        await e.db.query<{transmitted_at: string | null}>(
+          'SELECT transmitted_at FROM cases WHERE id=$1',
+          [fixture.id],
+        )
+      ).rows[0];
+      assert.equal(beforeRecording.transmitted_at, null);
+      await directorPage
+        .getByRole('button', {name: 'Record as sent', exact: true})
+        .click();
+      const recording = directorPage.waitForResponse(
+        r =>
+          r.request().method() === 'POST' &&
+          /\/api\/transmittals\/[^/]+\/record-sent$/.test(
+            new URL(r.url()).pathname,
+          ),
+      );
+      await directorPage
+        .getByRole('button', {name: 'Confirm it was sent', exact: true})
+        .click();
+      assert.equal((await recording).status(), 200);
       const released = (
         await e.db.query<{transmitted_at: string | null}>(
           'SELECT transmitted_at FROM cases WHERE id=$1',
@@ -260,7 +292,7 @@ test(
       ).rows[0];
       assert.ok(released.transmitted_at);
       steps.push(
-        'A different director drafted, previewed and approved the upload file in the browser; the case release timestamp persisted. No external transmission occurred.',
+        'Approval left the case cleared; recording a synthetic staff confirmation separately set the transmission timestamp. No external upload was made.',
       );
       assert.deepEqual(errors, []);
       for (const context of contexts) await context.close();

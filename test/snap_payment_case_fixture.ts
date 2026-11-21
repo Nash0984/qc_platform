@@ -111,6 +111,9 @@ export async function clearedSnapPaymentCase(
     assert.equal(draft.count, 1);
     assert.equal(await env.stepUp(directorEmail, dir), 200);
     await okay(dir, 'POST', `/api/transmittals/${draft.id}/approve`, {});
+    await okay(dir, 'POST', `/api/transmittals/${draft.id}/record-sent`, {
+      confirmed: true,
+    });
     const official = await okay<{
       id: string;
       status: string;

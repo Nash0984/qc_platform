@@ -12,6 +12,7 @@
 import {useApi} from '@/lib/hooks';
 import {
   S,
+  fmtD,
   money,
   marks,
   supervisoryReviewQueue,
@@ -45,7 +46,9 @@ export default function Review({go}: {go: (t: string) => void}) {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const rv = supervisoryReviewQueue(data ?? [], cs.data ?? []);
-  const own = (data ?? []).filter(t => t.gate === 'HG-3').length - rv.length;
+  const own = (data ?? []).filter(
+    t => t.gate === 'HG-3' && t.independentReviewRequired,
+  ).length;
   const title =
     S.me?.pages?.find((x: {key: string}) => x.key === 'review')?.label ??
     supervisoryReviewStage();
@@ -56,7 +59,7 @@ export default function Review({go}: {go: (t: string) => void}) {
     <>
       <PageHead
         title={title}
-        sub="A supervisor checks each completed case, whether or not it has an error, then clears it or returns it."
+        sub="Review completed cases for your unit, including cases reopened for another review. Clear each case or return it to its reviewer."
       />
       <Disclosure summary="Rule and record for this review" className="mb-4">
         <p className="text-base">
@@ -110,9 +113,16 @@ export default function Review({go}: {go: (t: string) => void}) {
             <TableHeader>
               <TableRow>
                 <TableHead>Review number</TableHead>
-                <TableHead>Case number</TableHead>
-                <TableHead>Office</TableHead>
-                <TableHead>Result</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  Case number
+                </TableHead>
+                <TableHead className="hidden lg:table-cell">Office</TableHead>
+                <TableHead className="hidden md:table-cell">
+                  Assigned reviewer
+                </TableHead>
+                <TableHead className="hidden md:table-cell">Due date</TableHead>
+                <TableHead>Review status</TableHead>
+                <TableHead className="hidden lg:table-cell">Result</TableHead>
                 <TableHead>
                   <span className="sr-only">Action</span>
                 </TableHead>
@@ -121,16 +131,44 @@ export default function Review({go}: {go: (t: string) => void}) {
             <TableBody>
               {rv.map(t => (
                 <TableRow key={t.id}>
-                  <TableCell className="mono">{t.reviewNo}</TableCell>
-                  <TableCell className="mono">{t.caseNumber}</TableCell>
-                  <TableCell>{t.office}</TableCell>
                   <TableCell>
-                    {t.payload?.item8 > 1
-                      ? `${FIND[t.payload.item8]} ${money(t.payload.amount)}`
-                      : 'No error'}
+                    <span className="mono">{t.reviewNo}</span>
+                    <div className="mt-1 whitespace-normal text-sm md:hidden">
+                      Case {t.caseNumber}
+                      <br />
+                      {t.reviewerName ?? 'Unassigned'}
+                      {t.due ? ` · Due ${fmtD(t.due)}` : ''}
+                    </div>
+                  </TableCell>
+                  <TableCell className="mono hidden md:table-cell">
+                    {t.caseNumber}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    {t.office}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {t.reviewerName ?? 'Unassigned'}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {t.due ? fmtD(t.due) : 'Not set'}
+                  </TableCell>
+                  <TableCell>
+                    {t.payload?.reopened ? 'Reopened' : 'Ready for review'}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    {t.caseType === 'Negative'
+                      ? 'Negative action review'
+                      : t.payload?.item8 > 1
+                        ? `${FIND[t.payload.item8]} ${money(t.payload.amount)}`
+                        : t.payload?.item8 === 1
+                          ? 'No error'
+                          : 'See case findings'}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button size="sm" onClick={() => go(`/case/${t.caseId}`)}>
+                    <Button
+                      size="sm"
+                      onClick={() => go(`/case/${t.caseId}?from=review`)}
+                    >
                       Review case
                     </Button>
                   </TableCell>

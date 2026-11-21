@@ -154,7 +154,8 @@ const thisFy = () => {
 };
 const STATUS: Record<string, string> = {
   drafted: 'Waiting for approval',
-  released: 'Approved',
+  approved: 'Approved · not recorded as sent',
+  released: 'Recorded as sent',
   withdrawn: 'Withdrawn because a case in it was reopened',
 };
 
@@ -177,6 +178,8 @@ export function Transmit() {
     name: string;
     approved: boolean;
   } | null>(null);
+  const [confirmSent, setConfirmSent] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
   const [fail, setFail] = useState('');
   const [busy, setBusy] = useState(false);
   const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
@@ -208,9 +211,9 @@ export function Transmit() {
       <div className="usa-alert usa-alert--warning usa-alert--slim mb-4">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
-            This page does not send anything. After you approve a file, send it
-            to SNAP-QCS yourself. The file format has not yet been tested with
-            SNAP-QCS.
+            This page does not send anything or check federal acceptance. Staff
+            upload the file separately in SNAP-QCS. The file format has not yet
+            been tested with SNAP-QCS.
           </p>
         </div>
       </div>
@@ -219,12 +222,16 @@ export function Transmit() {
           <li>Make an upload file from the cleared cases for a fiscal year.</li>
           <li>Check the file with View file.</li>
           <li>
-            Approve the file. You confirm your sign-in again first. Its cases
-            move to the {stages[marks().released] ?? 'last'} stage.
+            Approve the file after confirming your sign-in. The cases stay
+            cleared until you record sending the file.
           </li>
           <li>
             Open the approved file with View file, select Save the file, and
             send it to SNAP-QCS yourself.
+          </li>
+          <li>
+            After the upload is sent, return here and select Record as sent. Its
+            cases move to {stages[marks().released] ?? 'the final stage'}.
           </li>
         </ol>
       </Panel>
@@ -265,20 +272,23 @@ export function Transmit() {
                 {STATUS[t.status] ?? t.status}
               </Chip>
             </div>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="outline"
                 onClick={async () => {
                   try {
-                    const f = await api<{hash: string; file: string}>(
-                      'GET',
-                      `/api/transmittals/${t.id}`,
-                    );
+                    const f = await api<{
+                      hash: string;
+                      file: string;
+                      status: string;
+                    }>('GET', `/api/transmittals/${t.id}`);
                     setFile({
-                      ...f,
+                      hash: f.hash,
+                      file: f.file,
                       name: `snap-qcs-upload-fy${t.fiscal_year}-${t.case_type.toLowerCase()}.txt`,
-                      approved: t.status === 'released',
+                      approved:
+                        f.status === 'approved' || f.status === 'released',
                     });
                   } catch (e) {
                     toast.error((e as Error).message);
@@ -307,6 +317,11 @@ export function Transmit() {
                   Approve the upload file
                 </Button>
               )}
+              {t.status === 'approved' && (
+                <Button size="sm" onClick={() => setConfirmSent(t.id)}>
+                  Record as sent
+                </Button>
+              )}
             </div>
           </Panel>
         ))}
@@ -317,6 +332,60 @@ export function Transmit() {
           </Empty>
         )}
       </div>
+      <Dialog
+        open={confirmSent !== null}
+        onOpenChange={open => {
+          if (!open && !recording) setConfirmSent(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record the federal upload as sent</DialogTitle>
+            <DialogDescription>
+              Confirm only if this exact file was sent in SNAP-QCS. This records
+              your confirmation; it does not send the file or mark it as
+              federally accepted.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={recording}
+              onClick={() => setConfirmSent(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={recording}
+              onClick={async () => {
+                if (!confirmSent) return;
+                setRecording(true);
+                try {
+                  await stepUp(() =>
+                    api(
+                      'POST',
+                      `/api/transmittals/${confirmSent}/record-sent`,
+                      {
+                        confirmed: true,
+                      },
+                    ),
+                  );
+                  toast.success('Staff confirmation recorded.');
+                  setConfirmSent(null);
+                  void reload();
+                } catch (e) {
+                  toast.error((e as Error).message);
+                  void reload();
+                } finally {
+                  setRecording(false);
+                }
+              }}
+            >
+              Confirm it was sent
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!file} onOpenChange={o => !o && setFile(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>

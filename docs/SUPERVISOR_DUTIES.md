@@ -8,6 +8,12 @@ The duties are a starting set. An agency changes them later. The source of truth
 
 `portal/lib/permission_labels.ts` holds the plain label for each permission.
 
+## Supervisory review queue
+
+The queue shows cases awaiting a second-party decision in the supervisor's authorized scope. It identifies the assigned reviewer, due date, and reopened reviews. A supervisor cannot clear or return a case using a queue link or direct request unless the server authorizes that case and that action. If the supervisor originally worked the case, a different reviewer must perform the second-party review. A return takes the case back to the assigned reviewer with the recorded reason; the back link from the case returns to the supervisory queue.
+
+QC clearance is not approval of a federal upload file. The QC director approves the frozen file separately and records the send only after an external upload. Recording the send is not federal acceptance. If a case is reopened before the send is recorded, any file holding its old review is withdrawn, even if it had been approved.
+
 ## Duties
 
 | Duty                                                                                                         | Permission                                         | Public source                                        |

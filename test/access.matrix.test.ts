@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {DEMO_PASSWORD, synthCase} from '../tools/demo/seed.js';
 import {q} from '../server/db/client.js';
+import {workCase} from './case_work_fixture.js';
 
 type Jar = Awaited<ReturnType<Awaited<ReturnType<typeof apiEnv>>['signin']>>;
 
@@ -48,6 +49,7 @@ async function world() {
   const caseB = await svc.intake(adapter, {
     ...synthCase(60),
     reviewNo: '600001',
+    authorized: {cents: 19_800},
   });
   await svc.assign(await auth.principalOf(sup2, 2, new Date()), caseB, rev3);
   const caseU = await svc.intake(adapter, {
@@ -135,6 +137,57 @@ test('DE-1.3: the case list holds exactly the cases each role may open', async (
       r.status === 200 ? (r.json as {id: string}[]).map(c => c.id) : [];
     assert.deepEqual([...ids].sort(), [...visible].sort(), `${email}'s list`);
   }
+});
+
+test('supervisors see and decide only the submitted reviews in their own unit', async () => {
+  const w = await world();
+  const first = w.own.r1[0];
+  const second = w.own.r3[0];
+  const email = 'supervisor@demo.example';
+  const otherEmail = 'supervisor2@demo.example';
+  const sup = w.jars.get(email)!;
+  const other = w.jars.get(otherEmail)!;
+  await workCase(w.svc, await w.P('reviewer1@demo.example'), first);
+  await workCase(w.svc, await w.P('reviewer3@demo.example'), second);
+  const pending = async (jar: Jar) => {
+    const r = await w.call(jar, 'GET', '/api/hitl');
+    assert.equal(r.status, 200);
+    return (
+      r.json as {
+        gate: string;
+        caseId: string;
+        reviewerName: string;
+        due: string;
+      }[]
+    ).filter(t => t.gate === 'HG-3');
+  };
+  const inUnit = await pending(sup);
+  assert.deepEqual(
+    inUnit.map(t => t.caseId),
+    [first],
+  );
+  assert.equal(inUnit[0].reviewerName, 'Rosa Alvarez');
+  assert.match(inUnit[0].due, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(
+    (await pending(other)).map(t => t.caseId),
+    [second],
+  );
+  assert.deepEqual(await pending(w.jars.get('admin@demo.example')!), []);
+  assert.deepEqual(await pending(w.jars.get('director@demo.example')!), []);
+  assert.equal(await w.stepUp(email, sup), 200);
+  const clearance = (id: string) =>
+    w.call(sup, 'POST', `/api/cases/${id}/clearance`, {
+      decision: 'returned',
+      comment: 'Confirm the evidence with the household.',
+    });
+  assert.equal((await clearance(second)).status, 403);
+  assert.equal((await clearance(first)).status, 200);
+  assert.deepEqual(await pending(sup), []);
+  assert.deepEqual(
+    (await pending(other)).map(t => t.caseId),
+    [second],
+  );
+  assert.equal((await w.call(sup, 'GET', '/api/transmittals')).status, 403);
 });
 test('every other way into a case is closed to a role that cannot open the case', async () => {
   const w = await world();
