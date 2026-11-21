@@ -5,6 +5,12 @@ description: Keep QC Platform distinct and optimize its active new build against
 
 The application under analysis is QC Platform in `Nash0984/qc_platform`. A registered mockup artifact may live in the same checkout but is not the runtime app. Research notes or extracts about JAWN and public competitor claims are not QC Platform code, approved rules, or implemented behavior.
 
+“Jawn the Younger” refers to this Replit project and its connected `Nash0984/qc_platform` repository, not a separate product.
+
+**Why:** The owner clarified the name when discussing where bulk benefits mail should be routed.
+
+**How to apply:** Use `qc_platform` as the project identifier and do not infer a sibling integration from the nickname.
+
 Treat JAWNmono1 as a historical pattern reference, not the current state of sibling products.
 
 **Why:** The owner described JAWNmono1 as a five-month-old snapshot containing useful patterns.
