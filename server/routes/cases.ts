@@ -16,6 +16,7 @@ import {utilityStandard} from '../domain/utility.js';
 import {rulesInForceOnForSampleMonth} from '../domain/calc.js';
 import {DISP_WORDS, NEGATIVE_DISP_WORDS} from '../domain/codes.js';
 import {ExclusionSchema} from '../domain/findings.js';
+import {Fns245ReportSchema} from '../domain/fns245_reporting.js';
 import {
   NOT_COMPLETE_REASONS,
   SAVE_EXCLUSION_QUESTIONS,
@@ -212,6 +213,9 @@ export function registerCaseRoutes(h: Hub): void {
                   .describe(
                     'The findings of an active case (FNS-380-1 Section 2). Only the exclusion is described here; the case service checks every other field.',
                   ),
+                fns245: Fns245ReportSchema.optional().describe(
+                  'Current FNS-245 reporting answers for a negative case. Partial answers can be saved; review progression and clearance require all applicable answers.',
+                ),
                 negativeReview: z
                   .object({
                     saveExclusion: z

@@ -66,7 +66,7 @@ const TEXT_FIELDS: [keyof ExportCase, string, string][] = [
 export function esc(v: string) {
   return v.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\n/g, '\\n');
 }
-const mdy = (iso: string) =>
+export const mdy = (iso: string) =>
   iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : '';
 
 /** FNS-380-1 item 7: items 8 and 10 are entered for a complete review only. */
@@ -164,7 +164,7 @@ function caseLines(c: ExportCase): string[] {
 export function buildUpload(
   cases: ExportCase[],
   o: {
-    caseType: 'Active' | 'Negative';
+    caseType: 'Active';
     fy: number;
     jurisdictionFips: string;
     jurisdictionName: string;
@@ -172,7 +172,7 @@ export function buildUpload(
 ): string {
   const errs = validateExport(cases, o.fy, o.jurisdictionFips);
   if (errs.length) throw new Error('Export blocked:\n' + errs.join('\n'));
-  const lines: string[] = [`$${o.caseType}`];
+  const lines: string[] = ['$Active'];
   for (const c of cases) lines.push(c.reviewNo, ...caseLines(c));
   lines.push(
     `$TRAIL$${o.fy}$${o.jurisdictionFips}$${o.jurisdictionName}$${cases.length}`,
