@@ -34,6 +34,7 @@ import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {DocumentUpload} from '@/components/app/documents/document_upload';
 import {DocumentChecklist} from '@/components/app/documents/document_checklist';
 import {DocumentFiles} from '@/components/app/documents/document_files';
+import {MailroomEvidence} from '@/components/app/documents/mailroom_evidence';
 import {EmployerVerification} from '@/components/app/income/employer_verification';
 import {WageData} from '@/components/app/income/wage_data';
 import {
@@ -572,6 +573,7 @@ export function CaseDocuments({id}: {id: string}) {
   };
   return (
     <div className="space-y-4">
+      <MailroomEvidence caseId={id} documents={list} />
       <Panel title="Add a document">
         <DocumentUpload
           caseId={id}

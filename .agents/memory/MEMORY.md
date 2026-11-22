@@ -23,3 +23,4 @@
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.
 - [Filing transmission evidence](filing-transmission-evidence.md) — Verify durable status after a government mock acknowledgement; an HTTP response cannot prove that a send was recorded.
 - [JAWN development status](jawn-development-status.md) — All JAWN products are experimental and have not been taken out of development.
+- [Benefits mail filing and routing](benefits-mail-filing-and-routing.md) — Preserve source receipt and original screening delay; a case match and routing urgency are independent.

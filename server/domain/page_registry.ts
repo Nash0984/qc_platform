@@ -7,6 +7,7 @@
  * @remarks
  * Data handled: none - page names and ability names only.
  * Access: pagesFor() runs for the signed-in user inside /api/auth/me. The server still checks the same abilities on every data route. The registry names these abilities: case:read:assigned, case:read:unit, case:read:all, case:read:transmitted, case:work:assigned, preapproval:read, case:clear, alert:own, alert:admin, letter:send, letter:edit, letter:approve, case:read:assigned, config:read, param:propose, hearing:manage, hearing:decide, language:manage, call:handle, transmit:create, dispute:respond, dispute:decide, sample:manage, finding:read:own, finding:read:team, doc:requirements:approve, audit:work:assigned, analytics:read:state, analytics:read:office, analytics:read:unit, ca:read, coaching:read:unit, coaching:read:state, user:admin, case:assign, audit:read, iee:read, iee:configure, second_look:work, second_look:read, second_look:run, second_look:configure, access:read, access:notices, breakglass:request, breakglass:approve, ops:read, ops:manage.
+ * Mailroom access requires mailroom:work or mailroom:configure.
  */
 
 /** Navigation groups in display order. */
@@ -123,6 +124,12 @@ export const PAGES: readonly Page[] = [
     group: 'Casework',
     rule: any('call:handle'),
     flag: 'callCenter',
+  },
+  {
+    key: 'mailroom',
+    label: 'Benefits mailroom',
+    group: 'Casework',
+    rule: any('mailroom:work', 'mailroom:configure'),
   },
   {
     key: 'transmittal',

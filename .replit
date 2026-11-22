@@ -27,7 +27,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "nix shell github:NixOS/nixpkgs/nixos-26.05#clamav github:NixOS/nixpkgs/nixos-26.05#openssl --command bash scripts/replit_owner.sh start"
+args = "nix shell github:NixOS/nixpkgs/nixos-26.05#clamav github:NixOS/nixpkgs/nixos-26.05#openssl github:NixOS/nixpkgs/nixos-26.05#poppler-utils github:NixOS/nixpkgs/nixos-26.05#tesseract --command bash scripts/replit_owner.sh start"
 waitForPort = 5000
 
 [workflows.workflow.metadata]
