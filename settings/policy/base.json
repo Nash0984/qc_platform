@@ -81,6 +81,7 @@
         "hearing:decide",
         "hearing:configure",
         "call:handle",
+        "mailroom:work",
         "training:manage",
         "training:verify",
         "case:move_stage",
@@ -306,6 +307,7 @@
       "permissions": [
         "help:propose",
         "user:admin",
+        "mailroom:configure",
         "config:read",
         "config:admin",
         "alert:admin",
@@ -340,6 +342,17 @@
         {
           "text": "Read and verify the audit chain, including every emergency access. Read only, and never part of approving what it audits",
           "source": "Design"
+        }
+      ]
+    },
+    "scan_center_transfer": {
+      "kind": "service",
+      "casework": false,
+      "permissions": ["intake:mailroom"],
+      "duties": [
+        {
+          "text": "Deliver authorized benefits mail manifests and scan files without reading the worklist or case evidence.",
+          "source": "Agency mail handoff"
         }
       ]
     },

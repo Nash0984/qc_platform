@@ -62,7 +62,7 @@ export const TAGS = [
   },
   {
     name: 'documents',
-    description: 'Files attached to a case and the checks run on them.',
+    description: 'Case documents, benefits mail intake, and document checks.',
   },
   {
     name: 'sample',
@@ -247,6 +247,7 @@ const AREA: Record<string, (typeof TAGS)[number]['name']> = {
   'wage-data': 'cases',
   'income-settings': 'cases',
   documents: 'documents',
+  mailroom: 'documents',
   'document-disposals': 'documents',
   'document-flags': 'documents',
   'document-requirements': 'documents',

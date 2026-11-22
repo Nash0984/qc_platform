@@ -1,0 +1,160 @@
+{
+  "rules": [
+    {
+      "id": "snap.mail.filing",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "title": "Paper SNAP filing requires a signed application at the designated office",
+      "unit": "bool",
+      "value": true,
+      "effective": {"from": "2026-10-07"},
+      "source": {
+        "citation": "7 CFR 273.2(c)(1), (g)(1)",
+        "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(g)(1)",
+        "snippet": "An application is filed the day the appropriate SNAP office receives an application containing the applicant's name and address, which is signed by either a responsible member of the household or the household's authorized representative.",
+        "snippetHash": "6ce30e438da0f86ade5ca2f77e45c45d3c2bc27f13fcf6425c3db37e73d1efcf",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273-2-mail-baseline",
+            "citation": "7 CFR 273.2 (October 7, 2026)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2026-10-07/title-7/section-273.2",
+            "readOnline": true,
+            "retrievedAt": "2026-11-21",
+            "reviewedBy": "qc_platform source verification",
+            "role": "defines_procedure",
+            "roleExplanation": "Establishes the minimum filing information and designated office receipt."
+          }
+        ]
+      },
+      "notes": "Mailroom coverage starts at the verified rule baseline. An earlier event or a missing local procedure requires manual policy review."
+    },
+    {
+      "id": "snap.mail.after_hours",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "title": "SNAP filing after normal business hours",
+      "unit": "bool",
+      "value": true,
+      "effective": {"from": "2026-10-07"},
+      "source": {
+        "citation": "7 CFR 273.2(c)(1)(iv)",
+        "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(c)(1)(iv)",
+        "snippet": "If the application is received outside normal business hours the State agency will consider the date of application the next business day.",
+        "snippetHash": "495844c889901677d4a1cf8ca23d6edd4fbcd98f0834a61f64136015bf8a41ff",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273-2-mail-baseline",
+            "citation": "7 CFR 273.2 (October 7, 2026)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2026-10-07/title-7/section-273.2",
+            "readOnline": true,
+            "retrievedAt": "2026-11-21",
+            "reviewedBy": "qc_platform source verification",
+            "role": "defines_procedure",
+            "roleExplanation": "Defines which business day applies to after-hours receipt."
+          }
+        ]
+      }
+    },
+    {
+      "id": "snap.mail.institutional_release",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "title": "Filing on release for a qualifying institutional application",
+      "unit": "bool",
+      "value": true,
+      "effective": {"from": "2026-10-07"},
+      "source": {
+        "citation": "7 CFR 273.2(c)(1)(v), (g)(1), (i)(3)(i); 7 CFR 273.11(i)",
+        "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(i)(3)(i)",
+        "snippet": "the date of filing of his/her SNAP application is the date of release of the applicant from the institution",
+        "snippetHash": "5db4ad8395cc2d44c01cf4208a3b7ef0dddb9fe1dac27de5c2fefb0c925de742",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273-2-mail-baseline",
+            "citation": "7 CFR 273.2 (October 7, 2026)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2026-10-07/title-7/section-273.2",
+            "readOnline": true,
+            "retrievedAt": "2026-11-21",
+            "reviewedBy": "qc_platform source verification",
+            "role": "authorizes_exception",
+            "roleExplanation": "Makes release the filing date for qualifying prerelease applications."
+          }
+        ]
+      }
+    },
+    {
+      "id": "snap.mail.screen_at_filing",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "title": "Screen SNAP applications for expedited service at filing",
+      "unit": "bool",
+      "value": true,
+      "effective": {"from": "2026-10-07"},
+      "source": {
+        "citation": "7 CFR 273.2(i)(2)",
+        "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(i)(2)",
+        "snippet": "screening applications as they are filed or as individuals come in to apply",
+        "snippetHash": "51469164c98fa6f783c4eed5a528a30687b935c75addde0c1aeb20c9320f08c7",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273-2-mail-baseline",
+            "citation": "7 CFR 273.2 (October 7, 2026)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2026-10-07/title-7/section-273.2",
+            "readOnline": true,
+            "retrievedAt": "2026-11-21",
+            "reviewedBy": "qc_platform source verification",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires application prescreening for expedited processing at filing."
+          }
+        ]
+      }
+    },
+    {
+      "id": "snap.mail.late_discovery",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "kind": "parameter",
+      "title": "Expedited delivery after a documented unsuccessful prescreen",
+      "unit": "bool",
+      "value": true,
+      "effective": {"from": "2026-10-07"},
+      "source": {
+        "citation": "7 CFR 273.2(i)(3)(iv)",
+        "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(i)(3)(iv)",
+        "snippet": "the processing standard shall be calculated from the date the State agency discovers the household is entitled to expedited service",
+        "snippetHash": "4e42dc5fa2f3f10d9a7adf5ee85c23b6bc6d9b744dbedcc55a4f37fa959f0358",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "ecfr-7cfr-273-2-mail-baseline",
+            "citation": "7 CFR 273.2 (October 7, 2026)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/on/2026-10-07/title-7/section-273.2",
+            "readOnline": true,
+            "retrievedAt": "2026-11-21",
+            "reviewedBy": "qc_platform source verification",
+            "role": "authorizes_exception",
+            "roleExplanation": "Changes the delivery calculation after a documented unsuccessful prescreen."
+          }
+        ]
+      }
+    }
+  ]
+}

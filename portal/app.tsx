@@ -62,6 +62,7 @@ import AccessSettings from '@/pages/access_settings';
 import SecondLookList from '@/pages/second_look_list';
 import EligibilitySystem from '@/pages/eligibility_system';
 import CallCenter from '@/pages/call_center';
+import Mailroom from '@/pages/mailroom';
 import Configuration from '@/pages/configuration';
 import Reports from '@/pages/reports';
 import PaymentRate from '@/pages/payment_rate';
@@ -274,6 +275,7 @@ export default function App() {
     'security-notices': SecurityNotices,
     'access-reviews': AccessReviews,
     calls: CallCenter,
+    mailroom: Mailroom,
     accounts: Users,
     audit: Audit,
     'how-it-works': How,
