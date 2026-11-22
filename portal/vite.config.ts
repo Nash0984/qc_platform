@@ -10,9 +10,25 @@
  * Access: none - build configuration.
  */
 import path from 'path';
+import {existsSync} from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
+import {
+  DEFAULT_DESIGN_SYSTEM,
+  DESIGN_SYSTEMS,
+} from '../shared/design_systems.js';
+
+for (const {id} of DESIGN_SYSTEMS) {
+  if (
+    id !== DEFAULT_DESIGN_SYSTEM &&
+    !existsSync(new URL(`./design-systems/${id}.css`, import.meta.url))
+  ) {
+    throw new Error(
+      `Missing stylesheet for the installed design system "${id}"`,
+    );
+  }
+}
 
 export default defineConfig({
   plugins: [react(), tailwindcss({optimize: false})],

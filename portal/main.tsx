@@ -14,6 +14,7 @@ import {createRoot} from 'react-dom/client';
 import {PUBLIC_POLICY_GLOSSARY_PATH} from '../shared/public_policy_glossary.js';
 import {ErrorBoundary} from './components/app/error_boundary';
 import './index.css';
+import {loadDesignSystem} from './design-systems/apply';
 
 const StaffApp = lazy(async () => {
   const [{default: App}, {ClerkRoot}] = await Promise.all([
@@ -35,26 +36,30 @@ const isPublicGlossary =
   location.pathname === PUBLIC_POLICY_GLOSSARY_PATH ||
   location.pathname === `${PUBLIC_POLICY_GLOSSARY_PATH}/`;
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary
-      fallback={
-        <main className="usa-prose mx-auto max-w-3xl px-5 py-8">
-          <h1>This page could not be loaded</h1>
-          <p>Reload the page to try again.</p>
-          <button
-            type="button"
-            className="usa-button"
-            onClick={() => location.reload()}
-          >
-            Reload the page
-          </button>
-        </main>
-      }
-    >
-      <Suspense fallback={<p role="status">Loading…</p>}>
-        {isPublicGlossary ? <PublicPolicyGlossaryPage /> : <StaffApp />}
-      </Suspense>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+function renderApp() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary
+        fallback={
+          <main className="usa-prose mx-auto max-w-3xl px-5 py-8">
+            <h1>This page could not be loaded</h1>
+            <p>Reload the page to try again.</p>
+            <button
+              type="button"
+              className="usa-button"
+              onClick={() => location.reload()}
+            >
+              Reload the page
+            </button>
+          </main>
+        }
+      >
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          {isPublicGlossary ? <PublicPolicyGlossaryPage /> : <StaffApp />}
+        </Suspense>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+}
+
+void loadDesignSystem().finally(renderApp);

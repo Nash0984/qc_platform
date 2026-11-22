@@ -4,7 +4,15 @@ description: 'The color, type and shared-part rules the web app follows, with co
 
 # Design tokens
 
-The source of truth is `portal/index.css`. The web app uses the U.S. Web Design System (USWDS) 3.14.0 precompiled CSS and the Public Sans font. The app has a light theme only. A dark theme is not built.
+The default design is QC Standard. Its tokens live in `portal/index.css`. It uses the U.S. Web Design System (USWDS) 3.14.0 precompiled CSS and Public Sans. A dark theme is not built.
+
+## Installing an agency-selectable design
+
+1. Add a stable ID, display name and description to `shared/design_systems.ts`.
+2. Add `portal/design-systems/<id>.css`. Scope selectors to `:root[data-design-system='<id>']`; map the design to the tokens below, including `--design-font-body` and `--design-font-heading` when needed. The package can also style shared components, page layouts, and the public and sign-in frames. Bundle any licensed assets locally. Do not add unscoped selectors or change access, validation, or workflow controls.
+3. Build the app and verify the package at phone, tablet and desktop widths, including visible keyboard focus, readable alert and form states, and contrast in both signed-in and signed-out views. Add the package to the build before letting tenants choose it.
+
+An authorized administrator chooses a package in **Administration → Jurisdiction configuration → Design system**. The browser loads only the selected or previewed package. Previewing changes only the current page; saving updates the agency's database and audit log. Other visitors see the saved design the next time they load the app. The agency's identity and existing permission and policy settings stay independent. Harbor is the bundled reference package, not an import from another project.
 
 ## Token layers
 
