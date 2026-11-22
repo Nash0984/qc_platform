@@ -31,6 +31,15 @@ import {
 import {FactsNeeded, SolverFailed} from '../rules/solve.js';
 import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
+import {
+  advisoryGap,
+  calculateEligibility,
+  eligibilityDigest,
+  eligibilityInputs,
+  replayEligibility,
+  type EligibilityAdvice,
+  type EligibilityVerification,
+} from './case_eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
 import {daysLate, disposalDeadline, diffDays, todayYmd} from './deadlines.js';
@@ -1218,12 +1227,9 @@ export class CaseService {
       try {
         V = await this.vary(s);
       } catch (e) {
-        if (
-          !(e instanceof DomainError) ||
-          e.code !== 'evidence_reverification_required'
-        )
-          throw e;
-        calculationBlocked = e.message;
+        const gap = advisoryGap(e);
+        if (gap.status === 'unavailable') throw e;
+        calculationBlocked = gap.message;
       }
     }
     const tasks = await q<{
@@ -1306,6 +1312,365 @@ export class CaseService {
       lines: lineLabels(this.qc.labelParams(s.sample_month)),
       provisional: V ? QcRules.provisional(V.trace) : [],
     };
+  }
+
+  /** A scoped read even if the case's live calculation cannot run. */
+  async requireCaseRead(p: Principal, id: string) {
+    const r = await this.row(id);
+    const access = this.policy.canReadCase(p, this.ref(r));
+    if (!access.allow) return this.deny(p, 'case.read', id, access.reason);
+    return r;
+  }
+
+  async requireCaseWorker(p: Principal, id: string) {
+    const r = await this.requireCaseRead(p, id);
+    const access = this.policy.canWorkCase(p, this.ref(r));
+    if (p.kind !== 'human' || !access.allow)
+      return this.deny(
+        p,
+        'case.chat_fact.decide',
+        id,
+        'Only the assigned reviewer may decide this fact while the case is open for editing.',
+      );
+  }
+
+  private adviceInputs(s: CaseShape, ctx = this.ctx(s.sample_month)) {
+    const inputs = eligibilityInputs(
+      s.data.sq,
+      ctx.scope,
+      s.data.sqCopied ?? [],
+    );
+    return {
+      inputs,
+      inputHash: eligibilityDigest({
+        inputs,
+        scope: ctx.scope,
+        wageEvidenceReviewId: s.data.wageEvidenceReviewId ?? null,
+      }),
+    };
+  }
+
+  private supportsEligibility(s: CaseShape) {
+    return (
+      s.kind === 'qc' &&
+      s.case_type === 'Active' &&
+      s.data.face.program.trim().toUpperCase() === 'SNAP'
+    );
+  }
+
+  private verification(db: Queryable, caseId: string, inputHash: string) {
+    return one<EligibilityVerification>(
+      db,
+      `SELECT id, case_version AS "caseVersion", input_hash AS "inputHash",
+        verified_by AS "verifiedBy", verified_at::text AS "verifiedAt", evidence_reference AS "evidenceReference"
+      FROM case_eligibility_verifications WHERE agency_id=$1 AND case_id=$2 AND input_hash=$3
+      ORDER BY verified_at DESC, id DESC LIMIT 1`,
+      [this.cfg.agencyId, caseId, inputHash],
+    );
+  }
+
+  async verifyEligibilityInputs(
+    p: Principal,
+    id: string,
+    version: number,
+    evidenceReference: string,
+  ) {
+    const notify = await this.db.transaction(async tx => {
+      const r = await this.row(id, tx, true);
+      const access = this.policy.canWorkCase(p, this.ref(r));
+      if (
+        p.kind !== 'human' ||
+        !this.policy.canReadCase(p, this.ref(r)).allow ||
+        !access.allow
+      )
+        throw new DomainError(
+          'forbidden',
+          'Only the assigned reviewer can verify eligibility inputs while the case is open for editing.',
+          403,
+        );
+      if (r.version !== version)
+        throw new DomainError(
+          'conflict',
+          'The case changed. Reload and review its facts before verifying them.',
+          409,
+        );
+      const s = this.shape(r);
+      if (!this.supportsEligibility(s))
+        throw new DomainError(
+          'eligibility_scope_unsupported',
+          'Only active SNAP QC cases are supported.',
+          422,
+        );
+      const {inputHash} = this.adviceInputs(s);
+      await this.assertAdvisoryWage(s, tx);
+      const verificationId = randomUUID();
+      await tx.query(
+        `INSERT INTO case_eligibility_verifications (id,agency_id,case_id,case_version,input_hash,verified_by,evidence_reference)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          verificationId,
+          this.cfg.agencyId,
+          id,
+          version,
+          inputHash,
+          p.id,
+          evidenceReference,
+        ],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.eligibility.verify_inputs',
+        resourceType: 'case',
+        resourceId: id,
+        outcome: 'success',
+        detail: {verificationId, version, inputHash},
+      });
+    });
+    notify();
+  }
+
+  private async assertAdvisoryWage(
+    s: CaseShape,
+    tx?: Queryable,
+    ctx = this.ctx(s.sample_month),
+  ) {
+    if (!s.data.wageEvidenceReviewId) return;
+    const evidence = await currentWageFact(
+      tx ?? this.db,
+      this.cfg.agencyId,
+      s.id,
+      s.data.wageEvidenceReviewId,
+      ctx,
+      !!tx,
+    );
+    if (evidence.fact.amountCents !== s.data.sq.earned)
+      throw new DomainError(
+        'evidence_reverification_required',
+        'The case figure does not match its verified wage evidence.',
+        409,
+      );
+  }
+
+  async eligibilityAdvisory(p: Principal, id: string) {
+    if (p.kind !== 'human')
+      return this.deny(
+        p,
+        'case.eligibility.advisory',
+        id,
+        'Only people can request an advisory calculation.',
+      );
+    const s = this.shape(await this.requireCaseRead(p, id));
+    const ctx = this.ctx(s.sample_month);
+    const rulesInForceOn = ctx.scope.rulesInForceOn;
+    if (!this.supportsEligibility(s))
+      return {
+        rulesInForceOn,
+        status: 'unsupported' as const,
+        message: 'Only active SNAP QC cases are supported.',
+      };
+    try {
+      const {inputs, inputHash} = this.adviceInputs(s, ctx);
+      const verification = await this.verification(this.db, id, inputHash);
+      if (!verification)
+        return {
+          rulesInForceOn,
+          status: 'facts_missing' as const,
+          message:
+            'The assigned reviewer must verify the case’s current eligibility inputs before using this calculation.',
+        };
+      await this.assertAdvisoryWage(s, undefined, ctx);
+      const calculation = await calculateEligibility(ctx, inputs);
+      const advice: EligibilityAdvice = {
+        format: 1,
+        caseVersion: s.version,
+        verification,
+        ...(s.data.wageEvidenceReviewId
+          ? {wageEvidenceReviewId: s.data.wageEvidenceReviewId}
+          : {}),
+        calculation,
+        calculationHash: eligibilityDigest(calculation),
+      };
+      return {rulesInForceOn, status: 'calculated' as const, advice};
+    } catch (e) {
+      return {rulesInForceOn, ...advisoryGap(e)};
+    }
+  }
+
+  async eligibilityRecords(p: Principal, id: string) {
+    if (p.kind !== 'human')
+      return this.deny(
+        p,
+        'case.eligibility.read',
+        id,
+        'Only people can read this calculation.',
+      );
+    const r = await this.requireCaseRead(p, id);
+    const s = this.shape(r);
+    const supported = this.supportsEligibility(s);
+    let prepared: ReturnType<CaseService['adviceInputs']> | undefined;
+    let message: string | undefined;
+    if (supported) {
+      try {
+        prepared = this.adviceInputs(s);
+      } catch (e) {
+        message = advisoryGap(e).message;
+      }
+    }
+    const verification = prepared
+      ? await this.verification(this.db, id, prepared.inputHash)
+      : undefined;
+    const records = await q<{
+      id: string;
+      at: string;
+      caseVersion: number;
+      eligible: boolean;
+      inputHash: string;
+      verificationId: string;
+    }>(
+      this.db,
+      `WITH records AS (
+        SELECT id, created_at AS at, eligibility_advice AS advice FROM policy_chat_exchanges
+        WHERE agency_id=$1 AND case_id=$2 AND eligibility_advice IS NOT NULL AND mode <> 'no_answer'
+        UNION ALL
+        SELECT exchange_id, exchange_created_at, advice FROM case_clearance_eligibility_evidence
+        WHERE agency_id=$1 AND case_id=$2
+      )
+      SELECT DISTINCT ON (id) id, at::text AS at, (advice->>'caseVersion')::int AS "caseVersion",
+        (advice#>>'{calculation,result,elig}')::boolean AS eligible,
+        advice#>>'{verification,inputHash}' AS "inputHash", advice#>>'{verification,id}' AS "verificationId"
+      FROM records ORDER BY id, records.at`,
+      [this.cfg.agencyId, id],
+    );
+    return {
+      supported,
+      version: r.version,
+      inputs: prepared?.inputs,
+      message,
+      verification,
+      records: records
+        .map(({inputHash, verificationId, ...record}) => ({
+          ...record,
+          matchesReviewedInputs:
+            inputHash === prepared?.inputHash &&
+            verificationId === verification?.id,
+        }))
+        .sort((a, b) => b.at.localeCompare(a.at)),
+    };
+  }
+
+  async eligibilityReplay(p: Principal, id: string, exchangeId: string) {
+    if (p.kind !== 'human')
+      return this.deny(
+        p,
+        'case.eligibility.replay',
+        id,
+        'Only people can replay this calculation.',
+      );
+    await this.requireCaseRead(p, id);
+    const decisions = await q<{
+      id: number;
+      decision: 'cleared' | 'returned';
+      decidedBy: string;
+      decidedByName: string;
+      decidedAt: string;
+      reviewedCaseVersion: number;
+      advice: EligibilityAdvice;
+    }>(
+      this.db,
+      `SELECT c.id, c.decision, c.clearer_id AS "decidedBy", u.display_name AS "decidedByName", c.at::text AS "decidedAt",
+        e.reviewed_case_version AS "reviewedCaseVersion", e.advice
+      FROM case_clearance_eligibility_evidence e JOIN clearances c
+        ON c.id=e.clearance_id AND c.agency_id=e.agency_id AND c.case_id=e.case_id
+      JOIN users u ON u.id=c.clearer_id AND u.agency_id=c.agency_id
+      WHERE e.agency_id=$1 AND e.case_id=$2 AND e.exchange_id=$3 ORDER BY c.at,c.id`,
+      [this.cfg.agencyId, id, exchangeId],
+    );
+    const advice =
+      decisions[0]?.advice ??
+      (
+        await one<{advice: EligibilityAdvice}>(
+          this.db,
+          `SELECT eligibility_advice AS advice FROM policy_chat_exchanges
+        WHERE agency_id=$1 AND case_id=$2 AND id=$3 AND mode <> 'no_answer'`,
+          [this.cfg.agencyId, id, exchangeId],
+        )
+      )?.advice;
+    if (!advice)
+      throw new DomainError(
+        'not_found',
+        'Eligibility calculation not found for this case.',
+        404,
+      );
+    let matched = false;
+    let problem: string | undefined;
+    try {
+      matched = await replayEligibility(advice, this.cfg.solverTimeoutMs);
+      if (!matched)
+        problem =
+          'Re-running the archived rules did not reproduce the saved calculation.';
+    } catch (e) {
+      if (e instanceof DomainError && e.code === 'eligibility_replay_invalid')
+        throw e;
+      problem = advisoryGap(e).message;
+    }
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'case.eligibility.replay',
+      resourceType: 'case',
+      resourceId: id,
+      outcome: matched ? 'success' : 'failure',
+      detail: {exchangeId, calculationHash: advice.calculationHash, matched},
+    });
+    return {
+      exchangeId,
+      advice,
+      matched,
+      problem,
+      decisions: decisions.map(({advice: _advice, ...decision}) => decision),
+    };
+  }
+
+  private async advisoryForClearance(
+    tx: Queryable,
+    s: CaseShape,
+    exchangeId: string,
+  ) {
+    const saved = await one<{advice: EligibilityAdvice; at: string}>(
+      tx,
+      `SELECT eligibility_advice AS advice, created_at::text AS at FROM policy_chat_exchanges
+        WHERE agency_id=$1 AND case_id=$2 AND id=$3 AND mode <> 'no_answer' AND eligibility_advice IS NOT NULL`,
+      [this.cfg.agencyId, s.id, exchangeId],
+    );
+    if (!saved)
+      throw new DomainError(
+        'eligibility_advice_not_found',
+        'Choose an available eligibility calculation for this case.',
+        409,
+      );
+    const ctx = this.ctx(s.sample_month);
+    try {
+      const {inputs, inputHash} = this.adviceInputs(s, ctx);
+      const verification = await this.verification(tx, s.id, inputHash);
+      const {advice} = saved;
+      if (
+        this.supportsEligibility(s) &&
+        verification?.id === advice.verification.id &&
+        eligibilityDigest(advice.calculation) === advice.calculationHash
+      ) {
+        await this.assertAdvisoryWage(s, tx, ctx);
+        const current = await calculateEligibility(ctx, inputs);
+        if (eligibilityDigest(current) === advice.calculationHash) return saved;
+      }
+    } catch (e) {
+      advisoryGap(e); // Unexpected faults still abort the whole decision transaction.
+    }
+    throw new DomainError(
+      'eligibility_advice_stale',
+      'The verified facts, governing rules, or calculation changed. Review a new advisory calculation, or decide without linking one.',
+      409,
+    );
   }
 
   /** Comparison I and, when given, Comparison II, both measured against the State's authorized allotment, worked through by the evaluator for its steps. */
@@ -2391,6 +2756,8 @@ export class CaseService {
     body: {
       decision: 'cleared' | 'returned';
       comment?: string;
+      eligibilityExchangeId?: string;
+      eligibilityReviewedVersion?: number;
       amendments?: {
         field: string;
         from: unknown;
@@ -2520,8 +2887,21 @@ export class CaseService {
           'This case was changed by someone else. Reload and try again.',
           409,
         );
-      await tx.query(
-        'INSERT INTO clearances (agency_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      if (
+        body.eligibilityExchangeId &&
+        body.eligibilityReviewedVersion !== r.version
+      )
+        throw new DomainError(
+          'conflict',
+          'The case changed after it was opened for review. Reload before linking the calculation.',
+          409,
+        );
+      const linkedAdvice = body.eligibilityExchangeId
+        ? await this.advisoryForClearance(tx, s, body.eligibilityExchangeId)
+        : undefined;
+      const clearance = await one<{id: number}>(
+        tx,
+        'INSERT INTO clearances (agency_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
         [
           this.cfg.agencyId,
           id,
@@ -2532,6 +2912,21 @@ export class CaseService {
           JSON.stringify(am),
         ],
       );
+      if (linkedAdvice)
+        await tx.query(
+          `INSERT INTO case_clearance_eligibility_evidence
+           (clearance_id,agency_id,case_id,exchange_id,exchange_created_at,advice,reviewed_case_version)
+           VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+          [
+            clearance!.id,
+            this.cfg.agencyId,
+            id,
+            body.eligibilityExchangeId,
+            linkedAdvice.at,
+            JSON.stringify(linkedAdvice.advice),
+            r.version,
+          ],
+        );
       await tx.query(
         "UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE case_id=$1 AND gate_id='HG-3' AND status='open'",
         [id, body.decision, body.comment ?? '', p.id],
@@ -2595,6 +2990,14 @@ export class CaseService {
         detail: {
           decision: body.decision,
           amendments: am.length,
+          ...(linkedAdvice
+            ? {
+                eligibilityExchangeId: body.eligibilityExchangeId,
+                eligibilityCalculationHash: linkedAdvice.advice.calculationHash,
+                eligibilityReviewedVersion: r.version,
+                clearanceId: clearance!.id,
+              }
+            : {}),
           ...(frozen ? {frozen} : {}),
         },
       });

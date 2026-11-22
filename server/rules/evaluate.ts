@@ -77,6 +77,7 @@ export interface Recorded {
   facts: Facts;
   targets: string[];
   values: Record<string, unknown>;
+  trace?: TraceEntry[];
 }
 
 /** Evaluates `targets` (and only what they depend on) against `facts` under the rules in force at `scope.rulesInForceOn`. Pure and deterministic. */
@@ -166,6 +167,7 @@ export function evaluate(
     facts,
     targets,
     values: Object.fromEntries(targets.map(t => [t, values[t]])),
+    trace,
   });
   return {values, trace};
 }

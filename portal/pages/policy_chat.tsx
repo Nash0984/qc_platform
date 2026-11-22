@@ -102,11 +102,13 @@ function SourceChip({
 
 function Message({
   t,
+  caseId,
   open,
   decide,
   onCopy,
 }: {
   t: Turn;
+  caseId?: string;
   open: (p: Passage) => void;
   decide: (t: Turn, d: 'used' | 'not_useful' | 'wrong') => void;
   onCopy: (t: Turn) => void;
@@ -210,6 +212,7 @@ function Message({
               )}
             {t.state === 'done' &&
               !t.answer &&
+              t.provider !== 'rules-engine' &&
               (hasSources || !!t.computed?.length) && (
                 <p className="pc-advisory mb-3 text-sm">
                   {t.modelRejected
@@ -217,6 +220,22 @@ function Message({
                     : 'Here is what the rules and sources say. No summary was written.'}
                 </p>
               )}
+            {t.state === 'done' && t.provider === 'rules-engine' && caseId && (
+              <p className="pc-advisory mb-3 text-sm">
+                {t.computed?.some(f => f.id.endsWith(':eligibility-result')) ? (
+                  <a
+                    className="underline"
+                    href={`#/case/${caseId}?eligibility=${t.id}`}
+                  >
+                    Replay this calculation on the case
+                  </a>
+                ) : (
+                  <a className="underline" href={`#/case/${caseId}`}>
+                    Open the case to review inputs
+                  </a>
+                )}
+              </p>
+            )}
             {t.state === 'done' && !!t.notCoveredBySources?.length && (
               <p className="pc-advisory mb-3 text-sm">
                 No stored rule or source covers this part of your question:{' '}
@@ -231,7 +250,9 @@ function Message({
                     ? 'Drafted by the policy assistant. Check the sources.'
                     : t.mode === 'no_answer'
                       ? 'No answer'
-                      : 'Sources only'}
+                      : t.provider === 'rules-engine'
+                        ? 'Advisory only'
+                        : 'Sources only'}
                 </Chip>
                 <span className="text-muted-foreground">Was this right?</span>
                 {DECISIONS.map(d => (
@@ -351,7 +372,7 @@ export default function PolicyChat({
     }
   };
 
-  const send = async (text = q) => {
+  const send = async (text = q, eligibility = false) => {
     const question = text.trim();
     if (
       question.length < 3 ||
@@ -375,6 +396,7 @@ export default function PolicyChat({
           question: prefix + question,
           ...(threadId ? {threadId} : caseId ? {caseId} : {}),
           ...(!caseId && policyDate ? {rulesInForceOn: policyDate} : {}),
+          ...(eligibility ? {intent: 'eligibility_advisory'} : {}),
         },
         (event, d) => {
           if (ended || controller.signal.aborted) return;
@@ -703,6 +725,7 @@ export default function PolicyChat({
                 <Message
                   key={t.key}
                   t={t}
+                  caseId={caseId || undefined}
                   open={setSrc}
                   decide={decide}
                   onCopy={copy}
@@ -768,9 +791,20 @@ export default function PolicyChat({
                   </select>
                 </div>
                 {caseId ? (
-                  <p className="text-sm text-muted-foreground">
-                    Uses the case sample month
-                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={off || busy}
+                    onClick={() =>
+                      void send(
+                        'Calculate advisory SNAP eligibility for this case',
+                        true,
+                      )
+                    }
+                  >
+                    Calculate SNAP eligibility
+                  </Button>
                 ) : (
                   <div className="pc-date-control">
                     <Label htmlFor="chat-policy-date">Policy as of</Label>

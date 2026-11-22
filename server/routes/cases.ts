@@ -125,6 +125,36 @@ export function registerCaseRoutes(h: Hub): void {
       review: true,
     }),
   );
+  app.get('/api/cases/:id/eligibility-replay', async req =>
+    svc.eligibilityRecords(
+      await principalOf(req),
+      (req.params as {id: string}).id,
+    ),
+  );
+  app.get('/api/cases/:id/eligibility-replay/:exchangeId', async req => {
+    const p = await principalOf(req);
+    const {id, exchangeId} = z
+      .object({id: z.string().max(80), exchangeId: z.uuid()})
+      .parse(req.params);
+    return svc.eligibilityReplay(p, id, exchangeId);
+  });
+  app.post('/api/cases/:id/eligibility-verification', async req => {
+    const p = await principalOf(req);
+    const body = z
+      .object({
+        version: z.number().int().nonnegative(),
+        evidenceReference: z.string().trim().min(5).max(500),
+      })
+      .strict()
+      .parse(req.body);
+    await svc.verifyEligibilityInputs(
+      p,
+      (req.params as {id: string}).id,
+      body.version,
+      body.evidenceReference,
+    );
+    return {ok: true};
+  });
   // The State's utility standard for this case's QC finding, from the rules, next to the amount the reviewer entered. A difference is a flag: the household may use actual costs.
   app.get('/api/cases/:id/utility-check', async req => {
     const c = await svc.get(
@@ -331,6 +361,20 @@ export function registerCaseRoutes(h: Hub): void {
   const clearanceBody = z.object({
     decision: z.enum(['cleared', 'returned']),
     comment: z.string().optional(),
+    eligibilityExchangeId: z
+      .uuid()
+      .optional()
+      .describe(
+        'Saved eligibility advisory exchange reviewed by the supervisor.',
+      ),
+    eligibilityReviewedVersion: z
+      .number()
+      .int()
+      .nonnegative()
+      .optional()
+      .describe(
+        'Case version displayed when reviewing the calculation. Required when linking it.',
+      ),
     amendments: z
       .array(
         z.object({

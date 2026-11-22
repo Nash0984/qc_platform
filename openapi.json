@@ -897,6 +897,72 @@
         }
       }
     },
+    "/api/cases/{id}/eligibility-replay": {
+      "get": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/eligibility-replay/{exchangeId}": {
+      "get": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "exchangeId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/eligibility-verification": {
+      "post": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/cases/{id}/utility-check": {
       "get": {
         "tags": ["cases"],
@@ -1036,6 +1102,18 @@
                     "enum": ["cleared", "returned"]
                   },
                   "comment": {"type": "string"},
+                  "eligibilityExchangeId": {
+                    "description": "Saved eligibility advisory exchange reviewed by the supervisor.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "eligibilityReviewedVersion": {
+                    "description": "Case version displayed when reviewing the calculation. Required when linking it.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "amendments": {
                     "type": "array",
                     "items": {

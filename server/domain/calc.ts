@@ -10,7 +10,7 @@
  * Access: none - pure computation.
  */
 import {evaluate, type Recorded} from '../rules/evaluate.js';
-import {solve, type Because} from '../rules/solve.js';
+import {solve, type Because, type Solved} from '../rules/solve.js';
 import type {RuleSet} from '../rules/ruleset.js';
 import {
   RuleError,
@@ -200,6 +200,7 @@ export interface Decided<T> {
 export async function decide<T>(
   ctx: RuleContext,
   work: (ctx: RuleContext) => T,
+  capture?: (evaluation: Recorded, proof: Solved) => void,
 ): Promise<Decided<T>> {
   if (ctx.solverTimeoutMs === undefined)
     throw new Error('decide() needs solverTimeoutMs in the rule context');
@@ -219,6 +220,7 @@ export async function decide<T>(
     for (const t of q.targets)
       if (z.values[t] !== q.values[t])
         throw new EngineMismatch(t, z.values[t], q.values[t]);
+  if (capture) for (const {q, z} of answers) capture(q, z);
   return {
     result,
     proofs: answers.map(({q, z}) => ({
@@ -312,9 +314,15 @@ export function calc(i: Inputs, ctx: RuleContext): CalcResult {
     : ev.trace;
   let allot = elig ? (v['snap.allotment'] as number) : 0;
   if (i.initial && elig && allot > 0 && i.applicationDay !== undefined) {
-    const minCents = evaluate(ctx.rules, {}, ctx.scope, [
-      'snap.param.initial_month_min',
-    ]).values['snap.param.initial_month_min'] as number;
+    const minimum = evaluate(
+      ctx.rules,
+      {},
+      ctx.scope,
+      ['snap.param.initial_month_min'],
+      opts(ctx),
+    );
+    trace.push(...minimum.trace.filter(t => !trace.some(x => x.id === t.id)));
+    const minCents = minimum.values['snap.param.initial_month_min'] as number;
     allot = prorateInitialMonth(
       allot,
       i.applicationDay,

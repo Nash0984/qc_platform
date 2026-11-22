@@ -40,3 +40,9 @@ Preserve what was actually cited when the question was answered. Reopening a con
 **Why:** A rule can be revised or withdrawn after a conversation. The saved conversation is a record of the evidence presented then, not a fresh evaluation.
 
 **How to apply:** Bind the quote, citation and source link to the same selected rule version at retrieval time. Verify them both in stored history and in the browser after reopening a thread. For version-selection tests, use a query unique to the fixture so general search ranking does not obscure the result being tested.
+
+Treat a chat advisory and the human QC decision that cites it as separate records. Only the decision's calculation evidence belongs in its case record; the conversation still follows chat retention.
+
+**Why:** A later review must be able to reproduce the basis of a human decision after the live rules change or the chat expires. That does not require retaining the chat wording or granting chat decision authority.
+
+**How to apply:** Re-run from saved, verified inputs and the original rule versions. Require a current match before linking an advisory to a new decision; do not replace historical evidence with today's calculation.
