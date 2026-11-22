@@ -11,6 +11,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
+import {z} from 'zod';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {workCase} from './case_work_fixture.js';
@@ -227,25 +228,52 @@ test(
       const directorPage = await directorContext.newPage();
       directorPage.on('pageerror', error => errors.push(error.message));
       await directorPage.goto(`${BASE_URL}/#/transmittal`);
+      const fiscalYear = directorPage.getByLabel('Fiscal year', {exact: true});
+      const makeFile = directorPage.getByRole('button', {
+        name: 'Make an upload file from cleared cases',
+        exact: true,
+      });
+      await fiscalYear.selectOption('2026');
       await directorPage
-        .getByLabel('Fiscal year', {exact: true})
-        .selectOption('2026');
-      const drafting = directorPage.waitForResponse(
+        .getByLabel('Case type', {exact: true})
+        .selectOption('Negative');
+      await makeFile.click();
+      await directorPage
+        .getByRole('alert')
+        .filter({hasText: 'No cleared negative cases for fiscal year 2026.'})
+        .waitFor();
+      await directorPage
+        .getByLabel('Case type', {exact: true})
+        .selectOption('Active');
+      // The open page has already loaded the empty list. Another request
+      // drafts the file before this director submits from that stale view.
+      const winner = await e.call(directorJar, 'POST', '/api/transmittals', {
+        fiscalYear: 2026,
+        caseType: 'Active',
+      });
+      assert.equal(winner.status, 200, JSON.stringify(winner.json));
+      const {id: winnerId} = z.object({id: z.uuid()}).parse(winner.json);
+      assert.equal(
+        await directorPage.getByRole('button', {name: 'View file'}).count(),
+        0,
+      );
+      await makeFile.click();
+      await directorPage
+        .getByRole('status')
+        .filter({hasText: 'The list was refreshed.'})
+        .waitFor();
+      await directorPage
+        .getByText('This file already includes reviews from your selection.')
+        .waitFor();
+      const openingWinner = directorPage.waitForResponse(
         r =>
-          r.request().method() === 'POST' &&
-          new URL(r.url()).pathname === '/api/transmittals',
+          r.request().method() === 'GET' &&
+          new URL(r.url()).pathname === `/api/transmittals/${winnerId}`,
       );
       await directorPage
-        .getByRole('button', {
-          name: 'Make an upload file from cleared cases',
-          exact: true,
-        })
-        .click();
-      assert.equal((await drafting).status(), 200);
-      await directorPage
         .getByRole('button', {name: 'View file', exact: true})
-        .first()
         .click();
+      assert.equal((await openingWinner).status(), 200);
       await directorPage.getByRole('dialog').waitFor();
       assert.ok(
         (await directorPage.getByRole('dialog').innerText()).length > 100,

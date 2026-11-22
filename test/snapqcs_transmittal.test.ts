@@ -14,7 +14,6 @@ import {createHash, randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import {z} from 'zod';
 import {synthCase} from '../tools/demo/seed.js';
-import {DomainError} from '../server/domain/errors.js';
 import {
   buildNegativeUpload,
   validateNegativeExport,
@@ -99,7 +98,7 @@ test('the negative exporter rejects missing NSTR and completed findings, and omi
   );
 });
 
-test('overlapping drafts reserve one round; reopening allows a new round without claiming federal receipt', async () => {
+test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
   const e = await apiEnv();
   const directorEmail = 'director@demo.example';
   const reviewerEmail = 'reviewer1@demo.example';
@@ -110,10 +109,9 @@ test('overlapping drafts reserve one round; reopening allows a new round without
   ]);
   const principal = (email: string) =>
     e.auth.principalOf(e.seeded.ids[email], 2, new Date());
-  const [reviewer, supervisor, director] = await Promise.all([
+  const [reviewer, supervisor] = await Promise.all([
     principal(reviewerEmail),
     principal(supervisorEmail),
-    principal(directorEmail),
   ]);
   const id = await e.svc.intake(await e.auth.principalOf(e.seeded.adapterId), {
     ...synthCase(35, 7, '2025-10'),
@@ -165,9 +163,9 @@ test('overlapping drafts reserve one round; reopening allows a new round without
   await workCase(e.svc, reviewer, activeId);
   await e.svc.clearance(supervisor, activeId, {decision: 'cleared'});
 
-  const requestDraft = (caseType: 'Active' | 'Negative') =>
+  const requestDraft = (caseType: 'Active' | 'Negative', fiscalYear = 2026) =>
     e.call(directorJar, 'POST', '/api/transmittals', {
-      fiscalYear: 2026,
+      fiscalYear,
       caseType,
     });
   function draftId(result: Awaited<ReturnType<typeof requestDraft>>) {
@@ -209,23 +207,52 @@ test('overlapping drafts reserve one round; reopening allows a new round without
     400,
   );
   const active = draftId(await requestDraft('Active'));
-  // Enter both draft operations together, without session checks scheduling
-  // one request ahead of the other before it enters the service.
-  const overlapping = await Promise.allSettled([
-    e.svc.draftTransmittal(director, 2026, 'Negative'),
-    e.svc.draftTransmittal(director, 2026, 'Negative'),
-  ]);
-  assert.deepEqual(overlapping.map(r => r.status).sort(), [
-    'fulfilled',
-    'rejected',
-  ]);
-  const winner = overlapping.find(r => r.status === 'fulfilled')!;
-  const loser = overlapping.find(r => r.status === 'rejected')!;
-  const first = winner.value.id;
-  assert.equal(winner.value.count, 1);
-  assert.ok(loser.reason instanceof DomainError);
-  assert.equal(loser.reason.code, 'nothing_to_send');
-  assert.equal(loser.reason.status, 409);
+  const overlappingDrafts = async (year: number) => {
+    const draft = e.svc.draftTransmittal.bind(e.svc);
+    let release!: () => void;
+    const bothEntered = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let entered = 0;
+    // Session queries can stagger requests. Let both authenticated routes
+    // reach the service before running the unchanged database operations.
+    const overlap = t.mock.method(
+      e.svc,
+      'draftTransmittal',
+      async (...args: Parameters<typeof draft>) => {
+        if (++entered === 2) release();
+        await bothEntered;
+        return draft(...args);
+      },
+    );
+    try {
+      return await Promise.all([
+        requestDraft('Negative', year),
+        requestDraft('Negative', year),
+      ]);
+    } finally {
+      overlap.mock.restore();
+    }
+  };
+  const empty = await overlappingDrafts(2031);
+  for (const result of empty) {
+    assert.equal(result.status, 409);
+    assert.deepEqual(result.json, {
+      error: 'nothing_to_send',
+      message: 'No cleared negative cases for fiscal year 2031.',
+    });
+  }
+  const [winner, loser] = (await overlappingDrafts(2026)).sort(
+    (a, b) => a.status - b.status,
+  );
+  const first = draftId(winner);
+  assert.equal(loser.status, 409);
+  assert.deepEqual(loser.json, {
+    error: 'review_already_reserved',
+    message:
+      'The cleared negative reviews for fiscal year 2026 are already in an upload file.',
+    detail: [first],
+  });
   const reservations = async () =>
     (
       await e.db.query<{transmittal_id: string; review_round: number}>(
@@ -247,6 +274,7 @@ test('overlapping drafts reserve one round; reopening allows a new round without
     [active, first].sort(),
   );
   const payload = await fetchFile(first);
+  assert.equal(payload.status, 'drafted');
   assert.match(payload.file, /^\$Negative\n900001\n/);
   assert.match((await fetchFile(active)).file, /^\$Active\n/);
   assert.equal(

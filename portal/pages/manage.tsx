@@ -24,6 +24,7 @@ import {ReviewIntakeForecast} from '@/components/app/review_intake_forecast';
 import {
   S,
   api,
+  ApiError,
   has,
   money,
   cite,
@@ -182,19 +183,39 @@ export function Transmit() {
   const [confirmSent, setConfirmSent] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [fail, setFail] = useState('');
+  const [conflict, setConflict] = useState<{
+    message: string;
+    fileIds: string[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
   const draft = async () => {
     setBusy(true);
     setFail('');
+    setConflict(null);
     try {
       await api('POST', '/api/transmittals', {fiscalYear: +fy, caseType});
       toast.success('Upload file made. Check it, then approve it.');
       void reload();
     } catch (e) {
-      setFail((e as Error).message);
+      if (
+        e instanceof ApiError &&
+        e.status === 409 &&
+        e.code === 'review_already_reserved'
+      ) {
+        await reload();
+        setConflict({
+          message: e.message,
+          fileIds: Array.isArray(e.detail)
+            ? e.detail.filter((id): id is string => typeof id === 'string')
+            : [],
+        });
+      } else {
+        setFail((e as Error).message);
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
   const viewFile = async (t: {
     id: string;
@@ -293,11 +314,17 @@ export function Transmit() {
       </Panel>
       {fail && (
         <Banner tone="bad">
-          <b>The upload file was not made.</b> {fail} Check that the fiscal year
-          has cleared cases, then try again. If it keeps happening, tell your
-          supervisor.
+          <b>The upload file was not made.</b> {fail}
         </Banner>
       )}
+      <div role="status">
+        {conflict && (
+          <Banner>
+            {conflict.message} The list was refreshed. Select <b>View file</b>{' '}
+            on the matching upload file below.
+          </Banner>
+        )}
+      </div>
       <Panel className="mb-4">
         <Form check={chk} onSubmit={chk.submit(draft)}>
           <div className="flex flex-wrap items-end gap-3">
@@ -339,6 +366,11 @@ export function Transmit() {
                 {STATUS[t.status] ?? t.status}
               </Chip>
             </div>
+            {conflict?.fileIds.includes(t.id) && (
+              <p className="mt-2 text-sm">
+                This file already includes reviews from your selection.
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"

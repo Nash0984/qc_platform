@@ -446,8 +446,7 @@ test('draft, approval and recorded submission cannot be skipped or duplicated', 
   await svc.clearance(sup, first.summary.id, {decision: 'cleared'});
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2031),
-    (e: {message: string}) =>
-      e.message.includes('No cleared cases for fiscal year 2031'),
+    (e: {code?: string}) => e.code === 'nothing_to_send',
   );
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1);
@@ -457,14 +456,13 @@ test('draft, approval and recorded submission cannot be skipped or duplicated', 
   );
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
-    (e: {message: string}) =>
-      e.message.includes('not already in an upload file'),
+    (e: {code?: string}) => e.code === 'review_already_reserved',
     'the same case is not drafted twice',
   );
   await svc.approveTransmittal(dir, t.id);
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
-    /not already in an upload file/,
+    (e: {code?: string}) => e.code === 'review_already_reserved',
   );
   await assert.rejects(
     () => svc.approveTransmittal(dir, t.id),
