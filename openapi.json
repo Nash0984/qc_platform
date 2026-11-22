@@ -2343,6 +2343,57 @@
         }
       }
     },
+    "/api/rules/public-glossary": {
+      "get": {
+        "summary": "Read the public benefits glossary",
+        "tags": ["rules"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "productName": {"type": "string"},
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {"type": "string"},
+                          "term": {"type": "string"},
+                          "definition": {"type": "string"},
+                          "sources": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {"type": "string", "minLength": 1},
+                                "url": {"type": "string", "format": "uri"}
+                              },
+                              "required": ["label", "url"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["key", "term", "definition", "sources"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["productName", "terms"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/rules": {
       "get": {
         "tags": ["rules"],
