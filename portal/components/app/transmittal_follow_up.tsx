@@ -11,6 +11,7 @@ interface Finding {
   caseNumber: string;
   month: string;
   reference: string;
+  regionalReturn: boolean;
 }
 
 export function TransmittalFollowUp({id}: {id: string}) {
@@ -35,7 +36,9 @@ export function TransmittalFollowUp({id}: {id: string}) {
   return (
     <section className="space-y-3" aria-label="Eligibility follow-up">
       {loading && <Loading />}
-      {error && <ErrorBox error={error} retry={() => void reload()} />}
+      {error && (
+        <ErrorBox e={error} what="section" retry={() => void reload()} />
+      )}
       {data && !data.ready && (
         <p>
           Record the upload as sent before using its findings for eligibility
@@ -75,6 +78,14 @@ export function TransmittalFollowUp({id}: {id: string}) {
                   <p className="break-all font-mono text-sm">
                     {finding.reference}
                   </p>
+                  {finding.regionalReturn && (
+                    <p>
+                      Returned by the Regional Office. Do not start another
+                      follow-up from this upload. Use this reference to find any
+                      existing follow-up and reconcile it with the eligibility
+                      office.
+                    </p>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

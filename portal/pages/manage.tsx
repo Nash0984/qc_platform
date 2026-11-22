@@ -203,7 +203,8 @@ export function Transmit() {
       if (
         e instanceof ApiError &&
         e.status === 409 &&
-        e.code === 'review_already_reserved'
+        (e.code === 'review_already_reserved' ||
+          e.code === 'reviews_already_sent')
       ) {
         await reload();
         setConflict({
@@ -267,7 +268,8 @@ export function Transmit() {
     }
   };
   if (loading) return <Loading />;
-  if (error) return <ErrorBox e={error} />;
+  if (error && (!conflict || error.status === 401 || error.status === 403))
+    return <ErrorBox e={error} retry={() => void reload()} />;
   const stages: string[] = S.ref!.stages;
   const years = [thisFy(), thisFy() - 1, thisFy() - 2].map(y => ({
     value: String(y),
@@ -322,8 +324,19 @@ export function Transmit() {
       <div role="status">
         {conflict && (
           <Banner>
-            {conflict.message} The list was refreshed. Select <b>View file</b>{' '}
-            on the matching upload file below.
+            {conflict.message}{' '}
+            {error ? (
+              <>
+                The upload list could not be refreshed.{' '}
+                <Button variant="outline" onClick={() => void reload()}>
+                  Retry loading the list
+                </Button>
+              </>
+            ) : (
+              <>
+                Select <b>View file</b> on the matching upload file below.
+              </>
+            )}
           </Banner>
         )}
       </div>

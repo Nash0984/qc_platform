@@ -328,6 +328,14 @@ test('overlapping drafts and empty years', {timeout: 60_000}, async t => {
   assert.equal((await recordSent(replacement, false)).status, 400);
   assert.equal((await recordSent(replacement, true)).status, 200);
   assert.equal((await fetchFile(replacement)).status, 'released');
+  for (const result of await overlappingDrafts(2026)) {
+    assert.equal(result.status, 409);
+    const conflict = z
+      .object({error: z.string(), detail: z.array(z.uuid())})
+      .parse(result.json);
+    assert.equal(conflict.error, 'reviews_already_sent');
+    assert.deepEqual(conflict.detail, [replacement]);
+  }
   assert.deepEqual(await reservations(), [
     {transmittal_id: replacement, review_round: 2},
   ]);

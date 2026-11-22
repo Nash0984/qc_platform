@@ -3213,12 +3213,25 @@ export class CaseService {
         "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type=$3 AND sample_month = ANY($4::text[]) ORDER BY id FOR UPDATE",
         [agencyId, this.marks.cleared, caseType, monthsOfFiscalYear(fy)],
       );
-      if (!candidates.length)
+      if (!candidates.length) {
+        const sent = await q<{id: string}>(
+          tx,
+          "SELECT id FROM transmittals WHERE agency_id=$1 AND fiscal_year=$2 AND case_type=$3 AND status='released' ORDER BY created_at DESC,id",
+          [agencyId, fy, caseType],
+        );
+        if (sent.length)
+          throw new DomainError(
+            'reviews_already_sent',
+            `No cleared ${caseType.toLowerCase()} reviews are waiting to be sent for fiscal year ${fy}. An existing upload file was recorded as sent.`,
+            409,
+            sent.map(file => file.id),
+          );
         throw new DomainError(
           'nothing_to_send',
           `No cleared ${caseType.toLowerCase()} cases for fiscal year ${fy}.`,
           409,
         );
+      }
       const open = await q<{id: string; case_ids: string}>(
         tx,
         "SELECT id, case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','approved','released') AND case_ids::jsonb ?| $2::text[]",

@@ -132,17 +132,17 @@ export class RegionalService {
         finding: b.note,
       });
     }
-    if (b.outcome === 'returned') {
-      const kind = this.cfg.workflow.returnedReopensAt;
-      if (!kind)
-        throw new DomainError(
-          'RETURN_NOT_CONFIGURED',
-          'This state has not said which stage a returned case reopens at (workflow.returnedReopensAt).',
-          503,
-        );
-      const idx = marks[kind];
-      reopenedTo = this.cfg.workflow.stages[idx];
-      await this.db.transaction(async tx => {
+    await this.db.transaction(async tx => {
+      if (b.outcome === 'returned') {
+        const kind = this.cfg.workflow.returnedReopensAt;
+        if (!kind)
+          throw new DomainError(
+            'RETURN_NOT_CONFIGURED',
+            'This state has not said which stage a returned case reopens at (workflow.returnedReopensAt).',
+            503,
+          );
+        const idx = marks[kind];
+        reopenedTo = this.cfg.workflow.stages[idx];
         await tx.query("SELECT set_config('qcp.regional_return', $1, true)", [
           caseId,
         ]);
@@ -153,10 +153,24 @@ export class RegionalService {
           text: `Returned by the Regional Office; reopened at ${reopenedTo}: ${b.note}`,
         });
         d.returnComment = b.note;
-        await tx.query(
-          'UPDATE cases SET stage=$2, data=$3, transmitted_at=NULL, version=version+1 WHERE id=$1',
-          [caseId, idx, JSON.stringify(d)],
+        const reopened = await one(
+          tx,
+          'UPDATE cases SET stage=$2, data=$3, transmitted_at=NULL, version=version+1 WHERE id=$1 AND agency_id=$4 AND stage=$5 AND version=$6 RETURNING id',
+          [
+            caseId,
+            idx,
+            JSON.stringify(d),
+            this.cfg.agencyId,
+            marks.released,
+            c.version,
+          ],
         );
+        if (!reopened)
+          throw new DomainError(
+            'case_changed',
+            'This review changed while the return was being recorded. Reload the case before trying again.',
+            409,
+          );
         await tx.query(
           "INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,'stage',$3,$4,'return',$5,$6)",
           [
@@ -168,9 +182,7 @@ export class RegionalService {
             p.id,
           ],
         );
-      });
-    }
-    await this.db.transaction(async tx => {
+      }
       await tx.query(
         'INSERT INTO regional_outcomes (id,agency_id,case_id,outcome,letter_date,note,dispute_id,reopened_to,prior_item8,prior_error_cents,recorded_by,elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
         [
