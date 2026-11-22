@@ -21,6 +21,8 @@ import {
   itemsToChoose,
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
+import {Fns245ReportingForm} from '@/components/app/fns245_reporting_form';
+import type {Fns245Report} from '../../shared/fns245_fields.js';
 import {
   CaseSuggestions,
   type CaseSuggestion,
@@ -196,6 +198,7 @@ interface CaseData {
   compReviewed: boolean;
   negDone: boolean;
   negativeReview?: NegReview;
+  fns245?: Fns245Report;
   history: {at: string; by: string; byName?: string | null; text: string}[];
   returnComment?: string;
 }
@@ -1677,14 +1680,25 @@ export default function CasePage({
                 R={R}
                 onPick={x => void patch({disposition: x})}
               />
+              {s.disposition && (editable || C.data.fns245) ? (
+                <Fns245ReportingForm
+                  key={id}
+                  disposition={s.disposition}
+                  value={C.data.fns245}
+                  editable={editable}
+                  onSave={v => patchOk({fns245: v})}
+                />
+              ) : null}
               {s.disposition === '1' ? (
                 <>
-                  <NegativeReviewForm
-                    value={C.data.negativeReview ?? {}}
-                    editable={editable}
-                    R={R}
-                    onChange={v => void patch({negativeReview: v})}
-                  />
+                  {!editable && !C.data.fns245 && C.data.negativeReview && (
+                    <NegativeReviewForm
+                      value={C.data.negativeReview}
+                      editable={false}
+                      R={R}
+                      onChange={() => {}}
+                    />
+                  )}
                   <SaveExclusionForm
                     value={C.data.negativeReview ?? {}}
                     editable={editable}
@@ -2646,7 +2660,7 @@ function DispositionPicker({
 }) {
   const [codes, label] =
     type === 'Negative'
-      ? [R.NEGATIVE_DISP, 'Disposition (Form FNS-245 item N)']
+      ? [R.NEGATIVE_DISP, 'Disposition (Form FNS-245 item 10(a))']
       : [R.DISP, 'Disposition (Form FNS-380-1 item 7)'];
   return (
     <div className="mt-3 max-w-sm space-y-2">

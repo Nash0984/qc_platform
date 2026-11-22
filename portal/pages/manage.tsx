@@ -171,6 +171,7 @@ export function Transmit() {
   >('/api/transmittals');
   const stepUp = useStepUp();
   const [fy, setFy] = useState(String(thisFy()));
+  const [caseType, setCaseType] = useState('Active');
   /** The file open in the View file dialog, with the name it saves under and whether it is approved. */
   const [file, setFile] = useState<{
     hash: string;
@@ -187,7 +188,7 @@ export function Transmit() {
     setBusy(true);
     setFail('');
     try {
-      await api('POST', '/api/transmittals', {fiscalYear: +fy});
+      await api('POST', '/api/transmittals', {fiscalYear: +fy, caseType});
       toast.success('Upload file made. Check it, then approve it.');
       void reload();
     } catch (e) {
@@ -266,7 +267,10 @@ export function Transmit() {
       </div>
       <Panel title="How it works" className="mb-4">
         <ol className="usa-list text-base">
-          <li>Make an upload file from the cleared cases for a fiscal year.</li>
+          <li>
+            Choose a fiscal year and case type. Active and negative reviews go
+            in separate files.
+          </li>
           <li>Check the file with View file.</li>
           <li>
             Approve the file after confirming your sign-in. The cases stay
@@ -275,6 +279,11 @@ export function Transmit() {
           <li>
             Open the approved file with View file, select Save the file, and
             send it to SNAP-QCS yourself.
+          </li>
+          <li>
+            If SNAP-QCS rejects the file, do not record it as sent. Use the
+            rejection details to correct the affected reviews and approve a new
+            file.
           </li>
           <li>
             After the upload is sent, return here and select Record as sent. Its
@@ -300,6 +309,17 @@ export function Transmit() {
               value={fy}
               onChange={setFy}
               options={years}
+            />
+            <PickField
+              label="Case type"
+              id="transmittal-case-type"
+              className="w-40"
+              value={caseType}
+              onChange={setCaseType}
+              options={[
+                {value: 'Active', label: 'Active reviews'},
+                {value: 'Negative', label: 'Negative reviews'},
+              ]}
             />
             <Button type="submit" disabled={busy}>
               Make an upload file from cleared cases

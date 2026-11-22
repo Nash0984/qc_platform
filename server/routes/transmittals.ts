@@ -12,6 +12,10 @@ import type {Hub} from './hub.js';
 import {z} from 'zod';
 
 const sendConfirmation = z.strictObject({confirmed: z.literal(true)});
+const draftRequest = z.strictObject({
+  fiscalYear: z.number().int().min(2000).max(2100),
+  caseType: z.enum(['Active', 'Negative']).default('Active'),
+});
 
 export function registerTransmittalRoutes(h: Hub): void {
   const {app, svc, principalOf} = h;
@@ -19,10 +23,18 @@ export function registerTransmittalRoutes(h: Hub): void {
   app.get('/api/transmittals', async req =>
     svc.listTransmittals(await principalOf(req)),
   );
-  app.post('/api/transmittals', async req => {
-    const b = z.object({fiscalYear: z.number().int()}).parse(req.body);
-    return svc.draftTransmittal(await principalOf(req), b.fiscalYear);
-  });
+  app.post(
+    '/api/transmittals',
+    {config: {openapiBody: draftRequest}},
+    async req => {
+      const b = draftRequest.parse(req.body);
+      return svc.draftTransmittal(
+        await principalOf(req),
+        b.fiscalYear,
+        b.caseType,
+      );
+    },
+  );
   app.get('/api/transmittals/:id', async req => {
     const t = await svc.getTransmittal(
       await principalOf(req),
