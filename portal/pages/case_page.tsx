@@ -21,6 +21,7 @@ import {
   itemsToChoose,
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
+import {CaseEligibilityReplay} from '@/components/app/case_eligibility_replay';
 import {Fns245ReportingForm} from '@/components/app/fns245_reporting_form';
 import type {Fns245Report} from '../../shared/fns245_fields.js';
 import {
@@ -775,6 +776,10 @@ export default function CasePage({
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
+  const [eligibilityLink, setEligibilityLink] = useState<{
+    id: string;
+    version: number;
+  }>();
   /** The server's refusal of a return with no comment, shown at the comment box. */
   const [commentErr, setCommentErr] = useState<string | undefined>();
   const [am, setAm] = useState({field: '', text: '', reason: ''});
@@ -926,6 +931,12 @@ export default function CasePage({
           decision,
           comment,
           amendments,
+          ...(eligibilityLink
+            ? {
+                eligibilityExchangeId: eligibilityLink.id,
+                eligibilityReviewedVersion: eligibilityLink.version,
+              }
+            : {}),
         }),
       );
       toast.success(
@@ -1140,6 +1151,18 @@ export default function CasePage({
         </Panel>
       )}
 
+      {s.type === 'Active' && (
+        <CaseEligibilityReplay
+          caseId={id}
+          caseVersion={s.version}
+          editable={editable}
+          canLink={canClear}
+          linkedId={eligibilityLink?.id}
+          onLink={id =>
+            setEligibilityLink(id ? {id, version: s.version} : undefined)
+          }
+        />
+      )}
       {(canClear || canReopen || C.clearances.length > 0) && (
         <Panel
           className="mb-4"

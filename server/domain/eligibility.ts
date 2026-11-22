@@ -42,7 +42,11 @@ export const eligibilitySchema = z.object({
   members: z
     .array(z.object({id: z.string().min(1), facts: prefixed('m.')}))
     .min(1)
-    .max(30),
+    .max(30)
+    .refine(
+      rows => new Set(rows.map(m => m.id)).size === rows.length,
+      'Household member ids must be distinct',
+    ),
   vehicles: z.array(prefixed('v.')).max(30).default([]),
   /** Countable resources other than vehicles (cash, accounts, other property), in whole cents. */
   otherCountableResources: cents,
