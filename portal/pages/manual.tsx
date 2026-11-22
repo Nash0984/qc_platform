@@ -61,7 +61,9 @@ export default function Manual({
     window.requestAnimationFrame(() => {
       document.getElementById('manual-conversation')?.scrollIntoView({
         block: 'nearest',
-        behavior: 'smooth',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
       });
       document.getElementById('chat-q')?.focus({preventScroll: true});
     });
@@ -83,8 +85,16 @@ export default function Manual({
           )}
         </TabsList>
         <TabsContent value="read">
+          <div className="pm-jump-to-chat mb-4">
+            <Button
+              variant="outline"
+              onClick={() => document.getElementById('chat-q')?.focus()}
+            >
+              Go to policy chat
+            </Button>
+          </div>
           <div className="pm-read-workspace grid min-w-0 gap-6">
-            <div className="min-w-0">
+            <div id="manual-reader" className="min-w-0" tabIndex={-1}>
               {mayRead ? (
                 <Reader
                   caseId={caseId}
@@ -134,6 +144,17 @@ export default function Manual({
                 contextCaseId={caseId}
                 sectionContext={chatContext}
               />
+              {mayRead && (
+                <Button
+                  variant="link"
+                  className="pm-jump-to-chat mt-2 px-0"
+                  onClick={() =>
+                    document.getElementById('manual-reader')?.focus()
+                  }
+                >
+                  Back to reading
+                </Button>
+              )}
             </aside>
           </div>
         </TabsContent>

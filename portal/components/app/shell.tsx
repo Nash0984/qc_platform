@@ -38,6 +38,7 @@ import {
 import {
   Menu,
   Search,
+  ChevronRight,
   ChevronDown,
   LayoutGrid,
   ClipboardCheck,
@@ -68,13 +69,14 @@ import {
   User,
   Activity,
   Database,
+  Inbox,
 } from 'lucide-react';
+import './workspace.css';
 
 interface Item {
   to: string;
   label: string;
   icon: ReactNode;
-  show: boolean;
   badge?: number;
 }
 export const canCases = () => canOpen('cases');
@@ -93,6 +95,7 @@ const ICONS: Record<string, ReactNode> = {
   hearings: <Gavel size={16} />,
   'language-access': <Languages size={16} />,
   calls: <Phone size={16} />,
+  mailroom: <Inbox size={16} />,
   transmittal: <Upload size={16} />,
   disputes: <Gavel size={16} />,
   'qa-reviews': <ClipboardCheck size={16} />,
@@ -169,7 +172,6 @@ export function navGroups(
           ? 'Living policy manual'
           : p.label,
       icon: ICONS[p.key],
-      show: true,
       badge: badgeFor(p.key, counts),
     });
   }
@@ -279,7 +281,11 @@ export function Shell({
     setExpandedGroups(null);
   }
   const active = (to: string) =>
-    to === '/' ? route === '/' : route === to || route.startsWith(to + '/');
+    to === '/'
+      ? route === '/'
+      : route === to ||
+        route.startsWith(to + '/') ||
+        (to === '/cases' && route.startsWith('/case/'));
   const groups = navGroups(counts);
   const currentGroup = groups.find(g =>
     g.items.some(item => active(item.to)),
@@ -287,12 +293,16 @@ export function Shell({
   // The menu scrolls inside its own column; wait for the active group's disclosure to open.
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      document
-        .querySelector('nav a[aria-current="page"]')
-        ?.scrollIntoView({block: 'nearest'});
+      Array.from(
+        document.querySelectorAll(
+          'nav[aria-label="Main"] a[aria-current="page"]',
+        ),
+      )
+        .find(link => link.getClientRects().length > 0)
+        ?.scrollIntoView({block: 'nearest', inline: 'nearest'});
     });
     return () => cancelAnimationFrame(frame);
-  }, [route]);
+  }, [route, menu]);
   const toggleGroup = (group: string) =>
     setExpandedGroups(current => {
       const expanded = current ?? (currentGroup ? [currentGroup] : []);
@@ -301,10 +311,8 @@ export function Shell({
         : [...expanded, group];
     });
   const navBody = (surface: 'desktop' | 'mobile') => (
-    <div className="flex-1 overflow-y-auto px-2 pb-4">
+    <div className="workspace-nav-scroll flex-1 overflow-y-auto px-3 pb-4">
       {groups.map(g => {
-        const items = g.items.filter(x => x.show);
-        if (!items.length) return null;
         const sectionId = `${surface}-nav-${g.group
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')}`;
@@ -325,14 +333,14 @@ export function Shell({
                 aria-expanded={expanded}
                 aria-controls={`${sectionId}-links`}
                 onClick={() => toggleGroup(g.group)}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded px-2 text-left text-sm font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="workspace-nav-group flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm font-semibold"
               >
                 <span>{g.group}</span>
                 <ChevronDown
                   aria-hidden="true"
                   size={16}
                   className={cn(
-                    'shrink-0 transition-transform',
+                    'shrink-0 motion-safe:transition-transform',
                     expanded && 'rotate-180',
                   )}
                 />
@@ -340,26 +348,27 @@ export function Shell({
             </h2>
             <ul
               id={`${sectionId}-links`}
-              className={cn('usa-sidenav [&_a]:py-2!', !expanded && 'hidden')}
+              className="space-y-0.5"
               hidden={!expanded}
             >
-              {items.map(x => (
-                <li key={x.to} className={cn('usa-sidenav__item')}>
+              {g.items.map(x => (
+                <li key={x.to}>
                   <a
                     href={'#' + x.to}
                     onClick={e => {
                       e.preventDefault();
                       go(x.to);
                     }}
-                    className={cn(active(x.to) && 'usa-current')}
+                    className="workspace-nav-link flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm"
                     aria-current={active(x.to) ? 'page' : undefined}
                   >
-                    <span className="display-flex flex-align-center">
-                      <span className="flex-1">{x.label}</span>
-                      {!!x.badge && (
-                        <span className="usa-tag margin-left-1">{x.badge}</span>
-                      )}
+                    <span aria-hidden="true" className="shrink-0">
+                      {x.icon ?? <ChevronRight size={16} />}
                     </span>
+                    <span className="min-w-0 flex-1">{x.label}</span>
+                    {!!x.badge && (
+                      <span className="workspace-nav-count">{x.badge}</span>
+                    )}
                   </a>
                 </li>
               ))}
@@ -375,32 +384,41 @@ export function Shell({
       ? 'Case details'
       : routeKey === 'manual' || routeKey === 'chat'
         ? 'Living policy manual'
-        : (S.me?.pages?.find(p => p.key === routeKey)?.label ?? 'Home');
+        : (S.me?.pages?.find(p => p.key === routeKey)?.label ??
+          (routeKey ? 'Page' : 'Home'));
+  const isProduction = S.pub?.environment === 'production';
+  const environmentLabel = isProduction
+    ? 'Production'
+    : S.pub?.environment === 'training'
+      ? 'Training environment'
+      : 'Test environment';
   const navFoot = (
-    <div className="border-t p-3 text-sm">
+    <div className="workspace-nav-foot shrink-0 border-t p-4 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
       {S.me?.softwareOwner?.enabled && (
-        <p className="mt-1 text-xs leading-5">
+        <p className="workspace-nav-muted mt-1 text-xs leading-5">
           Software owner ·{' '}
           {S.me.softwareOwner.soloApproval
             ? 'explicitly authorized solo approval'
             : 'independent approval required'}
         </p>
       )}
-      <div>{S.me?.user?.roles?.map(roleName).join(', ')}</div>
-      <a
-        href="#/account"
-        onClick={e => {
-          e.preventDefault();
-          go('/account');
-        }}
-        aria-current={route.startsWith('/account') ? 'page' : undefined}
-        className="usa-link margin-top-1 block"
-      >
-        My account
-      </a>
-      <HelpButton className="usa-button usa-button--unstyled margin-top-1 text-left text-sm" />
-      <div className="mt-2 flex gap-2">
+      <div className="workspace-nav-muted max-h-14 overflow-y-auto">
+        {S.me?.user?.roles?.map(roleName).join(', ')}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3">
+        <a
+          href="#/account"
+          onClick={e => {
+            e.preventDefault();
+            go('/account');
+          }}
+          aria-current={route.startsWith('/account') ? 'page' : undefined}
+          className="workspace-nav-utility inline-flex min-h-11 items-center underline-offset-4"
+        >
+          My account
+        </a>
+        <HelpButton className="workspace-nav-utility min-h-11 text-left underline-offset-4" />
         <button
           type="button"
           onClick={async () => {
@@ -410,7 +428,7 @@ export function Shell({
               toast.error((e as Error).message);
             }
           }}
-          className="usa-button usa-button--outline margin-top-1"
+          className="workspace-nav-utility min-h-11 underline-offset-4"
         >
           Sign out
         </button>
@@ -418,7 +436,7 @@ export function Shell({
     </div>
   );
   return (
-    <div className="flex min-h-screen">
+    <div className="workspace-shell flex min-h-screen">
       <a
         href="#main"
         onClick={e => {
@@ -431,20 +449,24 @@ export function Shell({
       </a>
       <nav
         aria-label="Main"
-        className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background text-foreground md:flex"
+        className="workspace-rail sticky top-0 hidden h-dvh w-60 shrink-0 flex-col lg:flex xl:w-64"
       >
         <BrandMark />
-        {/* The bottom border marks where the menu list scrolls, so a link that scrolls up reads as cut off by the list's edge, not hidden under the button. */}
-        <div className="border-b px-2 pb-2 pt-1">
+        <div className="px-3 pt-4 pb-2">
           <button
             type="button"
             onClick={() => setJump(true)}
-            className="usa-button usa-button--outline m-0! flex w-full! items-center justify-between gap-2 px-3! text-left text-[1rem]!"
+            className="workspace-rail-search flex min-h-11 w-full items-center gap-2 rounded-md border px-2.5 text-left text-sm"
+            aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
           >
-            <span className="min-w-0">Find a page or case</span>
-            <kbd className="shrink-0 whitespace-nowrap font-sans text-xs">
-              Ctrl / ⌘ K
+            <Search aria-hidden="true" size={16} className="shrink-0" />
+            <span className="min-w-0 flex-1">Find a page or case</span>
+            <kbd
+              aria-hidden="true"
+              className="workspace-nav-muted hidden shrink-0 xl:block"
+            >
+              ⌘/Ctrl K
             </kbd>
           </button>
         </div>
@@ -452,75 +474,91 @@ export function Shell({
         {navFoot}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <aside
-          aria-label="Environment notice"
-          className="usa-alert usa-alert--warning usa-alert--slim"
-          style={{margin: 0}}
-        >
-          <div className="usa-alert__body">
-            <p className="usa-alert__text">
-              {S.pub?.environment === 'production' ? (
-                <>
-                  <b>Production.</b> Live cases.
-                </>
-              ) : (
-                <>
-                  <b>
-                    {S.pub?.environment === 'training'
-                      ? 'Training environment.'
-                      : 'Test environment.'}
-                  </b>{' '}
-                  Synthetic cases only.
-                  <span className="hidden md:inline">
-                    {' '}
-                    Nothing here is a real case or is sent to the Federal
-                    office.{' '}
-                    {S.ref?.figures?.unchecked
-                      ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} benefit figures in the rules are not yet checked against their source. See Rules and sources.`
-                      : 'All benefit figures in the rules are checked against their source.'}
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-        </aside>
-        <header className="flex items-center gap-2 border-b bg-background px-2 py-1 text-foreground md:hidden">
+        <header className="workspace-topbar flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setMenu(true)}
             aria-expanded={menu}
             aria-haspopup="dialog"
             aria-label="Open menu"
-            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded px-2 hover:bg-muted"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border px-2 hover:bg-muted lg:hidden"
           >
             <Menu size={20} />
             <span className="text-sm font-bold">Menu</span>
           </button>
-          <div className="flex min-w-0 flex-1 flex-col leading-tight">
-            <span className="truncate text-xs text-muted-foreground">
+          <div className="flex min-w-0 flex-1 flex-col leading-tight lg:hidden">
+            <span className="truncate text-sm text-muted-foreground">
               {S.pub?.brand?.product}
             </span>
-            <span className="truncate text-sm font-semibold">
+            <span
+              className="truncate text-sm font-semibold"
+              aria-current="page"
+            >
               {currentPageLabel}
             </span>
           </div>
+          <nav aria-label="Location" className="hidden min-w-0 flex-1 lg:block">
+            <ol className="flex flex-wrap items-center gap-2 text-sm">
+              <li>
+                {route === '/' ? (
+                  <span aria-current="page" className="font-semibold">
+                    Home
+                  </span>
+                ) : (
+                  <a href="#/" className="workspace-utility-link">
+                    Home
+                  </a>
+                )}
+              </li>
+              {route !== '/' && (
+                <>
+                  {currentGroup && (
+                    <li className="flex items-center gap-2 text-muted-foreground">
+                      <ChevronRight aria-hidden="true" size={14} />
+                      {currentGroup}
+                    </li>
+                  )}
+                  <li className="flex items-center gap-2 font-semibold">
+                    <ChevronRight aria-hidden="true" size={14} />
+                    <span aria-current="page">{currentPageLabel}</span>
+                  </li>
+                </>
+              )}
+            </ol>
+          </nav>
           <button
             type="button"
             onClick={() => setJump(true)}
             aria-label="Find a page or case"
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border px-2 hover:bg-muted lg:hidden"
           >
             <Search aria-hidden="true" size={20} />
           </button>
+          <aside
+            aria-label="Environment notice"
+            className="workspace-environment flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm sm:w-auto"
+          >
+            <span
+              className={cn(
+                'workspace-environment-tag',
+                isProduction && 'is-production',
+              )}
+            >
+              {environmentLabel}
+            </span>
+            <span className="text-muted-foreground">
+              {isProduction ? 'Live cases' : 'Training and test cases only'}
+            </span>
+          </aside>
         </header>
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetContent
             side="left"
-            className="flex w-72 flex-col border-0 bg-background p-0 text-foreground"
+            className="workspace-rail flex w-80 max-w-[90vw] flex-col gap-0 border-0 p-0"
           >
-            <SheetTitle className="px-4 pt-4 text-sm font-bold text-foreground">
+            <SheetTitle className="px-4 py-3 text-sm font-bold text-inherit">
               Menu
             </SheetTitle>
             <SheetDescription className="sr-only">
@@ -537,17 +575,32 @@ export function Shell({
         <main
           id="main"
           tabIndex={-1}
-          className="outline-hidden mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
+          className="workspace-content outline-hidden mx-auto w-full min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
+          {!isProduction && !!S.ref?.figures?.unchecked && (
+            <p className="workspace-reference-note mb-4 rounded-md border px-3 py-2 text-sm">
+              {S.ref.figures.unchecked} of {S.ref.figures.inForce} benefit
+              figures have not been checked against the source yet.
+              {canOpen('rules') && (
+                <>
+                  {' '}
+                  <a href="#/rules" className="workspace-utility-link">
+                    See Rules and sources
+                  </a>
+                  .
+                </>
+              )}
+            </p>
+          )}
           <RecheckSignIn />
           <AccountNotices />
           {children}
         </main>
         <footer
           aria-label="Site identifier"
-          className="border-t bg-muted px-4 py-3 text-sm text-muted-foreground md:px-8"
+          className="workspace-topbar border-t border-border px-4 py-4 text-sm text-muted-foreground sm:px-6 lg:px-8"
         >
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <div className="mx-auto flex max-w-[100rem] flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <p>
               <span className="font-bold text-foreground">
                 {S.pub?.brand?.agency}

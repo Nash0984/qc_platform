@@ -100,6 +100,8 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
+    const screenshots = 'generated-artifacts/reports/verification';
+    mkdirSync(screenshots, {recursive: true});
     for (const [width, height] of [
       [1280, 900],
       [768, 900],
@@ -110,10 +112,36 @@ test('a reviewer opens the next task and returns to the worklist across screen s
       await page
         .getByText(`${next.label} — ${next.head}`, {exact: true})
         .waitFor();
+      assert.ok(
+        await page.locator('.workspace-page-head.is-featured').isVisible(),
+      );
+      if (width === 1280) {
+        await page.getByRole('navigation', {name: 'Location'}).waitFor();
+        await page.screenshot({path: `${screenshots}/workspace-home.png`});
+      } else {
+        await page.getByRole('button', {name: 'Open menu'}).click();
+        await page.getByRole('dialog', {name: 'Menu', exact: true}).waitFor();
+        await page.keyboard.press('Escape');
+        await page
+          .getByRole('dialog', {name: 'Menu', exact: true})
+          .waitFor({state: 'hidden'});
+        if (width === 390)
+          await page.screenshot({
+            path: `${screenshots}/workspace-home-phone.png`,
+          });
+      }
       await page.getByRole('button', {name: action.label, exact: true}).click();
       await page
         .getByRole('tab', {name: 'Field investigation', exact: true})
         .waitFor();
+      await page.getByRole('tablist', {name: 'Case sections'}).waitFor();
+      if (width === 1280) {
+        await page
+          .getByRole('navigation', {name: 'Location'})
+          .getByText('Case details', {exact: true})
+          .waitFor();
+        await page.screenshot({path: `${screenshots}/workspace-case.png`});
+      }
       assert.equal(
         await page
           .getByRole('tab', {name: 'Field investigation', exact: true})

@@ -177,6 +177,14 @@ test('the living manual presents source-grounded chat alongside the source', asy
         `manual stays within the viewport at ${width}px`,
       );
     }
+    const desktopReader = await page.locator('#manual-reader').boundingBox();
+    const desktopChat = await page
+      .locator('#manual-conversation')
+      .boundingBox();
+    assert.ok(
+      desktopReader && desktopChat && desktopChat.x > desktopReader.x,
+      'the reader and conversation sit side by side when space allows',
+    );
     await page.setViewportSize({width: 1280, height: 900});
     await page.evaluate('window.scrollTo(0, 0)');
     await page.screenshot({
@@ -244,6 +252,10 @@ test('the living manual presents source-grounded chat alongside the source', asy
       'document.documentElement.scrollWidth <= innerWidth + 1',
     );
     assert.ok(noOverflow, 'phone layout has no horizontal page overflow');
+    await page.getByRole('button', {name: 'Go to policy chat'}).press('Enter');
+    await page.locator('#chat-q:focus').waitFor();
+    await page.getByRole('button', {name: 'Back to reading'}).press('Enter');
+    await page.locator('#manual-reader:focus').waitFor();
     await page
       .getByRole('button', {name: 'Ask about this section'})
       .first()

@@ -14,8 +14,9 @@ import {publishableKeyFromHost} from '@clerk/react/internal';
 import {shadcn} from '@clerk/themes';
 import {Switch, Route, Router as WouterRouter, useLocation} from 'wouter';
 import {api, ApiError, S, registerClerkSignOut} from '@/lib/api';
-import {useStepUp} from '@/lib/hooks';
+import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
+import {SignInFrame} from './sign_in_frame';
 
 declare global {
   interface ImportMetaEnv {
@@ -88,6 +89,15 @@ function SessionLifecycle() {
   return null;
 }
 
+function ClerkEntryFrame({children}: {children: ReactNode}) {
+  const {data} = useApi<NonNullable<typeof S.pub>>('/api/config/public');
+  return (
+    <SignInFrame product={data?.brand?.product} agency={data?.brand?.agency}>
+      {children}
+    </SignInFrame>
+  );
+}
+
 function ProviderRoutes({children}: {children: ReactNode}) {
   const [, setLocation] = useLocation();
   const clerkPubKey = publishableKeyFromHost(
@@ -100,32 +110,34 @@ function ProviderRoutes({children}: {children: ReactNode}) {
       ? path.slice(basePath.length) || '/'
       : path;
   const page = (signup: boolean) => (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-6">
-      <h1 className="text-2xl font-semibold">QC Platform secure sign-in</h1>
-      <p className="max-w-md text-center text-muted-foreground">
-        For authorized staff. Creating a Clerk account does not grant QC
-        Platform access or ownership. Existing accounts must be explicitly
-        linked.
-      </p>
-      {signup ? (
-        <SignUp
-          routing="path"
-          path={`${basePath}/sign-up`}
-          signInUrl={`${basePath}/sign-in`}
-          forceRedirectUrl="/"
-        />
-      ) : (
-        <SignIn
-          routing="path"
-          path={`${basePath}/sign-in`}
-          signUpUrl={`${basePath}/sign-up`}
-          forceRedirectUrl="/"
-        />
-      )}
-      <a className="usa-link" href="/">
-        Return to QC Platform or use existing platform credentials
-      </a>
-    </main>
+    <ClerkEntryFrame>
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold">QC Platform secure sign-in</h1>
+        <p className="text-muted-foreground">
+          For authorized staff. Creating a Clerk account does not grant QC
+          Platform access or ownership. Existing accounts must be explicitly
+          linked.
+        </p>
+        {signup ? (
+          <SignUp
+            routing="path"
+            path={`${basePath}/sign-up`}
+            signInUrl={`${basePath}/sign-in`}
+            forceRedirectUrl="/"
+          />
+        ) : (
+          <SignIn
+            routing="path"
+            path={`${basePath}/sign-in`}
+            signUpUrl={`${basePath}/sign-up`}
+            forceRedirectUrl="/"
+          />
+        )}
+        <a className="usa-link" href="/">
+          Return to QC Platform or use existing platform credentials
+        </a>
+      </div>
+    </ClerkEntryFrame>
   );
   return (
     <ClerkProvider

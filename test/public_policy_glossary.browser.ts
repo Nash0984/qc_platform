@@ -318,15 +318,15 @@ test('signed-out visitors can read public definitions without receiving private 
   await stalled.getByText('Showing 14 of 14 terms.').waitFor();
 
   const missingScript = await browser.newPage();
-  await missingScript.route(
-    '**/assets/public_policy_glossary-*.js',
-    route => route.fulfill({status: 404}),
-    {times: 1},
+  const glossaryScript = /\/assets\/public_policy_glossary-[^/]+\.js$/;
+  await missingScript.route(glossaryScript, route =>
+    route.fulfill({status: 404}),
   );
   await missingScript.goto(glossaryUrl);
   await missingScript
     .getByRole('heading', {name: 'This page could not be loaded'})
     .waitFor();
+  await missingScript.unroute(glossaryScript);
   await missingScript.getByRole('button', {name: 'Reload the page'}).click();
   await missingScript.getByText('Showing 14 of 14 terms.').waitFor();
 });

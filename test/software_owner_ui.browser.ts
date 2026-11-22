@@ -203,9 +203,9 @@ test('every advertised page opens for an owner-only account, with usable desktop
     const mobileHeader = page
       .locator('header')
       .filter({has: page.getByRole('button', {name: 'Open menu'})});
-    const mobilePageLabel = mobileHeader.getByText('Living policy manual', {
-      exact: true,
-    });
+    const mobilePageLabel = mobileHeader
+      .locator('[aria-current="page"]:visible')
+      .filter({hasText: /^Living policy manual$/});
     await mobilePageLabel.waitFor({state: 'visible', timeout: 15_000});
     assert.ok(
       await mobilePageLabel.isVisible(),
@@ -220,9 +220,9 @@ test('every advertised page opens for an owner-only account, with usable desktop
     await mobileFinder.fill('Accounts');
     await page.getByRole('option', {name: 'Accounts', exact: true}).click();
     await page.waitForURL('**/#/accounts');
-    const mobileAccountsLabel = page
-      .locator('header')
-      .getByText('Accounts', {exact: true});
+    const mobileAccountsLabel = mobileHeader
+      .locator('[aria-current="page"]:visible')
+      .filter({hasText: /^Accounts$/});
     await mobileAccountsLabel.waitFor({state: 'visible', timeout: 15_000});
     assert.ok(
       await mobileAccountsLabel.isVisible(),
