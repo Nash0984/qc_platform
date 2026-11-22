@@ -15,7 +15,84 @@ import {Button} from '@/components/ui/button';
 import {ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {downloadCaseDocument} from './document_files';
 import {EvidenceDecision, evidenceOutcomes} from './case_evidence_decision';
-import type {EvidenceSheet as Sheet} from '../../../../contracts/case_evidence';
+import {frequencyLabels} from './wage_evidence_source_fields';
+import type {
+  EvidenceSheet as Sheet,
+  EvidenceSource,
+} from '../../../../contracts/case_evidence';
+
+function SourceHistory({source}: {source: EvidenceSource}) {
+  const observation = source.observation;
+  const [downloadError, setDownloadError] = useState('');
+  return (
+    <li className="space-y-1">
+      {(!!source.employerName || !!source.payFrequency) && (
+        <p>
+          {source.employerName}
+          {source.employerName && source.payFrequency ? ' · ' : ''}
+          {source.payFrequency && frequencyLabels[source.payFrequency]}
+        </p>
+      )}
+      {source.kind === 'document' ? (
+        <>
+          <p>
+            {source.title} · Version {source.version}
+            {source.page ? ` · Page ${source.page}` : ''}
+          </p>
+          {(!!source.declaredPeriodStart || !!source.declaredPeriodEnd) && (
+            <p>
+              Declared period: {source.declaredPeriodStart ?? 'not supplied'} to{' '}
+              {source.declaredPeriodEnd ?? 'not supplied'}.
+            </p>
+          )}
+          <Button
+            variant="link"
+            className="px-0"
+            onClick={() => {
+              setDownloadError('');
+              void downloadCaseDocument(
+                source.documentId,
+                source.version,
+              ).catch(e => setDownloadError(errText(e)));
+            }}
+          >
+            Download reviewed version {source.version}
+          </Button>
+          {downloadError && (
+            <p role="alert" className="text-bad">
+              {downloadError}
+            </p>
+          )}
+          {source.extraction && (
+            <p>
+              Original suggestion:{' '}
+              {money(source.extraction.suggestion.grossPayCents)} paid{' '}
+              {source.extraction.suggestion.paidOn}.
+            </p>
+          )}
+        </>
+      ) : (
+        <p>
+          Employer verification: {source.reference} · {source.observedOn}
+        </p>
+      )}
+      {observation?.unit === 'cents/payment' && (
+        <p>
+          Reviewed payment: {money(observation.grossPayCents)} on{' '}
+          {observation.paidOn}.
+          {observation.periodStart &&
+            ` Pay period: ${observation.periodStart} through ${observation.periodEnd}.`}
+        </p>
+      )}
+      {observation?.unit === 'cents/month' && (
+        <p>
+          Source monthly amount: {money(observation.amountCents)} per month,{' '}
+          {observation.periodStart} through {observation.periodEnd}.
+        </p>
+      )}
+    </li>
+  );
+}
 function EvidenceHistory({sheet}: {sheet: Sheet}) {
   return (
     <details className="mt-4">
@@ -46,52 +123,19 @@ function EvidenceHistory({sheet}: {sheet: Sheet}) {
               : ''}
           </p>
           <p>{r.reason}</p>
-          {r.source.kind === 'document' ? (
-            <>
-              <p>
-                {r.source.title} · Version {r.source.version}
-                {r.source.page ? ` · Page ${r.source.page}` : ''}
-              </p>
-              <Button
-                variant="link"
-                className="px-0"
-                onClick={() => {
-                  if (r.source.kind === 'document')
-                    void downloadCaseDocument(
-                      r.source.documentId,
-                      r.source.version,
-                    );
-                }}
-              >
-                Download reviewed version {r.source.version}
-              </Button>
-              {r.source.extraction && (
-                <p>
-                  Original suggestion:{' '}
-                  {money(r.source.extraction.suggestion.grossPayCents)} paid{' '}
-                  {r.source.extraction.suggestion.paidOn}.
-                </p>
-              )}
-            </>
-          ) : (
-            <p>
-              Employer verification: {r.source.reference} ·{' '}
-              {r.source.observedOn}
-            </p>
-          )}
+          <ol
+            className="list-decimal space-y-2 pl-5"
+            aria-label="Reviewed wage sources"
+          >
+            {r.sources.map((source, i) => (
+              <SourceHistory key={i} source={source} />
+            ))}
+          </ol>
           {r.fact && (
-            <>
-              <p>
-                Confirmed: {money(r.fact.amountCents)} per month,{' '}
-                {r.fact.periodStart} through {r.fact.periodEnd}.
-              </p>
-              {r.fact.payment && (
-                <p>
-                  Reviewed payment: {money(r.fact.payment.grossPayCents)} on{' '}
-                  {r.fact.payment.paidOn}.
-                </p>
-              )}
-            </>
+            <p>
+              Confirmed: {money(r.fact.amountCents)} per month,{' '}
+              {r.fact.periodStart} through {r.fact.periodEnd}.
+            </p>
           )}
           {sheet.applications
             .filter(a => a.review_id === r.id)
@@ -216,16 +260,19 @@ export function CaseEvidenceReview({
           )}
           {sheet.requirements.map(rule => {
             const latest = sheet.reviews.find(r => r.rule_id === rule.id);
-            const source = latest?.source;
             const current =
-              source?.kind !== 'document' ||
-              docs.some(
-                d =>
-                  d.id === source.documentId &&
-                  d.versions.at(-1)?.version === source.version &&
-                  !d.versions.at(-1)?.disposed &&
-                  d.state !== 'superseded',
-              );
+              latest?.sources.every(
+                source =>
+                  source.kind !== 'document' ||
+                  docs.some(
+                    d =>
+                      d.id === source.documentId &&
+                      d.versions.at(-1)?.version === source.version &&
+                      d.versions.at(-1)?.contentHash === source.contentHash &&
+                      !d.versions.at(-1)?.disposed &&
+                      !['superseded', 'disposed'].includes(d.state),
+                  ),
+              ) ?? false;
             const applicable =
               !!latest?.fact &&
               latest.rule_version.digest === rule.digest &&
@@ -259,11 +306,12 @@ export function CaseEvidenceReview({
                 )}
                 {sheet.canVerify && (
                   <EvidenceDecision
-                    key={`${rule.digest}:${docs.map(d => `${d.id}:${d.versions.at(-1)?.version}:${d.versions.at(-1)?.disposed}`).join(',')}`}
+                    key={`${caseId}:${sheet.caseVersion}:${rule.digest}:${docs.map(d => `${d.id}:${d.state}:${d.versions.at(-1)?.version}:${d.versions.at(-1)?.contentHash}:${d.versions.at(-1)?.disposed}`).join(',')}`}
                     path={path}
                     rule={rule}
                     sheet={sheet}
                     docs={docs}
+                    latestReviewId={latest?.id ?? null}
                     saved={refresh}
                   />
                 )}

@@ -14,6 +14,7 @@ import {once} from 'node:events';
 import {createServer} from 'node:net';
 import {test} from 'node:test';
 import {apiEnv} from './support.js';
+import {workCase} from './case_work_fixture.js';
 import {
   caseEvidenceFixture,
   payImage,
@@ -27,12 +28,62 @@ import {
   errorCode,
 } from './case_evidence_fixture.js';
 import {parseWagePage} from '../server/domain/documents/wage_extraction.js';
+import {
+  readEvidenceReview,
+  type StoredEvidenceReview,
+} from '../server/domain/documents/evidence_rules.js';
 
 const fact = (amountCents: number) => ({
   amountCents,
   unit: 'cents/month',
   periodStart: '2026-10-01',
   periodEnd: '2026-10-31',
+});
+
+test('the original single-document history keeps its reviewed payment and document version', () => {
+  const source = {
+    kind: 'document' as const,
+    documentId: randomUUID(),
+    version: 3,
+    contentHash: 'original-content-hash',
+    title: 'Historical pay record',
+    declaredPeriodStart: '2026-09-26',
+    declaredPeriodEnd: '2026-10-09',
+  };
+  const observation = {
+    unit: 'cents/payment' as const,
+    grossPayCents: 23500,
+    paidOn: '2026-10-16',
+  };
+  const monthly = {...fact(66000), unit: 'cents/month' as const};
+  const prior: StoredEvidenceReview = {
+    id: randomUUID(),
+    case_version: 2,
+    rule_id: 'snap.qc.evidence.wages',
+    rule_version: {
+      id: 'snap.qc.evidence.wages',
+      title: 'Verify wages',
+      jurisdiction: 'US',
+      effective: {from: '2026-10-01'},
+      digest: 'e'.repeat(64),
+      citation: 'FNA Handbook 310 §1021.1',
+      quote: 'Obtain verification from the employer or examine pay stubs.',
+      target: 'case.sq.earned',
+      acceptedDocumentTypes: ['PAYSTUB'],
+      allowEmployerVerification: true,
+      instructions: 'Verify the amount and frequency.',
+    },
+    source,
+    outcome: 'confirmed',
+    reason: 'Verified the monthly amount.',
+    reviewed_by: 'prior-verifier',
+    reviewed_at: '2026-10-29T12:00:00Z',
+    fact: {...monthly, payment: observation},
+  };
+  const history = readEvidenceReview(prior);
+  assert.deepEqual(history.sources, [{...source, observation}]);
+  assert.deepEqual(history.fact, monthly);
+  assert.deepEqual(prior.fact?.payment, observation);
 });
 
 test('OCR refuses low-confidence, incomplete, and contradictory pay fields', () => {
@@ -62,7 +113,7 @@ test('OCR refuses low-confidence, incomplete, and contradictory pay fields', () 
 });
 
 test(
-  'approved wage evidence enters a case calculation only after independent review and deliberate application',
+  'weekly and biweekly wage records and employer contacts support one monthly QC figure and require re-verification when a source changes',
   {timeout: 90_000},
   async t => {
     const e = await apiEnv();
@@ -165,14 +216,20 @@ test(
     const manual = {
       ...selector,
       caseVersion: sheet.caseVersion,
+      previousReviewId: null,
       outcome: 'confirmed',
       reason:
         'Independently verified the full monthly wage through the payroll record.',
-      source: {
-        kind: 'employer',
-        reference: 'Test payroll call record',
-        observedOn: '2026-10-26',
-      },
+      sources: [
+        {
+          kind: 'employer',
+          reference: 'Test payroll call record',
+          observedOn: '2026-10-26',
+          employerName: 'Harbor Grocery',
+          payFrequency: 'monthly',
+          observation: fact(66000),
+        },
+      ],
       fact: fact(66000),
     };
     const decisionPath = `${path}/decisions`;
@@ -184,11 +241,14 @@ test(
       errorCode(
         await e.call(supervisor, 'POST', decisionPath, {
           ...manual,
-          source: {
-            kind: 'document',
-            documentId: manualDoc.documentId,
-            version: 1,
-          },
+          sources: [
+            ...manual.sources,
+            {
+              kind: 'document',
+              documentId: manualDoc.documentId,
+              version: 1,
+            },
+          ],
         }),
       ),
       'own_upload',
@@ -232,6 +292,16 @@ test(
       66000,
     );
     const doc = await okay<UploadReply>(reviewer, 'POST', uploadPath, original);
+    const earlierPay = await okay<UploadReply>(reviewer, 'POST', uploadPath, {
+      ...original,
+      title: 'Previous biweekly pay record',
+      fileName: 'october-2.png',
+      periodStart: '2026-09-14',
+      periodEnd: '2026-09-27',
+      contentBase64: (
+        await payImage(['Gross Pay: $238.00', 'Pay Date: 10/02/2026'])
+      ).toString('base64'),
+    });
     const extractionRequest = {
       ...selector,
       documentId: doc.documentId,
@@ -312,22 +382,115 @@ test(
       version: 1,
       page: 1,
       extractionId: extracted.extractionId,
+      employerName: 'Harbor Grocery',
+      payFrequency: 'biweekly',
+      observation: {
+        paidOn: '2026-10-16',
+        grossPayCents: 24200,
+        unit: 'cents/payment',
+        periodStart: '2026-09-28',
+        periodEnd: '2026-10-11',
+      },
+    };
+    const earlierSource = {
+      kind: 'document',
+      documentId: earlierPay.documentId,
+      version: 1,
+      employerName: 'Harbor Grocery',
+      payFrequency: 'biweekly',
+      observation: {
+        paidOn: '2026-10-02',
+        grossPayCents: 23800,
+        unit: 'cents/payment',
+        periodStart: '2026-09-14',
+        periodEnd: '2026-09-27',
+      },
+    };
+    const otherEmployer = {
+      kind: 'employer',
+      employerName: 'Maple Studio',
+      payFrequency: 'weekly',
+      reference: 'Weekly payroll summary 41',
+      observedOn: '2026-11-03',
+      observation: fact(24000),
+    };
+    const contact = {
+      kind: 'employer',
+      employerName: 'Harbor Grocery',
+      payFrequency: 'biweekly',
+      reference: 'Payroll reconciliation 12',
+      observedOn: '2026-11-02',
     };
     const corrected = {
       ...manual,
       caseVersion: m.version,
-      source,
+      previousReviewId: manualReview.id,
+      sources: [source, earlierSource, otherEmployer, contact],
       reason:
-        'Corrected the payment from the inspected page and established the full month from verified payroll details.',
-      fact: {
-        ...fact(72000),
-        payment: {
-          paidOn: '2026-10-16',
-          grossPayCents: 24200,
-          unit: 'cents/payment',
-        },
-      },
+        'For this case the payroll reconciliation confirms the two October grocery payments are the full amount budgeted. The second employer confirmed $240 for the month across its weekly payroll.',
+      fact: fact(72000),
     };
+    const postDecision = (body: unknown) =>
+      e.call(supervisor, 'POST', decisionPath, body);
+    assert.equal((await postDecision({...corrected, sources: []})).status, 400);
+    assert.equal(
+      (
+        await postDecision({
+          ...corrected,
+          sources: [
+            source,
+            {
+              ...earlierSource,
+              observation: {
+                ...earlierSource.observation,
+                periodStart: '2026-10-02',
+              },
+            },
+          ],
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      errorCode(
+        await postDecision({
+          ...corrected,
+          sources: [source, earlierSource, source],
+        }),
+      ),
+      'duplicate_source',
+    );
+    assert.equal(
+      errorCode(
+        await postDecision({...corrected, sources: [source, contact, contact]}),
+      ),
+      'duplicate_source',
+    );
+    assert.equal(
+      errorCode(
+        await postDecision({
+          ...corrected,
+          sources: [
+            source,
+            {...earlierSource, extractionId: extracted.extractionId},
+          ],
+        }),
+      ),
+      'wrong_extraction',
+    );
+    assert.equal(
+      errorCode(
+        await postDecision({
+          ...corrected,
+          sources: [{...source, observation: undefined}, earlierSource],
+        }),
+      ),
+      'payment_review_required',
+    );
+    assert.equal(
+      errorCode(await postDecision({...corrected, sources: [contact]})),
+      'wage_source_details_required',
+    );
     const confirmed = await okay<DecisionReply>(
       supervisor,
       'POST',
@@ -359,9 +522,19 @@ test(
     assert.equal(after.data.wageEvidenceReviewId, confirmed.id);
     const history = await okay<EvidenceSheet>(reviewer, 'GET', path);
     const recorded = history.reviews[0];
-    assert.equal(recorded.source.kind, 'document');
-    assert.equal(recorded.source.extraction?.suggestion.grossPayCents, 24000);
-    assert.equal(recorded.fact?.payment?.grossPayCents, 24200);
+    assert.equal(recorded.sources.length, 4);
+    const [first, second, third, fourth] = recorded.sources;
+    assert.equal(first.kind, 'document');
+    assert.match(first.contentHash, /^[a-f0-9]{64}$/);
+    assert.equal(first.extraction?.suggestion.grossPayCents, 24000);
+    assert.deepEqual(first.observation, source.observation);
+    assert.equal(second.kind, 'document');
+    assert.equal(second.version, 1);
+    assert.equal(second.declaredPeriodStart, '2026-09-14');
+    assert.equal(second.declaredPeriodEnd, '2026-09-27');
+    assert.deepEqual(second.observation, earlierSource.observation);
+    assert.deepEqual(third, otherEmployer);
+    assert.deepEqual(fourth, contact);
     assert.equal(history.reviews[0].rule_version.digest, rule.digest);
     assert.equal(history.applications[0].case_version, applied.version);
     assert.equal(history.applications[0].calculation.result.b.L[1], 72000);
@@ -373,10 +546,13 @@ test(
     );
     assert.ok(history.applications[0].calculation.proofs.length);
     const replacement = await okay<UploadReply>(reviewer, 'POST', uploadPath, {
-      documentId: doc.documentId,
+      documentId: earlierPay.documentId,
       mediaType: original.mediaType,
       fileName: 'corrected.png',
-      contentBase64: original.contentBase64,
+      periodStart: '2026-09-15',
+      contentBase64: (
+        await payImage(['Gross Pay: $258.00', 'Pay Date: 10/02/2026'])
+      ).toString('base64'),
     });
     assert.equal(replacement.version, 2);
     assert.equal(
@@ -384,6 +560,7 @@ test(
         await e.call(supervisor, 'POST', decisionPath, {
           ...corrected,
           caseVersion: applied.version,
+          previousReviewId: confirmed.id,
         }),
       ),
       'evidence_version_changed',
@@ -397,6 +574,15 @@ test(
     assert.match(stale.calculationBlocked ?? '', /Re-verify/);
     assert.equal(
       errorCode(
+        await e.call(reviewer, 'POST', `${path}/apply`, {
+          reviewId: confirmed.id,
+          caseVersion: applied.version,
+        }),
+      ),
+      'evidence_reverification_required',
+    );
+    assert.equal(
+      errorCode(
         await e.call(reviewer, 'PATCH', `/api/cases/${caseId}`, {
           version: applied.version,
           patch: {compReviewed: true},
@@ -404,14 +590,29 @@ test(
       ),
       'evidence_reverification_required',
     );
+    const revisedSources = [
+      source,
+      {
+        ...earlierSource,
+        version: 2,
+        observation: {
+          ...earlierSource.observation,
+          grossPayCents: 25800,
+          periodStart: '2026-09-15',
+        },
+      },
+      otherEmployer,
+      contact,
+    ];
     const reverified = await okay<DecisionReply>(
       supervisor,
       'POST',
       decisionPath,
       {
-        ...manual,
+        ...corrected,
         caseVersion: applied.version,
-        source: {kind: 'document', documentId: doc.documentId, version: 2},
+        previousReviewId: confirmed.id,
+        sources: revisedSources,
         fact: fact(74000),
       },
     );
@@ -434,14 +635,50 @@ test(
       'POST',
       decisionPath,
       {
-        ...manual,
+        ...corrected,
         caseVersion: beforeConflict.summary.version,
+        previousReviewId: reverified.id,
         outcome: 'contradictory',
         fact: undefined,
         reason:
-          'The replacement and employer record disagree on the pay date; more verification is needed.',
-        source: {kind: 'document', documentId: doc.documentId, version: 2},
+          'Maple Studio called back to correct its prior payroll summary. Its October figure no longer agrees with the source used in the confirmation.',
+        sources: [
+          {
+            ...otherEmployer,
+            observedOn: '2026-11-09',
+            observation: fact(30000),
+          },
+        ],
       },
+    );
+    assert.equal(
+      errorCode(
+        await postDecision({
+          ...corrected,
+          caseVersion: beforeConflict.summary.version,
+          previousReviewId: reverified.id,
+        }),
+      ),
+      'evidence_decision_changed',
+      'a stale decision form cannot overwrite a recorded contact correction',
+    );
+    const timeline = await okay<EvidenceSheet>(reviewer, 'GET', path);
+    assert.equal(timeline.reviews[0].sources[0].kind, 'employer');
+    assert.deepEqual(timeline.reviews[0].sources[0].observation, fact(30000));
+    assert.deepEqual(
+      timeline.reviews.find(r => r.id === confirmed.id)?.sources,
+      recorded.sources,
+    );
+    const priorFile = await okay<{contentBase64: string}>(
+      reviewer,
+      'GET',
+      `/api/documents/${earlierPay.documentId}/content?version=1`,
+    );
+    assert.equal(
+      priorFile.contentBase64,
+      (await payImage(['Gross Pay: $238.00', 'Pay Date: 10/02/2026'])).toString(
+        'base64',
+      ),
     );
     assert.equal(
       errorCode(
@@ -461,6 +698,55 @@ test(
     assert.equal(unresolved.summary.disposition, before.summary.disposition);
     assert.equal(unresolved.summary.stage, before.summary.stage);
     assert.equal(unresolved.data.sq.earned, 74000);
+    const confirmedContact = {
+      ...otherEmployer,
+      observedOn: '2026-11-12',
+      observation: fact(30000),
+    };
+    const resolved = await okay<DecisionReply>(
+      supervisor,
+      'POST',
+      decisionPath,
+      {
+        ...corrected,
+        previousReviewId: conflict.id,
+        caseVersion: unresolved.summary.version,
+        sources: [
+          revisedSources[0],
+          revisedSources[1],
+          confirmedContact,
+          contact,
+        ],
+        fact: fact(80000),
+        reason:
+          'Compared both corrected grocery records with the October reconciliation and separately resolved the weekly employer’s corrected monthly total.',
+      },
+    );
+    await okay<ApplyReply>(reviewer, 'POST', `${path}/apply`, {
+      reviewId: resolved.id,
+      caseVersion: unresolved.summary.version,
+    });
+    await workCase(
+      e.svc,
+      await e.auth.principalOf(
+        e.seeded.ids['reviewer1@demo.example'],
+        2,
+        new Date(),
+      ),
+      caseId,
+    );
+    await okay(supervisor, 'POST', `/api/cases/${caseId}/clearance`, {
+      decision: 'cleared',
+    });
+    const cleared = await okay<EvidenceSheet>(reviewer, 'GET', path);
+    assert.equal(cleared.canVerify, false);
+    assert.equal(cleared.appliedReviewId, resolved.id);
+    assert.deepEqual(cleared.reviews[0].sources[2], confirmedContact);
+    const frozen = cleared.applications.find(
+      a => a.review_id === resolved.id,
+    )?.frozen_rounds;
+    assert.equal(frozen?.length, 1);
+    assert.equal(frozen[0].calculation.result.b.L[1], 80000);
     const audit = await e.db.query<{action: string; detail: string}>(
       'SELECT action,detail FROM audit_log WHERE resource_id=$1 AND action LIKE $2 ORDER BY seq',
       [caseId, 'case.evidence.%'],

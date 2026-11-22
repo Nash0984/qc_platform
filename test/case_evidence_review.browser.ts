@@ -20,11 +20,12 @@ import {
   proposeWageRule,
   type CaseReply,
   type EvidenceSheet,
+  type UploadReply,
 } from './case_evidence_fixture.js';
 import {apiEnv, BASE_URL, WEB_ROOT, type Jar} from './support.js';
 
 test(
-  'staff verify manual and extracted wage evidence on the case screen',
+  'staff combine multiple employers and pay cycles on the wage sheet, then re-verify a changed source',
   {timeout: 100_000},
   async t => {
     const e = await apiEnv();
@@ -74,16 +75,38 @@ test(
     await verifier
       .getByText(/FNA Handbook 310.*1021\.1.*Effective 2026-10-01/)
       .waitFor();
-    const choose = async (label: string, value: string) => {
-      const select = verifier.getByRole('combobox', {name: label});
+    const sourceRow = (n: number) =>
+      verifier.getByRole('group', {name: `Source ${n}`, exact: true});
+    const choose = async (label: string, value: string, row = 1) => {
+      const select = sourceRow(row).getByRole('combobox', {name: label});
       await select.focus();
       await select.selectOption({label: value});
     };
-    await choose('Evidence source', 'Employer verification');
-    await verifier
-      .getByLabel('Employer verification reference')
-      .fill('Test payroll record 101');
-    await verifier.getByLabel('Employer evidence date').fill('2026-10-19');
+    const employer = async (
+      row: number,
+      name: string,
+      frequency: string,
+      reference: string,
+      gross: string,
+    ) => {
+      const group = sourceRow(row);
+      await choose('Evidence source', 'Employer verification', row);
+      await group.getByLabel('Employer name').fill(name);
+      await choose('Pay frequency', frequency, row);
+      await group.getByLabel('Employer verification reference').fill(reference);
+      await group.getByLabel('Employer contact date').fill('2026-11-03');
+      await choose('Amount shown by this source', 'Gross monthly amount', row);
+      await group.getByLabel('Source gross monthly amount ($)').fill(gross);
+      await group.getByLabel('Source period start').fill('2026-10-01');
+      await group.getByLabel('Source period end').fill('2026-10-31');
+    };
+    await employer(
+      1,
+      'Harbor Grocery',
+      'Monthly',
+      'Test payroll record 101',
+      '660',
+    );
     await verifier
       .getByLabel('Confirmed monthly gross earned income ($)')
       .fill('660');
@@ -123,6 +146,20 @@ test(
       .getByRole('button', {name: 'Upload the document', exact: true})
       .click();
     await worker.getByText('Document added', {exact: true}).waitFor();
+    const uploadPath = `/api/cases/${caseId}/documents`;
+    const previousPay = await payImage([
+      'Gross Pay: $238.00',
+      'Pay Date: 10/03/2026',
+    ]);
+    const previous = await okay<UploadReply>(reviewer, 'POST', uploadPath, {
+      docType: 'PAYSTUB',
+      title: 'Previous pay record',
+      fileName: 'previous.png',
+      mediaType: 'image/png',
+      periodStart: '2026-09-13',
+      periodEnd: '2026-09-26',
+      contentBase64: previousPay.toString('base64'),
+    });
     await verifier.reload();
     await standard.waitFor();
     await choose('Document reviewed', 'Case pay image (version 1)');
@@ -150,13 +187,40 @@ test(
     );
     await verifier.getByLabel('Reviewed gross payment ($)').fill('242.00');
     await verifier.getByLabel('Reviewed pay date').fill('2026-10-17');
+    await sourceRow(1).getByLabel('Employer name').fill('Harbor Grocery');
+    await choose('Pay frequency', 'Every two weeks');
+    await sourceRow(1).getByLabel('Source period start').fill('2026-09-27');
+    await sourceRow(1).getByLabel('Source period end').fill('2026-10-10');
+    const add = verifier.getByRole('button', {name: 'Add evidence source'});
+    await add.click();
+    await choose('Document reviewed', 'Previous pay record (version 1)', 2);
+    await sourceRow(2).getByLabel('Employer name').fill('Harbor Grocery');
+    await choose('Pay frequency', 'Every two weeks', 2);
+    await choose(
+      'Amount shown by this source',
+      'Gross amount for one payment',
+      2,
+    );
+    await sourceRow(2).getByLabel('Reviewed gross payment ($)').fill('238');
+    await sourceRow(2).getByLabel('Reviewed pay date').fill('2026-10-03');
+    await add.click();
+    await sourceRow(3).getByRole('button', {name: 'Remove source 3'}).click();
+    assert.equal(await sourceRow(3).count(), 0);
+    await add.click();
+    await employer(
+      3,
+      'Maple Studio',
+      'Weekly',
+      'Weekly payroll summary 41',
+      '240',
+    );
     await verifier
       .getByLabel('Confirmed monthly gross earned income ($)')
       .fill('720.00');
     await verifier
       .getByLabel('Reason for the evidence decision')
       .fill(
-        'Reviewed the original and corrected the payment; verified the entire month against payroll totals.',
+        'Corrected the scanned amount. The two grocery payments make up the verified October total for that employer; the studio confirmed its full October total separately.',
       );
     await verifier
       .getByRole('button', {name: 'Record evidence decision'})
@@ -175,6 +239,13 @@ test(
       .click();
     await worker.getByText(/Reviewed payment: \$242.*2026-10-17/).waitFor();
     await worker
+      .getByText(/Pay period: 2026-09-27 through 2026-10-10/)
+      .waitFor();
+    await worker.getByText('Maple Studio · Weekly').waitFor();
+    await worker
+      .getByText(/Source monthly amount: \$240.*2026-10-01/)
+      .waitFor();
+    await worker
       .getByText(/Calculation saved at case version/)
       .first()
       .click();
@@ -183,9 +254,15 @@ test(
       .waitFor();
     const review = await okay<EvidenceSheet>(reviewer, 'GET', path);
     const recorded = review.reviews[0];
-    assert.equal(recorded.source.kind, 'document');
-    assert.equal(recorded.source.extraction?.suggestion.paidOn, '2026-10-16');
-    assert.equal(recorded.fact?.payment?.paidOn, '2026-10-17');
+    assert.equal(recorded.sources.length, 3);
+    const [scanned, prior, weekly] = recorded.sources;
+    assert.equal(scanned.kind, 'document');
+    assert.equal(scanned.extraction?.suggestion.paidOn, '2026-10-16');
+    assert.equal(scanned.observation?.unit, 'cents/payment');
+    assert.equal(scanned.observation.paidOn, '2026-10-17');
+    assert.equal(prior.kind, 'document');
+    assert.equal(prior.documentId, previous.documentId);
+    assert.equal(weekly.kind, 'employer');
     for (const width of [390, 768, 1280]) {
       await worker.setViewportSize({width, height: 900});
       const overflow =
@@ -200,11 +277,11 @@ test(
         `case sheet overflows at ${width}px: ${overflow}`,
       );
     }
-    await okay(reviewer, 'POST', `/api/cases/${caseId}/documents`, {
-      documentId: recorded.source.documentId,
+    await okay(reviewer, 'POST', uploadPath, {
+      documentId: previous.documentId,
       mediaType: 'image/png',
       fileName: 'replacement.png',
-      contentBase64: png.toString('base64'),
+      contentBase64: previousPay.toString('base64'),
     });
     await worker.reload();
     await worker.getByText(/Re-verification required: the evidence/).waitFor();

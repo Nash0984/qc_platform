@@ -9,7 +9,6 @@
  * Access: same-agency case access; `doc:verify` for evidence review and extraction.
  */
 import {randomUUID} from 'node:crypto';
-import {z} from 'zod';
 import type {Audit} from '../../audit/chain.js';
 import type {AgencyConfig} from '../../config.js';
 import {one, q, type Db, type Queryable} from '../../db/client.js';
@@ -19,12 +18,14 @@ import type {CaseData, CaseService} from '../cases.js';
 import {DomainError} from '../errors.js';
 import {
   evidenceRules,
+  readEvidenceReview,
   resolveEvidenceRule,
   type EvidenceCalculation,
+  type StoredEvidenceReview,
 } from './evidence_rules.js';
+import {decisionSchema, extractSchema} from './evidence_decision_input.js';
 import type {
   EvidenceApplication,
-  EvidenceReview,
   EvidenceSource,
   WageSuggestion,
   EvidenceSheet,
@@ -37,63 +38,6 @@ import {
   OCR_MEDIA,
   readWageImage,
 } from './wage_extraction.js';
-
-const day = z.iso.date();
-const version = z.number().int().min(1);
-const ruleSelector = {
-  ruleId: z.string().max(160),
-  ruleDigest: z.string().regex(/^[0-9a-f]{64}$/),
-};
-const extractSchema = z
-  .object({...ruleSelector, documentId: z.uuid(), version})
-  .strict();
-const decisionSchema = z
-  .object({
-    ...ruleSelector,
-    caseVersion: version,
-    outcome: z.enum(['confirmed', 'insufficient', 'contradictory']),
-    reason: z.string().trim().min(5).max(1200),
-    source: z.discriminatedUnion('kind', [
-      z
-        .object({
-          kind: z.literal('document'),
-          documentId: z.uuid(),
-          version,
-          page: z.number().int().min(1).max(10000).optional(),
-          extractionId: z.uuid().optional(),
-        })
-        .strict(),
-      z
-        .object({
-          kind: z.literal('employer'),
-          reference: z.string().trim().min(3).max(200),
-          observedOn: day,
-        })
-        .strict(),
-    ]),
-    fact: z
-      .object({
-        amountCents: z.number().int().min(0).max(100_000_000),
-        unit: z.literal('cents/month'),
-        periodStart: day,
-        periodEnd: day,
-        payment: z
-          .object({
-            grossPayCents: z.number().int().min(0).max(100_000_000),
-            unit: z.literal('cents/payment'),
-            paidOn: day,
-          })
-          .strict()
-          .optional(),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict()
-  .refine(
-    v => (v.outcome === 'confirmed') === !!v.fact,
-    'Only a confirmed decision may include the confirmed monthly amount.',
-  );
 
 interface CaseRow {
   version: number;
@@ -172,7 +116,9 @@ export class CaseEvidenceService {
     });
     const c = await this.caseRow(this.db, caseId);
     const ctx = this.cases.qc.context(c.sample_month);
-    const reviews = await q<EvidenceReview & {reviewer_name: string | null}>(
+    const reviews = await q<
+      StoredEvidenceReview & {reviewer_name: string | null}
+    >(
       this.db,
       `SELECT r.*,u.display_name AS reviewer_name FROM case_evidence_reviews r
        LEFT JOIN users u ON u.id=r.reviewed_by AND u.agency_id=r.agency_id
@@ -205,7 +151,7 @@ export class CaseEvidenceService {
       canApply:
         p.kind === 'human' && this.docs.policy.canWorkCase(p, access).allow,
       ...(supported ? evidenceRules(ctx) : {requirements: [], unresolved: []}),
-      reviews,
+      reviews: reviews.map(readEvidenceReview),
       applications,
     };
   }
@@ -338,16 +284,66 @@ export class CaseEvidenceService {
           'Confirm the whole monthly figure used for this sample month, not an individual payment.',
           422,
         );
-      let source: EvidenceSource;
-      if (b.source.kind === 'document') {
-        const ref = b.source;
-        const d = await this.document(
-          tx,
-          caseId,
-          ref.documentId,
-          ref.version,
-          true,
+      const latest = await one<{id: string}>(
+        tx,
+        `SELECT id FROM case_evidence_reviews WHERE agency_id=$1 AND case_id=$2 AND rule_id=$3
+         ORDER BY review_order DESC LIMIT 1`,
+        [this.agency, caseId, rule.id],
+      );
+      if ((latest?.id ?? null) !== b.previousReviewId)
+        throw new DomainError(
+          'evidence_decision_changed',
+          'Another decision was recorded. Reload the sheet and review the latest evidence before saving.',
+          409,
         );
+      const documents = new Map<
+        string,
+        Awaited<ReturnType<typeof this.document>>
+      >();
+      for (const ref of b.sources
+        .filter(s => s.kind === 'document')
+        .sort((a, b) => a.documentId.localeCompare(b.documentId))) {
+        const id = ref.documentId.toLowerCase();
+        if (!documents.has(id))
+          documents.set(
+            id,
+            await this.document(tx, caseId, id, ref.version, true),
+          );
+      }
+      const sources: EvidenceSource[] = [];
+      const seen = new Set<string>();
+      const documentPages = new Map<string, Set<number>>();
+      for (const ref of b.sources) {
+        if (ref.kind === 'employer') {
+          if (!rule.allowEmployerVerification)
+            throw new DomainError(
+              'wrong_source',
+              'The approved rule does not list employer verification.',
+              422,
+            );
+          const key = JSON.stringify([
+            ref.employerName?.toLowerCase(),
+            ref.reference.toLowerCase(),
+            ref.observedOn,
+          ]);
+          if (seen.has(key))
+            throw new DomainError(
+              'duplicate_source',
+              'The same employer contact was attached more than once.',
+              422,
+            );
+          seen.add(key);
+          sources.push(ref);
+          continue;
+        }
+        const documentId = ref.documentId.toLowerCase();
+        const d = documents.get(documentId)!;
+        if (d.version !== ref.version)
+          throw new DomainError(
+            'evidence_version_changed',
+            'A different document version is now current. Reload and review that version.',
+            409,
+          );
         if (d.uploaded_by === p.id)
           throw new DomainError(
             'own_upload',
@@ -367,7 +363,7 @@ export class CaseEvidenceService {
           ? await one<{suggestion: WageSuggestion}>(
               tx,
               'SELECT suggestion FROM case_wage_extractions WHERE agency_id=$1 AND document_id=$2 AND document_version=$3 AND id=$4',
-              [this.agency, ref.documentId, ref.version, ref.extractionId],
+              [this.agency, documentId, ref.version, ref.extractionId],
             )
           : null;
         if (ref.extractionId && !extracted)
@@ -386,21 +382,34 @@ export class CaseEvidenceService {
             'The suggestion does not match that page.',
             422,
           );
-        if (extracted && b.fact && !b.fact.payment)
+        if (extracted && b.fact && ref.observation?.unit !== 'cents/payment')
           throw new DomainError(
             'payment_review_required',
             'Confirm or correct the extracted payment amount and date, or discard the suggestion and continue manually.',
             422,
           );
-        source = {
+        const page = extracted?.suggestion.page ?? ref.page;
+        const pages = documentPages.get(documentId) ?? new Set<number>();
+        if (pages.has(page ?? 0) || (pages.size && (!page || pages.has(0))))
+          throw new DomainError(
+            'duplicate_source',
+            'Attach a document once, or identify a different page for each record in it.',
+            422,
+          );
+        pages.add(page ?? 0);
+        documentPages.set(documentId, pages);
+        sources.push({
           kind: 'document',
-          documentId: ref.documentId,
+          documentId,
           version: ref.version,
           title: d.title,
           contentHash: d.content_hash,
-          page: extracted?.suggestion.page ?? ref.page,
+          page,
           declaredPeriodStart: d.period_start,
           declaredPeriodEnd: d.period_end,
+          employerName: ref.employerName,
+          payFrequency: ref.payFrequency,
+          observation: ref.observation,
           ...(extracted && ref.extractionId
             ? {
                 extraction: {
@@ -409,22 +418,18 @@ export class CaseEvidenceService {
                 },
               }
             : {}),
-        };
-      } else {
-        if (!rule.allowEmployerVerification)
-          throw new DomainError(
-            'wrong_source',
-            'The approved rule does not list employer verification.',
-            422,
-          );
-        if (b.fact?.payment)
-          throw new DomainError(
-            'wrong_source',
-            'Enter the monthly figure from the employer, not a document payment.',
-            422,
-          );
-        source = b.source;
+        });
       }
+      if (
+        b.fact &&
+        (!sources.some(s => s.observation) ||
+          sources.some(s => !s.employerName || !s.payFrequency))
+      )
+        throw new DomainError(
+          'wage_source_details_required',
+          'Identify the employer and pay frequency for each source (or mark frequency unknown), and record at least one reviewed source amount.',
+          422,
+        );
       await tx.query(
         `INSERT INTO case_evidence_reviews (id,agency_id,case_id,case_version,rule_id,rule_version,source,outcome,fact,reason,reviewed_by)
                       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9::jsonb,$10,$11)`,
@@ -435,7 +440,7 @@ export class CaseEvidenceService {
           c.version,
           rule.id,
           JSON.stringify(rule),
-          JSON.stringify(source),
+          JSON.stringify(sources),
           b.outcome,
           b.fact ? JSON.stringify(b.fact) : null,
           b.reason,
