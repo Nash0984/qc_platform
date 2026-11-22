@@ -21,6 +21,7 @@ import {
 } from '@/components/app/form';
 import {useState} from 'react';
 import {ReviewIntakeForecast} from '@/components/app/review_intake_forecast';
+import {TransmittalFollowUp} from '@/components/app/transmittal_follow_up';
 import {
   S,
   api,
@@ -181,6 +182,7 @@ export function Transmit() {
     approved: boolean;
   } | null>(null);
   const [confirmSent, setConfirmSent] = useState<string | null>(null);
+  const [followUp, setFollowUp] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [fail, setFail] = useState('');
   const [conflict, setConflict] = useState<{
@@ -389,6 +391,15 @@ export function Transmit() {
                   Record as sent
                 </Button>
               )}
+              {t.status === 'released' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setFollowUp(t.id)}
+                >
+                  Eligibility follow-up
+                </Button>
+              )}
             </div>
           </Panel>
         ))}
@@ -399,6 +410,21 @@ export function Transmit() {
           </Empty>
         )}
       </div>
+      <Dialog
+        open={followUp !== null}
+        onOpenChange={open => !open && setFollowUp(null)}
+      >
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Eligibility follow-up</DialogTitle>
+            <DialogDescription>
+              Use released SNAP underpayment findings to start or check
+              follow-up in the eligibility system.
+            </DialogDescription>
+          </DialogHeader>
+          {followUp && <TransmittalFollowUp key={followUp} id={followUp} />}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={confirmSent !== null}
         onOpenChange={open => {

@@ -1644,6 +1644,26 @@
         }
       }
     },
+    "/api/transmittals/{id}/eligibility-follow-up": {
+      "get": {
+        "tags": ["federal"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/transmittals/{id}/approve": {
       "post": {
         "tags": ["federal"],

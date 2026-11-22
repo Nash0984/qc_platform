@@ -10,6 +10,10 @@
  */
 import type {Hub} from './hub.js';
 import {z} from 'zod';
+import {
+  eligibilityFollowUpUrl,
+  transmittalFollowUp,
+} from '../domain/transmittal_follow_up.js';
 
 const sendConfirmation = z.strictObject({confirmed: z.literal(true)});
 const draftRequest = z.strictObject({
@@ -18,7 +22,7 @@ const draftRequest = z.strictObject({
 });
 
 export function registerTransmittalRoutes(h: Hub): void {
-  const {app, svc, principalOf} = h;
+  const {app, d, svc, principalOf} = h;
   // ---------- transmittals ----------
   app.get('/api/transmittals', async req =>
     svc.listTransmittals(await principalOf(req)),
@@ -46,6 +50,21 @@ export function registerTransmittalRoutes(h: Hub): void {
       count: t.review_count,
       hash: t.file_hash,
       file: t.file_text,
+    };
+  });
+  app.get('/api/transmittals/:id/eligibility-follow-up', async (req, reply) => {
+    const {id} = z.object({id: z.uuid()}).parse(req.params);
+    const t = await svc.getTransmittal(await principalOf(req), id);
+    void reply.header('Cache-Control', 'no-store');
+    const ready = t.status === 'released';
+    return {
+      ready,
+      destination: eligibilityFollowUpUrl(
+        process.env.QCP_ELIGIBILITY_FOLLOW_UP_ORIGIN,
+      ),
+      findings: ready
+        ? await transmittalFollowUp(d.db, d.cfg.agencyId, t.id)
+        : [],
     };
   });
   app.post('/api/transmittals/:id/approve', async req => {
