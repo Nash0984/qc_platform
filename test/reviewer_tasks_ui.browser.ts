@@ -22,7 +22,7 @@ import {
   type ReviewerTask,
 } from '../portal/lib/reviewer_tasks.js';
 
-test('home and worklist guide a reviewer to the existing case section on desktop and phone', async () => {
+test('a reviewer opens the next task and returns to the worklist across screen sizes', async () => {
   assert.ok(
     [
       'DATABASE_URL',
@@ -102,6 +102,7 @@ test('home and worklist guide a reviewer to the existing case section on desktop
     page.on('pageerror', err => errors.push(err.message));
     for (const [width, height] of [
       [1280, 900],
+      [768, 900],
       [390, 844],
     ]) {
       await page.setViewportSize({width, height});
@@ -119,16 +120,45 @@ test('home and worklist guide a reviewer to the existing case section on desktop
           .getAttribute('aria-selected'),
         'true',
       );
-      await page.goto(`${BASE_URL}/#/my-tasks`);
+      await page
+        .getByRole('button', {name: 'Back to Home', exact: true})
+        .click();
+      const workflows = page.getByRole('region', {
+        name: 'Workflows',
+        exact: true,
+      });
+      await workflows
+        .getByRole('link', {name: 'Open your assigned tasks'})
+        .waitFor();
+      assert.equal(
+        await workflows
+          .getByRole('link', {name: 'Clear or return submitted reviews'})
+          .count(),
+        0,
+      );
+      assert.equal(
+        await workflows
+          .getByRole('link', {name: 'Prepare or send the federal file'})
+          .count(),
+        0,
+      );
+      await workflows
+        .getByRole('link', {name: 'Open your assigned tasks'})
+        .click();
       await page
         .getByRole('heading', {name: 'My tasks', exact: true})
         .waitFor();
-      const summary = page.locator('summary').first();
-      await summary.waitFor();
-      assert.match(await summary.innerText(), new RegExp(next.reviewNo));
-      await summary.click();
-      const link = page.locator(`a[href="#${action.to}"]`).first();
+      const link = page
+        .getByRole('link', {
+          name: `${action.label}: ${next.label}, review ${next.reviewNo}`,
+          exact: true,
+        })
+        .first();
       await link.waitFor();
+      assert.equal(
+        await link.getAttribute('href'),
+        `#${action.to}&from=my-tasks`,
+      );
       assert.equal(
         await page.evaluate<boolean>(
           'document.documentElement.scrollWidth <= innerWidth + 1',
@@ -140,7 +170,11 @@ test('home and worklist guide a reviewer to the existing case section on desktop
         path: `generated-artifacts/reports/verification/reviewer-tasks-${width}.png`,
         fullPage: true,
       });
-      await link.click();
+      await link.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      assert.ok(await link.evaluate(a => a === document.activeElement));
+      await page.keyboard.press('Enter');
       await page
         .getByRole('tab', {name: 'Field investigation', exact: true})
         .waitFor();
@@ -150,6 +184,18 @@ test('home and worklist guide a reviewer to the existing case section on desktop
           .getAttribute('aria-selected'),
         'true',
       );
+      const back = page.getByRole('button', {name: 'Back to My tasks'});
+      await back.waitFor();
+      await page.getByRole('tab', {name: 'Overview', exact: true}).click();
+      assert.equal(
+        new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('from'),
+        'my-tasks',
+      );
+      await back.click();
+      await page.waitForURL('**/#/my-tasks');
+      await page
+        .getByRole('heading', {name: 'My tasks', exact: true})
+        .waitFor();
     }
     // A stale deep link must explain role denial instead of silently showing
     // the home screen, while keeping an explicit path back to authorized work.
@@ -217,7 +263,6 @@ test('home and worklist guide a reviewer to the existing case section on desktop
     );
     // A waiting decision now leads to actual, authorized controls.
     await page.goto(`${BASE_URL}/#/my-tasks`);
-    await page.locator('summary').first().click();
     await page.getByRole('link', {name: /Review the case suggestion:/}).click();
     await page
       .getByRole('button', {name: 'Reject model suggestion', exact: true})

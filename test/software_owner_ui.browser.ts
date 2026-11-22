@@ -105,7 +105,8 @@ test('every advertised page opens for an owner-only account, with usable desktop
     const pages = me.pages as {key: string; label: string}[];
     assert.ok(pages.length > 35);
     await page.goto(`${BASE_URL}/#/`);
-    await page
+    const mainContent = page.getByRole('main');
+    await mainContent
       .getByRole('heading', {name: 'Owner workspace'})
       .waitFor({timeout: 15_000});
     const mainNav = page.getByRole('navigation', {name: 'Main'});
