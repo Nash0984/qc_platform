@@ -173,7 +173,7 @@ test('a reviewer opens the next task and returns to the worklist across screen s
       await link.focus();
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
-      assert.ok(await link.evaluate(a => a === document.activeElement));
+      assert.equal(await link.and(page.locator(':focus')).count(), 1);
       await page.keyboard.press('Enter');
       await page
         .getByRole('tab', {name: 'Field investigation', exact: true})

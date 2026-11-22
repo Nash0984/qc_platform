@@ -14,6 +14,7 @@ import MyTasks from '@/pages/my_tasks';
 import QaReviews from '@/pages/qa_reviews';
 import QaFollowUp from '@/pages/qa_follow_up';
 import QaAudits from '@/pages/qa_audits';
+import Assurance from '@/pages/assurance';
 import DocumentChecks from '@/pages/document_checks';
 import SecurityNotices from '@/pages/security_notices';
 import AccessReviews from '@/pages/access_reviews';
@@ -243,6 +244,7 @@ export default function App() {
     'pre-approval': PreApprovalChecks,
     'document-checks': DocumentChecks,
     'qa-audits': QaAudits,
+    assurance: Assurance,
     cases: Cases,
     review: Review,
     timeliness: Timeliness,
