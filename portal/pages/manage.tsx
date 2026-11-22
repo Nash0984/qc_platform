@@ -21,9 +21,11 @@ import {
 } from '@/components/app/form';
 import {useState} from 'react';
 import {ReviewIntakeForecast} from '@/components/app/review_intake_forecast';
+import {TransmittalFollowUp} from '@/components/app/transmittal_follow_up';
 import {
   S,
   api,
+  ApiError,
   has,
   money,
   cite,
@@ -180,21 +182,43 @@ export function Transmit() {
     approved: boolean;
   } | null>(null);
   const [confirmSent, setConfirmSent] = useState<string | null>(null);
+  const [followUp, setFollowUp] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [fail, setFail] = useState('');
+  const [conflict, setConflict] = useState<{
+    message: string;
+    fileIds: string[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
   const draft = async () => {
     setBusy(true);
     setFail('');
+    setConflict(null);
     try {
       await api('POST', '/api/transmittals', {fiscalYear: +fy, caseType});
       toast.success('Upload file made. Check it, then approve it.');
       void reload();
     } catch (e) {
-      setFail((e as Error).message);
+      if (
+        e instanceof ApiError &&
+        e.status === 409 &&
+        (e.code === 'review_already_reserved' ||
+          e.code === 'reviews_already_sent')
+      ) {
+        await reload();
+        setConflict({
+          message: e.message,
+          fileIds: Array.isArray(e.detail)
+            ? e.detail.filter((id): id is string => typeof id === 'string')
+            : [],
+        });
+      } else {
+        setFail((e as Error).message);
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
   const viewFile = async (t: {
     id: string;
@@ -244,7 +268,8 @@ export function Transmit() {
     }
   };
   if (loading) return <Loading />;
-  if (error) return <ErrorBox e={error} />;
+  if (error && (!conflict || error.status === 401 || error.status === 403))
+    return <ErrorBox e={error} retry={() => void reload()} />;
   const stages: string[] = S.ref!.stages;
   const years = [thisFy(), thisFy() - 1, thisFy() - 2].map(y => ({
     value: String(y),
@@ -293,11 +318,28 @@ export function Transmit() {
       </Panel>
       {fail && (
         <Banner tone="bad">
-          <b>The upload file was not made.</b> {fail} Check that the fiscal year
-          has cleared cases, then try again. If it keeps happening, tell your
-          supervisor.
+          <b>The upload file was not made.</b> {fail}
         </Banner>
       )}
+      <div role="status">
+        {conflict && (
+          <Banner>
+            {conflict.message}{' '}
+            {error ? (
+              <>
+                The upload list could not be refreshed.{' '}
+                <Button variant="outline" onClick={() => void reload()}>
+                  Retry loading the list
+                </Button>
+              </>
+            ) : (
+              <>
+                Select <b>View file</b> on the matching upload file below.
+              </>
+            )}
+          </Banner>
+        )}
+      </div>
       <Panel className="mb-4">
         <Form check={chk} onSubmit={chk.submit(draft)}>
           <div className="flex flex-wrap items-end gap-3">
@@ -339,6 +381,11 @@ export function Transmit() {
                 {STATUS[t.status] ?? t.status}
               </Chip>
             </div>
+            {conflict?.fileIds.includes(t.id) && (
+              <p className="mt-2 text-sm">
+                This file already includes reviews from your selection.
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
@@ -357,6 +404,15 @@ export function Transmit() {
                   Record as sent
                 </Button>
               )}
+              {t.status === 'released' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setFollowUp(t.id)}
+                >
+                  Eligibility follow-up
+                </Button>
+              )}
             </div>
           </Panel>
         ))}
@@ -367,6 +423,21 @@ export function Transmit() {
           </Empty>
         )}
       </div>
+      <Dialog
+        open={followUp !== null}
+        onOpenChange={open => !open && setFollowUp(null)}
+      >
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Eligibility follow-up</DialogTitle>
+            <DialogDescription>
+              Use released SNAP underpayment findings to start or check
+              follow-up in the eligibility system.
+            </DialogDescription>
+          </DialogHeader>
+          {followUp && <TransmittalFollowUp key={followUp} id={followUp} />}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={confirmSent !== null}
         onOpenChange={open => {

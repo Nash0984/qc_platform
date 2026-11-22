@@ -3213,9 +3213,28 @@ export class CaseService {
         "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type=$3 AND sample_month = ANY($4::text[]) ORDER BY id FOR UPDATE",
         [agencyId, this.marks.cleared, caseType, monthsOfFiscalYear(fy)],
       );
-      const open = await q<{case_ids: string}>(
+      if (!candidates.length) {
+        const sent = await q<{id: string}>(
+          tx,
+          "SELECT id FROM transmittals WHERE agency_id=$1 AND fiscal_year=$2 AND case_type=$3 AND status='released' ORDER BY created_at DESC,id",
+          [agencyId, fy, caseType],
+        );
+        if (sent.length)
+          throw new DomainError(
+            'reviews_already_sent',
+            `No cleared ${caseType.toLowerCase()} reviews are waiting to be sent for fiscal year ${fy}. An existing upload file was recorded as sent.`,
+            409,
+            sent.map(file => file.id),
+          );
+        throw new DomainError(
+          'nothing_to_send',
+          `No cleared ${caseType.toLowerCase()} cases for fiscal year ${fy}.`,
+          409,
+        );
+      }
+      const open = await q<{id: string; case_ids: string}>(
         tx,
-        "SELECT case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','approved','released') AND case_ids::jsonb ?| $2::text[]",
+        "SELECT id, case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','approved','released') AND case_ids::jsonb ?| $2::text[]",
         [agencyId, candidates.map(r => r.id)],
       );
       const taken = new Set<string>(
@@ -3226,9 +3245,10 @@ export class CaseService {
         .sort((a, b) => a.review_no.localeCompare(b.review_no));
       if (!rows.length)
         throw new DomainError(
-          'nothing_to_send',
-          `No cleared cases for fiscal year ${fy} that are not already in an upload file`,
+          'review_already_reserved',
+          `The cleared ${caseType.toLowerCase()} reviews for fiscal year ${fy} are already in an upload file.`,
           409,
+          open.map(t => t.id),
         );
       let file: string;
       let rounds: number[];
@@ -3272,7 +3292,7 @@ export class CaseService {
       if (reservations.rows.length !== rows.length)
         throw new DomainError(
           'review_already_reserved',
-          'A cleared review is already reserved for another upload file. Refresh the list and try again.',
+          `A cleared ${caseType.toLowerCase()} review for fiscal year ${fy} is already reserved for another upload file.`,
           409,
         );
       const notify = await this.audit.appendIn(tx, {
