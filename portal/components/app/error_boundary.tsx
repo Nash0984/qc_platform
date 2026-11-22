@@ -12,7 +12,7 @@ import {Component, type ReactNode} from 'react';
 
 /** Catches render errors so one bad record cannot blank the whole app. Reset by changing resetKey (the route). */
 export class ErrorBoundary extends Component<
-  {children: ReactNode; resetKey?: string},
+  {children: ReactNode; resetKey?: string; fallback?: ReactNode},
   {err: Error | null}
 > {
   state = {err: null as Error | null};
@@ -28,6 +28,7 @@ export class ErrorBoundary extends Component<
   }
   render() {
     if (!this.state.err) return this.props.children;
+    if (this.props.fallback) return this.props.fallback;
     return (
       <div
         role="alert"

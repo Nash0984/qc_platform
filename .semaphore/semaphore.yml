@@ -56,7 +56,7 @@ blocks:
             - TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres npm run verify -- tests 3/3 coverage/part-3.lcov
             - artifact push workflow coverage/part-3.lcov
 
-  - name: Manual UI
+  - name: Policy browser checks
     dependencies: []
     task:
       prologue:
@@ -66,6 +66,9 @@ blocks:
         - name: Living policy manual browser test
           commands:
             - npm run test:manual-ui
+        - name: Public glossary privacy and recovery browser test
+          commands:
+            - npm run test:public-glossary-ui
 
   - name: Coverage
     dependencies:

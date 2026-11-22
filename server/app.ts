@@ -108,6 +108,7 @@ import {registerAnalyticsRoutes} from './routes/analytics.js';
 import {registerAdminRoutes} from './routes/admin.js';
 import {registerWebRoutes} from './routes/web.js';
 import {registerRuleRoutes} from './routes/rules.js';
+import {registerPublicPolicyGlossary} from './routes/public_policy_glossary.js';
 import {registerRenewalReviewRoutes} from './routes/renewal_review.js';
 import {registerRuleChangeRoutes} from './routes/rule_changes.js';
 import {registerPolicyDocumentRoutes} from './routes/policy_documents.js';
@@ -388,6 +389,7 @@ async function createCoreServices(d: Deps) {
     preApproval,
   });
 
+  registerPublicPolicyGlossary(app, d.cfg.brand.product);
   registerRuleRoutes(app, {
     db: d.db,
     need,
