@@ -13,3 +13,5 @@ is maintained in `.local/tasks/`.
 - [Branch preservation for `jawnarch` and `qc_platform`](jawnarch-qc-platform-branch-preservation.md):
   what is on `main`, what needs a product or history home, and which cleanup
   candidates have no unique changes to recover.
+- [Task #65: review and activity-board closeout](review-and-activity-board-closeout.md):
+  what was approved, what merged, what was verified, and what remains separate.
