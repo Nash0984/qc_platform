@@ -10,7 +10,7 @@ import type {
   RenewalReviewResult,
 } from '../contracts/renewal_review.js';
 import type {RuleRecord} from '../server/rules/types.js';
-import {apiEnv} from './support.js';
+import {apiEnv, type Jar} from './support.js';
 import {
   allKidsReviewProposals,
   approveRenewalRules,
@@ -20,6 +20,85 @@ import {
 
 const path = '/api/iee/renewal-review';
 const renewalOn = '2026-02-01';
+type ReviewEnvironment = Awaited<ReturnType<typeof apiEnv>>;
+type MemberResult = RenewalReviewResult['members'][number];
+
+async function review(
+  e: ReviewEnvironment,
+  reviewer: Jar,
+  members: RenewalReviewMember[],
+  on = renewalOn,
+) {
+  const response = await e.call(reviewer, 'POST', path, {
+    jurisdiction: 'AL',
+    renewalOn: on,
+    members,
+  } satisfies RenewalReviewInput);
+  assert.equal(response.status, 200, JSON.stringify(response.json));
+  const result = response.json as RenewalReviewResult & {reviewId: string};
+  assert.equal(result.jurisdiction, 'AL');
+  assert.equal(result.renewalOn, on);
+  assert.deepEqual(
+    result.members.map(({member, program}) => ({member, program})),
+    members.map(({program}, index) => ({member: index + 1, program})),
+  );
+  return result;
+}
+
+function check(member: MemberResult, kind: RenewalReviewCheck) {
+  const found = member.checks.find(c => c.check === kind);
+  assert.ok(
+    found,
+    `Member ${member.member} (${member.program}): missing ${kind} check`,
+  );
+  return found;
+}
+
+function snapshotCaseAndRuleRecords(e: ReviewEnvironment) {
+  return Promise.all(
+    [
+      'cases',
+      'case_events',
+      'case_results',
+      'negative_case_results',
+      'iee_cases',
+      'iee_extracts',
+      'iee_recompute_runs',
+      'iee_recompute_results',
+      'rule_records',
+      'rule_changes',
+    ].map(async table => ({
+      table,
+      rows: (
+        await e.db.query<{row: string}>(
+          `SELECT to_jsonb(t)::text AS row FROM ${table} t ORDER BY row`,
+        )
+      ).rows,
+    })),
+  );
+}
+
+async function assertReviewAudit(
+  e: ReviewEnvironment,
+  reviewIds: string[],
+  memberCount: number,
+) {
+  assert.equal(new Set(reviewIds).size, reviewIds.length);
+  const audit = await e.db.query<{resource_id: string; detail: unknown}>(
+    `SELECT resource_id, detail::jsonb AS detail FROM audit_log
+     WHERE action = 'iee.renewal_review' AND outcome = 'success'
+       AND resource_id = ANY($1::text[])
+     ORDER BY resource_id`,
+    [reviewIds],
+  );
+  assert.deepEqual(
+    audit.rows,
+    [...reviewIds].sort().map(resource_id => ({
+      resource_id,
+      detail: {memberCount},
+    })),
+  );
+}
 
 // Fictional agency records, supplied separately from the policy calculation.
 // The correction changes a recorded action or finding, never the source facts.
@@ -102,29 +181,14 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     await proposeRenewalRules(e, proposer, true, proposals),
   );
   const proposalIds = await proposeRenewalRules(e, proposer, false, proposals);
-  const review = async (member: RenewalReviewMember, on = renewalOn) => {
-    const response = await e.call(director, 'POST', path, {
-      jurisdiction: 'AL',
-      renewalOn: on,
-      members: [member],
-    } satisfies RenewalReviewInput);
-    assert.equal(response.status, 200, JSON.stringify(response.json));
-    const result = response.json as RenewalReviewResult & {reviewId: string};
-    assert.equal(result.jurisdiction, 'AL');
-    assert.equal(result.renewalOn, on);
-    assert.equal(result.members.length, 1);
-    assert.equal(result.members[0].program, member.program);
-    return result;
-  };
-  const check = (result: RenewalReviewResult, kind: RenewalReviewCheck) => {
-    const found = result.members[0].checks.find(c => c.check === kind);
-    assert.ok(found, `${result.members[0].program}: missing ${kind} check`);
-    return found;
-  };
+  const reviewOne = (member: RenewalReviewMember, on = renewalOn) =>
+    review(e, director, [member], on);
+  const checkOne = (result: RenewalReviewResult, kind: RenewalReviewCheck) =>
+    check(result.members[0], kind);
   for (const {original, procedure} of replays) {
-    const pending = await review(original);
-    assert.equal(check(pending, 'income').status, 'not_verified');
-    assert.equal(check(pending, procedure).status, 'not_verified');
+    const pending = await reviewOne(original);
+    assert.equal(checkOne(pending, 'income').status, 'not_verified');
+    assert.equal(checkOne(pending, procedure).status, 'not_verified');
   }
   await approveRenewalRules(e, director, proposalIds);
 
@@ -145,29 +209,7 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     assert.match(record.source.snippetHash ?? '', /^[a-f0-9]{64}$/);
   }
 
-  const snapshot = async () =>
-    Promise.all(
-      [
-        'cases',
-        'case_events',
-        'case_results',
-        'negative_case_results',
-        'iee_cases',
-        'iee_extracts',
-        'iee_recompute_runs',
-        'iee_recompute_results',
-        'rule_records',
-        'rule_changes',
-      ].map(async table => ({
-        table,
-        rows: (
-          await e.db.query<{row: string}>(
-            `SELECT to_jsonb(t)::text AS row FROM ${table} t ORDER BY row`,
-          )
-        ).rows,
-      })),
-    );
-  const before = await snapshot();
+  const before = await snapshotCaseAndRuleRecords(e);
   const reviewIds: string[] = [];
   for (const {
     original,
@@ -177,13 +219,13 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     procedure,
     procedureCitation,
   } of replays) {
-    const priorDay = await review(original, '2026-01-31');
-    assert.equal(check(priorDay, 'income').status, 'not_verified');
-    assert.equal(check(priorDay, 'income').incomeCriterionMet, undefined);
+    const priorDay = await reviewOne(original, '2026-01-31');
+    assert.equal(checkOne(priorDay, 'income').status, 'not_verified');
+    assert.equal(checkOne(priorDay, 'income').incomeCriterionMet, undefined);
 
-    const first = await review(original);
-    const income = check(first, 'income');
-    const action = check(first, procedure);
+    const first = await reviewOne(original);
+    const income = checkOne(first, 'income');
+    const action = checkOne(first, procedure);
     assert.equal(income.incomeCriterionMet, true);
     assert.equal(income.status, 'discrepancy');
     assert.equal(action.status, 'discrepancy');
@@ -207,14 +249,14 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     );
     assert.match(action.rules?.[0]?.citation ?? '', procedureCitation);
 
-    const again = await review(corrected);
-    assert.deepEqual(check(again, 'income').rules, income.rules);
-    assert.deepEqual(check(again, procedure).rules, action.rules);
-    assert.equal(check(again, 'income').incomeCriterionMet, true);
-    assert.equal(check(again, 'income').status, 'consistent');
-    assert.equal(check(again, procedure).status, 'consistent');
+    const again = await reviewOne(corrected);
+    assert.deepEqual(checkOne(again, 'income').rules, income.rules);
+    assert.deepEqual(checkOne(again, procedure).rules, action.rules);
+    assert.equal(checkOne(again, 'income').incomeCriterionMet, true);
+    assert.equal(checkOne(again, 'income').status, 'consistent');
+    assert.equal(checkOne(again, procedure).status, 'consistent');
 
-    const reproduced = await review(original);
+    const reproduced = await reviewOne(original);
     assert.deepEqual(reproduced.members, first.members);
     reviewIds.push(
       priorDay.reviewId,
@@ -223,14 +265,108 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
       reproduced.reviewId,
     );
   }
-  assert.equal(new Set(reviewIds).size, reviewIds.length);
-  assert.deepEqual(await snapshot(), before);
-  const audit = await e.db.query<{resource_id: string; detail: unknown}>(
-    `SELECT resource_id, detail::jsonb AS detail FROM audit_log
-     WHERE action = 'iee.renewal_review' AND outcome = 'success'
-       AND resource_id = ANY($1::text[])`,
-    [reviewIds],
+  assert.deepEqual(await snapshotCaseAndRuleRecords(e), before);
+  await assertReviewAudit(e, reviewIds, 1);
+});
+
+test('a Medicaid renewal form for one household member leaves the other member’s renewal without contact intact', async t => {
+  const e = await apiEnv(cfg => {
+    cfg.brand.jurisdictionId = 'AL';
+  });
+  t.after(() => e.app.close());
+  const proposer = await e.signin('policy@demo.example');
+  const reviewer = await e.signin('director@demo.example');
+  const proposals = renewalProposals.filter(
+    r =>
+      r.program.toLowerCase() === 'medicaid' &&
+      (r.jurisdiction === 'US' || r.jurisdiction === 'AL'),
   );
-  assert.deepEqual(audit.rows.map(r => r.resource_id).sort(), reviewIds.sort());
-  for (const row of audit.rows) assert.deepEqual(row.detail, {memberCount: 1});
+  for (const parameters of [true, false])
+    await approveRenewalRules(
+      e,
+      reviewer,
+      await proposeRenewalRules(e, proposer, parameters, proposals),
+    );
+
+  // Two fictional children in the same household. The review packet has
+  // verified income for only one; the other member's amount is unknown.
+  const renewed = {
+    ...replays[0].corrected,
+    householdSize: 3,
+  } satisfies RenewalReviewMember;
+  const pending = {
+    program: 'medicaid',
+    group: 'children',
+    medicaidBasis: 'magi',
+    householdSize: 3,
+    reliableDataChecked: true,
+    canRenewFromData: false,
+    medicaidDecisionMaker: 'state_agency',
+    action: 'pending',
+  } satisfies RenewalReviewMember;
+  const formSent = {
+    ...pending,
+    action: 'form_requested',
+    formSentOn: '2026-02-02',
+    formDueOn: '2026-03-04',
+    formPrepopulated: true,
+  } satisfies RenewalReviewMember;
+  const before = await snapshotCaseAndRuleRecords(e);
+  const baseline = await review(e, reviewer, [renewed, pending]);
+  const [renewedBefore, pendingBefore] = baseline.members;
+  assert.equal(check(renewedBefore, 'income').status, 'consistent');
+  assert.equal(check(renewedBefore, 'income').incomeCriterionMet, true);
+  assert.equal(check(renewedBefore, 'ex_parte').status, 'consistent');
+  assert.equal(
+    check(renewedBefore, 'ex_parte').rules?.[0]?.id,
+    'medicaid.qc.renewal.ex_parte',
+  );
+  assert.equal(check(renewedBefore, 'renewal_form').status, 'not_applicable');
+  assert.equal(check(pendingBefore, 'ex_parte').status, 'not_applicable');
+  assert.equal(check(pendingBefore, 'renewal_form').status, 'not_applicable');
+
+  const afterForm = await review(e, reviewer, [renewed, formSent]);
+  const [renewedAfter, sentAfter] = afterForm.members;
+  assert.deepEqual(renewedAfter, renewedBefore);
+  assert.equal(check(sentAfter, 'ex_parte').status, 'consistent');
+  assert.equal(check(sentAfter, 'renewal_form').status, 'consistent');
+  assert.equal(
+    check(sentAfter, 'renewal_form').rules?.[0]?.id,
+    'medicaid.qc.renewal.form.magi',
+  );
+
+  const undocumented = await review(e, reviewer, [
+    renewed,
+    {...formSent, canRenewFromData: undefined},
+  ]);
+  const [renewedUndocumented, sentUndocumented] = undocumented.members;
+  assert.deepEqual(renewedUndocumented, renewedBefore);
+  assert.equal(check(sentUndocumented, 'ex_parte').status, 'not_verified');
+  assert.deepEqual(
+    check(sentUndocumented, 'renewal_form'),
+    check(sentAfter, 'renewal_form'),
+  );
+  for (const member of [pendingBefore, sentAfter, sentUndocumented]) {
+    const income = check(member, 'income');
+    assert.equal(income.status, 'not_verified');
+    assert.equal(income.incomeCriterionMet, undefined);
+    assert.match(income.message, /Supply the verified income inputs/);
+    assert.equal(check(member, 'notice').status, 'not_applicable');
+    assert.equal(check(member, 'continuation').status, 'not_applicable');
+    assert.ok(member.checks.every(c => c.status !== 'discrepancy'));
+  }
+
+  const reversed = await review(e, reviewer, [formSent, renewed]);
+  assert.deepEqual(reversed.members, [
+    {...sentAfter, member: 1},
+    {...renewedAfter, member: 2},
+  ]);
+  assert.deepEqual(await snapshotCaseAndRuleRecords(e), before);
+  await assertReviewAudit(
+    e,
+    [baseline, afterForm, undocumented, reversed].map(
+      result => result.reviewId,
+    ),
+    2,
+  );
 });
