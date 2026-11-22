@@ -28,3 +28,9 @@ Build toward equivalent Medicaid and CHIP coverage across jurisdictions. Encode 
 **Why:** The owner requires full coverage at each level where overlapping rules exist. A federal baseline can coexist with a jurisdiction-specific election or assignment; it is not a substitute for the latter.
 
 **How to apply:** Match existing source material to the checks the software needs. Distinguish supported inheritance, jurisdiction-specific rules, and unresolved coverage; a common checklist or a historical figure does not constitute parity. Put the verified rules to work in the existing product rather than creating another corpus.
+
+QC Platform's intended scope is nationwide quality control for the U.S. social safety net, across SNAP, Medicaid, and the other applicable programs and jurisdictions. A first customer demonstration is not a limit on the product's scope. The owner identifies the existing rules, government specifications, and procurement evidence as the starting material for building it.
+
+**Why:** The product was designed from public-program rules and real agency requirements. Regulatory sign-off comes after the applicable workflows are complete and demonstrable, not before the work can begin.
+
+**How to apply:** Reuse the existing sources and verify what the software actually executes for the jurisdiction, program, and case period. Keep source coverage, working software, and formal acceptance separate.
