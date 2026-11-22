@@ -99,6 +99,7 @@ const ICONS: Record<string, ReactNode> = {
   'qa-follow-up': <ListChecks size={16} />,
   'document-checks': <ClipboardCheck size={16} />,
   'qa-audits': <ClipboardCheck size={16} />,
+  assurance: <ClipboardCheck size={16} />,
   'qa-flagged': <ShieldAlert size={16} />,
   qc: <Gauge size={16} />,
   timeliness: <Clock size={16} />,

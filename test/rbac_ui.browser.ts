@@ -67,6 +67,12 @@ test(
         ),
       );
     try {
+      const reportRef = 'browser-assurance-test-record';
+      await e.db.query(
+        `INSERT INTO ops_evidence (id,agency_id,kind,performed_on,performed_by,result,findings_open,report_ref,summary,recorded_by)
+         VALUES ($1,$2,'restore_test','2026-11-12','test operator','pass',0,$1,'Browser fixture restore evidence','test operator')`,
+        [reportRef, e.cfg.agencyId],
+      );
       const fixture = (
         await e.db.query<{id: string}>(
           'SELECT id FROM cases WHERE agency_id=$1 ORDER BY stage LIMIT 1',
@@ -74,7 +80,9 @@ test(
         )
       ).rows[0];
       assert.ok(fixture);
-      for (const [roleId, role] of Object.entries(e.cfg.roles)) {
+      for (const [index, [roleId, role]] of Object.entries(
+        e.cfg.roles,
+      ).entries()) {
         if (
           process.env.RBAC_ROLES &&
           !process.env.RBAC_ROLES.split(',').includes(roleId)
@@ -115,7 +123,8 @@ test(
         const context = await browser.newContext({
           viewport: {width: 1365, height: 900},
         });
-        await attachApplication(context, e.app);
+        // Distinct staff browsers are not all signing in from the same client.
+        await attachApplication(context, e.app, `192.0.2.${index + 1}`);
         const page = await context.newPage();
         const cdp = await context.newCDPSession(page);
         await cdp.send('WebAuthn.enable');
@@ -152,9 +161,18 @@ test(
             .getByRole('textbox', {name: 'Email', exact: true})
             .fill(email);
           await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
-          await page
-            .getByRole('button', {name: 'Sign in', exact: true})
-            .click();
+          const signIn = async () => {
+            const [response] = await Promise.all([
+              page.waitForResponse(
+                res =>
+                  new URL(res.url()).pathname === '/api/auth/login' &&
+                  res.request().method() === 'POST',
+              ),
+              page.getByRole('button', {name: 'Sign in', exact: true}).click(),
+            ]);
+            assert.equal(response.status(), 200, 'Password sign-in response');
+          };
+          await signIn();
           await page
             .getByRole('button', {
               name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
@@ -199,6 +217,43 @@ test(
                 .first()
                 .waitFor({timeout: 12_000});
               await page.waitForLoadState('networkidle', {timeout: 12_000});
+              if (target.key === '') {
+                const links = page
+                  .getByRole('region', {name: 'Workflows', exact: true})
+                  .getByRole('link');
+                const destinations = await Promise.all(
+                  (await links.all()).map(async link =>
+                    (await link.getAttribute('href'))?.slice(2),
+                  ),
+                );
+                assert.ok(destinations.length, 'Home offers work destinations');
+                for (const dest of destinations)
+                  assert.ok(
+                    dest && allowed.has(dest),
+                    `Unauthorized Home link: ${dest}`,
+                  );
+                assert.equal(
+                  destinations.includes('assurance'),
+                  allowed.has('assurance'),
+                );
+                if (roleId === 'qa_contractor') {
+                  assert.equal(destinations.includes('cases'), false);
+                  await page
+                    .getByRole('link', {name: 'Open independent assurance'})
+                    .click();
+                  await page
+                    .getByRole('heading', {
+                      name: 'Independent assurance',
+                      exact: true,
+                    })
+                    .waitFor();
+                  await page.goBack();
+                  await page
+                    .getByRole('heading', {name: 'Home', exact: true})
+                    .waitFor();
+                  currentCalls = [];
+                }
+              }
               const denied =
                 (await page
                   .getByRole('heading', {
@@ -218,18 +273,15 @@ test(
                 !fatal &&
                 currentErrors.length === 0 &&
                 serverErrors.length === 0;
-              const controls = await page
-                .locator(
-                  'main button, main input, main select, main textarea, main a',
-                )
-                .evaluateAll(
-                  `elements => elements.map(el => ({
+              const controls = await page.evaluate(
+                `Array.from(document.querySelectorAll('main button, main input, main select, main textarea, main a'),
+                  el => ({
                     tag: el.tagName.toLowerCase(),
                     text: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 120),
                     disabled: el.hasAttribute('disabled'),
                     href: el.getAttribute('href')
                   }))`,
-                );
+              );
               results.push({
                 role: roleId,
                 page: target.key,
@@ -277,6 +329,67 @@ test(
                       `${roleId}/${target.key}/${label}: ${JSON.stringify({errors, browserErrors: currentErrors})}`,
                     );
                 }
+              }
+              if (target.key === 'assurance' && roleId === 'qa_contractor') {
+                const tabs = page.getByRole('tablist', {
+                  name: 'Assurance sections',
+                });
+                const config = tabs.getByRole('tab', {name: 'Configuration'});
+                await config.click();
+                await page
+                  .getByRole('heading', {name: 'Deployment configuration'})
+                  .waitFor();
+                await config.press('ArrowRight');
+                await page
+                  .getByRole('heading', {
+                    name: 'Rule editions and source citations',
+                  })
+                  .waitFor();
+                const input = page.getByRole('searchbox', {
+                  name: 'Filter by rule, program, jurisdiction or citation',
+                });
+                await input.fill('no-edition-expected-to-match-this-fixture');
+                await page.getByText('No matching rule editions.').waitFor();
+                await input.clear();
+                await page.locator('main details summary').first().click();
+                await page
+                  .getByText('Source:', {exact: true})
+                  .first()
+                  .waitFor();
+                await tabs.getByRole('tab', {name: 'Tests and scans'}).click();
+                await page.getByText(reportRef, {exact: false}).waitFor();
+                await page.reload();
+                await page.getByText(reportRef, {exact: false}).waitFor();
+                for (const width of [768, 390]) {
+                  await page.setViewportSize({width, height: 900});
+                  assert.ok(
+                    await page.evaluate<boolean>(
+                      'document.documentElement.scrollWidth <= innerWidth',
+                    ),
+                    `assurance fits a ${width}px viewport`,
+                  );
+                }
+                await tabs.getByRole('tab', {name: 'Change history'}).click();
+                await page
+                  .getByRole('heading', {name: 'Releases and rollbacks'})
+                  .waitFor();
+                const audit = (
+                  await e.db.query<{resource_id: string}>(
+                    "SELECT DISTINCT resource_id FROM audit_log WHERE actor_id=$1 AND action='assurance.read' AND outcome='success' ORDER BY resource_id",
+                    [userId],
+                  )
+                ).rows;
+                assert.deepEqual(
+                  audit.map(row => row.resource_id),
+                  ['changes', 'configuration', 'rules', 'tests'],
+                );
+                await page.setViewportSize({width: 1365, height: 900});
+                results.push({
+                  role: roleId,
+                  action:
+                    'open all four assurance sections, filter rules, verify evidence and audit records',
+                  result: 'passed',
+                });
               }
             } catch (error) {
               const message =
@@ -348,9 +461,7 @@ test(
             .getByRole('textbox', {name: 'Email', exact: true})
             .fill(email);
           await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
-          await page
-            .getByRole('button', {name: 'Sign in', exact: true})
-            .click();
+          await signIn();
           await page
             .getByRole('button', {
               name: /^Use a (passkey or security key|security key or passkey)$/,

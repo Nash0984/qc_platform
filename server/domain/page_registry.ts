@@ -40,6 +40,7 @@ export interface Page {
 export const CASE_READ = [
   'case:read:assigned',
   'case:read:unit',
+  'case:read:state',
   'case:read:all',
   'case:read:transmitted',
 ] as const;
@@ -167,6 +168,12 @@ export const PAGES: readonly Page[] = [
     label: 'Post-QA audits',
     group: 'Quality control',
     rule: any('sample:manage', 'audit:work:assigned'),
+  },
+  {
+    key: 'assurance',
+    label: 'Independent assurance',
+    group: 'Quality control',
+    rule: any('assurance:read'),
   },
   {
     key: 'qa-flagged',

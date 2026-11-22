@@ -253,7 +253,7 @@ export default function Home({go}: {go: (t: string) => void}) {
           )}
         </div>
       )}
-      <StaffWorkflows pages={S.me?.pages} />
+      <StaffWorkflows pages={S.me?.pages} permissions={S.me?.permissions} />
       <div className="grid gap-4">
         {seesDeadlines && (
           <Panel

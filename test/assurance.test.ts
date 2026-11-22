@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {AssuranceService} from '../server/domain/assurance.js';
+import type {PageView} from '../server/domain/page_registry.js';
 import {agencyDay, apiEnv, failingDb} from './support.js';
 
 const QA = 'qa.contractor@demo.example';
@@ -30,10 +31,28 @@ async function withContractor() {
 test('the contractor reads all four sections', async () => {
   const e = await withContractor();
   const jar = await e.signin(QA);
-  const cfg = (await e.call(jar, 'GET', '/api/assurance/configuration')).json;
+  const me = (await e.call(jar, 'GET', '/api/auth/me')).json as {
+    pages: PageView[];
+  };
+  assert.equal(
+    me.pages.some(p => p.key === 'assurance'),
+    true,
+  );
+  assert.equal(
+    me.pages.some(p => p.key === 'cases'),
+    false,
+  );
+  const cfg = (await e.call(jar, 'GET', '/api/assurance/configuration'))
+    .json as {
+    roles: Record<string, {readOnly: boolean}>;
+    brand: object;
+  };
   assert.ok(cfg.roles.qa_contractor.readOnly);
   assert.equal('emailSender' in cfg.brand, false);
-  const rules = (await e.call(jar, 'GET', '/api/assurance/rules')).json;
+  const rules = (await e.call(jar, 'GET', '/api/assurance/rules')).json as {
+    health: {total: number};
+    editions: unknown[];
+  };
   assert.ok(
     rules.health.total > 0 && rules.editions.length === rules.health.total,
   );
@@ -85,6 +104,13 @@ test('other roles are refused, and every read and refusal is logged', async () =
   const e = await withContractor();
   const rev = await e.signin('reviewer1@demo.example');
   const jar = await e.signin(QA);
+  const me = (await e.call(rev, 'GET', '/api/auth/me')).json as {
+    pages: PageView[];
+  };
+  assert.equal(
+    me.pages.some(p => p.key === 'assurance'),
+    false,
+  );
   assert.equal((await e.call(rev, 'GET', '/api/assurance/rules')).status, 403);
   await e.call(jar, 'GET', '/api/assurance/tests');
   const rows = (
