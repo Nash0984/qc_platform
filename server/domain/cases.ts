@@ -34,7 +34,7 @@ import {eligibilitySchema} from './eligibility.js';
 import {QcRules} from './qc_rules.js';
 import {lineLabels, usd} from './lines.js';
 import {daysLate, disposalDeadline, diffDays, todayYmd} from './deadlines.js';
-import {fiscalYearOf} from './sampling.js';
+import {fiscalYearOf, monthsOfFiscalYear} from './sampling.js';
 import {ExclusionSchema, findingProblems, type Finding} from './findings.js';
 import {
   AGENCY_C,
@@ -2796,6 +2796,11 @@ export class CaseService {
           [this.cfg.agencyId, id],
         );
         const withdrawn = w.rows.map(x => x.id);
+        if (withdrawn.length)
+          await tx.query(
+            'DELETE FROM transmittal_review_reservations WHERE agency_id=$1 AND transmittal_id = ANY($2::text[])',
+            [this.cfg.agencyId, withdrawn],
+          );
         // The success entry commits with the move, so a reopen is never left unaudited (AU-12).
         const notify = await this.audit.appendIn(tx, {
           actorId: p.id,
@@ -3063,12 +3068,15 @@ export class CaseService {
     return Number(last.round) + (sentBack ? 1 : 0);
   }
 
-  private async exportRows(rows: CaseTableRow[]): Promise<ExportCase[]> {
+  private async exportRows(
+    db: Queryable,
+    rows: CaseTableRow[],
+  ): Promise<{cases: ExportCase[]; rounds: number[]}> {
     const frozen = new Map<string, FrozenResult>();
     for (const f of await q<FrozenResult>(
-      this.db,
-      'SELECT DISTINCT ON (case_id) * FROM case_results WHERE agency_id=$1 ORDER BY case_id, round DESC',
-      [this.cfg.agencyId],
+      db,
+      'SELECT DISTINCT ON (case_id) * FROM case_results WHERE agency_id=$1 AND case_id = ANY($2::text[]) ORDER BY case_id, round DESC',
+      [this.cfg.agencyId, rows.map(r => r.id)],
     ))
       frozen.set(f.case_id, f);
     const missing = rows.filter(r => !frozen.has(r.id)).map(r => r.review_no);
@@ -3094,8 +3102,8 @@ export class CaseService {
         `These cases have no local agency code: ${noCode.join(', ')}. Give each case its three-digit local agency code, then make the upload file again.`,
         409,
       );
-    const ref = await this.staffRefs(rows);
-    return rows.map(r => {
+    const ref = await this.staffRefs(db, rows);
+    const cases = rows.map(r => {
       const s = this.shape(r);
       const F = frozen.get(r.id)!;
       const [y, m] = s.sample_month.split('-');
@@ -3130,9 +3138,13 @@ export class CaseService {
         allotment: wholeDollars(Number(F.allotment_cents)),
       };
     });
+    return {cases, rounds: rows.map(r => frozen.get(r.id)!.round)};
   }
   /** FNS-380 Section A names the reviewer and the supervisor by the agency's staff reference number (users.staff_ref), never by the platform's internal user id. A case whose reviewer or supervisor has none stops the file, naming each person. */
-  private async staffRefs(rows: CaseTableRow[]): Promise<Map<string, string>> {
+  private async staffRefs(
+    db: Queryable,
+    rows: CaseTableRow[],
+  ): Promise<Map<string, string>> {
     const ids = [
       ...new Set(rows.flatMap(r => [r.reviewer_id, r.cleared_by])),
     ].filter((x): x is string => !!x);
@@ -3141,7 +3153,7 @@ export class CaseService {
       display_name: string;
       staff_ref: string | null;
     }>(
-      this.db,
+      db,
       'SELECT id, display_name, staff_ref FROM users WHERE agency_id=$1 AND id = ANY($2::text[])',
       [this.cfg.agencyId, ids],
     );
@@ -3185,71 +3197,97 @@ export class CaseService {
         undefined,
         'Only the State QC director can make the Federal upload file',
       );
-    const open = await q<{case_ids: string}>(
-      this.db,
-      "SELECT case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','approved','released')",
-      [this.cfg.agencyId],
-    );
-    const taken = new Set<string>(
-      open.flatMap(t => JSON.parse(t.case_ids) as string[]),
-    );
-    const fyOf = fiscalYearOf;
-    const all = await q<CaseTableRow>(
-      this.db,
-      "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type=$3 ORDER BY review_no",
-      [this.cfg.agencyId, this.marks.cleared, caseType],
-    );
-    const rows = all.filter(
-      r => !taken.has(r.id) && fyOf(r.sample_month) === fy,
-    );
-    if (!rows.length)
-      throw new DomainError(
-        'nothing_to_send',
-        `No cleared cases for fiscal year ${fy} that are not already in an upload file`,
-        409,
-      );
     const options = {
       fy,
       jurisdictionFips: this.cfg.brand.jurisdictionFips,
       jurisdictionName: this.cfg.brand.jurisdictionName,
     };
-    let file: string;
-    if (caseType === 'Negative') {
-      const reports = await this.negativeExportRows(rows);
-      this.rejectExportProblems(validateNegativeExport(reports, options));
-      file = buildNegativeUpload(reports, options);
-    } else {
-      const cases = await this.exportRows(rows);
-      this.rejectExportProblems(
-        validateExport(cases, fy, options.jurisdictionFips),
-      );
-      file = buildUpload(cases, {...options, caseType});
-    }
     const id = randomUUID();
-    await this.db.query(
-      'INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [
-        id,
-        this.cfg.agencyId,
-        fy,
-        caseType,
-        rows.length,
-        JSON.stringify(rows.map(r => r.id)),
-        file,
-        createHash('sha256').update(file).digest('hex'),
-        p.id,
-      ],
-    );
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'transmittal.draft',
-      resourceType: 'transmittal',
-      resourceId: id,
-      outcome: 'success',
-      detail: {count: rows.length, fy, caseType},
+    const agencyId = this.cfg.agencyId;
+    const {count, notify} = await this.db.transaction(async tx => {
+      // Use the same case-first lock order as approval and reopening. Check
+      // file membership in a separate statement so a waiting draft sees the
+      // preceding transaction's committed reservations.
+      const candidates = await q<CaseTableRow>(
+        tx,
+        "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type=$3 AND sample_month = ANY($4::text[]) ORDER BY id FOR UPDATE",
+        [agencyId, this.marks.cleared, caseType, monthsOfFiscalYear(fy)],
+      );
+      const open = await q<{case_ids: string}>(
+        tx,
+        "SELECT case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','approved','released') AND case_ids::jsonb ?| $2::text[]",
+        [agencyId, candidates.map(r => r.id)],
+      );
+      const taken = new Set<string>(
+        open.flatMap(t => JSON.parse(t.case_ids) as string[]),
+      );
+      const rows = candidates
+        .filter(r => !taken.has(r.id))
+        .sort((a, b) => a.review_no.localeCompare(b.review_no));
+      if (!rows.length)
+        throw new DomainError(
+          'nothing_to_send',
+          `No cleared cases for fiscal year ${fy} that are not already in an upload file`,
+          409,
+        );
+      let file: string;
+      let rounds: number[];
+      if (caseType === 'Negative') {
+        const result = await this.negativeExportRows(tx, rows);
+        this.rejectExportProblems(
+          validateNegativeExport(result.reports, options),
+        );
+        file = buildNegativeUpload(result.reports, options);
+        rounds = result.rounds;
+      } else {
+        const result = await this.exportRows(tx, rows);
+        this.rejectExportProblems(
+          validateExport(result.cases, fy, options.jurisdictionFips),
+        );
+        file = buildUpload(result.cases, {...options, caseType});
+        rounds = result.rounds;
+      }
+      const ids = rows.map(r => r.id);
+      await tx.query(
+        'INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [
+          id,
+          agencyId,
+          fy,
+          caseType,
+          rows.length,
+          JSON.stringify(ids),
+          file,
+          createHash('sha256').update(file).digest('hex'),
+          p.id,
+        ],
+      );
+      const reservations = await tx.query(
+        `INSERT INTO transmittal_review_reservations (agency_id, case_id, review_round, transmittal_id)
+         SELECT $1, case_id, review_round, $2 FROM unnest($3::text[], $4::int[]) AS review(case_id, review_round)
+         ON CONFLICT (agency_id, case_id, review_round) DO NOTHING
+         RETURNING case_id`,
+        [agencyId, id, ids, rounds],
+      );
+      if (reservations.rows.length !== rows.length)
+        throw new DomainError(
+          'review_already_reserved',
+          'A cleared review is already reserved for another upload file. Refresh the list and try again.',
+          409,
+        );
+      const notify = await this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'transmittal.draft',
+        resourceType: 'transmittal',
+        resourceId: id,
+        outcome: 'success',
+        detail: {count: rows.length, fy, caseType},
+      });
+      return {count: rows.length, notify};
     });
-    return {id, count: rows.length};
+    notify();
+    return {id, count};
   }
 
   private rejectExportProblems(problems: string[]) {
@@ -3263,20 +3301,20 @@ export class CaseService {
   }
 
   private async negativeExportRows(
+    db: Queryable,
     rows: CaseTableRow[],
-  ): Promise<NegativeExportCase[]> {
+  ): Promise<{reports: NegativeExportCase[]; rounds: number[]}> {
     const results = await q<{
       case_id: string;
+      round: number;
       fns245_report: NegativeExportCase | null;
     }>(
-      this.db,
-      'SELECT DISTINCT ON (case_id) case_id, fns245_report FROM negative_case_results WHERE agency_id=$1 AND case_id = ANY($2::text[]) ORDER BY case_id, round DESC',
+      db,
+      'SELECT DISTINCT ON (case_id) case_id, round, fns245_report FROM negative_case_results WHERE agency_id=$1 AND case_id = ANY($2::text[]) ORDER BY case_id, round DESC',
       [this.cfg.agencyId, rows.map(r => r.id)],
     );
-    const snapshots = new Map(
-      results.map(result => [result.case_id, result.fns245_report]),
-    );
-    const missing = rows.filter(r => !snapshots.get(r.id));
+    const snapshots = new Map(results.map(result => [result.case_id, result]));
+    const missing = rows.filter(r => !snapshots.get(r.id)?.fns245_report);
     if (missing.length)
       throw new DomainError(
         'fns245_report_missing',
@@ -3289,7 +3327,8 @@ export class CaseService {
       return (
         !s.data.fns245 ||
         !s.disposition ||
-        stableJson(snapshots.get(r.id)) !== stableJson(negativeExportCase(s))
+        stableJson(snapshots.get(r.id)?.fns245_report) !==
+          stableJson(negativeExportCase(s))
       );
     });
     if (mismatches.length)
@@ -3299,7 +3338,10 @@ export class CaseService {
         409,
         mismatches.map(r => r.review_no),
       );
-    return rows.map(r => snapshots.get(r.id)!);
+    return {
+      reports: rows.map(r => snapshots.get(r.id)!.fns245_report!),
+      rounds: rows.map(r => snapshots.get(r.id)!.round),
+    };
   }
   /** REP-18 (Handbook 310 s.623, s.1240): before release, each case's inputs are hashed again as at clearing and compared with its latest frozen round.
    *  The cases trigger fixes the findings of a cleared case but not its data, and the migration login can turn triggers off; this catches both.
@@ -3444,6 +3486,21 @@ export class CaseService {
           );
         }
         if (approving) {
+          // Older drafts predate the reservation constraint. If two contain
+          // the same case, the case locks let only the first become approved.
+          const overlap = await one(
+            tx,
+            "SELECT 1 FROM transmittals WHERE agency_id=$1 AND id<>$2 AND status IN ('approved','released') AND case_ids::jsonb ?| $3::text[] LIMIT 1",
+            [this.cfg.agencyId, id, ids],
+          );
+          if (overlap) {
+            refusal = {reason: 'review_already_reserved'};
+            throw new DomainError(
+              'review_already_reserved',
+              'A review in this draft is already in an approved or sent upload file. Use the existing file.',
+              409,
+            );
+          }
           await tx.query(
             "UPDATE transmittals SET status='approved', approved_by=$2, approved_at=now() WHERE id=$1 AND agency_id=$3",
             [id, p.id, this.cfg.agencyId],
