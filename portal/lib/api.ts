@@ -464,6 +464,7 @@ export interface CaseDocument {
     version: number;
     fileName: string;
     mediaType?: string;
+    contentHash: string;
     disposed: boolean;
   }[];
 }

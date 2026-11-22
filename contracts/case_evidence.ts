@@ -27,7 +27,36 @@ export interface WageSuggestion {
   paidOn: string;
   confidence: number;
 }
-export type EvidenceSource =
+export const wageFrequencies = [
+  'weekly',
+  'biweekly',
+  'semimonthly',
+  'monthly',
+  'irregular',
+  'unknown',
+] as const;
+export type WageFrequency = (typeof wageFrequencies)[number];
+
+export type WageObservation =
+  | {
+      unit: 'cents/payment';
+      grossPayCents: number;
+      paidOn: string;
+      periodStart?: string;
+      periodEnd?: string;
+    }
+  | {
+      unit: 'cents/month';
+      amountCents: number;
+      periodStart: string;
+      periodEnd: string;
+    };
+
+export type EvidenceSource = {
+  employerName?: string;
+  payFrequency?: WageFrequency;
+  observation?: WageObservation;
+} & (
   | {
       kind: 'document';
       documentId: string;
@@ -39,20 +68,20 @@ export type EvidenceSource =
       declaredPeriodEnd: string | null;
       extraction?: {id: string; suggestion: WageSuggestion};
     }
-  | {kind: 'employer'; reference: string; observedOn: string};
+  | {kind: 'employer'; reference: string; observedOn: string}
+);
 export interface WageFact {
   amountCents: number;
   unit: 'cents/month';
   periodStart: string;
   periodEnd: string;
-  payment?: {grossPayCents: number; unit: 'cents/payment'; paidOn: string};
 }
 export interface EvidenceReview {
   id: string;
   case_version: number;
   rule_id: string;
   rule_version: EvidenceRule;
-  source: EvidenceSource;
+  sources: EvidenceSource[];
   outcome: 'confirmed' | 'insufficient' | 'contradictory';
   fact: WageFact | null;
   reason: string;
