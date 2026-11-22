@@ -31,19 +31,19 @@
   padding: clamp(0.65rem, 1.6vw, 1.5rem);
 }
 
-.pm-manual > .mb-5 {
+.pm-manual > .workspace-page-head {
   align-items: center;
   border-color: var(--pm-line);
-  padding: 0 0 1.15rem;
+  border-inline-start-color: var(--pm-teal);
 }
 
-.pm-manual > .mb-5 h1 {
+.pm-manual > .workspace-page-head h1 {
   color: var(--pm-ink);
   font-size: clamp(1.8rem, 3vw, 2.4rem);
   letter-spacing: -0.045em;
 }
 
-.pm-manual > .mb-5 p {
+.pm-manual > .workspace-page-head p {
   color: var(--pm-muted);
   max-width: 48rem;
 }
@@ -372,9 +372,13 @@
  * beside the reader only when both columns retain a useful measure, and only
  * pin contents beside source text when the book itself can support it.
  */
-@container pm-manual (min-width: 76rem) {
+@container pm-manual (min-width: 60rem) {
   .pm-manual .pm-read-workspace {
-    grid-template-columns: minmax(42rem, 1.22fr) minmax(25rem, 0.78fr);
+    grid-template-columns: minmax(0, 1.36fr) minmax(23rem, 1fr);
+  }
+
+  .pm-manual .pm-jump-to-chat {
+    display: none;
   }
 }
 

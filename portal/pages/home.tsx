@@ -200,6 +200,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   return (
     <>
       <PageHead
+        featured
         title="Home"
         sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
       />

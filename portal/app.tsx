@@ -310,7 +310,7 @@ export default function App() {
   void S;
   return (
     <StepUpProvider>
-      <Shell route={seg[0] === 'case' ? '/cases' : route} go={go}>
+      <Shell route={route} go={go}>
         <ErrorBoundary resetKey={route}>{view}</ErrorBoundary>
       </Shell>
       <Toaster />

@@ -996,7 +996,7 @@ export default function CasePage({
     <>
       <Button
         variant="link"
-        className="mb-2 h-auto p-0"
+        className="mb-2 min-h-11 px-1"
         onClick={() => go(back.to)}
       >
         {back.label}
@@ -1031,7 +1031,7 @@ export default function CasePage({
         }
       />
       <div
-        className="usa-step-indicator usa-step-indicator--counters-sm mb-4"
+        className="usa-step-indicator usa-step-indicator--counters-sm workspace-panel mb-4 rounded-xl border border-border bg-card p-4 sm:p-5"
         aria-label="Review stages"
       >
         <div
@@ -1302,7 +1302,10 @@ export default function CasePage({
       )}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
+        <TabsList
+          aria-label="Case sections"
+          className="workspace-panel mb-3 flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5"
+        >
           {[
             ['overview', 'Overview'],
             ['field', 'Field investigation'],
@@ -1312,7 +1315,11 @@ export default function CasePage({
             ['docs', 'Documents and income'],
             ['record', 'Case record'],
           ].map(([k, l]) => (
-            <TabsTrigger key={k} value={k}>
+            <TabsTrigger
+              key={k}
+              value={k}
+              className="m-0 shrink-0 rounded-md border-b-0 px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
+            >
               {l}
             </TabsTrigger>
           ))}

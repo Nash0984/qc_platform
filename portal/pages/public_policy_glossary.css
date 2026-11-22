@@ -1,0 +1,166 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+.glossary-entry {
+  min-height: 100dvh;
+  color: var(--color-text);
+  background:
+    radial-gradient(
+      ellipse at 3% 0%,
+      color-mix(in srgb, var(--color-action-soft) 55%, transparent),
+      transparent 28rem
+    ),
+    var(--color-surface-subtle);
+}
+
+.glossary-entry__topbar {
+  color: var(--color-nav-footer-text);
+  background: var(--color-nav-footer);
+}
+
+.glossary-entry__topbar a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.glossary-entry__topbar a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.glossary-entry__brandline {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.glossary-entry__hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid
+    color-mix(in srgb, var(--color-action) 20%, var(--color-border));
+  border-radius: 0.375rem;
+  background: linear-gradient(
+    116deg,
+    color-mix(in srgb, var(--color-action-soft) 92%, var(--color-surface)),
+    var(--color-surface) 77%
+  );
+  box-shadow: 0 1.25rem 3rem rgb(22 46 81 / 7%);
+}
+
+.glossary-entry__hero::after {
+  position: absolute;
+  top: -5rem;
+  right: -4rem;
+  width: 16rem;
+  height: 16rem;
+  border: 1px solid color-mix(in srgb, var(--color-action) 22%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5rem color-mix(in srgb, var(--color-action) 4%, transparent),
+    0 0 0 3rem color-mix(in srgb, var(--color-action) 3%, transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.glossary-entry__hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 48rem;
+}
+
+.glossary-entry__title {
+  max-width: 14ch;
+  color: var(--color-nav-footer);
+  font-size: clamp(2.25rem, 5vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+.glossary-entry__search-panel {
+  position: relative;
+  z-index: 1;
+  margin-top: -1.35rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  background: var(--color-surface);
+  box-shadow: 0 1rem 2.5rem rgb(22 46 81 / 8%);
+}
+
+.glossary-entry__search {
+  min-height: 3.5rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--color-border-input);
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+}
+
+.glossary-entry__count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.glossary-entry__term {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-left: 0.25rem solid var(--color-action);
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+  box-shadow: 0 0.35rem 1rem rgb(22 46 81 / 4%);
+}
+
+.glossary-entry__term dt {
+  color: var(--color-nav-footer);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.glossary-entry__sources {
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+}
+
+.glossary-entry__loading-row {
+  height: 7.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-subtle),
+    var(--color-surface),
+    var(--color-surface-subtle)
+  );
+  background-size: 220% 100%;
+  animation: glossary-sheen 1.8s ease-in-out infinite;
+}
+
+.glossary-entry__empty {
+  border: 1px dashed var(--color-border-input);
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+}
+
+@keyframes glossary-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glossary-entry__loading-row {
+    animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .glossary-entry__hero::after {
+    top: -7rem;
+    right: -9rem;
+  }
+}

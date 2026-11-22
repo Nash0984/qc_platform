@@ -20,3 +20,9 @@ When testing many independent staff sign-ins against one in-process application,
 **Why:** Two sign-ins per staff role from the same implicit client exhausted the application's sign-in limit mid-matrix. It looked like a missing passkey button and passed when the role ran alone.
 
 **How to apply:** Keep the application's limits enabled. Assign each simulated client a distinct documentation-range address in the transport for role coverage; use a shared address deliberately when testing the rate limit.
+
+When refreshing shared navigation, check both the rendered contrast and the visible current-page label at each breakpoint.
+
+**Why:** A utility can override a component's intended text color across CSS layers, and a text locator can match the hidden desktop label as well as the visible mobile label.
+
+**How to apply:** Inspect the captured browser image in addition to running behavior tests. Scope assertions to the visible navigation surface, and keep decorative labels separate from the text a user needs to identify.

@@ -21,9 +21,10 @@ import {
 } from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
-import {KeyRound, ShieldCheck} from 'lucide-react';
+import {KeyRound} from 'lucide-react';
 import {ClerkSignIn} from './clerk_auth';
 import {PasskeyHelp} from './passkey_help';
+import {SignInFrame} from './sign_in_frame';
 import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
@@ -54,36 +55,10 @@ function signinMessage(): string {
 
 type Stage = 'signin' | 'password' | 'enroll' | 'verify';
 const Frame = ({children}: {children: ReactNode}) => (
-  <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-    <aside className="relative hidden flex-col justify-between overflow-hidden bg-rail p-10 text-rail-fg lg:flex">
-      <img
-        src="/login-plate.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
-      />
-      <div className="relative flex items-center gap-2 text-sm font-semibold">
-        <ShieldCheck className="h-5 w-5" />
-        {S.pub?.brand?.product}
-      </div>
-      <div className="relative">
-        <p className="serif max-w-md text-4xl leading-tight">
-          Every review, decision and clearance is recorded and tied to its
-          source.
-        </p>
-      </div>
-      <p className="relative text-xs opacity-80">
-        {S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ''}For authorized
-        staff only. All activity is recorded.
-      </p>
-    </aside>
-    <main className="flex items-center px-6 py-10 sm:px-12">
-      <div className="w-full max-w-sm">
-        {children}
-        <PasskeyHelp />
-      </div>
-    </main>
-  </div>
+  <SignInFrame product={S.pub?.brand?.product} agency={S.pub?.brand?.agency}>
+    {children}
+    <PasskeyHelp />
+  </SignInFrame>
 );
 
 export function Auth({onDone}: {onDone: () => void}) {
