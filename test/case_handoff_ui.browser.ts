@@ -124,7 +124,14 @@ test(
         'Reviewer submitted through browser; persisted stage became Supervisory review.',
       );
       await supervisorPage.setViewportSize({width: 402, height: 874});
-      await supervisorPage.goto(`${BASE_URL}/#/review`);
+      await supervisorPage.goto(`${BASE_URL}/#/`);
+      const supervisorWorkflows = supervisorPage.getByRole('region', {
+        name: 'Workflows',
+        exact: true,
+      });
+      await supervisorWorkflows
+        .getByRole('link', {name: 'Clear or return submitted reviews'})
+        .click();
       const reviewCase = supervisorPage.getByRole('button', {
         name: 'Review case',
         exact: true,
@@ -155,9 +162,13 @@ test(
       steps.push(
         'Different supervisor returned the case; Determination stage and exact return comment persisted.',
       );
-      await reviewerPage.goto(
-        `${BASE_URL}/?handoff=returned#/case/${fixture.id}`,
-      );
+      await reviewerPage.goto(`${BASE_URL}/?handoff=returned#/`);
+      await reviewerPage
+        .getByText(`The supervisor wrote: "${reason}"`, {exact: false})
+        .waitFor();
+      await reviewerPage
+        .getByRole('button', {name: 'Open the case', exact: true})
+        .click();
       const determination = reviewerPage.waitForResponse(
         r =>
           r.request().method() === 'POST' &&
@@ -226,7 +237,11 @@ test(
       ]);
       const directorPage = await directorContext.newPage();
       directorPage.on('pageerror', error => errors.push(error.message));
-      await directorPage.goto(`${BASE_URL}/#/transmittal`);
+      await directorPage.goto(`${BASE_URL}/#/`);
+      await directorPage
+        .getByRole('region', {name: 'Workflows', exact: true})
+        .getByRole('link', {name: 'Prepare or send the federal file'})
+        .click();
       await directorPage
         .getByLabel('Fiscal year', {exact: true})
         .selectOption('2026');

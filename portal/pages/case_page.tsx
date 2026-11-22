@@ -750,9 +750,17 @@ export default function CasePage({
   id: string;
   go: (t: string) => void;
 }) {
-  const fromReview =
-    new URLSearchParams(location.hash.split('?')[1] ?? '').get('from') ===
-      'review' && canOpen('review');
+  const from = new URLSearchParams(location.hash.split('?')[1] ?? '').get(
+    'from',
+  );
+  const back =
+    from === 'review' && canOpen('review')
+      ? {to: '/review', label: 'Back to supervisory review'}
+      : from === 'my-tasks' && canOpen('my-tasks')
+        ? {to: '/my-tasks', label: 'Back to My tasks'}
+        : from === 'workspace'
+          ? {to: '/', label: 'Back to Home'}
+          : {to: '/cases', label: 'Back to all cases'};
   const {
     data: C,
     error,
@@ -989,9 +997,9 @@ export default function CasePage({
       <Button
         variant="link"
         className="mb-2 h-auto p-0"
-        onClick={() => go(fromReview ? '/review' : '/cases')}
+        onClick={() => go(back.to)}
       >
-        {fromReview ? 'Back to supervisory review' : 'Back to all cases'}
+        {back.label}
       </Button>
       <PageHead
         title={s.head}
