@@ -14,6 +14,8 @@ import type {Principal} from '../policy/permissions.js';
 import type {DocumentService} from '../domain/documents/service.js';
 import type {DocumentRequirementService} from '../domain/documents/requirements.js';
 import type {DocumentRetentionService} from '../domain/documents/retention.js';
+import type {CaseEvidenceService} from '../domain/documents/evidence_review.js';
+import type {CaseService} from '../domain/cases.js';
 import {DOC_TYPES, DOC_TYPE_LABEL} from '../domain/documents/reference.js';
 
 const p = (req: FastifyRequest) => req.params as {id: string};
@@ -26,6 +28,8 @@ export function registerDocumentRoutes(
     svc: DocumentService;
     requirements: DocumentRequirementService;
     retention: DocumentRetentionService;
+    evidence: CaseEvidenceService;
+    cases: CaseService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
@@ -65,6 +69,32 @@ export function registerDocumentRoutes(
   app.post('/api/cases/:id/document-verifications', async req =>
     d.svc.verify(await who(req), p(req).id, req.body),
   );
+  app.get('/api/cases/:id/evidence-review', async req =>
+    d.evidence.reviewSheet(await who(req), p(req).id),
+  );
+  app.post(
+    '/api/cases/:id/evidence-review/extract',
+    {
+      config: {rateLimit: {max: 10, timeWindow: '1 minute'}},
+    },
+    async req => d.evidence.extract(await who(req), p(req).id, req.body),
+  );
+  app.post('/api/cases/:id/evidence-review/decisions', async req =>
+    d.evidence.decide(await who(req), p(req).id, req.body),
+  );
+  app.post('/api/cases/:id/evidence-review/apply', async req => {
+    const principal = await who(req);
+    const b = z
+      .object({reviewId: z.uuid(), caseVersion: z.number().int().min(1)})
+      .strict()
+      .parse(req.body);
+    return d.cases.applyWageEvidence(
+      principal,
+      p(req).id,
+      b.reviewId,
+      b.caseVersion,
+    );
+  });
 
   app.get('/api/document-requirements', async req =>
     d.requirements.listRequirements(await who(req)),

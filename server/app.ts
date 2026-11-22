@@ -116,6 +116,7 @@ import {registerDataDictionaryRoutes} from './routes/data_dictionary.js';
 import {registerAssuranceRoutes} from './routes/assurance.js';
 import {registerPolicyChatRoutes} from './routes/policy_chat.js';
 import {registerDocumentRoutes} from './routes/documents.js';
+import {CaseEvidenceService} from './domain/documents/evidence_review.js';
 import {registerMailroomRoutes} from './routes/mailroom.js';
 import {MailroomService} from './domain/mailroom/service.js';
 import {DocumentScreeningService} from './domain/documents/screening.js';
@@ -625,6 +626,8 @@ function registerFeatureRoutes(
   );
   registerDocumentRoutes(app, {
     svc: docSvc,
+    cases: svc,
+    evidence: new CaseEvidenceService(d.db, d.cfg, audit, docSvc, svc),
     requirements: new DocumentRequirementService(d.db, d.cfg, docSvc),
     retention: new DocumentRetentionService(d.db, d.cfg, docSvc, today),
     principalOf,

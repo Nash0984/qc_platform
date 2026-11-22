@@ -1,0 +1,54 @@
+{
+  "$comment": "Review-only bundle for the Rules workspace. Import creates a proposal, not an active requirement. The proposed version is limited to the October 2026 Handbook 310 edition.",
+  "rules": [
+    {
+      "id": "snap.qc.evidence.wages",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "kind": "parameter",
+      "title": "Verify reported wages and salaries",
+      "status": "active",
+      "effective": {"from": "2026-10-01"},
+      "unit": "json",
+      "value": {
+        "target": "case.sq.earned",
+        "acceptedDocumentTypes": ["PAYSTUB", "EMPLOYER_STATEMENT"],
+        "allowEmployerVerification": true,
+        "instructions": "Verify the amount and frequency of reported wages through the employer or official pay evidence. Resolve conflicting or incomplete evidence and document what was inspected. One payment is not the household’s monthly total; apply the State’s budgeting policy when establishing the figure for the sample month."
+      },
+      "source": {
+        "citation": "FNA Handbook 310 §§1021, 1021.1 and 1021.3; 7 CFR 275.12(b)(2)(iii)",
+        "snippet": "Obtain veriﬁcation from the employer or examine pay stubs, earnings statements, or other official pay documents.",
+        "url": "https://www.fns.usda.gov/taxonomy/term/142",
+        "tier": 0,
+        "verifiedBy": "Replit Agent, compared with the saved primary text for this proposal; approval remains separate",
+        "verifiedAt": "2026-11-21",
+        "governing": [
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 §§1021, 1021.1 and 1021.3 (October 2026 edition)",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Replit Agent, proposal preparation",
+            "role": "defines_procedure",
+            "roleExplanation": "Specifies how SNAP QC reviewers verify, investigate and document reported wages."
+          },
+          {
+            "identity": "ecfr-7cfr-275",
+            "citation": "7 CFR 275.12(b)(2)(iii)",
+            "documentType": "regulation",
+            "url": "https://www.ecfr.gov/current/title-7/section-275.12",
+            "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
+            "retrievedAt": "2026-10-07",
+            "reviewedBy": "Replit Agent, proposal preparation",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires review of documentary evidence and identification of collateral verification sources during active-case QC field investigation."
+          }
+        ]
+      },
+      "notes": "This version is scoped to the October 2026 handbook edition. PAYSTUB and EMPLOYER_STATEMENT are application upload categories for the official pay and employer evidence described by the handbook; the catalog does not narrow the handbook’s acceptable sources or establish that any one document is sufficient. This rule does not automate wage budgeting, exclusions, Comparison II, or eligibility."
+    }
+  ]
+}

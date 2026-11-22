@@ -181,6 +181,7 @@ interface CaseData {
   };
   ew: Inputs;
   sq: Inputs;
+  wageEvidenceReviewId?: string;
   /** QC figures that still hold the copied agency figure; the reviewer enters or confirms each one. */
   sqCopied?: string[];
   authorized?: {
@@ -218,6 +219,7 @@ interface CaseRecord {
   flags: {code: string; text: string}[];
   data: CaseData;
   variance: Variance | null;
+  calculationBlocked?: string | null;
   gate: {ok: boolean; items: {ok: boolean; text: string}[]};
   clearances: {
     id: number;
@@ -1013,30 +1015,37 @@ export default function CasePage({
         className="usa-step-indicator usa-step-indicator--counters-sm mb-4"
         aria-label="Review stages"
       >
-        <ol className="usa-step-indicator__segments">
-          {stages.map((n, i) => (
-            <li
-              key={n}
-              className={cn(
-                'usa-step-indicator__segment',
-                i < s.stage && 'usa-step-indicator__segment--complete',
-                i === s.stage && 'usa-step-indicator__segment--current',
-              )}
-              aria-current={i === s.stage ? 'step' : undefined}
-            >
-              <span className="usa-step-indicator__segment-label">
-                {n}{' '}
-                <span className="usa-sr-only">
-                  {i < s.stage
-                    ? 'completed'
-                    : i === s.stage
-                      ? 'current step'
-                      : 'not completed'}
+        <div
+          role="region"
+          aria-label="All review stages"
+          tabIndex={0}
+          className="overflow-x-auto pb-1"
+        >
+          <ol className="usa-step-indicator__segments">
+            {stages.map((n, i) => (
+              <li
+                key={n}
+                className={cn(
+                  'usa-step-indicator__segment',
+                  i < s.stage && 'usa-step-indicator__segment--complete',
+                  i === s.stage && 'usa-step-indicator__segment--current',
+                )}
+                aria-current={i === s.stage ? 'step' : undefined}
+              >
+                <span className="usa-step-indicator__segment-label">
+                  {n}{' '}
+                  <span className="usa-sr-only">
+                    {i < s.stage
+                      ? 'completed'
+                      : i === s.stage
+                        ? 'current step'
+                        : 'not completed'}
+                  </span>
                 </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+              </li>
+            ))}
+          </ol>
+        </div>
         <div className="usa-step-indicator__header">
           <h2 className="usa-step-indicator__heading">
             <span className="usa-step-indicator__heading-counter">
@@ -1671,7 +1680,20 @@ export default function CasePage({
         </TabsContent>
 
         <TabsContent value="comp" className="space-y-4">
-          {!V ? (
+          {C.calculationBlocked ? (
+            <Panel title="Computation needs re-verification">
+              <p role="alert" className="text-sm">
+                {C.calculationBlocked}
+              </p>
+              <Button
+                variant="link"
+                className="px-0"
+                onClick={() => setTab('docs')}
+              >
+                Go to Documents and income
+              </Button>
+            </Panel>
+          ) : !V ? (
             <Panel>
               <DispositionPicker
                 type={s.type}
@@ -1787,7 +1809,10 @@ export default function CasePage({
                           </TableCell>
                           <TableCell className="text-right">
                             {t === 'n' ? (
-                              editable ? (
+                              editable &&
+                              !(
+                                k === 'earned' && C.data.wageEvidenceReviewId
+                              ) ? (
                                 <Input
                                   key={`${k}:${sv}`}
                                   type="number"
@@ -2023,9 +2048,11 @@ export default function CasePage({
           <Panel
             title="Error findings (FNS-380-1 items 12-19)"
             hint={
-              V?.over
-                ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
-                : 'The computation shows no error above the threshold.'
+              C.calculationBlocked
+                ? 'No current computation is available until the wage evidence is re-verified.'
+                : V?.over
+                  ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
+                  : 'The computation shows no error above the threshold.'
             }
             actions={
               editable ? (
@@ -2115,7 +2142,14 @@ export default function CasePage({
         </TabsContent>
 
         <TabsContent value="docs" className="space-y-4">
-          {tab === 'docs' && <CaseDocuments id={id} />}
+          {tab === 'docs' && (
+            <CaseDocuments
+              id={id}
+              version={s.version}
+              reloadCase={() => void reload()}
+              calculationBlocked={C.calculationBlocked}
+            />
+          )}
         </TabsContent>
         <TabsContent value="record" className="space-y-4">
           {tab === 'record' && <RecordPreview id={id} />}

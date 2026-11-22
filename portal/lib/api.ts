@@ -460,7 +460,12 @@ export interface CaseDocument {
   hold: boolean;
   holdReason: string | null;
   scheduledForDisposal: boolean;
-  versions: {version: number; fileName: string; disposed: boolean}[];
+  versions: {
+    version: number;
+    fileName: string;
+    mediaType?: string;
+    disposed: boolean;
+  }[];
 }
 /** One line of a case's document checklist (/api/cases/:id/document-checklist). */
 export interface ChecklistItem {

@@ -429,7 +429,7 @@ export class DocumentService {
     bytes: Buffer,
   ) {
     await tx.query(
-      'INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      'INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by,malware_scanned_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())',
       [
         randomUUID(),
         docId,

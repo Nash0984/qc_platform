@@ -41,6 +41,7 @@ const MIGRATIONS = [
   '007_snap_payment_correction.sql',
   '008_fns245_reporting.sql',
   '009_benefits_mailroom.sql',
+  '009_case_evidence_review.sql',
   '010_mailroom_neural_reading.sql',
 ];
 const migrationSql = (f: string) =>

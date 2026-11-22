@@ -34,6 +34,7 @@ import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {DocumentUpload} from '@/components/app/documents/document_upload';
 import {DocumentChecklist} from '@/components/app/documents/document_checklist';
 import {DocumentFiles} from '@/components/app/documents/document_files';
+import {CaseEvidenceReview} from '@/components/app/documents/case_evidence_review';
 import {MailroomEvidence} from '@/components/app/documents/mailroom_evidence';
 import {EmployerVerification} from '@/components/app/income/employer_verification';
 import {WageData} from '@/components/app/income/wage_data';
@@ -563,13 +564,24 @@ function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
 }
 
 /** The "Documents and income" tab. */
-export function CaseDocuments({id}: {id: string}) {
+export function CaseDocuments({
+  id,
+  version,
+  reloadCase,
+  calculationBlocked,
+}: {
+  id: string;
+  version: number;
+  reloadCase: () => void;
+  calculationBlocked?: string | null;
+}) {
   const docs = useApi<CaseDocument[]>(`/api/cases/${id}/documents`);
   const list = docs.data ?? [];
   const cl = useApi<Checklist>(`/api/cases/${id}/document-checklist`);
   const reloadAll = () => {
     void docs.reload();
     void cl.reload();
+    reloadCase();
   };
   return (
     <div className="space-y-4">
@@ -582,7 +594,14 @@ export function CaseDocuments({id}: {id: string}) {
           done={reloadAll}
         />
       </Panel>
-      <Panel title="Checklist: what the agency asks for">
+      <CaseEvidenceReview
+        caseId={id}
+        docs={list}
+        revision={version}
+        changed={reloadCase}
+        blocked={calculationBlocked}
+      />
+      <Panel title="Agency document checklist">
         {cl.loading ? (
           <Loading />
         ) : cl.error ? (
