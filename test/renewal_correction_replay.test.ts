@@ -54,6 +54,24 @@ function check(member: MemberResult, kind: RenewalReviewCheck) {
   return found;
 }
 
+async function approveAlabamaMedicaidRules(
+  e: ReviewEnvironment,
+  proposer: Jar,
+  approver: Jar,
+) {
+  const proposals = renewalProposals.filter(
+    r =>
+      r.program.toLowerCase() === 'medicaid' &&
+      (r.jurisdiction === 'US' || r.jurisdiction === 'AL'),
+  );
+  for (const parameters of [true, false])
+    await approveRenewalRules(
+      e,
+      approver,
+      await proposeRenewalRules(e, proposer, parameters, proposals),
+    );
+}
+
 function snapshotCaseAndRuleRecords(e: ReviewEnvironment) {
   return Promise.all(
     [
@@ -276,17 +294,7 @@ test('a Medicaid renewal form for one household member leaves the other memberâ€
   t.after(() => e.app.close());
   const proposer = await e.signin('policy@demo.example');
   const reviewer = await e.signin('director@demo.example');
-  const proposals = renewalProposals.filter(
-    r =>
-      r.program.toLowerCase() === 'medicaid' &&
-      (r.jurisdiction === 'US' || r.jurisdiction === 'AL'),
-  );
-  for (const parameters of [true, false])
-    await approveRenewalRules(
-      e,
-      reviewer,
-      await proposeRenewalRules(e, proposer, parameters, proposals),
-    );
+  await approveAlabamaMedicaidRules(e, proposer, reviewer);
 
   // Two fictional children in the same household. The review packet has
   // verified income for only one; the other member's amount is unknown.
@@ -369,4 +377,123 @@ test('a Medicaid renewal form for one household member leaves the other memberâ€
     ),
     2,
   );
+});
+
+test('CMS Scenario 1c: a parentâ€™s missed Medicaid renewal deadline does not undo the childâ€™s verified renewal', async t => {
+  const e = await apiEnv(cfg => {
+    cfg.brand.jurisdictionId = 'AL';
+  });
+  t.after(() => e.app.close());
+  const proposer = await e.signin('policy@demo.example');
+  const reviewer = await e.signin('director@demo.example');
+  await approveAlabamaMedicaidRules(e, proposer, reviewer);
+
+  // CMS individual-level renewal guidance, Attachment B, Scenario 1c.
+  // Replay the no-response stage with fictional dates and Alabama rules,
+  // not the illustrative state's income thresholds.
+  const child = replays[0].corrected;
+  const parentForm = {
+    program: 'medicaid',
+    group: 'parent_caretaker',
+    medicaidBasis: 'magi',
+    householdSize: 2,
+    reliableDataChecked: true,
+    canRenewFromData: false,
+    medicaidDecisionMaker: 'state_agency',
+    action: 'form_requested',
+    formPrepopulated: true,
+    formSentOn: '2026-02-02',
+    formDueOn: '2026-03-04', // 30 days to respond
+  } satisfies RenewalReviewMember;
+  const parentClosure = {
+    ...parentForm,
+    action: 'coverage_ended',
+    endReason: 'missing_information',
+    noticeSentOn: '2026-03-05',
+    actionOn: '2026-03-15', // 10 days after notice, after the form deadline
+    noticeBasis: true,
+    noticeRights: true,
+    noticeAuthority: true,
+    noticeContinuation: true,
+    noticeException: false,
+    reviewStatus: 'none',
+  } satisfies RenewalReviewMember;
+
+  const before = await snapshotCaseAndRuleRecords(e);
+  const baseline = await review(e, reviewer, [child, parentForm]);
+  const [childBefore, parentBefore] = baseline.members;
+  assert.equal(check(childBefore, 'income').incomeCriterionMet, true);
+  assert.equal(check(childBefore, 'income').status, 'consistent');
+  assert.equal(check(childBefore, 'ex_parte').status, 'consistent');
+  assert.equal(check(childBefore, 'renewal_form').status, 'not_applicable');
+  assert.equal(check(childBefore, 'notice').status, 'not_applicable');
+  assert.equal(check(parentBefore, 'renewal_form').status, 'consistent');
+  assert.equal(check(parentBefore, 'notice').status, 'not_applicable');
+
+  const recorded = await review(e, reviewer, [child, parentClosure]);
+  const [childAfter, parentAfter] = recorded.members;
+  assert.deepEqual(childAfter, childBefore);
+  assert.equal(check(parentAfter, 'ex_parte').status, 'consistent');
+  assert.equal(check(parentAfter, 'income').status, 'not_verified');
+  assert.equal(check(parentAfter, 'income').incomeCriterionMet, undefined);
+  const form = check(parentAfter, 'renewal_form');
+  assert.deepEqual(form, check(parentBefore, 'renewal_form'));
+  assert.equal(form.rules?.[0]?.id, 'medicaid.qc.renewal.form.magi');
+  const notice = check(parentAfter, 'notice');
+  assert.equal(notice.status, 'consistent');
+  assert.equal(notice.rules?.[0]?.id, 'medicaid.qc.renewal.notice');
+  assert.match(notice.rules[0].citation, /431\.210 and 431\.211/);
+  assert.ok(parentAfter.checks.every(c => c.status !== 'discrepancy'));
+
+  const reviewIds = [baseline.reviewId, recorded.reviewId];
+  const variants = [
+    {
+      label: 'closure on the last day to respond, despite ten daysâ€™ notice',
+      change: {actionOn: '2026-03-04', noticeSentOn: '2026-02-22'},
+      discrepancy: 'renewal_form',
+    },
+    {
+      label: 'only 29 days allowed to respond',
+      change: {formDueOn: '2026-03-03'},
+      discrepancy: 'renewal_form',
+    },
+    {
+      label: 'only nine days of advance notice',
+      change: {noticeSentOn: '2026-03-06'},
+      discrepancy: 'notice',
+    },
+    {
+      label: 'notice does not explain fair-hearing rights',
+      change: {noticeRights: false},
+      discrepancy: 'notice',
+    },
+  ] satisfies {
+    label: string;
+    change: Partial<RenewalReviewMember>;
+    discrepancy: RenewalReviewCheck;
+  }[];
+  for (const {label, change, discrepancy} of variants) {
+    const result = await review(e, reviewer, [
+      child,
+      {...parentClosure, ...change},
+    ]);
+    const [childResult, parentResult] = result.members;
+    assert.deepEqual(childResult, childBefore, label);
+    assert.deepEqual(
+      parentResult.checks
+        .filter(c => c.status === 'discrepancy')
+        .map(c => c.check),
+      [discrepancy],
+      label,
+    );
+    assert.deepEqual(
+      parentResult.checks.filter(c => c.check !== discrepancy),
+      parentAfter.checks.filter(c => c.check !== discrepancy),
+      label,
+    );
+    reviewIds.push(result.reviewId);
+  }
+
+  assert.deepEqual(await snapshotCaseAndRuleRecords(e), before);
+  await assertReviewAudit(e, reviewIds, 2);
 });

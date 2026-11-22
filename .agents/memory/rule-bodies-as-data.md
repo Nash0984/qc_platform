@@ -9,6 +9,12 @@ Policy and parameter bodies must be data loaded and maintained through the appli
 
 **How to apply:** Store rule content as versioned data records with source and effective-period evidence. Keep official eligibility outcomes subject to staff confirmation; solver agreement and source capture alone do not establish legal authority or a complete decision.
 
+When looking for rules, include the project's rules-as-code, compliance-by-design, documents-as-code, and notices-as-code work, along with the policy and notice authoring portals.
+
+**Why:** The owner asked to remember these as sources for finding existing rules and related work.
+
+**How to apply:** Check the applicable project sources before repeating discovery. Trace what the portals author to the records and notices the product actually uses, and check governing authority and dates before relying on a rule.
+
 When a proposal reads a new parameter, deliver the parameter proposals separately and have them installed through the existing approval flow before offering the dependent check proposals.
 
 **Why:** The governed proposal flow validates dependencies against installed rules, not other unapproved proposals. This preserves independent approval of the underlying policy values without bypassing validation.
