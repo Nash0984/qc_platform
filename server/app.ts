@@ -99,6 +99,7 @@ import {installGate} from './routes/gate.js';
 import {type Deps, type Hub} from './routes/hub.js';
 import {todayYmd} from './domain/deadlines.js';
 import {registerAuthRoutes} from './routes/auth_routes.js';
+import {registerDesignSystemRoutes} from './routes/design_system.js';
 import {registerReferenceRoutes} from './routes/reference.js';
 import {registerCaseRoutes} from './routes/cases.js';
 import {registerDisputeRoutes} from './routes/disputes.js';
@@ -346,6 +347,7 @@ async function createCoreServices(d: Deps) {
 
   installClerk(hub, d.clerkVerifier);
   registerAuthRoutes(hub);
+  registerDesignSystemRoutes(hub);
   registerReferenceRoutes(hub);
   registerCaseRoutes(hub);
   registerDisputeRoutes(hub);

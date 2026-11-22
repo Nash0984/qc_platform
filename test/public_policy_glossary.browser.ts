@@ -30,6 +30,7 @@ import {
   PUBLIC_POLICY_GLOSSARY_PATH,
   type PublicPolicyGlossary,
 } from '../shared/public_policy_glossary.js';
+import {DESIGN_SYSTEMS_PATH} from '../shared/design_systems.js';
 import {apiEnv, WEB_ROOT} from './support.js';
 
 const privatePath = 'research/rules-mining/private-glossary-fixture.json';
@@ -270,7 +271,10 @@ test('signed-out visitors can read public definitions without receiving private 
       `the glossary fits at ${width}px`,
     );
   }
-  assert.deepEqual([...observedApis], [PUBLIC_POLICY_GLOSSARY_API]);
+  assert.deepEqual([...observedApis].sort(), [
+    DESIGN_SYSTEMS_PATH,
+    PUBLIC_POLICY_GLOSSARY_API,
+  ]);
   assert.deepEqual(errors, []);
 
   // Use the exact record address, not a missing-record 404, to test the gate.

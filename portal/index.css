@@ -63,10 +63,7 @@
   --text-xs--line-height: 1.25rem;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
-  /* font-sans is Public Sans, the same stack the [class*='font-sans'] rule below sets. */
-  --font-sans:
-    'Public Sans Web', 'Helvetica Neue', 'Helvetica', 'Roboto', 'Arial',
-    sans-serif;
+  --font-sans: var(--design-font-body);
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
 
@@ -170,6 +167,9 @@
     --info-soft: var(--color-info-bg);
     --rail: var(--color-nav-footer);
     --rail-fg: var(--color-nav-footer-text);
+    --design-font-body:
+      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+    --design-font-heading: var(--design-font-body);
   }
 }
 
@@ -382,8 +382,7 @@
   body {
     @apply bg-background text-foreground;
 
-    font-family:
-      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+    font-family: var(--design-font-body);
     font-size: 1rem;
     line-height: 1.5;
   }
@@ -399,15 +398,13 @@
   h3,
   h4,
   .serif {
-    font-family:
-      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+    font-family: var(--design-font-heading);
     line-height: 1.25;
   }
   [class^='usa-'],
   [class*=' usa-'],
   [class*='font-sans'] {
-    font-family:
-      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+    font-family: var(--design-font-body);
   }
   .field-mono :is(input, textarea) {
     font-family:
@@ -508,6 +505,5 @@
 [data-sonner-toaster],
 [data-sonner-toast],
 [data-sonner-toast] * {
-  font-family:
-    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+  font-family: var(--design-font-body);
 }
