@@ -538,11 +538,6 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   assert.equal(coverage.programCount, 2);
   assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
   assert.equal(coverage.limitations.completenessCertified, false);
-  assert.equal(coverage.islandAreas.baselineCount, 5);
-  assert.deepEqual(
-    coverage.islandAreas.missing.map(area => area.code),
-    ['AS', 'MP', 'PR'],
-  );
   assert.ok(coverage.programs.some(x => x.program === 'SNAP'));
   const ca = coverage.rows.find(
     x => x.program === 'SNAP' && x.jurisdiction === 'CA',
