@@ -23,7 +23,7 @@ import {
 } from './mailroom_fixture.js';
 
 test(
-  'a signed-in mailroom worker processes a mixed delivery without re-uploading case evidence',
+  'signed-in staff process a mixed delivery and correct a wrong-case filing without another upload',
   {timeout: 120_000},
   async () => {
     assert.ok(
@@ -243,6 +243,100 @@ test(
         ).rows.length,
         1,
       );
+      const destination = (
+        await e.db.query<{id: string; review_no: string}>(
+          'SELECT id,review_no FROM cases WHERE agency_id=$1 AND reviewer_id=$2 LIMIT 1',
+          [e.cfg.agencyId, e.seeded.ids['reviewer2@demo.example']],
+        )
+      ).rows[0];
+      assert.ok(destination);
+      const reviewer = await e.signin('reviewer1@demo.example');
+      const reviewerContext = await browser.newContext();
+      await attachApplication(reviewerContext, e.app);
+      const reviewerCut = reviewer.cookie!.indexOf('=');
+      await reviewerContext.addCookies([
+        {
+          name: reviewer.cookie!.slice(0, reviewerCut),
+          value: reviewer.cookie!.slice(reviewerCut + 1),
+          url: BASE_URL,
+        },
+      ]);
+      const reviewerPage = await reviewerContext.newPage();
+      await reviewerPage.goto(`${BASE_URL}/#/case/${record.id}?tab=docs`);
+      await reviewerPage
+        .getByRole('button', {name: 'Withdraw wrong-case scan'})
+        .click();
+      await reviewerPage
+        .getByRole('button', {name: 'Keep scan on this case', exact: true})
+        .click();
+      await reviewerPage
+        .getByRole('button', {name: 'Download the handed-off scan'})
+        .waitFor();
+      await reviewerPage
+        .getByRole('button', {name: 'Withdraw wrong-case scan'})
+        .click();
+      await reviewerPage
+        .getByLabel('Wrong-case filing reason')
+        .fill('Staff confirmed the scan was filed on the wrong case.');
+      const withdrawal = reviewerPage.waitForResponse(
+        r =>
+          new URL(r.url()).pathname ===
+          `/api/cases/${record.id}/mailroom-evidence/${wages}/withdraw`,
+      );
+      await reviewerPage
+        .getByRole('button', {name: 'Confirm withdrawal'})
+        .click();
+      assert.equal((await withdrawal).status(), 200);
+      await reviewerPage
+        .getByText('Scan withdrawn from this case', {exact: true})
+        .waitFor();
+      await reviewerPage
+        .getByRole('button', {name: 'Download the handed-off scan'})
+        .waitFor({state: 'detached'});
+      await page.goto(`${BASE_URL}/#/mailroom`);
+      await page
+        .getByRole('button', {name: 'Mismatched payroll evidence', exact: true})
+        .click();
+      await page
+        .getByRole('heading', {name: 'Correct a wrong-case filing'})
+        .waitFor();
+      await page
+        .getByLabel('Correct case or review number')
+        .fill(destination.review_no);
+      await page
+        .getByLabel(
+          'I compared the original and exact handed-off pages with the destination case.',
+        )
+        .check();
+      await page
+        .getByLabel('Reassignment reason')
+        .fill('Reviewed original pages and confirmed the destination case.');
+      const corrected = await check<MailHandoff>(
+        `/api/mailroom/work/${wages}/filing-reassignment`,
+        () =>
+          page.getByRole('button', {name: 'Refile to verified case'}).click(),
+      );
+      assert.equal(corrected.caseId, destination.id);
+      assert.notEqual(corrected.documentId, wages);
+      await page
+        .getByRole('button', {name: 'Open this scan in Evidence Review'})
+        .click();
+      await page
+        .getByText(
+          'Refiled from verified mailroom pages. Review it as new evidence for this case.',
+        )
+        .waitFor();
+      await reviewerPage.reload();
+      await reviewerPage
+        .getByText('Mailroom correction is complete.', {exact: false})
+        .waitFor();
+      assert.equal(
+        await reviewerPage
+          .getByText(destination.review_no, {exact: true})
+          .count(),
+        0,
+      );
+      await reviewerContext.close();
       assert.deepEqual(pageErrors, []);
       await page.goto(`${BASE_URL}/#/mailroom`);
       await page

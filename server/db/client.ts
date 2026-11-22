@@ -43,6 +43,7 @@ const MIGRATIONS = [
   '009_benefits_mailroom.sql',
   '009_case_evidence_review.sql',
   '010_mailroom_neural_reading.sql',
+  '011_mailroom_filing_corrections.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

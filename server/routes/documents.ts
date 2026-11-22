@@ -45,15 +45,16 @@ export function registerDocumentRoutes(
   app.get('/api/cases/:id/documents', async req =>
     d.svc.list(await who(req), p(req).id),
   );
-  app.get('/api/documents/:id/content', async req =>
-    d.svc.download(
+  app.get('/api/documents/:id/content', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return d.svc.download(
       await who(req),
       p(req).id,
       z
         .object({version: z.coerce.number().int().min(1).optional()})
         .parse(req.query).version,
-    ),
-  );
+    );
+  });
   app.get('/api/cases/:id/document-checklist', async req => {
     const o = z
       .object({

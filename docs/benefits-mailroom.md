@@ -69,6 +69,29 @@ document ID, with the original PDF and envelope evidence still traceable.
   changing the statutory timeline. The recorded staff route and queue settings
   changes are auditable. The portlet does not send external notifications.
 
+## Correct a scan filed to the wrong case
+
+1. In the wrong case, open **Documents and income → Evidence Review:
+   mailroom scans**. An assigned reviewer or unit supervisor can choose
+   **Withdraw wrong-case scan** and record why. Staff with read-only access
+   see the resulting notice. It does not identify the destination household,
+   show the scan, or disclose the correction reason.
+2. In the mailroom escalation queue, a supervisor who has access to the prior
+   case and may upload to the destination can inspect the withdrawn page
+   selection. Confirm it against the original and the correct case, then
+   choose **Refile to verified case**. No file is uploaded again. The new
+   case gets the same reviewed pages, receipt and screening history, but none
+   of the wrong case's evidence decisions.
+3. Review any case decision that used the incorrect filing. Withdrawal
+   prevents new use of the scan; it does not overwrite earlier decisions,
+   recalculate benefits, change a cleared finding, or recall a copy already
+   downloaded. Staff action history records the withdrawal and refiling.
+
+Pending corrections pause case-document disposal. Refiling carries forward
+the retention date and any hold. If the case copy was already disposed of,
+the supervisor can close the correction without refiling; the workflow does
+not reconstruct a disposed record from the preserved batch.
+
 ## References and verification
 
 - The effective-dated rules use [7 CFR 273.2(c), (g), and (i)](https://www.ecfr.gov/current/title-7/section-273.2).
@@ -88,7 +111,7 @@ document ID, with the original PDF and envelope evidence still traceable.
   not establish live error rates; validate any wider NLP rules or score
   thresholds on representative agency-labeled batches before rollout.
 
-Run `node --import tsx --test test/mailroom.test.ts` against an isolated
+Run `node --import tsx --test test/mailroom.test.ts test/mailroom_filing_corrections.test.ts` against an isolated
 database. Run `npm run test:mailroom-ui` for the signed-in browser workflow.
 With isolated local ClamAV, set `QCP_MAILROOM_TEST_APPROVED_TLS_PORT` to the
 local TLS listener and use the test CA through `NODE_EXTRA_CA_CERTS` to

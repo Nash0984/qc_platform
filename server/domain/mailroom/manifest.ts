@@ -162,6 +162,10 @@ export const resolution = z
     reason: note,
   })
   .strict();
+export const filingWithdrawal = z.object({revision, reason: note}).strict();
+export const filingReassignment = filingWithdrawal
+  .extend({caseReference: required, verifiedCaseAndPages: z.literal(true)})
+  .strict();
 export const review = z
   .object({
     revision,
