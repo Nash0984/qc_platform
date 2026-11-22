@@ -17,9 +17,11 @@ import {daysInSampleMonth} from '../calc.js';
 import type {CaseData, CaseService} from '../cases.js';
 import {DomainError} from '../errors.js';
 import {
+  currentEvidenceDocuments,
   evidenceRules,
   readEvidenceReview,
   resolveEvidenceRule,
+  revisionSourceStatus,
   type EvidenceCalculation,
   type StoredEvidenceReview,
 } from './evidence_rules.js';
@@ -136,6 +138,27 @@ export class CaseEvidenceService {
       [this.agency, caseId],
     );
     const supported = this.supported(c);
+    const rules = supported
+      ? evidenceRules(ctx)
+      : {requirements: [], unresolved: []};
+    const canVerify =
+      p.kind === 'human' &&
+      this.docs.policy.has(p, 'doc:verify') &&
+      this.docs.policy.canReadCase(p, access).allow &&
+      !c.cleared_by;
+    const history = reviews.map(readEvidenceReview);
+    const latest = canVerify
+      ? rules.requirements.flatMap(rule => {
+          const review = history.find(r => r.rule_id === rule.id);
+          return review ? [{rule, review}] : [];
+        })
+      : [];
+    const documents = await currentEvidenceDocuments(
+      this.db,
+      this.agency,
+      caseId,
+      latest.flatMap(({review}) => review.sources),
+    );
     return {
       scope: ctx.scope,
       supported,
@@ -143,15 +166,27 @@ export class CaseEvidenceService {
       caseVersion: c.version,
       currentAmountCents: c.data.sq.earned,
       appliedReviewId: c.data.wageEvidenceReviewId ?? null,
-      canVerify:
-        p.kind === 'human' &&
-        this.docs.policy.has(p, 'doc:verify') &&
-        this.docs.policy.canReadCase(p, access).allow &&
-        !c.cleared_by,
+      canVerify,
       canApply:
         p.kind === 'human' && this.docs.policy.canWorkCase(p, access).allow,
-      ...(supported ? evidenceRules(ctx) : {requirements: [], unresolved: []}),
-      reviews: reviews.map(readEvidenceReview),
+      ...rules,
+      reviews: history,
+      revisionSources: Object.fromEntries(
+        latest.map(({rule, review}) => [
+          review.id,
+          review.sources.map(source =>
+            revisionSourceStatus(
+              source,
+              rule,
+              review.rule_version.digest === rule.digest,
+              p.id,
+              source.kind === 'document'
+                ? documents.get(source.documentId)
+                : undefined,
+            ),
+          ),
+        ]),
+      ),
       applications,
     };
   }
@@ -284,9 +319,9 @@ export class CaseEvidenceService {
           'Confirm the whole monthly figure used for this sample month, not an individual payment.',
           422,
         );
-      const latest = await one<{id: string}>(
+      const latest = await one<StoredEvidenceReview>(
         tx,
-        `SELECT id FROM case_evidence_reviews WHERE agency_id=$1 AND case_id=$2 AND rule_id=$3
+        `SELECT * FROM case_evidence_reviews WHERE agency_id=$1 AND case_id=$2 AND rule_id=$3
          ORDER BY review_order DESC LIMIT 1`,
         [this.agency, caseId, rule.id],
       );
@@ -296,11 +331,43 @@ export class CaseEvidenceService {
           'Another decision was recorded. Reload the sheet and review the latest evidence before saving.',
           409,
         );
+      const prior = latest && readEvidenceReview(latest);
+      const refs = b.sources.map(ref => {
+        if (ref.kind !== 'carried') {
+          const {reviewed, ...manual} = ref;
+          if (prior && !reviewed)
+            throw new DomainError(
+              'wage_source_review_required',
+              'Review each new document or employer contact before recording the revised decision.',
+              422,
+            );
+          return {ref: manual, carried: undefined};
+        }
+        const source = prior?.sources[ref.sourceIndex];
+        if (!prior || !source || prior.rule_version.digest !== rule.digest)
+          throw new DomainError(
+            'wage_source_not_current',
+            'That source cannot be carried forward from the latest decision under this standard.',
+            409,
+          );
+        const carried = {
+          source,
+          from: {reviewId: prior.id, sourceIndex: ref.sourceIndex},
+        };
+        return {
+          ref:
+            source.kind === 'document'
+              ? {...source, extractionId: source.extraction?.id}
+              : source,
+          carried,
+        };
+      });
       const documents = new Map<
         string,
         Awaited<ReturnType<typeof this.document>>
       >();
-      for (const ref of b.sources
+      for (const ref of refs
+        .map(entry => entry.ref)
         .filter(s => s.kind === 'document')
         .sort((a, b) => a.documentId.localeCompare(b.documentId))) {
         const id = ref.documentId.toLowerCase();
@@ -313,7 +380,24 @@ export class CaseEvidenceService {
       const sources: EvidenceSource[] = [];
       const seen = new Set<string>();
       const documentPages = new Map<string, Set<number>>();
-      for (const ref of b.sources) {
+      for (const {ref, carried} of refs) {
+        if (carried) {
+          const {status} = revisionSourceStatus(
+            carried.source,
+            rule,
+            true,
+            p.id,
+            ref.kind === 'document'
+              ? documents.get(ref.documentId.toLowerCase())
+              : undefined,
+          );
+          if (status !== 'unchanged' && status !== 'check_contact')
+            throw new DomainError(
+              'wage_source_not_current',
+              'That source cannot be carried forward. Reload the sheet and review the current evidence.',
+              409,
+            );
+        }
         if (ref.kind === 'employer') {
           if (!rule.allowEmployerVerification)
             throw new DomainError(
@@ -333,7 +417,9 @@ export class CaseEvidenceService {
               422,
             );
           seen.add(key);
-          sources.push(ref);
+          sources.push(
+            carried ? {...carried.source, carriedFrom: carried.from} : ref,
+          );
           continue;
         }
         const documentId = ref.documentId.toLowerCase();
@@ -398,27 +484,31 @@ export class CaseEvidenceService {
           );
         pages.add(page ?? 0);
         documentPages.set(documentId, pages);
-        sources.push({
-          kind: 'document',
-          documentId,
-          version: ref.version,
-          title: d.title,
-          contentHash: d.content_hash,
-          page,
-          declaredPeriodStart: d.period_start,
-          declaredPeriodEnd: d.period_end,
-          employerName: ref.employerName,
-          payFrequency: ref.payFrequency,
-          observation: ref.observation,
-          ...(extracted && ref.extractionId
-            ? {
-                extraction: {
-                  id: ref.extractionId,
-                  suggestion: extracted.suggestion,
-                },
-              }
-            : {}),
-        });
+        sources.push(
+          carried
+            ? {...carried.source, carriedFrom: carried.from}
+            : {
+                kind: 'document',
+                documentId,
+                version: ref.version,
+                title: d.title,
+                contentHash: d.content_hash,
+                page,
+                declaredPeriodStart: d.period_start,
+                declaredPeriodEnd: d.period_end,
+                employerName: ref.employerName,
+                payFrequency: ref.payFrequency,
+                observation: ref.observation,
+                ...(extracted && ref.extractionId
+                  ? {
+                      extraction: {
+                        id: ref.extractionId,
+                        suggestion: extracted.suggestion,
+                      },
+                    }
+                  : {}),
+              },
+        );
       }
       if (
         b.fact &&

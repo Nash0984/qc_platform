@@ -78,6 +78,7 @@ export function WageEvidenceSourceFields({
   change,
   confirmed,
   run,
+  onOpenOriginal,
 }: {
   path: string;
   rule: EvidenceRule;
@@ -86,6 +87,7 @@ export function WageEvidenceSourceFields({
   change: (value: SourceDraft) => void;
   confirmed: boolean;
   run: (work: () => Promise<void>) => Promise<void>;
+  onOpenOriginal: () => void;
 }) {
   const original = wageSourceDocument(draft, docs);
   const [preview, setPreview] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export function WageEvidenceSourceFields({
       if (['image/jpeg', 'image/png'].includes(r.mediaType))
         setPreview(`data:${r.mediaType};base64,${r.contentBase64}`);
       else await downloadCaseDocument(draft.documentId, version);
+      onOpenOriginal();
     });
   return (
     <>
@@ -212,12 +215,13 @@ export function WageEvidenceSourceFields({
                     type="button"
                     variant="outline"
                     onClick={() =>
-                      void run(() =>
-                        downloadCaseDocument(
+                      void run(async () => {
+                        await downloadCaseDocument(
                           draft.documentId,
                           original.file.version,
-                        ),
-                      )
+                        );
+                        onOpenOriginal();
+                      })
                     }
                   >
                     Download original version {original.file.version}

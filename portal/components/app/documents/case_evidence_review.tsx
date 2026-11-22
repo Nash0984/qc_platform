@@ -90,6 +90,9 @@ function SourceHistory({source}: {source: EvidenceSource}) {
           {observation.periodStart} through {observation.periodEnd}.
         </p>
       )}
+      {source.carriedFrom && (
+        <p>Carried forward from the preceding decision.</p>
+      )}
     </li>
   );
 }
@@ -311,7 +314,7 @@ export function CaseEvidenceReview({
                     rule={rule}
                     sheet={sheet}
                     docs={docs}
-                    latestReviewId={latest?.id ?? null}
+                    latest={latest}
                     saved={refresh}
                   />
                 )}

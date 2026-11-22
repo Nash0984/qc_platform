@@ -15,6 +15,10 @@ Handbook 310's wage verification instructions establish where to get evidence,
 not a universal rule for turning each record into QC monthly wages. Audit
 history must distinguish the original evidence from later corrections.
 
+A stored employer contact has no independent source version to compare. Ask
+staff whether it is still accurate before treating it as unchanged. Saving a
+revision that reuses evidence is not permission to reuse the monthly decision.
+
 **How to apply:** If adding automated budgeting later, first establish the
 applicable versioned policy for the case’s jurisdiction and month. Preserve
 human review, distinguish supporting sources from observed amounts, and compare
