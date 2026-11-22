@@ -56,6 +56,7 @@ export type EvidenceSource = {
   employerName?: string;
   payFrequency?: WageFrequency;
   observation?: WageObservation;
+  carriedFrom?: {reviewId: string; sourceIndex: number};
 } & (
   | {
       kind: 'document';
@@ -88,6 +89,10 @@ export interface EvidenceReview {
   reviewed_by: string;
   reviewed_at: string;
 }
+
+export type EvidenceRevisionSource =
+  | {status: 'unchanged' | 'check_contact' | 'unavailable' | 'review_again'}
+  | {status: 'replaced'; version: number};
 
 export interface EvidenceCalculationView {
   previousCaseVersion: number;
@@ -127,5 +132,6 @@ export interface EvidenceSheet<T = EvidenceCalculationView> {
   requirements: EvidenceRule[];
   unresolved: string[];
   reviews: (EvidenceReview & {reviewer_name: string | null})[];
+  revisionSources: Record<string, EvidenceRevisionSource[]>;
   applications: EvidenceApplication<T>[];
 }

@@ -44,6 +44,7 @@ const details = {
   employerName: z.string().trim().min(1).max(200).optional(),
   payFrequency: z.enum(wageFrequencies).optional(),
   observation: observation.optional(),
+  reviewed: z.literal(true).optional(),
 };
 const source = z.discriminatedUnion('kind', [
   z
@@ -54,6 +55,12 @@ const source = z.discriminatedUnion('kind', [
       version,
       page: z.number().int().min(1).max(10000).optional(),
       extractionId: z.uuid().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('carried'),
+      sourceIndex: z.number().int().min(0).max(49),
     })
     .strict(),
   z

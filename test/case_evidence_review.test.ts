@@ -378,6 +378,7 @@ test(
     );
     const source = {
       kind: 'document',
+      reviewed: true,
       documentId: doc.documentId,
       version: 1,
       page: 1,
@@ -394,6 +395,7 @@ test(
     };
     const earlierSource = {
       kind: 'document',
+      reviewed: true,
       documentId: earlierPay.documentId,
       version: 1,
       employerName: 'Harbor Grocery',
@@ -425,7 +427,12 @@ test(
       ...manual,
       caseVersion: m.version,
       previousReviewId: manualReview.id,
-      sources: [source, earlierSource, otherEmployer, contact],
+      sources: [
+        source,
+        earlierSource,
+        {...otherEmployer, reviewed: true},
+        {...contact, reviewed: true},
+      ],
       reason:
         'For this case the payroll reconciliation confirms the two October grocery payments are the full amount budgeted. The second employer confirmed $240 for the month across its weekly payroll.',
       fact: fact(72000),
@@ -462,7 +469,14 @@ test(
     );
     assert.equal(
       errorCode(
-        await postDecision({...corrected, sources: [source, contact, contact]}),
+        await postDecision({
+          ...corrected,
+          sources: [
+            source,
+            {...contact, reviewed: true},
+            {...contact, reviewed: true},
+          ],
+        }),
       ),
       'duplicate_source',
     );
@@ -488,7 +502,12 @@ test(
       'payment_review_required',
     );
     assert.equal(
-      errorCode(await postDecision({...corrected, sources: [contact]})),
+      errorCode(
+        await postDecision({
+          ...corrected,
+          sources: [{...contact, reviewed: true}],
+        }),
+      ),
       'wage_source_details_required',
     );
     const confirmed = await okay<DecisionReply>(
@@ -601,19 +620,51 @@ test(
           periodStart: '2026-09-15',
         },
       },
-      otherEmployer,
-      contact,
+      {...otherEmployer, reviewed: true},
+      {...contact, reviewed: true},
     ];
+    const revision = {
+      ...corrected,
+      caseVersion: applied.version,
+      previousReviewId: confirmed.id,
+      fact: fact(74000),
+    };
+    const carry = (sourceIndex: number) => ({kind: 'carried', sourceIndex});
+    assert.equal(
+      errorCode(
+        await postDecision({...revision, sources: [carry(0), carry(1)]}),
+      ),
+      'evidence_version_changed',
+      'a replacement cannot be passed off as the old reviewed version',
+    );
+    assert.equal(
+      errorCode(await postDecision({...revision, sources: [carry(4)]})),
+      'wage_source_not_current',
+      'carry references resolve only against the latest decision',
+    );
+    assert.equal(
+      errorCode(
+        await postDecision({
+          ...revision,
+          sources: [carry(0), {...revisedSources[1], reviewed: undefined}],
+        }),
+      ),
+      'wage_source_review_required',
+      'new sources must be inspected even when another source was already reviewed',
+    );
+    assert.equal(
+      (await postDecision({...revision, sources: [carry(0)], fact: undefined}))
+        .status,
+      400,
+      'carrying sources never carries the prior confirmed amount',
+    );
     const reverified = await okay<DecisionReply>(
       supervisor,
       'POST',
       decisionPath,
       {
-        ...corrected,
-        caseVersion: applied.version,
-        previousReviewId: confirmed.id,
-        sources: revisedSources,
-        fact: fact(74000),
+        ...revision,
+        sources: [carry(0), revisedSources[1], carry(2), carry(3)],
       },
     );
     await okay<ApplyReply>(reviewer, 'POST', `${path}/apply`, {
@@ -645,6 +696,7 @@ test(
         sources: [
           {
             ...otherEmployer,
+            reviewed: true,
             observedOn: '2026-11-09',
             observation: fact(30000),
           },
@@ -714,8 +766,8 @@ test(
         sources: [
           revisedSources[0],
           revisedSources[1],
-          confirmedContact,
-          contact,
+          {...confirmedContact, reviewed: true},
+          {...contact, reviewed: true},
         ],
         fact: fact(80000),
         reason:

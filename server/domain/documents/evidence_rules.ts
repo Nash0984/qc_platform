@@ -17,6 +17,7 @@ import type {Decided, RuleContext, Variance} from '../calc.js';
 import type {
   EvidenceCalculationView,
   EvidenceReview,
+  EvidenceRevisionSource,
   EvidenceRule,
   EvidenceSource,
   WageObservation,
@@ -126,6 +127,92 @@ export function readEvidenceReview<T extends StoredEvidenceReview>({
   };
 }
 
+interface EvidenceDocumentVersion {
+  version: number;
+  content_hash: string;
+  available: boolean;
+  doc_type: string;
+  uploaded_by: string;
+}
+
+export async function currentEvidenceDocuments(
+  db: Queryable,
+  agency: string,
+  caseId: string,
+  sources: EvidenceSource[],
+  lockDocument = false,
+) {
+  const ids = [
+    ...new Set(
+      sources.flatMap(s => (s.kind === 'document' ? [s.documentId] : [])),
+    ),
+  ].sort();
+  if (!ids.length) return new Map<string, EvidenceDocumentVersion>();
+  // Read versions after acquiring the document locks so we see a replacement
+  // that committed while waiting for a lock.
+  const documents = await q<{id: string; doc_type: string}>(
+    db,
+    `SELECT d.id, d.doc_type FROM case_documents d
+     WHERE d.agency_id=$1 AND d.case_id=$2 AND d.id=ANY($3::uuid[])
+       AND d.state NOT IN ('disposed','superseded') ORDER BY d.id
+     ${lockDocument ? 'FOR SHARE OF d' : ''}`,
+    [agency, caseId, ids],
+  );
+  const versions = await q<
+    Omit<EvidenceDocumentVersion, 'doc_type'> & {document_id: string}
+  >(
+    db,
+    `SELECT DISTINCT ON (document_id) document_id, version, content_hash, uploaded_by,
+       content IS NOT NULL AS available
+     FROM case_document_versions WHERE agency_id=$1 AND document_id=ANY($2::uuid[])
+     ORDER BY document_id, version DESC`,
+    [agency, documents.map(d => d.id)],
+  );
+  const types = new Map(documents.map(d => [d.id, d.doc_type]));
+  return new Map(
+    versions.map(v => [
+      v.document_id,
+      {...v, doc_type: types.get(v.document_id)!},
+    ]),
+  );
+}
+
+function matchesDocument(
+  source: Extract<EvidenceSource, {kind: 'document'}>,
+  version: EvidenceDocumentVersion | undefined,
+) {
+  return (
+    !!version?.available &&
+    version.version === source.version &&
+    version.content_hash === source.contentHash
+  );
+}
+
+export function revisionSourceStatus(
+  source: EvidenceSource,
+  rule: EvidenceRule,
+  sameRule: boolean,
+  reviewerId: string,
+  version?: EvidenceDocumentVersion,
+): EvidenceRevisionSource {
+  if (source.kind === 'employer')
+    return {
+      status:
+        sameRule && rule.allowEmployerVerification
+          ? 'check_contact'
+          : 'review_again',
+    };
+  if (!version?.available) return {status: 'unavailable'};
+  if (
+    version.uploaded_by === reviewerId ||
+    !rule.acceptedDocumentTypes.includes(version.doc_type)
+  )
+    return {status: 'review_again'};
+  if (!matchesDocument(source, version))
+    return {status: 'replaced', version: version.version};
+  return {status: sameRule ? 'unchanged' : 'review_again'};
+}
+
 export async function currentWageFact(
   db: Queryable,
   agency: string,
@@ -158,42 +245,20 @@ export async function currentWageFact(
       decision.rule_version.digest
   )
     throw stale();
-  const documents = decision.sources.filter(s => s.kind === 'document');
-  const ids = [...new Set(documents.map(s => s.documentId))].sort();
-  if (ids.length) {
-    // Lock in document-ID order, then read versions in a separate statement so
-    // a replacement that committed while acquiring the lock is visible.
-    const current = await q<{id: string}>(
-      db,
-      `SELECT d.id FROM case_documents d
-       WHERE d.agency_id=$1 AND d.case_id=$2 AND d.id=ANY($3::uuid[])
-         AND d.state NOT IN ('disposed','superseded') ORDER BY d.id
-       ${lockDocument ? 'FOR SHARE OF d' : ''}`,
-      [agency, caseId, ids],
-    );
-    if (current.length !== ids.length) throw stale();
-    const versions = await q<{
-      document_id: string;
-      version: number;
-      content_hash: string;
-      available: boolean;
-    }>(
-      db,
-      `SELECT DISTINCT ON (document_id) document_id, version, content_hash, content IS NOT NULL AS available
-       FROM case_document_versions WHERE agency_id=$1 AND document_id=ANY($2::uuid[])
-       ORDER BY document_id, version DESC`,
-      [agency, ids],
-    );
-    const byId = new Map(versions.map(v => [v.document_id, v]));
-    for (const source of documents) {
-      const version = byId.get(source.documentId);
-      if (
-        !version?.available ||
-        version.version !== source.version ||
-        version.content_hash !== source.contentHash
-      )
-        throw stale();
-    }
-  }
+  const versions = await currentEvidenceDocuments(
+    db,
+    agency,
+    caseId,
+    decision.sources,
+    lockDocument,
+  );
+  if (
+    decision.sources.some(
+      source =>
+        source.kind === 'document' &&
+        !matchesDocument(source, versions.get(source.documentId)),
+    )
+  )
+    throw stale();
   return {...decision, fact: decision.fact};
 }

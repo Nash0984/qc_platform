@@ -25,8 +25,8 @@ import {
 import {apiEnv, BASE_URL, WEB_ROOT, type Jar} from './support.js';
 
 test(
-  'staff combine multiple employers and pay cycles on the wage sheet, then re-verify a changed source',
-  {timeout: 100_000},
+  'staff carry forward unchanged wages, inspect a replacement and corrected contact, and re-confirm the monthly total',
+  {timeout: 120_000},
   async t => {
     const e = await apiEnv();
     t.after(async () => {
@@ -77,6 +77,17 @@ test(
       .waitFor();
     const sourceRow = (n: number) =>
       verifier.getByRole('group', {name: `Source ${n}`, exact: true});
+    const startRevision = verifier.getByRole('button', {
+      name: 'Start revised decision from latest evidence',
+    });
+    const documentReviewed = (row: number) =>
+      sourceRow(row).getByRole('checkbox', {
+        name: /I inspected the original or replacement document/,
+      });
+    const employerReviewed = (row: number) =>
+      sourceRow(row).getByRole('checkbox', {
+        name: /I reviewed this employer contact/,
+      });
     const choose = async (label: string, value: string, row = 1) => {
       const select = sourceRow(row).getByRole('combobox', {name: label});
       await select.focus();
@@ -162,6 +173,12 @@ test(
     });
     await verifier.reload();
     await standard.waitFor();
+    await startRevision.click();
+    await verifier
+      .getByRole('button', {name: 'Leave out of this revision'})
+      .click();
+    const add = verifier.getByRole('button', {name: 'Add evidence source'});
+    await add.click();
     await choose('Document reviewed', 'Case pay image (version 1)');
     await verifier.getByRole('button', {name: 'View original page 1'}).click();
     const image = verifier.getByRole('img', {
@@ -191,7 +208,7 @@ test(
     await choose('Pay frequency', 'Every two weeks');
     await sourceRow(1).getByLabel('Source period start').fill('2026-09-27');
     await sourceRow(1).getByLabel('Source period end').fill('2026-10-10');
-    const add = verifier.getByRole('button', {name: 'Add evidence source'});
+    await documentReviewed(1).check();
     await add.click();
     await choose('Document reviewed', 'Previous pay record (version 1)', 2);
     await sourceRow(2).getByLabel('Employer name').fill('Harbor Grocery');
@@ -203,6 +220,10 @@ test(
     );
     await sourceRow(2).getByLabel('Reviewed gross payment ($)').fill('238');
     await sourceRow(2).getByLabel('Reviewed pay date').fill('2026-10-03');
+    await sourceRow(2)
+      .getByRole('button', {name: 'View original page 1'})
+      .click();
+    await documentReviewed(2).check();
     await add.click();
     await sourceRow(3).getByRole('button', {name: 'Remove source 3'}).click();
     assert.equal(await sourceRow(3).count(), 0);
@@ -214,6 +235,7 @@ test(
       'Weekly payroll summary 41',
       '240',
     );
+    await employerReviewed(3).check();
     await verifier
       .getByLabel('Confirmed monthly gross earned income ($)')
       .fill('720.00');
@@ -281,7 +303,9 @@ test(
       documentId: previous.documentId,
       mediaType: 'image/png',
       fileName: 'replacement.png',
-      contentBase64: previousPay.toString('base64'),
+      contentBase64: (
+        await payImage(['Gross Pay: $258.00', 'Pay Date: 10/03/2026'])
+      ).toString('base64'),
     });
     await worker.reload();
     await worker.getByText(/Re-verification required: the evidence/).waitFor();
@@ -289,6 +313,144 @@ test(
     await worker
       .getByRole('heading', {name: 'Computation needs re-verification'})
       .waitFor();
+
+    await verifier.reload();
+    await startRevision.click();
+    const carried = verifier.getByRole('region', {
+      name: 'Carried-forward evidence',
+    });
+    await carried.getByText('Case pay image · Version 1 · Page 1').waitFor();
+    await carried.getByText(/Reviewed payment: \$242.*2026-10-17/).waitFor();
+    const excluded = verifier.getByRole('region', {
+      name: 'Sources not carried forward',
+    });
+    await excluded.getByText('Previous pay record · Version 1').waitFor();
+    await excluded.getByText(/Replaced by version 2/).waitFor();
+    await excluded
+      .getByText(/Maple Studio · Weekly payroll summary 41/)
+      .waitFor();
+    assert.equal(
+      await carried.getByText(/Previous pay record|Maple Studio/).count(),
+      0,
+    );
+    const monthly = verifier.getByLabel(
+      'Confirmed monthly gross earned income ($)',
+    );
+    const reason = verifier.getByLabel('Reason for the evidence decision');
+    assert.equal(await monthly.inputValue(), '');
+    assert.equal(await reason.inputValue(), '');
+    assert.equal(
+      await sourceRow(1)
+        .getByRole('combobox', {name: 'Document reviewed'})
+        .locator('option:checked')
+        .textContent(),
+      'Previous pay record (version 2)',
+    );
+    assert.equal(
+      await sourceRow(1).getByLabel('Employer name').inputValue(),
+      '',
+    );
+    assert.equal(await documentReviewed(1).isDisabled(), true);
+    await sourceRow(1)
+      .getByRole('button', {name: 'View original page 1'})
+      .click();
+    await sourceRow(1)
+      .getByRole('img', {
+        name: 'Original page 1, version 2 of Previous pay record',
+      })
+      .waitFor();
+    await sourceRow(1).getByLabel('Employer name').fill('Harbor Grocery');
+    await choose('Pay frequency', 'Every two weeks');
+    await choose('Amount shown by this source', 'Gross amount for one payment');
+    await sourceRow(1).getByLabel('Reviewed gross payment ($)').fill('258');
+    await sourceRow(1).getByLabel('Reviewed pay date').fill('2026-10-03');
+    await documentReviewed(1).check();
+    await excluded
+      .getByRole('button', {name: 'Review corrected contact'})
+      .click();
+    assert.equal(
+      await sourceRow(2)
+        .getByLabel('Employer verification reference')
+        .inputValue(),
+      '',
+    );
+    await employer(
+      2,
+      'Maple Studio',
+      'Weekly',
+      'Corrected weekly payroll summary 42',
+      '260',
+    );
+    await sourceRow(2).getByLabel('Employer contact date').fill('2026-11-06');
+    await reason.fill(
+      'The replacement shows $258 for the earlier grocery payment. The studio corrected its October total to $260.',
+    );
+    const recordButton = verifier.getByRole('button', {
+      name: 'Record evidence decision',
+    });
+    await monthly.fill('760');
+    await recordButton.click();
+    assert.equal(
+      await employerReviewed(2).and(verifier.locator('input:invalid')).count(),
+      1,
+    );
+    await employerReviewed(2).check();
+    await monthly.clear();
+    await recordButton.click();
+    assert.equal(
+      await monthly.and(verifier.locator('input:invalid')).count(),
+      1,
+    );
+    assert.equal(
+      (await okay<EvidenceSheet>(reviewer, 'GET', path)).reviews[0].id,
+      recorded.id,
+    );
+    await monthly.fill('760');
+    await recordButton.click();
+    await verifier
+      .getByText('Decision recorded. The case calculation has not changed.')
+      .waitFor();
+
+    const updated = await okay<EvidenceSheet>(reviewer, 'GET', path);
+    const [revision, original] = updated.reviews;
+    assert.equal(original.id, recorded.id);
+    assert.deepEqual(original.sources, recorded.sources);
+    assert.equal(revision.fact?.amountCents, 76000);
+    assert.equal(revision.sources.length, 3);
+    const [carriedSource, replacementSource, correctedContact] =
+      revision.sources;
+    assert.deepEqual(carriedSource, {
+      ...scanned,
+      carriedFrom: {reviewId: recorded.id, sourceIndex: 0},
+    });
+    assert.equal(replacementSource.kind, 'document');
+    assert.equal(replacementSource.version, 2);
+    assert.equal(replacementSource.carriedFrom, undefined);
+    assert.equal(replacementSource.observation?.unit, 'cents/payment');
+    assert.equal(replacementSource.observation.grossPayCents, 25800);
+    assert.equal(correctedContact.kind, 'employer');
+    assert.equal(
+      correctedContact.reference,
+      'Corrected weekly payroll summary 42',
+    );
+    assert.equal(correctedContact.observedOn, '2026-11-06');
+    assert.equal(correctedContact.carriedFrom, undefined);
+    await worker.goto(`${BASE_URL}/#/case/${caseId}?tab=docs`);
+    await worker
+      .getByRole('button', {name: 'Review change to calculation'})
+      .click();
+    await worker
+      .getByText(/Replace the current QC wage figure of \$720 with \$760/)
+      .waitFor();
+    await worker.getByRole('button', {name: 'Apply confirmed figure'}).click();
+    await worker.getByText(/Confirmed figure applied/).waitFor();
+    const applied = await okay<CaseReply>(
+      reviewer,
+      'GET',
+      `/api/cases/${caseId}`,
+    );
+    assert.equal(applied.data.wageEvidenceReviewId, revision.id);
+    assert.equal(applied.variance?.b.L[1], 76000);
     assert.deepEqual(errors, []);
   },
 );
