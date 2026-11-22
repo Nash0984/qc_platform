@@ -147,6 +147,24 @@ export class CaseEvidenceService {
       this.docs.policy.canReadCase(p, access).allow &&
       !c.cleared_by;
     const history = reviews.map(readEvidenceReview);
+    const withdrawnDocuments = new Set(
+      (
+        await q<{prior_document_id: string}>(
+          this.db,
+          'SELECT prior_document_id FROM mailroom_filing_corrections WHERE agency_id=$1 AND prior_case_id=$2',
+          [this.agency, caseId],
+        )
+      ).map(row => row.prior_document_id),
+    );
+    const affected = new Set(
+      history
+        .filter(r =>
+          r.sources.some(
+            s => s.kind === 'document' && withdrawnDocuments.has(s.documentId),
+          ),
+        )
+        .map(r => r.id),
+    );
     const latest = canVerify
       ? rules.requirements.flatMap(rule => {
           const review = history.find(r => r.rule_id === rule.id);
@@ -170,11 +188,21 @@ export class CaseEvidenceService {
       canApply:
         p.kind === 'human' && this.docs.policy.canWorkCase(p, access).allow,
       ...rules,
-      reviews: history,
+      reviews: history.map(review =>
+        affected.has(review.id)
+          ? {
+              ...review,
+              sources: [],
+              fact: null,
+              reason: '',
+              withdrawnSource: true,
+            }
+          : review,
+      ),
       revisionSources: Object.fromEntries(
         latest.map(({rule, review}) => [
           review.id,
-          review.sources.map(source =>
+          (affected.has(review.id) ? [] : review.sources).map(source =>
             revisionSourceStatus(
               source,
               rule,
@@ -187,7 +215,9 @@ export class CaseEvidenceService {
           ),
         ]),
       ),
-      applications,
+      applications: applications.filter(
+        application => !affected.has(application.review_id),
+      ),
     };
   }
 

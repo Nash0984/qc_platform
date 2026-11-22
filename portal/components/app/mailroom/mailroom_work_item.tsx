@@ -34,6 +34,9 @@ export function MailFlags({item}: {item: WorkSummary}) {
       {item.urgent && <Chip tone="bad">Possible urgency</Chip>}
       {item.uncertain && <Chip tone="warn">Uncertain match</Chip>}
       {item.overdue && <Chip tone="warn">Escalation due</Chip>}
+      {item.correctionPending && (
+        <Chip tone="bad">Wrong-case correction pending</Chip>
+      )}
       {item.resolvedAt && <Chip tone="ok">Resolved</Chip>}
     </span>
   );
@@ -45,6 +48,10 @@ const labels: Record<string, string> = {
   'mailroom.match': 'Case match reviewed',
   'mailroom.route': 'Assignment or destination changed',
   'mailroom.handoff': 'Handed off to case Evidence Review',
+  'mailroom.filing.withdraw': 'Withdrawn from the wrong case',
+  'mailroom.filing.reassign': 'Refiled to the verified case',
+  'mailroom.filing.scan.read': 'Withdrawn scan inspected',
+  'mailroom.filing.close': 'Closed without refiling disposed evidence',
   'mailroom.resolve': 'Resolution recorded',
   'mailroom.settings.change': 'Queue settings changed',
 };
@@ -55,6 +62,8 @@ export function WorkHistory({events}: {events: Work['history']}) {
         <li key={`${h.time}-${i}`}>
           {dateTime(h.time)} · {labels[h.action]} · {h.actor}
           {h.reason && ` · ${h.reason}`}
+          {h.priorCaseId && ` · Withdrawn from ${h.priorCaseId}`}
+          {h.newCaseId && ` · Refiled to ${h.newCaseId}`}
           {h.supersededScreening && (
             <details className="mt-1">
               <summary>Screening before the page change</summary>
@@ -179,6 +188,13 @@ function Item({
             docType: get('docType'),
             verifiedGroupingAndQuality: f.has('quality'),
           };
+        if (action === 'filing-reassignment')
+          return {
+            reason,
+            caseReference: get('case'),
+            verifiedCaseAndPages: f.has('quality'),
+          };
+        if (action === 'close-disposed-filing') return {reason};
         return {reason, disposition: get('disposition')};
       });
     }
@@ -225,7 +241,11 @@ function Item({
             {item.caseReference ?? 'No suggested case'}. This is not a match
             decision.
           </dd>
-          <dt className="font-semibold">Staff-confirmed case</dt>
+          <dt className="font-semibold">
+            {item.correctionPending
+              ? 'Case the scan was withdrawn from'
+              : 'Staff-confirmed case'}
+          </dt>
           <dd>{item.caseId ?? 'Not confirmed'}</dd>
           <dt className="font-semibold">Operational queue and due time</dt>
           <dd>
@@ -258,6 +278,66 @@ function Item({
           </Button>
         )}
       </Panel>
+      {item.correctionPending && (
+        <Panel title="Correct a wrong-case filing">
+          <p className="mb-2">
+            The scan is no longer visible on the prior case. The original
+            receipt, scan, and staff history remain on file.
+          </p>
+          {!item.canReassign ? (
+            <p>
+              A mailroom supervisor with access to both cases must refile it.
+            </p>
+          ) : item.disposedFiling ? (
+            <WorkForm
+              action="close-disposed-filing"
+              button="Close without refiling"
+              reasonLabel="Reason for closing the disposed filing"
+              busy={busy}
+              submit={submit}
+            >
+              <p>
+                The case copy was already disposed of. Do not restore it from
+                the batch.
+              </p>
+            </WorkForm>
+          ) : (
+            <WorkForm
+              action="filing-reassignment"
+              button="Refile to verified case"
+              reasonLabel="Reassignment reason"
+              busy={busy}
+              submit={submit}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void request(
+                    () =>
+                      downloadScan(
+                        `/api/mailroom/work/${item.id}/withdrawn-scan`,
+                      ),
+                    'Withdrawn page selection downloaded.',
+                  )
+                }
+              >
+                Download withdrawn page selection
+              </Button>
+              <TextField
+                label="Correct case or review number"
+                name="case"
+                required
+              />
+              <label className="block">
+                <input type="checkbox" name="quality" required /> I compared the
+                original and exact handed-off pages with the destination case.
+              </label>
+            </WorkForm>
+          )}
+        </Panel>
+      )}
       {error && (
         <div role="alert">
           <Banner tone="bad">{error}</Banner>
@@ -295,7 +375,7 @@ function Item({
             ))}
         </ul>
         <IntakeAcknowledgment data={item.acknowledgment} open={open} />
-        {!item.resolvedAt && !item.documentId && (
+        {!item.resolvedAt && !item.documentId && !item.correctionPending && (
           <>
             <h3 className="mt-3 font-semibold">
               Save the ordered document pages
@@ -425,7 +505,7 @@ function Item({
             )}
           </div>
         )}
-        {!item.resolvedAt && (
+        {!item.resolvedAt && !item.correctionPending && (
           <Button
             type="button"
             variant="outline"
@@ -445,7 +525,7 @@ function Item({
         busy={busy}
         run={run}
       />
-      {!item.resolvedAt && (
+      {!item.resolvedAt && !item.correctionPending && (
         <>
           {!item.documentId && (
             <Panel title="Confirm or correct the case match">

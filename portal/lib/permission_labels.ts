@@ -33,6 +33,8 @@ const LABELS: Record<string, string> = {
   'ca:write': 'Add and update corrective actions',
   'call:handle': 'Answer calls in the call center',
   'mailroom:work': 'Receive and route benefits mail',
+  'mailroom:withdraw': 'Withdraw mail filed to the wrong case',
+  'mailroom:reassign': 'Refile withdrawn mail to a verified case',
   'mailroom:configure': 'Manage benefits mail queues',
   'intake:mailroom': 'Transfer scans to the benefits mailroom',
   'case:amend:unit': "Change their unit's cases during supervisory review",

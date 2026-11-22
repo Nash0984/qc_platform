@@ -59,6 +59,7 @@ export interface WorkSummary {
   assignedTo: string | null;
   caseId: string | null;
   documentId: string | null;
+  correctionPending: boolean;
   resolvedAt: string | null;
   disposition: string | null;
 }
@@ -88,6 +89,8 @@ export interface Screening {
   } | null;
 }
 export interface Work extends WorkSummary {
+  canReassign: boolean;
+  disposedFiling: boolean;
   receipt: Receipt;
   source: string;
   site: string;
@@ -115,6 +118,8 @@ export interface Work extends WorkSummary {
     actor: string;
     reason: string | null;
     supersededScreening: Screening | null;
+    priorCaseId: string | null;
+    newCaseId: string | null;
   }[];
 }
 export const dateTime = (s: string) => new Date(s).toLocaleString();

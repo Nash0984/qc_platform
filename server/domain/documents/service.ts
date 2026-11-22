@@ -291,7 +291,7 @@ export class DocumentService {
     p: Principal,
     docId: string,
     action: string,
-    opts: {review?: boolean} = {},
+    opts: {review?: boolean; retention?: boolean} = {},
   ) {
     const d = await one<{
       id: string;
@@ -316,10 +316,12 @@ export class DocumentService {
       scheduled_for_disposal: boolean;
       uploaded_by: string;
       created_at: Date;
-    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2', [
-      docId,
-      this.t,
-    ]);
+    }>(
+      this.db,
+      `SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2
+      AND ($3::boolean OR mailroom_withdrawn_at IS NULL)`,
+      [docId, this.t, !!opts.retention],
+    );
     if (!d) throw new DomainError('not_found', 'Document not found', 404);
     await this.caseFor(p, d.case_id, action, opts);
     return d;
@@ -493,7 +495,7 @@ export class DocumentService {
           created_at: Date;
         }>(
           tx,
-          'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 FOR UPDATE',
+          'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND mailroom_withdrawn_at IS NULL FOR UPDATE',
           [docId, this.t, caseId],
         );
         if (!d)
@@ -501,6 +503,18 @@ export class DocumentService {
             'not_found',
             'Document not found on this case',
             404,
+          );
+        if (
+          await one(
+            tx,
+            'SELECT 1 FROM mailroom_work WHERE agency_id=$1 AND linked_document_id=$2',
+            [this.t, docId],
+          )
+        )
+          throw new DomainError(
+            'wrong_state',
+            'Mailroom scans cannot take an uploaded version.',
+            409,
           );
         if (d.state === 'disposed')
           throw new DomainError(
@@ -590,7 +604,7 @@ export class DocumentService {
     }>(
       this.db,
       `SELECT d.*, (SELECT json_agg(json_build_object('version',v.version,'fileName',v.file_name,'mediaType',v.media_type,'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,'createdAt',v.created_at,'disposed',v.content IS NULL) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
-      FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2 ORDER BY d.created_at`,
+      FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2 AND d.mailroom_withdrawn_at IS NULL ORDER BY d.created_at`,
       [this.t, caseId],
     );
     return rows.map(d => ({
@@ -627,8 +641,11 @@ export class DocumentService {
       created_at: Date;
     }>(
       this.db,
-      'SELECT * FROM case_document_versions WHERE document_id=$1 AND version=COALESCE($2,(SELECT max(version) FROM case_document_versions WHERE document_id=$1))',
-      [docId, version ?? null],
+      `SELECT v.* FROM case_document_versions v JOIN case_documents d
+       ON d.id=v.document_id AND d.agency_id=v.agency_id
+       WHERE v.document_id=$1 AND d.agency_id=$3 AND d.mailroom_withdrawn_at IS NULL
+       AND v.version=COALESCE($2,(SELECT max(version) FROM case_document_versions WHERE document_id=$1))`,
+      [docId, version ?? null, this.t],
     );
     if (!v) throw new DomainError('not_found', 'Version not found', 404);
     if (!v.content)
@@ -716,60 +733,6 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
-    const d = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      doc_type: string;
-      category: string;
-      title: string;
-      period_start: Date | null;
-      period_end: Date | null;
-      state:
-        | 'received'
-        | 'under_review'
-        | 'accepted'
-        | 'rejected'
-        | 'superseded'
-        | 'disposed';
-      retention_category: string;
-      keep_until: Date | null;
-      hold: boolean;
-      hold_reason: string | null;
-      scheduled_for_disposal: boolean;
-      uploaded_by: string;
-      created_at: Date;
-    }>(
-      this.db,
-      'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
-      [b.documentId, this.t, caseId],
-    );
-    if (!d)
-      throw new DomainError(
-        'not_found',
-        'Document not found on this case',
-        404,
-      );
-    if (d.state === 'disposed')
-      throw new DomainError('wrong_state', 'Disposed', 409);
-    if (!req.accepted_types.includes(d.doc_type))
-      throw new DomainError(
-        'wrong_type',
-        'This kind of document does not satisfy that requirement',
-        422,
-      );
-    const v = (await one<{version: number; uploaded_by: string}>(
-      this.db,
-      'SELECT version, uploaded_by FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
-      [d.id],
-    ))!;
-    if (v.uploaded_by === p.id)
-      return this.deny(
-        p,
-        'document.verify',
-        'whoever uploaded the document cannot verify it',
-        d.id,
-      );
     if (b.outcome === 'not_acceptable' && !b.note?.trim())
       throw new DomainError(
         'note_required',
@@ -777,7 +740,33 @@ export class DocumentService {
         400,
       );
     const id = randomUUID();
-    await this.db.transaction(async tx => {
+    const version = await this.db.transaction(async tx => {
+      const d = await one<{id: string; state: string; doc_type: string}>(
+        tx,
+        `SELECT id,state,doc_type FROM case_documents
+         WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND mailroom_withdrawn_at IS NULL FOR UPDATE`,
+        [b.documentId, this.t, caseId],
+      );
+      if (!d)
+        throw new DomainError(
+          'not_found',
+          'Document not found on this case',
+          404,
+        );
+      if (d.state === 'disposed')
+        throw new DomainError('wrong_state', 'Disposed', 409);
+      if (!req.accepted_types.includes(d.doc_type))
+        throw new DomainError(
+          'wrong_type',
+          'This kind of document does not satisfy that requirement',
+          422,
+        );
+      const v = (await one<{version: number; uploaded_by: string}>(
+        tx,
+        'SELECT version, uploaded_by FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
+        [d.id],
+      ))!;
+      if (v.uploaded_by === p.id) return null;
       await tx.query(
         'INSERT INTO document_verifications (id,agency_id,case_id,requirement_code,document_id,version,outcome,note,verified_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [
@@ -796,14 +785,22 @@ export class DocumentService {
         "UPDATE case_documents SET state=$2 WHERE id=$1 AND ($2::text='accepted' OR state<>'accepted')",
         [d.id, b.outcome === 'verified' ? 'accepted' : 'rejected'],
       );
+      return Number(v.version);
     });
-    await this.log(p, 'document.verify', d.id, {
+    if (version === null)
+      return this.deny(
+        p,
+        'document.verify',
+        'whoever uploaded the document cannot verify it',
+        b.documentId,
+      );
+    await this.log(p, 'document.verify', b.documentId, {
       caseId,
       requirement: b.requirementCode,
-      version: v.version,
+      version,
       outcome: b.outcome,
     });
-    return {id, version: Number(v.version)};
+    return {id, version};
   }
 
   /** Per-requirement status for a case. Only approved requirements count; candidates are listed apart so nothing unreviewed is ever treated as law. */

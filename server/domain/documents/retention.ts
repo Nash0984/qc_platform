@@ -36,7 +36,9 @@ export class DocumentRetentionService {
       .object({category: z.string().trim().min(2).max(60), until: DATE})
       .strict()
       .parse(input);
-    const d = await this.docs.docFor(p, docId, 'document.retention.set');
+    const d = await this.docs.docFor(p, docId, 'document.retention.set', {
+      retention: true,
+    });
     if (d.state === 'disposed')
       throw new DomainError('wrong_state', 'Disposed', 409);
     await this.db.query(
@@ -52,7 +54,9 @@ export class DocumentRetentionService {
     await this.docs.human(p, 'doc:hold', 'document.hold.place');
     if (reason.trim().length < 5)
       throw new DomainError('reason_required', 'Give a reason', 400);
-    const d = await this.docs.docFor(p, docId, 'document.hold.place');
+    const d = await this.docs.docFor(p, docId, 'document.hold.place', {
+      retention: true,
+    });
     if (d.state === 'disposed')
       throw new DomainError('wrong_state', 'Disposed', 409);
     // A hold also pulls the document out of any scheduled disposal and cancels an open proposal.
@@ -74,7 +78,9 @@ export class DocumentRetentionService {
     await this.docs.human(p, 'doc:hold', 'document.hold.release');
     if (reason.trim().length < 5)
       throw new DomainError('reason_required', 'Give a reason', 400);
-    const d = await this.docs.docFor(p, docId, 'document.hold.release');
+    const d = await this.docs.docFor(p, docId, 'document.hold.release', {
+      retention: true,
+    });
     if (!d.hold)
       throw new DomainError('wrong_state', 'No hold on this document', 409);
     await this.db.query(
@@ -90,7 +96,7 @@ export class DocumentRetentionService {
     await this.docs.human(p, 'doc:retention:manage', 'document.sweep');
     const rows = await q<{id: string}>(
       this.db,
-      "UPDATE case_documents SET scheduled_for_disposal=true WHERE agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND hold=false AND state<>'disposed' AND scheduled_for_disposal=false RETURNING id",
+      "UPDATE case_documents SET scheduled_for_disposal=true WHERE agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND hold=false AND state<>'disposed' AND scheduled_for_disposal=false AND NOT mailroom_correction_pending RETURNING id",
       [this.t, this.today()],
     );
     await this.docs.log(p, 'document.sweep', undefined, {
@@ -107,38 +113,58 @@ export class DocumentRetentionService {
     );
     if (reason.trim().length < 5)
       throw new DomainError('reason_required', 'Give a reason', 400);
-    const d = await this.docs.docFor(p, docId, 'document.disposal.propose');
-    if (d.hold)
-      throw new DomainError(
-        'document_on_hold',
-        'A document on hold cannot be disposed of',
-        409,
-      );
-    if (d.state === 'disposed')
-      throw new DomainError('wrong_state', 'Already disposed', 409);
-    if (!d.scheduled_for_disposal)
-      throw new DomainError(
-        'not_due',
-        'Only a document past its retention date and marked by the sweep can be proposed',
-        409,
-      );
-    if (
-      await one(
-        this.db,
-        "SELECT 1 FROM document_disposals WHERE document_id=$1 AND status IN ('proposed','approved')",
-        [docId],
-      )
-    )
-      throw new DomainError(
-        'exists',
-        'A disposal is already open for this document',
-        409,
-      );
+    await this.docs.docFor(p, docId, 'document.disposal.propose', {
+      retention: true,
+    });
     const id = randomUUID();
-    await this.db.query(
-      'INSERT INTO document_disposals (id,agency_id,document_id,proposed_by,reason) VALUES ($1,$2,$3,$4,$5)',
-      [id, this.t, docId, p.id, reason.trim()],
-    );
+    await this.db.transaction(async tx => {
+      const d = (await one<{
+        hold: boolean;
+        state: string;
+        scheduled_for_disposal: boolean;
+        mailroom_correction_pending: boolean;
+      }>(
+        tx,
+        'SELECT hold,state,scheduled_for_disposal,mailroom_correction_pending FROM case_documents WHERE agency_id=$1 AND id=$2 FOR UPDATE',
+        [this.t, docId],
+      ))!;
+      if (d.mailroom_correction_pending)
+        throw new DomainError(
+          'wrong_state',
+          'Resolve the filing correction before disposing of this document.',
+          409,
+        );
+      if (d.hold)
+        throw new DomainError(
+          'document_on_hold',
+          'A document on hold cannot be disposed of',
+          409,
+        );
+      if (d.state === 'disposed')
+        throw new DomainError('wrong_state', 'Already disposed', 409);
+      if (!d.scheduled_for_disposal)
+        throw new DomainError(
+          'not_due',
+          'Only a document past its retention date and marked by the sweep can be proposed',
+          409,
+        );
+      if (
+        await one(
+          tx,
+          "SELECT 1 FROM document_disposals WHERE document_id=$1 AND status IN ('proposed','approved')",
+          [docId],
+        )
+      )
+        throw new DomainError(
+          'exists',
+          'A disposal is already open for this document',
+          409,
+        );
+      await tx.query(
+        'INSERT INTO document_disposals (id,agency_id,document_id,proposed_by,reason) VALUES ($1,$2,$3,$4,$5)',
+        [id, this.t, docId, p.id, reason.trim()],
+      );
+    });
     await this.docs.log(p, 'document.disposal.propose', docId, {
       disposalId: id,
       reason: reason.trim(),
@@ -180,48 +206,37 @@ export class DocumentRetentionService {
         'the person who proposed a disposal cannot approve it',
         id,
       );
-    if (!approve) {
-      await this.db.query(
-        "UPDATE document_disposals SET status='rejected', decided_by=$2, decided_at=now() WHERE id=$1",
-        [id, p.id],
-      );
-      await this.docs.log(p, 'document.disposal.reject', x.document_id, {
-        disposalId: id,
-        note: note ?? null,
-      });
-      return {status: 'rejected' as const};
-    }
-    const d = (await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      doc_type: string;
-      category: string;
-      title: string;
-      period_start: Date | null;
-      period_end: Date | null;
-      state:
-        | 'received'
-        | 'under_review'
-        | 'accepted'
-        | 'rejected'
-        | 'superseded'
-        | 'disposed';
-      retention_category: string;
-      keep_until: Date | null;
-      hold: boolean;
-      hold_reason: string | null;
-      scheduled_for_disposal: boolean;
-      uploaded_by: string;
-      created_at: Date;
-    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1', [x.document_id]))!;
-    if (d.hold)
-      throw new DomainError(
-        'document_on_hold',
-        'A document on hold cannot be disposed of',
-        409,
-      );
     const hashes = await this.db.transaction(async tx => {
+      const d = (await one<{
+        id: string;
+        hold: boolean;
+        mailroom_correction_pending: boolean;
+      }>(
+        tx,
+        'SELECT id,hold,mailroom_correction_pending FROM case_documents WHERE id=$1 AND agency_id=$2 FOR UPDATE',
+        [x.document_id, this.t],
+      ))!;
+      if (
+        !(await one(
+          tx,
+          "SELECT 1 FROM document_disposals WHERE id=$1 AND status='proposed'",
+          [id],
+        ))
+      )
+        throw new DomainError('wrong_state', 'Not open for a decision', 409);
+      if (!approve) {
+        await tx.query(
+          "UPDATE document_disposals SET status='rejected', decided_by=$2, decided_at=now() WHERE id=$1",
+          [id, p.id],
+        );
+        return null;
+      }
+      if (d.hold || d.mailroom_correction_pending)
+        throw new DomainError(
+          'document_on_hold',
+          'A held document or a pending filing correction cannot be disposed of',
+          409,
+        );
       const vs = await q<{content_hash: string}>(
         tx,
         'SELECT content_hash FROM case_document_versions WHERE document_id=$1 ORDER BY version',
@@ -241,7 +256,14 @@ export class DocumentRetentionService {
       );
       return vs.map(v => v.content_hash);
     });
-    await this.docs.log(p, 'document.disposal.execute', d.id, {
+    if (!hashes) {
+      await this.docs.log(p, 'document.disposal.reject', x.document_id, {
+        disposalId: id,
+        note: note ?? null,
+      });
+      return {status: 'rejected' as const};
+    }
+    await this.docs.log(p, 'document.disposal.execute', x.document_id, {
       disposalId: id,
       hashes,
     });

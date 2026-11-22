@@ -131,7 +131,10 @@ export interface EvidenceSheet<T = EvidenceCalculationView> {
   canApply: boolean;
   requirements: EvidenceRule[];
   unresolved: string[];
-  reviews: (EvidenceReview & {reviewer_name: string | null})[];
+  reviews: (EvidenceReview & {
+    reviewer_name: string | null;
+    withdrawnSource?: boolean;
+  })[];
   revisionSources: Record<string, EvidenceRevisionSource[]>;
   applications: EvidenceApplication<T>[];
 }

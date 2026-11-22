@@ -18,6 +18,12 @@ import {
   type Principal,
 } from '../../policy/permissions.js';
 import {documentHash, type DocumentService} from '../documents/service.js';
+import {
+  cancelMailDisposal,
+  readWithdrawnMailDocument,
+  refileMailDocument,
+  withdrawMailDocument,
+} from '../documents/mailroom_filing.js';
 import {DomainError} from '../errors.js';
 import type {RuleSource} from '../../rules/types.js';
 import {readMailHeading, type ReadResult} from './neural_reader.js';
@@ -53,6 +59,7 @@ interface Work {
   assigned_to: string | null;
   match_case_id: string | null;
   linked_document_id: string | null;
+  correction_pending: boolean;
   disposition: string | null;
   resolved_at: Date | null;
   revision: number;
@@ -200,6 +207,10 @@ export class MailroomService {
       const w = await this.work(id, tx);
       if (w.revision !== revision || w.revision !== current.revision)
         conflict('Another person changed this item. Refresh it before saving.');
+      if (w.correction_pending)
+        conflict(
+          'This filing was withdrawn. Complete the filing correction first.',
+        );
       if (w.resolved_at) conflict('This item is resolved.');
       return apply(tx, b, w, log);
     });
@@ -608,7 +619,8 @@ export class MailroomService {
       triagedAt: w.triaged_at,
       assignedTo: w.assigned_to,
       caseId: w.match_case_id,
-      documentId: w.linked_document_id,
+      documentId: w.correction_pending ? null : w.linked_document_id,
+      correctionPending: w.correction_pending,
       resolvedAt: w.resolved_at,
       disposition: w.disposition,
     };
@@ -638,6 +650,15 @@ export class MailroomService {
       settings,
       acknowledgment: await this.acknowledgment(b),
       history: await this.history(id),
+      canReassign:
+        w.correction_pending && this.docs.policy.has(p, 'mailroom:reassign'),
+      disposedFiling:
+        w.correction_pending &&
+        !!(await one(
+          this.db,
+          "SELECT 1 FROM case_documents WHERE agency_id=$1 AND id=$2 AND state='disposed'",
+          [this.agency, w.linked_document_id],
+        )),
     };
   }
   private history(id: string) {
@@ -649,12 +670,16 @@ export class MailroomService {
       before: form.QueueSettings | null;
       after: form.QueueSettings | null;
       supersededScreening: Screening | null;
+      priorCaseId: string | null;
+      newCaseId: string | null;
     }>(
       this.db,
       `SELECT action,ts AS time,actor_id AS actor,detail::jsonb->>'reason' AS reason,
          CASE WHEN action='mailroom.settings.change' THEN detail::jsonb->'before' END AS before,
          CASE WHEN action='mailroom.settings.change' THEN detail::jsonb->'after' END AS after,
-         CASE WHEN action='mailroom.pages.correct' THEN NULLIF(detail::jsonb->'supersededScreening','null'::jsonb) END AS "supersededScreening"
+         CASE WHEN action='mailroom.pages.correct' THEN NULLIF(detail::jsonb->'supersededScreening','null'::jsonb) END AS "supersededScreening",
+         detail::jsonb->>'priorCaseId' AS "priorCaseId",
+         detail::jsonb->>'newCaseId' AS "newCaseId"
        FROM audit_log WHERE agency_id=$1 AND resource_type='mailroom' AND resource_id=$2
        AND action LIKE 'mailroom.%' ORDER BY seq DESC LIMIT 50`,
       [this.agency, id],
@@ -921,8 +946,13 @@ export class MailroomService {
     await this.worker(p, 'mailroom.handoff');
     const body = form.attach.parse(input);
     const w = await this.workFor(p, id);
+    if (w.correction_pending)
+      conflict(
+        'This filing was withdrawn. Complete the filing correction first.',
+      );
     if (w.linked_document_id)
       return {documentId: w.linked_document_id, caseId: w.match_case_id};
+    if (w.resolved_at) conflict('This item is resolved.');
     if (!w.match_case_id)
       throw new DomainError(
         'mailroom_match_required',
@@ -1002,6 +1032,183 @@ export class MailroomService {
     );
     return result;
   }
+  async withdraw(
+    p: Principal,
+    caseId: string,
+    documentId: string,
+    input: unknown,
+  ) {
+    const action = 'mailroom.filing.withdraw';
+    await this.docs.human(p, 'mailroom:withdraw', action);
+    await this.agencyActor(p, action);
+    await this.docs.caseFor(p, caseId, action);
+    const body = form.filingWithdrawal.parse(input);
+    const current = await one<Work>(
+      this.db,
+      'SELECT * FROM mailroom_work WHERE agency_id=$1 AND match_case_id=$2 AND linked_document_id=$3',
+      [this.agency, caseId, documentId],
+    );
+    if (!current) throw missing();
+    return this.write(async (tx, log) => {
+      await this.batch(tx, p, current.batch_id, true);
+      const w = await this.work(current.id, tx);
+      if (
+        w.revision !== body.revision ||
+        w.correction_pending ||
+        w.match_case_id !== caseId ||
+        w.linked_document_id !== documentId
+      )
+        conflict(
+          'This filing changed. Refresh Evidence Review before withdrawing it.',
+        );
+      const withdrawnAt = await withdrawMailDocument(
+        tx,
+        this.agency,
+        caseId,
+        documentId,
+      );
+      const canceledDisposals = await cancelMailDisposal(
+        tx,
+        p,
+        this.agency,
+        documentId,
+      );
+      await tx.query(
+        `INSERT INTO mailroom_filing_corrections
+           (agency_id,work_id,prior_document_id,prior_case_id,withdrawn_at)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [this.agency, w.id, documentId, caseId, withdrawnAt],
+      );
+      await tx.query(
+        `UPDATE mailroom_work SET correction_pending=true, queue_kind='escalation',
+           assigned_to=NULL, uncertain=true, resolved_at=NULL, disposition=NULL, revision=revision+1
+         WHERE agency_id=$1 AND id=$2`,
+        [this.agency, w.id],
+      );
+      await log(
+        this.entry(p, 'filing.withdraw', w.id, {
+          priorCaseId: caseId,
+          priorDocumentId: documentId,
+          priorDisposition: w.disposition,
+          priorResolvedAt: w.resolved_at,
+          canceledDisposals,
+          reason: body.reason,
+        }),
+      );
+      return {ok: true};
+    });
+  }
+
+  async withdrawnScan(p: Principal, id: string) {
+    await this.worker(p, 'mailroom.filing.scan.read');
+    await this.docs.human(p, 'mailroom:reassign', 'mailroom.filing.scan.read');
+    const work = await this.workFor(p, id);
+    if (!work.correction_pending || !work.linked_document_id) throw missing();
+    const scan = await readWithdrawnMailDocument(
+      this.db,
+      this.agency,
+      work.linked_document_id,
+    );
+    await this.audit.append(
+      this.entry(p, 'filing.scan.read', id, {
+        priorDocumentId: work.linked_document_id,
+      }),
+    );
+    return {
+      fileName: `withdrawn-mail-${id}.pdf`,
+      mediaType: scan.mediaType,
+      contentBase64: scan.bytes.toString('base64'),
+    };
+  }
+
+  async correctFiling(
+    p: Principal,
+    id: string,
+    input: unknown,
+    reassign: boolean,
+  ) {
+    const action = reassign ? 'filing.reassign' : 'filing.close';
+    await this.worker(p, `mailroom.${action}`);
+    await this.docs.human(p, 'mailroom:reassign', `mailroom.${action}`);
+    const current = await this.workFor(p, id);
+    const destination = reassign ? form.filingReassignment.parse(input) : null;
+    const body = destination ?? form.filingWithdrawal.parse(input);
+    const newCaseId = destination
+      ? await caseIdFor(this.db, this.agency, destination.caseReference)
+      : null;
+    if (newCaseId) await this.docs.requireUpload(p, newCaseId);
+    return this.write(async (tx, log) => {
+      await this.batch(tx, p, current.batch_id, true);
+      const w = await this.work(id, tx);
+      if (w.revision !== body.revision || w.revision !== current.revision)
+        conflict(
+          'Another person changed this filing. Refresh it before saving.',
+        );
+      if (!w.correction_pending || !w.linked_document_id || !w.match_case_id)
+        throw new DomainError(
+          'mailroom_conflict',
+          'There is no pending filing correction.',
+          409,
+        );
+      if (newCaseId === w.match_case_id)
+        conflict(
+          'Choose a different case from the one that received the wrong filing.',
+        );
+      const newDocumentId = newCaseId ? randomUUID() : null;
+      let contentHash: string | null = null;
+      if (newCaseId && newDocumentId) {
+        contentHash = await refileMailDocument(
+          tx,
+          this.docs,
+          p,
+          this.agency,
+          w.linked_document_id,
+          newDocumentId,
+          newCaseId,
+        );
+      } else if (
+        !(await one(
+          tx,
+          "SELECT 1 FROM case_documents WHERE agency_id=$1 AND id=$2 AND state='disposed' FOR UPDATE",
+          [this.agency, w.linked_document_id],
+        ))
+      ) {
+        conflict(
+          'Only an already disposed filing can close without reassignment.',
+        );
+      }
+      await tx.query(
+        `UPDATE mailroom_filing_corrections SET completed_at=now(),new_case_id=$3,new_document_id=$4
+         WHERE agency_id=$1 AND prior_document_id=$2 AND completed_at IS NULL`,
+        [this.agency, w.linked_document_id, newCaseId, newDocumentId],
+      );
+      await tx.query(
+        'UPDATE case_documents SET mailroom_correction_pending=false WHERE agency_id=$1 AND id=$2',
+        [this.agency, w.linked_document_id],
+      );
+      await tx.query(
+        `UPDATE mailroom_work SET correction_pending=false, match_case_id=COALESCE($3,match_case_id),
+           linked_document_id=$4, uncertain=false,
+           resolved_at=CASE WHEN $4::uuid IS NULL THEN now() ELSE NULL END,
+           disposition=CASE WHEN $4::uuid IS NULL THEN 'withdrawn_disposed' ELSE NULL END,
+           queue_kind=CASE WHEN urgent THEN 'priority' ELSE 'general' END,
+           revision=revision+1 WHERE agency_id=$1 AND id=$2`,
+        [this.agency, id, newCaseId, newDocumentId],
+      );
+      await log(
+        this.entry(p, action, id, {
+          priorCaseId: w.match_case_id,
+          priorDocumentId: w.linked_document_id,
+          newCaseId,
+          newDocumentId,
+          contentHash,
+          reason: body.reason,
+        }),
+      );
+      return {caseId: newCaseId, documentId: newDocumentId};
+    });
+  }
+
   async resolve(p: Principal, id: string, input: unknown) {
     await this.worker(p, 'mailroom.resolve');
     const body = form.resolution.parse(input);
@@ -1054,21 +1261,45 @@ export class MailroomService {
         'Only authorized staff can open case mail evidence.',
       );
     await this.agencyActor(p, 'mailroom.evidence.read');
-    await this.docs.caseFor(p, caseId, 'mailroom.evidence.read', {
-      review: true,
-    });
+    const access = await this.docs.caseFor(
+      p,
+      caseId,
+      'mailroom.evidence.read',
+      {
+        review: true,
+      },
+    );
+    const canWithdraw =
+      this.docs.policy.has(p, 'mailroom:withdraw') &&
+      this.docs.policy.canReadCase(p, access).allow;
     return q<{
       documentId: string;
       version: number;
       receipt: form.MailDocument['receipt'];
       intakeAt: Date;
       screening: Screening | null;
+      revision: number;
+      canWithdraw: boolean;
+      corrected: boolean;
     }>(
       this.db,
-      `SELECT w.linked_document_id AS "documentId",1 AS version,d->'receipt' AS receipt,b.intake_at AS "intakeAt",w.screening
+      `SELECT w.linked_document_id AS "documentId",1 AS version,d->'receipt' AS receipt,b.intake_at AS "intakeAt",
+         w.screening,w.revision,$3::boolean AS "canWithdraw",(w.linked_document_id<>w.id) AS corrected
        FROM mailroom_work w JOIN mailroom_batches b ON b.agency_id=w.agency_id AND b.id=w.batch_id
        CROSS JOIN LATERAL jsonb_array_elements(b.manifest->'documents') AS d
-       WHERE w.agency_id=$1 AND w.match_case_id=$2 AND w.linked_document_id IS NOT NULL AND d->>'key'=w.item_key`,
+       WHERE w.agency_id=$1 AND w.match_case_id=$2 AND NOT w.correction_pending
+         AND w.linked_document_id IS NOT NULL AND d->>'key'=w.item_key`,
+      [this.agency, caseId, canWithdraw],
+    );
+  }
+  async filingNotices(p: Principal, caseId: string) {
+    await this.agencyActor(p, 'mailroom.filing.read');
+    await this.docs.caseFor(p, caseId, 'mailroom.filing.read', {review: true});
+    return q<{withdrawnAt: Date; reference: string; pending: boolean}>(
+      this.db,
+      `SELECT withdrawn_at AS "withdrawnAt",prior_document_id AS reference,completed_at IS NULL AS pending
+       FROM mailroom_filing_corrections WHERE agency_id=$1 AND prior_case_id=$2
+       ORDER BY withdrawn_at DESC,prior_document_id`,
       [this.agency, caseId],
     );
   }

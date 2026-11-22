@@ -125,7 +125,14 @@ function EvidenceHistory({sheet}: {sheet: Sheet}) {
               ? ` through ${r.rule_version.effective.to}`
               : ''}
           </p>
-          <p>{r.reason}</p>
+          {r.withdrawnSource ? (
+            <p>
+              Historical decision: a scan it relied on was withdrawn from this
+              case. Review the evidence again before relying on this decision.
+            </p>
+          ) : (
+            <p>{r.reason}</p>
+          )}
           <ol
             className="list-decimal space-y-2 pl-5"
             aria-label="Reviewed wage sources"
@@ -264,7 +271,8 @@ export function CaseEvidenceReview({
           {sheet.requirements.map(rule => {
             const latest = sheet.reviews.find(r => r.rule_id === rule.id);
             const current =
-              latest?.sources.every(
+              !latest?.withdrawnSource &&
+              (latest?.sources.every(
                 source =>
                   source.kind !== 'document' ||
                   docs.some(
@@ -275,7 +283,8 @@ export function CaseEvidenceReview({
                       !d.versions.at(-1)?.disposed &&
                       !['superseded', 'disposed'].includes(d.state),
                   ),
-              ) ?? false;
+              ) ??
+                false);
             const applicable =
               !!latest?.fact &&
               latest.rule_version.digest === rule.digest &&
