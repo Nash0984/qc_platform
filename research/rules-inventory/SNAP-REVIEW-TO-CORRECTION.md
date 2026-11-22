@@ -73,3 +73,29 @@ This exercises one workflow with manually entered fixture evidence. It does not
 establish that QC can read a live payment ledger, verify payment provenance
 automatically, reconcile other recovery or issuance patterns, or cover every
 program, jurisdiction, or historical period.
+
+## Separate overissuance and recovery verification
+
+For October 2025, a separate generated active review froze a **$398.00 agency
+authorization**, a **$298.00 QC expectation**, and **$100.00 overissuance**.
+The agency record separately showed $398.00 issued. The workflow accepts a
+posted collection or benefit offset only when the agency case number and
+benefit month match, the actual original issuance agrees with the frozen
+authorization, and exactly $100.00 was applied to that month. It records the
+agency claim reference, posting reference, method, amount, and confirming
+staff member.
+
+[7 CFR 273.18](https://www.ecfr.gov/current/title-7/section-273.18) distinguishes
+establishing a SNAP claim, calculating its amount using benefits actually
+received, and collecting it. The QC plan records already-posted evidence for
+the sampled month. It does not establish or close an agency claim, apply an
+offset, or determine whether a different amount is properly collectible.
+
+The [recovery workflow test](../../test/snap_overpayment_recovery.test.ts)
+checks that absent, pending, mismatched, or unauthorized evidence cannot close
+the plan or produce a closure entry. It compares the frozen result, case and
+sample records, released upload, hearing decision and Regional dispute
+before and after confirmation. The
+[signed-in browser test](../../test/snap_payment_correction.browser.ts) checks
+that staff cannot confirm an unverified or one-cent-short offset and can
+reopen the verified record after reloading.
