@@ -1,0 +1,30 @@
+{
+  "deliveryId": "training-delivery-2026-10-15-001",
+  "source": "Authorized scan center",
+  "receivingSite": "Designated intake office",
+  "files": [
+    {"name": "morning.pdf", "scannedAt": "2026-10-15T11:30:00-04:00"}
+  ],
+  "documents": [
+    {
+      "key": "item-1",
+      "title": "Paper SNAP application",
+      "expectedPages": 2,
+      "pages": [
+        {"file": "morning.pdf", "page": 1},
+        {"file": "morning.pdf", "page": 2}
+      ],
+      "envelopePages": [{"file": "morning.pdf", "page": 3}],
+      "program": "SNAP",
+      "kind": "application",
+      "urgencySignal": "unreadable",
+      "receipt": {
+        "kind": "agency",
+        "receivedAt": "2026-10-15T08:20:00-04:00",
+        "postmark": "2026-10-13",
+        "evidence": "Training example: agency receiving log entry",
+        "envelopePolicy": "Training example: cite the applicable agency procedure"
+      }
+    }
+  ]
+}
