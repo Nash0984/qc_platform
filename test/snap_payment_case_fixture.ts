@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Prepares a SNAP QC underpayment test fixture using the regular review and local release workflow.
+ * @file Prepares SNAP payment test cases using the regular QC review and local release workflow.
  * @module snap_payment_case_fixture
  * @remarks Data handled: generated case fixture and test accounts only.
  * Access: existing intake, reviewer, supervisor and director roles.
@@ -17,9 +17,21 @@ export const sampleMonth = '2025-10';
 // authorization and fixture issuance record both start at $198.
 export const authorizedCents = 19_800;
 export const expectedCents = 29_800;
+export const overpaymentScenario = {
+  reviewNo: '269991',
+  caseNumber: 'FIX-9991',
+  authorizedCents: 39_800,
+  item8: 2,
+};
 
 export async function clearedSnapPaymentCase(
   env: Awaited<ReturnType<typeof apiEnv>>,
+  scenario = {
+    reviewNo,
+    caseNumber: 'FIX-9990',
+    authorizedCents,
+    item8: 3,
+  },
 ) {
   const reviewerEmail = 'reviewer1@demo.example';
   const supervisorEmail = 'supervisor@demo.example';
@@ -46,7 +58,7 @@ export async function clearedSnapPaymentCase(
     return result.json as T;
   };
 
-  const caseNumber = 'FIX-9990';
+  const {reviewNo, caseNumber, authorizedCents, item8} = scenario;
   await okay(dir, 'PUT', '/api/sample/frames', {
     sampleMonth,
     caseType: 'Active',
@@ -95,8 +107,11 @@ export async function clearedSnapPaymentCase(
   });
   await env.svc.assign(supervisor, caseId, reviewer.id);
   const submitted = await workCase(env.svc, reviewer, caseId);
-  assert.equal(submitted.variance?.amt, 10_000);
-  assert.equal(submitted.variance?.item8, 3);
+  assert.equal(
+    submitted.variance?.amt,
+    Math.abs(expectedCents - authorizedCents),
+  );
+  assert.equal(submitted.variance?.item8, item8);
   await okay(sup, 'POST', `/api/cases/${caseId}/clearance`, {
     decision: 'cleared',
   });

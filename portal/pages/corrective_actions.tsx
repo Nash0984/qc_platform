@@ -48,6 +48,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {daysText} from '@/lib/terms';
+import type {
+  SnapPaymentEvidence,
+  SnapPaymentReview,
+} from '../../shared/snap_payment_evidence.js';
 
 interface Plan {
   id: string;
@@ -60,18 +64,8 @@ interface Plan {
   caseId?: string | null;
   reviewNo?: string | null;
   tracksSnapPayment: boolean;
-  paymentReview: {
-    round: number;
-    sampleMonth: string;
-    authorizedCents: number;
-    expectedCents: number;
-    citation: string;
-  } | null;
-  paymentEvidence: {
-    originalIssuedCents: number;
-    supplementalIssuedCents: number;
-    reference: string;
-  } | null;
+  paymentReview: SnapPaymentReview | null;
+  paymentEvidence: SnapPaymentEvidence | null;
   status: string;
   daysLeft: number | null;
   flag: 'overdue' | 'due_soon' | null;
@@ -94,6 +88,19 @@ const MOVE: Record<string, string> = {
   withdrawn: 'Withdraw',
 };
 const NEEDS_NOTE = ['draft', 'withdrawn'];
+const RECOVERY_METHODS = [
+  {value: 'collection', label: 'Agency collection'},
+  {value: 'offset', label: 'Benefit offset'},
+];
+
+function paymentStatus(p: Plan) {
+  const recovery = p.paymentReview?.kind === 'overpayment';
+  if (p.status === 'closed' && p.paymentEvidence)
+    return recovery
+      ? 'Agency recovery verified for sampled month'
+      : 'Payment correction confirmed';
+  return recovery ? 'SNAP overpayment recovery' : 'SNAP payment correction';
+}
 
 const EMPTY_PLAN = {
   title: '',
@@ -224,15 +231,15 @@ export default function CorrectiveActions() {
                     setF({...f, trackSnapPayment: e.target.checked})
                   }
                 />
-                Verify a SNAP underpayment correction
+                Verify a SNAP payment correction or recovery
               </label>
               <p
                 id="snap-payment-plan-hint"
                 className="text-sm text-muted-foreground"
               >
-                Use a complete, released active review. An authorized staff
-                member must check the agency payment record before closing the
-                plan.
+                Use a complete, released active review. Authorized staff must
+                check the agency record for a supplemental payment or a posted
+                recovery before closing the plan.
               </p>
             </div>
             <TextField
@@ -310,11 +317,7 @@ export default function CorrectiveActions() {
                       </div>
                     )}
                     {p.tracksSnapPayment && (
-                      <div className="text-sm">
-                        {p.paymentEvidence
-                          ? 'Payment correction confirmed'
-                          : 'SNAP payment correction'}
-                      </div>
+                      <div className="text-sm">{paymentStatus(p)}</div>
                     )}
                   </TableCell>
                   <TableCell>{p.office}</TableCell>
@@ -342,7 +345,9 @@ export default function CorrectiveActions() {
                           onClick={() => setMoving({...p, moves: [m]})}
                         >
                           {m === 'closed' && p.tracksSnapPayment
-                            ? 'Verify payment'
+                            ? p.paymentReview?.kind === 'overpayment'
+                              ? 'Verify recovery'
+                              : 'Verify payment'
                             : MOVE[m]}
                           <span className="sr-only"> {p.title}</span>
                         </Button>
@@ -388,12 +393,22 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
   const askOwner = askDue && !p.owner;
   const [owner, setOwner] = useState('');
   const verifyPayment = to === 'closed' && p.tracksSnapPayment;
+  const recovery = verifyPayment && p.paymentReview?.kind === 'overpayment';
   const [original, setOriginal] = useState('');
-  const [supplemental, setSupplemental] = useState('');
+  const [adjustment, setAdjustment] = useState('');
   const [reference, setReference] = useState('');
+  const [method, setMethod] = useState('');
+  const [caseNumber, setCaseNumber] = useState('');
+  const [sampleMonth, setSampleMonth] = useState('');
+  const [claimReference, setClaimReference] = useState('');
+  const [posted, setPosted] = useState(false);
   const originalCents = dollarsToCents(original);
-  const supplementalCents = dollarsToCents(supplemental);
-  const action = verifyPayment ? 'Confirm payment and close' : MOVE[to];
+  const adjustmentCents = dollarsToCents(adjustment);
+  const action = recovery
+    ? 'Confirm recovery and close'
+    : verifyPayment
+      ? 'Confirm payment and close'
+      : MOVE[to];
   const chk = useCheck([
     ['note', !need || note.trim().length >= 5, 'Write at least 5 characters'],
     ['due', !askDue || due !== '', 'Enter a due date'],
@@ -404,15 +419,36 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
       'Enter the original payment in dollars and cents',
     ],
     [
-      'supplemental',
-      !verifyPayment || (supplementalCents !== null && supplementalCents > 0),
-      'Enter a supplemental payment greater than $0',
+      'adjustment',
+      !verifyPayment || (adjustmentCents !== null && adjustmentCents > 0),
+      recovery
+        ? 'Enter a posted recovery greater than $0'
+        : 'Enter a supplemental payment greater than $0',
     ],
     [
       'reference',
       !verifyPayment || !!reference.trim(),
-      'Enter the agency payment record reference',
+      recovery
+        ? 'Enter the posted recovery record reference'
+        : 'Enter the agency payment record reference',
     ],
+    ['method', !recovery || !!method, 'Choose how the agency recovered it'],
+    [
+      'caseNumber',
+      !recovery || !!caseNumber.trim(),
+      'Enter the case number on the agency record',
+    ],
+    [
+      'sampleMonth',
+      !recovery || !!sampleMonth,
+      'Enter the benefit month the recovery applies to',
+    ],
+    [
+      'claimReference',
+      !recovery || !!claimReference.trim(),
+      'Enter the agency claim reference',
+    ],
+    ['posted', !recovery || posted, 'Confirm that the recovery was posted'],
   ]);
   const go = async () => {
     setBusy(true);
@@ -423,11 +459,22 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
         due: askDue ? due : undefined,
         owner: askOwner ? owner.trim() : undefined,
         paymentEvidence: verifyPayment
-          ? {
-              originalIssuedCents: originalCents,
-              supplementalIssuedCents: supplementalCents,
-              reference: reference.trim(),
-            }
+          ? recovery
+            ? {
+                method,
+                postingStatus: posted ? 'posted' : undefined,
+                caseNumber: caseNumber.trim(),
+                sampleMonth,
+                claimReference: claimReference.trim(),
+                originalIssuedCents: originalCents,
+                recoveredCents: adjustmentCents,
+                reference: reference.trim(),
+              }
+            : {
+                originalIssuedCents: originalCents,
+                supplementalIssuedCents: adjustmentCents,
+                reference: reference.trim(),
+              }
           : undefined,
       });
       toast.success(`${p.title}: ${STATUS[to].toLowerCase()}`);
@@ -439,7 +486,7 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
   };
   return (
     <Dialog open onOpenChange={o => !o && onClose(false)}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{action}</DialogTitle>
           <DialogDescription>
@@ -492,17 +539,94 @@ function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
               error={chk.err('original')}
             />
             <TextField
-              id={chk.id('supplemental')}
-              label="Supplemental payment ($)"
+              id={chk.id('adjustment')}
+              label={
+                recovery ? 'Amount recovered ($)' : 'Supplemental payment ($)'
+              }
+              hint={
+                recovery
+                  ? 'Enter only the posted amount applied to this sampled month.'
+                  : undefined
+              }
               inputMode="decimal"
-              value={supplemental}
-              onChange={e => setSupplemental(e.target.value)}
-              error={chk.err('supplemental')}
+              value={adjustment}
+              onChange={e => setAdjustment(e.target.value)}
+              error={chk.err('adjustment')}
             />
+            {recovery && (
+              <>
+                <PickField
+                  id={chk.id('method')}
+                  label="Recovery method"
+                  value={method}
+                  onChange={setMethod}
+                  options={RECOVERY_METHODS}
+                  placeholder="Choose a method"
+                  error={chk.err('method')}
+                />
+                <TextField
+                  id={chk.id('caseNumber')}
+                  label="Case number on agency record"
+                  maxLength={80}
+                  value={caseNumber}
+                  onChange={e => setCaseNumber(e.target.value)}
+                  error={chk.err('caseNumber')}
+                />
+                <TextField
+                  id={chk.id('sampleMonth')}
+                  label="Benefit month the recovery applies to"
+                  type="month"
+                  value={sampleMonth}
+                  onChange={e => setSampleMonth(e.target.value)}
+                  error={chk.err('sampleMonth')}
+                />
+                <TextField
+                  id={chk.id('claimReference')}
+                  label="Agency claim reference"
+                  maxLength={120}
+                  value={claimReference}
+                  onChange={e => setClaimReference(e.target.value)}
+                  error={chk.err('claimReference')}
+                />
+                <div>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      id={chk.id('posted')}
+                      type="checkbox"
+                      checked={posted}
+                      onChange={e => setPosted(e.target.checked)}
+                      aria-invalid={!!chk.err('posted')}
+                      aria-describedby={
+                        chk.err('posted')
+                          ? `${chk.id('posted')}-error`
+                          : undefined
+                      }
+                    />
+                    I verified that the agency posted this recovery
+                  </label>
+                  {chk.err('posted') && (
+                    <p
+                      id={`${chk.id('posted')}-error`}
+                      className="text-sm text-bad"
+                    >
+                      {chk.err('posted')}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
             <TextField
               id={chk.id('reference')}
-              label="Agency payment record reference"
-              hint="Use a reference you checked, not a household name, card number, or other personal information. This does not issue a payment."
+              label={
+                recovery
+                  ? 'Posted recovery record reference'
+                  : 'Agency payment record reference'
+              }
+              hint={
+                recovery
+                  ? 'Use the agency posting reference, not personal information. This does not collect benefits or close the agency claim.'
+                  : 'Use a reference you checked, not a household name, card number, or other personal information. This does not issue a payment.'
+              }
               maxLength={120}
               value={reference}
               onChange={e => setReference(e.target.value)}
@@ -545,9 +669,55 @@ function PaymentBaseline({
       <div>
         Sample month {review.sampleMonth} · Frozen review round {review.round}
       </div>
+      {review.kind === 'overpayment' && (
+        <div>Case number: {review.caseNumber}</div>
+      )}
       <div>Original agency authorization: {money(review.authorizedCents)}</div>
       <div>Expected QC amount: {money(review.expectedCents)}</div>
       <div className="text-muted-foreground">{review.citation}</div>
+    </div>
+  );
+}
+
+function PaymentRecord({evidence}: {evidence: SnapPaymentEvidence}) {
+  const recovery = 'method' in evidence;
+  return (
+    <div className="grid gap-1 text-sm">
+      <b>
+        {recovery
+          ? 'Agency recovery verified for sampled month'
+          : 'Payment correction confirmed'}
+      </b>
+      <div>Original payment: {money(evidence.originalIssuedCents)}</div>
+      {recovery ? (
+        <>
+          <div>
+            {evidence.method === 'offset'
+              ? 'Posted benefit offset'
+              : 'Posted agency collection'}
+            : {money(evidence.recoveredCents)}
+          </div>
+          <div className="break-all">
+            Agency claim: {evidence.claimReference}
+          </div>
+        </>
+      ) : (
+        <>
+          <div>
+            Supplemental payment: {money(evidence.supplementalIssuedCents)}
+          </div>
+          <div>
+            Confirmed total:{' '}
+            {money(
+              evidence.originalIssuedCents + evidence.supplementalIssuedCents,
+            )}
+          </div>
+        </>
+      )}
+      <div className="break-all">
+        {recovery ? 'Posted recovery record' : 'Agency payment record'}:{' '}
+        {evidence.reference}
+      </div>
     </div>
   );
 }
@@ -564,33 +734,14 @@ function History({p, onClose}: {p: Plan; onClose: () => void}) {
   >(`/api/corrective-actions/${p.id}/history`, [p.id]);
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>History</DialogTitle>
           <DialogDescription>{p.title}</DialogDescription>
         </DialogHeader>
         {p.paymentReview && <PaymentBaseline review={p.paymentReview} />}
-        {p.paymentEvidence && (
-          <div className="grid gap-1 text-sm">
-            <b>Payment correction confirmed</b>
-            <div>
-              Original payment: {money(p.paymentEvidence.originalIssuedCents)}
-            </div>
-            <div>
-              Supplemental payment:{' '}
-              {money(p.paymentEvidence.supplementalIssuedCents)}
-            </div>
-            <div>
-              Confirmed total:{' '}
-              {money(
-                p.paymentEvidence.originalIssuedCents +
-                  p.paymentEvidence.supplementalIssuedCents,
-              )}
-            </div>
-            <div className="break-all">
-              Agency payment record: {p.paymentEvidence.reference}
-            </div>
-          </div>
+        {p.status === 'closed' && p.paymentEvidence && (
+          <PaymentRecord evidence={p.paymentEvidence} />
         )}
         {loading ? (
           <Loading />

@@ -11,6 +11,10 @@
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
+import {
+  snapPaymentEvidence,
+  type SnapPaymentEvidence,
+} from '../../shared/snap_payment_evidence.js';
 import type {Db} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
@@ -27,8 +31,6 @@ import {
   paymentReviewFromFrozen,
   readPaymentReview,
   reconcileSnapPayment,
-  snapPaymentEvidence,
-  type SnapPaymentEvidence,
 } from './snap_payment_correction.js';
 import {
   asPercent,
@@ -359,7 +361,7 @@ export const createCorrectiveAction = z
     trackSnapPayment: z
       .boolean()
       .describe(
-        'Require payment reconciliation before closing this plan for a released SNAP underpayment review.',
+        'Require agency payment or recovery evidence before closing this plan for a released SNAP review.',
       )
       .optional(),
   })
@@ -598,7 +600,7 @@ export class CorrectiveActionService {
         ${
           all
             ? `CASE WHEN r.round IS NOT NULL THEN json_build_object(
-          'round', r.round, 'sample_month', k.sample_month, 'allotment_cents', r.allotment_cents::text,
+          'round', r.round, 'sample_month', k.sample_month, 'case_number', k.case_number, 'allotment_cents', r.allotment_cents::text,
           'error_amount_cents', r.error_amount_cents::text, 'item8', r.item8, 'rule_trace', r.rule_trace) END`
             : 'NULL'
         } AS frozen_payment
@@ -669,7 +671,7 @@ export class CorrectiveActionService {
     if (b.trackSnapPayment && !paymentReview)
       throw new DomainError(
         'payment_review_required',
-        'Enter the review number of a complete active SNAP underpayment with a frozen result released in a QC upload file.',
+        'Enter the review number of a complete active SNAP underpayment or overpayment with a frozen result released in a QC upload file.',
         409,
       );
     const id = randomUUID();
@@ -839,7 +841,7 @@ export class CorrectiveActionService {
     if (paymentEvidence && !verifyPayment)
       throw new DomainError(
         'unexpected_payment_evidence',
-        'Record payment evidence only when closing a plan that tracks a SNAP underpayment.',
+        'Record payment evidence only when closing a plan that tracks a SNAP payment or recovery.',
         400,
       );
     let verifiedEvidence: SnapPaymentEvidence | null = null;
@@ -847,7 +849,7 @@ export class CorrectiveActionService {
       if (!paymentEvidence)
         throw new DomainError(
           'payment_evidence_required',
-          'Enter the observed payments and the agency evidence reference before closing this plan.',
+          'Enter the agency payment or posted recovery evidence before closing this plan.',
           409,
         );
       const review = a.case_id

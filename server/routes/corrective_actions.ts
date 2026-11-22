@@ -10,13 +10,13 @@
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
+import {snapPaymentEvidence} from '../../shared/snap_payment_evidence.js';
 import type {Principal} from '../policy/permissions.js';
 import {
   PLAN_STATUSES,
   createCorrectiveAction,
   type CorrectiveActionService,
 } from '../domain/corrective_actions.js';
-import {snapPaymentEvidence} from '../domain/snap_payment_correction.js';
 
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 const movePlan = z.object({
