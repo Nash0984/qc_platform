@@ -172,6 +172,28 @@ missing jurisdiction, authority, or effective dates.
 
 ### Alabama renewal and review verification — November 21, 2026
 
+**Independent correction replay.** The
+[API replay](../../test/renewal_correction_replay.test.ts) submits two
+separate fictional child renewal records for February 1, 2026. It proposes
+and approves the rule bodies in an isolated database and reads back the
+installed editions; the preceding day does not resolve the Alabama income
+rules. The [signed-in browser review](../../test/renewal_review.browser.ts)
+shows the original and corrected findings under the separate program labels.
+The [Alabama Department of Public Health table](https://www.alabamapublichealth.gov/ALLKIDS/income.html)
+publishes both income bands used here for a household of two.
+
+| Program | Original finding vs. dated rule | What the corrected record verifies |
+| --- | --- | --- |
+| Medicaid | The record said income did not meet the criterion at **$2,633** and that the agency sent a renewal form, although reliable available data supported renewal without contact. The review flags the Alabama child income screen and 42 CFR § 435.916(a)(2). | The corrected income finding and renewal without contact agree with the same rules and evidence. |
+| Separate CHIP (ALL Kids) | The record said income did not meet the criterion at **$5,717** and that no continuation option was offered while review of the termination was pending. The review flags the ALL Kids income screen and 42 CFR § 457.1170 (June 2, 2024 edition). | The corrected income finding and the documented offer agree with the same rules. An offer does not establish reinstatement or enrollment. |
+
+Replaying either original after its correction reproduces the original
+discrepancy. No case or imported record is created or changed; the review log
+keeps the review ID and member count, not case facts. These are specific
+income and procedure checks, not full determinations, live agency corrections,
+or official PERM or MEQC reviews. The standalone `jawn_quality_control`
+scoring and observation paths above are not counted as replay evidence.
+
 - **QC synthetic approvals:** The two Alabama `*.qc.renewal.limit.children`
   rows in the [renewal proposal bundle](../../portal/assets/medicaid-chip-renewal-rule-proposals.json)
   were approved through the test API and read back from the isolated QC
