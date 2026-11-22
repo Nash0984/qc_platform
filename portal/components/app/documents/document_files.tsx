@@ -38,7 +38,7 @@ const STATE: Record<string, string> = {
   disposed: 'Disposed of',
 };
 
-async function save(docId: string, version: number) {
+export async function downloadCaseDocument(docId: string, version: number) {
   try {
     const r = await api<{
       contentBase64: string;
@@ -309,7 +309,7 @@ export function DocumentFiles({
                           variant="link"
                           size="sm"
                           aria-label={`Download version ${v.version} of ${d.title}`}
-                          onClick={() => save(d.id, v.version)}
+                          onClick={() => downloadCaseDocument(d.id, v.version)}
                         >
                           Download
                         </Button>

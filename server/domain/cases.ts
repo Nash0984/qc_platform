@@ -72,6 +72,8 @@ import {
 import {DomainError} from './errors.js';
 import type {FieldChange} from './rule_changes.js';
 import {kindAt, stageMarks, type StageMarks} from './stages.js';
+import {currentWageFact} from './documents/evidence_rules.js';
+import {proposalDigest} from './rule_changes.js';
 export {DomainError};
 
 export interface CaseData {
@@ -87,6 +89,8 @@ export interface CaseData {
   };
   ew: Inputs;
   sq: Inputs;
+  /** Set only by the assigned reviewer applying a separate human evidence decision. */
+  wageEvidenceReviewId?: string;
   /** The QC figures that still hold the agency figure copied in at intake. The reviewer enters or confirms each one; until then the case shows no result, cannot accept the computation and cannot leave Determination. Left out on older cases and negative cases. */
   sqCopied?: QcFigureKey[];
   /** The allotment the State authorized for the sample month, from the master issuance file (7 CFR 275.10(a); Handbook 310 s.231-232): the full amount before any recoupment,
@@ -533,6 +537,9 @@ const activeInputHash = (s: CaseShape, withFindings: boolean): string =>
       stableJson({
         ew: s.data.ew,
         sq: s.data.sq,
+        ...(s.data.wageEvidenceReviewId
+          ? {wageEvidenceReviewId: s.data.wageEvidenceReviewId}
+          : {}),
         cmp2: s.data.cmp2 ?? null,
         authorized: s.data.authorized ?? null,
         // The findings and the facts of each recorded exclusion decide which variances count (7 CFR 275.12(d)(2)).
@@ -605,10 +612,10 @@ export class CaseService {
       transmitted_at: row.transmitted_at,
     };
   }
-  private async row(id: string) {
+  private async row(id: string, db: Queryable = this.db, lock = false) {
     const r = await one<CaseRow>(
-      this.db,
-      `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.agency_id=$2`,
+      db,
+      `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.agency_id=$2${lock ? ' FOR UPDATE OF c' : ''}`,
       [id, this.cfg.agencyId],
     );
     if (!r) throw new DomainError('not_found', 'Case not found', 404);
@@ -1205,7 +1212,20 @@ export class CaseService {
     const d = this.policy.canReadCase(p, this.ref(r), opts);
     if (!d.allow) return this.deny(p, 'case.read', id, d.reason);
     const s = this.shape(r);
-    const V = s.case_type === 'Negative' ? null : await this.vary(s);
+    let calculationBlocked: string | null = null;
+    let V: Variance | null = null;
+    if (s.case_type !== 'Negative') {
+      try {
+        V = await this.vary(s);
+      } catch (e) {
+        if (
+          !(e instanceof DomainError) ||
+          e.code !== 'evidence_reverification_required'
+        )
+          throw e;
+        calculationBlocked = e.message;
+      }
+    }
     const tasks = await q<{
       id: string;
       gate_id: string;
@@ -1274,6 +1294,7 @@ export class CaseService {
       ),
       data: {...s.data, history: await this.historyWithNames(s.data.history)},
       variance: V,
+      calculationBlocked,
       gate: this.gate(s, V),
       hitl: tasks.map(t => ({...t, payload: JSON.parse(t.payload)})),
       clearances: clearances.map(c => ({
@@ -1298,9 +1319,29 @@ export class CaseService {
     );
   }
   /** The variance as Z3 decides it: every question the worksheet asks is answered by the solver and must match the steps shown. */
-  private async decided(s: CaseShape): Promise<Decided<Variance>> {
+  private async decided(
+    s: CaseShape,
+    tx?: Queryable,
+    ctx = this.ctx(s.sample_month),
+  ): Promise<Decided<Variance>> {
     try {
-      return await decide(this.ctx(s.sample_month), c => this.recompute(s, c));
+      if (s.data.wageEvidenceReviewId) {
+        const evidence = await currentWageFact(
+          tx ?? this.db,
+          this.cfg.agencyId,
+          s.id,
+          s.data.wageEvidenceReviewId,
+          ctx,
+          !!tx,
+        );
+        if (evidence.fact.amountCents !== s.data.sq.earned)
+          throw new DomainError(
+            'evidence_reverification_required',
+            'The case figure does not match its verified wage evidence.',
+            409,
+          );
+      }
+      return await decide(ctx, c => this.recompute(s, c));
     } catch (e) {
       if (e instanceof FactsNeeded)
         throw new DomainError('facts_needed', e.message, 422, {facts: e.facts});
@@ -1319,6 +1360,46 @@ export class CaseService {
   }
   private async vary(s: CaseShape): Promise<Variance> {
     return (await this.decided(s)).result;
+  }
+
+  private evidenceCalculation(
+    s: CaseShape,
+    decided: Decided<Variance>,
+    ctx: ReturnType<CaseService['ctx']>,
+  ) {
+    const {result, proofs} = decided;
+    const ids = new Set(
+      [
+        ...result.a.trace,
+        ...result.b.trace,
+        ...(result.c?.trace ?? []),
+        ...result.trace,
+      ].map(t => t.id),
+    );
+    const ruleVersions = [...ids].map(id => {
+      const {rule} = ctx.rules.resolve(id, ctx.scope);
+      return {
+        id,
+        title: rule.title,
+        jurisdiction: rule.jurisdiction,
+        effective: rule.effective,
+        citation: rule.source.citation,
+        digest: proposalDigest(rule),
+      };
+    });
+    return {
+      previousCaseVersion: s.version,
+      scope: ctx.scope,
+      inputs: {
+        ew: s.data.ew,
+        sq: s.data.sq,
+        cmp2: s.data.cmp2,
+        authorized: s.data.authorized,
+      },
+      result,
+      proofs,
+      ruleVersions,
+    };
   }
 
   // ---------- gate: what must be true before the case may advance ----------
@@ -1729,6 +1810,24 @@ export class CaseService {
       );
     if (ok.data.tasks) checkTasksUnchanged(s.data.tasks, ok.data.tasks);
     if (ok.data.docs) await this.checkFiledDocs(id, s.data, ok.data.docs);
+    if (
+      s.data.wageEvidenceReviewId &&
+      ok.data.sq &&
+      ok.data.sq.earned !== s.data.sq.earned
+    )
+      throw new DomainError(
+        'evidence_attached',
+        'The wage figure is tied to a recorded evidence decision. Record a new decision and apply it from Documents and income.',
+        409,
+      );
+    if (s.data.wageEvidenceReviewId && ok.data.compReviewed)
+      await currentWageFact(
+        this.db,
+        this.cfg.agencyId,
+        id,
+        s.data.wageEvidenceReviewId,
+        this.ctx(s.sample_month),
+      );
     if (s.data.sqCopied || ok.data.sqCopied) {
       const copied = copiedAfter(s.data, ok.data);
       // Saved, and written to the audit entry, only when the list changes or the caller sent it.
@@ -1791,6 +1890,92 @@ export class CaseService {
             },
     });
     return saved;
+  }
+
+  async applyWageEvidence(
+    p: Principal,
+    id: string,
+    reviewId: string,
+    expectedVersion: number,
+  ) {
+    const r = await this.row(id);
+    const access = this.policy.canWorkCase(p, this.ref(r));
+    if (p.kind !== 'human' || !access.allow)
+      return this.deny(p, 'case.evidence.apply', id, access.reason);
+    const {version, notify} = await this.db.transaction(async tx => {
+      const now = await this.row(id, tx, true);
+      if (
+        now.version !== expectedVersion ||
+        !this.policy.canWorkCase(p, this.ref(now)).allow
+      )
+        throw new DomainError(
+          'conflict',
+          'The case changed. Reload it before applying evidence.',
+          409,
+        );
+      const s = this.shape(now);
+      if (
+        s.kind !== 'qc' ||
+        s.case_type !== 'Active' ||
+        s.data.face.program !== 'SNAP'
+      )
+        throw new DomainError(
+          'unsupported_evidence',
+          'Wage evidence is not supported for this case.',
+          422,
+        );
+      const ctx = this.ctx(s.sample_month);
+      const review = await currentWageFact(
+        tx,
+        this.cfg.agencyId,
+        id,
+        reviewId,
+        ctx,
+        true,
+      );
+      if (s.data.wageEvidenceReviewId === review.id)
+        throw new DomainError(
+          'already_applied',
+          'This decision is already applied.',
+          409,
+        );
+      s.data.sq.earned = review.fact.amountCents;
+      s.data.sqCopied = s.data.sqCopied?.filter(key => key !== 'earned');
+      s.data.compReviewed = false;
+      s.data.wageEvidenceReviewId = review.id;
+      this.hist(
+        s.data,
+        p,
+        'Applied a confirmed wage evidence decision to the QC computation.',
+      );
+      const calculated = await this.decided(s, tx, ctx);
+      const version = await this.save(id, s.data, {}, expectedVersion, tx);
+      await tx.query(
+        `INSERT INTO case_evidence_applications (agency_id,case_id,case_version,review_id,applied_by,calculation)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
+        [
+          this.cfg.agencyId,
+          id,
+          version,
+          review.id,
+          p.id,
+          JSON.stringify(this.evidenceCalculation(s, calculated, ctx)),
+        ],
+      );
+      const notify = await this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.evidence.apply',
+        resourceType: 'case',
+        resourceId: id,
+        outcome: 'success',
+        detail: {reviewId, fromVersion: expectedVersion, version},
+      });
+      return {version, notify};
+    });
+    notify();
+    await this.notify(id);
+    return {version};
   }
   /** A verification item can be marked Filed only when a document is on the case, so the case record holds what the reviewer verified. */
   private async checkFiledDocs(
@@ -2742,7 +2927,8 @@ export class CaseService {
       this.requireEarlierSteps(s, null);
       return this.freezeNegative(p, r, s, db);
     }
-    const D = await this.decided(s);
+    const ctx = this.ctx(s.sample_month);
+    const D = await this.decided(s, db, ctx);
     const V = D.result;
     this.requireEarlierSteps(s, V);
     this.requireTolerance(V, s.sample_month);
@@ -2775,7 +2961,7 @@ export class CaseService {
       .digest('hex');
     const round = await this.frozenRound('case_results', r.id, db);
     await db.query(
-      'INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
+      'INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by, evidence_review_id, evidence_calculation) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb) ON CONFLICT (case_id, round) DO NOTHING',
       [
         r.id,
         round,
@@ -2789,6 +2975,10 @@ export class CaseService {
         JSON.stringify(trace),
         ruleSetHash,
         p.id,
+        s.data.wageEvidenceReviewId ?? null,
+        s.data.wageEvidenceReviewId
+          ? JSON.stringify(this.evidenceCalculation(s, D, ctx))
+          : null,
       ],
     );
     // The audit chain commits to what the cleared result used: its inputs, its rules, each recorded exclusion's result, and each script Z3 answered.

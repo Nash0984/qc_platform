@@ -1,0 +1,464 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Case evidence review, with optional local extraction and independent human decisions.
+ * @module domain/documents/evidence_review
+ * @remarks
+ * Data handled: evidence reasons, provenance, and income amounts stay in case records. Audit events contain IDs and status only.
+ * Access: same-agency case access; `doc:verify` for evidence review and extraction.
+ */
+import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import type {Audit} from '../../audit/chain.js';
+import type {AgencyConfig} from '../../config.js';
+import {one, q, type Db, type Queryable} from '../../db/client.js';
+import type {Principal} from '../../policy/permissions.js';
+import {daysInSampleMonth} from '../calc.js';
+import type {CaseData, CaseService} from '../cases.js';
+import {DomainError} from '../errors.js';
+import {
+  evidenceRules,
+  resolveEvidenceRule,
+  type EvidenceCalculation,
+} from './evidence_rules.js';
+import type {
+  EvidenceApplication,
+  EvidenceReview,
+  EvidenceSource,
+  WageSuggestion,
+  EvidenceSheet,
+} from '../../../contracts/case_evidence.js';
+import {pictureHeader} from './screen_file.js';
+import type {DocumentService} from './service.js';
+import {
+  MAX_OCR_BYTES,
+  MAX_OCR_PIXELS,
+  OCR_MEDIA,
+  readWageImage,
+} from './wage_extraction.js';
+
+const day = z.iso.date();
+const version = z.number().int().min(1);
+const ruleSelector = {
+  ruleId: z.string().max(160),
+  ruleDigest: z.string().regex(/^[0-9a-f]{64}$/),
+};
+const extractSchema = z
+  .object({...ruleSelector, documentId: z.uuid(), version})
+  .strict();
+const decisionSchema = z
+  .object({
+    ...ruleSelector,
+    caseVersion: version,
+    outcome: z.enum(['confirmed', 'insufficient', 'contradictory']),
+    reason: z.string().trim().min(5).max(1200),
+    source: z.discriminatedUnion('kind', [
+      z
+        .object({
+          kind: z.literal('document'),
+          documentId: z.uuid(),
+          version,
+          page: z.number().int().min(1).max(10000).optional(),
+          extractionId: z.uuid().optional(),
+        })
+        .strict(),
+      z
+        .object({
+          kind: z.literal('employer'),
+          reference: z.string().trim().min(3).max(200),
+          observedOn: day,
+        })
+        .strict(),
+    ]),
+    fact: z
+      .object({
+        amountCents: z.number().int().min(0).max(100_000_000),
+        unit: z.literal('cents/month'),
+        periodStart: day,
+        periodEnd: day,
+        payment: z
+          .object({
+            grossPayCents: z.number().int().min(0).max(100_000_000),
+            unit: z.literal('cents/payment'),
+            paidOn: day,
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(
+    v => (v.outcome === 'confirmed') === !!v.fact,
+    'Only a confirmed decision may include the confirmed monthly amount.',
+  );
+
+interface CaseRow {
+  version: number;
+  sample_month: string;
+  kind: string;
+  case_type: string;
+  cleared_by: string | null;
+  data: string;
+}
+
+export class CaseEvidenceService {
+  constructor(
+    private db: Db,
+    private cfg: AgencyConfig,
+    private audit: Audit,
+    private docs: DocumentService,
+    private cases: CaseService,
+  ) {}
+
+  private get agency() {
+    return this.cfg.agencyId;
+  }
+
+  private async caseRow(db: Queryable, id: string, lock = false) {
+    const row = await one<CaseRow>(
+      db,
+      `SELECT version,sample_month,kind,case_type,cleared_by,data
+      FROM cases WHERE agency_id=$1 AND id=$2 ${lock ? 'FOR UPDATE' : ''}`,
+      [this.agency, id],
+    );
+    if (!row) throw new DomainError('not_found', 'Case not found', 404);
+    return {...row, data: JSON.parse(row.data) as CaseData};
+  }
+
+  private supported(c: Awaited<ReturnType<CaseEvidenceService['caseRow']>>) {
+    return (
+      c.kind === 'qc' &&
+      c.case_type === 'Active' &&
+      c.data.face.program === 'SNAP'
+    );
+  }
+
+  private async need(p: Principal, caseId: string, action: string) {
+    await this.docs.human(p, 'doc:verify', action);
+    await this.docs.caseFor(p, caseId, action);
+  }
+
+  private rule(
+    c: Awaited<ReturnType<CaseEvidenceService['caseRow']>>,
+    s: {ruleId: string; ruleDigest: string},
+  ) {
+    if (c.cleared_by)
+      throw new DomainError(
+        'case_cleared',
+        'The cleared review is locked.',
+        409,
+      );
+    const rule = this.supported(c)
+      ? resolveEvidenceRule(this.cases.qc.context(c.sample_month), s.ruleId)
+      : null;
+    if (rule?.digest !== s.ruleDigest)
+      throw new DomainError(
+        'evidence_rule_unresolved',
+        'No matching approved evidence rule is in force. Reload the sheet before recording a decision.',
+        409,
+      );
+    return rule;
+  }
+
+  async reviewSheet(
+    p: Principal,
+    caseId: string,
+  ): Promise<EvidenceSheet<EvidenceCalculation>> {
+    const access = await this.docs.caseFor(p, caseId, 'case.evidence.read', {
+      review: true,
+    });
+    const c = await this.caseRow(this.db, caseId);
+    const ctx = this.cases.qc.context(c.sample_month);
+    const reviews = await q<EvidenceReview & {reviewer_name: string | null}>(
+      this.db,
+      `SELECT r.*,u.display_name AS reviewer_name FROM case_evidence_reviews r
+       LEFT JOIN users u ON u.id=r.reviewed_by AND u.agency_id=r.agency_id
+       WHERE r.agency_id=$1 AND r.case_id=$2 ORDER BY r.review_order DESC`,
+      [this.agency, caseId],
+    );
+    const applications = await q<EvidenceApplication<EvidenceCalculation>>(
+      this.db,
+      `SELECT a.case_version,a.review_id,a.applied_by,a.applied_at,a.calculation,u.display_name AS applier_name,
+         (SELECT json_agg(json_build_object('round',f.round,'frozenAt',f.frozen_at,'ruleSetHash',f.rule_set_hash,
+                                           'calculation',f.evidence_calculation))
+          FROM case_results f WHERE f.agency_id=a.agency_id AND f.case_id=a.case_id AND f.evidence_review_id=a.review_id) AS frozen_rounds
+       FROM case_evidence_applications a LEFT JOIN users u ON u.id=a.applied_by AND u.agency_id=a.agency_id
+       WHERE a.agency_id=$1 AND a.case_id=$2 ORDER BY a.case_version DESC`,
+      [this.agency, caseId],
+    );
+    const supported = this.supported(c);
+    return {
+      scope: ctx.scope,
+      supported,
+      periodEnd: `${c.sample_month}-${daysInSampleMonth(ctx.scope.rulesInForceOn)}`,
+      caseVersion: c.version,
+      currentAmountCents: c.data.sq.earned,
+      appliedReviewId: c.data.wageEvidenceReviewId ?? null,
+      canVerify:
+        p.kind === 'human' &&
+        this.docs.policy.has(p, 'doc:verify') &&
+        this.docs.policy.canReadCase(p, access).allow &&
+        !c.cleared_by,
+      canApply:
+        p.kind === 'human' && this.docs.policy.canWorkCase(p, access).allow,
+      ...(supported ? evidenceRules(ctx) : {requirements: [], unresolved: []}),
+      reviews,
+      applications,
+    };
+  }
+
+  private async document(
+    db: Queryable,
+    caseId: string,
+    id: string,
+    expectedVersion: number,
+    lock = false,
+  ) {
+    const doc = await one<{
+      doc_type: string;
+      title: string;
+      period_start: string | null;
+      period_end: string | null;
+    }>(
+      db,
+      `SELECT doc_type,title,period_start::text,period_end::text FROM case_documents
+       WHERE agency_id=$1 AND case_id=$2 AND id=$3 AND state NOT IN ('disposed','superseded') ${lock ? 'FOR UPDATE' : ''}`,
+      [this.agency, caseId, id],
+    );
+    if (!doc)
+      throw new DomainError(
+        'not_found',
+        'Evidence document not found on this case.',
+        404,
+      );
+    const v = await one<{
+      version: number;
+      file_name: string;
+      content_hash: string;
+      media_type: string;
+      uploaded_by: string;
+      available: boolean;
+      scanned: boolean;
+      size_bytes: number;
+    }>(
+      db,
+      `SELECT version,file_name,content_hash,media_type,uploaded_by,content IS NOT NULL AS available,
+              malware_scanned_at IS NOT NULL AS scanned,size_bytes
+            FROM case_document_versions WHERE agency_id=$1 AND document_id=$2 ORDER BY version DESC LIMIT 1`,
+      [this.agency, id],
+    );
+    if (!v?.available || v.version !== expectedVersion)
+      throw new DomainError(
+        'evidence_version_changed',
+        'A different document version is now current. Reload and review that version.',
+        409,
+      );
+    return {...doc, ...v};
+  }
+
+  async extract(p: Principal, caseId: string, input: unknown) {
+    await this.need(p, caseId, 'case.evidence.extract');
+    const b = extractSchema.parse(input);
+    const rule = this.rule(await this.caseRow(this.db, caseId), b);
+    const file = await this.document(this.db, caseId, b.documentId, b.version);
+    if (!rule.acceptedDocumentTypes.includes(file.doc_type))
+      throw new DomainError(
+        'wrong_type',
+        'This kind of document is not listed under the current evidence standard.',
+        422,
+      );
+    if (!file.scanned) return {status: 'no_scan_receipt'} as const;
+    if (!OCR_MEDIA.includes(file.media_type) || file.size_bytes > MAX_OCR_BYTES)
+      return {status: 'unsupported'} as const;
+    const original = await this.docs.download(p, b.documentId, b.version);
+    const bytes = Buffer.from(original.contentBase64, 'base64');
+    const header = await pictureHeader(bytes);
+    if (!header || header.width * header.height > MAX_OCR_PIXELS)
+      return {status: 'unsupported'} as const;
+    const result = await readWageImage(bytes);
+    const extractionId = result.status === 'suggestion' ? randomUUID() : null;
+    const notify = await this.db.transaction(async tx => {
+      await this.document(tx, caseId, b.documentId, b.version, true);
+      if (result.status === 'suggestion')
+        await tx.query(
+          `INSERT INTO case_wage_extractions (id,agency_id,document_id,document_version,requested_by,suggestion)
+           VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
+          [
+            extractionId,
+            this.agency,
+            b.documentId,
+            b.version,
+            p.id,
+            JSON.stringify(result.suggestion),
+          ],
+        );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.evidence.extract',
+        resourceType: 'case',
+        resourceId: caseId,
+        outcome: result.status === 'suggestion' ? 'success' : 'failure',
+        detail: {
+          documentId: b.documentId,
+          version: b.version,
+          extractionId,
+          status: result.status,
+        },
+      });
+    });
+    notify();
+    return {...result, extractionId, version: b.version};
+  }
+
+  async decide(p: Principal, caseId: string, input: unknown) {
+    await this.need(p, caseId, 'case.evidence.decide');
+    const b = decisionSchema.parse(input);
+    const id = randomUUID();
+    const notify = await this.db.transaction(async tx => {
+      const c = await this.caseRow(tx, caseId, true);
+      if (c.version !== b.caseVersion)
+        throw new DomainError(
+          'conflict',
+          'The case changed. Reload it before recording the decision.',
+          409,
+        );
+      const rule = this.rule(c, b);
+      if (
+        b.fact &&
+        (b.fact.periodStart !== `${c.sample_month}-01` ||
+          b.fact.periodEnd !==
+            `${c.sample_month}-${daysInSampleMonth(b.fact.periodStart)}`)
+      )
+        throw new DomainError(
+          'wrong_period',
+          'Confirm the whole monthly figure used for this sample month, not an individual payment.',
+          422,
+        );
+      let source: EvidenceSource;
+      if (b.source.kind === 'document') {
+        const ref = b.source;
+        const d = await this.document(
+          tx,
+          caseId,
+          ref.documentId,
+          ref.version,
+          true,
+        );
+        if (d.uploaded_by === p.id)
+          throw new DomainError(
+            'own_upload',
+            'The person who uploaded this document version cannot verify it.',
+            403,
+          );
+        if (
+          b.outcome === 'confirmed' &&
+          !rule.acceptedDocumentTypes.includes(d.doc_type)
+        )
+          throw new DomainError(
+            'wrong_type',
+            'This kind of document is not accepted under the current rule.',
+            422,
+          );
+        const extracted = ref.extractionId
+          ? await one<{suggestion: WageSuggestion}>(
+              tx,
+              'SELECT suggestion FROM case_wage_extractions WHERE agency_id=$1 AND document_id=$2 AND document_version=$3 AND id=$4',
+              [this.agency, ref.documentId, ref.version, ref.extractionId],
+            )
+          : null;
+        if (ref.extractionId && !extracted)
+          throw new DomainError(
+            'wrong_extraction',
+            'The suggestion is not from this document version.',
+            422,
+          );
+        if (
+          extracted &&
+          ref.page !== undefined &&
+          ref.page !== extracted.suggestion.page
+        )
+          throw new DomainError(
+            'wrong_page',
+            'The suggestion does not match that page.',
+            422,
+          );
+        if (extracted && b.fact && !b.fact.payment)
+          throw new DomainError(
+            'payment_review_required',
+            'Confirm or correct the extracted payment amount and date, or discard the suggestion and continue manually.',
+            422,
+          );
+        source = {
+          kind: 'document',
+          documentId: ref.documentId,
+          version: ref.version,
+          title: d.title,
+          contentHash: d.content_hash,
+          page: extracted?.suggestion.page ?? ref.page,
+          declaredPeriodStart: d.period_start,
+          declaredPeriodEnd: d.period_end,
+          ...(extracted && ref.extractionId
+            ? {
+                extraction: {
+                  id: ref.extractionId,
+                  suggestion: extracted.suggestion,
+                },
+              }
+            : {}),
+        };
+      } else {
+        if (!rule.allowEmployerVerification)
+          throw new DomainError(
+            'wrong_source',
+            'The approved rule does not list employer verification.',
+            422,
+          );
+        if (b.fact?.payment)
+          throw new DomainError(
+            'wrong_source',
+            'Enter the monthly figure from the employer, not a document payment.',
+            422,
+          );
+        source = b.source;
+      }
+      await tx.query(
+        `INSERT INTO case_evidence_reviews (id,agency_id,case_id,case_version,rule_id,rule_version,source,outcome,fact,reason,reviewed_by)
+                      VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9::jsonb,$10,$11)`,
+        [
+          id,
+          this.agency,
+          caseId,
+          c.version,
+          rule.id,
+          JSON.stringify(rule),
+          JSON.stringify(source),
+          b.outcome,
+          b.fact ? JSON.stringify(b.fact) : null,
+          b.reason,
+          p.id,
+        ],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'case.evidence.decide',
+        resourceType: 'case',
+        resourceId: caseId,
+        outcome: 'success',
+        detail: {
+          id,
+          ruleId: rule.id,
+          ruleDigest: rule.digest,
+          caseVersion: c.version,
+          decision: b.outcome,
+        },
+      });
+    });
+    notify();
+    return {id};
+  }
+}

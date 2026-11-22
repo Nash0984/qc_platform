@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Isolated SNAP case, pay image, and real policy and case-worker sessions for evidence review tests.
+ * @module case_evidence_fixture
+ * @remarks
+ * Data handled: fabricated case records, pay documents, and isolated rule proposals.
+ * Access: test helper only.
+ */
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import sharp from 'sharp';
+import {apiEnv} from './support.js';
+import type {CaseEvidenceService} from '../server/domain/documents/evidence_review.js';
+import type {CaseService} from '../server/domain/cases.js';
+import type {RuleRecord} from '../server/rules/types.js';
+import type {DocumentService} from '../server/domain/documents/service.js';
+
+export type EvidenceEnv = Awaited<ReturnType<typeof apiEnv>>;
+export type CaseReply = Awaited<ReturnType<CaseService['get']>>;
+export type EvidenceSheet = Awaited<
+  ReturnType<CaseEvidenceService['reviewSheet']>
+>;
+export type ExtractReply = Awaited<ReturnType<CaseEvidenceService['extract']>>;
+export type UploadReply = Awaited<ReturnType<DocumentService['upload']>>;
+export type DecisionReply = Awaited<ReturnType<CaseEvidenceService['decide']>>;
+export type ApplyReply = Awaited<ReturnType<CaseService['applyWageEvidence']>>;
+export const errorCode = (r: Awaited<ReturnType<EvidenceEnv['call']>>) =>
+  (r.json as {error: string}).error;
+const record = (
+  JSON.parse(
+    readFileSync(
+      new URL(
+        '../settings/policy/proposals/snap-qc-wage-evidence.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ) as {rules: RuleRecord[]}
+).rules[0];
+
+export async function caseEvidenceFixture(
+  e: EvidenceEnv,
+  index = 1,
+  month = '2026-10',
+) {
+  const reviewerId = e.seeded.ids['reviewer1@demo.example'];
+  const reviewer = await e.signin('reviewer1@demo.example');
+  const supervisor = await e.signin('supervisor@demo.example');
+  const adapter = await e.auth.principalOf(e.seeded.adapterId);
+  const superPrincipal = await e.auth.principalOf(
+    e.seeded.ids['supervisor@demo.example'],
+  );
+  const ew = {
+    hh: 2,
+    ed: false,
+    cat: false,
+    earned: 84_000,
+    unearned: 0,
+    medical: 0,
+    depcare: 0,
+    child: 0,
+    rent: 30_000,
+    util: 0,
+    homeless: false,
+  };
+  const caseId = await e.svc.intake(adapter, {
+    reviewNo: `27010${index}`,
+    caseNumber: `EVID-000${index}`,
+    type: 'Active',
+    sampleMonth: month,
+    office: 'Riverside County',
+    face: {
+      head: `Evidence fixture household ${index}`,
+      program: 'SNAP',
+      hh: 2,
+      participation: 'Participating',
+    },
+    ew,
+    authorized: {cents: 30000},
+  });
+  await e.svc.assign(superPrincipal, caseId, reviewerId);
+  const path = `/api/cases/${caseId}/evidence-review`;
+  const okay = async <T = unknown>(
+    ...args: Parameters<EvidenceEnv['call']>
+  ): Promise<T> => {
+    const r = await e.call(...args);
+    assert.equal(
+      r.status,
+      200,
+      `${args[1]} ${args[2]}: ${JSON.stringify(r.json)}`,
+    );
+    return r.json as T;
+  };
+  return {caseId, path, okay, reviewer, supervisor};
+}
+
+export async function proposeWageRule(e: EvidenceEnv) {
+  const policy = await e.signin('policy@demo.example');
+  const director = await e.signin('director@demo.example');
+  const proposal = await e.call(policy, 'POST', '/api/rule-changes', {
+    record,
+    reason:
+      'Compare the October 2026 handbook evidence standard in an isolated case.',
+  });
+  assert.equal(proposal.status, 200, JSON.stringify(proposal.json));
+  const {id} = proposal.json as {id: string};
+  return async () => {
+    const approved = await e.call(
+      director,
+      'POST',
+      `/api/rule-changes/${id}/decide`,
+      {approve: true, note: 'Approved for this isolated test case only.'},
+    );
+    assert.equal(approved.status, 200, JSON.stringify(approved.json));
+    assert.equal((approved.json as {status: string}).status, 'approved');
+  };
+}
+
+export async function payImage(
+  lines = ['Gross Pay: $240.00', 'Pay Date: 10/16/2026'],
+) {
+  const text = lines
+    .map((line, i) => `<text x="70" y="${110 + i * 85}">${line}</text>`)
+    .join('');
+  return sharp(
+    Buffer.from(`<svg width="960" height="460" xmlns="http://www.w3.org/2000/svg">
+    <rect width="960" height="460" fill="white"/><g fill="black" font-family="DejaVu Sans" font-size="48">${text}</g></svg>`),
+  )
+    .png()
+    .toBuffer();
+}
