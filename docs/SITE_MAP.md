@@ -41,6 +41,7 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 | Casework                    | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                     |
 | Casework                    | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle` |
 | Casework                    | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                          |
+| Casework                    | Benefits mailroom            | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                  |
 | Casework                    | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                        |
 | Casework                    | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                    |
 | Quality control             | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                          |
@@ -75,11 +76,11 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 
 ## Configuration: de
 
-Agency: `delaware`. Environment: `test`. 17 configured roles.
+Agency: `delaware`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 45 screen entries.
+Principal kind: **human**. 46 screen entries.
 
 **My queue**
 
@@ -98,6 +99,7 @@ Principal kind: **human**. 45 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
@@ -192,7 +194,7 @@ Principal kind: **human**. 21 screen entries.
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 29 screen entries.
+Principal kind: **human**. 30 screen entries.
 
 **My queue**
 
@@ -209,6 +211,7 @@ Principal kind: **human**. 29 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
 **Quality control**
@@ -552,13 +555,17 @@ Principal kind: **human**. 17 screen entries.
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 17 screen entries.
+Principal kind: **human**. 18 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
+
+**Casework**
+
+- Benefits mailroom: `/#/mailroom`
 
 **Policy and guidance**
 
@@ -613,6 +620,12 @@ Principal kind: **human**. 15 screen entries.
 **Linked detail/account**
 
 - My account: `/#/account`
+
+### Scan center transfer (`scan_center_transfer`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
 
 ### Service adapter (`service_adapter`)
 
@@ -705,11 +718,11 @@ Principal kind: **human**. 9 screen entries.
 
 ## Configuration: demo
 
-Agency: `demo-state`. Environment: `test`. 17 configured roles.
+Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 45 screen entries.
+Principal kind: **human**. 46 screen entries.
 
 **My queue**
 
@@ -728,6 +741,7 @@ Principal kind: **human**. 45 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
@@ -822,7 +836,7 @@ Principal kind: **human**. 21 screen entries.
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 29 screen entries.
+Principal kind: **human**. 30 screen entries.
 
 **My queue**
 
@@ -839,6 +853,7 @@ Principal kind: **human**. 29 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
 **Quality control**
@@ -1182,13 +1197,17 @@ Principal kind: **human**. 17 screen entries.
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 17 screen entries.
+Principal kind: **human**. 18 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
+
+**Casework**
+
+- Benefits mailroom: `/#/mailroom`
 
 **Policy and guidance**
 
@@ -1243,6 +1262,12 @@ Principal kind: **human**. 15 screen entries.
 **Linked detail/account**
 
 - My account: `/#/account`
+
+### Scan center transfer (`scan_center_transfer`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
 
 ### Service adapter (`service_adapter`)
 
@@ -1335,11 +1360,11 @@ Principal kind: **human**. 9 screen entries.
 
 ## Configuration: dev-keycloak
 
-Agency: `demo-state`. Environment: `test`. 17 configured roles.
+Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 45 screen entries.
+Principal kind: **human**. 46 screen entries.
 
 **My queue**
 
@@ -1358,6 +1383,7 @@ Principal kind: **human**. 45 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
@@ -1452,7 +1478,7 @@ Principal kind: **human**. 21 screen entries.
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 29 screen entries.
+Principal kind: **human**. 30 screen entries.
 
 **My queue**
 
@@ -1469,6 +1495,7 @@ Principal kind: **human**. 29 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
 **Quality control**
@@ -1812,13 +1839,17 @@ Principal kind: **human**. 17 screen entries.
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 17 screen entries.
+Principal kind: **human**. 18 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
+
+**Casework**
+
+- Benefits mailroom: `/#/mailroom`
 
 **Policy and guidance**
 
@@ -1873,6 +1904,12 @@ Principal kind: **human**. 15 screen entries.
 **Linked detail/account**
 
 - My account: `/#/account`
+
+### Scan center transfer (`scan_center_transfer`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
 
 ### Service adapter (`service_adapter`)
 
@@ -1965,11 +2002,11 @@ Principal kind: **human**. 9 screen entries.
 
 ## Configuration: training
 
-Agency: `training-state`. Environment: `training`. 17 configured roles.
+Agency: `training-state`. Environment: `training`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 45 screen entries.
+Principal kind: **human**. 46 screen entries.
 
 **My queue**
 
@@ -1988,6 +2025,7 @@ Principal kind: **human**. 45 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Federal upload file: `/#/transmittal`
 - Disputes and arbitration: `/#/disputes`
 
@@ -2082,7 +2120,7 @@ Principal kind: **human**. 21 screen entries.
 
 ### QC supervisor (`qc_supervisor`)
 
-Principal kind: **human**. 29 screen entries.
+Principal kind: **human**. 30 screen entries.
 
 **My queue**
 
@@ -2099,6 +2137,7 @@ Principal kind: **human**. 29 screen entries.
 - Fair hearings: `/#/hearings`
 - Language access: `/#/language-access`
 - Calls: `/#/calls` — requires callCenter
+- Benefits mailroom: `/#/mailroom`
 - Disputes and arbitration: `/#/disputes`
 
 **Quality control**
@@ -2442,13 +2481,17 @@ Principal kind: **human**. 17 screen entries.
 
 ### Agency administrator (`system_admin`)
 
-Principal kind: **human**. 17 screen entries.
+Principal kind: **human**. 18 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Alerts: `/#/alerts`
 - Notifications: `/#/notifications`
+
+**Casework**
+
+- Benefits mailroom: `/#/mailroom`
 
 **Policy and guidance**
 
@@ -2503,6 +2546,12 @@ Principal kind: **human**. 15 screen entries.
 **Linked detail/account**
 
 - My account: `/#/account`
+
+### Scan center transfer (`scan_center_transfer`)
+
+Principal kind: **service**. 0 screen entries.
+
+Service account: no interactive human site map. Its API abilities are listed in the JSON companion; service permissions are not human page grants.
 
 ### Service adapter (`service_adapter`)
 

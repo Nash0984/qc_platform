@@ -116,6 +116,8 @@ import {registerDataDictionaryRoutes} from './routes/data_dictionary.js';
 import {registerAssuranceRoutes} from './routes/assurance.js';
 import {registerPolicyChatRoutes} from './routes/policy_chat.js';
 import {registerDocumentRoutes} from './routes/documents.js';
+import {registerMailroomRoutes} from './routes/mailroom.js';
+import {MailroomService} from './domain/mailroom/service.js';
 import {DocumentScreeningService} from './domain/documents/screening.js';
 import {registerScreeningRoutes} from './routes/screening.js';
 import {IncomeService} from './domain/income.js';
@@ -615,6 +617,12 @@ function registerFeatureRoutes(
     principalOf,
   });
   const docSvc = new DocumentService(d.db, d.cfg, audit, today);
+  registerMailroomRoutes(
+    app,
+    new MailroomService(d.db, d.cfg, audit, docSvc),
+    principalOf,
+    docSvc.uploadBodyLimit(),
+  );
   registerDocumentRoutes(app, {
     svc: docSvc,
     requirements: new DocumentRequirementService(d.db, d.cfg, docSvc),

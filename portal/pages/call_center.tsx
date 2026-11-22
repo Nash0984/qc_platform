@@ -10,7 +10,7 @@
  */
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
-import {api, fmtD} from '@/lib/api';
+import {api, canOpen, fmtD} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -119,9 +119,16 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
         title="Calls"
         sub="Incoming calls and people waiting for a call back."
         actions={
-          <Chip tone={live ? 'ok' : 'warn'}>
-            {live ? 'Listening for calls' : 'Not connected'}
-          </Chip>
+          <>
+            {canOpen('mailroom') && (
+              <Button variant="outline" onClick={() => go('/mailroom')}>
+                Benefits mailroom
+              </Button>
+            )}
+            <Chip tone={live ? 'ok' : 'warn'}>
+              {live ? 'Listening for calls' : 'Not connected'}
+            </Chip>
+          </>
         }
       />
       <Panel title="Incoming calls" className="mb-4">

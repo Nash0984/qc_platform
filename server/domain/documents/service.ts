@@ -10,7 +10,7 @@
  */
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import type {Db} from '../../db/client.js';
+import type {Db, Queryable} from '../../db/client.js';
 import {one, q} from '../../db/client.js';
 import type {AgencyConfig} from '../../config.js';
 import type {Audit} from '../../audit/chain.js';
@@ -42,7 +42,9 @@ export const DATE = z
       new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s,
     'not a real date',
   );
-const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+export const documentHash = (b: Buffer) =>
+  createHash('sha256').update(b).digest('hex');
+const sha = documentHash;
 
 /** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
 const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
@@ -129,7 +131,12 @@ export class DocumentService {
   }
 
   /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. Missing configuration fails closed in every environment. */
-  private async virusCheck(p: Principal, caseId: string, bytes: Buffer) {
+  private async virusCheck(
+    p: Principal,
+    resourceId: string,
+    bytes: Buffer,
+    resourceType: 'case' | 'mailroom_batch',
+  ) {
     const setting = this.cfg.documents.virusScan;
     if (!setting)
       throw new DomainError(
@@ -144,8 +151,8 @@ export class DocumentService {
         actorId: p.id,
         actorRoles: p.roles,
         action: 'document.virus_found',
-        resourceType: 'case',
-        resourceId: caseId,
+        resourceType,
+        resourceId,
         outcome: 'failure',
         detail: {
           signatures: r.signatures,
@@ -319,8 +326,7 @@ export class DocumentService {
   }
 
   // ---- storage ----
-  async upload(p: Principal, caseId: string, input: unknown) {
-    await this.ensureSeeded();
+  async requireUpload(p: Principal, caseId: string) {
     const c = await this.caseFor(p, caseId, 'document.upload');
     const mine =
       p.kind === 'human' &&
@@ -328,13 +334,21 @@ export class DocumentService {
       this.policy.canWorkCase(p, c).allow;
     const unit = p.kind === 'human' && this.policy.has(p, 'doc:upload:unit');
     if (!mine && !unit)
-      return this.deny(
+      await this.deny(
         p,
         'document.upload',
         'cannot add documents to this case',
         caseId,
       );
-    const b = UploadSchema.parse(input);
+  }
+
+  /** Shared upload boundary, including the required scanner, before inspecting or storing mail. */
+  async prepareFile(
+    p: Principal,
+    resourceId: string,
+    b: Pick<z.infer<typeof UploadSchema>, 'contentBase64' | 'mediaType'>,
+    resourceType: 'case' | 'mailroom_batch' = 'case',
+  ) {
     if (
       !/^[A-Za-z0-9+/]+={0,2}$/.test(b.contentBase64) ||
       b.contentBase64.length % 4 !== 0
@@ -366,6 +380,75 @@ export class DocumentService {
           413,
         );
     } else if (!SIGNATURES.get(b.mediaType)?.(bytes)) throw mismatch();
+    await this.virusCheck(p, resourceId, bytes, resourceType);
+    return bytes;
+  }
+
+  async createDocument(
+    tx: Queryable,
+    p: Principal,
+    docId: string,
+    caseId: string,
+    b: {
+      docType: string;
+      title: string;
+      periodStart?: string;
+      periodEnd?: string;
+    },
+  ) {
+    const retention = this.cfg.documents.keepDays;
+    await tx.query(
+      'INSERT INTO case_documents (id,agency_id,case_id,doc_type,category,title,period_start,period_end,keep_until,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [
+        docId,
+        this.t,
+        caseId,
+        b.docType,
+        CATEGORY[b.docType],
+        b.title,
+        b.periodStart ?? null,
+        b.periodEnd ?? null,
+        retention
+          ? new Date(
+              Date.parse(this.today() + 'T00:00:00Z') + retention * 86_400_000,
+            )
+              .toISOString()
+              .slice(0, 10)
+          : null,
+        p.id,
+      ],
+    );
+  }
+
+  async storeVersion(
+    tx: Queryable,
+    p: Principal,
+    docId: string,
+    version: number,
+    b: {fileName: string; mediaType: string},
+    bytes: Buffer,
+  ) {
+    await tx.query(
+      'INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [
+        randomUUID(),
+        docId,
+        this.t,
+        version,
+        b.fileName,
+        b.mediaType,
+        bytes.length,
+        sha(bytes),
+        bytes,
+        p.id,
+      ],
+    );
+  }
+
+  async upload(p: Principal, caseId: string, input: unknown) {
+    await this.ensureSeeded();
+    await this.requireUpload(p, caseId);
+    const b = UploadSchema.parse(input);
     if (
       b.requirementCode &&
       !(await one(
@@ -379,9 +462,8 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
-    await this.virusCheck(p, caseId, bytes);
+    const bytes = await this.prepareFile(p, caseId, b);
     const hash = sha(bytes);
-    const retention = this.cfg.documents?.keepDays;
     const out = await this.db.transaction(async tx => {
       let docId = b.documentId;
       let version = 1;
@@ -446,45 +528,13 @@ export class DocumentService {
         );
       } else {
         docId = randomUUID();
-        await tx.query(
-          'INSERT INTO case_documents (id,agency_id,case_id,doc_type,category,title,period_start,period_end,keep_until,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-          [
-            docId,
-            this.t,
-            caseId,
-            b.docType,
-            CATEGORY[b.docType!],
-            b.title,
-            b.periodStart ?? null,
-            b.periodEnd ?? null,
-            retention
-              ? new Date(
-                  Date.parse(this.today() + 'T00:00:00Z') +
-                    retention * 86_400_000,
-                )
-                  .toISOString()
-                  .slice(0, 10)
-              : null,
-            p.id,
-          ],
-        );
+        await this.createDocument(tx, p, docId, caseId, {
+          ...b,
+          docType: b.docType!,
+          title: b.title!,
+        });
       }
-      const vid = randomUUID();
-      await tx.query(
-        'INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        [
-          vid,
-          docId,
-          this.t,
-          version,
-          b.fileName,
-          b.mediaType,
-          bytes.length,
-          hash,
-          bytes,
-          p.id,
-        ],
-      );
+      await this.storeVersion(tx, p, docId, version, b, bytes);
       return {documentId: docId, version};
     });
     await this.log(p, 'document.upload', out.documentId, {
