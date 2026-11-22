@@ -33,4 +33,4 @@ QC Platform's intended scope is nationwide quality control for the U.S. social s
 
 **Why:** The product was designed from public-program rules and real agency requirements. Regulatory sign-off comes after the applicable workflows are complete and demonstrable, not before the work can begin.
 
-**How to apply:** Reuse the existing sources and verify what the software actually executes for the jurisdiction, program, and case period. Keep source coverage, working software, and formal acceptance separate.
+**How to apply:** Reuse the existing sources and verify what the software actually executes for the jurisdiction, program, and case period. Keep source coverage, working software, and formal acceptance separate. One state can prove a workflow, not white-label portability. Demonstrate portability by deploying the same release independently with meaningfully different approved policies and verifying that the databases and agency data stay separate.
