@@ -15,6 +15,7 @@ import {mkdtempSync, rmSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {PGlite} from '@electric-sql/pglite';
+import {vector} from '@electric-sql/pglite-pgvector';
 import {
   openLocalDb,
   migrationChecksum,
@@ -53,6 +54,87 @@ test('a new database records the baseline once, with its checksum, and a second 
       files,
     );
     await again.close();
+  }));
+
+test('when recording a migration fails, its schema and data changes roll back and the next start can retry', async () =>
+  withDir(async dir => {
+    const migration = '013_notification_delivery_audit.sql';
+    const db = await openLocalDb(dir);
+    try {
+      // Recreate the preceding schema in this disposable database.
+      await db.exec(
+        'ALTER TABLE notification_messages DROP COLUMN delivery_audit_pending',
+      );
+      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
+        migration,
+      ]);
+      await db.exec(`
+        INSERT INTO notification_messages (id, agency_id, case_ref, channel, template,
+          milestone, body, language, status, attempts, send_after, next_attempt_at,
+          sent_at, provider_ref)
+        VALUES (gen_random_uuid(), 'test-agency', 'test-case', 'email', 'reminder',
+          'previous-send', 'Fixture', 'en', 'scheduled', 1, now(), now(), now(), 'confirmed-1');
+        CREATE FUNCTION refuse_migration_entry() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'test migration ledger failure'; END $$;
+        CREATE TRIGGER refuse_migration_entry BEFORE INSERT ON schema_migrations
+        FOR EACH ROW EXECUTE FUNCTION refuse_migration_entry();
+      `);
+    } finally {
+      await db.close();
+    }
+    await assert.rejects(openLocalDb(dir), /test migration ledger failure/);
+
+    const interrupted = new PGlite({dataDir: dir, extensions: {vector}});
+    try {
+      assert.equal(
+        (
+          await interrupted.query(
+            `SELECT 1 FROM information_schema.columns
+           WHERE table_name='notification_messages' AND column_name='delivery_audit_pending'`,
+          )
+        ).rows.length,
+        0,
+      );
+      assert.deepEqual(
+        (await interrupted.query('SELECT status FROM notification_messages'))
+          .rows,
+        [{status: 'scheduled'}],
+      );
+      assert.equal(
+        (
+          await interrupted.query(
+            'SELECT 1 FROM schema_migrations WHERE name=$1',
+            [migration],
+          )
+        ).rows.length,
+        0,
+      );
+      await interrupted.exec(
+        'DROP TRIGGER refuse_migration_entry ON schema_migrations',
+      );
+    } finally {
+      await interrupted.close();
+    }
+    const recovered = await openLocalDb(dir);
+    try {
+      await checkMigrationsCurrent(recovered);
+      assert.deepEqual(
+        (
+          await recovered.query(
+            'SELECT status, provider_ref, delivery_audit_pending FROM notification_messages',
+          )
+        ).rows,
+        [
+          {
+            status: 'sent',
+            provider_ref: 'confirmed-1',
+            delivery_audit_pending: true,
+          },
+        ],
+      );
+    } finally {
+      await recovered.close();
+    }
   }));
 
 test('retirement keeps the unapproved sample history and does not change approved or SNAP rules', async () =>
