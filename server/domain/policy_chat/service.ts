@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Policy chat service: answers a policy question from cited rule, source and manual-page passages plus values the rules engine computed for a case, optionally having a configured model word the answer after its output is checked. It names the parts of a question nothing covers, and refuses when the configured model engine fails. Every exchange is stored with its retention date and tied to the audit chain.
+ * @file Policy chat service: answers a policy question from cited rule, source and manual-page passages plus values the rules engine computed for a case, optionally having a configured model word the answer after its output is checked. It names the parts of a question nothing covers, and refuses when the configured model engine fails. Every exchange is stored with its retention date and tied to the audit chain before validated answer text is streamed.
  * @module domain/policy_chat/service
  * @see X-10; X-10.5; X-19.12; X-19.14
  * @remarks
@@ -51,6 +51,11 @@ import {HOUSEHOLD_ROOT, MEMBER_ROOT} from '../eligibility.js';
 
 const SSN = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+function* answerChunks(answer: string, size = 72): Generator<string> {
+  const characters = Array.from(answer);
+  for (let offset = 0; offset < characters.length; offset += size)
+    yield characters.slice(offset, offset + size).join('');
+}
 const AskSchema = z
   .object({
     question: z.string().trim().min(3).max(1000),
@@ -81,7 +86,7 @@ export interface ChatAnswer {
   provider: string;
   modelRejected?: string;
 }
-/** Sent to a streaming client as the work proceeds: the sources first (before any model call), then the finished answer. */
+/** Sent to a streaming client: sources first, then only checked and recorded answer text, followed by its audit-linked record. */
 export type ChatEvent =
   | {
       type: 'sources';
@@ -89,6 +94,7 @@ export type ChatEvent =
       passages: ChatAnswer['passages'];
       computed: ComputedFact[];
     }
+  | {type: 'answer_delta'; text: string}
   | {type: 'answer'; answer: ChatAnswer};
 type CaseReader = Pick<
   CaseService,
@@ -330,7 +336,7 @@ export class PolicyChatService {
   async ask(
     p: Principal,
     input: unknown,
-    emit?: (e: ChatEvent) => void,
+    emit?: (e: ChatEvent) => void | Promise<void>,
   ): Promise<ChatAnswer> {
     const b = AskSchema.parse(input);
     await this.mayAsk(p);
@@ -376,7 +382,7 @@ export class PolicyChatService {
     const found =
       presentation?.found ??
       (await this.material(asked, facts?.traceRuleIds ?? []));
-    emit?.({
+    await emit?.({
       type: 'sources',
       rulesInForceOn: asked.rulesInForceOn,
       passages: found.passages,
@@ -386,7 +392,7 @@ export class PolicyChatService {
     // never go to a model, and missing evidence cannot become a model answer.
     const worded: Worded = advisory
       ? {answer: null, mode: 'retrieval_only'}
-      : await this.word(asked, found);
+      : await this.word(asked, found, !!emit);
     const refused = worded.mode === 'no_answer';
     const kept = await this.keep(p, b.threadId, asked, found, worded);
     const result: ChatAnswer = {
@@ -402,7 +408,11 @@ export class PolicyChatService {
       provider: advisory ? 'rules-engine' : this.provider.id,
       modelRejected: worded.modelRejected,
     };
-    emit?.({type: 'answer', answer: result});
+    if (worded.mode === 'model' && worded.answer) {
+      for (const text of answerChunks(worded.answer))
+        await emit?.({type: 'answer_delta', text});
+    }
+    await emit?.({type: 'answer', answer: result});
     return result;
   }
 
@@ -624,7 +634,11 @@ export class PolicyChatService {
   }
 
   /** Has the configured model word the answer, and checks its output. With no model, or nothing to rest on, the answer is the sources alone. */
-  private async word(asked: Asked, found: Found): Promise<Worded> {
+  private async word(
+    asked: Asked,
+    found: Found,
+    stream = false,
+  ): Promise<Worded> {
     const {passages, notCoveredBySources} = found;
     if (
       !(await llmAssistanceEnabled(this.db, this.cfg.agencyId)) ||
@@ -647,7 +661,10 @@ export class PolicyChatService {
       notCoveredBySources,
     };
     try {
-      const out = await this.provider.compose(input);
+      const out =
+        stream && this.provider.composeStream
+          ? await this.provider.composeStream(input)
+          : await this.provider.compose(input);
       const problem = checkModelOutput(out, input);
       return problem
         ? {answer: null, mode: 'retrieval_only', modelRejected: problem}

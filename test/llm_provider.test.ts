@@ -77,6 +77,126 @@ test('shared adapter supports tenant-selected OpenAI-compatible endpoints', asyn
   assert.equal(requestUrl, 'https://llm.tenant.example/v1/chat/completions');
 });
 
+test('shared adapter reads native text streams from every configured provider', async () => {
+  const encoder = new TextEncoder();
+  const streamed = (event: string) =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const byte of encoder.encode(event))
+            controller.enqueue(Uint8Array.of(byte));
+          controller.close();
+        },
+      }),
+      {headers: {'content-type': 'text/event-stream'}},
+    );
+  const fixtures = [
+    {
+      name: 'anthropic' as const,
+      host: 'api.anthropic.com',
+      payload:
+        'event: content_block_delta\r\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"checked "}}\r\n\r\n',
+      expectedUrl: 'https://api.anthropic.com/v1/messages',
+    },
+    {
+      name: 'openai' as const,
+      host: 'api.openai.com',
+      payload:
+        'data: {"choices":[{"delta":{"content":"checked "}}]}\n\ndata: [DONE]\n\n',
+      expectedUrl: 'https://api.openai.com/v1/chat/completions',
+    },
+    {
+      name: 'gemini' as const,
+      host: 'generativelanguage.googleapis.com',
+      payload:
+        'data: {"candidates":[{"content":{"parts":[{"text":"checked "}]}}]}\n\n',
+      expectedUrl:
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse',
+    },
+    {
+      name: 'openai-compatible' as const,
+      host: 'llm.tenant.example',
+      baseUrl: 'https://llm.tenant.example/v1',
+      payload: 'data: {"choices":[{"delta":{"content":"checked "}}]}\n\n',
+      expectedUrl: 'https://llm.tenant.example/v1/chat/completions',
+    },
+  ];
+  for (const fixture of fixtures) {
+    let requestUrl = '';
+    let requestBody = '';
+    const provider = createLlmProvider(fixture.name, {
+      apiKey: 'test-only-key',
+      baseUrl: fixture.baseUrl,
+      outboundHosts: [fixture.host],
+      fetchFn: (url, init) => {
+        requestUrl =
+          typeof url === 'string'
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url;
+        requestBody = String(init?.body);
+        return Promise.resolve(streamed(fixture.payload));
+      },
+    });
+    const chunks: string[] = [];
+    for await (const chunk of provider.stream({
+      system: 'Explain only the supplied evidence.',
+      user: 'A source-backed question.',
+    }))
+      chunks.push(chunk);
+    assert.equal(chunks.join(''), 'checked ', fixture.name);
+    assert.equal(requestUrl, fixture.expectedUrl, fixture.name);
+    if (fixture.name !== 'gemini')
+      assert.match(requestBody, /"stream":true/, fixture.name);
+  }
+});
+
+test('shared adapter rejects malformed or oversized provider streams without exposing their contents', async () => {
+  const bad = createLlmProvider('openai', {
+    apiKey: 'test-only-key',
+    outboundHosts: ['api.openai.com'],
+    fetchFn: async () =>
+      new Response('data: private provider response\n\n', {
+        headers: {'content-type': 'text/event-stream'},
+      }),
+  });
+  await assert.rejects(
+    async () => {
+      for await (const _chunk of bad.stream({system: 'Classify.', user: 'x'})) {
+        // Consume the stream to exercise event decoding.
+      }
+    },
+    error =>
+      error instanceof Error &&
+      error.message === 'openai returned an invalid stream event' &&
+      !error.message.includes('private provider response'),
+  );
+
+  const oversized = createLlmProvider('openai', {
+    apiKey: 'test-only-key',
+    outboundHosts: ['api.openai.com'],
+    fetchFn: async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(1_000_001));
+            controller.close();
+          },
+        }),
+        {headers: {'content-type': 'text/event-stream'}},
+      ),
+  });
+  await assert.rejects(async () => {
+    for await (const _chunk of oversized.stream({
+      system: 'Classify.',
+      user: 'x',
+    })) {
+      // Consume the stream to exercise the response-size limit.
+    }
+  }, /size limit/);
+});
+
 test('tenant provider settings select a shared adapter without exposing secrets', () => {
   const provider = createConfiguredLlmProvider(
     {provider: 'anthropic', model: 'tenant-selected-model'},

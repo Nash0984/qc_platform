@@ -290,7 +290,7 @@ function Reader({
   const editions = books.data.filter(b => b.family === currentBook.family);
   return (
     <>
-      <div className="mb-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="pm-edition-selector">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">
             Choose a manual edition
