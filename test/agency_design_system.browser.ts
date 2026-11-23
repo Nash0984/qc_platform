@@ -123,10 +123,40 @@ test('the agency design can be previewed, saved, used while signed out, and rest
       ),
       'rgb(23, 56, 59)',
     );
+    for (const width of [390, 768, 1280]) {
+      await signedOut.setViewportSize({width, height: 820});
+      assert.equal(
+        await signedOut.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth',
+        ),
+        true,
+        `The selected public design fits at ${width}px`,
+      );
+    }
     await signedOut.goto(BASE_URL);
     const signIn = signedOut.locator('.auth-frame');
     await signIn.waitFor();
     await signedOut.locator('html[data-design-system="harbor"]').waitFor();
+    assert.equal(
+      await signedOut
+        .locator('.auth-frame__rail')
+        .evaluate(
+          node =>
+            node.ownerDocument.defaultView!.getComputedStyle(node)
+              .backgroundColor,
+        ),
+      'rgb(23, 56, 59)',
+    );
+    for (const width of [390, 768, 1280]) {
+      await signedOut.setViewportSize({width, height: 820});
+      assert.equal(
+        await signedOut.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth',
+        ),
+        true,
+        `The selected sign-in design fits at ${width}px`,
+      );
+    }
 
     await design.selectOption('qc-standard');
     await page.getByRole('button', {name: 'Save for this agency'}).click();

@@ -60,6 +60,12 @@ export function DesignSystemPicker() {
         agency, including on sign-in and the public benefits glossary. It does
         not change policy rules or access.
       </p>
+      <p className="mb-4 max-w-prose text-sm">
+        Only designs packaged in this application can be selected. Harbor is an
+        included example, not the full design collection from your other
+        projects. Each additional system must be installed and checked before it
+        appears here.
+      </p>
       {selection.loading && <p role="status">Loading the agency’s design…</p>}
       {selection.error && (
         <>
