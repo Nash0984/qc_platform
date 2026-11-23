@@ -370,6 +370,13 @@
   border-radius: 0.3rem;
   background: var(--color-surface);
   color: var(--color-action-soft-text);
+  align-items: flex-start;
+}
+
+.pc-chat .pc-source-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .pc-chat .pc-source-chip:hover {
@@ -394,6 +401,23 @@
   font-variant-numeric: tabular-nums;
   font-size: 1.08rem;
   margin-top: 0.16rem;
+}
+
+.pc-engine-results-title {
+  color: var(--color-action-soft-text);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  margin-bottom: 0.25rem;
+  text-transform: uppercase;
+}
+
+.pc-engine-results-note {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-bottom: 0.6rem;
+  max-width: 68ch;
 }
 
 .pc-chat .pc-answer {
@@ -646,6 +670,18 @@
 
 .pc-chat .pc-composer {
   z-index: 2;
+}
+
+.pc-latest-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.35rem;
+}
+
+.pc-latest-action button {
+  min-height: 2.75rem;
+  border-radius: 999px;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
 .pc-chat .pc-composer-box {
