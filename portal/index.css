@@ -134,6 +134,18 @@
     --color-border-input: var(--uswds-base-dark);
     --color-nav-footer: var(--uswds-primary-darker);
     --color-nav-footer-text: var(--uswds-white);
+    --color-nav-muted: var(--uswds-base-lighter);
+    --color-nav-hover: var(--uswds-primary-dark);
+    --color-nav-hover-text: var(--uswds-white);
+    --color-nav-active: var(--uswds-primary-lighter);
+    --color-nav-active-text: var(--uswds-primary-darker);
+    --color-nav-border: var(--uswds-base-dark);
+    --color-nav-count: var(--uswds-primary-lighter);
+    --color-nav-count-text: var(--uswds-primary-darker);
+    --color-featured-surface: var(--color-nav-footer);
+    --color-featured-text: var(--color-nav-footer-text);
+    --color-header-surface: var(--color-surface);
+    --color-header-text: var(--color-text);
 
     /* Names the components already use (shadcn style); each one points at a layer 2 meaning. */
     --background: var(--color-surface);

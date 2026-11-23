@@ -59,6 +59,12 @@ test('each installed design has isolated styles and readable base, navigation, a
     c('--uswds-white', '--uswds-primary', 4.5);
     c('--uswds-white', '--color-nav-footer', 4.5);
     c('--uswds-primary-darker', '--uswds-primary-lighter', 4.5);
+    c('--color-nav-muted', '--color-nav-footer', 4.5);
+    c('--color-nav-hover-text', '--color-nav-hover', 4.5);
+    c('--color-nav-active-text', '--color-nav-active', 4.5);
+    c('--color-nav-count-text', '--color-nav-count', 4.5);
+    c('--color-featured-text', '--color-featured-surface', 4.5);
+    c('--color-header-text', '--color-header-surface', 4.5);
     c('--uswds-error', '--uswds-error-bg', 4.5);
     c('--uswds-warning', '--uswds-warning-bg', 4.5);
     c('--uswds-success', '--uswds-success-bg', 4.5);
@@ -66,5 +72,22 @@ test('each installed design has isolated styles and readable base, navigation, a
     c('--uswds-focus', '--uswds-white', 3);
     c('--uswds-focus', '--uswds-primary-lighter', 3);
     c('--uswds-focus', '--uswds-base-lightest', 3);
+  }
+});
+
+test('the manual and policy chat use shared theme colors, type, and radius', () => {
+  for (const path of [
+    'portal/pages/manual.css',
+    'portal/pages/policy_chat.css',
+  ]) {
+    const css = readFileSync(path, 'utf8');
+    assert.doesNotMatch(
+      css,
+      /--(?:pc-|pm-(?:ink|muted|teal|page|paper|soft|line|gold))/,
+    );
+    assert.doesNotMatch(css, /#[\da-f]{3,8}\b/i);
+    assert.match(css, /var\(--color-/);
+    assert.match(css, /var\(--design-font-body\)/);
+    assert.match(css, /var\(--radius\)/);
   }
 });

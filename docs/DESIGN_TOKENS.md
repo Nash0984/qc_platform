@@ -12,14 +12,14 @@ The default design is QC Standard. Its tokens live in `portal/index.css`. It use
 2. Add `portal/design-systems/<id>.css`. Scope selectors to `:root[data-design-system='<id>']`; map the design to the tokens below, including `--design-font-body` and `--design-font-heading` when needed. The package can also style shared components, page layouts, and the public and sign-in frames. Bundle any licensed assets locally. Do not add unscoped selectors or change access, validation, or workflow controls.
 3. Build the app and verify the package at phone, tablet and desktop widths, including visible keyboard focus, readable alert and form states, and contrast in both signed-in and signed-out views. Add the package to the build before letting tenants choose it.
 
-An authorized administrator chooses a package in **Administration → Jurisdiction configuration → Design system**. The browser loads only the selected or previewed package. Previewing changes only the current page; saving updates the agency's database and audit log. Other visitors see the saved design the next time they load the app. The agency's identity and existing permission and policy settings stay independent. Harbor is the bundled reference package, not an import from another project.
+An authorized administrator chooses a package in **Administration → Jurisdiction configuration → Design system**. The browser loads only the selected or previewed package. An unsaved preview follows the administrator across staff pages in that browser tab and shows a persistent notice; ending the preview restores the saved package. Public and sign-in pages continue to show the saved package. Saving updates the agency's database and audit log, and other visitors see that saved design the next time they load the app. The agency's identity and existing permission and policy settings stay independent. Harbor is the bundled reference package, not an import from another project.
 
 ## Token layers
 
 The tokens have two layers.
 
 1. **Layer 1, raw values** (`--uswds-*`). These are USWDS hex values. Nothing in the web app uses them directly.
-2. **Layer 2, meaning** (`--color-*`). They name the job of a color: surface, text, action, error, warning, success, info, focus, border and menu footer. Components use only these.
+2. **Layer 2, meaning** (`--color-*`). They name the job of a color: surface, text, action, error, warning, success, info, focus, border, navigation states, featured surfaces, and page headers. Components use these shared roles rather than keeping their own brand palettes.
 
 The older shadcn-style names point at layer 2, so existing classes keep working. The names are `--primary`, `--foreground`, `--muted-foreground`, `--ok`, `--warn`, `--bad`, `--info`, `--rail`, `--ring`, `--input` and `--border`. The `@theme inline` block in `portal/index.css` maps each one to a Tailwind color name, and Tailwind 4 adds the opacity for classes such as `bg-primary/10`.
 
@@ -27,7 +27,7 @@ To change what a color means, change the layer 2 token. Components stay the same
 
 ## Type
 
-- Public Sans is the font for all text, headings and USWDS components. `portal/index.css` points USWDS's Source Sans Pro Web and Merriweather Web names at the Public Sans files.
+- QC Standard uses Public Sans for body text and headings. Harbor uses Public Sans for body text and Georgia for headings. Shared components read `--design-font-body` and `--design-font-heading`.
 - Roboto Mono is the font for codes (the `.mono` class and `.field-mono` fields).
 - Body text is 16px. The smallest text is 14px. `text-xs` and `text-sm` both map to 0.875rem in the `@theme` block of `portal/index.css`.
 
@@ -54,7 +54,7 @@ Each ratio was computed on October 23, 2026 from the hex values in `portal/index
 | focus on surface-subtle (`#f0f0f0`) | 4.06  | 3         |
 | focus on `#dfe1e2`                  | 3.52  | 3         |
 
-Every pair passes. Not built: a script or test that recomputes these ratios. If you change a token, recompute the pairs by hand.
+The installed-theme test in `test/design_system_packages.test.ts` recomputes contrast from each package's palette values. The browser test in `test/agency_design_system.browser.ts` checks the resulting application tokens and typography during preview and after saving.
 
 {% hint style="info" %}
 Open question for Graham: the old page gave 7.71 for action-soft-text on action-soft. The hex values in `portal/index.css` give 10.90. This page uses 10.90. Please confirm that the old figure came from a value that has since changed.
@@ -92,7 +92,6 @@ Rules for using the parts:
 
 ## Known defects
 
-- `portal/pages/policy_chat.tsx` line 534 uses `rounded-2xl`, which is 16px. It breaks the corner radius steps.
 - `server/config.ts` does not check contrast for `brand.accent`. A system color on the menu could fall below the 4.5 to 1 pass mark.
 
 ## Candidates, not adopted

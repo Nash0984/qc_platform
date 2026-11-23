@@ -9,6 +9,9 @@
 
 :root[data-design-system='harbor'] {
   color-scheme: light;
+  --design-font-body:
+    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
+  --design-font-heading: Georgia, 'Times New Roman', serif;
 
   /* Warm paper, tidal green, and a restrained signal-orange for focus. */
   --uswds-white: #f7f5ef;
@@ -33,7 +36,19 @@
   --uswds-info-bg: #e1eef0;
 
   --color-nav-footer: #17383b;
-  --radius: 0.375rem;
+  --color-nav-muted: #d2e0d9;
+  --color-nav-hover: #285453;
+  --color-nav-hover-text: #f7f5ef;
+  --color-nav-active: #d2e7df;
+  --color-nav-active-text: #173e3c;
+  --color-nav-border: #698582;
+  --color-nav-count: #e4eee8;
+  --color-nav-count-text: #173e3c;
+  --color-featured-surface: #17383b;
+  --color-featured-text: #f7f5ef;
+  --color-header-surface: #fbfaf6;
+  --color-header-text: #173e3c;
+  --radius: 0.5rem;
 }
 
 :root[data-design-system='harbor'] :is(h1, h2, h3, h4, .serif) {
@@ -43,7 +58,7 @@
 
 :root[data-design-system='harbor'] :is(input, textarea, select) {
   border-color: var(--color-border-input);
-  border-radius: 0.25rem;
+  border-radius: var(--radius);
   color: var(--color-text);
 }
 
@@ -56,7 +71,7 @@
 
 :root[data-design-system='harbor']
   :is(.usa-button, button[class*='bg-primary']) {
-  border-radius: 0.25rem;
+  border-radius: var(--radius);
   font-weight: 700;
 }
 
@@ -86,7 +101,7 @@
     linear-gradient(
       90deg,
       transparent 0 31px,
-      rgb(7 91 90 / 4%) 32px,
+      color-mix(in srgb, var(--color-action) 4%, transparent) 32px,
       transparent 33px
     ),
     var(--color-surface-subtle);
@@ -100,7 +115,7 @@
 :root[data-design-system='harbor']
   .workspace-rail
   :is(.workspace-nav-group, .workspace-nav-muted) {
-  color: #d2e0d9;
+  color: var(--color-nav-muted);
 }
 
 :root[data-design-system='harbor']
@@ -110,54 +125,49 @@
     .workspace-nav-group:hover,
     .workspace-rail-search:hover
   ) {
-  background: #285453;
-  color: #f7f5ef;
+  background: var(--color-nav-hover);
+  color: var(--color-nav-hover-text);
 }
 
 :root[data-design-system='harbor'] .workspace-nav-link[aria-current='page'] {
-  background: #d2e7df;
-  box-shadow: inset 4px 0 #93400f;
-  color: #173e3c;
-}
-
-:root[data-design-system='harbor']
-  .workspace-nav-link[aria-current='page']:focus-visible {
-  --color-focus: #93400f;
+  background: var(--color-nav-active);
+  box-shadow: inset 4px 0 var(--color-focus);
+  color: var(--color-nav-active-text);
 }
 
 :root[data-design-system='harbor']
   :is(.workspace-rail-search, .workspace-nav-foot) {
-  border-color: #698582;
+  border-color: var(--color-nav-border);
 }
 
 :root[data-design-system='harbor'] .workspace-nav-count {
-  border-radius: 0.25rem;
-  background: #e4eee8;
-  color: #173e3c;
+  border-radius: var(--radius);
+  background: var(--color-nav-count);
+  color: var(--color-nav-count-text);
 }
 
 :root[data-design-system='harbor'] .workspace-topbar {
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-header-surface);
 }
 
 :root[data-design-system='harbor'] .workspace-page-head {
   border: 1px solid var(--color-border);
   border-inline-start: 0.3rem solid var(--color-action);
-  border-radius: 0.375rem;
-  background: #fbfaf6;
-  box-shadow: 0 5px 16px rgb(23 56 59 / 7%);
+  border-radius: var(--radius);
+  background: var(--color-header-surface);
+  box-shadow: 0 5px 16px rgb(0 0 0 / 7%);
 }
 
 :root[data-design-system='harbor'] .workspace-page-head h1,
 :root[data-design-system='harbor'] .workspace-stat-value {
-  color: #173e3c;
+  color: var(--color-header-text);
 }
 
 :root[data-design-system='harbor'] .workspace-page-head.is-featured {
-  border-color: #17383b;
-  background: #17383b;
-  color: #f7f5ef;
+  border-color: var(--color-featured-surface);
+  background: var(--color-featured-surface);
+  color: var(--color-featured-text);
 }
 
 :root[data-design-system='harbor'] .workspace-page-head.is-featured h1 {
@@ -167,13 +177,13 @@
 :root[data-design-system='harbor']
   .workspace-page-head.is-featured
   .workspace-page-subtitle {
-  color: #e0ebe5;
+  color: var(--color-nav-muted);
 }
 
 :root[data-design-system='harbor'] :is(.workspace-panel, .workspace-stat) {
   border-color: var(--color-border);
-  border-radius: 0.375rem;
-  box-shadow: 0 3px 12px rgb(23 56 59 / 6%);
+  border-radius: var(--radius);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 6%);
 }
 
 /* Public glossary: editorial paper cards, ink-dark masthead, and sea-glass accents. */
@@ -181,67 +191,90 @@
   background:
     radial-gradient(
       ellipse at 0% 0%,
-      rgb(210 231 223 / 75%),
+      color-mix(in srgb, var(--color-action-soft) 75%, transparent),
       transparent 32rem
     ),
-    #eaf0eb;
+    var(--color-surface-subtle);
 }
 
 :root[data-design-system='harbor'] .glossary-entry__topbar {
-  background: #17383b;
-  color: #f7f5ef;
+  background: var(--color-nav-footer);
+  color: var(--color-nav-footer-text);
 }
 
 :root[data-design-system='harbor'] .glossary-entry__hero {
-  border-color: #a8bbb3;
-  border-radius: 0.375rem;
-  background: linear-gradient(115deg, #d2e7df 0%, #f7f5ef 72%);
-  box-shadow: 0 1rem 2.5rem rgb(23 56 59 / 8%);
+  border-color: var(--color-border);
+  border-radius: var(--radius);
+  background: linear-gradient(
+    115deg,
+    var(--color-action-soft) 0%,
+    var(--color-surface) 72%
+  );
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 8%);
 }
 
 :root[data-design-system='harbor'] .glossary-entry__title {
-  color: #17383b;
+  color: var(--color-text);
   letter-spacing: -0.04em;
 }
 
 :root[data-design-system='harbor'] .glossary-entry__search-panel {
-  border-color: #a8bbb3;
-  border-radius: 0.375rem;
-  background: #fbfaf6;
+  border-color: var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-header-surface);
 }
 
 :root[data-design-system='harbor'] .glossary-entry__term {
-  border-color: #a8bbb3;
-  border-inline-start: 0.25rem solid #075b5a;
-  border-radius: 0.25rem;
-  background: #fbfaf6;
-  box-shadow: 0 0.25rem 0.85rem rgb(23 56 59 / 5%);
+  border-color: var(--color-border);
+  border-inline-start: 0.25rem solid var(--color-action);
+  border-radius: var(--radius);
+  background: var(--color-header-surface);
+  box-shadow: 0 0.25rem 0.85rem rgb(0 0 0 / 5%);
 }
 
 :root[data-design-system='harbor'] .glossary-entry__term dt {
-  color: #17383b;
+  color: var(--color-text);
 }
 
 /* Sign-in: quiet, legible forms with a distinctive harbor-blue brand rail. */
 :root[data-design-system='harbor'] .auth-frame {
   background:
-    radial-gradient(ellipse at 88% 12%, #d2e7df, transparent 30rem), #e6eee9;
+    radial-gradient(
+      ellipse at 88% 12%,
+      var(--color-action-soft),
+      transparent 30rem
+    ),
+    var(--color-surface-subtle);
 }
 
 :root[data-design-system='harbor'] .auth-frame__rail {
-  background: #17383b;
+  background: var(--color-nav-footer);
 }
 
 :root[data-design-system='harbor'] .auth-frame__content {
-  border-color: #a8bbb3;
-  border-radius: 0.375rem;
-  background: #fbfaf6;
-  box-shadow: 0 1.25rem 3rem rgb(23 56 59 / 10%);
+  border-color: var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-header-surface);
+  box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 10%);
 }
 
 :root[data-design-system='harbor'] .auth-frame__mobile-brand {
-  background: #17383b;
-  color: #f7f5ef;
+  background: var(--color-nav-footer);
+  color: var(--color-nav-footer-text);
+}
+
+/* The manual and chat keep their layouts while consuming the app theme tokens. */
+:root[data-design-system='harbor'] .pm-manual {
+  border-radius: var(--radius);
+}
+
+:root[data-design-system='harbor'] .pc-chat {
+  font-family: var(--design-font-body);
+}
+
+:root[data-design-system='harbor']
+  :is(.workspace-panel, .pm-book-card, .pm-manual-subpage, .pc-assistant) {
+  border-radius: var(--radius);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -53,6 +53,12 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     const design = page.getByLabel('Agency design system');
     await design.waitFor();
     assert.equal(await design.inputValue(), 'qc-standard');
+    const standardTokens = await page.locator('html').evaluate(node => {
+      const style = node.ownerDocument.defaultView!.getComputedStyle(node);
+      return {
+        action: style.getPropertyValue('--color-action').trim(),
+      };
+    });
     assert.equal(
       fetchedDesignPackages.size,
       0,
@@ -86,14 +92,109 @@ test('the agency design can be previewed, saved, used while signed out, and rest
         ),
       '#075b5a',
     );
+    assert.notEqual(
+      await page
+        .locator('html')
+        .evaluate(node =>
+          node.ownerDocument
+            .defaultView!.getComputedStyle(node)
+            .getPropertyValue('--color-action')
+            .trim(),
+        ),
+      standardTokens.action,
+      'Preview changes the shared semantic action token.',
+    );
+    assert.notEqual(
+      await page
+        .locator('[data-testid="design-system-specimen"] h3')
+        .evaluate(
+          node =>
+            node.ownerDocument.defaultView!.getComputedStyle(node).fontFamily,
+        ),
+      'Public Sans Web, Helvetica Neue, Helvetica, Roboto, Arial, sans-serif',
+      'Preview changes the sample heading font.',
+    );
+    assert.equal(
+      await page.evaluate(
+        async () =>
+          (
+            (await (await fetch('/api/config/design-system')).json()) as {
+              active: string;
+            }
+          ).active,
+      ),
+      'qc-standard',
+      'Preview does not change the saved agency design.',
+    );
+    const manualLink = page.locator('nav.workspace-rail a[href="#/manual"]');
+    if (!(await manualLink.isVisible()))
+      await page.getByRole('button', {name: 'Policy and guidance'}).click();
+    await manualLink.click();
+    await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
+    await page.locator('.pm-manual').waitFor();
+    await page.locator('.pc-chat').waitFor();
+    const previewScreen = await page.evaluate<{
+      manualBackground: string;
+      manualText: string;
+      manualHeadingFont: string;
+      chatText: string;
+      activeDesign: string;
+      previewNotice: boolean;
+    }>(`(() => {
+      const manual = document.querySelector('.pm-manual');
+      const chat = document.querySelector('.pc-chat');
+      const get = (element, property) =>
+        getComputedStyle(element).getPropertyValue(property).trim();
+      return {
+        manualBackground: get(manual, 'background-color'),
+        manualText: get(manual, 'color'),
+        manualHeadingFont: get(manual.querySelector('h1'), 'font-family'),
+        chatText: get(chat, 'color'),
+        activeDesign: document.documentElement.dataset.designSystem,
+        previewNotice: !!document.querySelector(
+          '[data-testid="design-system-preview-notice"]',
+        ),
+      };
+    })()`);
+    assert.equal(previewScreen.activeDesign, 'harbor');
+    assert.equal(previewScreen.previewNotice, true);
+    assert.equal(previewScreen.manualBackground, 'rgb(230, 238, 233)');
+    assert.equal(previewScreen.manualText, 'rgb(25, 56, 58)');
+    assert.match(previewScreen.manualHeadingFont, /Georgia/);
+    assert.equal(previewScreen.chatText, 'rgb(25, 56, 58)');
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({width, height: 820});
+      assert.equal(
+        await page.evaluate<boolean>(
+          'document.documentElement.scrollWidth <= innerWidth',
+        ),
+        true,
+        `The live manual and chat preview fits at ${width}px`,
+      );
+    }
+    await page.setViewportSize({width: 1280, height: 820});
+    if (process.env.QCP_DESIGN_SYSTEM_SCREENSHOTS)
+      await page.screenshot({
+        path: '/tmp/qc-platform-harbor-manual.png',
+        fullPage: true,
+      });
+    await page.getByRole('button', {name: 'End preview'}).click();
+    await page.locator('html[data-design-system="qc-standard"]').waitFor();
+    assert.equal(
+      await page
+        .locator('[data-testid="design-system-preview-notice"]')
+        .count(),
+      0,
+      'Ending the preview restores the saved package and removes the notice.',
+    );
     await signedOut.goto(`${BASE_URL}/benefits-glossary`);
     await signedOut
       .getByRole('heading', {name: 'Public benefits glossary'})
       .waitFor();
     await signedOut.locator('html[data-design-system="qc-standard"]').waitFor();
-    await page.getByRole('button', {name: 'Cancel preview'}).click();
-    await page.locator('html[data-design-system="qc-standard"]').waitFor();
 
+    await page.goto(`${BASE_URL}/#/configuration`);
+    await design.waitFor();
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({width, height: 820});
       await design.scrollIntoViewIfNeeded();
@@ -111,6 +212,31 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     await page.reload();
     await design.waitFor();
     assert.equal(await design.inputValue(), 'harbor');
+    await page.goto(`${BASE_URL}/#/manual`);
+    await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
+    const savedManual = await page.evaluate<{
+      activeDesign: string;
+      manualBackground: string;
+      chatText: string;
+      previewNotice: boolean;
+    }>(`(() => ({
+      activeDesign: document.documentElement.dataset.designSystem,
+      manualBackground: getComputedStyle(document.querySelector('.pm-manual'))
+        .backgroundColor,
+      chatText: getComputedStyle(document.querySelector('.pc-chat')).color,
+      previewNotice: !!document.querySelector(
+        '[data-testid="design-system-preview-notice"]',
+      ),
+    }))()`);
+    assert.equal(savedManual.activeDesign, 'harbor');
+    assert.equal(savedManual.manualBackground, 'rgb(230, 238, 233)');
+    assert.equal(savedManual.chatText, 'rgb(25, 56, 58)');
+    assert.equal(savedManual.previewNotice, false);
+    if (process.env.QCP_DESIGN_SYSTEM_SCREENSHOTS)
+      await page.screenshot({
+        path: '/tmp/qc-platform-harbor-manual-saved.png',
+        fullPage: true,
+      });
     await signedOut.reload();
     await signedOut.locator('html[data-design-system="harbor"]').waitFor();
     const masthead = signedOut.locator('.glossary-entry__topbar');
@@ -158,6 +284,8 @@ test('the agency design can be previewed, saved, used while signed out, and rest
       );
     }
 
+    await page.goto(`${BASE_URL}/#/configuration`);
+    await design.waitFor();
     await design.selectOption('qc-standard');
     await page.getByRole('button', {name: 'Save for this agency'}).click();
     await page.getByText('Design saved for this agency.').waitFor();

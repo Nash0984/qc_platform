@@ -12,6 +12,13 @@ import {
 const packages = import.meta.glob('./*.css');
 
 let savedDesign: DesignSystemSelection['active'] = DEFAULT_DESIGN_SYSTEM;
+let previewDesign: DesignSystemSelection['active'] | null = null;
+
+const PREVIEW_EVENT = 'qcp:design-system-preview';
+
+export function getDesignSystemPreview() {
+  return previewDesign;
+}
 
 export async function prepareDesignSystem(id: DesignSystemSelection['active']) {
   if (id === DEFAULT_DESIGN_SYSTEM) return;
@@ -26,7 +33,14 @@ export function setSavedDesignSystem(id: unknown) {
 }
 
 export function previewDesignSystem(id?: DesignSystemSelection['active']) {
-  document.documentElement.dataset.designSystem = id ?? savedDesign;
+  previewDesign = id ?? null;
+  document.documentElement.dataset.designSystem = previewDesign ?? savedDesign;
+  window.dispatchEvent(new Event(PREVIEW_EVENT));
+}
+
+export function subscribeToDesignSystemPreview(listener: () => void) {
+  window.addEventListener(PREVIEW_EVENT, listener);
+  return () => window.removeEventListener(PREVIEW_EVENT, listener);
 }
 
 /** Keep signed-out and signed-in entry points on the same tenant design. */
