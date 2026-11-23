@@ -54,7 +54,7 @@ export function registerDesignSystemRoutes({app, d, audit, principalOf}: Hub) {
         tx,
         `INSERT INTO agency_design_system (agency_id, design_system_id) VALUES ($1, $2)
          ON CONFLICT (agency_id) DO UPDATE SET design_system_id = EXCLUDED.design_system_id
-         WHERE agency_design_system.design_system_id IS DISTINCT FROM EXCLUDED.design_system_id
+         WHERE agency_design_system.design_system_id <> EXCLUDED.design_system_id
          RETURNING agency_id`,
         [agency, id],
       );
