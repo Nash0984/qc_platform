@@ -12,7 +12,7 @@ import {announceSignIn, ApiError, S} from './api';
 import {readPolicyEvents, type PolicyStreamData} from './policy_events';
 export type {PolicyStreamData} from './policy_events';
 
-/** Sources arrive before the validated final answer; cancellation stops receiving without claiming success. */
+/** Sources arrive first; checked answer text arrives progressively before its audit-linked final record. */
 export async function askPolicyStream(
   body: object,
   on: (event: string, data: PolicyStreamData) => void,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Policy chat screen: a threaded conversation with follow-up questions, the sources appearing first and the answer after, numbered citations that open the quoted source beside the chat, an optional case in view, the parts of a question no source covers, a refusal with nothing shown when the answer service fails, a failed turn when the answer stream stops early, the shared sign-in handling when the session ends, and a recorded decision on each answer.
+ * @file Policy chat screen: a threaded conversation with follow-up questions, sources first and checked answer text progressively after filing, numbered citations that open the quoted source beside the chat, an optional case in view, uncovered question parts, refusal on answer-service failure, dropped-stream handling, shared sign-in handling, and recorded feedback.
  * @module pages/policy_chat
  * @remarks
  * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
@@ -172,9 +172,9 @@ function Message({
                 className="pc-writing-status mb-2 text-sm text-muted-foreground"
                 role="status"
               >
-                Found {t.passages?.length ?? 0}{' '}
-                {t.passages?.length === 1 ? 'source' : 'sources'}. Writing the
-                answer…
+                {t.answer
+                  ? 'Checked answer saved. Showing it…'
+                  : `Found ${t.passages?.length ?? 0} ${t.passages?.length === 1 ? 'source' : 'sources'}. Writing the answer…`}
               </p>
             )}
             {hasSources && (
@@ -191,8 +191,10 @@ function Message({
                 </div>
               </div>
             )}
-            {t.state === 'done' && t.answer && (
-              <p className="pc-answer mb-3 whitespace-pre-wrap">{t.answer}</p>
+            {t.answer && (
+              <p className="pc-answer mb-3 whitespace-pre-wrap" aria-live="off">
+                {t.answer}
+              </p>
             )}
             {t.state === 'done' && t.mode === 'no_answer' && (
               <p className="pc-advisory mb-3 text-sm">
@@ -220,6 +222,17 @@ function Message({
                     : 'Here is what the rules and sources say. No summary was written.'}
                 </p>
               )}
+            {t.state === 'done' && (
+              <p className="sr-only" role="status" aria-live="polite">
+                {t.mode === 'model'
+                  ? 'The answer passed source and number checks and was saved for review. A person makes any case decision.'
+                  : t.provider === 'rules-engine'
+                    ? 'The deterministic rules advisory is ready for human review. It is not an eligibility decision.'
+                    : t.mode === 'no_answer'
+                      ? 'The answer service failed. No answer was shown.'
+                      : 'Cited sources are available. No summary was written.'}
+              </p>
+            )}
             {t.state === 'done' && t.provider === 'rules-engine' && caseId && (
               <p className="pc-advisory mb-3 text-sm">
                 {t.computed?.some(f => f.id.endsWith(':eligibility-result')) ? (
@@ -408,6 +421,14 @@ export default function PolicyChat({
               computed: d.computed,
               rulesInForceOn: d.rulesInForceOn,
             });
+          else if (event === 'answer_delta' && typeof d.text === 'string')
+            setTurns(all =>
+              all.map(t =>
+                t.key === key
+                  ? {...t, state: 'sources', answer: (t.answer ?? '') + d.text}
+                  : t,
+              ),
+            );
           else if (event === 'answer') {
             setThreadId(d.threadId);
             patch(key, {

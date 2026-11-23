@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Pure decoder for the policy chat's sources-first event protocol.
+ * @file Pure decoder for the policy chat's sources-first, validated progressive-answer event protocol.
  * @module lib/policy_events
  * @remarks
  * Data handled: untrusted JSON event frames, validated before rendering. No persistence or logging.
@@ -30,6 +30,7 @@ export interface PolicyStreamData {
   threadId?: string;
   id?: string;
   answer?: string | null;
+  text?: string;
   mode?: string;
   provider?: string;
   modelRejected?: string;
@@ -70,6 +71,7 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
       'modelRejected',
       'auditHead',
       'message',
+      'text',
     ].every(key => optionalText(data[key])) ||
     (data.answer !== undefined &&
       data.answer !== null &&
@@ -105,6 +107,10 @@ function checkedData(event: string, value: unknown): PolicyStreamData {
         typeof data.threadId !== 'string' ||
         !['model', 'retrieval_only', 'no_answer'].includes(String(data.mode)) ||
         !Array.isArray(data.passages))) ||
+    (event === 'answer_delta' &&
+      (typeof data.text !== 'string' ||
+        data.text.length < 1 ||
+        data.text.length > 512)) ||
     (event === 'problem' && typeof data.message !== 'string')
   )
     throw new Error('The policy chat returned an invalid event.');
@@ -119,6 +125,8 @@ export async function readPolicyEvents(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let sawSources = false;
+  let terminal = false;
   try {
     for (;;) {
       const {done, value} = await reader.read();
@@ -139,13 +147,24 @@ export async function readPolicyEvents(
           .map(line => line.slice(5).replace(/^ /, ''))
           .join('\n');
         if (event && json) {
+          if (
+            !['sources', 'answer_delta', 'answer', 'problem'].includes(event) ||
+            terminal ||
+            (event === 'sources' && sawSources) ||
+            (event === 'answer_delta' && !sawSources) ||
+            (event === 'answer' && !sawSources)
+          )
+            throw new Error('The policy chat returned events out of order.');
           let parsed: unknown;
           try {
             parsed = JSON.parse(json);
           } catch {
             throw new Error('The policy chat returned unreadable data.');
           }
-          on(event, checkedData(event, parsed));
+          const checked = checkedData(event, parsed);
+          if (event === 'sources') sawSources = true;
+          if (event === 'answer' || event === 'problem') terminal = true;
+          on(event, checked);
         }
       }
       if (done) break;

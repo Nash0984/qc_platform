@@ -185,6 +185,28 @@ test('the living manual presents source-grounded chat alongside the source', asy
       desktopReader && desktopChat && desktopChat.x > desktopReader.x,
       'the reader and conversation sit side by side when space allows',
     );
+    const desktopPresentation = await page.evaluate<{
+      headerRadius: string;
+      headerShadow: string;
+      conversationRadius: string;
+      conversationShadow: string;
+    }>(`(() => {
+      const header = document.querySelector('.pm-manual > .workspace-page-head');
+      const conversation = document.querySelector('#manual-conversation');
+      if (!header || !conversation) return null;
+      return {
+        headerRadius: getComputedStyle(header).borderRadius,
+        headerShadow: getComputedStyle(header).boxShadow,
+        conversationRadius: getComputedStyle(conversation).borderRadius,
+        conversationShadow: getComputedStyle(conversation).boxShadow,
+      };
+    })()`);
+    assert.deepEqual(desktopPresentation, {
+      headerRadius: '0px',
+      headerShadow: 'none',
+      conversationRadius: '0px',
+      conversationShadow: 'none',
+    });
     await page.setViewportSize({width: 1280, height: 900});
     await page.evaluate('window.scrollTo(0, 0)');
     await page.screenshot({
@@ -285,6 +307,13 @@ test('the living manual presents source-grounded chat alongside the source', asy
     assert.ok(
       tabletNoOverflow,
       'tablet layout has no horizontal page overflow',
+    );
+    assert.equal(
+      await page.evaluate<string>(
+        'getComputedStyle(document.querySelector("#manual-conversation")).borderTopWidth',
+      ),
+      '1px',
+      'the reader and conversation stack with a simple divider on a tablet',
     );
     assert.ok(
       await page.getByRole('button', {name: /contents/i}).isVisible(),
