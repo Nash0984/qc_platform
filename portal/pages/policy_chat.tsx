@@ -94,7 +94,7 @@ function SourceChip({
       <span className="pc-source-number grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold">
         {n}
       </span>
-      <span className="truncate">{p.label.split(' - ')[0]}</span>
+      <span className="pc-source-label">{p.label.split(' - ')[0]}</span>
     </button>
   );
 }
@@ -159,14 +159,28 @@ function Message({
         {(t.state === 'sources' || t.state === 'done') && (
           <>
             {t.computed && t.computed.length > 0 && (
-              <dl className="mb-3 grid gap-2 sm:grid-cols-2">
-                {t.computed.map(c => (
-                  <div key={c.id} className="pc-computed rounded-lg border">
-                    <dt className="text-xs text-muted-foreground">{c.label}</dt>
-                    <dd className="font-bold">{c.value}</dd>
-                  </div>
-                ))}
-              </dl>
+              <section
+                className="pc-engine-results mb-3"
+                aria-label="Deterministic results from QC's rules engine"
+              >
+                <h3 className="pc-engine-results-title">
+                  QC rules-engine results
+                </h3>
+                <p className="pc-engine-results-note">
+                  These values come from the deterministic rules engine. The
+                  language assistant does not calculate or change them.
+                </p>
+                <dl className="grid gap-2 sm:grid-cols-2">
+                  {t.computed.map(c => (
+                    <div key={c.id} className="pc-computed rounded-lg border">
+                      <dt className="text-xs text-muted-foreground">
+                        {c.label}
+                      </dt>
+                      <dd className="font-bold">{c.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
             {t.state === 'sources' && (
               <p
@@ -322,6 +336,7 @@ export default function PolicyChat({
   const [policyDate, setPolicyDate] = useState('');
   const [src, setSrc] = useState<Passage | null>(null);
   const [showList, setShowList] = useState(false);
+  const [showLatest, setShowLatest] = useState(false);
   const [llmTarget, setLlmTarget] = useState<boolean | null>(null);
   const [llmReason, setLlmReason] = useState('');
   const [savingLlm, setSavingLlm] = useState(false);
@@ -340,13 +355,29 @@ export default function PolicyChat({
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (embedded && transcript.current)
-      transcript.current.scrollTop = transcript.current.scrollHeight;
-    else end.current?.scrollIntoView({behavior: 'smooth', block: 'end'});
+    if (embedded) {
+      if (followLatest.current && transcript.current)
+        transcript.current.scrollTop = transcript.current.scrollHeight;
+    } else if (followLatest.current) {
+      end.current?.scrollIntoView({behavior: 'auto', block: 'end'});
+    }
   }, [turns, embedded]);
+  useEffect(() => {
+    if (!embedded) return;
+    const el = transcript.current;
+    if (!el) return;
+    const onScroll = () => {
+      const atLatest = el.scrollHeight - el.scrollTop - el.clientHeight < 72;
+      followLatest.current = atLatest;
+      setShowLatest(!atLatest);
+    };
+    el.addEventListener('scroll', onScroll, {passive: true});
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [embedded]);
   useEffect(() => {
     const el = box.current;
     if (el) {
@@ -399,6 +430,8 @@ export default function PolicyChat({
     const controller = new AbortController();
     request.current = controller;
     const key = crypto.randomUUID();
+    followLatest.current = true;
+    setShowLatest(false);
     setQ('');
     setBusy(true);
     setTurns(all => [...all, {key, question, state: 'waiting'}]);
@@ -516,6 +549,8 @@ export default function PolicyChat({
     setPolicyDate('');
     setQ('');
     setShowList(false);
+    followLatest.current = true;
+    setShowLatest(false);
     box.current?.focus();
   };
   const openThread = async (id: string) => {
@@ -530,6 +565,8 @@ export default function PolicyChat({
       setCaseId(t.caseId ?? '');
       setPolicyDate(t.caseId ? '' : (t.exchanges.at(-1)?.rulesInForceOn ?? ''));
       setShowList(false);
+      followLatest.current = true;
+      setShowLatest(false);
       setTurns(
         t.exchanges.map(x => ({
           key: x.id,
@@ -559,6 +596,18 @@ export default function PolicyChat({
         ? 'Language help on'
         : 'Language help off'
     : 'Checking settings';
+  const jumpToLatest = () => {
+    followLatest.current = true;
+    setShowLatest(false);
+    const el = transcript.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+    });
+  };
 
   return (
     <div className={`pc-chat ${embedded ? 'pc-embedded' : 'pc-standalone'}`}>
@@ -725,6 +774,19 @@ export default function PolicyChat({
             >
               {showList ? 'Hide conversations' : 'Your conversations'}
             </Button>
+          )}
+          {embedded && showLatest && (
+            <div className="pc-latest-action">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={jumpToLatest}
+                aria-label="Jump to the latest response"
+              >
+                Latest response
+              </Button>
+            </div>
           )}
           <div
             ref={transcript}
