@@ -28,3 +28,4 @@
 - [Benefits mail filing and routing](benefits-mail-filing-and-routing.md) — Preserve source receipt and original screening delay; a case match and routing urgency are independent.
 - [SNAP wage evidence and budgeting](snap-wage-evidence-and-budgeting.md) — Record source pay as observed; establish the household’s monthly figure under the applicable budgeting policy.
 - [Tenant design systems](tenant-design-systems.md) — Agencies choose their own design package; the broader portfolio collection is not assumed to be installed.
+- [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
