@@ -63,10 +63,9 @@ interface Thread {
   exchanges: (Omit<Turn, 'key' | 'state' | 'id'> & {id: string})[];
 }
 const SUGGESTIONS = [
-  'What is the standard deduction for a household?',
-  'How does the excess shelter deduction work?',
-  'When does an error count toward the error rate?',
-  'What proof can a household give for income?',
+  'Which source supports this rule?',
+  'Explain this rule in plain language.',
+  'How is this case figure calculated?',
 ];
 const DECISIONS: {key: 'used' | 'not_useful' | 'wrong'; label: string}[] = [
   {key: 'used', label: 'Used it'},
@@ -128,7 +127,9 @@ function Message({
           {(t.state === 'waiting' || t.state === 'sources') && (
             <span className="pc-live-label">
               <span className="pc-live-dot" aria-hidden="true" />
-              {t.state === 'waiting' ? 'Checking sources' : 'Writing'}
+              {t.state === 'waiting'
+                ? 'Finding rules and sources'
+                : 'Preparing a checked answer'}
             </span>
           )}
         </div>
@@ -174,7 +175,7 @@ function Message({
               >
                 {t.answer
                   ? 'Checked answer saved. Showing it…'
-                  : `Found ${t.passages?.length ?? 0} ${t.passages?.length === 1 ? 'source' : 'sources'}. Writing the answer…`}
+                  : `Found ${t.passages?.length ?? 0} ${t.passages?.length === 1 ? 'source' : 'sources'}. Checking the answer before showing it…`}
               </p>
             )}
             {hasSources && (
@@ -551,6 +552,13 @@ export default function PolicyChat({
     }
   };
   const caseList = cases.data ?? [];
+  const assistanceStatus = status.data
+    ? !status.data.modelConfigured
+      ? 'Rules only'
+      : status.data.llmEnabled
+        ? 'Language help on'
+        : 'Language help off'
+    : 'Checking settings';
 
   return (
     <div className={`pc-chat ${embedded ? 'pc-embedded' : 'pc-standalone'}`}>
@@ -568,85 +576,98 @@ export default function PolicyChat({
         </div>
       )}
       {status.data && (
-        <section
-          aria-labelledby="llm-assistance-title"
-          className="pc-admin-settings mb-4 rounded-lg border p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 id="llm-assistance-title" className="font-semibold">
-                Rules-engine language assistance
-              </h2>
-              <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-                The rules engine and solver determine results. When a provider
-                is configured, the language model can explain those
-                source-grounded results; it cannot decide eligibility or change
-                a case.
-              </p>
-            </div>
-            {status.data.canManageLlm ? (
-              <div className="flex items-center gap-3">
-                <Label htmlFor="llm-assistance-switch">
-                  Use language-model assistance
-                </Label>
-                <Switch
-                  id="llm-assistance-switch"
-                  aria-label="Use language-model assistance with rule-engine results"
-                  checked={llmTarget ?? status.data.llmEnabled}
-                  disabled={savingLlm}
-                  onCheckedChange={setLlmTarget}
-                />
-                <span className="text-sm" aria-live="polite">
-                  {(llmTarget ?? status.data.llmEnabled) ? 'On' : 'Off'}
-                </span>
+        <details className="pc-admin-settings mb-3">
+          <summary className="pc-assistance-summary">
+            <span>Assistant settings</span>
+            <span className="pc-assistance-mode">{assistanceStatus}</span>
+          </summary>
+          <div className="pc-assistance-body">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="llm-assistance-title" className="font-semibold">
+                  Language-model assistance
+                </h2>
+                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                  The rules engine handles eligibility and calculations. If a
+                  provider is configured, a model can explain cited results; it
+                  cannot decide eligibility or change a case.
+                </p>
               </div>
-            ) : (
-              <Chip tone={status.data.llmEnabled ? 'ok' : 'neutral'}>
-                {status.data.llmEnabled ? 'Enabled' : 'Off'}
-              </Chip>
+              {status.data.canManageLlm ? (
+                <div className="flex items-center gap-3">
+                  <Label htmlFor="llm-assistance-switch">
+                    Use language-model assistance
+                  </Label>
+                  <Switch
+                    id="llm-assistance-switch"
+                    aria-label="Use language-model assistance with rule-engine results"
+                    checked={llmTarget ?? status.data.llmEnabled}
+                    disabled={savingLlm}
+                    onCheckedChange={setLlmTarget}
+                  />
+                  <span className="text-sm" aria-live="polite">
+                    {(llmTarget ?? status.data.llmEnabled) ? 'On' : 'Off'}
+                  </span>
+                </div>
+              ) : (
+                <Chip
+                  tone={
+                    status.data.modelConfigured && status.data.llmEnabled
+                      ? 'ok'
+                      : 'neutral'
+                  }
+                >
+                  {!status.data.modelConfigured
+                    ? 'Rules only'
+                    : status.data.llmEnabled
+                      ? 'On'
+                      : 'Off'}
+                </Chip>
+              )}
+            </div>
+            {!status.data.modelConfigured && (
+              <p className="mt-2 text-sm" role="status">
+                This workspace uses rules and cited sources only. A
+                language-model explanation is not available until a provider is
+                configured.
+              </p>
+            )}
+            {llmTarget !== null && llmTarget !== status.data.llmEnabled && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+                <div>
+                  <Label htmlFor="llm-switch-reason">
+                    Reason for this change
+                  </Label>
+                  <Input
+                    id="llm-switch-reason"
+                    value={llmReason}
+                    maxLength={300}
+                    onChange={e => setLlmReason(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => void saveLlmSwitch()}
+                  disabled={savingLlm || llmReason.trim().length < 5}
+                >
+                  {savingLlm ? 'Saving…' : 'Save setting'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setLlmTarget(null);
+                    setLlmReason('');
+                  }}
+                  disabled={savingLlm}
+                >
+                  Keep current setting
+                </Button>
+              </div>
             )}
           </div>
-          {!status.data.modelConfigured && status.data.llmEnabled && (
-            <p className="mt-2 text-sm" role="status">
-              No model provider is configured. The rules and cited sources
-              remain available without a model-generated explanation.
-            </p>
-          )}
-          {llmTarget !== null && llmTarget !== status.data.llmEnabled && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-              <div>
-                <Label htmlFor="llm-switch-reason">
-                  Reason for this change
-                </Label>
-                <Input
-                  id="llm-switch-reason"
-                  value={llmReason}
-                  maxLength={300}
-                  onChange={e => setLlmReason(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <Button
-                type="button"
-                onClick={() => void saveLlmSwitch()}
-                disabled={savingLlm || llmReason.trim().length < 5}
-              >
-                {savingLlm ? 'Saving…' : 'Save setting'}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setLlmTarget(null);
-                  setLlmReason('');
-                }}
-                disabled={savingLlm}
-              >
-                Keep current setting
-              </Button>
-            </div>
-          )}
-        </section>
+        </details>
       )}
       <div
         className={
@@ -695,14 +716,16 @@ export default function PolicyChat({
           )}
         </aside>
         <section aria-label="Conversation" className="pc-conversation min-w-0">
-          <Button
-            className={`pc-list-toggle ${embedded ? 'mb-3' : 'mb-3 lg:hidden'}`}
-            variant="outline"
-            size="sm"
-            onClick={() => setShowList(v => !v)}
-          >
-            {showList ? 'Hide conversations' : 'Your conversations'}
-          </Button>
+          {(threads.data?.length || threadId) && (
+            <Button
+              className={`pc-list-toggle ${embedded ? 'mb-2' : 'mb-3 lg:hidden'}`}
+              variant={embedded ? 'ghost' : 'outline'}
+              size="sm"
+              onClick={() => setShowList(v => !v)}
+            >
+              {showList ? 'Hide conversations' : 'Your conversations'}
+            </Button>
+          )}
           <div
             ref={transcript}
             className={
@@ -716,7 +739,9 @@ export default function PolicyChat({
             aria-relevant="additions text"
           >
             {!turns.length ? (
-              <div className="pc-welcome mb-6">
+              <div
+                className={`pc-welcome mb-6 ${embedded ? 'pc-embedded-welcome' : ''}`}
+              >
                 <p className="pc-eyebrow mb-3">
                   Policy, with its sources in view
                 </p>
@@ -731,7 +756,7 @@ export default function PolicyChat({
                   {SUGGESTIONS.map(s => (
                     <Button
                       key={s}
-                      variant="outline"
+                      variant={embedded ? 'ghost' : 'outline'}
                       size="sm"
                       disabled={off || busy || s.length > maxQuestion}
                       onClick={() => send(s)}
@@ -766,80 +791,32 @@ export default function PolicyChat({
               <label htmlFor="chat-q" className="sr-only">
                 Your question
               </label>
-              <textarea
-                id="chat-q"
-                ref={box}
-                rows={1}
-                maxLength={maxQuestion}
-                value={q}
-                onChange={e => setQ(e.target.value)}
-                disabled={off}
-                onKeyDown={e => {
-                  if (
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    void send();
-                  }
-                }}
-                placeholder={
-                  turns.length
-                    ? 'Ask a follow-up'
-                    : 'Ask about a rule, a deduction, or a case'
-                }
-                className="pc-question-input block max-h-52 w-full resize-none bg-transparent"
-              />
-              <div className="pc-composer-tools mt-1 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm">
-                  <label htmlFor="chat-case" className="text-muted-foreground">
-                    About case
-                  </label>
-                  <select
-                    id="chat-case"
-                    value={caseId}
-                    onChange={e => setCaseId(e.target.value)}
-                    disabled={!!threadId || off || busy || !!contextCaseId}
-                    className="pc-case-select max-w-48 rounded-md border px-2 py-1"
-                  >
-                    <option value="">None</option>
-                    {caseList.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.reviewNo}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {caseId ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={off || busy}
-                    onClick={() =>
-                      void send(
-                        'Calculate advisory SNAP eligibility for this case',
-                        true,
-                      )
+              <div className="pc-composer-input-row">
+                <textarea
+                  id="chat-q"
+                  ref={box}
+                  rows={1}
+                  maxLength={maxQuestion}
+                  value={q}
+                  onChange={e => setQ(e.target.value)}
+                  disabled={off}
+                  onKeyDown={e => {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      void send();
                     }
-                  >
-                    Calculate SNAP eligibility
-                  </Button>
-                ) : (
-                  <div className="pc-date-control">
-                    <Label htmlFor="chat-policy-date">Policy as of</Label>
-                    <Input
-                      id="chat-policy-date"
-                      type="date"
-                      value={policyDate}
-                      onChange={e => setPolicyDate(e.target.value)}
-                      disabled={off || busy}
-                      aria-describedby="chat-policy-date-help"
-                    />
-                    <span id="chat-policy-date-help">Today if left blank</span>
-                  </div>
-                )}
+                  }}
+                  placeholder={
+                    turns.length
+                      ? 'Ask a follow-up'
+                      : 'Ask about a rule, a deduction, or a case'
+                  }
+                  className="pc-question-input block max-h-52 w-full resize-none bg-transparent"
+                />
                 {busy ? (
                   <Button
                     type="button"
@@ -864,16 +841,77 @@ export default function PolicyChat({
                   </Button>
                 )}
               </div>
+              <div className="pc-composer-tools">
+                <details className="pc-composer-context">
+                  <summary>
+                    {caseId
+                      ? 'Case context selected'
+                      : 'Add case or policy date'}
+                  </summary>
+                  <div className="pc-composer-context-body">
+                    <div className="flex items-center gap-2 text-sm">
+                      <label
+                        htmlFor="chat-case"
+                        className="text-muted-foreground"
+                      >
+                        About case
+                      </label>
+                      <select
+                        id="chat-case"
+                        value={caseId}
+                        onChange={e => setCaseId(e.target.value)}
+                        disabled={!!threadId || off || busy || !!contextCaseId}
+                        className="pc-case-select max-w-48 rounded-md border px-2 py-1"
+                      >
+                        <option value="">None</option>
+                        {caseList.map(c => (
+                          <option key={c.id} value={c.id}>
+                            {c.reviewNo}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {caseId ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={off || busy}
+                        onClick={() =>
+                          void send(
+                            'Calculate advisory SNAP eligibility for this case',
+                            true,
+                          )
+                        }
+                      >
+                        Calculate SNAP eligibility
+                      </Button>
+                    ) : (
+                      <div className="pc-date-control">
+                        <Label htmlFor="chat-policy-date">Policy as of</Label>
+                        <Input
+                          id="chat-policy-date"
+                          type="date"
+                          value={policyDate}
+                          onChange={e => setPolicyDate(e.target.value)}
+                          disabled={off || busy}
+                          aria-describedby="chat-policy-date-help"
+                        />
+                        <span id="chat-policy-date-help">
+                          Today if left blank
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              </div>
             </div>
             <p className="pc-composer-note mt-2 text-xs text-muted-foreground">
-              Press Enter to send, Shift and Enter for a new line. Do not enter
-              a Social Security number; it is removed before the question is
-              stored. Answers are advice only and never change a case.
+              Enter sends; Shift+Enter adds a line. Do not enter an SSN;
+              SSN-like numbers are removed before use or saving. Answers are
+              advice only and never change a case.
               {embedded
-                ? ' The reading section is reference context. Case questions use the sample month.'
-                : ''}
-              {status.data && !status.data.modelConfigured
-                ? ' Answers show sources only. No summary is written.'
+                ? ' The reading section is context; case questions use the sample month.'
                 : ''}
             </p>
           </form>
