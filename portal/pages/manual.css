@@ -127,6 +127,8 @@
 }
 
 .pm-manual #manual-reader {
+  container-name: pm-reader;
+  container-type: inline-size;
   grid-area: reader;
 }
 
@@ -459,11 +461,11 @@
  * beside the reader only when both columns retain a useful measure, and only
  * pin contents beside source text when the book itself can support it.
  */
-@container pm-manual (min-width: 48rem) {
+@container pm-manual (min-width: 56rem) {
   .pm-manual .pm-read-workspace {
     gap: clamp(1.1rem, 2vw, 2rem);
     grid-template-areas: 'conversation reader';
-    grid-template-columns: minmax(19rem, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(22rem, 0.9fr) minmax(28rem, 1.1fr);
   }
 
   .pm-manual #manual-conversation {
@@ -479,7 +481,7 @@
   }
 }
 
-@container pm-manual (max-width: 47.99rem) {
+@container pm-manual (max-width: 55.99rem) {
   .pm-manual [role='tablist'] {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -512,6 +514,13 @@
   .pm-manual .pm-book-layout {
     gap: 1.75rem;
     grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
+  }
+}
+
+@container pm-reader (max-width: 36rem) {
+  .pm-manual .pm-edition-selector {
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -548,4 +557,62 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* The manual and conversation are one working surface, not two competing cards. */
+.pm-manual .pm-read-workspace {
+  gap: clamp(1.25rem, 2.6vw, 2.75rem);
+}
+
+.pm-manual .pm-chat-panel-head {
+  align-items: flex-start;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pm-manual .pm-chat-kicker {
+  letter-spacing: 0.12em;
+}
+
+.pm-manual .pm-chat-status {
+  border-radius: 999px;
+  max-width: none;
+  white-space: nowrap;
+}
+
+.pm-manual #manual-conversation > p {
+  margin-block: 0.75rem;
+}
+
+.pm-manual #manual-conversation .pc-transcript {
+  border-block: 1px solid var(--color-border);
+  margin-block: 0.7rem;
+  padding-inline: 0.25rem;
+}
+
+.pm-manual .pm-book-header {
+  background: transparent;
+  border-inline-start: 3px solid var(--color-action);
+  padding: clamp(1rem, 2.4vw, 1.6rem);
+}
+
+.pm-manual .pm-section {
+  padding-inline: clamp(0.25rem, 1vw, 1rem);
+}
+
+.pm-manual .pm-section h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.pm-manual .pm-section-source-text {
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.9;
+}
+
+.pm-manual .pm-contents-panel {
+  border-radius: 0.55rem;
 }

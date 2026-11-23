@@ -26,7 +26,9 @@ declare global {
 }
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const enabled = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+export const clerkClientConfigured = !!import.meta.env
+  .VITE_CLERK_PUBLISHABLE_KEY;
+const enabled = clerkClientConfigured;
 
 const appearance = {
   theme: shadcn,
@@ -135,7 +137,7 @@ function ProviderRoutes({children}: {children: ReactNode}) {
           />
         )}
         <a className="usa-link" href="/">
-          Return to QC Platform or use existing platform credentials
+          Return to QC Platform sign-in options
         </a>
       </div>
     </ClerkEntryFrame>
@@ -209,11 +211,16 @@ function SignInControl({onDone}: {onDone: () => void}) {
       <a className="usa-button" href="/sign-in">
         Sign in with Clerk
       </a>
+      <p className="text-sm text-muted-foreground">
+        Clerk verifies your identity. QC Platform access and roles remain
+        managed by your agency; a new Clerk identity does not create an account
+        or grant access.
+      </p>
       {message && <p role="status">{message}</p>}
       {message && (
         <p>
-          After signing in below, open My account and select Link this Clerk
-          identity.
+          After signing in below, open My account and explicitly link this
+          identity to your existing QC Platform account.
         </p>
       )}
     </div>

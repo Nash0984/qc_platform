@@ -126,6 +126,11 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       await page.getByText('Advisory only', {exact: true}).isVisible(),
       'the chat is clearly labeled as advisory',
     );
+    assert.equal(
+      await page.locator('#manual-conversation .pc-thread-list').isVisible(),
+      false,
+      'the embedded manual does not reserve space for a hidden conversation list',
+    );
     await page
       .getByText('TEST FIXTURE ONLY.', {exact: false})
       .first()
