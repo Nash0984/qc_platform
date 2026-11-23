@@ -10,12 +10,26 @@ export const DESIGN_SYSTEMS = [
     id: DEFAULT_DESIGN_SYSTEM,
     name: 'QC Standard',
     description: 'The existing QC Platform design.',
+    bodyFont: 'Public Sans',
+    headingFont: 'Public Sans',
+    swatches: [
+      {name: 'Navigation', color: '#162e51'},
+      {name: 'Actions', color: '#005ea2'},
+      {name: 'Page surface', color: '#f0f0f0'},
+    ],
   },
   {
     id: 'harbor',
     name: 'Harbor',
     description:
-      'A distinct reference design for the staff and public web experience.',
+      'A warm paper, deep teal, and serif-heading design for staff and public pages.',
+    bodyFont: 'Public Sans',
+    headingFont: 'Georgia',
+    swatches: [
+      {name: 'Navigation', color: '#17383b'},
+      {name: 'Actions', color: '#075b5a'},
+      {name: 'Page surface', color: '#e6eee9'},
+    ],
   },
 ] as const;
 

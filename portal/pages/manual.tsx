@@ -111,7 +111,7 @@ export default function Manual({
             <aside
               id="manual-conversation"
               aria-label="Living policy manual conversation"
-              className="pm-chat-panel min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4"
+              className="pm-chat-panel min-w-0 self-start rounded-lg border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4"
             >
               <div className="pm-chat-panel-head">
                 <div>
@@ -435,7 +435,7 @@ function Book({
   };
 
   return (
-    <div className="pm-book-card overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <div className="pm-book-card overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <header className="pm-book-header flex flex-col gap-4 border-b border-border bg-secondary/60 px-5 py-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">

@@ -24,6 +24,15 @@ import {
   type HitlTask,
 } from '@/lib/api';
 import {cn} from '@/lib/utils';
+import {
+  getDesignSystemPreview,
+  previewDesignSystem,
+  subscribeToDesignSystemPreview,
+} from '@/design-systems/apply';
+import {
+  DESIGN_SYSTEMS,
+  type DesignSystemId,
+} from '../../../shared/design_systems.js';
 import {loadNotes, unreadCount} from '@/pages/notifications';
 import {JumpTo} from '@/components/app/jump_to';
 import {AccountNotices} from '@/components/app/account_notices';
@@ -80,6 +89,44 @@ interface Item {
   badge?: number;
 }
 export const canCases = () => canOpen('cases');
+
+function DesignSystemPreviewNotice() {
+  const [preview, setPreview] = useState<DesignSystemId | null>(
+    getDesignSystemPreview,
+  );
+  useEffect(
+    () =>
+      subscribeToDesignSystemPreview(() =>
+        setPreview(getDesignSystemPreview()),
+      ),
+    [],
+  );
+  if (!preview) return null;
+  const name =
+    DESIGN_SYSTEMS.find(system => system.id === preview)?.name ?? preview;
+
+  return (
+    <div
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-info bg-info-soft p-3 text-sm"
+      data-testid="design-system-preview-notice"
+      role="status"
+      aria-live="polite"
+    >
+      <p>
+        Live preview: <strong>{name}</strong>. It affects staff pages in this
+        tab only; the saved agency design is unchanged. Public and sign-in pages
+        keep the saved design.
+      </p>
+      <button
+        type="button"
+        className="usa-button usa-button--outline m-0"
+        onClick={() => previewDesignSystem()}
+      >
+        End preview
+      </button>
+    </div>
+  );
+}
 
 const ICONS: Record<string, ReactNode> = {
   '': <Home size={16} />,
@@ -577,6 +624,7 @@ export function Shell({
           tabIndex={-1}
           className="workspace-content outline-hidden mx-auto w-full min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
+          <DesignSystemPreviewNotice />
           {!isProduction && !!S.ref?.figures?.unchecked && (
             <p className="workspace-reference-note mb-4 rounded-md border px-3 py-2 text-sm">
               {S.ref.figures.unchecked} of {S.ref.figures.inForce} benefit
