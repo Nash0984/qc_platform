@@ -322,19 +322,78 @@ test('X-10.1: each ask is on the audit chain and the chain still verifies', asyn
     question: 'What is the standard deduction for a household?',
   });
   const rows = (
-    await w.db.query<{detail: string}>(
-      "SELECT detail FROM audit_log WHERE action='policy_chat.ask' AND outcome='success'",
+    await w.db.query<{hash: string; prev_hash: string; detail: string}>(
+      `SELECT hash, prev_hash, detail FROM audit_log
+       WHERE agency_id=$1 AND action='policy_chat.ask' AND outcome='success'
+       AND detail::jsonb->>'exchangeId'=$2`,
+      [w.cfg.agencyId, r.id],
     )
   ).rows;
-  assert.ok(
-    rows.some(
-      x =>
-        (typeof x.detail === 'string' ? JSON.parse(x.detail) : x.detail)
-          .exchangeId === r.id,
-    ),
+  assert.equal(rows.length, 1);
+  assert.equal(
+    r.auditHead,
+    rows[0].hash,
+    'the response identifies its exact audit event',
+  );
+  const exchange = (
+    await w.db.query<{audit_head: string}>(
+      'SELECT audit_head FROM policy_chat_exchanges WHERE id=$1',
+      [r.id],
+    )
+  ).rows[0];
+  assert.equal(
+    exchange.audit_head,
+    rows[0].prev_hash,
+    'the stored audit_head remains the chain head at filing time',
+  );
+  assert.equal(
+    JSON.parse(rows[0].detail).exchangeId,
+    r.id,
+    'the audit event points back to the exchange',
+  );
+  const reopened = await w.chat.thread(
+    await w.P('reviewer1@demo.example'),
+    r.threadId,
+  );
+  assert.equal(
+    reopened.exchanges[0].auditHead,
+    rows[0].hash,
+    'reopened conversations link to the same exact audit event',
   );
   const v = await w.audit.verify?.();
   if (v !== undefined) assert.equal(v.ok ?? v, true);
+});
+
+test('concurrent chat asks store the predecessor chosen under the audit-chain lock', async () => {
+  const w = await world();
+  const person = await w.P('reviewer1@demo.example');
+  const exchanges = await Promise.all([
+    w.chat.ask(person, {question: 'What is the household standard deduction?'}),
+    w.chat.ask(person, {question: 'Which policy section governs this review?'}),
+  ]);
+  const ids = exchanges.map(exchange => exchange.id);
+  const stored = await w.db.query<{id: string; audit_head: string}>(
+    'SELECT id, audit_head FROM policy_chat_exchanges WHERE id=ANY($1::text[])',
+    [ids],
+  );
+  const entries = await w.db.query<{
+    exchangeId: string;
+    hash: string;
+    prev_hash: string;
+  }>(
+    `SELECT detail::jsonb->>'exchangeId' AS "exchangeId", hash, prev_hash
+     FROM audit_log WHERE agency_id=$1 AND action='policy_chat.ask'
+     AND detail::jsonb->>'exchangeId'=ANY($2::text[])`,
+    [w.cfg.agencyId, ids],
+  );
+  assert.equal(stored.rows.length, 2);
+  assert.equal(entries.rows.length, 2);
+  const previousByExchange = new Map(
+    stored.rows.map(row => [row.id, row.audit_head]),
+  );
+  for (const entry of entries.rows)
+    assert.equal(previousByExchange.get(entry.exchangeId), entry.prev_hash);
+  assert.equal((await w.audit.verify()).ok, true);
 });
 
 test('X-19.6: asking from a case leaves the case, its results and its stage unchanged', async () => {

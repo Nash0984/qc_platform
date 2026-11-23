@@ -718,43 +718,12 @@ export class PolicyChatService {
             question.slice(0, 80),
           ],
         );
-      const head =
-        (
-          await one<{hash: string}>(
-            tx,
-            'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
-            [this.cfg.agencyId],
-          )
-        )?.hash ?? '0'.repeat(64);
       const computedJson = JSON.stringify(computed);
-      // The row keeps what reached the engine, even on a refusal, so a reviewer can rebuild the exchange.
-      await tx.query(
-        `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,not_covered_by_sources,keep_until,eligibility_advice)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb)`,
-        [
-          id,
-          this.cfg.agencyId,
-          p.id,
-          caseId ?? null,
-          rulesInForceOn,
-          question,
-          answer,
-          mode,
-          provider,
-          modelRejected ?? null,
-          JSON.stringify(passages),
-          computedJson,
-          sha(computedJson),
-          head,
-          threadId,
-          JSON.stringify(notCoveredBySources),
-          this.keepUntil(),
-          asked.eligibilityAdvice
-            ? JSON.stringify(asked.eligibilityAdvice)
-            : null,
-        ],
-      );
-      const notify = await this.audit.appendIn(tx, {
+      const {
+        hash: head,
+        prevHash,
+        notify,
+      } = await this.audit.appendInWithHash(tx, {
         actorId: p.id,
         actorRoles: p.roles,
         action: 'policy_chat.ask',
@@ -781,6 +750,33 @@ export class PolicyChatService {
             : {}),
         },
       });
+      // The row and event commit together; save the predecessor chosen under the chain lock.
+      await tx.query(
+        `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,not_covered_by_sources,keep_until,eligibility_advice)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb)`,
+        [
+          id,
+          this.cfg.agencyId,
+          p.id,
+          caseId ?? null,
+          rulesInForceOn,
+          question,
+          answer,
+          mode,
+          provider,
+          modelRejected ?? null,
+          JSON.stringify(passages),
+          computedJson,
+          sha(computedJson),
+          prevHash,
+          threadId,
+          JSON.stringify(notCoveredBySources),
+          this.keepUntil(),
+          asked.eligibilityAdvice
+            ? JSON.stringify(asked.eligibilityAdvice)
+            : null,
+        ],
+      );
       return {head, notify};
     });
     notify();
@@ -865,6 +861,7 @@ export class PolicyChatService {
       FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`,
       [threadId, p.id],
     );
+    const auditHashByExchange = await this.auditHashes(rows.map(r => r.id));
     type SavedPassage = Pick<CitedPassage, 'id' | 'label'> &
       Partial<Omit<CitedPassage, 'id' | 'label'>>;
     const isSnapshot = (x: SavedPassage): x is CitedPassage =>
@@ -895,6 +892,9 @@ export class PolicyChatService {
       // A refused answer shows nothing in its place, now or later (X-19.12); the stored row still holds what reached the engine.
       exchanges: exchanges.map(r => ({
         ...r,
+        // Older exchanges store the prior chain head. Show the actual linked
+        // ask-event hash when it exists, and never label the prior hash as the entry.
+        auditHead: auditHashByExchange.get(r.id) ?? null,
         passages: r.passages.map(x =>
           isSnapshot(x)
             ? x
@@ -912,13 +912,53 @@ export class PolicyChatService {
   async list(p: Principal, caseId?: string) {
     const all = this.policy.has(p, 'audit:read');
     const allowed = all ? null : await this.readable(p);
-    return q(
+    const exchanges = await q<{
+      id: string;
+      askedBy: string;
+      caseId: string | null;
+      rulesInForceOn: string;
+      question: string;
+      answer: string | null;
+      mode: string;
+      provider: string;
+      modelRejected: string | null;
+      notCoveredBySources: string;
+      computedHash: string;
+      keepUntil: string | null;
+      hold: boolean;
+      holdReason: string | null;
+      at: Date;
+    }>(
       this.db,
-      `SELECT id, asked_by AS "askedBy", case_id AS "caseId", as_of AS "rulesInForceOn", question, answer, mode, provider, model_rejected_reason AS "modelRejected", not_covered_by_sources AS "notCoveredBySources", computed_hash AS "computedHash", audit_head AS "auditHead", to_char(keep_until, 'YYYY-MM-DD') AS "keepUntil", hold AS "hold", hold_reason AS "holdReason", created_at AS "at"
-      FROM policy_chat_exchanges WHERE agency_id=$1 AND ($2::boolean OR asked_by=$3) AND ($4::text IS NULL OR case_id=$4)
-      AND (case_id IS NULL OR $5::text[] IS NULL OR case_id=ANY($5)) ORDER BY created_at DESC LIMIT 200`,
+      `SELECT e.id, e.asked_by AS "askedBy", e.case_id AS "caseId", e.as_of AS "rulesInForceOn", e.question, e.answer, e.mode, e.provider, e.model_rejected_reason AS "modelRejected", e.not_covered_by_sources AS "notCoveredBySources", e.computed_hash AS "computedHash",
+      to_char(e.keep_until, 'YYYY-MM-DD') AS "keepUntil", e.hold AS "hold", e.hold_reason AS "holdReason", e.created_at AS "at"
+      FROM policy_chat_exchanges e WHERE e.agency_id=$1 AND ($2::boolean OR e.asked_by=$3) AND ($4::text IS NULL OR e.case_id=$4)
+      AND (e.case_id IS NULL OR $5::text[] IS NULL OR e.case_id=ANY($5)) ORDER BY e.created_at DESC LIMIT 200`,
       [this.cfg.agencyId, all, p.id, caseId ?? null, allowed],
     );
+    const auditHashByExchange = await this.auditHashes(
+      exchanges.map(exchange => exchange.id),
+    );
+    return exchanges.map(exchange => ({
+      ...exchange,
+      auditHead: auditHashByExchange.get(exchange.id) ?? null,
+    }));
+  }
+
+  /** Resolve exact ask-event hashes in one bounded query for conversation history and audit views. */
+  private async auditHashes(
+    exchangeIds: string[],
+  ): Promise<Map<string, string>> {
+    if (!exchangeIds.length) return new Map();
+    const rows = await q<{exchangeId: string; hash: string}>(
+      this.db,
+      `SELECT detail::jsonb->>'exchangeId' AS "exchangeId", hash
+       FROM audit_log
+       WHERE agency_id=$1 AND action='policy_chat.ask'
+       AND detail::jsonb->>'exchangeId'=ANY($2::text[])`,
+      [this.cfg.agencyId, exchangeIds],
+    );
+    return new Map(rows.map(row => [row.exchangeId, row.hash]));
   }
 
   private readable(p: Principal) {

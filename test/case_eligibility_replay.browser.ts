@@ -85,9 +85,14 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     await page.getByRole('button', {name: 'I verified these inputs'}).click();
     await page.getByText('Verification recorded.', {exact: true}).waitFor();
     await page.getByRole('link', {name: 'Open case chat to calculate'}).click();
-    await page
-      .getByRole('button', {name: 'Calculate SNAP eligibility'})
-      .click();
+    const calculate = page.getByRole('button', {
+      name: 'Calculate SNAP eligibility',
+    });
+    assert.ok(
+      await calculate.isVisible(),
+      'the case calculation action is visible without expanding optional context',
+    );
+    await calculate.click();
     await page
       .getByText('Advisory SNAP calculation — not a decision', {exact: true})
       .waitFor();

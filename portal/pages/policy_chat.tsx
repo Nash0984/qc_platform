@@ -842,6 +842,22 @@ export default function PolicyChat({
                 )}
               </div>
               <div className="pc-composer-tools">
+                {caseId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={off || busy}
+                    onClick={() =>
+                      void send(
+                        'Calculate advisory SNAP eligibility for this case',
+                        true,
+                      )
+                    }
+                  >
+                    Calculate SNAP eligibility
+                  </Button>
+                )}
                 <details className="pc-composer-context">
                   <summary>
                     {caseId
@@ -871,22 +887,7 @@ export default function PolicyChat({
                         ))}
                       </select>
                     </div>
-                    {caseId ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={off || busy}
-                        onClick={() =>
-                          void send(
-                            'Calculate advisory SNAP eligibility for this case',
-                            true,
-                          )
-                        }
-                      >
-                        Calculate SNAP eligibility
-                      </Button>
-                    ) : (
+                    {!caseId && (
                       <div className="pc-date-control">
                         <Label htmlFor="chat-policy-date">Policy as of</Label>
                         <Input

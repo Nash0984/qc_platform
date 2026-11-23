@@ -136,6 +136,41 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   const replay = await fetchReplay();
   assert.equal(replay.matched, true, JSON.stringify(replay.problem));
   assert.deepEqual(replay.advice.calculation.inputs, inputs);
+  const archived = (
+    await e.db.query<{
+      eligibility_advice: string | Record<string, unknown> | null;
+      audit_head: string;
+    }>(
+      'SELECT eligibility_advice, audit_head FROM policy_chat_exchanges WHERE id=$1',
+      [saved.id],
+    )
+  ).rows[0];
+  assert.ok(archived?.eligibility_advice);
+  assert.deepEqual(
+    typeof archived.eligibility_advice === 'string'
+      ? JSON.parse(archived.eligibility_advice)
+      : archived.eligibility_advice,
+    replay.advice,
+    'the immutable exchange stores the calculation needed for replay',
+  );
+  const auditEntry = (
+    await e.db.query<{hash: string; prev_hash: string; detail: string}>(
+      `SELECT hash, prev_hash, detail FROM audit_log
+       WHERE agency_id=$1 AND action='policy_chat.ask'
+       AND detail::jsonb->>'exchangeId'=$2`,
+      [e.cfg.agencyId, saved.id],
+    )
+  ).rows[0];
+  assert.equal(archived.audit_head, auditEntry.prev_hash);
+  assert.equal(saved.auditHead, auditEntry.hash);
+  const auditDetail = JSON.parse(auditEntry.detail);
+  assert.equal(
+    auditDetail.eligibilityCalculationHash,
+    replay.advice.calculationHash,
+  );
+  assert.equal(auditDetail.caseVersion, replay.advice.caseVersion);
+  assert.equal(auditDetail.verificationId, replay.advice.verification.id);
+  assert.equal((await e.audit.verify()).ok, true);
   assert.equal(
     replay.advice.verification.verifiedBy,
     e.seeded.ids[reviewers[0]],
