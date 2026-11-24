@@ -83,7 +83,7 @@ Every federal and agency parameter lives in a dated, sourced rule record. The en
 - A rule at tier 0 or 1 must quote its source. `server/rules/sources.ts` checks that the quote appears in the stored copy of the document.
 - `server/domain/qc_rules.ts` marks a rule above tier 1 as provisional. A case that uses a provisional rule lists it.
 - A change to a rule goes through the rule-change queue. A director decides it under gate HG-7 with step-up sign-in. The person who proposed it cannot decide it (SOD-4).
-- Rule edits ship as new records. `seedRules` never overwrites a rule an agency edited. See [Database](DATABASE.md).
+- Rule edits are explicit database records; application startup does not import or overwrite rules from source files. See [Database](DATABASE.md).
 
 {% hint style="info" %}
 Open question for Graham: the old page said a rule with no primary source blocks transmission when it affects a determination. The code lists such a rule on the case (`provisional` in `server/domain/cases.ts`). It does not block transmission. Should the platform block, or only list?

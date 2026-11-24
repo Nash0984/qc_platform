@@ -16,7 +16,7 @@ import {apiEnv, bootWorld} from './support.js';
 import {seedDemo, synthCase} from '../tools/demo/seed.js';
 import {QcRules} from '../server/domain/qc_rules.js';
 import {RuleSet} from '../server/rules/ruleset.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {OfficialRates} from '../server/domain/official_rates.js';
 import {
@@ -889,7 +889,7 @@ test('sampling rule records: a record that allows substitution or skips a resele
   const edited = (id: string, value: boolean) =>
     new QcRules(
       new RuleSet(
-        seedRuleSet()
+        ruleSetFromSourceFiles()
           .all()
           .map(r => (r.id === id ? {...r, value} : r)),
       ),
@@ -913,7 +913,7 @@ test('sampling rule records: a record that allows substitution or skips a resele
     (err: {code?: string; message?: string}) =>
       err.code === 'bad_value' && (err.message ?? '').includes('back to true'),
   );
-  const fed = new QcRules(seedRuleSet());
+  const fed = new QcRules(ruleSetFromSourceFiles());
   assert.equal(fed.alternativeDesignRule('2026-10-01').requiresApproval, true);
   assert.equal(
     edited(
@@ -1025,7 +1025,7 @@ test('undersampling (7 CFR 275.11(c)(2)): the agency setting sampling.undersampl
   );
   const edited = new QcRules(
     new RuleSet(
-      seedRuleSet()
+      ruleSetFromSourceFiles()
         .all()
         .map(r =>
           r.id === 'qc.sample.undersampling_correction_required'
@@ -1035,8 +1035,11 @@ test('undersampling (7 CFR 275.11(c)(2)): the agency setting sampling.undersampl
     ),
   );
   assert.equal(edited.undersamplingRule('2026-10-01'), null);
-  assert.deepEqual(new QcRules(seedRuleSet()).undersamplingRule('2026-10-01'), {
-    ruleId: 'qc.sample.undersampling_correction_required',
-    citation: '7 CFR 275.11(c)(2)',
-  });
+  assert.deepEqual(
+    new QcRules(ruleSetFromSourceFiles()).undersamplingRule('2026-10-01'),
+    {
+      ruleId: 'qc.sample.undersampling_correction_required',
+      citation: '7 CFR 275.11(c)(2)',
+    },
+  );
 });

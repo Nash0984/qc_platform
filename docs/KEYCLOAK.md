@@ -7,24 +7,17 @@ description: 'How to run the development Keycloak identity provider and sign in 
 Keycloak is the free identity provider the project uses in development. Staff sign in through it over OpenID Connect (OIDC), the same way they sign in through Okta. The platform has no Keycloak-specific code. Sign-in is in `server/auth/federation.ts`.
 
 {% hint style="danger" %}
-Do not use this setup in production. The development deployment reaches Keycloak over plain http, with a known client secret and a known administrator password. A production deployment refuses a provider without https (`validateInvariants` in `server/config.ts`).
+Do not use this setup in production. The development deployment reaches Keycloak over plain http. The local Keycloak administrator password must be supplied by the developer and no client secret is provided by the repository. A production deployment refuses a provider without https (`validateInvariants` in `server/config.ts`).
 {% endhint %}
 
 ## Run it
 
 {% stepper %}
 {% step %}
-**Write the realm file.**
-
-Run `npm run keycloak:realm`. The script `tools/dev/dev_sign_in_setup.ts` writes `dev/keycloak/qc-demo-realm.json` from the demonstration staff and the human roles in `settings/policy/base.json`.
-{% endstep %}
-
-{% step %}
 **Start Keycloak.**
 
-Run `npm run keycloak:start`. It starts Docker Compose with `dev/keycloak/compose.yml`, which uses the image `quay.io/keycloak/keycloak:26.8.0` on port 8080. The compose file imports the realm with `--import-realm`.
+Set `KC_BOOTSTRAP_ADMIN_PASSWORD` in your local environment, then run `npm run keycloak:start`. Docker Compose starts Keycloak 26.8.0 on port 8080. It does not import a realm or create demonstration accounts.
 
-Without Docker, download a Keycloak release from github.com/keycloak/keycloak/releases. Copy the realm file to `data/import/`, then run `bin/kc.sh start-dev --import-realm`.
 {% endstep %}
 
 {% step %}
@@ -36,9 +29,9 @@ Run `npm run dev:keycloak`. It starts the platform on port 3000 with the `dev-ke
 {% step %}
 **Sign in.**
 
-1. Open `http://localhost:3000`.
-2. Choose the Keycloak button.
-3. Sign in as a demonstration user, for example `reviewer1@demo.example`. The shared password is `DEMO_PASSWORD` in `tools/demo/seed.ts`.
+1. Create the `qc-demo` realm and the `qc-platform` OIDC client in Keycloak, with the exact callback and logout URLs shown in the `dev-keycloak` deployment settings. Set the client secret in `KEYCLOAK_CLIENT_SECRET`.
+2. Add the human-role groups configured by the deployment and manually provision an authorized test identity in the needed group.
+3. Open `http://localhost:3000`, choose Keycloak, and sign in with the identity you configured.
 4. Finish the platform's own second sign-in step.
 {% endstep %}
 {% endstepper %}
@@ -47,12 +40,11 @@ The repository pins Keycloak 26.8.0. The latest Keycloak documentation covers 26
 
 ## What the realm holds
 
-- The realm is `qc-demo`. The client is `qc-platform`. It is confidential and uses the authorization code flow with Proof Key for Code Exchange (PKCE) method S256. It has one exact redirect address and a back-channel logout address.
-- There is one group for each human role, named `qcp-<role id>`. That makes 15 groups. The service role signs in with an API key, so it has no group.
-- A `groups` mapper puts the groups in the ID token. A `staff_id` mapper sends the staff ID of eligibility staff.
+- The deployment expects realm `qc-demo` and client `qc-platform`. Configure a confidential client with the authorization code flow and PKCE S256, plus the exact callback and back-channel logout URLs.
+- The deployment maps human-role groups named `qcp-<role id>`. The service role signs in with an API key, so it has no group.
+- Configure a `groups` mapper for role claims and a `staff_id` mapper when eligibility staff IDs are used.
 - `settings/agencies/dev-keycloak/deployment.json` maps each group back to its role.
-- The demonstration staff are users, each in the group for their role.
-- Brute-force protection is on, and the password policy is `length(14)`.
+- No users, shared passwords, realm exports, or client secrets are supplied by the repository.
 
 ## What happens at sign-in
 

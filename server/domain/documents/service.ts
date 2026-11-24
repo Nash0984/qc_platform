@@ -16,12 +16,7 @@ import type {AgencyConfig} from '../../config.js';
 import type {Audit} from '../../audit/chain.js';
 import {Policy, type Principal} from '../../policy/permissions.js';
 import {DomainError} from '../errors.js';
-import {
-  CATEGORY,
-  DOC_TYPES,
-  REQUIREMENT_SEEDS,
-  SOURCE_SEEDS,
-} from './reference.js';
+import {CATEGORY, DOC_TYPES} from './reference.js';
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
 import {IMAGE_FORMATS, pictureHeader, tooManyPixels} from './screen_file.js';
 import {
@@ -58,7 +53,11 @@ const ProviderScanResultSchema = z.discriminatedUnion('outcome', [
   }),
   z.strictObject({
     outcome: z.literal('pending'),
-    reference: z.string().min(1).max(256).regex(/^[^\u0000-\u001f\u007f]+$/),
+    reference: z
+      .string()
+      .min(1)
+      .max(256)
+      .regex(/^[^\p{Cc}]+$/u),
   }),
   z.strictObject({
     outcome: z.literal('unavailable'),
@@ -136,7 +135,6 @@ interface CaseRow {
 
 export class DocumentService {
   readonly policy: Policy;
-  private seeded = false;
   private readonly injectedScanner: DocumentScanner | null | undefined;
   /** Set by the app: runs after each upload (document screening, X-5.1) and returns what it found. */
   afterUpload?: (
@@ -326,61 +324,6 @@ export class DocumentService {
     if (p.kind !== 'human' || !this.policy.has(p, perm))
       return this.deny(p, action, `requires ${perm} as a person`);
     return undefined;
-  }
-
-  /** Recovered rows go in once, as candidates and not-live. Safe to run repeatedly. */
-  async ensureSeeded(): Promise<void> {
-    if (this.seeded) return;
-
-    if (REQUIREMENT_SEEDS.length > 0) {
-      const rValues: string[] = [];
-      const rParams: unknown[] = [];
-      let pIdx = 1;
-      for (const r of REQUIREMENT_SEEDS) {
-        rValues.push(
-          `($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},'candidate','recovered','system:recovered')`,
-        );
-        rParams.push(
-          randomUUID(),
-          this.t,
-          r.code,
-          r.kind,
-          r.title,
-          r.plain,
-          r.types,
-          r.maxAgeDays,
-        );
-      }
-      await this.db.query(
-        `INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,status,origin,authored_by) VALUES ${rValues.join(',')} ON CONFLICT (agency_id,code) DO NOTHING`,
-        rParams,
-      );
-    }
-
-    if (SOURCE_SEEDS.length > 0) {
-      const sValues: string[] = [];
-      const sParams: unknown[] = [];
-      let pIdx = 1;
-      for (const s of SOURCE_SEEDS) {
-        sValues.push(
-          `($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++})`,
-        );
-        sParams.push(
-          this.t,
-          s.id,
-          s.name,
-          s.basis,
-          s.degradation,
-          s.activation,
-        );
-      }
-      await this.db.query(
-        `INSERT INTO verification_sources (agency_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ${sValues.join(',')} ON CONFLICT (agency_id,source_id) DO NOTHING`,
-        sParams,
-      );
-    }
-
-    this.seeded = true;
   }
 
   /** The case behind a document action, if the person may see it. `opts.review` lets a grade read (DQ-1) through; only pure reads pass it. */
@@ -594,7 +537,6 @@ export class DocumentService {
   }
 
   async upload(p: Principal, caseId: string, input: unknown) {
-    await this.ensureSeeded();
     await this.requireUpload(p, caseId);
     const b = UploadSchema.parse(input);
     if (
@@ -984,8 +926,7 @@ export class DocumentService {
           WHERE id=$1 AND agency_id=$2 FOR UPDATE`,
         [id, this.t],
       );
-      if (!job)
-        throw new DomainError('not_found', 'Scan job not found', 404);
+      if (!job) throw new DomainError('not_found', 'Scan job not found', 404);
       if (job.status !== 'pending')
         throw new DomainError(
           'wrong_state',
@@ -1244,22 +1185,22 @@ export class DocumentService {
           'This kind of document does not satisfy that requirement',
           422,
         );
-       const v = (await one<{
-         version: number;
-         uploaded_by: string;
-         scan_status: string;
-         scan_completed_at: Date | null;
-       }>(
+      const v = (await one<{
+        version: number;
+        uploaded_by: string;
+        scan_status: string;
+        scan_completed_at: Date | null;
+      }>(
         tx,
-         'SELECT version,uploaded_by,scan_status,scan_completed_at FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
+        'SELECT version,uploaded_by,scan_status,scan_completed_at FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
         [d.id],
       ))!;
-       if (v.scan_status !== 'clean' || !v.scan_completed_at)
-         throw new DomainError(
-           'scan_not_clean',
-           'A person cannot review this file until the scanner records a clean result.',
-           409,
-         );
+      if (v.scan_status !== 'clean' || !v.scan_completed_at)
+        throw new DomainError(
+          'scan_not_clean',
+          'A person cannot review this file until the scanner records a clean result.',
+          409,
+        );
       if (v.uploaded_by === p.id) return null;
       await tx.query(
         'INSERT INTO document_verifications (id,agency_id,case_id,requirement_code,document_id,version,outcome,note,verified_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
@@ -1303,7 +1244,6 @@ export class DocumentService {
     caseId: string,
     opts: {rulesInForceOn?: string; codes?: string[]} = {},
   ) {
-    await this.ensureSeeded();
     await this.caseFor(p, caseId, 'document.checklist', {review: true});
     const rulesInForceOn = opts.rulesInForceOn
       ? DATE.parse(opts.rulesInForceOn)

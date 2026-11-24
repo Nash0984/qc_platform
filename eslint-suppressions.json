@@ -1573,13 +1573,5 @@
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
-  },
-  "tools/dev/dev_sign_in_setup.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    }
   }
 }

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Process entry point: loads the State configuration, applies production safety checks, opens the database, seeds rules, optionally seeds demo data, and starts the web server.
+ * @file Process entry point: loads the State configuration, applies production safety checks, opens the database, validates configured data, and starts the web server.
  * @module server
  * @remarks
- * Data handled: none directly; it hands the encryption key and database to the application and demo data is synthetic.
+ * Data handled: none directly; it hands the encryption key and database to the application. It creates no demo users, cases, or policy rows.
  * Access: none - start-up script.
  */
 import {mkdirSync} from 'node:fs';
@@ -14,7 +14,6 @@ import {registerProvider, ConsoleProvider} from './domain/notify/providers.js';
 import {openProviderFromEnv} from './domain/notify/open_providers.js';
 import {loadStateConfig} from './config.js';
 import {openDbFromEnv} from './db/client.js';
-import {seedRules} from './rules/store.js';
 import {bindAgency} from './db/agency.js';
 import {loadDataKey} from './auth/crypto.js';
 import {syncWorkflowMarks} from './domain/stages.js';
@@ -68,8 +67,6 @@ try {
   console.error(`Refusing to start: ${(e as Error).message}`);
   process.exit(1);
 }
-const added = await seedRules(db);
-if (added) console.log(`Seeded ${added} rule records into the database`);
 let key: Buffer;
 try {
   key = loadDataKey(cfg.environment);

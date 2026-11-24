@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the runtime Medicaid and CHIP renewal seed from the saved source-linked proposals and shared proposal transforms.
- * @module scripts/generate_medicaid_chip_rule_seed
+ * @file Compiles reviewed Medicaid and CHIP renewal proposals into a versioned source-data file.
+ * @module scripts/compile_medicaid_chip_rule_source
  * @remarks
  * Data handled: rule records and cited source excerpts from checked-in policy assets.
- * Access: development build only; writes one versioned rules-as-data file.
+ * Access: explicit rules-data generation; never writes to an application database.
  */
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -35,9 +35,9 @@ const asset = <T>(name: string): T =>
   ) as T;
 const percentageRules = (name: string): RuleRecord[] =>
   percentageIncomeProposals(
-    asset<Parameters<typeof percentageIncomeProposals<RuleRecord['source']>>[0]>(
-      name,
-    ),
+    asset<
+      Parameters<typeof percentageIncomeProposals<RuleRecord['source']>>[0]
+    >(name),
   ).rules;
 
 export function reviewedMedicaidChipRules(): RuleRecord[] {
@@ -47,9 +47,8 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
     ...asset<{rules: RuleRecord[]}>(
       'federal-medicaid-chip-renewal-role-proposals',
     ).rules,
-    ...asset<{rules: RuleRecord[]}>(
-      'minnesota-medicaid-renewal-role-proposals',
-    ).rules,
+    ...asset<{rules: RuleRecord[]}>('minnesota-medicaid-renewal-role-proposals')
+      .rules,
   ];
   const generated = [
     percentageRules('minnesota-medicaid-renewal-income'),
@@ -84,7 +83,9 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
   assertSnippetsIntact(all);
   const problems = lintAll(new RuleSet(all));
   if (problems.length)
-    throw new Error(`Medicaid/CHIP rule lint failed: ${JSON.stringify(problems)}`);
+    throw new Error(
+      `Medicaid/CHIP rule lint failed: ${JSON.stringify(problems)}`,
+    );
   return records;
 }
 

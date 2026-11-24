@@ -10,7 +10,7 @@ The review began on October 14, 2026. We rebuilt it from the code on October 23,
 
 **The live list is fixed.** The delivered rule list is a public-data prior from the Giannella `snap_qc` project. It sits in `settings/screening/giannella-snap-qc`. The loader (`server/domain/second_look_rules.ts`) refuses a file whose SHA-256 digest differs from the manifest. The list has no weights and no parameters fitted on this platform's data.
 
-**A trainer exists, and no trained list is live.** `server/domain/second_look_train.ts` learns a short rule list for each household-size group. `server/domain/second_look_elements.ts` learns one list for each element code. Both run only from the command `tools/demo/seed.ts evidence`, on seeded labels. `server/domain/second_look_publish.ts` writes a learned list to a delivery folder as a candidate. It refuses seeded lists for the live delivery folder.
+**A trainer exists, and no trained list is live.** `server/domain/second_look_train.ts` learns a short rule list for each household-size group. `server/domain/second_look_elements.ts` learns one list for each element code. The prior generated-label dataset command was removed with the database and test seed setup; this report does not establish a current training dataset. `server/domain/second_look_publish.ts` writes a learned list to a delivery folder as a candidate and refuses lists marked as generated-label data for the live delivery folder.
 
 **The forecast picks a fixed average.** `server/domain/error_rate_forecast.ts` tries three methods and keeps the one with the smallest average miss on past months. The methods are the last month, the last 3 months pooled and the last 6 months pooled.
 

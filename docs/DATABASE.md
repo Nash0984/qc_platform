@@ -122,10 +122,9 @@ Start the server with `DATABASE_URL`. It checks the schema, then starts.
 ## Data loaded at start
 
 - The schema files hold structure only. They hold no rows.
-- Rule records are the one kind of data loaded at start. `seedRules` in `server/rules/store.ts` reads every `.json` file in `settings/rules/` and adds any rule the database lacks. Today that is 20 files and 997 rules. A rule's key includes its start date, so a new federal value is a new record.
-- A rule that an agency edited is never overwritten. Agency changes go through the rule-change queue under gate HG-7.
-- Rules stay out of migrations. A migration runs once, so a rule added to the files later would never reach an existing database. SQL copies of the files could also drift from the reviewed originals.
-- Nothing else loads at start. Demo data lives in `tools/demo` and never runs in the product.
+- Application startup does not insert rule, jurisdiction, demo, or default-configuration rows.
+- `settings/rules/` remains a source collection; it is not copied into an application database at startup. A database without configured rules will not provide rule-backed workflows.
+- Existing application records are not removed by this change. Schema migrations still create and update structure; they are separate from application data setup.
 
 ## Back up and restore
 

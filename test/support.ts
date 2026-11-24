@@ -6,8 +6,8 @@
  * @module support
  * @see settings/rules
  * @remarks
- * Data handled: synthetic test data only; throwaway passkey key pairs held in memory.
- * Access: none - test helpers; sign-in helpers act as the seeded demo users. When TEST_DATABASE_URL is set, connects to that Postgres server as a login that may create and drop databases named qcp_tpl_*, qcp_t_* and qcp_b_*; each test's copy is dropped when the test ends.
+ * Data handled: test inputs and throwaway passkey key pairs held in memory. No shared database rows are populated by this module.
+ * Access: none - tests must explicitly create any required users, cases, and rule records. When TEST_DATABASE_URL is set, connects to that Postgres server as a login that may create and drop databases named qcp_tpl_*, qcp_t_* and qcp_b_*; each test's copy is dropped when the test ends.
  */
 import {after, afterEach} from 'node:test';
 import {createServer, type Socket} from 'node:net';
@@ -21,11 +21,10 @@ import {
   type CalcResult,
   type Variance,
 } from '../server/domain/calc.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {evaluate} from '../server/rules/evaluate.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {QcRules} from '../server/domain/qc_rules.js';
-import {seedRules} from '../server/rules/store.js';
 import type {Db} from '../server/db/client.js';
 
 /** One local, synthetic-only clamd-protocol fixture shared by tests that exercise uploads. */
@@ -85,7 +84,7 @@ export interface TestCtx extends RuleContext {
 }
 /** Rules as of the sample month (default October 2026, FY2027). */
 export function testParams(sampleMonth = '2026-10'): TestCtx {
-  const rules = seedRuleSet();
+  const rules = ruleSetFromSourceFiles();
   const scope = {rulesInForceOn: rulesInForceOnForSampleMonth(sampleMonth)};
   return {
     rules,
@@ -155,7 +154,7 @@ export function withTolerance(base: TestCtx, dollars: number): TestCtx {
 }
 
 /** QC procedure rules straight from settings/rules, for tests with no database. The sample month only picks the edition in force. */
-const FILE_QC = new QcRules(seedRuleSet());
+const FILE_QC = new QcRules(ruleSetFromSourceFiles());
 export const ARB = FILE_QC.arbitration('2025-01');
 export const HOLIDAYS = ARB.holidayRules;
 export const ANY_NAT = FILE_QC.anyElementNatures('2025-01');
@@ -166,13 +165,12 @@ export const TIERS = [
   {minPer: 8, sharePct: 10},
   {minPer: 10, sharePct: 15},
 ];
-/** Seeds the rules into a test database and returns the provider the services read from. */
+/** Reads configured QC rules from the database; it inserts no records. */
 export async function qcFor(db: Db): Promise<QcRules> {
-  await seedRules(db);
   return QcRules.fromDb(db);
 }
 
-// ---- API harness: an in-memory app with demo data and a signed-in session per demo user ----
+// ---- API harness: an in-memory app with no pre-created application records ----
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -191,7 +189,6 @@ type TestDb = DbApi;
 type EmbeddedDb = PGlite & DbApi;
 import {loadStateConfig} from '../server/config.js';
 import {buildApp} from '../server/app.js';
-import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
 import {addDays, todayYmd} from '../server/domain/deadlines.js';
 import {createHash, createSign, generateKeyPairSync} from 'node:crypto';
 import {isoCBOR} from '@simplewebauthn/server/helpers';
@@ -524,7 +521,8 @@ export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   state?: string,
   clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
-  documentScanner?: import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
+  documentScanner?:
+    import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
 ) {
   const cfg = loadStateConfig(state);
   const scanner = await testScanner();
@@ -547,7 +545,8 @@ export async function bootWorld(
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
-  documentScanner?: import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
+  documentScanner?:
+    import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
   state?: string,
 ) {
   const {cfg, db, ...built} = await bootWorld(
@@ -556,7 +555,6 @@ export async function apiEnv(
     clerkVerifier,
     documentScanner,
   );
-  const seeded = await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (
     jar: Jar,
     method: string,
@@ -587,25 +585,12 @@ export async function apiEnv(
   /** The software passkey each person registered in this environment, by email. */
   const passkeys = new Map<string, SoftPasskey>();
   const origin = new URL(BASE_URL).origin;
-  /** Passwords people set for themselves at their first sign-in, by email; everyone else uses the demo password. */
-  const passwords = new Map<string, string>();
-  /** Signs in with the demo password and a passkey (the default second factor, NIST SP 800-63B-4 sec. 2.2.2): registers one at the first sign-in, uses it after. */
-  const signin = async (email: string): Promise<Jar> => {
+  /** Signs in only with a password explicitly supplied by the test. */
+  const signin = async (email: string, password: string): Promise<Jar> => {
     const jar: Jar = {};
-    const password = passwords.get(email) ?? DEMO_PASSWORD;
     const l = await call(jar, 'POST', '/api/auth/login', {email, password});
     assert.equal(l.status, 200);
     jar.csrf = l.json.csrf;
-    // An account an administrator made must set its own password first; the helper sets one and remembers it.
-    if ((l.json as {mustChangePassword?: boolean}).mustChangePassword) {
-      const own = `${password}-own-2026`;
-      const c = await call(jar, 'POST', '/api/auth/password', {
-        currentPassword: password,
-        newPassword: own,
-      });
-      assert.equal(c.status, 200, JSON.stringify(c.json));
-      passwords.set(email, own);
-    }
     if (l.json.stage === 'enroll')
       passkeys.set(email, await enrollPasskey(call, jar, origin));
     else if (l.json.stage === 'pending' && passkeys.has(email))
@@ -615,7 +600,7 @@ export async function apiEnv(
   /** Steps up a signed-in person with their passkey, for gates that need a fresh second factor. */
   const stepUp = async (email: string, jar: Jar) =>
     usePasskey(call, jar, passkeys.get(email)!, 'stepup');
-  return {...built, db, cfg, seeded, call, signin, stepUp, passkeys, origin};
+  return {...built, db, cfg, call, signin, stepUp, passkeys, origin};
 }
 
 /** The tables the given tables point to through foreign keys, as "table -> target" lines, read from the migrated database. Used to prove one feature's tables never depend on another's. */

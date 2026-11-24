@@ -24,7 +24,7 @@ export function snippetProblems(r: RuleRecord): string[] {
   return [];
 }
 
-/** Throws if any rule's quoted source no longer matches its hash. Run before rules are loaded or seeded. */
+/** Throws if any rule's quoted source no longer matches its hash. Run before source records are loaded. */
 export function assertSnippetsIntact(rules: RuleRecord[]): void {
   const bad = rules.flatMap(snippetProblems);
   if (bad.length)
