@@ -13,6 +13,7 @@
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
+- [Progress board status accuracy](progress-board-status.md) — Keep deferred or unfinished work open; mark completed work done and reserve cancellation for explicitly canceled scope.
 - [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate, preserve provenance, and merge completed work rather than leaving it stranded.
 - [Superhuman connection identity](superhuman-connection-identity.md) — Primary-account flags are local to each handle; compare linked-account metadata across handles separately.
 - [Repository preservation](repository-preservation.md) — Use saved, synthesized source data for its intended analysis; avoid duplicate intake and preserve provenance.
@@ -25,6 +26,7 @@
 - [Rule bodies as data](rule-bodies-as-data.md) — Keep rules versioned and reviewable; consult rules, documents, notices, and authoring portals when finding policy.
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.
 - [Filing transmission evidence](filing-transmission-evidence.md) — Verify durable status after a government mock acknowledgement; an HTTP response cannot prove that a send was recorded.
+- [FNA reviewer terminology](fna-reviewer-terminology.md) — Keep FNA as the owner-confirmed newer acronym; assess federal-review access separately from the label.
 - [JAWN development status](jawn-development-status.md) — All JAWN products are experimental and have not been taken out of development.
 - [Benefits mail filing and routing](benefits-mail-filing-and-routing.md) — Preserve source receipt and original screening delay; a case match and routing urgency are independent.
 - [SNAP wage evidence and budgeting](snap-wage-evidence-and-budgeting.md) — Record source pay as observed; establish the household’s monthly figure under the applicable budgeting policy.
