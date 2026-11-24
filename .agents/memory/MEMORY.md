@@ -1,4 +1,4 @@
-- [Preview database isolation](preview-database-isolation.md) — Keep preview data isolated; the owner chose to retain the existing seeded rules unless cleanup is separately approved.
+- [Preview database target](preview-database-isolation.md) — Do not assume the local PGlite folder is intended; follow the owner's database direction and verify the selected target.
 - [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.

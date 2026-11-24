@@ -18,7 +18,7 @@
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx server/server.ts",
     "start": "tsx server/server.ts",
     "start:owner": "QCP_SOFTWARE_OWNER_LOCAL=1 QCP_SOFTWARE_OWNER_SOLO=1 tsx server/server.ts",
-    "build": "pnpm --dir portal run build",
+    "build": "tsx scripts/generate_medicaid_chip_rule_seed.ts && pnpm --dir portal run build",
     "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
     "test:reviewer-ui": "bash scripts/browser_tests.sh test/second_look_ui.browser.ts test/reviewer_tasks_ui.browser.ts",
     "test:manual-ui": "bash scripts/browser_tests.sh test/manual_ui.browser.ts",

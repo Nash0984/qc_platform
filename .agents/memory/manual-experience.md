@@ -17,6 +17,12 @@ The user states that complete rule sets have been programmed for every jurisdict
 
 **How to apply:** Preserve nationwide scope in future work. Verify actual jurisdiction coverage, effective dates and rule completeness against evidence before describing them as independently validated.
 
+For all-program benefits guidance, the primary deliverable is the existing Rules-as-Code engine operating on gathered, program-distinct rules. Plain-language explanation is a supporting layer, not a substitute or the main deliverable; QC Platform is the delivery channel, not the guidance itself. Medicaid and CHIP remain distinct program identities even when they share a workflow or rules engine.
+
+**Why:** The owner clarified that the rules-engine behavior is the need, with plain-language narrative secondary, and corrected the conflation of the platform with its guidance.
+
+**How to apply:** Prioritize rule records, runtime loading, evaluation and provenance. Preserve each program's identity in records, citations, coverage summaries and examples; do not present narrative-only work as completion.
+
 The intended neurosymbolic architecture combines deterministic eligibility, LLM-assisted natural-language explanations and a reconstructable case-level audit of decision-relevant AI activity.
 
 **Why:** The user clarified that explainability and the case audit are core product requirements, intended to support federal compliance—not merely optional chat features.

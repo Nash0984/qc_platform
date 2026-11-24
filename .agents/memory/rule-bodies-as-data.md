@@ -27,7 +27,13 @@ Build toward equivalent Medicaid and CHIP coverage across jurisdictions. Encode 
 
 **Why:** The owner requires full coverage at each level where overlapping rules exist. A federal baseline can coexist with a jurisdiction-specific election or assignment; it is not a substitute for the latter.
 
-**How to apply:** Match existing source material to the checks the software needs. Distinguish supported inheritance, jurisdiction-specific rules, and unresolved coverage; a common checklist or a historical figure does not constitute parity. Put the verified rules to work in the existing product rather than creating another corpus.
+**How to apply:** Match existing source material to the checks the software needs. Distinguish supported inheritance, jurisdiction-specific rules, and unresolved coverage; a common checklist or a historical figure does not constitute parity. When runtime rows are absent, trace loaders, seeds and configuration before calling the rule work missing; treat the existing corpus as intentional building blocks, not random records. Put the verified rules to work in the existing product rather than creating another corpus.
+
+The owner states that the applicable rules have already been gathered and counted. Treat missing runtime rows as a software ingestion or configuration problem until the existing corpus is traced, rather than restarting source collection.
+
+**Why:** The owner clarified that the gathered rules exist and the unresolved concern is whether the software loads and uses them correctly.
+
+**How to apply:** Trace the actual source-to-database-to-engine path first. Reuse prior source review and tests where versions match, then report precisely what is or is not connected to runtime.
 
 QC Platform's intended scope is nationwide quality control for the U.S. social safety net, across SNAP, Medicaid, and the other applicable programs and jurisdictions. A first customer demonstration is not a limit on the product's scope. The owner identifies the existing rules, government specifications, and procurement evidence as the starting material for building it.
 

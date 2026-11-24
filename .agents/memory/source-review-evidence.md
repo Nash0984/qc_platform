@@ -14,3 +14,9 @@ Reconcile earlier material against the app's rule format before declaring a roll
 **Why:** The owner requires a backward pass so existing evidence is not lost as new rule records are created. The same size or format can conceal different content, and the original program label can conflict with the rule itself.
 
 **How to apply:** Reuse the existing evidence register; retain source pointers and the reason a candidate is linked, replaced, or still unresolved. A search hit is not approval to activate an eligibility rule.
+
+For owner-supplied materials with a completed evidence pass, carry that review forward after tracing the exact source version into current code and runtime. Do not repeat the same evidentiary review merely because the rules are not yet installed.
+
+**Why:** The owner clarified that internally located materials have already been discussed and reviewed; the implementation gap should not trigger duplicate research.
+
+**How to apply:** Reuse the saved review and tests when source identity, version, and scope match. Reopen only when the traced version differs, evidence conflicts, or the saved review marks a real unresolved boundary. Keep installation and runtime verification distinct from source review.
