@@ -41,7 +41,16 @@ const MIGRATIONS = [
   '007_snap_payment_correction.sql',
   '008_fns245_reporting.sql',
   '009_benefits_mailroom.sql',
+  '009_case_evidence_review.sql',
   '010_mailroom_neural_reading.sql',
+  '011_mailroom_filing_corrections.sql',
+  '012_case_eligibility_advice.sql',
+  '013_notification_delivery_audit.sql',
+  '014_agency_design_system.sql',
+  '015_shared_database_tenant_isolation.sql',
+  '016_white_label_agency_settings.sql',
+  '017_document_scan_lifecycle.sql',
+  '018_white_label_return_address.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
@@ -174,11 +183,18 @@ async function runFiles(c: MigrationRunner): Promise<void> {
       } else if (recorded !== sum) throw new MigrationChangedError(f);
       continue;
     }
-    await c.exec(sql);
-    await c.query(
-      'INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum',
-      [f, sum],
-    );
+    await c.exec('BEGIN');
+    try {
+      await c.exec(sql);
+      await c.query(
+        'INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)',
+        [f, sum],
+      );
+      await c.exec('COMMIT');
+    } catch (e) {
+      await c.exec('ROLLBACK').catch(() => {});
+      throw e;
+    }
   }
 }
 /** Thrown in production when a schema file has not run in this database. Run `npm run db:migrate` first. */
@@ -234,9 +250,14 @@ export async function openLocalDb(dataDir?: string): Promise<PGlite> {
   // pgvector for the policy chat's meaning-based search (policy_chunks); a hosted Postgres needs the same extension installed.
   // Options go in one object: PGlite ignores a second argument when the first (dataDir) is undefined, so the extension would not load in memory.
   const db = new PGlite({dataDir, extensions: {vector}});
-  await db.waitReady;
-  await migrate(db);
-  return db;
+  try {
+    await db.waitReady;
+    await migrate(db);
+    return db;
+  } catch (e) {
+    await db.close().catch(() => {});
+    throw e;
+  }
 }
 
 /**

@@ -14,6 +14,7 @@ import {BASE_URL} from './support.js';
 export async function attachApplication(
   context: BrowserContext,
   app: FastifyInstance,
+  remoteAddress?: string,
 ) {
   await context.route('**/*', async route => {
     const request = route.request();
@@ -28,6 +29,7 @@ export async function attachApplication(
       method: request.method() as 'GET',
       url: `${url.pathname}${url.search}`,
       headers,
+      remoteAddress,
       payload: request.postDataBuffer() ?? undefined,
     });
     await route.fulfill({

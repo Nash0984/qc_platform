@@ -18,6 +18,7 @@ import {NotificationService} from '../server/domain/notify/service.js';
 import {startBackground} from '../server/background.js';
 import {
   ConsoleProvider,
+  DeliveryRejected,
   registerProvider,
   type Provider,
 } from '../server/domain/notify/providers.js';
@@ -31,7 +32,7 @@ class Flaky implements Provider {
   calls = 0;
   async send(): Promise<{providerRef: string}> {
     this.calls++;
-    throw new Error('carrier down');
+    throw new DeliveryRejected('SEND_FAILED', 'Carrier refused the notice.');
   }
 }
 const flaky = new Flaky();
@@ -273,6 +274,102 @@ test('reminders: an unknown or missing provider fails closed', async () => {
     w.n.dispatchDue(new Date('2026-10-14T15:01:00Z')),
     /not registered/,
   );
+});
+
+test('an accepted household notice is never resent when its audit write fails', async t => {
+  const w = await world();
+  await w.n.grantConsent(w.admin, consent());
+  const {id} = await w.n.schedule(
+    w.admin,
+    sched({sendAfter: '2026-10-14T15:00:00Z'}),
+  );
+  const append = w.audit.appendIn.bind(w.audit);
+  t.mock.method(
+    w.audit,
+    'appendIn',
+    async (...args: Parameters<typeof append>) => {
+      if (args[1].action === 'notify.send' && args[1].outcome === 'success')
+        throw new Error('test audit write failure');
+      return append(...args);
+    },
+  );
+  const status = () =>
+    w.db.query(
+      'SELECT status, attempts, provider_ref, delivery_audit_pending FROM notification_messages WHERE id=$1',
+      [id],
+    );
+  await assert.rejects(
+    w.n.dispatchDue(new Date('2026-10-14T15:01:00Z')),
+    /test audit write failure/,
+  );
+  assert.equal(console_.sent.length, 1);
+  assert.deepEqual((await status()).rows, [
+    {
+      status: 'sent',
+      attempts: 1,
+      provider_ref: 'console-1',
+      delivery_audit_pending: true,
+    },
+  ]);
+
+  t.mock.restoreAll();
+  const restarted = new NotificationService(w.db, w.cfg, w.audit);
+  const later = new Date('2026-10-14T16:00:00Z');
+  await Promise.all([w.n.dispatchDue(later), restarted.dispatchDue(later)]);
+  assert.equal(console_.sent.length, 1);
+  assert.deepEqual((await status()).rows, [
+    {
+      status: 'sent',
+      attempts: 1,
+      provider_ref: 'console-1',
+      delivery_audit_pending: false,
+    },
+  ]);
+  assert.deepEqual(
+    (
+      await w.db.query(
+        "SELECT outcome FROM audit_log WHERE resource_id=$1 AND action='notify.send'",
+        [id],
+      )
+    ).rows,
+    [{outcome: 'success'}],
+  );
+  assert.equal((await w.audit.verify()).ok, true);
+});
+
+test('a worker holds an unconfirmed notice for review even after its lease would have expired', async () => {
+  let calls = 0;
+  let failSend!: () => void;
+  let notifyStarted!: () => void;
+  const started = new Promise<void>(r => (notifyStarted = r));
+  registerProvider({
+    name: 'lost-notice-response',
+    async send() {
+      calls++;
+      notifyStarted();
+      await new Promise<void>(r => (failSend = r));
+      throw new Error('Connection closed before acknowledgement');
+    },
+  });
+  const w = await world('lost-notice-response');
+  await w.n.grantConsent(w.admin, consent());
+  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  const first = w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  await started;
+  const restarted = new NotificationService(w.db, w.cfg, w.audit);
+  const later = new Date('2026-10-14T16:00:00Z');
+  try {
+    assert.equal((await restarted.dispatchDue(later)).sent, 0);
+    assert.equal(calls, 1);
+    const [row] = await w.n.list(w.admin);
+    assert.equal(row.status, 'blocked');
+    assert.match(String(row.blockReason), /Delivery unconfirmed/);
+  } finally {
+    failSend();
+    assert.equal((await first).blocked, 1);
+  }
+  assert.equal((await restarted.dispatchDue(later)).sent, 0);
+  assert.equal(calls, 1);
 });
 
 test('reminders: two send runs at the same time (two servers, or a slow run and the next tick) send each message once', async () => {

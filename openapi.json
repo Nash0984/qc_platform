@@ -897,6 +897,72 @@
         }
       }
     },
+    "/api/cases/{id}/eligibility-replay": {
+      "get": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/eligibility-replay/{exchangeId}": {
+      "get": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "exchangeId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/eligibility-verification": {
+      "post": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/cases/{id}/utility-check": {
       "get": {
         "tags": ["cases"],
@@ -1036,6 +1102,18 @@
                     "enum": ["cleared", "returned"]
                   },
                   "comment": {"type": "string"},
+                  "eligibilityExchangeId": {
+                    "description": "Saved eligibility advisory exchange reviewed by the supervisor.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "eligibilityReviewedVersion": {
+                    "description": "Case version displayed when reviewing the calculation. Required when linking it.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "amendments": {
                     "type": "array",
                     "items": {
@@ -2261,6 +2339,57 @@
           "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/rules/public-glossary": {
+      "get": {
+        "summary": "Read the public benefits glossary",
+        "tags": ["rules"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "productName": {"type": "string"},
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {"type": "string"},
+                          "term": {"type": "string"},
+                          "definition": {"type": "string"},
+                          "sources": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {"type": "string", "minLength": 1},
+                                "url": {"type": "string", "format": "uri"}
+                              },
+                              "required": ["label", "url"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["key", "term", "definition", "sources"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["productName", "terms"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "500": {"$ref": "#/components/responses/ServerError"}
         }
       }
@@ -7400,6 +7529,121 @@
         }
       }
     },
+    "/api/mailroom/work/{id}/filing-reassignment": {
+      "post": {
+        "tags": ["documents"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "caseReference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "verifiedCaseAndPages": {"type": "boolean", "enum": [true]}
+                },
+                "required": [
+                  "revision",
+                  "reason",
+                  "caseReference",
+                  "verifiedCaseAndPages"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/mailroom/work/{id}/withdrawn-scan": {
+      "get": {
+        "tags": ["documents"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/mailroom/work/{id}/close-disposed-filing": {
+      "post": {
+        "tags": ["documents"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {"type": "string", "minLength": 5, "maxLength": 500}
+                },
+                "required": ["revision", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/mailroom/settings": {
       "get": {
         "tags": ["documents"],
@@ -7439,6 +7683,72 @@
             "schema": {"type": "string"},
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/mailroom-filing-notices": {
+      "get": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/mailroom-evidence/{documentId}/withdraw": {
+      "post": {
+        "tags": ["cases"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {"type": "string", "minLength": 5, "maxLength": 500}
+                },
+                "required": ["revision", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "documentId",
             "required": true
           }
         ],
@@ -7541,6 +7851,87 @@
       }
     },
     "/api/cases/{id}/document-verifications": {
+      "post": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/evidence-review": {
+      "get": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/evidence-review/extract": {
+      "post": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/evidence-review/decisions": {
+      "post": {
+        "tags": ["cases"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/cases/{id}/evidence-review/apply": {
       "post": {
         "tags": ["cases"],
         "parameters": [
@@ -8410,7 +8801,7 @@
                   },
                   "trackSnapPayment": {
                     "type": "boolean",
-                    "description": "Require payment reconciliation before closing this plan for a released SNAP underpayment review."
+                    "description": "Require agency payment or recovery evidence before closing this plan for a released SNAP review."
                   }
                 },
                 "required": ["title"],
@@ -8453,31 +8844,90 @@
                   "due": {"type": "string"},
                   "owner": {"type": "string", "maxLength": 120},
                   "paymentEvidence": {
-                    "type": "object",
-                    "properties": {
-                      "originalIssuedCents": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "originalIssuedCents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "supplementalIssuedCents": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "description": "Agency record reference; do not include personal information."
+                          }
+                        },
+                        "required": [
+                          "originalIssuedCents",
+                          "supplementalIssuedCents",
+                          "reference"
+                        ],
+                        "additionalProperties": false
                       },
-                      "supplementalIssuedCents": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "reference": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 120,
-                        "description": "Agency payment record reference; do not include personal information."
+                      {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string",
+                            "enum": ["collection", "offset"]
+                          },
+                          "postingStatus": {
+                            "type": "string",
+                            "enum": ["posted"]
+                          },
+                          "caseNumber": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "sampleMonth": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                          },
+                          "originalIssuedCents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "recoveredCents": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "claimReference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "description": "Agency record reference; do not include personal information."
+                          },
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "description": "Agency record reference; do not include personal information."
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "postingStatus",
+                          "caseNumber",
+                          "sampleMonth",
+                          "originalIssuedCents",
+                          "recoveredCents",
+                          "claimReference",
+                          "reference"
+                        ],
+                        "additionalProperties": false
                       }
-                    },
-                    "required": [
-                      "originalIssuedCents",
-                      "supplementalIssuedCents",
-                      "reference"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": ["to"]

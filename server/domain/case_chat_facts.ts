@@ -199,7 +199,20 @@ export class CaseChatFactService {
     const b = Propose.parse(input);
     if (p.kind !== 'human')
       throw new DomainError('forbidden', 'Only people can propose facts', 403);
-    await this.cases.get(p, b.caseId); // who may read this case, audited
+    await this.cases.requireCaseRead(p, b.caseId);
+    if (
+      b.exchangeId &&
+      !(await one(
+        this.db,
+        'SELECT id FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND asked_by=$4',
+        [b.exchangeId, this.cfg.agencyId, b.caseId, p.id],
+      ))
+    )
+      throw new DomainError(
+        'not_found',
+        'Conversation answer not found for this case.',
+        404,
+      );
     if (b.kind === 'household' || b.kind === 'member') {
       const known = await this.catalogue();
       const want = b.kind === 'household' ? 'hh.' : 'm.';
@@ -271,7 +284,7 @@ export class CaseChatFactService {
   }
 
   async list(p: Principal, caseId: string) {
-    await this.cases.get(p, caseId);
+    await this.cases.requireCaseRead(p, caseId);
     return q(
       this.db,
       `SELECT f.id, f.kind, f.fact_key AS "factKey", f.member_id AS "memberId", f.value, f.statement, f.status, f.proposed_at AS "proposedAt", f.decided_at AS "decidedAt", f.decision_note AS "decisionNote",
@@ -304,6 +317,7 @@ export class CaseChatFactService {
       this.cfg.agencyId,
     ]);
     if (!f) throw new DomainError('not_found', 'Fact not found', 404);
+    await this.cases.requireCaseWorker(p, f.case_id);
     if (f.status !== 'proposed')
       throw new DomainError(
         'already_decided',

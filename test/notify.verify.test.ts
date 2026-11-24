@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {createServer, type Server} from 'node:net';
+import {createServer, type Socket} from 'node:net';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {NotificationService} from '../server/domain/notify/service.js';
@@ -291,13 +291,16 @@ test('DE-5.6: the provider named in configuration is the one that sends; changin
 });
 
 /** A loopback SMTP server that keeps the envelope and body of each message it accepts. */
-function fakeSmtp(): Promise<{
-  server: Server;
+function fakeSmtp(disconnectAfterAccept = false): Promise<{
+  close: () => Promise<void>;
   port: number;
   mails: {from: string; to: string; data: string}[];
 }> {
   const mails: {from: string; to: string; data: string}[] = [];
+  const sockets = new Set<Socket>();
   const server = createServer(sock => {
+    sockets.add(sock);
+    sock.once('close', () => sockets.delete(sock));
     let inData = false,
       buf = '',
       cur = {from: '', to: '', data: ''};
@@ -316,6 +319,10 @@ function fakeSmtp(): Promise<{
           inData = false;
           mails.push(cur);
           cur = {from: '', to: '', data: ''};
+          if (disconnectAfterAccept) {
+            sock.destroy();
+            return;
+          }
           sock.write('250 queued\r\n');
           continue;
         }
@@ -340,7 +347,15 @@ function fakeSmtp(): Promise<{
   });
   return new Promise(res =>
     server.listen(0, '127.0.0.1', () =>
-      res({server, port: (server.address() as AddressInfo).port, mails}),
+      res({
+        port: (server.address() as AddressInfo).port,
+        mails,
+        close: () =>
+          new Promise<void>(done => {
+            server.close(() => done());
+            for (const socket of sockets) socket.destroy();
+          }),
+      }),
     ),
   );
 }
@@ -359,7 +374,7 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     calls.push({url, init});
     return gatewayOk
       ? {ok: true, json: async () => ({id: 'gw-77'})}
-      : {ok: false, json: async () => ({})};
+      : {ok: false, status: 429, json: async () => ({})};
   }) as unknown as typeof fetch;
   const open = new OpenSourceProvider(
     {
@@ -430,11 +445,45 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     ).rows[0];
     assert.deepEqual(
       [row.status, row.attempts, row.last_error],
-      ['scheduled', 1, 'The text gateway refused the message.'],
+      ['scheduled', 1, 'The message provider refused the notice.'],
     );
   } finally {
-    await new Promise(res => smtp.server.close(res));
+    await smtp.close();
   }
+});
+
+test('the SMTP pool does not send a household notice again after losing the acceptance reply', async t => {
+  const smtp = await fakeSmtp(true);
+  t.after(smtp.close);
+  const open = new OpenSourceProvider({
+    smtpUrl: `smtp://127.0.0.1:${smtp.port}`,
+    from: 'snap-office@state.example',
+    outboundHosts: ['127.0.0.1'],
+  });
+  registerProvider(open);
+  const w = await world('open-source', []);
+  const [c1] = w.caseRows;
+  await w.consent(c1.case_number, 'email', 'client@demo.example');
+  await w.n.schedule(w.admin, {
+    caseRef: c1.case_number,
+    channel: 'email',
+    template: 'interview',
+    milestone: 'uncertain-email',
+    action: 'Call to book your interview',
+    sendAfter: '2026-10-14T15:00:00Z',
+  });
+  const result = await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
+  assert.deepEqual([result.sent, result.blocked], [0, 1]);
+  assert.equal((await w.list(c1.case_number))[0].status, 'blocked');
+  assert.equal(
+    (await w.n.dispatchDue(new Date('2026-10-14T16:01:00Z'))).sent,
+    0,
+  );
+  assert.equal(
+    smtp.mails.length,
+    1,
+    'the SMTP server received only one message',
+  );
 });
 
 test('DE-5.6: the open-source provider is built only from the settings present, and refuses a channel it has no setting for', async () => {

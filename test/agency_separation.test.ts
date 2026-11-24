@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users and makes the first security manager only while the agency has none, and db_check notices a changed grant. Also proves the schema refuses a group role made earlier with more rights than it needs, such as BYPASSRLS. The agency itself is kept apart by its own database, not by row rules.
+ * @file Proves agency-bound database logins isolate shared-database rows, restrict reporting and audit access, protect the audit log and login map, and reject attempts to switch agencies. It also checks initial-account setup, login creation, and database grant validation.
  * @module agency_separation.test
  * @see S-22
  * @see docs/DATABASE.md
  * @remarks
- * Data handled: synthetic users and audit rows for two invented agency names; no real data.
+ * Data handled: fabricated users and audit rows for two invented agency names; no real data.
  * Access: none - switches database logins directly, as the migration login would, to test the grants.
  */
 import {test, before, after} from 'node:test';
@@ -47,12 +47,122 @@ before(async () => {
     GRANT qcp_app TO app_a, app_b; GRANT qcp_reporting TO report_a; GRANT qcp_audit_read TO auditor_a; GRANT qcp_app TO stray;
     INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES
       ('app_a','agency-a','app'), ('app_b','agency-b','app'), ('report_a','agency-a','reporting'), ('auditor_a','agency-a','audit_read');
-    INSERT INTO users (id, agency_id, email, display_name) VALUES ('ua','agency-a','a@a.example','A'), ('ua2','agency-a','a2@a.example','A2');
+    INSERT INTO users (id, agency_id, email, display_name) VALUES
+      ('ua','agency-a','a@a.example','A'),
+      ('ua2','agency-a','a2@a.example','A2'),
+      ('ub','agency-b','b@b.example','B');
     INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ('agency-a','x','ok','0','h1');
+    INSERT INTO agency_design_system (agency_id, design_system_id) VALUES
+      ('agency-a','qc-standard'), ('agency-b','harbor');
+    INSERT INTO agency_branding_overrides (agency_id, agency_name, product_name, updated_by) VALUES
+      ('agency-a','Agency A','A Benefits','ua'), ('agency-b','Agency B','B Benefits','ub');
+    INSERT INTO agency_module_settings (agency_id, module_id, enabled, updated_by) VALUES
+      ('agency-a','policy-chat',true,'ua'), ('agency-b','policy-chat',false,'ub');
   `);
 });
 after(async () => {
   await db.close();
+});
+
+test('every table with agency-owned rows has a database-enforced tenant policy', async () => {
+  const unprotected = await rows(`
+    SELECT c.relname AS table_name
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN pg_attribute a ON a.attrelid = c.oid
+      LEFT JOIN pg_policies p
+        ON p.schemaname = n.nspname
+       AND p.tablename = c.relname
+       AND p.policyname = 'qcp_tenant_isolation'
+     WHERE n.nspname = 'public'
+       AND c.relkind IN ('r', 'p')
+       AND a.attname = 'agency_id'
+       AND a.attnum > 0
+       AND NOT a.attisdropped
+       AND c.relname <> 'db_login_agency'
+       AND p.policyname IS NULL
+     ORDER BY c.relname
+  `);
+  assert.deepEqual(unprotected, []);
+});
+
+test('two agency logins sharing one database cannot see or write each other’s rows', async () => {
+  const agencyA = await as('app_a', async () => ({
+    users: await rows('SELECT id FROM users ORDER BY id'),
+    design: await rows(
+      'SELECT agency_id FROM agency_design_system ORDER BY agency_id',
+    ),
+    branding: await rows(
+      'SELECT agency_id,agency_name FROM agency_branding_overrides ORDER BY agency_id',
+    ),
+    modules: await rows(
+      'SELECT agency_id,enabled FROM agency_module_settings ORDER BY agency_id',
+    ),
+  }));
+  assert.deepEqual(agencyA.users, [{id: 'ua'}, {id: 'ua2'}]);
+  assert.deepEqual(agencyA.design, [{agency_id: 'agency-a'}]);
+  assert.deepEqual(agencyA.branding, [
+    {agency_id: 'agency-a', agency_name: 'Agency A'},
+  ]);
+  assert.deepEqual(agencyA.modules, [{agency_id: 'agency-a', enabled: true}]);
+
+  const agencyB = await as('app_b', async () => ({
+    users: await rows('SELECT id FROM users ORDER BY id'),
+    design: await rows(
+      'SELECT agency_id FROM agency_design_system ORDER BY agency_id',
+    ),
+    branding: await rows(
+      'SELECT agency_id,agency_name FROM agency_branding_overrides ORDER BY agency_id',
+    ),
+    modules: await rows(
+      'SELECT agency_id,enabled FROM agency_module_settings ORDER BY agency_id',
+    ),
+  }));
+  assert.deepEqual(agencyB.users, [{id: 'ub'}]);
+  assert.deepEqual(agencyB.design, [{agency_id: 'agency-b'}]);
+  assert.deepEqual(agencyB.branding, [
+    {agency_id: 'agency-b', agency_name: 'Agency B'},
+  ]);
+  assert.deepEqual(agencyB.modules, [{agency_id: 'agency-b', enabled: false}]);
+
+  await as('app_a', async () => {
+    assert.deepEqual(
+      (
+        await db.query(
+          "UPDATE agency_design_system SET design_system_id='qc-standard' WHERE agency_id='agency-b' RETURNING agency_id",
+        )
+      ).rows,
+      [],
+    );
+    assert.deepEqual(
+      (
+        await db.query(
+          "UPDATE agency_branding_overrides SET agency_name='Changed' WHERE agency_id='agency-b' RETURNING agency_id",
+        )
+      ).rows,
+      [],
+    );
+    assert.deepEqual(
+      (
+        await db.query(
+          "UPDATE agency_module_settings SET enabled=true WHERE agency_id='agency-b' RETURNING agency_id",
+        )
+      ).rows,
+      [],
+    );
+    await assert.rejects(
+      db.query(
+        "INSERT INTO agency_design_system (agency_id, design_system_id) VALUES ('agency-b','qc-standard')",
+      ),
+      /row-level security/,
+    );
+    await assert.rejects(
+      db.query(
+        "INSERT INTO agency_branding_overrides (agency_id,agency_name,updated_by) VALUES ('agency-b','Cross-tenant','ua')",
+      ),
+      /row-level security/,
+    );
+  });
 });
 
 test("a new row in a table the app does not label takes the login's agency", async () => {

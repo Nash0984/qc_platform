@@ -17,6 +17,12 @@ The user states that complete rule sets have been programmed for every jurisdict
 
 **How to apply:** Preserve nationwide scope in future work. Verify actual jurisdiction coverage, effective dates and rule completeness against evidence before describing them as independently validated.
 
+For all-program benefits guidance, the primary deliverable is the existing Rules-as-Code engine operating on gathered, program-distinct rules. Plain-language explanation is a supporting layer, not a substitute or the main deliverable; QC Platform is the delivery channel, not the guidance itself. Medicaid and CHIP remain distinct program identities even when they share a workflow or rules engine.
+
+**Why:** The owner clarified that the rules-engine behavior is the need, with plain-language narrative secondary, and corrected the conflation of the platform with its guidance.
+
+**How to apply:** Prioritize rule records, runtime loading, evaluation and provenance. Preserve each program's identity in records, citations, coverage summaries and examples; do not present narrative-only work as completion.
+
 The intended neurosymbolic architecture combines deterministic eligibility, LLM-assisted natural-language explanations and a reconstructable case-level audit of decision-relevant AI activity.
 
 **Why:** The user clarified that explainability and the case audit are core product requirements, intended to support federal compliance—not merely optional chat features.
@@ -35,8 +41,20 @@ The owner wants the actual living manual to feel like a modern chat, not a pile 
 
 **How to apply:** Start with the existing manual mockups and the saved JAWN architecture and living-policy research before doing more external research. Use a continuous transcript, an easy-to-reach composer, compact citation controls that open the exact quote, and a case context that stays visible when it applies. Relevant reference patterns already reviewed include [NotebookLM's jump to a quoted passage](https://support.google.com/notebooklm/answer/16179559), [Copilot's citations next to claims](https://support.microsoft.com/en-us/microsoft-365-copilot/control-review-sources-copilot-chat), and [Perplexity's source details on demand](https://www.perplexity.ai/help-center/en/articles/20260806-understanding-source-labels). These are interaction references, not evidence of equivalent regulatory or computational behavior. The saved JAWN architecture calls for structured interpretation, deterministic evaluation and formal checks, and a cited explanation with human control. Verify each layer in the product being changed; do not infer a direct LLM-to-solver loop or portfolio-wide deployment from an architecture note.
 
+In the embedded mobile experience, keep the question field and send action available without scrolling through the manual; put optional case/date controls behind an accessible disclosure, and show “Rules only” when no model provider is configured. Show answer text progressively only after source/number checks and audit persistence; do not expose unverified provider tokens.
+
+**Why:** Staff need a usable chat flow on phones, while this benefits application must not make provider availability or unchecked policy text look authoritative.
+
+**How to apply:** Test the initial mobile composer, optional case/date context, section-to-question navigation, accurate provider state, and audited answer sequencing.
+
 Preserve what was actually cited when the question was answered. Reopening a conversation must not substitute today's rule text or a newer citation for the excerpt and rule edition the user saw. For records that predate saved excerpts, do not imply the original evidence was reconstructed if it was not stored.
 
 **Why:** A rule can be revised or withdrawn after a conversation. The saved conversation is a record of the evidence presented then, not a fresh evaluation.
 
 **How to apply:** Bind the quote, citation and source link to the same selected rule version at retrieval time. Verify them both in stored history and in the browser after reopening a thread. For version-selection tests, use a query unique to the fixture so general search ranking does not obscure the result being tested.
+
+Treat a chat advisory and the human QC decision that cites it as separate records. Only the decision's calculation evidence belongs in its case record; the conversation still follows chat retention.
+
+**Why:** A later review must be able to reproduce the basis of a human decision after the live rules change or the chat expires. That does not require retaining the chat wording or granting chat decision authority.
+
+**How to apply:** Re-run from saved, verified inputs and the original rule versions. Require a current match before linking an advisory to a new decision; do not replace historical evidence with today's calculation.

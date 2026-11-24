@@ -21,9 +21,10 @@ import {z} from 'zod';
 import {AuthError} from '../auth/service.js';
 import {stageMarks} from '../domain/stages.js';
 import {openDecisions} from '../domain/deployment.js';
+import {WhiteLabelService} from '../domain/white_label.js';
 
 export function registerAuthRoutes(h: Hub): void {
-  const {app, d, auth, bg, fed, wa, principalOf, need, ctxOf, setCookie} = h;
+  const {app, d, auth, bg, fed, wa, audit, principalOf, need, ctxOf, setCookie} = h;
   const cookieName = d.cfg.auth.session.cookie;
   /**
    * The hourly provider check for a session from a State identity provider (DE-7.4), or null for any other session.
@@ -64,6 +65,13 @@ export function registerAuthRoutes(h: Hub): void {
       agencyId: d.cfg.agencyId,
       brand: d.cfg.brand,
       environment: d.cfg.environment,
+      deploymentProfile: d.cfg.deploymentProfile
+        ? {
+            id: d.cfg.deploymentProfile.id,
+            dataBoundary: d.cfg.deploymentProfile.dataBoundary,
+            status: 'declared_not_independently_verified',
+          }
+        : null,
       roles: Object.keys(d.cfg.roles),
       stages: d.cfg.workflow.stages,
       openDecisions: openDecisions(d.cfg),
@@ -188,6 +196,7 @@ export function registerAuthRoutes(h: Hub): void {
       };
     const p = s.principal;
     const perms = [...auth.policy.permissionsOf(p)];
+    const modules = await new WhiteLabelService(d.db, d.cfg, audit).modules();
     return {
       authenticated: true,
       stage: s.stage,
@@ -211,7 +220,12 @@ export function registerAuthRoutes(h: Hub): void {
         soloApproval: auth.policy.soloOwner(p),
       },
       pages: pagesFor(perms, {
-        callCenter: !!d.cfg.callCenter?.enabled && !!process.env.CALL_HASH_KEY,
+        callCenter: !!modules.find(
+          module => module.id === 'call-center' && module.enabled,
+        ),
+        policyChat: !!modules.find(
+          module => module.id === 'policy-chat' && module.enabled,
+        ),
       }),
       stepUpValid: !!(
         p.mfaAt &&

@@ -21,22 +21,31 @@ const stream = (...chunks: string[]) =>
     },
   });
 
-test('policy stream delivers sources before the checked answer across fragmented CRLF frames', async () => {
+test('policy stream delivers sources, progressive checked text, and the audited answer in order', async () => {
   const events: string[] = [];
   await readPolicyEvents(
     stream(
       'event: sources\r\ndata: {"passages":',
       '[{"id":"synthetic","label":"Sample policy"}]}\r',
-      '\n\r\nevent: answer\r\ndata: {"id":"turn","threadId":"thread","mode":"model","passages":[],"answer":"Checked sample answer"}\r\n\r\n',
+      '\n\r\nevent: answer_delta\r\ndata: {"text":"Checked "}\r\n\r\n',
+      'event: answer_delta\r\ndata: {"text":"sample answer"}\r\n\r\n',
+      'event: answer\r\ndata: {"id":"turn","threadId":"thread","mode":"model","passages":[],"answer":"Checked sample answer"}\r\n\r\n',
     ),
     (event, data) => {
       events.push(event);
       if (event === 'sources') assert.equal(data.passages?.[0].id, 'synthetic');
+      if (event === 'answer_delta')
+        assert.ok(data.text === 'Checked ' || data.text === 'sample answer');
       if (event === 'answer')
         assert.equal(data.answer, 'Checked sample answer');
     },
   );
-  assert.deepEqual(events, ['sources', 'answer']);
+  assert.deepEqual(events, [
+    'sources',
+    'answer_delta',
+    'answer_delta',
+    'answer',
+  ]);
 });
 
 test('policy stream rejects an incomplete final frame rather than presenting a finished answer', async () => {
@@ -78,10 +87,38 @@ test('policy stream rejects invalid payload shapes before calling the UI', async
     );
   }
   await assert.rejects(
-    readPolicyEvents(stream('event: answer\ndata: {}\n\n'), () =>
-      assert.fail('Incomplete answer delivered'),
+    readPolicyEvents(
+      stream(
+        'event: sources\ndata: {"passages":[]}\n\n' +
+          'event: answer\ndata: {}\n\n',
+      ),
+      event => {
+        if (event === 'answer') assert.fail('Incomplete answer delivered');
+      },
     ),
     /invalid event/,
+  );
+  for (const payload of [{}, {text: ''}, {text: 'x'.repeat(513)}]) {
+    await assert.rejects(
+      readPolicyEvents(
+        stream(
+          'event: sources\ndata: {"passages":[]}\n\n' +
+            `event: answer_delta\ndata: ${JSON.stringify(payload)}\n\n`,
+        ),
+        event => {
+          if (event === 'answer_delta')
+            assert.fail('Invalid progressive text delivered');
+        },
+      ),
+      /invalid event/,
+    );
+  }
+  await assert.rejects(
+    readPolicyEvents(
+      stream('event: answer_delta\ndata: {"text":"out of order"}\n\n'),
+      () => assert.fail('Out-of-order answer text delivered'),
+    ),
+    /events out of order/,
   );
 });
 

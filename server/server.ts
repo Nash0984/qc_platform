@@ -43,7 +43,7 @@ if (process.env.NODE_ENV === 'production' && process.env.QCP_SCHEDULER !== '1')
   );
 if (!cfg.documents.virusScan)
   console.warn(
-    `WARNING: documents.virusScan is not set, so document uploads will be refused. Production refuses to start without a scanner.`,
+    'WARNING: no deployment-owned document scanner is configured. Uploads remain unavailable until an approved provider is configured; no unscanned file will be accepted.',
   );
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;

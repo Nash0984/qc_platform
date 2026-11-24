@@ -10,8 +10,8 @@
  * Access: enforced by caller; the provider is registered at start-up only when its settings are present.
  */
 import nodemailer, {type Transporter} from 'nodemailer';
-import {DomainError} from '../errors.js';
 import {checkOutbound} from '../../outbound.js';
+import {DeliveryRejected} from './providers.js';
 import type {OutboundMessage, Provider, SendResult} from './providers.js';
 
 export interface OpenProviderSettings {
@@ -35,29 +35,46 @@ export class OpenSourceProvider implements Provider {
     if (s.smsUrl) checkOutbound(s.smsUrl, s.outboundHosts);
     // One pooled transporter for every email this server sends, as the Nodemailer docs advise (nodemailer.com/smtp/pooled).
     if (s.smtpUrl)
-      this.mail = nodemailer.createTransport({url: s.smtpUrl, pool: true});
+      this.mail = nodemailer.createTransport({
+        url: s.smtpUrl,
+        pool: true,
+        maxRequeues: 0, // A dropped SMTP connection may have accepted the message.
+      });
   }
 
   async send(m: OutboundMessage): Promise<SendResult> {
     if (m.channel === 'email') {
       if (!this.mail || !this.s.from)
-        throw new DomainError(
+        throw new DeliveryRejected(
           'PROVIDER_NOT_CONFIGURED',
           'Email is not set up for this agency. Set SMTP_URL on the server and brand.emailSender in the agency settings.',
           503,
         );
       checkOutbound(this.s.smtpUrl!, this.s.outboundHosts);
-      const r = await this.mail.sendMail({
-        from: this.s.from,
-        to: m.to,
-        subject: m.subject ?? 'Message from your SNAP office',
-        text: m.body,
-      });
-      return {providerRef: String(r.messageId)};
+      try {
+        const r = await this.mail.sendMail({
+          from: m.fromName
+            ? {name: m.fromName, address: this.s.from}
+            : this.s.from,
+          to: m.to,
+          subject: m.subject ?? 'Message from your agency',
+          text: m.body,
+        });
+        return {providerRef: String(r.messageId)};
+      } catch (error) {
+        const code = (error as {responseCode?: unknown} | null)?.responseCode;
+        if (typeof code === 'number' && code >= 400 && code < 600)
+          throw new DeliveryRejected(
+            'SEND_FAILED',
+            'The mail server refused the message.',
+            502,
+          );
+        throw error;
+      }
     }
     if (m.channel === 'sms') {
       if (!this.s.smsUrl)
-        throw new DomainError(
+        throw new DeliveryRejected(
           'PROVIDER_NOT_CONFIGURED',
           'Text messages are not set up for this agency. Set SMS_GATEWAY_URL on the server.',
           503,
@@ -65,6 +82,7 @@ export class OpenSourceProvider implements Provider {
       checkOutbound(this.s.smsUrl, this.s.outboundHosts);
       const res = await this.fetcher(this.s.smsUrl, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'content-type': 'application/json',
           ...(this.s.smsToken
@@ -73,16 +91,19 @@ export class OpenSourceProvider implements Provider {
         },
         body: JSON.stringify({to: m.to, message: m.body}),
       });
-      if (!res.ok)
-        throw new DomainError(
-          'SEND_FAILED',
-          'The text gateway refused the message.',
-          502,
-        );
+      if (!res.ok) {
+        if ([400, 401, 403, 404, 405, 413, 415, 422, 429].includes(res.status))
+          throw new DeliveryRejected(
+            'SEND_FAILED',
+            'The text gateway refused the message.',
+            502,
+          );
+        throw new Error('The text gateway did not confirm delivery.');
+      }
       const j = (await res.json().catch(() => ({}))) as {id?: string};
       return {providerRef: String(j.id ?? `sms-${Date.now()}`)};
     }
-    throw new DomainError(
+    throw new DeliveryRejected(
       'CHANNEL_UNSUPPORTED',
       `This provider does not send ${m.channel}.`,
       400,

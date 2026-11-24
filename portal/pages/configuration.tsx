@@ -10,6 +10,9 @@
  * Access: Any signed-in user (open in the route table); the server enforces what its endpoints return.
  */
 import {useApi} from '@/lib/hooks';
+import {has} from '@/lib/api';
+import {DesignSystemPicker} from './configuration/design_system_picker';
+import {WhiteLabelSettings} from './configuration/white_label_settings';
 import {
   PageHead,
   Panel,
@@ -91,6 +94,8 @@ export default function Configuration() {
         title="Jurisdiction configuration"
         sub={`Decisions ${d.brand.jurisdictionName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.jurisdictionId ? `Jurisdiction: ${d.brand.jurisdictionName} (${d.brand.jurisdictionId}).` : d.brand.federalOnly ? 'Federal rules only (no jurisdiction code set).' : 'No jurisdiction code is set yet.'} ${d.roles.length} roles are set up.`}
       />
+      {has('config:admin') && <DesignSystemPicker />}
+      {has('config:admin') && <WhiteLabelSettings />}
       <Panel
         title="Decisions still open"
         hint={`${blockers.length === 0 ? 'Nothing blocks go-live.' : blockers.length === 1 ? '1 decision blocks go-live.' : `${blockers.length} decisions block go-live.`} Read from the settings themselves. A sample value counts as undecided.`}

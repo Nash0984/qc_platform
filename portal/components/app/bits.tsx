@@ -57,10 +57,12 @@ export const PageHead = ({
   title,
   sub,
   actions,
+  featured = false,
 }: {
   title: string;
   sub?: ReactNode;
   actions?: ReactNode;
+  featured?: boolean;
 }) => {
   // The browser tab names the page with the same words as its heading, so each page has one name.
   useEffect(() => {
@@ -69,15 +71,29 @@ export const PageHead = ({
     document.title = `${title} · ${brand}`;
   }, [title]);
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+    <header
+      className={cn(
+        'workspace-page-head mb-5 flex flex-wrap items-end justify-between gap-4',
+        featured && 'is-featured',
+      )}
+    >
       <div className="min-w-0 max-w-3xl">
-        <h1 className="text-3xl font-bold">{title}</h1>
-        {sub && <p className="mt-1 text-base text-muted-foreground">{sub}</p>}
+        <h1 className="font-bold">{title}</h1>
+        {sub && (
+          <p
+            className={cn(
+              'workspace-page-subtitle mt-1.5 text-base',
+              !featured && 'text-muted-foreground',
+            )}
+          >
+            {sub}
+          </p>
+        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
-    </div>
+    </header>
   );
 };
 
@@ -94,11 +110,18 @@ export const Panel = ({
   className?: string;
   actions?: ReactNode;
 }) => (
-  <section className={cn('border-2 border-border bg-card', className)}>
-    {(title || actions) && (
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-border px-4 py-3">
+  <section
+    className={cn(
+      'workspace-panel min-w-0 rounded-xl border border-border bg-card',
+      className,
+    )}
+  >
+    {(title || hint || actions) && (
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div>
-          <h2 className="text-xl font-bold">{title}</h2>
+          {title && (
+            <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+          )}
           {hint && (
             <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
           )}
@@ -107,17 +130,17 @@ export const Panel = ({
       </header>
     )}
     <TableLabel.Provider value={title}>
-      <div className="p-4">{children}</div>
+      <div className="p-4 sm:px-5">{children}</div>
     </TableLabel.Provider>
   </section>
 );
 
 const statTop: Record<Tone, string> = {
-  ok: 'border-ok',
-  warn: 'border-warn',
-  bad: 'border-bad',
-  info: 'border-info',
-  neutral: 'border-primary',
+  ok: 'border-t-ok',
+  warn: 'border-t-warn',
+  bad: 'border-t-bad',
+  info: 'border-t-info',
+  neutral: 'border-t-primary',
 };
 /** A case that opens when chosen: one button used by the home list, the board and the prevention list so they look and behave the same. `row` is a line in a list; `card` is a box on the board. */
 export const CaseRow = ({
@@ -134,8 +157,8 @@ export const CaseRow = ({
     onClick={onOpen}
     className={cn(
       variant === 'card'
-        ? 'block w-full rounded-md border bg-card p-3 text-left shadow-xs hover:border-primary'
-        : 'flex w-full items-center gap-3 py-3 text-left hover:bg-accent/50',
+        ? 'block w-full rounded-md border border-border bg-card p-3 text-left shadow-xs hover:border-primary'
+        : 'flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-3 text-left hover:bg-accent/50',
     )}
   >
     {children}
@@ -154,12 +177,14 @@ export const Stat = ({
 }) => (
   <div
     className={cn(
-      'min-w-0 border-t-4 bg-secondary px-4 py-3',
+      'workspace-stat min-w-0 rounded-lg border border-border border-t-4 bg-card px-4 py-3',
       statTop[tone ?? 'neutral'],
     )}
   >
-    <div className="text-sm text-muted-foreground">{label}</div>
-    <div className="mt-1 wrap-break-word text-3xl font-bold">{value}</div>
+    <div className="text-sm font-medium text-muted-foreground">{label}</div>
+    <div className="workspace-stat-value mt-1 wrap-break-word text-3xl font-bold">
+      {value}
+    </div>
     {note && <div className="mt-0.5 text-sm text-muted-foreground">{note}</div>}
   </div>
 );

@@ -19,11 +19,17 @@ import {Policy, type Principal} from '../../policy/permissions.js';
 import {DomainError} from '../errors.js';
 import {buildMessage} from './content.js';
 import {nextAllowed} from './quiet.js';
-import {resolveProvider} from './providers.js';
+import {
+  DeliveryRejected,
+  resolveProvider,
+  type SendResult,
+} from './providers.js';
 import {callerHash} from '../call_hash.js';
 import {todayYmd} from '../deadlines.js';
 
 const Channel = z.enum(['sms', 'email', 'voice', 'mail']);
+const UNCONFIRMED_DELIVERY =
+  'Delivery unconfirmed. Check with the message provider before sending again.';
 export const ConsentSchema = z
   .object({
     caseRef: z.string().trim().min(1).max(60),
@@ -406,7 +412,49 @@ export class NotificationService {
     return {queued};
   }
 
-  /** Send everything due. Consent and quiet hours are re-checked at send time; failures retry on the configured backoff, then stop. */
+  /** Links each accepted notice to exactly one audit entry, even after a restart or competing worker. */
+  private async recordAcceptedDeliveries() {
+    const notifications = await this.db.transaction(async tx => {
+      const accepted = await q<{
+        id: string;
+        channel: string;
+        case_ref: string;
+        sent_at: Date;
+      }>(
+        tx,
+        `SELECT id, channel, case_ref, sent_at FROM notification_messages
+         WHERE agency_id=$1 AND delivery_audit_pending
+         ORDER BY sent_at LIMIT 100 FOR UPDATE SKIP LOCKED`,
+        [this.cfg.agencyId],
+      );
+      const notify = [];
+      for (const m of accepted) {
+        notify.push(
+          await this.audit.appendIn(tx, {
+            actorId: 'system',
+            actorRoles: ['service'],
+            action: 'notify.send',
+            resourceType: 'notification',
+            resourceId: m.id,
+            outcome: 'success',
+            detail: {
+              channel: m.channel,
+              caseRef: m.case_ref,
+              acceptedAt: m.sent_at.toISOString(),
+            },
+          }),
+        );
+        await tx.query(
+          'UPDATE notification_messages SET delivery_audit_pending=false WHERE id=$1',
+          [m.id],
+        );
+      }
+      return notify;
+    });
+    for (const notify of notifications) notify();
+  }
+
+  /** Recheck consent and quiet hours; retry only when the provider confirms it did not accept the notice. */
   async dispatchDue(now = new Date()): Promise<{
     sent: number;
     failed: number;
@@ -414,36 +462,28 @@ export class NotificationService {
     deferred: number;
   }> {
     const n = this.settings();
-    const provider = resolveProvider(this.cfg.messageProvider);
     const out = {sent: 0, failed: 0, blocked: 0, deferred: 0};
+    const startedAt = Date.now();
+    const currentTime = () =>
+      now.getTime() + Math.max(0, Date.now() - startedAt);
+    await this.recordAcceptedDeliveries();
     if (now.getTime() < this.pausedUntil) return out;
+    const provider = resolveProvider(this.cfg.messageProvider);
     const due = await q<{
       id: string;
-      agency_id: string;
       case_ref: string;
       channel: 'sms' | 'email' | 'voice' | 'mail';
-      template: string;
-      milestone: string;
       body: string;
       language: string;
-      status: 'scheduled' | 'sent' | 'failed' | 'blocked' | 'cancelled';
       attempts: number;
-      send_after: Date;
       next_attempt_at: Date;
-      last_error: string | null;
-      provider_ref: string | null;
-      block_reason: string | null;
-      created_at: Date;
-      sent_at: Date | null;
     }>(
       this.db,
-      // Claim the due rows in one statement: their next_attempt_at moves one retry wait ahead, so a second run (another
-      // server, or this server's next tick while a slow run is still sending) skips them. SKIP LOCKED lets two servers
-      // claim different rows at once. A server that stops mid-send leaves the row scheduled; it is retried after the wait.
+      // Batch claims expire only for rows where the provider call never started.
       `UPDATE notification_messages SET next_attempt_at=$3 WHERE id IN (
          SELECT id FROM notification_messages WHERE agency_id=$1 AND status='scheduled' AND next_attempt_at <= $2
          ORDER BY next_attempt_at LIMIT 100 FOR UPDATE SKIP LOCKED)
-       RETURNING *`,
+       RETURNING id, case_ref, channel, body, language, attempts, next_attempt_at`,
       [
         this.cfg.agencyId,
         now.toISOString(),
@@ -472,74 +512,64 @@ export class NotificationService {
         [this.cfg.agencyId, m.case_ref, m.channel],
       );
       if (!pref || pref.consent !== 'granted') {
-        await this.db.query(
-          "UPDATE notification_messages SET status='blocked', block_reason='no consent at send time' WHERE id=$1",
-          [m.id],
+        const blocked = await this.db.query(
+          "UPDATE notification_messages SET status='blocked', block_reason='no consent at send time' WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
+          [m.id, m.next_attempt_at],
         );
-        out.blocked++;
+        out.blocked += blocked.affectedRows ?? 0;
         continue;
       }
       if (m.channel !== 'mail') {
+        const sendTime = new Date(currentTime());
         const later = nextAllowed(
-          now,
+          sendTime,
           pref.timezone,
           pref.quiet_start ?? n.quietHours.start,
           pref.quiet_end ?? n.quietHours.end,
         );
-        if (later.getTime() > now.getTime()) {
-          await this.db.query(
-            'UPDATE notification_messages SET next_attempt_at=$2 WHERE id=$1',
-            [m.id, later.toISOString()],
+        if (later.getTime() > sendTime.getTime()) {
+          const deferred = await this.db.query(
+            "UPDATE notification_messages SET next_attempt_at=$3 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
+            [m.id, m.next_attempt_at, later.toISOString()],
           );
-          out.deferred++;
+          out.deferred += deferred.affectedRows ?? 0;
           continue;
         }
       }
-      // Renew this row's claim just before sending; if another run took it after the batch claim ran out, skip it.
-      const lease = new Date(Date.now() + n.retryMinutes[0] * 60_000);
+      // Persist the hold before crossing the provider boundary. A lost reply or process crash must not release it for retry.
       const mine = await this.db.query(
-        "UPDATE notification_messages SET next_attempt_at=$3 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2",
-        [m.id, m.next_attempt_at, lease.toISOString()],
+        `UPDATE notification_messages SET status='blocked', block_reason=$3, attempts=attempts+1
+         WHERE id=$1 AND status='scheduled' AND next_attempt_at=$2`,
+        [m.id, m.next_attempt_at, UNCONFIRMED_DELIVERY],
       );
       if (!mine.affectedRows) continue;
+      let accepted: SendResult;
       try {
-        const r = await provider.send({
+        accepted = await provider.send({
           to: pref.address,
+          fromName: this.cfg.brand.agency,
           body: m.body,
           language: m.language,
           channel: m.channel,
         });
-        await this.db.query(
-          "UPDATE notification_messages SET status='sent', sent_at=now(), attempts=attempts+1, provider_ref=$2 WHERE id=$1 AND status='scheduled' AND next_attempt_at=$3",
-          [m.id, r.providerRef, lease.toISOString()],
-        );
-        this.consecutiveFailures = 0;
-        out.sent++;
-        await this.audit.append({
-          actorId: 'system',
-          actorRoles: ['service'],
-          action: 'notify.send',
-          resourceType: 'notification',
-          resourceId: m.id,
-          outcome: 'success',
-          detail: {channel: m.channel, caseRef: m.case_ref},
-        });
       } catch (e) {
         const attempts = m.attempts + 1;
-        const final = attempts >= n.maxAttempts;
-        const wait =
-          n.retryMinutes[Math.min(attempts - 1, n.retryMinutes.length - 1)];
-        await this.db.query(
-          'UPDATE notification_messages SET attempts=$2, last_error=$3, status=$4, next_attempt_at=$5 WHERE id=$1',
-          [
-            m.id,
-            attempts,
-            String((e as Error).message).slice(0, 300),
-            final ? 'failed' : 'scheduled',
-            new Date(now.getTime() + wait * 60_000).toISOString(),
-          ],
-        );
-        out.failed++;
+        const rejected = e instanceof DeliveryRejected;
+        const final = !rejected || attempts >= n.maxAttempts;
+        if (rejected) {
+          const wait =
+            n.retryMinutes[Math.min(attempts - 1, n.retryMinutes.length - 1)];
+          await this.db.query(
+            'UPDATE notification_messages SET last_error=$2, status=$3, next_attempt_at=$4, block_reason=NULL WHERE id=$1',
+            [
+              m.id,
+              'The message provider refused the notice.',
+              final ? 'failed' : 'scheduled',
+              new Date(currentTime() + wait * 60_000).toISOString(),
+            ],
+          );
+          out.failed++;
+        } else out.blocked++;
         await this.audit.append({
           actorId: 'system',
           actorRoles: ['service'],
@@ -547,14 +577,27 @@ export class NotificationService {
           resourceType: 'notification',
           resourceId: m.id,
           outcome: 'failure',
-          detail: {attempts, final},
+          detail: {
+            attempts,
+            final,
+            reason: rejected ? 'provider_rejected' : 'delivery_unconfirmed',
+          },
         });
         if (++this.consecutiveFailures >= n.breakerFailures) {
-          this.pausedUntil = now.getTime() + n.breakerPauseMinutes * 60_000;
+          this.pausedUntil = currentTime() + n.breakerPauseMinutes * 60_000;
           break;
         }
+        continue;
       }
+      await this.db.query(
+        `UPDATE notification_messages SET status='sent', sent_at=now(), provider_ref=$2,
+           block_reason=NULL, last_error=NULL, delivery_audit_pending=true WHERE id=$1`,
+        [m.id, accepted.providerRef],
+      );
+      this.consecutiveFailures = 0;
+      out.sent++;
     }
+    if (out.sent) await this.recordAcceptedDeliveries();
     return out;
   }
 

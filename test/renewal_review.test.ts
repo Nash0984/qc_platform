@@ -23,8 +23,6 @@ import type {RuleRecord} from '../server/rules/types.js';
 import {apiEnv} from './support.js';
 import {
   allKidsReviewProposals,
-  approveRenewalRules,
-  proposeRenewalRules,
   renewalProposals,
 } from './support/renewal_review.js';
 
@@ -331,7 +329,7 @@ test('each program follows its own notice and challenge path, with evidence scop
   assert.equal(status(6, 'continuation'), 'not_verified');
 });
 
-test('signed-in review uses approved records only and does not keep case evidence', async t => {
+test('signed-in review uses source-linked Medicaid and CHIP seed rules without keeping case evidence', async t => {
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'AL';
   });
@@ -340,7 +338,6 @@ test('signed-in review uses approved records only and does not keep case evidenc
     await e.db.close();
   });
   assert.equal((await e.call({}, 'POST', path, input)).status, 401);
-  const policy = await e.signin('policy@demo.example');
   const director = await e.signin('director@demo.example');
   const reviewer = await e.signin('reviewer1@demo.example');
   assert.equal((await e.call(reviewer, 'POST', path, input)).status, 403);
@@ -348,39 +345,40 @@ test('signed-in review uses approved records only and does not keep case evidenc
     (await e.call({...director, csrf: undefined}, 'POST', path, input)).status,
     403,
   );
-  const parameterIds = await proposeRenewalRules(e, policy, true);
-  await approveRenewalRules(e, director, parameterIds);
-  const ids = await proposeRenewalRules(e, policy, false, [
-    ...renewalProposals,
-    ...allKidsReviewProposals,
-  ]);
   const check = () => e.call(director, 'POST', path, input);
-  const pending = await check();
-  assert.equal(pending.status, 200, JSON.stringify(pending.json));
-  assert.equal(
-    resultFor(pending.json as RenewalReviewResult, 0, 'income').status,
-    'not_verified',
-  );
-  assert.equal(
-    resultFor(pending.json as RenewalReviewResult, 1, 'chip_review_path')
-      .status,
-    'not_verified',
-  );
-
-  await approveRenewalRules(e, director, ids);
-  const stored = await e.db.query<{id: string; record: RuleRecord}>(
-    "SELECT id, record FROM rule_records WHERE id LIKE '%.qc.renewal.%' AND jurisdiction = 'AL' ORDER BY id",
+  const stored = await e.db.query<{
+    id: string;
+    record: RuleRecord;
+    seeded_from: string;
+  }>(
+    "SELECT id, record, seeded_from FROM rule_records WHERE id LIKE '%.qc.renewal.%' AND jurisdiction = 'AL' ORDER BY id",
   );
   assert.equal(stored.rows.length, 8);
-  for (const {id, record} of stored.rows) {
+  for (const {id, record, seeded_from} of stored.rows) {
     const proposal = [...renewalProposals, ...allKidsReviewProposals].find(
       r => r.id === id,
     )!;
+    assert.equal(seeded_from, 'medicaid-chip-renewal.json');
     assert.deepEqual(record.effective, proposal.effective);
+    assert.deepEqual(record.expr, proposal.expr);
     assert.deepEqual(record.value, proposal.value);
+    assert.deepEqual(record.source, proposal.source);
     assert.equal(record.status, 'active');
-    assert.match(record.source.snippetHash!, /^[a-f0-9]{64}$/);
   }
+  const first = await check();
+  assert.equal(first.status, 200, JSON.stringify(first.json));
+  assert.equal(
+    resultFor(first.json as RenewalReviewResult, 0, 'income').status,
+    'consistent',
+  );
+  assert.equal(
+    resultFor(first.json as RenewalReviewResult, 1, 'income').status,
+    'not_verified',
+  );
+  assert.equal(
+    resultFor(first.json as RenewalReviewResult, 1, 'chip_review_path').status,
+    'consistent',
+  );
   const reviewed = await check();
   assert.equal(reviewed.status, 200, JSON.stringify(reviewed.json));
   const result = reviewed.json as RenewalReviewResult;

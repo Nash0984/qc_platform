@@ -78,23 +78,20 @@ export function JumpTo({
               Nothing matches. Try a page name, a review number or a household
               head.
             </CommandEmpty>
-            {navGroups({}).map(g => {
-              const items = g.items.filter(x => x.show);
-              return items.length ? (
-                <CommandGroup key={g.group} heading={g.group}>
-                  {items.map(x => (
-                    <CommandItem
-                      key={x.to}
-                      value={`${g.group} ${x.label}`}
-                      onSelect={() => pick(x.to)}
-                    >
-                      {x.icon}
-                      <span className="ml-2">{x.label}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ) : null;
-            })}
+            {navGroups({}).map(g => (
+              <CommandGroup key={g.group} heading={g.group}>
+                {g.items.map(x => (
+                  <CommandItem
+                    key={x.to}
+                    value={`${g.group} ${x.label}`}
+                    onSelect={() => pick(x.to)}
+                  >
+                    {x.icon}
+                    <span className="ml-2">{x.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
             {cases.length > 0 && (
               <CommandGroup heading="Open cases">
                 {cases.map(c => (

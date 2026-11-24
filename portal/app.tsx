@@ -14,6 +14,7 @@ import MyTasks from '@/pages/my_tasks';
 import QaReviews from '@/pages/qa_reviews';
 import QaFollowUp from '@/pages/qa_follow_up';
 import QaAudits from '@/pages/qa_audits';
+import Assurance from '@/pages/assurance';
 import DocumentChecks from '@/pages/document_checks';
 import SecurityNotices from '@/pages/security_notices';
 import AccessReviews from '@/pages/access_reviews';
@@ -119,6 +120,13 @@ export default function App() {
   const [authed, setAuthed] = useState(false);
   const [route, setRoute] = useState(hashPath());
   const [bootErr, setBootErr] = useState('');
+  const [brandVersion, setBrandVersion] = useState(0);
+  useEffect(() => {
+    const updateBrand = () => setBrandVersion(version => version + 1);
+    window.addEventListener('qc:public-config-updated', updateBrand);
+    return () =>
+      window.removeEventListener('qc:public-config-updated', updateBrand);
+  }, []);
   const go = useCallback((to: string) => {
     location.hash = to;
   }, []);
@@ -197,7 +205,7 @@ export default function App() {
       location.replace(
         `#/${MOVED[k0]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
       );
-  }, [route]);
+  }, [route, brandVersion]);
   useEffect(() => {
     const k = route.split('/').find(Boolean);
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
@@ -243,6 +251,7 @@ export default function App() {
     'pre-approval': PreApprovalChecks,
     'document-checks': DocumentChecks,
     'qa-audits': QaAudits,
+    assurance: Assurance,
     cases: Cases,
     review: Review,
     timeliness: Timeliness,
@@ -308,7 +317,7 @@ export default function App() {
   void S;
   return (
     <StepUpProvider>
-      <Shell route={seg[0] === 'case' ? '/cases' : route} go={go}>
+      <Shell route={route} go={go}>
         <ErrorBoundary resetKey={route}>{view}</ErrorBoundary>
       </Shell>
       <Toaster />

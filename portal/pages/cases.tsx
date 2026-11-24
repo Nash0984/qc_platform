@@ -126,7 +126,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
         sub={
           mineOnly
             ? `Cases assigned to you. Each needs a final decision (disposition) within ${S.ref!.dispositionDays} days of the end of the sample month.`
-            : undefined
+            : 'Find a review, check its due date, and open the case to continue work.'
         }
         actions={
           <ToggleGroup
@@ -154,18 +154,22 @@ export default function Cases({go}: {go: (t: string) => void}) {
           tone={late ? 'bad' : undefined}
         />
       </div>
-      <div className="mb-4 flex flex-wrap items-end gap-4">
+      <div
+        role="group"
+        aria-label="Filter cases"
+        className="workspace-panel mb-4 flex flex-wrap items-end gap-4 rounded-xl border border-border bg-card p-4"
+      >
         <TextField
           label="Find a case"
           hint="Household name or review number"
-          className="w-64"
+          className="w-full min-w-0 sm:w-64"
           value={f.q}
           onChange={e => setF({...f, q: e.target.value})}
         />
         <PickField
           label="Stage"
           placeholder="All stages"
-          className="w-48"
+          className="w-full sm:w-48"
           value={f.stage}
           onChange={v => setF({...f, stage: v})}
           options={stages.map((s, i) => ({value: String(i), label: s}))}
@@ -173,11 +177,14 @@ export default function Cases({go}: {go: (t: string) => void}) {
         <PickField
           label="Office"
           placeholder="All offices"
-          className="w-48"
+          className="w-full sm:w-48"
           value={f.office}
           onChange={v => setF({...f, office: v})}
           options={offices.map(o => ({value: o, label: o}))}
         />
+        <p className="w-full text-sm text-muted-foreground" role="status">
+          Showing {list.length} of {all.length} cases
+        </p>
       </div>
       {view === 'board' ? (
         <div
@@ -187,7 +194,10 @@ export default function Cases({go}: {go: (t: string) => void}) {
           {stages.map((s, i) => {
             const col = list.filter(c => c.stage === i);
             return (
-              <div key={s} className="rounded-md bg-secondary/60 p-2">
+              <div
+                key={s}
+                className="rounded-lg border border-border bg-card p-2"
+              >
                 <h2 className="mb-2 flex justify-between px-1 text-sm font-semibold text-muted-foreground">
                   <span>{s}</span>
                   <span>{col.length}</span>

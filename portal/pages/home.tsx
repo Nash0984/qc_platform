@@ -37,6 +37,7 @@ import {
 } from '@/components/app/bits';
 import {canCases} from '@/components/app/shell';
 import {OwnerWorkspace} from '@/components/app/owner_workspace';
+import {StaffWorkflows} from '@/components/app/staff_workflows';
 import {useEffect, useState} from 'react';
 import {deadlineNotes, type Note} from '@/pages/notifications';
 import {
@@ -123,15 +124,17 @@ export default function Home({go}: {go: (t: string) => void}) {
         text: `A supervisor returned ${back.head} to you`,
         why: `${back.reviewNo}. The supervisor wrote: "${back.returnComment}" Make the changes, then send it to ${inSentence(supervisoryReviewStage())} again.`,
         label: 'Open the case',
-        to: `/case/${back.id}`,
+        to: `/case/${back.id}?from=workspace`,
       };
     const task = prioritizeReviewerTasks(work.data ?? [])[0];
     if (task) {
       const d = daysLeft(task.due);
+      const action = reviewerTaskAction(task);
       return {
         text: `${task.label} — ${task.head}`,
         why: `${task.reviewNo}. ${task.status}. ${task.dueFrom === 'task' ? 'Task' : 'Case'} due ${fmtD(task.due)}. ${d < 0 ? `${plural(-d, 'day')} overdue.` : d === 0 ? 'Due today.' : `Due in ${plural(d, 'day')}.`}`,
-        ...reviewerTaskAction(task),
+        label: action.label,
+        to: `${action.to}&from=workspace`,
       };
     }
     if (has('case:work:assigned') && mine[0]) {
@@ -140,7 +143,7 @@ export default function Home({go}: {go: (t: string) => void}) {
         text: `Continue ${mine[0].head}`,
         why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${d < 0 ? `It is ${plural(-d, 'day')} past the limit.` : d === 0 ? 'It is due today.' : `It is due in ${plural(d, 'day')}.`}`,
         label: 'Open the case',
-        to: `/case/${mine[0].id}`,
+        to: `/case/${mine[0].id}?from=workspace`,
       };
     }
     const asks = grants.data?.length ?? 0;
@@ -194,31 +197,10 @@ export default function Home({go}: {go: (t: string) => void}) {
       };
     return null;
   }
-  /** Pages to start from when nothing is waiting: the first three this person can open, with the page's own menu name. */
-  function shortcuts(): {to: string; label: string; what: string}[] {
-    const pages: {key: string; label: string}[] = S.me!.pages ?? [];
-    const what: [string, string][] = [
-      ['accounts', 'Add people and change their roles.'],
-      ['access-reviews', 'Confirm who still needs access.'],
-      ['audit', 'See who did what, and when.'],
-      ['my-findings', 'Findings on cases you worked.'],
-      ['pre-approval', 'Cases to check before approval.'],
-      ['results', 'Error results for your area.'],
-      ['corrective-actions', 'Plans to fix the causes of errors.'],
-      ['training', 'Lessons and practice cases.'],
-      ['rules', 'The rules the platform uses, with their sources.'],
-      ['chat', 'Ask a policy question.'],
-    ];
-    return what
-      .flatMap(([k, w]) => {
-        const pg = pages.find(x => x.key === k);
-        return pg ? [{to: `/${k}`, label: pg.label, what: w}] : [];
-      })
-      .slice(0, 3);
-  }
   return (
     <>
       <PageHead
+        featured
         title="Home"
         sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
       />
@@ -250,40 +232,7 @@ export default function Home({go}: {go: (t: string) => void}) {
             </div>
           </div>
         </section>
-      ) : (
-        <>
-          <p className="mb-4 text-base">
-            Nothing needs you right now. New work appears here when it arrives.
-          </p>
-          {shortcuts().length > 0 && (
-            <section aria-labelledby="start-here" className="mb-6">
-              <h2 id="start-here" className="mb-3 text-xl font-bold">
-                Start here
-              </h2>
-              <ul className="grid gap-3 sm:grid-cols-3">
-                {shortcuts().map(x => (
-                  <li
-                    key={x.to}
-                    className="flex flex-col border-2 border-border bg-card p-4"
-                  >
-                    <h3 className="text-lg font-bold">{x.label}</h3>
-                    <p className="mb-3 mt-1 flex-1 text-base text-muted-foreground">
-                      {x.what}
-                    </p>
-                    <Button
-                      variant="outline"
-                      className="self-start"
-                      onClick={() => go(x.to)}
-                    >
-                      Open {x.label.charAt(0).toLowerCase() + x.label.slice(1)}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
+      ) : null}
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
@@ -305,6 +254,7 @@ export default function Home({go}: {go: (t: string) => void}) {
           )}
         </div>
       )}
+      <StaffWorkflows pages={S.me?.pages} permissions={S.me?.permissions} />
       <div className="grid gap-4">
         {seesDeadlines && (
           <Panel
@@ -360,7 +310,7 @@ export default function Home({go}: {go: (t: string) => void}) {
               <ul className="divide-y">
                 {next.map(c => (
                   <li key={c.id}>
-                    <CaseRow onOpen={() => go(`/case/${c.id}`)}>
+                    <CaseRow onOpen={() => go(`/case/${c.id}?from=workspace`)}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{c.head}</div>
                         <div className="mono text-xs text-muted-foreground">

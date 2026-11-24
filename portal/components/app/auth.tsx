@@ -21,9 +21,11 @@ import {
 } from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
-import {KeyRound, ShieldCheck} from 'lucide-react';
-import {ClerkSignIn} from './clerk_auth';
+import {KeyRound} from 'lucide-react';
+import {ClerkSignIn, clerkClientConfigured} from './clerk_auth';
 import {PasskeyHelp} from './passkey_help';
+import {SignInFrame} from './sign_in_frame';
+import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
@@ -53,36 +55,10 @@ function signinMessage(): string {
 
 type Stage = 'signin' | 'password' | 'enroll' | 'verify';
 const Frame = ({children}: {children: ReactNode}) => (
-  <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-    <aside className="relative hidden flex-col justify-between overflow-hidden bg-rail p-10 text-rail-fg lg:flex">
-      <img
-        src="/login-plate.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
-      />
-      <div className="relative flex items-center gap-2 text-sm font-semibold">
-        <ShieldCheck className="h-5 w-5" />
-        {S.pub?.brand?.product}
-      </div>
-      <div className="relative">
-        <p className="serif max-w-md text-4xl leading-tight">
-          Every review, decision and clearance is recorded and tied to its
-          source.
-        </p>
-      </div>
-      <p className="relative text-xs opacity-80">
-        {S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ''}For authorized
-        staff only. All activity is recorded.
-      </p>
-    </aside>
-    <main className="flex items-center px-6 py-10 sm:px-12">
-      <div className="w-full max-w-sm">
-        {children}
-        <PasskeyHelp />
-      </div>
-    </main>
-  </div>
+  <SignInFrame product={S.pub?.brand?.product} agency={S.pub?.brand?.agency}>
+    {children}
+    <PasskeyHelp />
+  </SignInFrame>
 );
 
 export function Auth({onDone}: {onDone: () => void}) {
@@ -210,6 +186,9 @@ export function Auth({onDone}: {onDone: () => void}) {
     // Who may use a platform-held password is the deployment's choice (auth.localSignIn): demo lets any local account in; break_glass_only keeps the form behind a disclosure for the break-glass administrator; off hides it.
     const mode: 'off' | 'break_glass_only' | 'demo' =
       S.pub?.localSignIn ?? 'break_glass_only';
+    const clerkIsPrimary = !!S.pub?.clerkEnabled && clerkClientConfigured;
+    const clerkConfigurationMismatch =
+      !!S.pub?.clerkEnabled && !clerkClientConfigured;
     const providers = S.pub?.providers ?? [];
     const providerButtons = providers.map(p => (
       <Button
@@ -302,9 +281,11 @@ export function Auth({onDone}: {onDone: () => void}) {
           {S.pub?.brand?.product || 'QC Platform'}
         </h1>
         <p className="mt-1 mb-6 text-muted-foreground">
-          {mode === 'demo'
-            ? 'Sign in to continue.'
-            : 'Sign in with your agency account.'}
+          {clerkIsPrimary
+            ? 'Sign in with Clerk to continue.'
+            : mode === 'demo'
+              ? 'Sign in to continue.'
+              : 'Sign in with your agency account.'}
         </p>
         {providerErr && (
           <div
@@ -313,6 +294,19 @@ export function Auth({onDone}: {onDone: () => void}) {
           >
             <div className="usa-alert__body">
               <p className="usa-alert__text">{providerErr}</p>
+            </div>
+          </div>
+        )}
+        {clerkConfigurationMismatch && (
+          <div
+            role="alert"
+            className="usa-alert usa-alert--warning usa-alert--slim mb-4"
+          >
+            <div className="usa-alert__body">
+              <p className="usa-alert__text">
+                Clerk sign-in is unavailable in this page. Use another sign-in
+                method below, if shown, or contact your system administrator.
+              </p>
             </div>
           </div>
         )}
@@ -331,37 +325,76 @@ export function Auth({onDone}: {onDone: () => void}) {
               .catch(e => setErr((e as Error).message));
           }}
         />
-        {mode === 'demo' ? (
-          <>
-            {passwordForm}
-            {providerButtons}
-          </>
-        ) : (
-          <>
-            {noProvider}
-            {providerButtons}
-          </>
-        )}
-        {(mode === 'break_glass_only' ||
-          (mode === 'off' && S.pub?.ownerLocalSignIn)) && (
-          <details
-            className="mt-8 border-t pt-4 text-sm"
-            open={providers.length === 0 || !!err}
-          >
-            <summary className="cursor-pointer text-muted-foreground">
-              {S.pub?.ownerLocalSignIn
-                ? 'Software owner or emergency administrator sign-in'
-                : 'Emergency administrator sign-in'}
-            </summary>
-            <p className="mt-2 mb-2 text-muted-foreground">
-              {S.pub?.ownerLocalSignIn
-                ? 'For the operator-assigned software owner, or the approved emergency administrator. A passkey or security key is required; use is logged.'
-                : 'For emergencies only. Two people must approve before this account works, and every use is logged.'}
-            </p>
-            {passwordForm}
-          </details>
-        )}
+        {!clerkIsPrimary && mode === 'demo' && passwordForm}
+        {!clerkIsPrimary && noProvider}
+        {!clerkIsPrimary && providerButtons}
+        {clerkIsPrimary &&
+          (providers.length > 0 ||
+            mode === 'demo' ||
+            mode === 'break_glass_only' ||
+            (mode === 'off' && S.pub?.ownerLocalSignIn)) && (
+            <details className="mt-5 border-t pt-3 text-sm">
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold text-muted-foreground">
+                Other sign-in methods
+              </summary>
+              <p className="mb-3 text-muted-foreground">
+                Use these only if your agency has directed you to a different
+                sign-in method. Your QC Platform account and assigned roles
+                remain the same.
+              </p>
+              {providerButtons}
+              {mode === 'demo' && (
+                <>
+                  <p className="mb-2 mt-4 font-semibold">
+                    Local demo credentials
+                  </p>
+                  {passwordForm}
+                </>
+              )}
+              {(mode === 'break_glass_only' ||
+                (mode === 'off' && S.pub?.ownerLocalSignIn)) && (
+                <details className="mt-4 border-t pt-3">
+                  <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                    {S.pub?.ownerLocalSignIn
+                      ? 'Software owner or emergency administrator'
+                      : 'Emergency administrator'}
+                  </summary>
+                  <p className="mb-2 mt-2 text-muted-foreground">
+                    {S.pub?.ownerLocalSignIn
+                      ? 'For the operator-assigned software owner or approved emergency administrator. A passkey or security key is required; use is logged.'
+                      : 'For emergencies only. Two people must approve before this account works, and every use is logged.'}
+                  </p>
+                  {passwordForm}
+                </details>
+              )}
+            </details>
+          )}
+        {!clerkIsPrimary &&
+          (mode === 'break_glass_only' ||
+            (mode === 'off' && S.pub?.ownerLocalSignIn)) && (
+            <details
+              className="mt-8 border-t pt-4 text-sm"
+              open={providers.length === 0 || !!err}
+            >
+              <summary className="cursor-pointer text-muted-foreground">
+                {mode === 'off' && S.pub?.ownerLocalSignIn
+                  ? 'Software owner or emergency administrator sign-in'
+                  : 'Emergency administrator sign-in'}
+              </summary>
+              <p className="mt-2 mb-2 text-muted-foreground">
+                {S.pub?.ownerLocalSignIn
+                  ? 'For the operator-assigned software owner, or the approved emergency administrator. A passkey or security key is required; use is logged.'
+                  : 'For emergencies only. Two people must approve before this account works, and every use is logged.'}
+              </p>
+              {passwordForm}
+            </details>
+          )}
         {mode === 'off' && !S.pub?.ownerLocalSignIn && Err()}
+        <p className="mt-6 border-t pt-4 text-sm">
+          <a className="usa-link" href={PUBLIC_POLICY_GLOSSARY_PATH}>
+            Public benefits glossary
+          </a>
+        </p>
       </Frame>
     );
   }

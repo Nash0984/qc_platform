@@ -21,6 +21,7 @@ import {
   itemsToChoose,
 } from './finding_form';
 import CaseChatFacts from '@/components/app/case_chat_facts';
+import {CaseEligibilityReplay} from '@/components/app/case_eligibility_replay';
 import {Fns245ReportingForm} from '@/components/app/fns245_reporting_form';
 import type {Fns245Report} from '../../shared/fns245_fields.js';
 import {
@@ -181,6 +182,7 @@ interface CaseData {
   };
   ew: Inputs;
   sq: Inputs;
+  wageEvidenceReviewId?: string;
   /** QC figures that still hold the copied agency figure; the reviewer enters or confirms each one. */
   sqCopied?: string[];
   authorized?: {
@@ -218,6 +220,7 @@ interface CaseRecord {
   flags: {code: string; text: string}[];
   data: CaseData;
   variance: Variance | null;
+  calculationBlocked?: string | null;
   gate: {ok: boolean; items: {ok: boolean; text: string}[]};
   clearances: {
     id: number;
@@ -747,9 +750,17 @@ export default function CasePage({
   id: string;
   go: (t: string) => void;
 }) {
-  const fromReview =
-    new URLSearchParams(location.hash.split('?')[1] ?? '').get('from') ===
-      'review' && canOpen('review');
+  const from = new URLSearchParams(location.hash.split('?')[1] ?? '').get(
+    'from',
+  );
+  const back =
+    from === 'review' && canOpen('review')
+      ? {to: '/review', label: 'Back to supervisory review'}
+      : from === 'my-tasks' && canOpen('my-tasks')
+        ? {to: '/my-tasks', label: 'Back to My tasks'}
+        : from === 'workspace'
+          ? {to: '/', label: 'Back to Home'}
+          : {to: '/cases', label: 'Back to all cases'};
   const {
     data: C,
     error,
@@ -773,6 +784,10 @@ export default function CasePage({
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
+  const [eligibilityLink, setEligibilityLink] = useState<{
+    id: string;
+    version: number;
+  }>();
   /** The server's refusal of a return with no comment, shown at the comment box. */
   const [commentErr, setCommentErr] = useState<string | undefined>();
   const [am, setAm] = useState({field: '', text: '', reason: ''});
@@ -924,6 +939,12 @@ export default function CasePage({
           decision,
           comment,
           amendments,
+          ...(eligibilityLink
+            ? {
+                eligibilityExchangeId: eligibilityLink.id,
+                eligibilityReviewedVersion: eligibilityLink.version,
+              }
+            : {}),
         }),
       );
       toast.success(
@@ -975,10 +996,10 @@ export default function CasePage({
     <>
       <Button
         variant="link"
-        className="mb-2 h-auto p-0"
-        onClick={() => go(fromReview ? '/review' : '/cases')}
+        className="mb-2 min-h-11 px-1"
+        onClick={() => go(back.to)}
       >
-        {fromReview ? 'Back to supervisory review' : 'Back to all cases'}
+        {back.label}
       </Button>
       <PageHead
         title={s.head}
@@ -1010,33 +1031,40 @@ export default function CasePage({
         }
       />
       <div
-        className="usa-step-indicator usa-step-indicator--counters-sm mb-4"
+        className="usa-step-indicator usa-step-indicator--counters-sm workspace-panel mb-4 rounded-xl border border-border bg-card p-4 sm:p-5"
         aria-label="Review stages"
       >
-        <ol className="usa-step-indicator__segments">
-          {stages.map((n, i) => (
-            <li
-              key={n}
-              className={cn(
-                'usa-step-indicator__segment',
-                i < s.stage && 'usa-step-indicator__segment--complete',
-                i === s.stage && 'usa-step-indicator__segment--current',
-              )}
-              aria-current={i === s.stage ? 'step' : undefined}
-            >
-              <span className="usa-step-indicator__segment-label">
-                {n}{' '}
-                <span className="usa-sr-only">
-                  {i < s.stage
-                    ? 'completed'
-                    : i === s.stage
-                      ? 'current step'
-                      : 'not completed'}
+        <div
+          role="region"
+          aria-label="All review stages"
+          tabIndex={0}
+          className="overflow-x-auto pb-1"
+        >
+          <ol className="usa-step-indicator__segments">
+            {stages.map((n, i) => (
+              <li
+                key={n}
+                className={cn(
+                  'usa-step-indicator__segment',
+                  i < s.stage && 'usa-step-indicator__segment--complete',
+                  i === s.stage && 'usa-step-indicator__segment--current',
+                )}
+                aria-current={i === s.stage ? 'step' : undefined}
+              >
+                <span className="usa-step-indicator__segment-label">
+                  {n}{' '}
+                  <span className="usa-sr-only">
+                    {i < s.stage
+                      ? 'completed'
+                      : i === s.stage
+                        ? 'current step'
+                        : 'not completed'}
+                  </span>
                 </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+              </li>
+            ))}
+          </ol>
+        </div>
         <div className="usa-step-indicator__header">
           <h2 className="usa-step-indicator__heading">
             <span className="usa-step-indicator__heading-counter">
@@ -1131,6 +1159,18 @@ export default function CasePage({
         </Panel>
       )}
 
+      {s.type === 'Active' && (
+        <CaseEligibilityReplay
+          caseId={id}
+          caseVersion={s.version}
+          editable={editable}
+          canLink={canClear}
+          linkedId={eligibilityLink?.id}
+          onLink={id =>
+            setEligibilityLink(id ? {id, version: s.version} : undefined)
+          }
+        />
+      )}
       {(canClear || canReopen || C.clearances.length > 0) && (
         <Panel
           className="mb-4"
@@ -1262,7 +1302,10 @@ export default function CasePage({
       )}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
+        <TabsList
+          aria-label="Case sections"
+          className="workspace-panel mb-3 flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5"
+        >
           {[
             ['overview', 'Overview'],
             ['field', 'Field investigation'],
@@ -1272,7 +1315,11 @@ export default function CasePage({
             ['docs', 'Documents and income'],
             ['record', 'Case record'],
           ].map(([k, l]) => (
-            <TabsTrigger key={k} value={k}>
+            <TabsTrigger
+              key={k}
+              value={k}
+              className="m-0 shrink-0 rounded-md border-b-0 px-3 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
+            >
               {l}
             </TabsTrigger>
           ))}
@@ -1671,7 +1718,20 @@ export default function CasePage({
         </TabsContent>
 
         <TabsContent value="comp" className="space-y-4">
-          {!V ? (
+          {C.calculationBlocked ? (
+            <Panel title="Computation needs re-verification">
+              <p role="alert" className="text-sm">
+                {C.calculationBlocked}
+              </p>
+              <Button
+                variant="link"
+                className="px-0"
+                onClick={() => setTab('docs')}
+              >
+                Go to Documents and income
+              </Button>
+            </Panel>
+          ) : !V ? (
             <Panel>
               <DispositionPicker
                 type={s.type}
@@ -1787,7 +1847,10 @@ export default function CasePage({
                           </TableCell>
                           <TableCell className="text-right">
                             {t === 'n' ? (
-                              editable ? (
+                              editable &&
+                              !(
+                                k === 'earned' && C.data.wageEvidenceReviewId
+                              ) ? (
                                 <Input
                                   key={`${k}:${sv}`}
                                   type="number"
@@ -2023,9 +2086,11 @@ export default function CasePage({
           <Panel
             title="Error findings (FNS-380-1 items 12-19)"
             hint={
-              V?.over
-                ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
-                : 'The computation shows no error above the threshold.'
+              C.calculationBlocked
+                ? 'No current computation is available until the wage evidence is re-verified.'
+                : V?.over
+                  ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
+                  : 'The computation shows no error above the threshold.'
             }
             actions={
               editable ? (
@@ -2115,7 +2180,14 @@ export default function CasePage({
         </TabsContent>
 
         <TabsContent value="docs" className="space-y-4">
-          {tab === 'docs' && <CaseDocuments id={id} />}
+          {tab === 'docs' && (
+            <CaseDocuments
+              id={id}
+              version={s.version}
+              reloadCase={() => void reload()}
+              calculationBlocked={C.calculationBlocked}
+            />
+          )}
         </TabsContent>
         <TabsContent value="record" className="space-y-4">
           {tab === 'record' && <RecordPreview id={id} />}

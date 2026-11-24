@@ -18,6 +18,11 @@ import {stageProblems} from './domain/stages.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
 import {hostedProviderUrl} from './domain/llm/provider.js';
 import type {OidcProvider, SamlProvider} from './auth/federation.js';
+import {DEFAULT_DESIGN_SYSTEM, isDesignSystemId} from '../shared/design_systems.js';
+import {
+  OPTIONAL_PRODUCT_MODULE_IDS,
+  TENANT_BRAND_FIELDS,
+} from '../shared/white_label.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check an agency's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -33,6 +38,27 @@ const USWDS_COLORS = new Set<string>(
     ) as {colors: string[]}
   ).colors,
 );
+export const USWDS_SYSTEM_COLORS = [...USWDS_COLORS].sort();
+export const isUswdsSystemColor = (value: string) =>
+  USWDS_COLORS.has(value.toLowerCase());
+function contrastAgainstWhite(value: string) {
+  const [r, g, b] = value
+    .slice(1)
+    .match(/.{2}/g)!
+    .map(hex => parseInt(hex, 16) / 255)
+    .map(channel =>
+      channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4,
+    );
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (luminance + 0.05);
+}
+export const USWDS_ACCESSIBLE_ACCENTS = USWDS_SYSTEM_COLORS.filter(
+  color => contrastAgainstWhite(color) >= 4.5,
+);
+export const isAccessibleUswdsSystemColor = (value: string) =>
+  USWDS_ACCESSIBLE_ACCENTS.includes(value.toLowerCase());
 /** A 24-hour clock time "HH:MM". Matches "08:00" and "23:59"; rejects "24:00", "8:00" and "08:60".
  * https://regex101.com/?flavor=javascript&regex=%5E%28%5B01%5D%5Cd%7C2%5B0-3%5D%29%3A%5B0-5%5D%5Cd%24&flags=gm&testString=08%3A00%0A23%3A59%0A24%3A00%0A8%3A00%0A08%3A60 */
 const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -139,6 +165,71 @@ const ENGLISH_MESSAGE_TEXT = {
 
 export const AgencyConfigSchema = z.object({
   agencyId: z.string(),
+  /** Operator-owned deployment declaration and allowlist. It contains identifiers only, never provider URLs or credentials. */
+  deploymentProfile: z
+    .object({
+      id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/i),
+      dataBoundary: z.enum(['shared_database', 'agency_dedicated']),
+      allowedDesignSystems: z
+        .array(z.string().min(1).max(64))
+        .min(1)
+        .default([DEFAULT_DESIGN_SYSTEM]),
+      editableBrandFields: z
+        .array(z.enum(TENANT_BRAND_FIELDS))
+        .default([]),
+      availableModules: z
+        .array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS))
+        .default([]),
+      defaultModules: z
+        .array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS))
+        .default([]),
+      editableModules: z
+        .array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS))
+        .default([]),
+    })
+    .superRefine((profile, ctx) => {
+      const unique = (values: readonly string[], path: string) => {
+        if (new Set(values).size !== values.length)
+          ctx.addIssue({
+            code: 'custom',
+            path: [path],
+            message: 'List each value once',
+          });
+      };
+      unique(profile.allowedDesignSystems, 'allowedDesignSystems');
+      unique(profile.editableBrandFields, 'editableBrandFields');
+      unique(profile.availableModules, 'availableModules');
+      unique(profile.defaultModules, 'defaultModules');
+      unique(profile.editableModules, 'editableModules');
+      if (!profile.allowedDesignSystems.includes(DEFAULT_DESIGN_SYSTEM))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['allowedDesignSystems'],
+          message: `${DEFAULT_DESIGN_SYSTEM} must remain available as the fallback`,
+        });
+      for (const id of profile.allowedDesignSystems)
+        if (!isDesignSystemId(id))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['allowedDesignSystems'],
+            message: `Design system "${id}" is not installed in this application`,
+          });
+      for (const id of profile.defaultModules)
+        if (!profile.availableModules.includes(id))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['defaultModules'],
+            message: `Default module "${id}" is not available in this deployment`,
+          });
+      for (const id of profile.editableModules)
+        if (!profile.availableModules.includes(id))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['editableModules'],
+            message: `Editable module "${id}" is not available in this deployment`,
+          });
+    })
+    .optional(),
   brand: z.object({
     product: z.string(),
     agency: z.string(),
@@ -152,8 +243,8 @@ export const AgencyConfigSchema = z.object({
       .string()
       .regex(HEX_COLOR, 'Use a six-digit hex color')
       .refine(
-        v => USWDS_COLORS.has(v.toLowerCase()),
-        'Use a USWDS system color; see settings/design/uswds-system-colors.json',
+        isAccessibleUswdsSystemColor,
+        'Use a U.S. Web Design System color with at least 4.5:1 contrast on white',
       ),
     /** Where the agency's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
     logoUrl: z
@@ -441,10 +532,7 @@ export const AgencyConfigSchema = z.object({
         .min(360_000)
         .max(268_402_689)
         .default(100_000_000),
-      /** The jurisdiction's ClamAV server. Every upload is sent there before it is saved; a file with a virus is refused, and so is every upload while the
-       *  scanner cannot answer, so nothing unscanned is stored (OWASP File Upload Cheat Sheet, read 2026-11-01). `url` is tls://host:port (a TLS proxy in front of clamd) or
-       *  tcp://host:port; its host must be on outboundHosts. A production deployment must set it and use tls:. No FNA rule sets it.
-       *  `timeoutMs` is how long one scan may take; 30 seconds covers the largest upload `maxUploadBytes` allows. */
+      /** Optional deployment-owned ClamAV adapter. Its destination must be on outboundHosts; production connections must use TLS. If unset, uploads fail closed while the rest of the application can start. */
       virusScan: z
         .object({
           url: z
@@ -753,10 +841,6 @@ export function validateInvariants(c: AgencyConfig): string[] {
   if (scan && !hostAllowed(scan.url, c.outboundHosts))
     errs.push(
       `documents.virusScan: add the host of ${scan.url} to outboundHosts, or uploads cannot be scanned`,
-    );
-  if (c.environment === 'production' && !scan)
-    errs.push(
-      'documents.virusScan: a production deployment must name its ClamAV server, so every upload is scanned before it is saved',
     );
   if (c.environment === 'production' && scan && !scan.url.startsWith('tls://'))
     errs.push(

@@ -27,13 +27,18 @@ export function registerPolicyChatRoutes(
   app.post('/api/policy-chat/ask', async req =>
     d.svc.ask(await d.principalOf(req), req.body),
   );
-  // Server-sent events: the sources arrive first, the finished answer last, so the screen is never blank while a model is working.
+  // Sources arrive first. Model text is sent only after output checks pass and the exchange is filed to the audit chain.
   app.post('/api/policy-chat/ask-stream', async (req, reply) => {
     const who = await d.principalOf(req);
     reply.hijack();
     const raw = reply.raw;
     const send = (event: string, data: unknown) =>
-      raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      new Promise<void>((resolve, reject) => {
+        raw.write(
+          `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+          error => (error ? reject(error) : resolve()),
+        );
+      });
     raw.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-store',
@@ -41,26 +46,28 @@ export function registerPolicyChatRoutes(
       'x-accel-buffering': 'no',
     });
     try {
-      await d.svc.ask(who, req.body, e =>
-        send(
-          e.type,
+      await d.svc.ask(who, req.body, async e => {
+        const data =
           e.type === 'sources'
             ? {
                 passages: e.passages,
                 computed: e.computed,
                 rulesInForceOn: e.rulesInForceOn,
               }
-            : e.answer,
-        ),
-      );
+            : e.type === 'answer_delta'
+              ? {text: e.text}
+              : e.answer;
+        await send(e.type, data);
+      });
     } catch (e) {
       const err = e as {message?: unknown; status?: number} | undefined;
-      send('problem', {
-        message: String(err?.message ?? 'The question could not be answered'),
-        status: err?.status ?? 500,
-      });
+      if (!raw.destroyed && !raw.writableEnded)
+        await send('problem', {
+          message: String(err?.message ?? 'The question could not be answered'),
+          status: err?.status ?? 500,
+        }).catch(() => undefined);
     }
-    raw.end();
+    if (!raw.destroyed && !raw.writableEnded) raw.end();
   });
   app.get('/api/policy-chat/threads', async req =>
     d.svc.threads(await d.principalOf(req)),

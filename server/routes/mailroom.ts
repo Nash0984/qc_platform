@@ -110,6 +110,20 @@ export function registerMailroomRoutes(
   app.post('/api/mailroom/work/:id/resolve', async r =>
     svc.resolve(await who(r), id(r), r.body),
   );
+  app.post(
+    '/api/mailroom/work/:id/filing-reassignment',
+    {config: {openapiBody: form.filingReassignment}},
+    async r => svc.correctFiling(await who(r), id(r), r.body, true),
+  );
+  app.get('/api/mailroom/work/:id/withdrawn-scan', async (r, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return svc.withdrawnScan(await who(r), id(r));
+  });
+  app.post(
+    '/api/mailroom/work/:id/close-disposed-filing',
+    {config: {openapiBody: form.filingWithdrawal}},
+    async r => svc.correctFiling(await who(r), id(r), r.body, false),
+  );
   app.get('/api/mailroom/settings', async r => svc.queueSettings(await who(r)));
   app.get('/api/mailroom/settings/history', async r =>
     svc.settingsHistory(await who(r)),
@@ -119,5 +133,22 @@ export function registerMailroomRoutes(
   );
   app.get('/api/cases/:id/mailroom-evidence', async r =>
     svc.evidence(await who(r), (r.params as {id: string}).id),
+  );
+  app.get('/api/cases/:id/mailroom-filing-notices', async r =>
+    svc.filingNotices(await who(r), (r.params as {id: string}).id),
+  );
+  app.post(
+    '/api/cases/:id/mailroom-evidence/:documentId/withdraw',
+    {config: {openapiBody: form.filingWithdrawal}},
+    async r => {
+      const p = await who(r);
+      const params = r.params as {id: string; documentId: string};
+      return svc.withdraw(
+        p,
+        params.id,
+        z.uuid().parse(params.documentId),
+        r.body,
+      );
+    },
   );
 }

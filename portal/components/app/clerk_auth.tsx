@@ -14,8 +14,9 @@ import {publishableKeyFromHost} from '@clerk/react/internal';
 import {shadcn} from '@clerk/themes';
 import {Switch, Route, Router as WouterRouter, useLocation} from 'wouter';
 import {api, ApiError, S, registerClerkSignOut} from '@/lib/api';
-import {useStepUp} from '@/lib/hooks';
+import {useApi, useStepUp} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
+import {SignInFrame} from './sign_in_frame';
 
 declare global {
   interface ImportMetaEnv {
@@ -25,7 +26,9 @@ declare global {
 }
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const enabled = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+export const clerkClientConfigured = !!import.meta.env
+  .VITE_CLERK_PUBLISHABLE_KEY;
+const enabled = clerkClientConfigured;
 
 const appearance = {
   theme: shadcn,
@@ -36,32 +39,33 @@ const appearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: '#005ea2',
-    colorForeground: '#1b1b1b',
-    colorMutedForeground: '#565c65',
-    colorBackground: '#ffffff',
-    colorInput: '#ffffff',
-    colorInputForeground: '#1b1b1b',
-    colorDanger: '#b50909',
-    colorNeutral: '#1b1b1b',
-    fontFamily: 'Public Sans Web, Helvetica Neue, Arial, sans-serif',
-    borderRadius: '0.25rem',
+    colorPrimary: 'var(--color-action)',
+    colorForeground: 'var(--color-text)',
+    colorMutedForeground: 'var(--color-text-muted)',
+    colorBackground: 'var(--color-surface)',
+    colorInput: 'var(--color-surface)',
+    colorInputForeground: 'var(--color-text)',
+    colorDanger: 'var(--color-error)',
+    colorNeutral: 'var(--color-text)',
+    fontFamily: 'var(--design-font-body)',
+    borderRadius: 'var(--radius)',
   },
   elements: {
     rootBox: 'w-full flex justify-center',
-    cardBox: 'bg-white rounded-md w-[440px] max-w-full overflow-hidden',
+    cardBox:
+      'bg-card text-card-foreground rounded-md w-[440px] max-w-full overflow-hidden',
     card: '!shadow-none !border-0 !bg-transparent !rounded-none',
     footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
-    headerTitle: 'text-gray-950',
-    headerSubtitle: 'text-gray-700',
-    socialButtonsBlockButtonText: 'text-gray-950',
-    formFieldLabel: 'text-gray-950',
-    footerActionLink: 'text-blue-800',
-    footerActionText: 'text-gray-700',
-    dividerText: 'text-gray-700',
-    identityPreviewEditButton: 'text-blue-800',
-    formFieldSuccessText: 'text-green-800',
-    alertText: 'text-red-800',
+    headerTitle: 'text-foreground',
+    headerSubtitle: 'text-muted-foreground',
+    socialButtonsBlockButtonText: 'text-foreground',
+    formFieldLabel: 'text-foreground',
+    footerActionLink: 'text-primary underline',
+    footerActionText: 'text-muted-foreground',
+    dividerText: 'text-muted-foreground',
+    identityPreviewEditButton: 'text-primary underline',
+    formFieldSuccessText: 'text-ok',
+    alertText: 'text-bad',
   },
 };
 
@@ -88,8 +92,24 @@ function SessionLifecycle() {
   return null;
 }
 
+function ClerkEntryFrame({children}: {children: ReactNode}) {
+  const {data} = useApi<NonNullable<typeof S.pub>>('/api/config/public');
+  return (
+    <SignInFrame
+      product={data?.brand?.product}
+      agency={data?.brand?.agency}
+      logoUrl={data?.brand?.logoUrl}
+    >
+      {children}
+    </SignInFrame>
+  );
+}
+
 function ProviderRoutes({children}: {children: ReactNode}) {
   const [, setLocation] = useLocation();
+  const publicConfig = useApi<NonNullable<typeof S.pub>>('/api/config/public');
+  const brand = publicConfig.data?.brand;
+  const product = brand?.product || 'QC Platform';
   const clerkPubKey = publishableKeyFromHost(
     window.location.hostname,
     import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
@@ -100,44 +120,54 @@ function ProviderRoutes({children}: {children: ReactNode}) {
       ? path.slice(basePath.length) || '/'
       : path;
   const page = (signup: boolean) => (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-6">
-      <h1 className="text-2xl font-semibold">QC Platform secure sign-in</h1>
-      <p className="max-w-md text-center text-muted-foreground">
-        For authorized staff. Creating a Clerk account does not grant QC
-        Platform access or ownership. Existing accounts must be explicitly
-        linked.
-      </p>
-      {signup ? (
-        <SignUp
-          routing="path"
-          path={`${basePath}/sign-up`}
-          signInUrl={`${basePath}/sign-in`}
-          forceRedirectUrl="/"
-        />
-      ) : (
-        <SignIn
-          routing="path"
-          path={`${basePath}/sign-in`}
-          signUpUrl={`${basePath}/sign-up`}
-          forceRedirectUrl="/"
-        />
-      )}
-      <a className="usa-link" href="/">
-        Return to QC Platform or use existing platform credentials
-      </a>
-    </main>
+    <ClerkEntryFrame>
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold">{product} secure sign-in</h1>
+        <p className="text-muted-foreground">
+          For authorized staff. Creating a Clerk account does not grant{' '}
+          {product} access or ownership. Existing accounts must be explicitly
+          linked.
+        </p>
+        {signup ? (
+          <SignUp
+            routing="path"
+            path={`${basePath}/sign-up`}
+            signInUrl={`${basePath}/sign-in`}
+            forceRedirectUrl="/"
+          />
+        ) : (
+          <SignIn
+            routing="path"
+            path={`${basePath}/sign-in`}
+            signUpUrl={`${basePath}/sign-up`}
+            forceRedirectUrl="/"
+          />
+        )}
+        <a className="usa-link" href="/">
+          Return to {product} sign-in options
+        </a>
+      </div>
+    </ClerkEntryFrame>
   );
   return (
     <ClerkProvider
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
-      appearance={appearance}
+      appearance={{
+        ...appearance,
+        options: {
+          ...appearance.options,
+          logoImageUrl: brand?.logoUrl
+            ? new URL(brand.logoUrl, window.location.origin).toString()
+            : appearance.options.logoImageUrl,
+        },
+      }}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: {
           start: {
-            title: 'Sign in to QC Platform',
+            title: `Sign in to ${product}`,
             subtitle: 'Continue with your linked staff identity',
           },
         },
@@ -173,6 +203,7 @@ export function ClerkRoot({children}: {children: ReactNode}) {
 /** Mount only in the public first-factor screen; never silently switch an existing QC session. */
 function SignInControl({onDone}: {onDone: () => void}) {
   const {isLoaded, isSignedIn} = useUser();
+  const product = S.pub?.brand?.product || 'QC Platform';
   const [message, setMessage] = useState('');
   const attempted = useRef(false);
   useEffect(() => {
@@ -196,11 +227,16 @@ function SignInControl({onDone}: {onDone: () => void}) {
       <a className="usa-button" href="/sign-in">
         Sign in with Clerk
       </a>
+      <p className="text-sm text-muted-foreground">
+        Clerk verifies your identity. {product} access and roles remain
+        managed by your agency; a new Clerk identity does not create an account
+        or grant access.
+      </p>
       {message && <p role="status">{message}</p>}
       {message && (
         <p>
-          After signing in below, open My account and select Link this Clerk
-          identity.
+          After signing in below, open My account and explicitly link this
+          identity to your existing QC Platform account.
         </p>
       )}
     </div>
@@ -214,6 +250,7 @@ export function ClerkSignIn({onDone}: {onDone: () => void}) {
 
 function IdentityControl() {
   const {user} = useUser();
+  const product = S.pub?.brand?.product || 'QC Platform';
   const [linked, setLinked] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -230,7 +267,7 @@ function IdentityControl() {
     >
       <h2 className="text-lg font-semibold">Clerk sign-in</h2>
       <p>
-        Your QC Platform roles, password and passkeys stay unchanged. Linking
+        Your {product} roles, password and passkeys stay unchanged. Linking
         requires your current platform MFA.
       </p>
       {linked ? (

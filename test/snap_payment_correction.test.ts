@@ -23,7 +23,7 @@ import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
 import type {
   SnapPaymentEvidence,
   SnapPaymentReview,
-} from '../server/domain/snap_payment_correction.js';
+} from '../shared/snap_payment_evidence.js';
 import type {RuleRecord} from '../server/rules/types.js';
 
 const readJson = <T>(path: string) =>
@@ -251,6 +251,7 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
   assert.equal(linked.caseId, caseId);
   assert.equal(linked.reviewNo, reviewNo);
   assert.deepEqual(linked.paymentReview, {
+    kind: 'underpayment',
     round: 1,
     sampleMonth,
     authorizedCents,

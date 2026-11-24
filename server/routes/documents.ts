@@ -14,6 +14,8 @@ import type {Principal} from '../policy/permissions.js';
 import type {DocumentService} from '../domain/documents/service.js';
 import type {DocumentRequirementService} from '../domain/documents/requirements.js';
 import type {DocumentRetentionService} from '../domain/documents/retention.js';
+import type {CaseEvidenceService} from '../domain/documents/evidence_review.js';
+import type {CaseService} from '../domain/cases.js';
 import {DOC_TYPES, DOC_TYPE_LABEL} from '../domain/documents/reference.js';
 
 const p = (req: FastifyRequest) => req.params as {id: string};
@@ -26,6 +28,8 @@ export function registerDocumentRoutes(
     svc: DocumentService;
     requirements: DocumentRequirementService;
     retention: DocumentRetentionService;
+    evidence: CaseEvidenceService;
+    cases: CaseService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
@@ -38,18 +42,37 @@ export function registerDocumentRoutes(
   app.get('/api/document-types', async () =>
     DOC_TYPES.map(value => ({value, label: DOC_TYPE_LABEL[value]})),
   );
+  app.get('/api/document-scans', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const jobs = await d.svc.listScanJobs(await who(req));
+    return jobs.map(job => ({
+      id: job.id,
+      documentId: job.document_id,
+      version: job.version,
+      provider: job.provider_id,
+      status: job.status,
+      attempts: job.attempts,
+      lastError: job.last_error,
+      submittedAt: job.submitted_at,
+      nextAttemptAt: job.next_attempt_at,
+    }));
+  });
+  app.post('/api/document-scans/:id/retry', async req =>
+    d.svc.retryScanJob(await who(req), p(req).id),
+  );
   app.get('/api/cases/:id/documents', async req =>
     d.svc.list(await who(req), p(req).id),
   );
-  app.get('/api/documents/:id/content', async req =>
-    d.svc.download(
+  app.get('/api/documents/:id/content', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return d.svc.download(
       await who(req),
       p(req).id,
       z
         .object({version: z.coerce.number().int().min(1).optional()})
         .parse(req.query).version,
-    ),
-  );
+    );
+  });
   app.get('/api/cases/:id/document-checklist', async req => {
     const o = z
       .object({
@@ -65,6 +88,32 @@ export function registerDocumentRoutes(
   app.post('/api/cases/:id/document-verifications', async req =>
     d.svc.verify(await who(req), p(req).id, req.body),
   );
+  app.get('/api/cases/:id/evidence-review', async req =>
+    d.evidence.reviewSheet(await who(req), p(req).id),
+  );
+  app.post(
+    '/api/cases/:id/evidence-review/extract',
+    {
+      config: {rateLimit: {max: 10, timeWindow: '1 minute'}},
+    },
+    async req => d.evidence.extract(await who(req), p(req).id, req.body),
+  );
+  app.post('/api/cases/:id/evidence-review/decisions', async req =>
+    d.evidence.decide(await who(req), p(req).id, req.body),
+  );
+  app.post('/api/cases/:id/evidence-review/apply', async req => {
+    const principal = await who(req);
+    const b = z
+      .object({reviewId: z.uuid(), caseVersion: z.number().int().min(1)})
+      .strict()
+      .parse(req.body);
+    return d.cases.applyWageEvidence(
+      principal,
+      p(req).id,
+      b.reviewId,
+      b.caseVersion,
+    );
+  });
 
   app.get('/api/document-requirements', async req =>
     d.requirements.listRequirements(await who(req)),

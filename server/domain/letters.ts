@@ -47,6 +47,7 @@ type Kind = (typeof KINDS)[number];
 export const MERGE_FIELDS = [
   'review_no',
   'case_number',
+  'agency_name',
   'household_head',
   'sample_month',
   'sent_on',
@@ -190,6 +191,16 @@ export class LetterService {
       letters: this.cfg.letters,
       contactNumber: this.cfg.notifications.contactNumber,
     };
+  }
+
+  private returnAddress(address: string) {
+    const agency = this.cfg.brand.agency.trim();
+    const lines = address.split(/\r?\n/);
+    return lines.some(
+      line => line.trim().toLocaleLowerCase() === agency.toLocaleLowerCase(),
+    )
+      ? address
+      : [agency, address.trim()].filter(Boolean).join('\n');
   }
 
   // ---- templates (DE-4.2) ----
@@ -529,6 +540,7 @@ export class LetterService {
     const text = merge(`${tpl.summary}\n\n${tpl.body}`, {
       review_no: c.review_no,
       case_number: c.case_number,
+      agency_name: this.cfg.brand.agency,
       household_head: c.data.face.head,
       sample_month: month,
       sent_on: day(sentOn),
@@ -536,7 +548,7 @@ export class LetterService {
       effective_date: effectiveDate ? day(effectiveDate) : '',
       appeal_deadline: tpl.kind === 'adverse_action' ? day(due) : '',
       contact_number: s.contactNumber,
-      return_address: s.letters.returnAddress,
+      return_address: this.returnAddress(s.letters.returnAddress),
     });
     return {due, text: `${text}\n\n${await this.lang.footer(tpl.language)}`};
   }
@@ -938,7 +950,7 @@ export class LetterService {
       title: sentence(r.kind.replace(/_/g, ' ')),
       language: r.language,
       rtl: rtl.has(r.language),
-      returnAddress: this.settings().letters.returnAddress,
+      returnAddress: this.returnAddress(this.settings().letters.returnAddress),
       name: r.head,
       address: r.address,
       date: letterDate(ymd(r.sent_on), r.language),

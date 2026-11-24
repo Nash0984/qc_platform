@@ -44,6 +44,7 @@
         "letter:send",
         "call:handle",
         "doc:upload:assigned",
+        "mailroom:withdraw",
         "second_look:work",
         "audit:work:assigned"
       ],
@@ -82,6 +83,8 @@
         "hearing:configure",
         "call:handle",
         "mailroom:work",
+        "mailroom:withdraw",
+        "mailroom:reassign",
         "training:manage",
         "training:verify",
         "case:move_stage",

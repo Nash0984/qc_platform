@@ -340,36 +340,8 @@ export class IncomeService {
         'No approved income standard with that code',
         404,
       );
-    if (b.method === 'document') {
-      if (!b.documentId)
-        throw new DomainError('invalid', 'Choose the document', 422);
-      const d = await one<{
-        doc_type: string;
-        state:
-          | 'received'
-          | 'under_review'
-          | 'accepted'
-          | 'rejected'
-          | 'superseded'
-          | 'disposed';
-      }>(
-        this.db,
-        'SELECT doc_type, state FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
-        [b.documentId, this.t, caseId],
-      );
-      if (!d || d.state === 'disposed')
-        throw new DomainError(
-          'not_found',
-          'Document not found on this case',
-          404,
-        );
-      if (req && !req.accepted_types.includes(d.doc_type))
-        throw new DomainError(
-          'wrong_type',
-          'That kind of document does not meet this standard',
-          422,
-        );
-    }
+    if (b.method === 'document' && !b.documentId)
+      throw new DomainError('invalid', 'Choose the document', 422);
     if (
       b.method === 'data_match' &&
       (b.matchedAmountCents === null || b.matchedAmountCents === undefined)
@@ -380,21 +352,53 @@ export class IncomeService {
         422,
       );
     const id = randomUUID();
-    await this.db.query(
-      'INSERT INTO income_verifications (id,agency_id,income_id,method,verified_on,requirement_code,document_id,matched_amount_cents,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [
-        id,
-        this.t,
-        incomeId,
-        b.method,
-        b.verifiedOn,
-        b.requirementCode ?? null,
-        b.documentId ?? null,
-        b.matchedAmountCents ?? null,
-        b.note ?? null,
-        p.id,
-      ],
-    );
+    await this.db.transaction(async tx => {
+      if (b.documentId) {
+        if (!b.documentId)
+          throw new DomainError('invalid', 'Choose the document', 422);
+        const d = await one<{
+          doc_type: string;
+          state:
+            | 'received'
+            | 'under_review'
+            | 'accepted'
+            | 'rejected'
+            | 'superseded'
+            | 'disposed';
+        }>(
+          tx,
+          'SELECT doc_type,state FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND mailroom_withdrawn_at IS NULL FOR UPDATE',
+          [b.documentId, this.t, caseId],
+        );
+        if (!d || d.state === 'disposed')
+          throw new DomainError(
+            'not_found',
+            'Document not found on this case',
+            404,
+          );
+        if (req && !req.accepted_types.includes(d.doc_type))
+          throw new DomainError(
+            'wrong_type',
+            'That kind of document does not meet this standard',
+            422,
+          );
+      }
+      await tx.query(
+        'INSERT INTO income_verifications (id,agency_id,income_id,method,verified_on,requirement_code,document_id,matched_amount_cents,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [
+          id,
+          this.t,
+          incomeId,
+          b.method,
+          b.verifiedOn,
+          b.requirementCode ?? null,
+          b.documentId ?? null,
+          b.matchedAmountCents ?? null,
+          b.note ?? null,
+          p.id,
+        ],
+      );
+    });
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -477,7 +481,11 @@ export class IncomeService {
         max_age_days: number | null;
       }>(
         this.db,
-        'SELECT v.*, r.title AS standard, r.max_age_days FROM income_verifications v LEFT JOIN document_requirements r ON r.agency_id=v.agency_id AND r.code=v.requirement_code WHERE v.income_id=$1 ORDER BY v.recorded_at DESC, v.verified_on DESC',
+        `SELECT v.*,r.title AS standard,r.max_age_days
+         FROM income_verifications v LEFT JOIN document_requirements r ON r.agency_id=v.agency_id AND r.code=v.requirement_code
+         LEFT JOIN case_documents d ON d.id=v.document_id AND d.agency_id=v.agency_id
+         WHERE v.income_id=$1 AND d.mailroom_withdrawn_at IS NULL
+         ORDER BY v.recorded_at DESC,v.verified_on DESC`,
         [l.id],
       );
       const last = vs[0];
