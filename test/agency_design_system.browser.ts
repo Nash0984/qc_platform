@@ -1,13 +1,44 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Opens the staff app in a browser to check that an administrator can preview, save and restore the agency design, that a signed-out visitor sees the saved design, and that the default page does not load the other design's styles.
+ * @module agency_design_system.browser
+ * @remarks
+ * Data handled: none - uses the demo administrator account and no real person's data.
+ * Access: none - test; signs in as the demo administrator.
+ */
 import assert from 'node:assert/strict';
 import {cpSync} from 'node:fs';
 import {test} from 'node:test';
-import {chromium} from 'playwright-core';
+import {chromium, type Locator} from 'playwright-core';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {attachApplication} from './browser_transport.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+
+/** The parts of a page element the in-browser callbacks read; the test build has no DOM types. */
+interface PageNode {
+  scrollWidth: number;
+  clientWidth: number;
+  ownerDocument: {
+    activeElement: unknown;
+    defaultView: {
+      getComputedStyle: (node: PageNode) => {
+        getPropertyValue: (name: string) => string;
+      };
+    };
+  };
+}
+
+const computedStyle = (locator: Locator, property: string) =>
+  locator.evaluate(
+    (node: PageNode, name: string) =>
+      node.ownerDocument.defaultView
+        .getComputedStyle(node)
+        .getPropertyValue(name)
+        .trim(),
+    property,
+  );
 
 test('the agency design can be previewed, saved, used while signed out, and restored', async () => {
   for (const key of [
@@ -61,10 +92,11 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     await design.focus();
     assert.equal(
       await design.evaluate(
-        node =>
+        (node: PageNode) =>
           node === node.ownerDocument.activeElement &&
-          node.ownerDocument.defaultView!.getComputedStyle(node)
-            .outlineStyle !== 'none',
+          node.ownerDocument.defaultView
+            .getComputedStyle(node)
+            .getPropertyValue('outline-style') !== 'none',
       ),
       true,
     );
@@ -76,12 +108,10 @@ test('the agency design can be previewed, saved, used while signed out, and rest
       'Preview loads the selected package.',
     );
     assert.notEqual(
-      await page
-        .locator('[data-testid="design-system-specimen"] h3')
-        .evaluate(
-          node =>
-            node.ownerDocument.defaultView!.getComputedStyle(node).fontFamily,
-        ),
+      await computedStyle(
+        page.locator('[data-testid="design-system-specimen"] h3'),
+        'font-family',
+      ),
       'Public Sans Web, Helvetica Neue, Helvetica, Roboto, Arial, sans-serif',
       'Preview changes the sample heading font.',
     );
@@ -173,7 +203,7 @@ test('the agency design can be previewed, saved, used while signed out, and rest
       assert.equal(
         await page
           .locator('html')
-          .evaluate(node => node.scrollWidth <= node.clientWidth),
+          .evaluate((node: PageNode) => node.scrollWidth <= node.clientWidth),
         true,
         `No horizontal overflow at ${width}px`,
       );
@@ -215,11 +245,7 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     const masthead = signedOut.locator('.glossary-entry__topbar');
     await masthead.waitFor();
     assert.equal(
-      await masthead.evaluate(
-        node =>
-          node.ownerDocument.defaultView!.getComputedStyle(node)
-            .backgroundColor,
-      ),
+      await computedStyle(masthead, 'background-color'),
       'rgb(36, 79, 113)',
     );
     for (const width of [390, 768, 1280]) {
@@ -237,13 +263,10 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     await signIn.waitFor();
     await signedOut.locator('html[data-design-system="harbor"]').waitFor();
     assert.equal(
-      await signedOut
-        .locator('.auth-frame__rail')
-        .evaluate(
-          node =>
-            node.ownerDocument.defaultView!.getComputedStyle(node)
-              .backgroundColor,
-        ),
+      await computedStyle(
+        signedOut.locator('.auth-frame__rail'),
+        'background-color',
+      ),
       'rgb(36, 79, 113)',
     );
     for (const width of [390, 768, 1280]) {

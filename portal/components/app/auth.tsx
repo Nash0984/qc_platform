@@ -305,7 +305,7 @@ export function Auth({onDone}: {onDone: () => void}) {
             <div className="usa-alert__body">
               <p className="usa-alert__text">
                 Clerk sign-in is unavailable in this page. Use another sign-in
-                method below, if shown, or contact your system administrator.
+                method below, if shown, or contact the platform team.
               </p>
             </div>
           </div>

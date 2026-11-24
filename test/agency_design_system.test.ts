@@ -1,8 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Checks the design system API: an administrator picks an installed design, other agencies are unchanged, signed-out and reviewer requests are refused, and the database role cannot read or change another agency's saved design.
+ * @module agency_design_system.test
+ * @remarks
+ * Data handled: none - fictional agencies and demo accounts only.
+ * Access: none - test; signs in as the demo administrator and a reviewer.
+ */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {z} from 'zod';
 import {DESIGN_SYSTEMS_PATH as path} from '../shared/design_systems.js';
 import {apiEnv, bootWorld} from './support.js';
 
@@ -32,7 +40,10 @@ test('an agency administrator chooses an installed design without changing other
   );
   const unavailable = await e.call(admin, 'PUT', path, {id: 'not-installed'});
   assert.equal(unavailable.status, 400);
-  assert.equal(unavailable.json.error, 'design_system_unavailable');
+  assert.equal(
+    z.object({error: z.string()}).parse(unavailable.json).error,
+    'design_system_unavailable',
+  );
   assert.equal((await e.call(admin, 'PUT', path, {id: 'harbor'})).status, 200);
   assert.deepEqual((await e.call({}, 'GET', path)).json, {
     active: 'harbor',
@@ -50,7 +61,11 @@ test('an agency administrator chooses an installed design without changing other
     [e.cfg.agencyId],
   );
   assert.equal(audit.rows.length, 1);
-  assert.equal(JSON.parse(audit.rows[0].detail).designSystem, 'harbor');
+  assert.equal(
+    z.object({designSystem: z.string()}).parse(JSON.parse(audit.rows[0].detail))
+      .designSystem,
+    'harbor',
+  );
   await e.db.query(
     'UPDATE agency_design_system SET design_system_id=$1 WHERE agency_id=$2',
     ['retired-pack', e.cfg.agencyId],
@@ -64,7 +79,12 @@ test('an agency administrator chooses an installed design without changing other
     (await e.call(admin, 'PUT', path, {id: 'qc-standard'})).status,
     200,
   );
-  assert.equal((await e.call({}, 'GET', path)).json.unavailable, false);
+  assert.equal(
+    z
+      .object({unavailable: z.boolean()})
+      .parse((await e.call({}, 'GET', path)).json).unavailable,
+    false,
+  );
 });
 
 test('the database app role cannot read or update another agency’s saved design', async () => {

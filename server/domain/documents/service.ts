@@ -6,7 +6,7 @@
  * @module domain/documents/service
  * @remarks
  * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a required virus scan by the jurisdiction's ClamAV server before anything is saved (a missing scanner, virus or unavailable scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
- * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify.
+ * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify; `config:admin` to list and retry scanner jobs.
  */
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -50,6 +50,11 @@ export const documentHash = (b: Buffer) =>
   createHash('sha256').update(b).digest('hex');
 const sha = documentHash;
 
+/** One or more characters, none of them a control character (U+0000 to U+001F, U+007F). Built from code points so the pattern holds no raw control characters. */
+const NO_CONTROL_CHARACTERS = new RegExp(
+  `^[^${String.fromCodePoint(0x00)}-${String.fromCodePoint(0x1f)}${String.fromCodePoint(0x7f)}]+$`,
+);
+
 const ProviderScanResultSchema = z.discriminatedUnion('outcome', [
   z.strictObject({outcome: z.literal('clean')}),
   z.strictObject({
@@ -58,7 +63,7 @@ const ProviderScanResultSchema = z.discriminatedUnion('outcome', [
   }),
   z.strictObject({
     outcome: z.literal('pending'),
-    reference: z.string().min(1).max(256).regex(/^[^\u0000-\u001f\u007f]+$/),
+    reference: z.string().min(1).max(256).regex(NO_CONTROL_CHARACTERS),
   }),
   z.strictObject({
     outcome: z.literal('unavailable'),
@@ -984,8 +989,7 @@ export class DocumentService {
           WHERE id=$1 AND agency_id=$2 FOR UPDATE`,
         [id, this.t],
       );
-      if (!job)
-        throw new DomainError('not_found', 'Scan job not found', 404);
+      if (!job) throw new DomainError('not_found', 'Scan job not found', 404);
       if (job.status !== 'pending')
         throw new DomainError(
           'wrong_state',
@@ -1244,22 +1248,22 @@ export class DocumentService {
           'This kind of document does not satisfy that requirement',
           422,
         );
-       const v = (await one<{
-         version: number;
-         uploaded_by: string;
-         scan_status: string;
-         scan_completed_at: Date | null;
-       }>(
+      const v = (await one<{
+        version: number;
+        uploaded_by: string;
+        scan_status: string;
+        scan_completed_at: Date | null;
+      }>(
         tx,
-         'SELECT version,uploaded_by,scan_status,scan_completed_at FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
+        'SELECT version,uploaded_by,scan_status,scan_completed_at FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
         [d.id],
       ))!;
-       if (v.scan_status !== 'clean' || !v.scan_completed_at)
-         throw new DomainError(
-           'scan_not_clean',
-           'A person cannot review this file until the scanner records a clean result.',
-           409,
-         );
+      if (v.scan_status !== 'clean' || !v.scan_completed_at)
+        throw new DomainError(
+          'scan_not_clean',
+          'A person cannot review this file until the scanner records a clean result.',
+          409,
+        );
       if (v.uploaded_by === p.id) return null;
       await tx.query(
         'INSERT INTO document_verifications (id,agency_id,case_id,requirement_code,document_id,version,outcome,note,verified_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',

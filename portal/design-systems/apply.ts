@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Loads the design that the agency chose, applies it and the agency brand color to the staff app, and supports a preview before saving.
+ * @module design-systems/apply
+ * @remarks
+ * Data handled: none. It handles only the agency design choice and brand color. Both come from public settings routes.
+ * Access: none. The settings routes it reads are public, so it also runs on the sign-in screen.
+ */
 import {
   DEFAULT_DESIGN_SYSTEM,
   DESIGN_SYSTEMS_PATH,
@@ -8,7 +15,7 @@ import {
   type DesignSystemSelection,
 } from '../../shared/design_systems.js';
 
-// Load the chosen package from this build, never from tenant-supplied URLs.
+// Load the chosen package from this build, never from URLs an agency supplies.
 const packages = import.meta.glob('./*.css');
 
 let savedDesign: DesignSystemSelection['active'] = DEFAULT_DESIGN_SYSTEM;
@@ -102,7 +109,7 @@ export function applyAgencyAccent(accent?: string | null) {
   root.style.setProperty('--color-nav-count-text', deepLight);
 }
 
-/** Keep signed-out and signed-in entry points on the same tenant design. */
+/** Keep signed-out and signed-in entry points on the same agency design. */
 export async function loadDesignSystem() {
   try {
     const [response, brandResponse] = await Promise.all([

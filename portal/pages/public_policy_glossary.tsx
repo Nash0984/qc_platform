@@ -97,7 +97,9 @@ export default function PublicPolicyGlossaryPage() {
                 {productName || 'QC Platform'}
               </p>
               <p className="truncate text-xs opacity-75">
-                {brand?.agency || 'Public policy reference'}
+                {brand?.agency?.length
+                  ? brand.agency
+                  : 'Public policy reference'}
               </p>
             </div>
           </div>
@@ -265,7 +267,7 @@ export default function PublicPolicyGlossaryPage() {
             policy for the rule that applies to a specific program.
           </p>
           {brand?.legalFooter && <p className="mt-2">{brand.legalFooter}</p>}
-          {(brand?.helpPhone || brand?.helpEmail) && (
+          {(!!brand?.helpPhone || !!brand?.helpEmail) && (
             <p className="mt-2">
               {brand.helpPhone && `Help: ${brand.helpPhone}`}
               {brand.helpPhone && brand.helpEmail && ' · '}

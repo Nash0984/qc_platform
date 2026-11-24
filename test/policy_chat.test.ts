@@ -40,10 +40,11 @@ function fake(
     id: 'fake-model-1',
     seen,
     configured: () => true,
-    async compose(i) {
-      seen.push(i);
-      return reply(i);
-    },
+    compose: i =>
+      new Promise(resolve => {
+        seen.push(i);
+        resolve(reply(i));
+      }),
   };
 }
 
@@ -347,7 +348,8 @@ test('X-10.1: each ask is on the audit chain and the chain still verifies', asyn
     'the stored audit_head remains the chain head at filing time',
   );
   assert.equal(
-    JSON.parse(rows[0].detail).exchangeId,
+    z.object({exchangeId: z.string()}).parse(JSON.parse(rows[0].detail))
+      .exchangeId,
     r.id,
     'the audit event points back to the exchange',
   );
@@ -820,13 +822,15 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
   const ok = new AnthropicProvider({
     apiKey: 'test-key',
     outboundHosts: ['api.anthropic.com'],
-    fetchFn: async (_u: unknown, init?: RequestInit) => {
+    fetchFn: (_u: unknown, init?: RequestInit) => {
       sent = init!.body as string;
-      return new Response(
-        JSON.stringify({
-          content: [{type: 'text', text: '{"text":"See it.","cites":["a"]}'}],
-        }),
-        {status: 200},
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            content: [{type: 'text', text: '{"text":"See it.","cites":["a"]}'}],
+          }),
+          {status: 200},
+        ),
       );
     },
   });
@@ -841,7 +845,7 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
   const bad = new AnthropicProvider({
     apiKey: 'k',
     outboundHosts: ['api.anthropic.com'],
-    fetchFn: async () => new Response('no', {status: 500}),
+    fetchFn: () => Promise.resolve(new Response('no', {status: 500})),
   });
   await assert.rejects(
     () =>
@@ -857,9 +861,9 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
   let calls = 0;
   const blocked = new AnthropicProvider({
     apiKey: 'k',
-    fetchFn: (async () => {
+    fetchFn: (() => {
       calls++;
-      return new Response('{}', {status: 200});
+      return Promise.resolve(new Response('{}', {status: 200}));
     }) as unknown as typeof fetch,
   });
   await assert.rejects(
@@ -885,9 +889,11 @@ test('S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instr
     computed: [],
   };
   const seen: string[] = [];
-  const reply = (body: unknown) => async (u: unknown, init?: RequestInit) => {
-    seen.push(String(u) + ' ' + String(init!.body));
-    return new Response(JSON.stringify(body), {status: 200});
+  const reply = (body: unknown) => (u: unknown, init?: RequestInit) => {
+    seen.push(
+      String(u) + ' ' + (typeof init?.body === 'string' ? init.body : ''),
+    );
+    return Promise.resolve(new Response(JSON.stringify(body), {status: 200}));
   };
   const text = '{"text":"Done.","cites":["a"]}';
   const oa = new OpenAiProvider({
@@ -933,10 +939,12 @@ test('hosted policy provider parses native streamed JSON without changing its ev
   const provider = new OpenAiProvider({
     apiKey: 'test-only-key',
     outboundHosts: ['api.openai.com'],
-    fetchFn: async () =>
-      new Response(frames.join(''), {
-        headers: {'content-type': 'text/event-stream'},
-      }),
+    fetchFn: () =>
+      Promise.resolve(
+        new Response(frames.join(''), {
+          headers: {'content-type': 'text/event-stream'},
+        }),
+      ),
   });
   assert.deepEqual(await provider.composeStream(input), {
     text: 'From the rule.',
@@ -959,7 +967,7 @@ test('X-9.2: a warm ask reuses the rule and manual indexes, is under 100 ms, and
   db.query = ((sql: string | {text: string}, ...rest: unknown[]) => {
     if (
       /FROM rule_records ORDER BY/i.test(
-        String((sql as {text?: string}).text ?? sql),
+        typeof sql === 'string' ? sql : sql.text,
       )
     )
       fullLoads++;
@@ -1060,9 +1068,7 @@ test('X-19.12: an engine error is a refusal: no answer, no sources, no case valu
   const p: ModelProvider = {
     id: 'fake-model-1',
     configured: () => true,
-    compose: async () => {
-      throw new Error('engine down');
-    },
+    compose: () => Promise.reject(new Error('engine down')),
   };
   const w = await world(p);
   const who = await w.P('reviewer1@demo.example');
@@ -1081,7 +1087,7 @@ test('X-19.12: an engine error is a refusal: no answer, no sources, no case valu
   ).rows[0];
   assert.equal(row.mode, 'no_answer');
   assert.ok(
-    JSON.parse(row.passages).length > 0,
+    z.array(z.unknown()).parse(JSON.parse(row.passages)).length > 0,
     'the record keeps what reached the engine',
   );
   const t = await w.chat.thread(who, r.threadId);

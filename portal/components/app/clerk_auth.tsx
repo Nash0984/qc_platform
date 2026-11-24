@@ -109,7 +109,7 @@ function ProviderRoutes({children}: {children: ReactNode}) {
   const [, setLocation] = useLocation();
   const publicConfig = useApi<NonNullable<typeof S.pub>>('/api/config/public');
   const brand = publicConfig.data?.brand;
-  const product = brand?.product || 'QC Platform';
+  const product = brand?.product?.length ? brand.product : 'QC Platform';
   const clerkPubKey = publishableKeyFromHost(
     window.location.hostname,
     import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
@@ -203,7 +203,9 @@ export function ClerkRoot({children}: {children: ReactNode}) {
 /** Mount only in the public first-factor screen; never silently switch an existing QC session. */
 function SignInControl({onDone}: {onDone: () => void}) {
   const {isLoaded, isSignedIn} = useUser();
-  const product = S.pub?.brand?.product || 'QC Platform';
+  const product = S.pub?.brand?.product?.length
+    ? S.pub.brand.product
+    : 'QC Platform';
   const [message, setMessage] = useState('');
   const attempted = useRef(false);
   useEffect(() => {
@@ -228,9 +230,9 @@ function SignInControl({onDone}: {onDone: () => void}) {
         Sign in with Clerk
       </a>
       <p className="text-sm text-muted-foreground">
-        Clerk verifies your identity. {product} access and roles remain
-        managed by your agency; a new Clerk identity does not create an account
-        or grant access.
+        Clerk verifies your identity. {product} access and roles remain managed
+        by your agency; a new Clerk identity does not create an account or grant
+        access.
       </p>
       {message && <p role="status">{message}</p>}
       {message && (
@@ -250,7 +252,9 @@ export function ClerkSignIn({onDone}: {onDone: () => void}) {
 
 function IdentityControl() {
   const {user} = useUser();
-  const product = S.pub?.brand?.product || 'QC Platform';
+  const product = S.pub?.brand?.product?.length
+    ? S.pub.brand.product
+    : 'QC Platform';
   const [linked, setLinked] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);

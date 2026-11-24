@@ -148,10 +148,10 @@ export class ClamAvDocumentScanner implements DocumentScanner {
   scan(bytes: Buffer) {
     return scanForViruses(bytes, this.setting, this.outboundHosts);
   }
-  async poll(_reference: string): Promise<ScanResult> {
-    return {
+  poll(_reference: string): Promise<ScanResult> {
+    return Promise.resolve({
       outcome: 'unavailable',
       reason: 'The synchronous ClamAV provider has no deferred scan jobs',
-    };
+    });
   }
 }

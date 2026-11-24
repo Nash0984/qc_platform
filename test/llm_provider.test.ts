@@ -135,7 +135,7 @@ test('shared adapter reads native text streams from every configured provider', 
             : url instanceof URL
               ? url.href
               : url.url;
-        requestBody = String(init?.body);
+        requestBody = typeof init?.body === 'string' ? init.body : '';
         return Promise.resolve(streamed(fixture.payload));
       },
     });
@@ -156,10 +156,12 @@ test('shared adapter rejects malformed or oversized provider streams without exp
   const bad = createLlmProvider('openai', {
     apiKey: 'test-only-key',
     outboundHosts: ['api.openai.com'],
-    fetchFn: async () =>
-      new Response('data: private provider response\n\n', {
-        headers: {'content-type': 'text/event-stream'},
-      }),
+    fetchFn: () =>
+      Promise.resolve(
+        new Response('data: private provider response\n\n', {
+          headers: {'content-type': 'text/event-stream'},
+        }),
+      ),
   });
   await assert.rejects(
     async () => {
@@ -176,15 +178,17 @@ test('shared adapter rejects malformed or oversized provider streams without exp
   const oversized = createLlmProvider('openai', {
     apiKey: 'test-only-key',
     outboundHosts: ['api.openai.com'],
-    fetchFn: async () =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array(1_000_001));
-            controller.close();
-          },
-        }),
-        {headers: {'content-type': 'text/event-stream'}},
+    fetchFn: () =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array(1_000_001));
+              controller.close();
+            },
+          }),
+          {headers: {'content-type': 'text/event-stream'}},
+        ),
       ),
   });
   await assert.rejects(async () => {
