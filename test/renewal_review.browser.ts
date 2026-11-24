@@ -16,14 +16,8 @@ import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {attachApplication} from './browser_transport.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {
-  allKidsReviewProposals,
-  approveRenewalRules,
-  proposeRenewalRules,
-  renewalProposals,
-} from './support/renewal_review.js';
 
-test('a signed-in director can review a mixed household and see separate, cited findings', async t => {
+test('a signed-in director sees cited Medicaid and CHIP discrepancies and can recheck corrected records', async t => {
   assert.ok(
     [
       'DATABASE_URL',
@@ -40,7 +34,6 @@ test('a signed-in director can review a mixed household and see separate, cited 
     await e.app.close();
     await e.db.close();
   });
-  const policy = await e.signin('policy@demo.example');
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -90,19 +83,6 @@ test('a signed-in director can review a mixed household and see separate, cited 
     item => item.name === e.cfg.auth.session.cookie,
   );
   assert.ok(cookie?.httpOnly);
-  const director = {
-    cookie: `${cookie.name}=${cookie.value}`,
-    csrf: session.csrf,
-  };
-  for (const parameters of [true, false])
-    await approveRenewalRules(
-      e,
-      director,
-      await proposeRenewalRules(e, policy, parameters, [
-        ...renewalProposals,
-        ...allKidsReviewProposals,
-      ]),
-    );
   await page.goto(`${BASE_URL}/#/eligibility-system`);
   await page
     .getByRole('heading', {name: 'Medicaid and CHIP renewal review'})
@@ -162,23 +142,34 @@ test('a signed-in director can review a mixed household and see separate, cited 
   await child.getByLabel('Verified countable monthly income').fill('2633');
   await child
     .getByLabel('Agency found that the income criterion was met')
-    .selectOption('yes');
+    .selectOption('no');
   await child
     .getByLabel('Recorded renewal action')
-    .selectOption('renewed_ex_parte');
-  await child
-    .getByLabel('Agency checked reliable available data')
-    .selectOption('yes');
-  await child
-    .getByLabel(
-      'Available data supported continued eligibility without contact',
-    )
-    .selectOption('yes');
+    .selectOption('form_requested');
+  const supplyMedicaidRenewalEvidence = async () => {
+    await child
+      .getByLabel('Agency that made the Medicaid eligibility decision')
+      .selectOption('state_agency');
+    await child
+      .getByLabel('Agency checked reliable available data')
+      .selectOption('yes');
+    await child
+      .getByLabel(
+        'Available data supported continued eligibility without contact',
+      )
+      .selectOption('yes');
+  };
+  await supplyMedicaidRenewalEvidence();
 
   await page.getByRole('button', {name: 'Add household member'}).click();
   const other = page.getByRole('group', {name: 'Member 2', exact: true});
   await other.getByLabel('Program', {exact: true}).selectOption('chip');
   await other.getByLabel('Coverage group code').fill('children');
+  await other.getByLabel('Verified household size').fill('2');
+  await other.getByLabel('Verified countable monthly income').fill('5717');
+  await other
+    .getByLabel('Agency found that the income criterion was met')
+    .selectOption('no');
   await other
     .getByLabel('Recorded renewal action')
     .selectOption('coverage_ended');
@@ -210,12 +201,38 @@ test('a signed-in director can review a mixed household and see separate, cited 
   await other
     .getByLabel('Opportunity to continue coverage during review was offered')
     .selectOption('no');
-  await page.getByRole('button', {name: 'Check renewal evidence'}).click();
+  const submit = page.getByRole('button', {name: 'Check renewal evidence'});
+  await submit.click();
   const result = page.getByRole('region', {name: 'Renewal evidence results'});
   await result.getByText('Member 1 · Medicaid', {exact: true}).waitFor();
   await result.getByText('Member 2 · Separate CHIP', {exact: true}).waitFor();
-  await result.getByText('Income criterion: met.', {exact: true}).waitFor();
-  await result.getByText(/457\.1170 \(June 2, 2024 edition\)/).waitFor();
+  const finding = (label: string, citation: RegExp) =>
+    result
+      .getByRole('listitem')
+      .filter({has: page.getByText(label, {exact: true})})
+      .filter({hasText: citation});
+  const incomeFindings = [
+    finding('Published income screen', /Alabama Medicaid Agency/).filter({
+      hasText: 'Alabama Medicaid children’s published income screen',
+    }),
+    finding(
+      'Published income screen',
+      /ADPH ALL Kids Monthly Income Guidelines/,
+    ).filter({
+      hasText: 'Alabama ALL Kids published income screen',
+    }),
+  ];
+  const procedureFindings = [
+    finding('Renewal using available records', /42 CFR § 435\.916\(a\)\(2\)/),
+    finding(
+      'Continuation during a pending hearing or review',
+      /457\.1170 \(June 2, 2024 edition\)/,
+    ),
+  ];
+  for (const row of [...incomeFindings, ...procedureFindings])
+    await row.getByText('Discrepancy to review', {exact: true}).waitFor();
+  for (const row of incomeFindings)
+    await row.getByText('Income criterion: met.', {exact: true}).waitFor();
   await result
     .getByText(/Written administrative review request received within 10 days/)
     .waitFor();
@@ -226,7 +243,6 @@ test('a signed-in director can review a mixed household and see separate, cited 
     .getByText(/effective 2025-06-03 · Source checked 2026-11-21/)
     .first()
     .waitFor();
-  await result.getByText('Discrepancy to review', {exact: true}).waitFor();
   assert.ok(
     (await result.getByText('Not verified', {exact: true}).count()) >= 1,
   );
@@ -242,6 +258,27 @@ test('a signed-in director can review a mixed household and see separate, cited 
   const screenshots = 'generated-artifacts/reports/verification';
   mkdirSync(screenshots, {recursive: true});
   await result.screenshot({path: `${screenshots}/alabama-renewal-review.png`});
+
+  await child
+    .getByLabel('Recorded renewal action')
+    .selectOption('renewed_ex_parte');
+  await result.waitFor({state: 'hidden'});
+  await supplyMedicaidRenewalEvidence();
+  for (const member of [child, other])
+    await member
+      .getByLabel('Agency found that the income criterion was met')
+      .selectOption('yes');
+  await other
+    .getByLabel('Opportunity to continue coverage during review was offered')
+    .selectOption('yes');
+  await submit.click();
+  for (const row of [...incomeFindings, ...procedureFindings])
+    await row.getByText('Consistent', {exact: true}).waitFor();
+  for (const row of incomeFindings)
+    await row.getByText('Income criterion: met.', {exact: true}).waitFor();
+  await result.screenshot({
+    path: `${screenshots}/alabama-renewal-correction-recheck.png`,
+  });
   await page.getByRole('button', {name: 'Remove member 2'}).click();
   await result.waitFor({state: 'hidden'});
   assert.deepEqual(errors, []);

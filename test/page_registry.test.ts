@@ -11,7 +11,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAGES, MENU_GROUPS, pagesFor} from '../server/domain/page_registry.js';
+import {
+  PAGES,
+  MENU_GROUPS,
+  pagesFor,
+  type PageView,
+} from '../server/domain/page_registry.js';
 import {apiEnv} from './support.js';
 
 const app = readFileSync(new URL('../portal/app.tsx', import.meta.url), 'utf8');
@@ -74,6 +79,7 @@ test('navigation groups follow the work users are trying to complete', () => {
     'qa-follow-up',
     'document-checks',
     'qa-audits',
+    'assurance',
     'qa-flagged',
     'qc',
     'timeliness',
@@ -112,13 +118,21 @@ test('a user sees only the pages their abilities unlock, and the calls page also
       p => p.key === 'calls',
     ),
   );
+  assert.ok(
+    pagesFor(['case:read:state'], {callCenter: false}).some(
+      p => p.key === 'cases',
+    ),
+    'a statewide reader does not also need a unit permission to open Cases',
+  );
 });
 
 test('the sign-in session returns the page list for the signed-in role', async () => {
   const e = await apiEnv();
   const jar = await e.signin('policy@demo.example');
-  const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
-  const keys = me.pages.map((p: {key: string}) => p.key);
+  const me = (await e.call(jar, 'GET', '/api/auth/me')).json as {
+    pages: PageView[];
+  };
+  const keys = me.pages.map(p => p.key);
   assert.ok(keys.includes('rules'));
   assert.ok(!keys.includes('audit'), 'policy staff cannot read the audit log');
 });

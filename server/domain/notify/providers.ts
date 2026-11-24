@@ -14,6 +14,8 @@ import {DomainError} from '../errors.js';
 
 export interface OutboundMessage {
   to: string;
+  /** Display name for agency-branded email; email address remains deployment-owned. */
+  fromName?: string;
   /** Email subject line. Staff messages set their own; household messages use the office's default. */
   subject?: string;
   body: string;
@@ -27,8 +29,13 @@ export interface InboundMessage {
   from: string;
   text: string;
 }
+
+/** Use only for a confirmed refusal before acceptance. Other errors may be ambiguous. */
+export class DeliveryRejected extends DomainError {}
+
 export interface Provider {
   name: string;
+  /** Resolve on confirmed acceptance; reject with DeliveryRejected only when a retry cannot duplicate delivery. */
   send(m: OutboundMessage): Promise<SendResult>;
   /** Verify the provider's signature on an inbound webhook and return the message. Must throw when the signature is not valid. */
   parseInbound?(

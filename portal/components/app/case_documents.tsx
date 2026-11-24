@@ -34,6 +34,7 @@ import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {DocumentUpload} from '@/components/app/documents/document_upload';
 import {DocumentChecklist} from '@/components/app/documents/document_checklist';
 import {DocumentFiles} from '@/components/app/documents/document_files';
+import {CaseEvidenceReview} from '@/components/app/documents/case_evidence_review';
 import {MailroomEvidence} from '@/components/app/documents/mailroom_evidence';
 import {EmployerVerification} from '@/components/app/income/employer_verification';
 import {WageData} from '@/components/app/income/wage_data';
@@ -563,17 +564,36 @@ function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
 }
 
 /** The "Documents and income" tab. */
-export function CaseDocuments({id}: {id: string}) {
+export function CaseDocuments({
+  id,
+  version,
+  reloadCase,
+  calculationBlocked,
+}: {
+  id: string;
+  version: number;
+  reloadCase: () => void;
+  calculationBlocked?: string | null;
+}) {
   const docs = useApi<CaseDocument[]>(`/api/cases/${id}/documents`);
   const list = docs.data ?? [];
   const cl = useApi<Checklist>(`/api/cases/${id}/document-checklist`);
+  const [filingRefresh, setFilingRefresh] = useState(0);
   const reloadAll = () => {
     void docs.reload();
     void cl.reload();
+    reloadCase();
   };
   return (
     <div className="space-y-4">
-      <MailroomEvidence caseId={id} documents={list} />
+      <MailroomEvidence
+        caseId={id}
+        documents={list}
+        onWithdrawal={() => {
+          reloadAll();
+          setFilingRefresh(v => v + 1);
+        }}
+      />
       <Panel title="Add a document">
         <DocumentUpload
           caseId={id}
@@ -582,7 +602,15 @@ export function CaseDocuments({id}: {id: string}) {
           done={reloadAll}
         />
       </Panel>
-      <Panel title="Checklist: what the agency asks for">
+      <CaseEvidenceReview
+        key={`review-${filingRefresh}`}
+        caseId={id}
+        docs={list}
+        revision={version}
+        changed={reloadCase}
+        blocked={calculationBlocked}
+      />
+      <Panel title="Agency document checklist">
         {cl.loading ? (
           <Loading />
         ) : cl.error ? (
@@ -601,7 +629,7 @@ export function CaseDocuments({id}: {id: string}) {
         )}
       </Panel>
       <Panel title="Income and how it was verified">
-        <Income id={id} docs={list} />
+        <Income key={`income-${filingRefresh}`} id={id} docs={list} />
       </Panel>
       <Panel title="Employer and payroll verification">
         <EmployerVerification caseId={id} onChange={() => {}} />

@@ -39,6 +39,8 @@ export interface ModelProvider {
   /** False until credentials and a model are set up. The chat then answers from the rules engine and the sources alone. */
   configured(): boolean;
   compose(input: ComposeInput): Promise<ComposeOutput>;
+  /** Uses the provider's native stream; the caller still checks the complete output before display. */
+  composeStream?(input: ComposeInput): Promise<ComposeOutput>;
 }
 
 export class PlaceholderProvider implements ModelProvider {

@@ -69,6 +69,7 @@ import {ReviewerReportService} from './domain/reviewer_reports.js';
 import {SampleService} from './domain/sample_service.js';
 import {OfficialRates} from './domain/official_rates.js';
 import {PolicyDocumentService} from './domain/policy_documents.js';
+import {WhiteLabelService} from './domain/white_label.js';
 import {ModelSourceService} from './domain/model_sources.js';
 import {DataDictionaryService} from './domain/data_dictionary.js';
 import {AssuranceService} from './domain/assurance.js';
@@ -99,6 +100,8 @@ import {installGate} from './routes/gate.js';
 import {type Deps, type Hub} from './routes/hub.js';
 import {todayYmd} from './domain/deadlines.js';
 import {registerAuthRoutes} from './routes/auth_routes.js';
+import {registerDesignSystemRoutes} from './routes/design_system.js';
+import {registerWhiteLabelRoutes} from './routes/white_label.js';
 import {registerReferenceRoutes} from './routes/reference.js';
 import {registerCaseRoutes} from './routes/cases.js';
 import {registerDisputeRoutes} from './routes/disputes.js';
@@ -108,6 +111,7 @@ import {registerAnalyticsRoutes} from './routes/analytics.js';
 import {registerAdminRoutes} from './routes/admin.js';
 import {registerWebRoutes} from './routes/web.js';
 import {registerRuleRoutes} from './routes/rules.js';
+import {registerPublicPolicyGlossary} from './routes/public_policy_glossary.js';
 import {registerRenewalReviewRoutes} from './routes/renewal_review.js';
 import {registerRuleChangeRoutes} from './routes/rule_changes.js';
 import {registerPolicyDocumentRoutes} from './routes/policy_documents.js';
@@ -116,6 +120,7 @@ import {registerDataDictionaryRoutes} from './routes/data_dictionary.js';
 import {registerAssuranceRoutes} from './routes/assurance.js';
 import {registerPolicyChatRoutes} from './routes/policy_chat.js';
 import {registerDocumentRoutes} from './routes/documents.js';
+import {CaseEvidenceService} from './domain/documents/evidence_review.js';
 import {registerMailroomRoutes} from './routes/mailroom.js';
 import {MailroomService} from './domain/mailroom/service.js';
 import {DocumentScreeningService} from './domain/documents/screening.js';
@@ -257,6 +262,7 @@ async function createCoreServices(d: Deps) {
     d.cfg.agencyId,
     d.cfg.softwareOwnership.soloApproval,
   );
+  await new WhiteLabelService(d.db, d.cfg, audit).applySavedSettings();
   // Every refused outbound call made with this app's outboundHosts list is audited (NIST AU-2, AU-12, SC-7), from a request or a scheduled job alike. Another app in the same process audits its own.
   const stopOutboundAudit = onOutboundRefused(d.cfg.outboundHosts, ({host}) => {
     audit
@@ -344,6 +350,8 @@ async function createCoreServices(d: Deps) {
 
   installClerk(hub, d.clerkVerifier);
   registerAuthRoutes(hub);
+  registerDesignSystemRoutes(hub);
+  registerWhiteLabelRoutes(hub);
   registerReferenceRoutes(hub);
   registerCaseRoutes(hub);
   registerDisputeRoutes(hub);
@@ -373,6 +381,13 @@ async function createCoreServices(d: Deps) {
     secondLookDir,
   );
   const watch = new AccountWatch(d.db, d.cfg, audit, auth, d.key);
+  const docSvc = new DocumentService(
+    d.db,
+    d.cfg,
+    audit,
+    today,
+    d.documentScanner,
+  );
   registerAccountWatchRoutes(app, {watch, principalOf});
   startBackground(app, {
     cfg: d.cfg,
@@ -385,8 +400,37 @@ async function createCoreServices(d: Deps) {
     qaFlags,
     trainingSvc,
     preApproval,
+    documentScans: () => docSvc.processPendingScans(),
   });
 
+  registerPublicPolicyGlossary(app, () => {
+    const {
+      agency,
+      product,
+      accent,
+      logoUrl,
+      legalFooter,
+      helpPhone,
+      helpEmail,
+      languageAccessNotice,
+      accessibilityUrl,
+      privacyUrl,
+      webAddress,
+    } = d.cfg.brand;
+    return {
+      agency,
+      product,
+      accent,
+      logoUrl,
+      legalFooter,
+      helpPhone,
+      helpEmail,
+      languageAccessNotice,
+      accessibilityUrl,
+      privacyUrl,
+      webAddress,
+    };
+  });
   registerRuleRoutes(app, {
     db: d.db,
     need,
@@ -454,6 +498,7 @@ async function createCoreServices(d: Deps) {
     secondLookDir,
     watch,
     dictSvc,
+    docSvc,
   };
 }
 
@@ -472,6 +517,7 @@ function registerFeatureRoutes(
     alertSvc,
     qaFlags,
     secondLookDir,
+    docSvc,
   } = c;
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
     ieeStore = new IeeExtractStore(d.db, d.cfg, audit);
@@ -616,7 +662,6 @@ function registerFeatureRoutes(
     svc: new ReviewerReportService(d.db, d.cfg, audit),
     principalOf,
   });
-  const docSvc = new DocumentService(d.db, d.cfg, audit, today);
   registerMailroomRoutes(
     app,
     new MailroomService(d.db, d.cfg, audit, docSvc),
@@ -625,6 +670,8 @@ function registerFeatureRoutes(
   );
   registerDocumentRoutes(app, {
     svc: docSvc,
+    cases: svc,
+    evidence: new CaseEvidenceService(d.db, d.cfg, audit, docSvc, svc),
     requirements: new DocumentRequirementService(d.db, d.cfg, docSvc),
     retention: new DocumentRetentionService(d.db, d.cfg, docSvc, today),
     principalOf,
@@ -690,11 +737,12 @@ export async function buildApp(d: Deps): Promise<{
   bg: BreakGlassService;
   access: AccessSettingsService;
   watch: AccountWatch;
+  docSvc: DocumentService;
 }> {
   const core = await createCoreServices(d);
   registerFeatureRoutes(d, core);
-  const {app, audit, auth, svc, qc, disputes, bg, access, watch} = core;
+  const {app, audit, auth, svc, qc, disputes, bg, access, watch, docSvc} = core;
   await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
   await registerWebRoutes(app, d.webRoot);
-  return {app, audit, auth, svc, qc, disputes, bg, access, watch};
+  return {app, audit, auth, svc, qc, disputes, bg, access, watch, docSvc};
 }

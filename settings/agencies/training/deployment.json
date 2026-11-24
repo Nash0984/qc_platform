@@ -1,6 +1,24 @@
 {
-  "$comment": "Training deployment (DE-10.7). Synthetic data only. A State copies this file, changes the brand, and keeps environment as training.",
+  "$comment": "Training deployment (DE-10.7). Fabricated and masked data only.",
   "agencyId": "training-state",
+  "deploymentProfile": {
+    "id": "training-dedicated",
+    "dataBoundary": "agency_dedicated",
+    "allowedDesignSystems": ["qc-standard"],
+    "editableBrandFields": [
+      "agency",
+      "product",
+      "returnAddress",
+      "accent",
+      "legalFooter",
+      "helpPhone",
+      "helpEmail",
+      "languageAccessNotice"
+    ],
+    "availableModules": ["policy-chat"],
+    "defaultModules": ["policy-chat"],
+    "editableModules": []
+  },
   "brand": {
     "product": "QC Platform",
     "agency": "Example State Department of Human Services",

@@ -126,7 +126,7 @@ export function MailroomReview({
         </p>
       )}
       <SnapTimeline screening={item.screening} />
-      {!item.resolvedAt && (
+      {!item.resolvedAt && !item.correctionPending && (
         <form
           className="space-y-3"
           onSubmit={e => {

@@ -26,3 +26,9 @@ Treat project materials the owner supplied as owner-provided; do not repeatedly 
 **Why:** The owner explicitly said the project is a solo operation and the materials in question came from them.
 
 **How to apply:** Use owner-supplied materials as authorized inputs. Check their contents, citations, and behavior where relevant, but do not make the owner re-establish authorship.
+
+The owner authorized the work already in the project task scope. Do not ask for a new approval simply to inspect, verify, or carry out that work.
+
+**Why:** The owner confirmed that the tasks are there because they directed the work, not because another person needs to authorize it.
+
+**How to apply:** Distinguish permission to work from proof of completion and from the order in which work is scheduled. Keep explicit holds visible; ask only when a real decision remains, such as changing access, expanding scope, or resolving conflicting instructions.

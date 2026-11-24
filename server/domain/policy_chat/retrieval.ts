@@ -160,29 +160,31 @@ export function ruleChunks(
         return [];
       throw e;
     }
-    return [
-      {
-        id: `rule:${r.id}`,
-        kind: 'rule' as const,
-        label: `${r.title} (${tree.has(r.jurisdiction) ? tree.get(r.jurisdiction).name : r.jurisdiction} rule, tier ${r.source.tier})`,
-        text: [
-          r.title,
-          r.source.snippet ?? '',
-          r.kind === 'parameter' ? `value ${JSON.stringify(r.value)}` : '',
-        ]
-          .filter(Boolean)
-          .join('. '),
-        citation: r.source.citation,
-        url: r.source.url,
-        authority: {
-          kind: 'rule',
-          jurisdiction: tree.get(r.jurisdiction).name,
-          effectiveFrom: r.effective.from,
-          ...(r.effective.to ? {effectiveTo: r.effective.to} : {}),
-        },
-      },
-    ];
+    return [ruleChunk(r, tree.get(r.jurisdiction).name)];
   });
+}
+
+export function ruleChunk(r: RuleRecord, jurisdiction: string): Chunk {
+  return {
+    id: `rule:${r.id}`,
+    kind: 'rule',
+    label: `${r.title} (${jurisdiction} rule, tier ${r.source.tier})`,
+    text: [
+      r.title,
+      r.source.snippet ?? '',
+      r.kind === 'parameter' ? `value ${JSON.stringify(r.value)}` : '',
+    ]
+      .filter(Boolean)
+      .join('. '),
+    citation: r.source.citation,
+    url: r.source.url,
+    authority: {
+      kind: 'rule',
+      jurisdiction,
+      effectiveFrom: r.effective.from,
+      ...(r.effective.to ? {effectiveTo: r.effective.to} : {}),
+    },
+  };
 }
 
 let sourceIndex: Bm25 | undefined;

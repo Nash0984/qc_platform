@@ -42,6 +42,16 @@ abstract class PolicyChatHostedProvider implements ModelProvider {
       await this.llm.generate({system: SYSTEM, user: materialFor(input)}),
     );
   }
+
+  async composeStream(input: ComposeInput): Promise<ComposeOutput> {
+    const chunks: string[] = [];
+    for await (const chunk of this.llm.stream({
+      system: SYSTEM,
+      user: materialFor(input),
+    }))
+      chunks.push(chunk);
+    return readModelJson(chunks.join(''));
+  }
 }
 
 export class AnthropicProvider extends PolicyChatHostedProvider {

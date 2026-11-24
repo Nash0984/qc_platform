@@ -1,15 +1,19 @@
 - [Preview database isolation](preview-database-isolation.md) — Keep preview data isolated; the owner chose to retain the existing seeded rules unless cleanup is separately approved.
+- [Database deployment evidence](database-deployment-evidence.md) — Use the existing multi-jurisdiction procurement evidence; local migrations do not select a deployment database.
 - [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
 - [Source reuse authorization](bgl-reuse-authorization.md) — Owner cleared nationwide reuse, including BGL and overlaps; retain attribution and separately validate policy/models.
 - [Document scanner approval](document-scanner-approval.md) — Synthetic previews may omit scanning; real-data uploads require an approved scanner over trusted TLS.
 - [Document-intelligence OCR](document-intelligence-ocr.md) — Upload OCR must feed the shared rules engine; offline inventory extraction does not fulfill the runtime requirement.
+- [Benefits access](benefits-access.md) — Preserve a usable human path; do not turn missing evidence or automation uncertainty into adverse outcomes.
 - [Living policy manual](manual-experience.md) — Manual/chat policy facts and citations must come from the shared neurosymbolic engine; this is the core competitive advantage.
+- [Public glossary boundary](public-glossary-boundary.md) — Share approved vocabulary, not staff inventory entries, even when the underlying policy is public.
 - [Current code is source of truth](current-code-source-of-truth.md) — Verify repository docs and snapshots against checked-out code and runtime before relying on them.
 - [Capture and delivery budgets](connector-capture-budget.md) — Persist connector pages promptly; deliver archives exceeding the Library's 100 MiB file limit as verified byte parts.
 - [Integration attachment](integration-attachment.md) — Verify ready status after attachment; preserve working bindings when a second saved account cannot coexist.
 - [Source review evidence](source-review-evidence.md) — Verify model citations, counts and one-to-one coverage mechanically; read actual behavior before accepting classifications.
+- [Progress board status accuracy](progress-board-status.md) — Keep deferred or unfinished work open; mark completed work done and reserve cancellation for explicitly canceled scope.
 - [Project boundaries](project-boundaries-and-code-provenance.md) — Keep QC Platform separate, preserve provenance, and merge completed work rather than leaving it stranded.
 - [Superhuman connection identity](superhuman-connection-identity.md) — Primary-account flags are local to each handle; compare linked-account metadata across handles separately.
 - [Repository preservation](repository-preservation.md) — Use saved, synthesized source data for its intended analysis; avoid duplicate intake and preserve provenance.
@@ -19,8 +23,13 @@
 - [Owner decision authority](owner-governance.md) — The owner is the sole project decision-maker; software self-approval does not replace human eligibility decisions.
 - [Build before documentation](build-before-documentation.md) — Implement and verify confirmed product changes before producing reports or plans about them.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
-- [Rule bodies as data](rule-bodies-as-data.md) — Keep eligibility rule bodies out of runtime constants; load versioned rule data through the UI and existing owner review flow.
+- [Rule bodies as data](rule-bodies-as-data.md) — Keep rules versioned and reviewable; consult rules, documents, notices, and authoring portals when finding policy.
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.
 - [Filing transmission evidence](filing-transmission-evidence.md) — Verify durable status after a government mock acknowledgement; an HTTP response cannot prove that a send was recorded.
+- [FNA reviewer terminology](fna-reviewer-terminology.md) — Keep FNA as the owner-confirmed newer acronym; assess federal-review access separately from the label.
 - [JAWN development status](jawn-development-status.md) — All JAWN products are experimental and have not been taken out of development.
 - [Benefits mail filing and routing](benefits-mail-filing-and-routing.md) — Preserve source receipt and original screening delay; a case match and routing urgency are independent.
+- [SNAP wage evidence and budgeting](snap-wage-evidence-and-budgeting.md) — Record source pay as observed; establish the household’s monthly figure under the applicable budgeting policy.
+- [Tenant design systems](tenant-design-systems.md) — Agencies choose their own design package; the broader portfolio collection is not assumed to be installed.
+- [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
+- [White-label product purpose](white-label-product-purpose.md) — Turn the owner's public-benefit expertise into configurable software agencies can use across their real requirements.

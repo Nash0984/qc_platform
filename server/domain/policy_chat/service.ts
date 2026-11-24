@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Policy chat service: answers a policy question from cited rule, source and manual-page passages plus values the rules engine computed for a case, optionally having a configured model word the answer after its output is checked. It names the parts of a question nothing covers, and refuses when the configured model engine fails. Every exchange is stored with its retention date and tied to the audit chain.
+ * @file Policy chat service: answers a policy question from cited rule, source and manual-page passages plus values the rules engine computed for a case, optionally having a configured model word the answer after its output is checked. It names the parts of a question nothing covers, and refuses when the configured model engine fails. Every exchange is stored with its retention date and tied to the audit chain before validated answer text is streamed.
  * @module domain/policy_chat/service
  * @see X-10; X-10.5; X-19.12; X-19.14
  * @remarks
@@ -16,7 +16,11 @@ import type {Db} from '../../db/client.js';
 import {one, q} from '../../db/client.js';
 import type {AgencyConfig} from '../../config.js';
 import type {Audit} from '../../audit/chain.js';
-import {Policy, type Principal} from '../../policy/permissions.js';
+import {
+  Policy,
+  readableCaseIds,
+  type Principal,
+} from '../../policy/permissions.js';
 import {loadRuleRecords, type RuleRecord} from '../../rules/index.js';
 import {DomainError} from '../errors.js';
 import {hostedProviders} from './anthropic.js';
@@ -31,6 +35,7 @@ import {
   citationFor,
   quoteChunk,
   retrieve,
+  ruleChunk,
   ruleChunks,
   ruleIndex,
   sources,
@@ -41,15 +46,23 @@ import {
 import {uncoveredParts} from './coverage.js';
 import type {ManualService} from '../manual.js';
 import type {CaseService} from '../cases.js';
+import type {EligibilityAdvice} from '../case_eligibility.js';
+import {HOUSEHOLD_ROOT, MEMBER_ROOT} from '../eligibility.js';
 
 const SSN = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+function* answerChunks(answer: string, size = 72): Generator<string> {
+  const characters = Array.from(answer);
+  for (let offset = 0; offset < characters.length; offset += size)
+    yield characters.slice(offset, offset + size).join('');
+}
 const AskSchema = z
   .object({
     question: z.string().trim().min(3).max(1000),
     caseId: z.string().max(80).optional(),
     threadId: z.string().max(80).optional(),
     rulesInForceOn: z.iso.date().optional(),
+    intent: z.literal('eligibility_advisory').optional(),
   })
   .strict();
 export const SWITCH_KEY = 'policy_chat';
@@ -73,7 +86,7 @@ export interface ChatAnswer {
   provider: string;
   modelRejected?: string;
 }
-/** Sent to a streaming client as the work proceeds: the sources first (before any model call), then the finished answer. */
+/** Sent to a streaming client: sources first, then only checked and recorded answer text, followed by its audit-linked record. */
 export type ChatEvent =
   | {
       type: 'sources';
@@ -81,8 +94,12 @@ export type ChatEvent =
       passages: ChatAnswer['passages'];
       computed: ComputedFact[];
     }
+  | {type: 'answer_delta'; text: string}
   | {type: 'answer'; answer: ChatAnswer};
-type CaseReader = Pick<CaseService, 'get'>;
+type CaseReader = Pick<
+  CaseService,
+  'get' | 'requireCaseRead' | 'eligibilityAdvisory'
+>;
 
 /** What one question carries through the steps of an answer. */
 interface Asked {
@@ -91,6 +108,8 @@ interface Asked {
   earlier: string[];
   rulesInForceOn: string;
   computed: ComputedFact[];
+  eligibilityAdvice?: EligibilityAdvice;
+  eligibilityRequested?: boolean;
 }
 /** The passages an answer rests on, as sent to the model and as shown with citations. */
 interface Found {
@@ -317,29 +336,63 @@ export class PolicyChatService {
   async ask(
     p: Principal,
     input: unknown,
-    emit?: (e: ChatEvent) => void,
+    emit?: (e: ChatEvent) => void | Promise<void>,
   ): Promise<ChatAnswer> {
     const b = AskSchema.parse(input);
     await this.mayAsk(p);
     const question = b.question.replace(SSN, '[number removed]');
     const thread = await this.threadContext(p, b.threadId);
+    if (b.threadId && b.caseId && b.caseId !== thread.caseId)
+      throw new DomainError(
+        'case_mismatch',
+        'Start a new conversation to choose a different case.',
+        409,
+      );
     const caseId = thread.caseId ?? b.caseId;
-    const facts = caseId ? await this.caseFacts(p, caseId) : undefined;
+    if (b.intent && !caseId)
+      throw new DomainError(
+        'case_required',
+        'Choose a case before requesting an eligibility calculation.',
+        400,
+      );
+    const advisory =
+      b.intent && caseId
+        ? await this.cases.eligibilityAdvisory(p, caseId)
+        : undefined;
+    const facts =
+      caseId && !advisory ? await this.caseFacts(p, caseId) : undefined;
+    const presentation = advisory
+      ? this.advisoryFigures(caseId!, advisory)
+      : undefined;
     const asked: Asked = {
       question,
       caseId,
       earlier: thread.earlier,
-      rulesInForceOn: facts?.rulesInForceOn ?? b.rulesInForceOn ?? this.today(),
-      computed: facts?.computed ?? [],
+      rulesInForceOn:
+        advisory?.rulesInForceOn ??
+        facts?.rulesInForceOn ??
+        b.rulesInForceOn ??
+        this.today(),
+      computed: presentation?.computed ?? facts?.computed ?? [],
+      eligibilityRequested: !!advisory,
+      ...(advisory?.status === 'calculated'
+        ? {eligibilityAdvice: advisory.advice}
+        : {}),
     };
-    const found = await this.material(asked, facts?.traceRuleIds ?? []);
-    emit?.({
+    const found =
+      presentation?.found ??
+      (await this.material(asked, facts?.traceRuleIds ?? []));
+    await emit?.({
       type: 'sources',
       rulesInForceOn: asked.rulesInForceOn,
       passages: found.passages,
       computed: asked.computed,
     });
-    const worded = await this.word(asked, found);
+    // An eligibility calculation is returned directly; case facts and advice
+    // never go to a model, and missing evidence cannot become a model answer.
+    const worded: Worded = advisory
+      ? {answer: null, mode: 'retrieval_only'}
+      : await this.word(asked, found, !!emit);
     const refused = worded.mode === 'no_answer';
     const kept = await this.keep(p, b.threadId, asked, found, worded);
     const result: ChatAnswer = {
@@ -352,11 +405,83 @@ export class PolicyChatService {
       computed: refused ? [] : asked.computed,
       notCoveredBySources: found.notCoveredBySources,
       auditHead: kept.head,
-      provider: this.provider.id,
+      provider: advisory ? 'rules-engine' : this.provider.id,
       modelRejected: worded.modelRejected,
     };
-    emit?.({type: 'answer', answer: result});
+    if (worded.mode === 'model' && worded.answer) {
+      for (const text of answerChunks(worded.answer))
+        await emit?.({type: 'answer_delta', text});
+    }
+    await emit?.({type: 'answer', answer: result});
     return result;
+  }
+
+  private advisoryFigures(
+    caseId: string,
+    advisory: Awaited<ReturnType<CaseService['eligibilityAdvisory']>>,
+  ) {
+    const fact = (key: string, label: string, value: string) => ({
+      id: `case:${caseId}:eligibility-${key}`,
+      label,
+      value,
+    });
+    if (advisory.status !== 'calculated')
+      return {
+        computed: [fact('gap', 'No eligibility result', advisory.message)],
+        found: {passages: [], notCoveredBySources: []},
+      };
+    const {result, jurisdictions, rules} = advisory.advice.calculation;
+    const exact = new Map<string, RuleRecord>();
+    for (const rule of rules) if (!exact.has(rule.id)) exact.set(rule.id, rule);
+    const ids = new Set([
+      ...result.eligibility!.householdFailed,
+      ...result.eligibility!.members.flatMap(m => m.failed),
+      HOUSEHOLD_ROOT,
+      MEMBER_ROOT,
+      'snap.eligible',
+      'snap.gross_fail',
+      'snap.net_fail',
+      'snap.elig.hh.resources_ok',
+    ]);
+    const passages = [...ids].flatMap(id => {
+      const rule = exact.get(id);
+      return rule
+        ? [
+            quoteChunk(
+              ruleChunk(
+                rule,
+                jurisdictions.find(j => j.id === rule.jurisdiction)?.name ??
+                  rule.jurisdiction,
+              ),
+            ),
+          ]
+        : [];
+    });
+    return {
+      computed: [
+        fact(
+          'result',
+          'Advisory SNAP calculation — not a decision',
+          result.elig
+            ? 'Meets the evaluated requirements'
+            : 'Does not meet the evaluated requirements',
+        ),
+        fact(
+          'resources',
+          'Countable resources',
+          usd(result.eligibility!.countableResources),
+        ),
+        fact(
+          'allotment',
+          'Calculated sample-month allotment',
+          usd(result.allot),
+        ),
+        ...(result.reason
+          ? [fact('reason', 'Calculation reason', result.reason)]
+          : []),
+      ],
+      found: {passages, notCoveredBySources: []},
+    };
   }
 
   /** Only a person may ask, and only while the chat is on; a refusal while it is off is audited. */
@@ -396,6 +521,7 @@ export class PolicyChatService {
     );
     if (!t || t.user_id !== p.id)
       throw new DomainError('not_found', 'Conversation not found', 404);
+    if (t.case_id) await this.cases.requireCaseRead(p, t.case_id);
     const earlier = (
       await q<{question: string}>(
         this.db,
@@ -508,7 +634,11 @@ export class PolicyChatService {
   }
 
   /** Has the configured model word the answer, and checks its output. With no model, or nothing to rest on, the answer is the sources alone. */
-  private async word(asked: Asked, found: Found): Promise<Worded> {
+  private async word(
+    asked: Asked,
+    found: Found,
+    stream = false,
+  ): Promise<Worded> {
     const {passages, notCoveredBySources} = found;
     if (
       !(await llmAssistanceEnabled(this.db, this.cfg.agencyId)) ||
@@ -531,7 +661,10 @@ export class PolicyChatService {
       notCoveredBySources,
     };
     try {
-      const out = await this.provider.compose(input);
+      const out =
+        stream && this.provider.composeStream
+          ? await this.provider.composeStream(input)
+          : await this.provider.compose(input);
       const problem = checkModelOutput(out, input);
       return problem
         ? {answer: null, mode: 'retrieval_only', modelRejected: problem}
@@ -570,69 +703,83 @@ export class PolicyChatService {
     const {answer, mode, modelRejected} = worded;
     const id = randomUUID();
     const threadId = threadIdIn ?? randomUUID();
-    if (!threadIdIn)
-      await this.db.query(
-        'INSERT INTO policy_chat_threads (id,agency_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)',
-        [
+    const provider = asked.eligibilityRequested
+      ? 'rules-engine'
+      : this.provider.id;
+    const {head, notify} = await this.db.transaction(async tx => {
+      if (!threadIdIn)
+        await tx.query(
+          'INSERT INTO policy_chat_threads (id,agency_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)',
+          [
+            threadId,
+            this.cfg.agencyId,
+            p.id,
+            caseId ?? null,
+            question.slice(0, 80),
+          ],
+        );
+      const computedJson = JSON.stringify(computed);
+      const {
+        hash: head,
+        prevHash,
+        notify,
+      } = await this.audit.appendInWithHash(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'policy_chat.ask',
+        resourceType: caseId ? 'case' : 'policy_chat',
+        resourceId: caseId ?? id,
+        outcome: 'success',
+        detail: {
+          exchangeId: id,
           threadId,
+          mode,
+          provider,
+          passageIds: passages.map(x => x.id),
+          computedHash: sha(computedJson),
+          modelRejected: modelRejected ?? null,
+          notCoveredBySources,
+          keepDays: this.cfg.policyChat?.keepDays ?? null,
+          ...(asked.eligibilityAdvice
+            ? {
+                eligibilityCalculationHash:
+                  asked.eligibilityAdvice.calculationHash,
+                caseVersion: asked.eligibilityAdvice.caseVersion,
+                verificationId: asked.eligibilityAdvice.verification.id,
+              }
+            : {}),
+        },
+      });
+      // The row and event commit together; save the predecessor chosen under the chain lock.
+      await tx.query(
+        `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,not_covered_by_sources,keep_until,eligibility_advice)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb)`,
+        [
+          id,
           this.cfg.agencyId,
           p.id,
           caseId ?? null,
-          question.slice(0, 80),
+          rulesInForceOn,
+          question,
+          answer,
+          mode,
+          provider,
+          modelRejected ?? null,
+          JSON.stringify(passages),
+          computedJson,
+          sha(computedJson),
+          prevHash,
+          threadId,
+          JSON.stringify(notCoveredBySources),
+          this.keepUntil(),
+          asked.eligibilityAdvice
+            ? JSON.stringify(asked.eligibilityAdvice)
+            : null,
         ],
       );
-    const head =
-      (
-        await one<{hash: string}>(
-          this.db,
-          'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
-          [this.cfg.agencyId],
-        )
-      )?.hash ?? '0'.repeat(64);
-    const computedJson = JSON.stringify(computed);
-    // The row keeps what reached the engine, even on a refusal, so a reviewer can rebuild the exchange.
-    await this.db.query(
-      `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,not_covered_by_sources,keep_until)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
-      [
-        id,
-        this.cfg.agencyId,
-        p.id,
-        caseId ?? null,
-        rulesInForceOn,
-        question,
-        answer,
-        mode,
-        this.provider.id,
-        modelRejected ?? null,
-        JSON.stringify(passages),
-        computedJson,
-        sha(computedJson),
-        head,
-        threadId,
-        JSON.stringify(notCoveredBySources),
-        this.keepUntil(),
-      ],
-    );
-    await this.audit.append({
-      actorId: p.id,
-      actorRoles: p.roles,
-      action: 'policy_chat.ask',
-      resourceType: caseId ? 'case' : 'policy_chat',
-      resourceId: caseId ?? id,
-      outcome: 'success',
-      detail: {
-        exchangeId: id,
-        threadId,
-        mode,
-        provider: this.provider.id,
-        passageIds: passages.map(x => x.id),
-        computedHash: sha(computedJson),
-        modelRejected: modelRejected ?? null,
-        notCoveredBySources,
-        keepDays: this.cfg.policyChat?.keepDays ?? null,
-      },
+      return {head, notify};
     });
+    notify();
     return {id, threadId, head};
   }
 
@@ -644,13 +791,18 @@ export class PolicyChatService {
     note?: string,
   ) {
     const d = z.enum(['used', 'not_useful', 'wrong']).parse(decision);
-    const ex = await one<{id: string; asked_by: string}>(
+    const ex = await one<{
+      id: string;
+      asked_by: string;
+      case_id: string | null;
+    }>(
       this.db,
-      'SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2',
+      'SELECT id, asked_by, case_id FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2',
       [exchangeId, this.cfg.agencyId],
     );
-    if (!ex || ex.asked_by !== p.id)
+    if (p.kind !== 'human' || !ex || ex.asked_by !== p.id)
       throw new DomainError('not_found', 'Answer not found', 404);
+    if (ex.case_id) await this.cases.requireCaseRead(p, ex.case_id);
     const id = randomUUID();
     await this.db.query(
       'INSERT INTO policy_chat_feedback (id,agency_id,exchange_id,user_id,decision,note) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -670,11 +822,13 @@ export class PolicyChatService {
 
   /** Your conversations, newest first. */
   async threads(p: Principal) {
+    const allowed = await this.readable(p);
     return q(
       this.db,
       `SELECT t.id, t.title, t.case_id AS "caseId", t.created_at AS "startedAt", (SELECT max(e.created_at) FROM policy_chat_exchanges e WHERE e.thread_id=t.id) AS "lastAt"
-      FROM policy_chat_threads t WHERE t.agency_id=$1 AND t.user_id=$2 ORDER BY 5 DESC NULLS LAST LIMIT 100`,
-      [this.cfg.agencyId, p.id],
+      FROM policy_chat_threads t WHERE t.agency_id=$1 AND t.user_id=$2 AND
+      (t.case_id IS NULL OR $3::text[] IS NULL OR t.case_id=ANY($3)) ORDER BY 5 DESC NULLS LAST LIMIT 100`,
+      [this.cfg.agencyId, p.id, allowed],
     );
   }
 
@@ -686,6 +840,7 @@ export class PolicyChatService {
       [threadId, this.cfg.agencyId, p.id],
     );
     if (!t) throw new DomainError('not_found', 'Conversation not found', 404);
+    if (t.case_id) await this.cases.requireCaseRead(p, t.case_id);
     const rows = await q<{
       id: string;
       question: string;
@@ -706,6 +861,7 @@ export class PolicyChatService {
       FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`,
       [threadId, p.id],
     );
+    const auditHashByExchange = await this.auditHashes(rows.map(r => r.id));
     type SavedPassage = Pick<CitedPassage, 'id' | 'label'> &
       Partial<Omit<CitedPassage, 'id' | 'label'>>;
     const isSnapshot = (x: SavedPassage): x is CitedPassage =>
@@ -736,6 +892,9 @@ export class PolicyChatService {
       // A refused answer shows nothing in its place, now or later (X-19.12); the stored row still holds what reached the engine.
       exchanges: exchanges.map(r => ({
         ...r,
+        // Older exchanges store the prior chain head. Show the actual linked
+        // ask-event hash when it exists, and never label the prior hash as the entry.
+        auditHead: auditHashByExchange.get(r.id) ?? null,
         passages: r.passages.map(x =>
           isSnapshot(x)
             ? x
@@ -752,11 +911,60 @@ export class PolicyChatService {
   /** A person sees their own exchanges; an auditor sees all of them. */
   async list(p: Principal, caseId?: string) {
     const all = this.policy.has(p, 'audit:read');
-    return q(
+    const allowed = all ? null : await this.readable(p);
+    const exchanges = await q<{
+      id: string;
+      askedBy: string;
+      caseId: string | null;
+      rulesInForceOn: string;
+      question: string;
+      answer: string | null;
+      mode: string;
+      provider: string;
+      modelRejected: string | null;
+      notCoveredBySources: string;
+      computedHash: string;
+      keepUntil: string | null;
+      hold: boolean;
+      holdReason: string | null;
+      at: Date;
+    }>(
       this.db,
-      `SELECT id, asked_by AS "askedBy", case_id AS "caseId", as_of AS "rulesInForceOn", question, answer, mode, provider, model_rejected_reason AS "modelRejected", not_covered_by_sources AS "notCoveredBySources", computed_hash AS "computedHash", audit_head AS "auditHead", to_char(keep_until, 'YYYY-MM-DD') AS "keepUntil", hold AS "hold", hold_reason AS "holdReason", created_at AS "at"
-      FROM policy_chat_exchanges WHERE agency_id=$1 AND ($2::boolean OR asked_by=$3) AND ($4::text IS NULL OR case_id=$4) ORDER BY created_at DESC LIMIT 200`,
-      [this.cfg.agencyId, all, p.id, caseId ?? null],
+      `SELECT e.id, e.asked_by AS "askedBy", e.case_id AS "caseId", e.as_of AS "rulesInForceOn", e.question, e.answer, e.mode, e.provider, e.model_rejected_reason AS "modelRejected", e.not_covered_by_sources AS "notCoveredBySources", e.computed_hash AS "computedHash",
+      to_char(e.keep_until, 'YYYY-MM-DD') AS "keepUntil", e.hold AS "hold", e.hold_reason AS "holdReason", e.created_at AS "at"
+      FROM policy_chat_exchanges e WHERE e.agency_id=$1 AND ($2::boolean OR e.asked_by=$3) AND ($4::text IS NULL OR e.case_id=$4)
+      AND (e.case_id IS NULL OR $5::text[] IS NULL OR e.case_id=ANY($5)) ORDER BY e.created_at DESC LIMIT 200`,
+      [this.cfg.agencyId, all, p.id, caseId ?? null, allowed],
+    );
+    const auditHashByExchange = await this.auditHashes(
+      exchanges.map(exchange => exchange.id),
+    );
+    return exchanges.map(exchange => ({
+      ...exchange,
+      auditHead: auditHashByExchange.get(exchange.id) ?? null,
+    }));
+  }
+
+  /** Resolve exact ask-event hashes in one bounded query for conversation history and audit views. */
+  private async auditHashes(
+    exchangeIds: string[],
+  ): Promise<Map<string, string>> {
+    if (!exchangeIds.length) return new Map();
+    const rows = await q<{exchangeId: string; hash: string}>(
+      this.db,
+      `SELECT detail::jsonb->>'exchangeId' AS "exchangeId", hash
+       FROM audit_log
+       WHERE agency_id=$1 AND action='policy_chat.ask'
+       AND detail::jsonb->>'exchangeId'=ANY($2::text[])`,
+      [this.cfg.agencyId, exchangeIds],
+    );
+    return new Map(rows.map(row => [row.exchangeId, row.hash]));
+  }
+
+  private readable(p: Principal) {
+    return readableCaseIds(
+      {db: this.db, agencyId: this.cfg.agencyId, policy: this.policy},
+      p,
     );
   }
 }

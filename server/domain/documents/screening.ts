@@ -184,15 +184,24 @@ export class DocumentScreeningService {
       version: number;
       media_type: string;
       content: Uint8Array | null;
+      scan_status: string;
+      scan_completed_at: Date | null;
     }>(
       this.db,
-      'SELECT version, media_type, content FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
+      `SELECT v.version,v.media_type,v.content,v.scan_status,v.scan_completed_at
+         FROM case_document_versions v
+       JOIN case_documents d ON d.id=v.document_id AND d.agency_id=v.agency_id
+       WHERE v.document_id=$1 AND d.mailroom_withdrawn_at IS NULL ORDER BY v.version DESC LIMIT 1`,
       [doc.id],
     );
-    if (!v?.content)
+    if (
+      !v?.content ||
+      v.scan_status !== 'clean' ||
+      !v.scan_completed_at
+    )
       throw new DomainError(
         'wrong_state',
-        'This document has no content to check',
+        'This document cannot be checked until a clean scan result is recorded.',
         409,
       );
     const latest = await this.latestMeasurement();
@@ -271,7 +280,8 @@ export class DocumentScreeningService {
     }>(
       this.db,
       `SELECT s.id, s.document_id, s.version, s.requirement_code, s.flag_code, s.reason, s.measured, s.status, s.decided_at, s.decision_note, u.display_name AS decided_by, d.title
-      FROM document_screenings s JOIN case_documents d ON d.id=s.document_id LEFT JOIN users u ON u.id=s.decided_by WHERE s.agency_id=$1 AND s.case_id=$2 ORDER BY s.created_at`,
+      FROM document_screenings s JOIN case_documents d ON d.id=s.document_id LEFT JOIN users u ON u.id=s.decided_by
+      WHERE s.agency_id=$1 AND s.case_id=$2 AND d.mailroom_withdrawn_at IS NULL ORDER BY s.created_at`,
       [this.t, caseId],
     );
     return {
@@ -342,10 +352,28 @@ export class DocumentScreeningService {
         'Say why you are dismissing this flag',
         422,
       );
-    await this.db.query(
-      'UPDATE document_screenings SET status=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1',
-      [flagId, b.outcome, p.id, b.note ?? null],
-    );
+    await this.db.transaction(async tx => {
+      if (
+        !(await one(
+          tx,
+          'SELECT 1 FROM case_documents WHERE id=$1 AND agency_id=$2 AND mailroom_withdrawn_at IS NULL FOR UPDATE',
+          [f.document_id, this.t],
+        ))
+      )
+        throw new DomainError('not_found', 'Flag not found', 404);
+      if (
+        !(await one(
+          tx,
+          "UPDATE document_screenings SET status=$2,decided_by=$3,decided_at=now(),decision_note=$4 WHERE id=$1 AND status='open' RETURNING id",
+          [flagId, b.outcome, p.id, b.note ?? null],
+        ))
+      )
+        throw new DomainError(
+          'already_decided',
+          'This flag already has a decision',
+          409,
+        );
+    });
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,

@@ -38,7 +38,7 @@ const STATE: Record<string, string> = {
   disposed: 'Disposed of',
 };
 
-async function save(docId: string, version: number) {
+export async function downloadCaseDocument(docId: string, version: number) {
   try {
     const r = await api<{
       contentBase64: string;
@@ -304,12 +304,20 @@ export function DocumentFiles({
                       Version {v.version}: {v.fileName}{' '}
                       {v.disposed ? (
                         '(file disposed of)'
+                      ) : v.scanStatus !== 'clean' ? (
+                        <span className="text-sm text-muted-foreground">
+                          {v.scanStatus === 'infected'
+                            ? 'Blocked by the scanner'
+                            : v.scanStatus === 'failed'
+                              ? 'Scan failed; file remains blocked'
+                              : 'Waiting for a clean scan'}
+                        </span>
                       ) : (
                         <Button
                           variant="link"
                           size="sm"
                           aria-label={`Download version ${v.version} of ${d.title}`}
-                          onClick={() => save(d.id, v.version)}
+                          onClick={() => downloadCaseDocument(d.id, v.version)}
                         >
                           Download
                         </Button>

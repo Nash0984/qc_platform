@@ -741,3 +741,31 @@ mtime_ms = 1795265080838
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/ee2d2d69-cf5e-445c-a733-bb3cc1908dd1/f9539f8a-5977-45c1-aee5-389cbc6f9bfc"
 storage_version_token = "1795265104381141"
 content_type = "text/html"
+
+[[outputs]]
+id = "yL7nCnHqx4EgClsctafYQ"
+uri = "file://generated-artifacts/reports/verification/workspace-home.png"
+type = "image"
+title = "Redesigned staff Home"
+description = "Desktop capture from the running application with isolated test records."
+logical_id = "8cf03b21-56fb-4cad-af72-b414ec24e753"
+content_hash = "sha256:d05108fc8987d39cd40315ffbf48051c5a8e11a2e3d9cb2e62b10803528b72ec"
+size = 191814
+mtime_ms = 1795375646897
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/8cf03b21-56fb-4cad-af72-b414ec24e753/a019329a-56ad-42dd-9fad-0523999f4f93"
+storage_version_token = "1795375913505355"
+content_type = "image/png"
+
+[[outputs]]
+id = "Bii4CWchzJPmbSj7w_mVE"
+uri = "file://generated-artifacts/reports/verification/workspace-public-glossary.jpg"
+type = "image"
+title = "Redesigned public glossary"
+description = "Phone-sized capture of the running Replit preview."
+logical_id = "f3acd9f3-e623-40ce-99a0-5fe54bfb54f4"
+content_hash = "sha256:775ee2f27f96e210c0450cef1e4f5b3d9323ec987f0a5a5516424e1890d9a213"
+size = 49932
+mtime_ms = 1795375895336
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f3acd9f3-e623-40ce-99a0-5fe54bfb54f4/b4dc6217-e55e-4543-a964-4664f9278eee"
+storage_version_token = "1795375914829806"
+content_type = "image/jpeg"

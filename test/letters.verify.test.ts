@@ -23,6 +23,7 @@ import {createServer} from 'node:http';
 import {readdirSync, readFileSync} from 'node:fs';
 import {AgencyConfigSchema} from '../server/config.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
+import {WhiteLabelService} from '../server/domain/white_label.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {CallCenterService} from '../server/domain/callcenter.js';
@@ -184,6 +185,36 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
     Number(chk.grade) <= 8,
     'the saved letter grade is within the limit',
   );
+});
+
+test('an agency branding override appears in the generated notice and printed return address', async () => {
+  const w = await world();
+  const admin = await w.P('admin@demo.example');
+  const whiteLabel = new WhiteLabelService(w.db, w.cfg, w.audit);
+  const saved = await whiteLabel.branding();
+  await whiteLabel.updateBranding(admin, {
+    ...saved.savedOverrides,
+    agency: 'North County Benefits Office',
+    returnAddress: '100 Civic Plaza\nNorth City, ST 12345',
+  });
+  await w.approve({
+    summary: 'We need papers from you for review {{review_no}}.',
+    body: '{{agency_name}}\n{{return_address}}\nDear {{household_head}}, please send your pay stubs by {{response_due}}.',
+  });
+  await w.setAddress(w.cases[0].id, ADDR_OK);
+  const made = await w.letters.generate(w.r1, {
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+    sentOn: LETTER_DAY,
+  });
+  assert.equal(made.letterIds.length, 1);
+  const rendered = (
+    await w.db.query<{rendered: string}>(
+      'SELECT rendered FROM letters WHERE id=$1',
+      [made.letterIds[0]],
+    )
+  ).rows[0].rendered;
+  assert.match(rendered, /North County Benefits Office/);
+  assert.match(rendered, /100 Civic Plaza\nNorth City, ST 12345/);
 });
 
 test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline, then the other taglines', async () => {
@@ -557,7 +588,28 @@ async function callbackWorld(t: {after: (fn: () => void) => void}) {
     if (key === undefined) delete process.env.CALL_HASH_KEY;
     else process.env.CALL_HASH_KEY = key;
   });
-  const w = await world();
+  const w = await world(c => {
+    if (c.deploymentProfile) {
+      c.deploymentProfile.availableModules = [
+        ...new Set([
+          ...c.deploymentProfile.availableModules,
+          'call-center' as const,
+        ]),
+      ];
+      c.deploymentProfile.defaultModules = [
+        ...new Set([
+          ...c.deploymentProfile.defaultModules,
+          'call-center' as const,
+        ]),
+      ];
+      c.deploymentProfile.editableModules = [
+        ...new Set([
+          ...c.deploymentProfile.editableModules,
+          'call-center' as const,
+        ]),
+      ];
+    }
+  });
   const calls = new CallCenterService(w.db, w.cfg, w.audit);
   const own = w.cases[0];
   await w.db.query(
@@ -736,6 +788,8 @@ function childEnvs(): string[][] {
   };
   return [...parent.keys()].filter(mine).flatMap(pid => {
     try {
+      const processName = readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
+      if (!/^(chrome|chromium)([-\s]|$)/i.test(processName)) return [];
       return [
         readFileSync(`/proc/${pid}/environ`, 'utf8')
           .split('\0')

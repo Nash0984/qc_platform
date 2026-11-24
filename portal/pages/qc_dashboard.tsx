@@ -80,7 +80,11 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
     : [];
   return (
     <>
-      <PageHead title="QC summary" />
+      <PageHead
+        featured
+        title="QC summary"
+        sub="Check review progress, approaching deadlines, and where errors are occurring."
+      />
       <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
         <Stat label="In progress" value={open.length - pending.length} />
         <Stat

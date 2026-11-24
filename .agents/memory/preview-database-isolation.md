@@ -1,23 +1,21 @@
 ---
 name: Preview database isolation
-description: Protect the imported QC Platform preview from injected database URLs.
+description: Local development migrations update the workspace database without selecting a customer or production database.
 ---
 
-For setup work, the preview must use an isolated PGlite folder with synthetic
-records. The app selects an external database when `DATABASE_URL` or
-`DATABASE_URL_DIRECT` is present, even if `QCP_DB_DIR` is set; unset both before
-starting.
+The local PGlite database in this workspace is a legitimate development
+database; repository migrations update its schema. This does not identify or
+authorize any customer or production database. Keep preview data isolated and
+retain existing seeded rules unless cleanup is separately approved.
 
-The owner decided on November 10, 2026 to keep the 972 existing seeded rule
-records unchanged. Any cleanup must be handled as a separate, reviewed task
-with explicit owner approval.
+**Why:** The owner clarified that migrations update the database already present
+in the local workspace. A local schema update and selection of deployment
+infrastructure are separate decisions.
 
-**Why:** The records matched the earlier startup count and were all marked as
-seeded. Removing them could affect a database in use.
-
-**How to apply:** Keep preview and tests on isolated synthetic stores. Never
-query or mutate an unknown connection without explicit user direction. Preserve
-the existing seeded rules unless a separate cleanup is explicitly approved.
+**How to apply:** use repository migrations for local schema changes. Use the
+existing procurement requirements and explicit owner decisions to determine a
+deployment's actual database; never infer a production target from local
+development setup or copy local data to production.
 
 Run Chromium checks separately from the full embedded-database regression suite.
 **Why:** Running both concurrently in this workspace exhausted browser resources;

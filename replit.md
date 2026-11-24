@@ -5,6 +5,13 @@ local PGlite database and authentication. The Replit preview serves the existing
 React portal through the existing Fastify server; it does not use a mockup or
 another product's services.
 
+## Where application files belong
+
+- `portal/pages/`: routed screens and styles owned by one screen, such as the policy manual and public glossary.
+- `portal/components/app/`: shared product layouts and components, such as the staff workspace and sign-in frame. Generic controls belong in `portal/components/ui/`.
+- `server/routes/` and `server/domain/`: HTTP endpoints and server-side business behavior, respectively.
+- `test/`: executable checks. `generated-artifacts/` holds local screenshots and test outputs; `research/` holds reference material, not application runtime code.
+
 ## Git branch roles
 
 Keep this shared application checkout on local `main`, tracking `origin/main`.

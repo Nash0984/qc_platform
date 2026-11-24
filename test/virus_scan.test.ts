@@ -23,6 +23,7 @@ import {DocumentService} from '../server/domain/documents/service.js';
 import {
   readReply,
   scanForViruses,
+  type DocumentScanner,
 } from '../server/domain/documents/virus_scan.js';
 import {
   AgencyConfigSchema,
@@ -539,13 +540,129 @@ test(
   },
 );
 
-test('a production deployment must name its scanner, reach it over TLS, and list its host', () => {
+test('asynchronous scans remain quarantined through outages, recover idempotently, and never release infected files', async t => {
+  const e = await bootWorld();
+  t.after(async () => {
+    await e.app.close();
+    await e.db.close();
+  });
+  const seeded = await seedDemo(e.db, e.cfg, e.auth, e.svc, SEED_CASES);
+  const reviewer = await e.auth.principalOf(
+    seeded.ids['reviewer1@demo.example'],
+    SIGN_IN_LEVEL,
+    new Date(),
+  );
+  const administrator = await e.auth.principalOf(
+    seeded.ids['admin@demo.example'],
+    SIGN_IN_LEVEL,
+    new Date(),
+  );
+  const caseId = (await e.svc.list(reviewer))[0].id;
+  let nextVerdict: 'pending' | 'clean' | 'virus_found' = 'pending';
+  let reference = 0;
+  const scanner: DocumentScanner = {
+    id: 'test-async',
+    async scan() {
+      reference++;
+      return {outcome: 'pending', reference: `job-${reference}`};
+    },
+    async poll() {
+      if (nextVerdict === 'clean') return {outcome: 'clean'};
+      if (nextVerdict === 'virus_found')
+        return {outcome: 'virus_found', signatures: [SIGNATURE]};
+      return {outcome: 'pending', reference: `job-${reference}`};
+    },
+  };
+  const docs = new DocumentService(
+    e.db,
+    e.cfg,
+    e.audit,
+    () => '2026-10-14',
+    scanner,
+  );
+  const file = (title: string) => ({
+    docType: 'PAYSTUB',
+    title,
+    fileName: `${title}.pdf`,
+    mediaType: 'application/pdf',
+    contentBase64: Buffer.from('%PDF-1.4 deferred scan test').toString(
+      'base64',
+    ),
+  });
+
+  const held = await docs.upload(reviewer, caseId, file('Held pay record'));
+  const scanStatus = async (documentId: string) =>
+    (await docs.list(reviewer, caseId)).find(d => d.id === documentId)!
+      .versions[0]!.scanStatus;
+  assert.deepEqual(held.scan, {status: 'pending'});
+  assert.equal(held.checks, null);
+  await assert.rejects(
+    docs.download(reviewer, held.documentId),
+    (error: {code?: string}) => error.code === 'scan_not_clean',
+  );
+  assert.equal(await scanStatus(held.documentId), 'pending');
+  await assert.rejects(
+    docs.listScanJobs(reviewer),
+    (error: {status?: number}) => error.status === 403,
+  );
+  const jobs = await docs.listScanJobs(administrator);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0]!.status, 'pending');
+
+  assert.deepEqual(await docs.processPendingScans(), {
+    checked: 1,
+    clean: 0,
+    infected: 0,
+    deferred: 1,
+  });
+  assert.equal(
+    await scanStatus(held.documentId),
+    'unavailable',
+  );
+  await docs.retryScanJob(administrator, jobs[0]!.id);
+  nextVerdict = 'clean';
+  assert.deepEqual(await docs.processPendingScans(), {
+    checked: 1,
+    clean: 1,
+    infected: 0,
+    deferred: 0,
+  });
+  assert.ok((await docs.download(reviewer, held.documentId)).contentBase64);
+  assert.deepEqual(await docs.processPendingScans(), {
+    checked: 0,
+    clean: 0,
+    infected: 0,
+    deferred: 0,
+  });
+
+  nextVerdict = 'pending';
+  const infected = await docs.upload(
+    reviewer,
+    caseId,
+    file('Blocked pay record'),
+  );
+  nextVerdict = 'virus_found';
+  assert.deepEqual(await docs.processPendingScans(), {
+    checked: 1,
+    clean: 0,
+    infected: 1,
+    deferred: 0,
+  });
+  assert.equal(
+    await scanStatus(infected.documentId),
+    'infected',
+  );
+  await assert.rejects(
+    docs.download(reviewer, infected.documentId),
+    (error: {code?: string}) => error.code === 'scan_not_clean',
+  );
+});
+
+test('a scanner is optional at deployment startup, but a configured ClamAV adapter must use TLS and an allowed host', () => {
   const c = loadStateConfig('demo');
   c.environment = 'production';
   delete c.documents.virusScan;
-  assert.ok(
-    validateInvariants(c).some(m => m.includes('must name its ClamAV server')),
-  );
+  assert.ok(!validateInvariants(c).some(m => m.includes('documents.virusScan')));
   c.documents.virusScan = {
     url: 'tcp://clamav.example.gov:3310',
     timeoutMs: PROD_MS,

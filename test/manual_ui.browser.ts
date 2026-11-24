@@ -27,7 +27,7 @@ TEST FIXTURE ONLY. ${first} No policy guidance or case decisions.
 TEST FIXTURE ONLY. This section exercises a linked engine expression only.
 `;
 
-test('the living manual presents source-grounded chat alongside the source', async () => {
+test('the living manual combines chat, sources, and rules in a responsive workspace', async () => {
   assert.ok(
     [
       'DATABASE_URL',
@@ -121,10 +121,15 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await page
       .getByRole('heading', {name: 'Living policy manual'})
       .waitFor({timeout: 30_000});
-    await page.getByRole('heading', {name: 'Policy chat'}).waitFor();
+    await page.getByRole('heading', {name: 'Ask about policy'}).waitFor();
     assert.ok(
       await page.getByText('Advisory only', {exact: true}).isVisible(),
       'the chat is clearly labeled as advisory',
+    );
+    assert.equal(
+      await page.locator('#manual-conversation .pc-thread-list').isVisible(),
+      false,
+      'the embedded manual does not reserve space for a hidden conversation list',
     );
     await page
       .getByText('TEST FIXTURE ONLY.', {exact: false})
@@ -161,6 +166,34 @@ test('the living manual presents source-grounded chat alongside the source', asy
       'keyboard focus stays visible',
     );
     await page.getByText('Current edition', {exact: true}).waitFor();
+    const contextSummary = page.locator('.pc-composer-context > summary');
+    await contextSummary.click();
+    assert.ok(
+      await page.getByLabel('Policy as of').isVisible(),
+      'date selection remains available in the optional context controls',
+    );
+    await contextSummary.click();
+    const suggestionPresentation = await page.evaluate<{
+      borderWidth: string;
+      minHeight: string;
+    }>(`(() => {
+      const suggestion = document.querySelector('.pc-suggestions button');
+      if (!suggestion) return null;
+      const style = getComputedStyle(suggestion);
+      return {borderWidth: style.borderTopWidth, minHeight: style.minHeight};
+    })()`);
+    assert.deepEqual(
+      suggestionPresentation,
+      {borderWidth: '0px', minHeight: '44px'},
+      'embedded prompts look like lightweight links and keep a 44px touch target',
+    );
+    const desktopComposer = await page.locator('#chat-q').boundingBox();
+    assert.ok(
+      desktopComposer &&
+        desktopComposer.y >= 0 &&
+        desktopComposer.y + desktopComposer.height <= 900,
+      'desktop question composer is available without scrolling through the manual',
+    );
     for (const width of [1024, 1280, 1440, 1920]) {
       await page.setViewportSize({width, height: 900});
       const sourceWidth = await page.evaluate<number>(
@@ -177,6 +210,36 @@ test('the living manual presents source-grounded chat alongside the source', asy
         `manual stays within the viewport at ${width}px`,
       );
     }
+    const desktopReader = await page.locator('#manual-reader').boundingBox();
+    const desktopChat = await page
+      .locator('#manual-conversation')
+      .boundingBox();
+    assert.ok(
+      desktopReader && desktopChat && desktopChat.x < desktopReader.x,
+      'the conversation leads the source in the side-by-side workspace',
+    );
+    const desktopPresentation = await page.evaluate<{
+      headerRadius: string;
+      headerShadow: string;
+      conversationRadius: string;
+      conversationShadow: string;
+    }>(`(() => {
+      const header = document.querySelector('.pm-manual > .workspace-page-head');
+      const conversation = document.querySelector('#manual-conversation');
+      if (!header || !conversation) return null;
+      return {
+        headerRadius: getComputedStyle(header).borderRadius,
+        headerShadow: getComputedStyle(header).boxShadow,
+        conversationRadius: getComputedStyle(conversation).borderRadius,
+        conversationShadow: getComputedStyle(conversation).boxShadow,
+      };
+    })()`);
+    assert.deepEqual(desktopPresentation, {
+      headerRadius: '0px',
+      headerShadow: 'none',
+      conversationRadius: '0px',
+      conversationShadow: 'none',
+    });
     await page.setViewportSize({width: 1280, height: 900});
     await page.evaluate('window.scrollTo(0, 0)');
     await page.screenshot({
@@ -210,6 +273,20 @@ test('the living manual presents source-grounded chat alongside the source', asy
 
     await page.setViewportSize({width: 390, height: 844});
     await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
+    await page.evaluate('window.scrollTo(0, 0)');
+    await page.screenshot({
+      path: `${out}/living-policy-manual-phone-chat-start.png`,
+    });
+    const phoneComposer = await page.locator('#chat-q').boundingBox();
+    const phoneSend = await page.locator('.pc-send-button').boundingBox();
+    assert.ok(
+      phoneComposer &&
+        phoneComposer.y >= 0 &&
+        phoneComposer.y + phoneComposer.height <= 844 &&
+        phoneSend &&
+        phoneSend.y + phoneSend.height <= 844,
+      'phone question field and send button are available without scrolling through the manual',
+    );
     const menu = page.getByRole('button', {name: /Contents/});
     assert.ok(
       await menu.isVisible(),
@@ -247,6 +324,14 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await page
       .getByRole('button', {name: 'Ask about this section'})
       .first()
+      .press('Enter');
+    await page.locator('#chat-q:focus').waitFor();
+    await page.getByText(/Question context: Section 1220/).waitFor();
+    await page.getByRole('button', {name: 'Return to section'}).press('Enter');
+    await page.locator('#s-1220:focus').waitFor();
+    await page
+      .getByRole('button', {name: 'Ask about this section'})
+      .first()
       .click();
     let chatFocused = false;
     for (let attempt = 0; attempt < 20 && !chatFocused; attempt++) {
@@ -259,6 +344,18 @@ test('the living manual presents source-grounded chat alongside the source', asy
       chatFocused,
       true,
       'asking about a section moves focus to the embedded conversation on phone',
+    );
+    await page.waitForFunction(
+      "() => { const input = document.getElementById('chat-q'); if (!input) return false; const box = input.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }",
+      undefined,
+      {timeout: 5_000},
+    );
+    assert.equal(
+      await page.evaluate(
+        'document.activeElement === document.getElementById("chat-q")',
+      ),
+      true,
+      'the focused question field is visible after a section starts a question',
     );
     await page.evaluate('window.scrollTo(0, 0)');
     await page.screenshot({
@@ -273,6 +370,13 @@ test('the living manual presents source-grounded chat alongside the source', asy
     assert.ok(
       tabletNoOverflow,
       'tablet layout has no horizontal page overflow',
+    );
+    assert.equal(
+      await page.evaluate<string>(
+        'getComputedStyle(document.querySelector("#manual-conversation")).borderBottomWidth',
+      ),
+      '1px',
+      'the conversation and reader stack with a simple divider on a tablet',
     );
     assert.ok(
       await page.getByRole('button', {name: /contents/i}).isVisible(),
@@ -310,6 +414,7 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await page.getByRole('tab', {name: 'Read and ask'}).click();
 
     const question = page.getByLabel('Your question');
+    await page.locator('.pc-composer-context > summary').click();
     const policyDate = page.getByLabel('Policy as of', {exact: true});
     const prompt = 'What does section 1220 say about the synthetic edition?';
     await policyDate.fill('2026-06-30');
@@ -384,6 +489,18 @@ test('the living manual presents source-grounded chat alongside the source', asy
     assert.ok(
       await conversation.locator('.pc-turn').isVisible(),
       'the user and assistant turns remain visible on a phone',
+    );
+    const citationStyle = await page
+      .locator('#manual-conversation .pc-source-label')
+      .first()
+      .evaluate(el => {
+        const style = el.ownerDocument.defaultView!.getComputedStyle(el);
+        return {whiteSpace: style.whiteSpace, overflowWrap: style.overflowWrap};
+      });
+    assert.deepEqual(
+      citationStyle,
+      {whiteSpace: 'normal', overflowWrap: 'anywhere'},
+      'source labels wrap instead of hiding citation text on a phone',
     );
     assert.ok(
       await page.evaluate<boolean>(
@@ -485,6 +602,7 @@ test('the living manual presents source-grounded chat alongside the source', asy
     const llmSwitch = adminPage.getByRole('switch', {
       name: 'Use language-model assistance with rule-engine results',
     });
+    await adminPage.locator('.pc-admin-settings > summary').click();
     await llmSwitch.waitFor();
     const waitForSwitch = async (expected: string) => {
       let actual = await llmSwitch.getAttribute('aria-checked');
@@ -508,11 +626,96 @@ test('the living manual presents source-grounded chat alongside the source', asy
     await adminPage.getByRole('button', {name: 'Save setting'}).click();
     await waitForSwitch('true');
     await adminContext.close();
+    const reviewerJar = await e.signin('reviewer1@demo.example');
+    const reviewerContext = await browser.newContext();
+    await attachApplication(reviewerContext, e.app);
+    const reviewerCookie = reviewerJar.cookie!.indexOf('=');
+    await reviewerContext.addCookies([
+      {
+        name: reviewerJar.cookie!.slice(0, reviewerCookie),
+        value: reviewerJar.cookie!.slice(reviewerCookie + 1),
+        url: BASE_URL,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const reviewerPage = await reviewerContext.newPage();
+    reviewerPage.on('pageerror', error => errors.push(error.message));
+    await reviewerPage.setViewportSize({width: 390, height: 844});
+    await reviewerPage.goto(`${BASE_URL}/#/manual`);
+    await reviewerPage
+      .getByRole('heading', {name: 'Living policy manual'})
+      .waitFor({timeout: 30_000});
+    await reviewerPage.locator('.pc-composer-context > summary').click();
+    const caseSelect = reviewerPage.getByLabel('About case');
+    assert.ok(
+      (await caseSelect.locator('option').count()) > 1,
+      'the assigned reviewer has an isolated case for an advisory calculation',
+    );
+    await caseSelect.selectOption({index: 1});
+    const reviewerConversation = reviewerPage.locator('#manual-conversation');
+    const calculate = reviewerConversation.getByRole('button', {
+      name: 'Calculate SNAP eligibility',
+    });
+    await calculate.click();
+    const engineResults = reviewerConversation
+      .getByRole('region', {
+        name: "Deterministic results from QC's rules engine",
+      })
+      .first();
+    await engineResults.waitFor({timeout: 30_000});
+    await reviewerConversation
+      .locator('.pc-turn')
+      .last()
+      .locator('.pc-audit')
+      .waitFor({timeout: 30_000});
+    await calculate.click();
+    await reviewerConversation
+      .locator('.pc-turn')
+      .last()
+      .locator('.pc-audit')
+      .waitFor({timeout: 30_000});
+    assert.match(
+      await engineResults.innerText(),
+      /QC rules-engine results[\s\S]*deterministic rules engine[\s\S]*does not calculate or change them/i,
+      'deterministic values are distinguished from language-model wording',
+    );
+    assert.match(
+      await reviewerConversation.innerText(),
+      /Advisory only[\s\S]*a person decides/i,
+      'case calculations remain advisory and preserve the human decision boundary',
+    );
+    await reviewerPage.screenshot({
+      path: `${out}/living-policy-manual-rules-engine-phone.png`,
+      animations: 'disabled',
+    });
+    const reviewerTranscript = reviewerConversation.locator('.pc-transcript');
+    assert.ok(
+      await reviewerTranscript.evaluate(
+        el => el.scrollHeight > el.clientHeight + 72,
+      ),
+      'the reviewer transcript has enough content to exercise its scroll controls',
+    );
+    await reviewerTranscript.evaluate(el => {
+      el.scrollTop = 0;
+    });
+    const latestButton = reviewerConversation.getByRole('button', {
+      name: 'Jump to the latest response',
+    });
+    await latestButton.waitFor();
+    await latestButton.click();
+    await reviewerPage.waitForFunction(
+      "() => { const el = document.querySelector('#manual-conversation .pc-transcript'); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 72; }",
+    );
+    assert.equal(errors.length, 0, 'the browser reported no page errors');
+    await reviewerContext.close();
     results.push({
       viewport: 'desktop',
       noOverflow: desktopNoOverflow,
       sourceAndRules: true,
       sharedStreamingChat: true,
+      caseCalculationDisclosure: true,
+      manualTranscriptFollowControls: true,
       flagsAndSetup: true,
       legacyChatRouteUsesManual: true,
       agencyAdminLlmSwitch: true,

@@ -43,11 +43,11 @@ The user says the U.S. program, jurisdiction, agency, and product universe is no
 
 **How to apply:** Derive coverage from the live or captured register, keep source identity and tenant identity distinct, make unknown values first-class, and verify that new configurations can use the existing rules, permissions, and evidence contracts.
 
-The owner emphasized that SNAP-first delivery must preserve existing functionality across the portfolio, especially Medicaid. The full competitive product is the goal, not a SNAP-only release or a high-level feature list.
+The owner reiterates that SNAP QC is QC Platform's first focus because of its immediate product relevance after 2025 legislation, not the product boundary. The white-label platform should also include Medicaid and other services as transparent, source-backed value-add, not a black box or a research-only promise. The full product is the goal, not a SNAP-only release or a high-level feature list.
 
-**Why:** A bounded first delivery can be useful without narrowing the overall product or dropping functionality the competitive research already identifies.
+**Why:** The owner says SNAP QC is first because it is the most immediately applicable focus, while the white-label value also depends on Medicaid and other services.
 
-**How to apply:** Keep Medicaid explicit in the benefits and independent QC roadmaps. Trace specific competitive requirements to existing product workflows and their evidence, distinguish coverage checks from missing implementations, and preserve existing program functionality when delivering a program-specific change.
+**How to apply:** Keep SNAP QC first without narrowing product scope. Trace existing Medicaid and other program workflows, then connect only validated program, jurisdiction and effective-date rules to the shared engine with sources and uncovered areas visible. Distinguish coverage checks from missing implementations; do not treat research candidates as active policy.
 
 For cross-repository rules inventory work, substantive benefit/tax rule bodies, axioms, parameters, calculations, ontologies and process logic are the core deliverable. Source viewers, architecture documents and SQL storage-integrity reviews support that work; they must not displace it or be presented as its completion.
 

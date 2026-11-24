@@ -24,7 +24,11 @@ import {
 } from './reference.js';
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
 import {IMAGE_FORMATS, pictureHeader, tooManyPixels} from './screen_file.js';
-import {scanForViruses} from './virus_scan.js';
+import {
+  ClamAvDocumentScanner,
+  type DocumentScanner,
+  type ScanResult,
+} from './virus_scan.js';
 
 const ymd = (v: unknown): string | null =>
   v === null || v === undefined
@@ -45,6 +49,38 @@ export const DATE = z
 export const documentHash = (b: Buffer) =>
   createHash('sha256').update(b).digest('hex');
 const sha = documentHash;
+
+const ProviderScanResultSchema = z.discriminatedUnion('outcome', [
+  z.strictObject({outcome: z.literal('clean')}),
+  z.strictObject({
+    outcome: z.literal('virus_found'),
+    signatures: z.array(z.string().trim().min(1).max(120)).max(20),
+  }),
+  z.strictObject({
+    outcome: z.literal('pending'),
+    reference: z.string().min(1).max(256).regex(/^[^\u0000-\u001f\u007f]+$/),
+  }),
+  z.strictObject({
+    outcome: z.literal('unavailable'),
+    reason: z.string().max(200),
+  }),
+]);
+
+export type ScanReceipt =
+  | {status: 'clean'; providerId: string; completedAt: string}
+  | {status: 'pending'; providerId: string; reference: string};
+
+export interface PreparedDocumentFile {
+  bytes: Buffer;
+  scan: ScanReceipt;
+}
+
+const SCAN_SERVICE_PRINCIPAL: Principal = {
+  id: 'system:document-scan',
+  kind: 'service',
+  roles: ['service'],
+  aal: 0,
+};
 
 /** Bytes must look like what the upload says they are. A mismatch is refused, never trusted. Pictures are checked by sharp's reading of the header (`pictureHeader`). */
 const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
@@ -101,6 +137,7 @@ interface CaseRow {
 export class DocumentService {
   readonly policy: Policy;
   private seeded = false;
+  private readonly injectedScanner: DocumentScanner | null | undefined;
   /** Set by the app: runs after each upload (document screening, X-5.1) and returns what it found. */
   afterUpload?: (
     p: Principal,
@@ -115,8 +152,17 @@ export class DocumentService {
     private cfg: AgencyConfig,
     private audit: Audit,
     private today: () => string,
+    scanner?: DocumentScanner | null,
   ) {
     this.policy = new Policy(cfg);
+    this.injectedScanner = scanner;
+  }
+  private get scanner(): DocumentScanner | null {
+    if (this.injectedScanner !== undefined) return this.injectedScanner;
+    const setting = this.cfg.documents.virusScan;
+    return setting
+      ? new ClamAvDocumentScanner(setting, this.cfg.outboundHosts)
+      : null;
   }
   private get t() {
     return this.cfg.agencyId;
@@ -130,22 +176,75 @@ export class DocumentService {
     return Math.ceil(this.maxBytes() / 3) * 4 + JSON_ROOM;
   }
 
-  /** Refuses the upload unless the jurisdiction's ClamAV server says the file is clean. Missing configuration fails closed in every environment. */
+  /** Refuses missing or unclear results; a pending result is accepted only as a quarantine receipt. */
   private async virusCheck(
     p: Principal,
     resourceId: string,
     bytes: Buffer,
     resourceType: 'case' | 'mailroom_batch',
-  ) {
-    const setting = this.cfg.documents.virusScan;
-    if (!setting)
+  ): Promise<ScanReceipt> {
+    const scanner = this.scanner;
+    if (!scanner) {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'document.scan_unavailable',
+        resourceType,
+        resourceId,
+        outcome: 'failure',
+        detail: {reason: 'provider_not_configured'},
+      });
       throw new DomainError(
         'scan_unavailable',
-        'The virus scanner is not configured, so the file was not saved. Ask the platform administrator to configure the agency-approved scanner.',
+        'The document scanner is not configured, so the file was not saved. Ask the platform operator to configure an approved scanner.',
         503,
       );
-    const r = await scanForViruses(bytes, setting, this.cfg.outboundHosts);
-    if (r.outcome === 'clean') return;
+    }
+    const provider = z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-z0-9][a-z0-9._-]*$/)
+      .safeParse(scanner.id);
+    if (!provider.success) {
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'document.scan_unavailable',
+        resourceType,
+        resourceId,
+        outcome: 'failure',
+        detail: {reason: 'invalid_provider_identifier'},
+      });
+      throw new DomainError(
+        'scan_unavailable',
+        'The configured document scanner has an invalid provider identifier.',
+        503,
+      );
+    }
+    let result: unknown;
+    try {
+      result = await scanner.scan(bytes);
+    } catch {
+      result = null;
+    }
+    const parsed = ProviderScanResultSchema.safeParse(result);
+    const r: ScanResult = parsed.success
+      ? parsed.data
+      : {outcome: 'unavailable', reason: 'invalid provider result'};
+    if (r.outcome === 'clean')
+      return {
+        status: 'clean',
+        providerId: provider.data,
+        completedAt: new Date().toISOString(),
+      };
+    if (r.outcome === 'pending') {
+      return {
+        status: 'pending',
+        providerId: provider.data,
+        reference: r.reference,
+      };
+    }
     if (r.outcome === 'virus_found') {
       await this.audit.append({
         actorId: p.id,
@@ -166,6 +265,20 @@ export class DocumentService {
         422,
       );
     }
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'document.scan_unavailable',
+      resourceType,
+      resourceId,
+      outcome: 'failure',
+      detail: {
+        reason:
+          r.reason === 'invalid provider result'
+            ? 'invalid_provider_result'
+            : 'provider_unavailable',
+      },
+    });
     throw new DomainError(
       'scan_unavailable',
       'The virus scanner did not answer, so the file was not saved. Try again in a few minutes. If it keeps happening, tell the platform team.',
@@ -291,7 +404,7 @@ export class DocumentService {
     p: Principal,
     docId: string,
     action: string,
-    opts: {review?: boolean} = {},
+    opts: {review?: boolean; retention?: boolean} = {},
   ) {
     const d = await one<{
       id: string;
@@ -316,10 +429,12 @@ export class DocumentService {
       scheduled_for_disposal: boolean;
       uploaded_by: string;
       created_at: Date;
-    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2', [
-      docId,
-      this.t,
-    ]);
+    }>(
+      this.db,
+      `SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2
+      AND ($3::boolean OR mailroom_withdrawn_at IS NULL)`,
+      [docId, this.t, !!opts.retention],
+    );
     if (!d) throw new DomainError('not_found', 'Document not found', 404);
     await this.caseFor(p, d.case_id, action, opts);
     return d;
@@ -348,7 +463,8 @@ export class DocumentService {
     resourceId: string,
     b: Pick<z.infer<typeof UploadSchema>, 'contentBase64' | 'mediaType'>,
     resourceType: 'case' | 'mailroom_batch' = 'case',
-  ) {
+    options: {allowPending?: boolean} = {},
+  ): Promise<PreparedDocumentFile> {
     if (
       !/^[A-Za-z0-9+/]+={0,2}$/.test(b.contentBase64) ||
       b.contentBase64.length % 4 !== 0
@@ -380,8 +496,14 @@ export class DocumentService {
           413,
         );
     } else if (!SIGNATURES.get(b.mediaType)?.(bytes)) throw mismatch();
-    await this.virusCheck(p, resourceId, bytes, resourceType);
-    return bytes;
+    const scan = await this.virusCheck(p, resourceId, bytes, resourceType);
+    if (scan.status === 'pending' && !options.allowPending)
+      throw new DomainError(
+        'async_scan_pending',
+        'The document scanner accepted the file for asynchronous review. This workflow cannot use it until a clean result is recorded; retry after the scan is complete.',
+        409,
+      );
+    return {bytes, scan};
   }
 
   async createDocument(
@@ -427,9 +549,15 @@ export class DocumentService {
     version: number,
     b: {fileName: string; mediaType: string},
     bytes: Buffer,
+    scan: ScanReceipt,
+    requirementCode = '',
   ) {
     await tx.query(
-      'INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      `INSERT INTO case_document_versions
+       (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,
+        content,uploaded_by,malware_scanned_at,scan_status,scan_provider,scan_reference,
+        scan_completed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
       [
         randomUUID(),
         docId,
@@ -441,8 +569,28 @@ export class DocumentService {
         sha(bytes),
         bytes,
         p.id,
+        scan.status === 'clean' ? scan.completedAt : null,
+        scan.status,
+        scan.providerId,
+        scan.status === 'pending' ? scan.reference : null,
+        scan.status === 'clean' ? scan.completedAt : null,
       ],
     );
+    if (scan.status === 'pending')
+      await tx.query(
+        `INSERT INTO document_scan_jobs
+         (id,agency_id,document_id,version,provider_id,provider_reference,requirement_code)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          randomUUID(),
+          this.t,
+          docId,
+          version,
+          scan.providerId,
+          scan.reference,
+          requirementCode,
+        ],
+      );
   }
 
   async upload(p: Principal, caseId: string, input: unknown) {
@@ -462,7 +610,10 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
-    const bytes = await this.prepareFile(p, caseId, b);
+    const prepared = await this.prepareFile(p, caseId, b, 'case', {
+      allowPending: true,
+    });
+    const {bytes, scan} = prepared;
     const hash = sha(bytes);
     const out = await this.db.transaction(async tx => {
       let docId = b.documentId;
@@ -493,7 +644,7 @@ export class DocumentService {
           created_at: Date;
         }>(
           tx,
-          'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 FOR UPDATE',
+          'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND mailroom_withdrawn_at IS NULL FOR UPDATE',
           [docId, this.t, caseId],
         );
         if (!d)
@@ -501,6 +652,18 @@ export class DocumentService {
             'not_found',
             'Document not found on this case',
             404,
+          );
+        if (
+          await one(
+            tx,
+            'SELECT 1 FROM mailroom_work WHERE agency_id=$1 AND linked_document_id=$2',
+            [this.t, docId],
+          )
+        )
+          throw new DomainError(
+            'wrong_state',
+            'Mailroom scans cannot take an uploaded version.',
+            409,
           );
         if (d.state === 'disposed')
           throw new DomainError(
@@ -534,7 +697,16 @@ export class DocumentService {
           title: b.title!,
         });
       }
-      await this.storeVersion(tx, p, docId, version, b, bytes);
+      await this.storeVersion(
+        tx,
+        p,
+        docId,
+        version,
+        b,
+        bytes,
+        scan,
+        b.requirementCode,
+      );
       return {documentId: docId, version};
     });
     await this.log(p, 'document.upload', out.documentId, {
@@ -543,11 +715,321 @@ export class DocumentService {
       contentHash: hash,
       sizeBytes: bytes.length,
       mediaType: b.mediaType,
+      scanStatus: scan.status,
     });
-    const checks = this.afterUpload
-      ? await this.afterUpload(p, out.documentId, b.requirementCode ?? '')
-      : {measured: false, flags: []};
-    return {...out, contentHash: hash, checks};
+    const checks =
+      scan.status === 'clean'
+        ? this.afterUpload
+          ? await this.afterUpload(p, out.documentId, b.requirementCode ?? '')
+          : {measured: false, flags: []}
+        : null;
+    return {
+      ...out,
+      contentHash: hash,
+      scan: {status: scan.status},
+      checks,
+    };
+  }
+
+  /** Polls durable provider jobs; only the first conditional transition can release a quarantined version. */
+  async processPendingScans(limit = 20) {
+    const scanner = this.scanner;
+    if (!scanner) return {checked: 0, clean: 0, infected: 0, deferred: 0};
+    const jobs = await q<{
+      id: string;
+      document_id: string;
+      version: number;
+      provider_id: string;
+      provider_reference: string;
+      requirement_code: string;
+      content: Uint8Array | null;
+      content_hash: string;
+      size_bytes: number;
+      scan_status: string;
+    }>(
+      this.db,
+      `SELECT j.id,j.document_id,j.version,j.provider_id,j.provider_reference,
+              j.requirement_code,v.content,v.content_hash,v.size_bytes,v.scan_status
+       FROM document_scan_jobs j
+       JOIN case_document_versions v
+         ON v.agency_id=j.agency_id AND v.document_id=j.document_id AND v.version=j.version
+       WHERE j.agency_id=$1 AND j.status='pending' AND j.next_attempt_at<=now()
+       ORDER BY j.next_attempt_at,j.submitted_at LIMIT $2`,
+      [this.t, limit],
+    );
+    let clean = 0;
+    let infected = 0;
+    let deferred = 0;
+    for (const job of jobs) {
+      if (job.provider_id !== scanner.id) {
+        await this.deferScan(job.id, 'provider_not_configured');
+        deferred++;
+        continue;
+      }
+      if (
+        !job.content ||
+        sha(Buffer.from(job.content)) !== job.content_hash ||
+        job.scan_status === 'clean'
+      ) {
+        await this.failScan(job.id, job.document_id, job.version);
+        deferred++;
+        continue;
+      }
+      let providerResult: unknown;
+      try {
+        providerResult = await scanner.poll(job.provider_reference);
+      } catch {
+        providerResult = null;
+      }
+      const parsedResult = ProviderScanResultSchema.safeParse(providerResult);
+      const result: ScanResult = parsedResult.success
+        ? parsedResult.data
+        : {outcome: 'unavailable', reason: 'invalid provider result'};
+      if (result.outcome === 'pending' || result.outcome === 'unavailable') {
+        await this.deferScan(job.id, 'provider_unavailable');
+        deferred++;
+        continue;
+      }
+      const finalStatus = result.outcome === 'clean' ? 'clean' : 'infected';
+      const completed = await this.db.transaction(async tx => {
+        const claimed = await one<{id: string}>(
+          tx,
+          `UPDATE document_scan_jobs
+             SET status=$2,attempts=attempts+1,completed_at=now(),last_error=NULL
+           WHERE id=$1 AND agency_id=$3 AND status='pending' RETURNING id`,
+          [job.id, finalStatus, this.t],
+        );
+        if (!claimed) return false;
+        const updated = await one<{version: number}>(
+          tx,
+          `UPDATE case_document_versions
+             SET scan_status=$4,scan_completed_at=now(),
+                 malware_scanned_at=CASE WHEN $4='clean' THEN now() ELSE NULL END
+           WHERE agency_id=$1 AND document_id=$2 AND version=$3
+             AND scan_provider=$5 AND content IS NOT NULL
+             AND content_hash=$6 AND scan_status IN ('pending','unavailable')
+           RETURNING version`,
+          [
+            this.t,
+            job.document_id,
+            job.version,
+            finalStatus,
+            scanner.id,
+            job.content_hash,
+          ],
+        );
+        if (!updated)
+          throw new DomainError(
+            'scan_state_changed',
+            'The quarantined document changed before its scan result was recorded.',
+            409,
+          );
+        const notify = await this.audit.appendIn(tx, {
+          actorId: SCAN_SERVICE_PRINCIPAL.id,
+          actorRoles: SCAN_SERVICE_PRINCIPAL.roles,
+          action:
+            finalStatus === 'clean'
+              ? 'document.scan_clean'
+              : 'document.virus_found',
+          resourceType: 'document',
+          resourceId: job.document_id,
+          outcome: finalStatus === 'clean' ? 'success' : 'failure',
+          detail: {
+            version: job.version,
+            provider: scanner.id,
+            ...(finalStatus === 'infected' && result.outcome === 'virus_found'
+              ? {signatures: result.signatures}
+              : {}),
+          },
+        });
+        return {notify};
+      });
+      if (!completed) continue;
+      completed.notify?.();
+      if (finalStatus === 'clean') {
+        clean++;
+        if (this.afterUpload) {
+          try {
+            await this.afterUpload(
+              SCAN_SERVICE_PRINCIPAL,
+              job.document_id,
+              job.requirement_code,
+            );
+          } catch (error) {
+            console.error(
+              'Document screening did not complete after a clean scan; the document remains clean but screening needs recovery.',
+              error instanceof Error ? error.name : 'unknown error',
+            );
+          }
+        }
+      } else infected++;
+    }
+    return {checked: jobs.length, clean, infected, deferred};
+  }
+
+  private async deferScan(jobId: string, reason: string) {
+    await this.db.transaction(async tx => {
+      await tx.query(
+        `UPDATE document_scan_jobs
+            SET attempts=attempts+1,last_error=$2,
+                next_attempt_at=now()+interval '1 minute'
+          WHERE id=$1 AND agency_id=$3 AND status='pending'`,
+        [jobId, reason, this.t],
+      );
+      const transitioned = await one<{document_id: string; version: number}>(
+        tx,
+        `UPDATE case_document_versions v
+            SET scan_status='unavailable'
+           FROM document_scan_jobs j
+          WHERE j.id=$1 AND j.agency_id=$2 AND j.document_id=v.document_id
+            AND j.version=v.version AND v.agency_id=j.agency_id
+            AND j.status='pending'
+            AND v.scan_status='pending'
+          RETURNING v.document_id,v.version`,
+        [jobId, this.t],
+      );
+      if (transitioned)
+        await this.audit.appendIn(tx, {
+          actorId: SCAN_SERVICE_PRINCIPAL.id,
+          actorRoles: SCAN_SERVICE_PRINCIPAL.roles,
+          action: 'document.scan_unavailable',
+          resourceType: 'document',
+          resourceId: transitioned.document_id,
+          outcome: 'failure',
+          detail: {version: transitioned.version, reason},
+        });
+    });
+  }
+
+  private async failScan(jobId: string, documentId: string, version: number) {
+    await this.db.transaction(async tx => {
+      const failed = await one<{id: string}>(
+        tx,
+        `UPDATE document_scan_jobs SET status='failed',attempts=attempts+1,
+             completed_at=now(),last_error='content_integrity_failure'
+          WHERE id=$1 AND agency_id=$2 AND status='pending' RETURNING id`,
+        [jobId, this.t],
+      );
+      if (!failed) return;
+      await tx.query(
+        `UPDATE case_document_versions SET scan_status='failed'
+          WHERE agency_id=$1 AND document_id=$2 AND version=$3
+            AND scan_status IN ('pending','unavailable')`,
+        [this.t, documentId, version],
+      );
+      await this.audit.appendIn(tx, {
+        actorId: SCAN_SERVICE_PRINCIPAL.id,
+        actorRoles: SCAN_SERVICE_PRINCIPAL.roles,
+        action: 'document.scan_failed',
+        resourceType: 'document',
+        resourceId: documentId,
+        outcome: 'failure',
+        detail: {version, reason: 'content_integrity_failure'},
+      });
+    });
+  }
+
+  async listScanJobs(p: Principal) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'config:admin'))
+      return this.deny(
+        p,
+        'document.scan.list',
+        'Only an agency administrator can review scanner recovery status',
+      );
+    return q<{
+      id: string;
+      document_id: string;
+      version: number;
+      provider_id: string;
+      status: string;
+      attempts: number;
+      last_error: string | null;
+      submitted_at: Date;
+      next_attempt_at: Date;
+    }>(
+      this.db,
+      `SELECT id,document_id,version,provider_id,status,attempts,last_error,
+              submitted_at,next_attempt_at
+         FROM document_scan_jobs WHERE agency_id=$1
+        ORDER BY submitted_at DESC LIMIT 100`,
+      [this.t],
+    );
+  }
+
+  async retryScanJob(p: Principal, jobId: string) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'config:admin'))
+      return this.deny(
+        p,
+        'document.scan.retry',
+        'Only an agency administrator can retry scanner jobs',
+        jobId,
+      );
+    const id = z.string().uuid().parse(jobId);
+    const scanner = this.scanner;
+    if (!scanner)
+      throw new DomainError(
+        'scan_unavailable',
+        'No document scanner is configured for this deployment.',
+        503,
+      );
+    const notify = await this.db.transaction(async tx => {
+      const job = await one<{
+        document_id: string;
+        version: number;
+        provider_id: string;
+        status: string;
+      }>(
+        tx,
+        `SELECT document_id,version,provider_id,status FROM document_scan_jobs
+          WHERE id=$1 AND agency_id=$2 FOR UPDATE`,
+        [id, this.t],
+      );
+      if (!job)
+        throw new DomainError('not_found', 'Scan job not found', 404);
+      if (job.status !== 'pending')
+        throw new DomainError(
+          'wrong_state',
+          'Only an unresolved scanner job can be retried. A file with an integrity failure must be uploaded again.',
+          409,
+        );
+      if (job.provider_id !== scanner.id)
+        throw new DomainError(
+          'provider_mismatch',
+          'The configured scanner does not match the provider that created this scan.',
+          409,
+        );
+      await tx.query(
+        `UPDATE document_scan_jobs SET status='pending',attempts=0,last_error=NULL,
+             next_attempt_at=now(),completed_at=NULL
+          WHERE id=$1 AND agency_id=$2`,
+        [id, this.t],
+      );
+      const restored = await one<{version: number}>(
+        tx,
+        `UPDATE case_document_versions SET scan_status='pending'
+          WHERE agency_id=$1 AND document_id=$2 AND version=$3 AND content IS NOT NULL
+            AND scan_status IN ('unavailable','pending')
+          RETURNING version`,
+        [this.t, job.document_id, job.version],
+      );
+      if (!restored)
+        throw new DomainError(
+          'scan_not_retryable',
+          'The quarantined file is no longer available to scan. Upload it again.',
+          409,
+        );
+      return this.audit.appendIn(tx, {
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'document.scan_retry',
+        resourceType: 'document',
+        resourceId: job.document_id,
+        outcome: 'success',
+        detail: {version: job.version, provider: job.provider_id},
+      });
+    });
+    notify?.();
+    return {ok: true};
   }
 
   async list(p: Principal, caseId: string) {
@@ -585,12 +1067,19 @@ export class DocumentService {
             uploadedBy: string;
             createdAt: string;
             disposed: boolean;
+            scanStatus: string;
+            scanCompletedAt: string | null;
           }[]
         | null;
     }>(
       this.db,
-      `SELECT d.*, (SELECT json_agg(json_build_object('version',v.version,'fileName',v.file_name,'mediaType',v.media_type,'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,'createdAt',v.created_at,'disposed',v.content IS NULL) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
-      FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2 ORDER BY d.created_at`,
+      `SELECT d.*, (SELECT json_agg(json_build_object(
+        'version',v.version,'fileName',v.file_name,'mediaType',v.media_type,
+        'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,
+        'createdAt',v.created_at,'disposed',v.content IS NULL,
+        'scanStatus',v.scan_status,'scanCompletedAt',v.scan_completed_at
+      ) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
+      FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2 AND d.mailroom_withdrawn_at IS NULL ORDER BY d.created_at`,
       [this.t, caseId],
     );
     return rows.map(d => ({
@@ -623,14 +1112,25 @@ export class DocumentService {
       size_bytes: number;
       content_hash: string;
       content: Uint8Array | null;
+      scan_status: string;
+      scan_completed_at: Date | null;
       uploaded_by: string;
       created_at: Date;
     }>(
       this.db,
-      'SELECT * FROM case_document_versions WHERE document_id=$1 AND version=COALESCE($2,(SELECT max(version) FROM case_document_versions WHERE document_id=$1))',
-      [docId, version ?? null],
+      `SELECT v.* FROM case_document_versions v JOIN case_documents d
+       ON d.id=v.document_id AND d.agency_id=v.agency_id
+       WHERE v.document_id=$1 AND d.agency_id=$3 AND d.mailroom_withdrawn_at IS NULL
+       AND v.version=COALESCE($2,(SELECT max(version) FROM case_document_versions WHERE document_id=$1))`,
+      [docId, version ?? null, this.t],
     );
     if (!v) throw new DomainError('not_found', 'Version not found', 404);
+    if (v.scan_status !== 'clean' || !v.scan_completed_at)
+      throw new DomainError(
+        'scan_not_clean',
+        'This file is not available until the approved scanner records a clean result.',
+        409,
+      );
     if (!v.content)
       throw new DomainError(
         'disposed',
@@ -716,60 +1216,6 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
-    const d = await one<{
-      id: string;
-      agency_id: string;
-      case_id: string;
-      doc_type: string;
-      category: string;
-      title: string;
-      period_start: Date | null;
-      period_end: Date | null;
-      state:
-        | 'received'
-        | 'under_review'
-        | 'accepted'
-        | 'rejected'
-        | 'superseded'
-        | 'disposed';
-      retention_category: string;
-      keep_until: Date | null;
-      hold: boolean;
-      hold_reason: string | null;
-      scheduled_for_disposal: boolean;
-      uploaded_by: string;
-      created_at: Date;
-    }>(
-      this.db,
-      'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
-      [b.documentId, this.t, caseId],
-    );
-    if (!d)
-      throw new DomainError(
-        'not_found',
-        'Document not found on this case',
-        404,
-      );
-    if (d.state === 'disposed')
-      throw new DomainError('wrong_state', 'Disposed', 409);
-    if (!req.accepted_types.includes(d.doc_type))
-      throw new DomainError(
-        'wrong_type',
-        'This kind of document does not satisfy that requirement',
-        422,
-      );
-    const v = (await one<{version: number; uploaded_by: string}>(
-      this.db,
-      'SELECT version, uploaded_by FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
-      [d.id],
-    ))!;
-    if (v.uploaded_by === p.id)
-      return this.deny(
-        p,
-        'document.verify',
-        'whoever uploaded the document cannot verify it',
-        d.id,
-      );
     if (b.outcome === 'not_acceptable' && !b.note?.trim())
       throw new DomainError(
         'note_required',
@@ -777,7 +1223,44 @@ export class DocumentService {
         400,
       );
     const id = randomUUID();
-    await this.db.transaction(async tx => {
+    const version = await this.db.transaction(async tx => {
+      const d = await one<{id: string; state: string; doc_type: string}>(
+        tx,
+        `SELECT id,state,doc_type FROM case_documents
+         WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND mailroom_withdrawn_at IS NULL FOR UPDATE`,
+        [b.documentId, this.t, caseId],
+      );
+      if (!d)
+        throw new DomainError(
+          'not_found',
+          'Document not found on this case',
+          404,
+        );
+      if (d.state === 'disposed')
+        throw new DomainError('wrong_state', 'Disposed', 409);
+      if (!req.accepted_types.includes(d.doc_type))
+        throw new DomainError(
+          'wrong_type',
+          'This kind of document does not satisfy that requirement',
+          422,
+        );
+       const v = (await one<{
+         version: number;
+         uploaded_by: string;
+         scan_status: string;
+         scan_completed_at: Date | null;
+       }>(
+        tx,
+         'SELECT version,uploaded_by,scan_status,scan_completed_at FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
+        [d.id],
+      ))!;
+       if (v.scan_status !== 'clean' || !v.scan_completed_at)
+         throw new DomainError(
+           'scan_not_clean',
+           'A person cannot review this file until the scanner records a clean result.',
+           409,
+         );
+      if (v.uploaded_by === p.id) return null;
       await tx.query(
         'INSERT INTO document_verifications (id,agency_id,case_id,requirement_code,document_id,version,outcome,note,verified_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [
@@ -796,14 +1279,22 @@ export class DocumentService {
         "UPDATE case_documents SET state=$2 WHERE id=$1 AND ($2::text='accepted' OR state<>'accepted')",
         [d.id, b.outcome === 'verified' ? 'accepted' : 'rejected'],
       );
+      return Number(v.version);
     });
-    await this.log(p, 'document.verify', d.id, {
+    if (version === null)
+      return this.deny(
+        p,
+        'document.verify',
+        'whoever uploaded the document cannot verify it',
+        b.documentId,
+      );
+    await this.log(p, 'document.verify', b.documentId, {
       caseId,
       requirement: b.requirementCode,
-      version: v.version,
+      version,
       outcome: b.outcome,
     });
-    return {id, version: Number(v.version)};
+    return {id, version};
   }
 
   /** Per-requirement status for a case. Only approved requirements count; candidates are listed apart so nothing unreviewed is ever treated as law. */

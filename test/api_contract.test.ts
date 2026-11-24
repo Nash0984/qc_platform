@@ -20,6 +20,7 @@ import {bootWorld} from './support.js';
 const PUBLIC = [
   'get /api/health',
   'get /api/config/public',
+  'get /api/rules/public-glossary',
   'get /api/auth/providers',
   'post /api/auth/login',
   'get /api/auth/me',

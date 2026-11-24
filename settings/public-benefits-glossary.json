@@ -1,0 +1,97 @@
+[
+  {
+    "term": "Benefit calculation",
+    "sharedTerm": "benefit_calculation",
+    "label": "SNAP · 7 CFR 273.10(e)",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.10#p-273.10(e)"
+  },
+  {
+    "term": "Categorical eligibility",
+    "sharedTerm": "categorical_eligibility",
+    "label": "SNAP · 7 CFR 273.2(j)",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(j)",
+    "example": "For SNAP, receiving certain other benefits can help a household qualify. Which household members receive those benefits and other conditions still matter."
+  },
+  {
+    "term": "Cost sharing",
+    "sharedTerm": "cost_sharing",
+    "label": "Medicaid · 42 CFR 447.52",
+    "url": "https://www.ecfr.gov/current/title-42/section-447.52"
+  },
+  {
+    "term": "Expedited service",
+    "sharedTerm": "expedited_service",
+    "label": "SNAP · 7 CFR 273.2(i)",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(i)",
+    "example": "For households that qualify for expedited SNAP, the agency usually must make benefits available within seven calendar days after they apply."
+  },
+  {
+    "term": "Fair hearing",
+    "id": "fair_hearing",
+    "definition": "A formal review you can ask for if you disagree with an agency action that affects your SNAP benefits.",
+    "label": "SNAP · 7 CFR 273.15",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.15"
+  },
+  {
+    "term": "Gross income",
+    "id": "gross_income",
+    "definition": "The income SNAP counts before subtracting any allowed deductions. Some income does not count at all.",
+    "label": "SNAP · 7 CFR 273.9",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.9"
+  },
+  {
+    "term": "Net income",
+    "id": "net_income",
+    "definition": "The income SNAP counts after subtracting allowed deductions.",
+    "label": "SNAP · 7 CFR 273.9(d)",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.9#p-273.9(d)"
+  },
+  {
+    "term": "Overissuance",
+    "id": "overissuance",
+    "definition": "The amount of SNAP benefits a household received above what it should have received.",
+    "label": "SNAP · 7 CFR 275.12",
+    "url": "https://www.ecfr.gov/current/title-7/section-275.12"
+  },
+  {
+    "term": "Payment error rate",
+    "id": "payment_error_rate",
+    "definition": "The estimated percentage of SNAP benefit dollars paid in error, based on a sample of cases. It counts overpayments and underpayments. It does not measure fraud.",
+    "label": "SNAP · 7 CFR 275.23(b)",
+    "url": "https://www.ecfr.gov/current/title-7/section-275.23#p-275.23(b)"
+  },
+  {
+    "term": "Quality control review",
+    "id": "quality_control_review",
+    "definition": "A review of a sampled SNAP case to check whether the agency made the right eligibility decision and, when benefits were paid, issued the right amount.",
+    "label": "SNAP · 7 CFR 275.10",
+    "url": "https://www.ecfr.gov/current/title-7/section-275.10"
+  },
+  {
+    "term": "Renewal condition",
+    "sharedTerm": "renewal_condition",
+    "label": "Medicaid · 42 CFR 435.916",
+    "url": "https://www.ecfr.gov/current/title-42/section-435.916",
+    "example": "At renewal, the Medicaid agency first tries to use reliable information it already has or can get. If it cannot renew your coverage that way, it must send you a renewal form."
+  },
+  {
+    "term": "Underissuance",
+    "id": "underissuance",
+    "definition": "The amount of SNAP benefits a household should have received but did not.",
+    "label": "SNAP · 7 CFR 275.12",
+    "url": "https://www.ecfr.gov/current/title-7/section-275.12"
+  },
+  {
+    "term": "Verification requirement",
+    "sharedTerm": "verification_requirement",
+    "label": "SNAP · 7 CFR 273.2(f)",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.2#p-273.2(f)",
+    "example": "For example, SNAP may use pay stubs as proof of how much you earn."
+  },
+  {
+    "term": "Work requirement",
+    "sharedTerm": "work_requirement",
+    "label": "SNAP · 7 CFR 273.7",
+    "url": "https://www.ecfr.gov/current/title-7/section-273.7"
+  }
+]

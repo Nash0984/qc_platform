@@ -97,7 +97,10 @@ export class Audit {
 
   /** Writes one entry inside a transaction the caller already holds, so a change and its audit entry commit together or not at all.
    *  Returns a function to call after the commit that tells listeners (SIEM export, alerts). */
-  async appendIn(tx: Queryable, e: AuditEntry): Promise<() => void> {
+  async appendInWithHash(
+    tx: Queryable,
+    e: AuditEntry,
+  ): Promise<{hash: string; prevHash: string; notify: () => void}> {
     // In explicit solo-owner mode, identify owner activity even when a caller omitted actorRoles.
     const owner =
       this.soloOwnerMode && e.actorId
@@ -132,6 +135,7 @@ export class Audit {
         ...(owner ? {softwareOwnership: {soloApprovalEnabled: true}} : {}),
       }),
     };
+    const hash = hashRecord(prev, rec);
     await tx.query(
       'INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
       [
@@ -145,18 +149,26 @@ export class Audit {
         rec.outcome,
         rec.detail,
         prev,
-        hashRecord(prev, rec),
+        hash,
       ],
     );
-    return () => {
-      for (const l of this.listeners) {
-        try {
-          l(rec);
-        } catch {
-          /* exporting must never break auditing */
+    return {
+      hash,
+      prevHash: prev,
+      notify: () => {
+        for (const l of this.listeners) {
+          try {
+            l(rec);
+          } catch {
+            /* exporting must never break auditing */
+          }
         }
-      }
+      },
     };
+  }
+
+  async appendIn(tx: Queryable, e: AuditEntry): Promise<() => void> {
+    return (await this.appendInWithHash(tx, e)).notify;
   }
 
   append(e: AuditEntry): Promise<void> {

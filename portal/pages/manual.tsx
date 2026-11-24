@@ -59,18 +59,21 @@ export default function Manual({
       page ? {section: page.section, title: page.title} : undefined,
     );
     window.requestAnimationFrame(() => {
-      document.getElementById('manual-conversation')?.scrollIntoView({
-        block: 'nearest',
-        behavior: 'smooth',
+      const composer = document.getElementById('chat-q');
+      composer?.scrollIntoView({
+        block: 'center',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
       });
-      document.getElementById('chat-q')?.focus({preventScroll: true});
+      composer?.focus({preventScroll: true});
     });
   };
   return (
     <div className="pm-manual">
       <PageHead
         title="Living policy manual"
-        sub="Read the source, ask questions, and see the same rules and case calculations used throughout QC Platform."
+        sub="Read policy, ask questions, and see the rules and case calculations QC uses."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="pm-manual-tabs mb-4">
@@ -84,7 +87,68 @@ export default function Manual({
         </TabsList>
         <TabsContent value="read">
           <div className="pm-read-workspace grid min-w-0 gap-6">
-            <div className="min-w-0">
+            <aside
+              id="manual-conversation"
+              aria-label="Questions about the living policy manual"
+              className="pm-chat-panel min-w-0 self-start"
+            >
+              <div className="pm-chat-panel-head">
+                <div>
+                  <p className="pm-chat-kicker">Manual and rules engine</p>
+                  <h2 className="text-xl font-bold">Ask about policy</h2>
+                </div>
+                <span className="pm-chat-status">Advisory only</span>
+              </div>
+              <p className="mb-3 mt-1 text-sm text-muted-foreground">
+                Answers cite policy and use QC’s rules engine. A person makes
+                every eligibility decision.
+              </p>
+              {chatContext && (
+                <div className="pm-context-notice mb-3 text-sm">
+                  <span>
+                    Question context: Section {chatContext.section} —{' '}
+                    {chatContext.title}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="px-0"
+                      onClick={() => {
+                        const section = document.getElementById(
+                          `s-${chatContext.section}`,
+                        );
+                        section?.scrollIntoView({
+                          block: 'start',
+                          behavior: matchMedia(
+                            '(prefers-reduced-motion: reduce)',
+                          ).matches
+                            ? 'auto'
+                            : 'smooth',
+                        });
+                        section?.focus({preventScroll: true});
+                      }}
+                    >
+                      Return to section
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setChatContext(undefined)}
+                    >
+                      Clear section context
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <PolicyChat
+                key={caseId ?? 'general'}
+                embedded
+                contextCaseId={caseId}
+                sectionContext={chatContext}
+              />
+            </aside>
+            <div id="manual-reader" className="min-w-0" tabIndex={-1}>
               {mayRead ? (
                 <Reader
                   caseId={caseId}
@@ -98,43 +162,6 @@ export default function Manual({
                 </Banner>
               )}
             </div>
-            <aside
-              id="manual-conversation"
-              aria-label="Living policy manual conversation"
-              className="pm-chat-panel min-w-0 self-start rounded-2xl border border-border bg-card p-4 shadow-sm xl:sticky xl:top-4"
-            >
-              <div className="pm-chat-panel-head">
-                <div>
-                  <p className="pm-chat-kicker">Source-grounded assistance</p>
-                  <h2 className="text-xl font-bold">Policy chat</h2>
-                </div>
-                <span className="pm-chat-status">Advisory only</span>
-              </div>
-              <p className="mb-3 mt-1 text-sm text-muted-foreground">
-                Verified sources first. Case figures come from QC Platform’s
-                rules engine; the assistant explains, never decides.
-              </p>
-              {chatContext && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary p-3 text-sm">
-                  <span>
-                    Reading section {chatContext.section}: {chatContext.title}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setChatContext(undefined)}
-                  >
-                    Clear section context
-                  </Button>
-                </div>
-              )}
-              <PolicyChat
-                key={caseId ?? 'general'}
-                embedded
-                contextCaseId={caseId}
-                sectionContext={chatContext}
-              />
-            </aside>
           </div>
         </TabsContent>
         {mayRead && (
@@ -269,7 +296,7 @@ function Reader({
   const editions = books.data.filter(b => b.family === currentBook.family);
   return (
     <>
-      <div className="mb-5 flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="pm-edition-selector">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">
             Choose a manual edition
@@ -414,7 +441,7 @@ function Book({
   };
 
   return (
-    <div className="pm-book-card overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <div className="pm-book-card overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <header className="pm-book-header flex flex-col gap-4 border-b border-border bg-secondary/60 px-5 py-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
@@ -725,6 +752,7 @@ function Section({
       id={`s-${p.section}`}
       data-manual-section={p.section}
       aria-labelledby={`manual-section-${p.section}`}
+      tabIndex={-1}
       className="pm-section scroll-mt-6 py-7 sm:py-8"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

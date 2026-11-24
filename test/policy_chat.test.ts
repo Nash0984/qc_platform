@@ -94,6 +94,73 @@ test('X-9.2: a question the rules answer returns cited passages and no sentences
     );
 });
 
+test('a model answer is checked and filed before its text is streamed', async () => {
+  const expected = 'The cited source explains the rule. '.repeat(7).trim();
+  const provider = fake(input => ({
+    text: expected,
+    cites: [input.passages[0].id],
+  }));
+  const w = await world(provider);
+  const person = await w.P('reviewer1@demo.example');
+  const eventTypes: string[] = [];
+  const chunks: string[] = [];
+  const result = await w.chat.ask(
+    person,
+    {question: 'What is the standard deduction for a household?'},
+    async event => {
+      eventTypes.push(event.type);
+      if (event.type !== 'answer_delta') return;
+      chunks.push(event.text);
+      const filed = await w.db.query<{
+        answer: string | null;
+        mode: string;
+        computed_hash: string;
+        audit_head: string;
+      }>(
+        'SELECT answer, mode, computed_hash, audit_head FROM policy_chat_exchanges WHERE asked_by=$1 AND question=$2',
+        [person.id, 'What is the standard deduction for a household?'],
+      );
+      assert.equal(filed.rows[0]?.answer, expected);
+      assert.equal(filed.rows[0]?.mode, 'model');
+      assert.match(filed.rows[0]?.computed_hash ?? '', /^[a-f0-9]{64}$/);
+      assert.match(filed.rows[0]?.audit_head ?? '', /^[a-f0-9]{64}$/);
+    },
+  );
+  assert.equal(result.answer, expected);
+  assert.ok(chunks.length > 1, 'the answer is sent in progressive chunks');
+  assert.equal(chunks.join(''), expected);
+  assert.deepEqual(eventTypes, [
+    'sources',
+    ...chunks.map(() => 'answer_delta'),
+    'answer',
+  ]);
+});
+
+test('an eligibility advisory remains rules-engine-only and never streams model text', async () => {
+  const provider = fake(input => ({
+    text: 'This answer must never be used for the calculation.',
+    cites: [input.passages[0]?.id ?? 'missing'],
+  }));
+  const w = await world(provider);
+  const events: string[] = [];
+  const result = await w.chat.ask(
+    await w.P('reviewer1@demo.example'),
+    {
+      question: 'Calculate SNAP eligibility for this case',
+      caseId: w.seeded.caseIds[0],
+      intent: 'eligibility_advisory',
+    },
+    event => {
+      events.push(event.type);
+    },
+  );
+  assert.equal(provider.seen.length, 0);
+  assert.equal(result.provider, 'rules-engine');
+  assert.equal(result.answer, null);
+  assert.ok(result.computed.length > 0);
+  assert.deepEqual(events, ['sources', 'answer']);
+});
+
 test('X-9.2: a question nothing in the rule store covers returns no answer and no passages', async () => {
   const w = await world();
   const r = await w.chat.ask(await w.P('reviewer1@demo.example'), {
@@ -120,11 +187,17 @@ test('X-9.2: a model answer that cites something it was not given is dropped and
     cites: ['rule:not-supplied'],
   }));
   const w = await world(p);
-  const r = await w.chat.ask(await w.P('reviewer1@demo.example'), {
-    question: 'What is the standard deduction for a household?',
-  });
+  const events: string[] = [];
+  const r = await w.chat.ask(
+    await w.P('reviewer1@demo.example'),
+    {question: 'What is the standard deduction for a household?'},
+    event => {
+      events.push(event.type);
+    },
+  );
   assert.equal(r.mode, 'retrieval_only');
   assert.equal(r.answer, null);
+  assert.deepEqual(events, ['sources', 'answer']);
   assert.match(r.modelRejected ?? '', /not supplied/);
   const row = (
     await w.db.query<{
@@ -249,19 +322,78 @@ test('X-10.1: each ask is on the audit chain and the chain still verifies', asyn
     question: 'What is the standard deduction for a household?',
   });
   const rows = (
-    await w.db.query<{detail: string}>(
-      "SELECT detail FROM audit_log WHERE action='policy_chat.ask' AND outcome='success'",
+    await w.db.query<{hash: string; prev_hash: string; detail: string}>(
+      `SELECT hash, prev_hash, detail FROM audit_log
+       WHERE agency_id=$1 AND action='policy_chat.ask' AND outcome='success'
+       AND detail::jsonb->>'exchangeId'=$2`,
+      [w.cfg.agencyId, r.id],
     )
   ).rows;
-  assert.ok(
-    rows.some(
-      x =>
-        (typeof x.detail === 'string' ? JSON.parse(x.detail) : x.detail)
-          .exchangeId === r.id,
-    ),
+  assert.equal(rows.length, 1);
+  assert.equal(
+    r.auditHead,
+    rows[0].hash,
+    'the response identifies its exact audit event',
+  );
+  const exchange = (
+    await w.db.query<{audit_head: string}>(
+      'SELECT audit_head FROM policy_chat_exchanges WHERE id=$1',
+      [r.id],
+    )
+  ).rows[0];
+  assert.equal(
+    exchange.audit_head,
+    rows[0].prev_hash,
+    'the stored audit_head remains the chain head at filing time',
+  );
+  assert.equal(
+    JSON.parse(rows[0].detail).exchangeId,
+    r.id,
+    'the audit event points back to the exchange',
+  );
+  const reopened = await w.chat.thread(
+    await w.P('reviewer1@demo.example'),
+    r.threadId,
+  );
+  assert.equal(
+    reopened.exchanges[0].auditHead,
+    rows[0].hash,
+    'reopened conversations link to the same exact audit event',
   );
   const v = await w.audit.verify?.();
   if (v !== undefined) assert.equal(v.ok ?? v, true);
+});
+
+test('concurrent chat asks store the predecessor chosen under the audit-chain lock', async () => {
+  const w = await world();
+  const person = await w.P('reviewer1@demo.example');
+  const exchanges = await Promise.all([
+    w.chat.ask(person, {question: 'What is the household standard deduction?'}),
+    w.chat.ask(person, {question: 'Which policy section governs this review?'}),
+  ]);
+  const ids = exchanges.map(exchange => exchange.id);
+  const stored = await w.db.query<{id: string; audit_head: string}>(
+    'SELECT id, audit_head FROM policy_chat_exchanges WHERE id=ANY($1::text[])',
+    [ids],
+  );
+  const entries = await w.db.query<{
+    exchangeId: string;
+    hash: string;
+    prev_hash: string;
+  }>(
+    `SELECT detail::jsonb->>'exchangeId' AS "exchangeId", hash, prev_hash
+     FROM audit_log WHERE agency_id=$1 AND action='policy_chat.ask'
+     AND detail::jsonb->>'exchangeId'=ANY($2::text[])`,
+    [w.cfg.agencyId, ids],
+  );
+  assert.equal(stored.rows.length, 2);
+  assert.equal(entries.rows.length, 2);
+  const previousByExchange = new Map(
+    stored.rows.map(row => [row.id, row.audit_head]),
+  );
+  for (const entry of entries.rows)
+    assert.equal(previousByExchange.get(entry.exchangeId), entry.prev_hash);
+  assert.equal((await w.audit.verify()).ok, true);
 });
 
 test('X-19.6: asking from a case leaves the case, its results and its stage unchanged', async () => {
@@ -390,7 +522,9 @@ test('the living manual conversation quotes the same case-engine figures and str
   const answer = await w.chat.ask(
     actor,
     {question: 'Why is this case an error?', caseId},
-    event => events.push(event.type),
+    event => {
+      events.push(event.type);
+    },
   );
   const figures = new Map(answer.computed.map(fact => [fact.id, fact.value]));
   assert.equal(figures.get(`case:${caseId}:allotB`), usd(v.b.allot));
@@ -780,6 +914,34 @@ test('S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instr
   );
   for (const mk of Object.values(hostedProviders()))
     assert.equal(mk().configured(), false, 'no key in the test environment');
+});
+
+test('hosted policy provider parses native streamed JSON without changing its evidence contract', async () => {
+  const {OpenAiProvider} =
+    await import('../server/domain/policy_chat/anthropic.js');
+  const input = {
+    question: 'What does the cited rule say?',
+    rulesInForceOn: '2026-10-01',
+    passages: [{id: 'rule:one', label: 'Rule one', text: 'The rule applies.'}],
+    computed: [],
+  };
+  const frames = [
+    `data: ${JSON.stringify({choices: [{delta: {content: '{"text":"From the rule.'}}]})}\n\n`,
+    `data: ${JSON.stringify({choices: [{delta: {content: '","cites":["rule:one"]}'}}]})}\n\n`,
+    'data: [DONE]\n\n',
+  ];
+  const provider = new OpenAiProvider({
+    apiKey: 'test-only-key',
+    outboundHosts: ['api.openai.com'],
+    fetchFn: async () =>
+      new Response(frames.join(''), {
+        headers: {'content-type': 'text/event-stream'},
+      }),
+  });
+  assert.deepEqual(await provider.composeStream(input), {
+    text: 'From the rule.',
+    cites: ['rule:one'],
+  });
 });
 
 test('X-9.2: a warm ask reuses the rule and manual indexes, is under 100 ms, and sees a rule change on the next ask', async () => {
