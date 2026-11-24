@@ -95,7 +95,11 @@ function SessionLifecycle() {
 function ClerkEntryFrame({children}: {children: ReactNode}) {
   const {data} = useApi<NonNullable<typeof S.pub>>('/api/config/public');
   return (
-    <SignInFrame product={data?.brand?.product} agency={data?.brand?.agency}>
+    <SignInFrame
+      product={data?.brand?.product}
+      agency={data?.brand?.agency}
+      logoUrl={data?.brand?.logoUrl}
+    >
       {children}
     </SignInFrame>
   );
@@ -103,6 +107,9 @@ function ClerkEntryFrame({children}: {children: ReactNode}) {
 
 function ProviderRoutes({children}: {children: ReactNode}) {
   const [, setLocation] = useLocation();
+  const publicConfig = useApi<NonNullable<typeof S.pub>>('/api/config/public');
+  const brand = publicConfig.data?.brand;
+  const product = brand?.product || 'QC Platform';
   const clerkPubKey = publishableKeyFromHost(
     window.location.hostname,
     import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
@@ -115,10 +122,10 @@ function ProviderRoutes({children}: {children: ReactNode}) {
   const page = (signup: boolean) => (
     <ClerkEntryFrame>
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold">QC Platform secure sign-in</h1>
+        <h1 className="text-2xl font-semibold">{product} secure sign-in</h1>
         <p className="text-muted-foreground">
-          For authorized staff. Creating a Clerk account does not grant QC
-          Platform access or ownership. Existing accounts must be explicitly
+          For authorized staff. Creating a Clerk account does not grant{' '}
+          {product} access or ownership. Existing accounts must be explicitly
           linked.
         </p>
         {signup ? (
@@ -137,7 +144,7 @@ function ProviderRoutes({children}: {children: ReactNode}) {
           />
         )}
         <a className="usa-link" href="/">
-          Return to QC Platform sign-in options
+          Return to {product} sign-in options
         </a>
       </div>
     </ClerkEntryFrame>
@@ -146,13 +153,21 @@ function ProviderRoutes({children}: {children: ReactNode}) {
     <ClerkProvider
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
-      appearance={appearance}
+      appearance={{
+        ...appearance,
+        options: {
+          ...appearance.options,
+          logoImageUrl: brand?.logoUrl
+            ? new URL(brand.logoUrl, window.location.origin).toString()
+            : appearance.options.logoImageUrl,
+        },
+      }}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: {
           start: {
-            title: 'Sign in to QC Platform',
+            title: `Sign in to ${product}`,
             subtitle: 'Continue with your linked staff identity',
           },
         },
@@ -188,6 +203,7 @@ export function ClerkRoot({children}: {children: ReactNode}) {
 /** Mount only in the public first-factor screen; never silently switch an existing QC session. */
 function SignInControl({onDone}: {onDone: () => void}) {
   const {isLoaded, isSignedIn} = useUser();
+  const product = S.pub?.brand?.product || 'QC Platform';
   const [message, setMessage] = useState('');
   const attempted = useRef(false);
   useEffect(() => {
@@ -212,7 +228,7 @@ function SignInControl({onDone}: {onDone: () => void}) {
         Sign in with Clerk
       </a>
       <p className="text-sm text-muted-foreground">
-        Clerk verifies your identity. QC Platform access and roles remain
+        Clerk verifies your identity. {product} access and roles remain
         managed by your agency; a new Clerk identity does not create an account
         or grant access.
       </p>
@@ -234,6 +250,7 @@ export function ClerkSignIn({onDone}: {onDone: () => void}) {
 
 function IdentityControl() {
   const {user} = useUser();
+  const product = S.pub?.brand?.product || 'QC Platform';
   const [linked, setLinked] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -250,7 +267,7 @@ function IdentityControl() {
     >
       <h2 className="text-lg font-semibold">Clerk sign-in</h2>
       <p>
-        Your QC Platform roles, password and passkeys stay unchanged. Linking
+        Your {product} roles, password and passkeys stay unchanged. Linking
         requires your current platform MFA.
       </p>
       {linked ? (

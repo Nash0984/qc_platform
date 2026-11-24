@@ -26,6 +26,7 @@ import type {CaseService} from '../domain/cases.js';
 import type {QcRules} from '../domain/qc_rules.js';
 import type {DisputeService} from '../domain/disputes.js';
 import type {AccessSettingsService} from '../domain/access_settings.js';
+import type {DocumentScanner} from '../domain/documents/virus_scan.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -36,6 +37,8 @@ declare module 'fastify' {
 export interface Deps {
   /** Injectable provider boundary for isolated tests; never supplied from a request or environment flag. */
   clerkVerifier?: import('../auth/clerk.js').ClerkVerifier;
+  /** Deployment-owned scanner implementation. Never populated from request or tenant settings. */
+  documentScanner?: DocumentScanner | null;
   db: Db;
   cfg: AgencyConfig;
   key: Buffer;

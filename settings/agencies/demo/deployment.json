@@ -1,6 +1,24 @@
 {
-  "$comment": "Demonstration deployment. Synthetic data only.",
+  "$comment": "Demonstration deployment. Fabricated data only.",
   "agencyId": "demo-state",
+  "deploymentProfile": {
+    "id": "demo-shared",
+    "dataBoundary": "shared_database",
+    "allowedDesignSystems": ["qc-standard", "harbor"],
+    "editableBrandFields": [
+      "agency",
+      "product",
+      "returnAddress",
+      "accent",
+      "legalFooter",
+      "helpPhone",
+      "helpEmail",
+      "languageAccessNotice"
+    ],
+    "availableModules": ["policy-chat"],
+    "defaultModules": ["policy-chat"],
+    "editableModules": ["policy-chat"]
+  },
   "brand": {
     "product": "QC Platform",
     "agency": "Demonstration State Department of Human Services",

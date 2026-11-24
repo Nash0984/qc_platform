@@ -12,6 +12,15 @@ export const DESIGN_SYSTEMS = [
     description: 'The existing QC Platform design.',
     bodyFont: 'Public Sans',
     headingFont: 'Public Sans',
+    licenseSummary:
+      'Project-owned configuration using the installed U.S. Web Design System assets; upstream asset terms remain in force.',
+    verifiedSurfaces: [
+      'staff workspace',
+      'sign-in',
+      'public glossary',
+      'policy manual',
+      'policy chat',
+    ],
     swatches: [
       {name: 'Navigation', color: '#162e51'},
       {name: 'Actions', color: '#005ea2'},
@@ -25,6 +34,15 @@ export const DESIGN_SYSTEMS = [
       'A warm paper, deep teal, and serif-heading design for staff and public pages.',
     bodyFont: 'Public Sans',
     headingFont: 'Georgia',
+    licenseSummary:
+      'Project-owned theme CSS; bundled U.S. Web Design System assets retain their upstream license terms.',
+    verifiedSurfaces: [
+      'staff workspace',
+      'sign-in',
+      'public glossary',
+      'policy manual',
+      'policy chat',
+    ],
     swatches: [
       {name: 'Navigation', color: '#17383b'},
       {name: 'Actions', color: '#075b5a'},
@@ -37,6 +55,7 @@ export type DesignSystemId = (typeof DESIGN_SYSTEMS)[number]['id'];
 export interface DesignSystemSelection {
   active: DesignSystemId;
   unavailable: boolean;
+  installed: readonly DesignSystemId[];
 }
 
 export function isDesignSystemId(value: unknown): value is DesignSystemId {

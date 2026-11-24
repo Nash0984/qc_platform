@@ -65,9 +65,12 @@ export async function readWithdrawnMailDocument(
     content: Uint8Array | null;
     content_hash: string | null;
     media_type: string | null;
+    scan_status: string | null;
+    scan_completed_at: Date | null;
   }>(
     tx,
-    `SELECT d.state,d.doc_type,d.title,v.content,v.content_hash,v.media_type
+    `SELECT d.state,d.doc_type,d.title,v.content,v.content_hash,v.media_type,
+            v.scan_status,v.scan_completed_at
      FROM case_documents d LEFT JOIN case_document_versions v
        ON v.document_id=d.id AND v.agency_id=d.agency_id AND v.version=1
      WHERE d.agency_id=$1 AND d.id=$2 AND d.mailroom_correction_pending
@@ -77,7 +80,9 @@ export async function readWithdrawnMailDocument(
   if (
     !prior?.content ||
     prior.state === 'disposed' ||
-    prior.media_type !== 'application/pdf'
+    prior.media_type !== 'application/pdf' ||
+    prior.scan_status !== 'clean' ||
+    !prior.scan_completed_at
   )
     throw new DomainError(
       'mailroom_evidence_unavailable',
@@ -128,8 +133,11 @@ export async function refileMailDocument(
   );
   await tx.query(
     `INSERT INTO case_document_versions
-     (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by,malware_scanned_at)
-     SELECT $1,$2,agency_id,1,$3,media_type,size_bytes,content_hash,content,$4,malware_scanned_at
+     (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,
+      content,uploaded_by,malware_scanned_at,scan_status,scan_provider,scan_reference,
+      scan_completed_at)
+     SELECT $1,$2,agency_id,1,$3,media_type,size_bytes,content_hash,content,$4,
+            malware_scanned_at,scan_status,scan_provider,scan_reference,scan_completed_at
      FROM case_document_versions WHERE agency_id=$5 AND document_id=$6 AND version=1`,
     [
       randomUUID(),

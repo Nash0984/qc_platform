@@ -14,6 +14,8 @@ import {DomainError} from '../errors.js';
 
 export interface OutboundMessage {
   to: string;
+  /** Display name for agency-branded email; email address remains deployment-owned. */
+  fromName?: string;
   /** Email subject line. Staff messages set their own; household messages use the office's default. */
   subject?: string;
   body: string;

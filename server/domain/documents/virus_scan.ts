@@ -22,7 +22,15 @@ export interface VirusScanSetting {
 export type ScanResult =
   | {outcome: 'clean'}
   | {outcome: 'virus_found'; signatures: string[]}
+  | {outcome: 'pending'; reference: string}
   | {outcome: 'unavailable'; reason: string};
+
+/** A provider-independent scanner port. Providers must return a durable reference before work is deferred. */
+export interface DocumentScanner {
+  readonly id: string;
+  scan(bytes: Buffer): Promise<ScanResult>;
+  poll(reference: string): Promise<ScanResult>;
+}
 
 /** clamd INSTREAM (clamd(8), "INSTREAM"): the command ends with a NUL byte, each chunk starts with its length as a 4-byte unsigned integer in network byte order, and a zero-length chunk ends the file. */
 const COMMAND = 'zINSTREAM\0';
@@ -128,4 +136,22 @@ export async function scanForViruses(
       finish({outcome: 'unavailable', reason: e.code ?? e.message}),
     );
   });
+}
+
+/** The currently installed synchronous adapter; other provider adapters implement the same scan/poll contract. */
+export class ClamAvDocumentScanner implements DocumentScanner {
+  readonly id = 'clamav';
+  constructor(
+    private readonly setting: VirusScanSetting,
+    private readonly outboundHosts: readonly string[],
+  ) {}
+  scan(bytes: Buffer) {
+    return scanForViruses(bytes, this.setting, this.outboundHosts);
+  }
+  async poll(_reference: string): Promise<ScanResult> {
+    return {
+      outcome: 'unavailable',
+      reason: 'The synchronous ClamAV provider has no deferred scan jobs',
+    };
+  }
 }

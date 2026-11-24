@@ -35,7 +35,8 @@ const b64 = (f: File) =>
   });
 interface UploadResult {
   version: number;
-  checks: {flags: {code: string; reason: string}[]; measured?: boolean};
+  scan: {status: 'clean' | 'pending'};
+  checks: {flags: {code: string; reason: string}[]; measured?: boolean} | null;
 }
 
 /** The upload form and the result of the checks. */
@@ -95,7 +96,11 @@ export function DocumentUpload({
       setF(blank);
       setFile(null);
       toast.success(
-        r.version > 1 ? `Version ${r.version} added` : 'Document added',
+        r.scan.status === 'pending'
+          ? 'File received and held for scanning'
+          : r.version > 1
+            ? `Version ${r.version} added`
+            : 'Document added',
       );
       done();
     } catch (e) {
@@ -188,8 +193,21 @@ export function DocumentUpload({
       </Form>
       {out && (
         <div className="mt-3" role="status">
-          <Banner tone={out.checks.flags.length ? 'warn' : 'ok'}>
-            {out.checks.flags.length ? (
+          <Banner
+            tone={
+              out.scan.status === 'pending'
+                ? 'warn'
+                : out.checks?.flags.length
+                  ? 'warn'
+                  : 'ok'
+            }
+          >
+            {out.scan.status === 'pending' ? (
+              <p>
+                The file is held in quarantine. It cannot be downloaded, reviewed,
+                or used by policy checks until the scanner records a clean result.
+              </p>
+            ) : out.checks?.flags.length ? (
               <div>
                 <p className="font-semibold">
                   Uploaded. The file checks found {out.checks.flags.length}{' '}
@@ -204,12 +222,14 @@ export function DocumentUpload({
             ) : (
               <p>Uploaded. The file checks found nothing wrong.</p>
             )}
-            <p className="mt-1 text-sm">
-              These checks are advice only. A person still decides if the
-              document is accepted.
-              {!out.checks.measured &&
-                ' The checks have not been measured against an agency-labeled sample yet.'}
-            </p>
+            {out.scan.status === 'clean' && out.checks && (
+              <p className="mt-1 text-sm">
+                These checks are advice only. A person still decides if the
+                document is accepted.
+                {!out.checks.measured &&
+                  ' The checks have not been measured against an agency-labeled sample yet.'}
+              </p>
+            )}
           </Banner>
         </div>
       )}

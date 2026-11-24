@@ -1,4 +1,5 @@
-- [Preview database target](preview-database-isolation.md) — Do not assume the local PGlite folder is intended; follow the owner's database direction and verify the selected target.
+- [Preview database isolation](preview-database-isolation.md) — Keep preview data isolated; the owner chose to retain the existing seeded rules unless cleanup is separately approved.
+- [Database deployment evidence](database-deployment-evidence.md) — Use the existing multi-jurisdiction procurement evidence; local migrations do not select a deployment database.
 - [Replit toolchain persistence](replit-toolchain.md) — Use the 26.05 Nix channel for local Node 26; keep npm unpinned and reload after system-package changes.
 - [Authentication boundary](authentication-boundary.md) — Clerk migration was later authorized; preserve application-owned roles and isolate sibling-product and production identities.
 - [Software ownership](software-ownership.md) — The master owner needs full application access and authorized solo approvals in development and live client deployments.
@@ -29,3 +30,4 @@
 - [SNAP wage evidence and budgeting](snap-wage-evidence-and-budgeting.md) — Record source pay as observed; establish the household’s monthly figure under the applicable budgeting policy.
 - [Tenant design systems](tenant-design-systems.md) — Agencies choose their own design package; the broader portfolio collection is not assumed to be installed.
 - [Integrated policy manual and chat target](qc-policy-manual-chat-target.md) — The owner requires modern, technically strong manual/chat and an aspirational edge over Anthropic and Code for America.
+- [White-label product purpose](white-label-product-purpose.md) — Turn the owner's public-benefit expertise into configurable software agencies can use across their real requirements.

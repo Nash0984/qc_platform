@@ -32,7 +32,11 @@ export function DesignSystemPicker() {
   const active = current?.active;
   const chosen = preview ?? active;
   const previewing = !!chosen && chosen !== active;
-  const selectedSystem = DESIGN_SYSTEMS.find(system => system.id === chosen);
+  const installed = current?.installed ?? ['qc-standard'];
+  const installedSystems = DESIGN_SYSTEMS.filter(system =>
+    installed.includes(system.id),
+  );
+  const selectedSystem = installedSystems.find(system => system.id === chosen);
   const savedSystem = DESIGN_SYSTEMS.find(system => system.id === active);
 
   useEffect(() => {
@@ -66,10 +70,10 @@ export function DesignSystemPicker() {
         data, policy rules, or access.
       </p>
       <p className="mb-4 max-w-prose text-sm">
-        Only designs packaged in this application can be selected. Harbor is an
-        included example, not the full design collection from your other
-        projects. Each additional system must be installed and checked before it
-        appears here.
+        Only designs bundled in this application and allowed by the deployment
+        profile can be selected. Each option lists its license basis and the
+        screens checked in this app; uninstalled designs cannot be selected by
+        entering an external package or address.
       </p>
       {selection.loading && <p role="status">Loading the agency’s design…</p>}
       {selection.error && (
@@ -152,7 +156,7 @@ export function DesignSystemPicker() {
               setMessage('');
             }}
           >
-            {DESIGN_SYSTEMS.map(system => (
+        {installedSystems.map(system => (
               <option key={system.id} value={system.id}>
                 {system.name}
               </option>
@@ -161,6 +165,15 @@ export function DesignSystemPicker() {
           <p id="agency-design-summary" className="max-w-prose">
             {selectedSystem?.description}
           </p>
+          {selectedSystem && (
+            <div className="grid gap-1 text-sm text-muted-foreground">
+              <p>License: {selectedSystem.licenseSummary}</p>
+              <p>
+                Checked screens:{' '}
+                {selectedSystem.verifiedSurfaces.join(', ')}.
+              </p>
+            </div>
+          )}
           {selectedSystem && (
             <div
               className="rounded-md border border-border bg-background p-4"

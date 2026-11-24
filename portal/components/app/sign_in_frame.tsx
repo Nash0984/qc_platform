@@ -8,16 +8,22 @@ import './sign_in_frame.css';
 export function SignInFrame({
   product = 'QC Platform',
   agency,
+  logoUrl,
   children,
 }: {
   product?: string;
   agency?: string;
+  logoUrl?: string;
   children: ReactNode;
 }) {
   return (
     <div className="auth-frame grid min-h-[100dvh] grid-rows-[auto_1fr] lg:grid-cols-[1.04fr_1fr] lg:grid-rows-1">
       <div className="auth-frame__mobile-brand flex min-h-14 items-center gap-2 px-5 text-sm font-semibold lg:hidden">
-        <ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0" />
+        {logoUrl ? (
+          <img src={logoUrl} alt="" className="h-7 max-w-40 object-contain" />
+        ) : (
+          <ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0" />
+        )}
         {product}
       </div>
       <aside
@@ -31,7 +37,11 @@ export function SignInFrame({
         />
         <div className="relative flex items-center gap-3 text-sm font-semibold">
           <span className="grid size-10 shrink-0 place-items-center rounded-md border border-white/30 bg-white/10">
-            <ShieldCheck aria-hidden="true" className="h-5 w-5" />
+            {logoUrl ? (
+              <img src={logoUrl} alt="" className="h-7 max-w-40 object-contain" />
+            ) : (
+              <ShieldCheck aria-hidden="true" className="h-5 w-5" />
+            )}
           </span>
           <span>{product}</span>
         </div>

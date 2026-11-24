@@ -43,7 +43,19 @@ const catalog = z.array(
 );
 
 const publicResponse = z.object({
-  productName: z.string(),
+  brand: z.object({
+    agency: z.string(),
+    product: z.string(),
+    accent: z.string(),
+    logoUrl: z.string().optional(),
+    legalFooter: z.string().optional(),
+    helpPhone: z.string().optional(),
+    helpEmail: z.string().optional(),
+    languageAccessNotice: z.string().optional(),
+    accessibilityUrl: z.string().optional(),
+    privacyUrl: z.string().optional(),
+    webAddress: z.string().optional(),
+  }),
   terms: z.array(
     z.object({
       key: z.string(),
@@ -56,7 +68,7 @@ const publicResponse = z.object({
 
 export function registerPublicPolicyGlossary(
   app: FastifyInstance,
-  productName: string,
+  brand: () => PublicPolicyGlossary['brand'],
 ): void {
   const terms = catalog.parse(publicTerms).map(entry => {
     const {term, label, url} = entry;
@@ -87,7 +99,7 @@ export function registerPublicPolicyGlossary(
   });
   if (new Set(terms.map(term => term.key)).size !== terms.length)
     throw new Error('Public glossary term IDs must be unique');
-  const body: PublicPolicyGlossary = {productName, terms};
+  const body = (): PublicPolicyGlossary => ({brand: brand(), terms});
   app.get(
     PUBLIC_POLICY_GLOSSARY_API,
     {
@@ -97,6 +109,6 @@ export function registerPublicPolicyGlossary(
         response: {200: publicResponse},
       },
     },
-    (_req, reply) => reply.send(body),
+    (_req, reply) => reply.send(body()),
   );
 }

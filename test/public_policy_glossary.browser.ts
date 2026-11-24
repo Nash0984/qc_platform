@@ -160,8 +160,9 @@ test('signed-out visitors can read public definitions without receiving private 
   const glossary = JSON.parse(responseText) as PublicPolicyGlossary;
   assert.equal(response.headers()['set-cookie'], undefined);
   assert.equal((await response.request().allHeaders()).cookie, undefined);
-  assert.deepEqual(Object.keys(glossary).sort(), ['productName', 'terms']);
-  assert.equal(glossary.productName, productName);
+  assert.deepEqual(Object.keys(glossary).sort(), ['brand', 'terms']);
+  assert.equal(glossary.brand.product, productName);
+  assert.equal(glossary.brand.agency, e.cfg.brand.agency);
   assert.equal(glossary.terms.length, 14);
   assert.equal(new Set(glossary.terms.map(entry => entry.key)).size, 14);
   const workflowTerms = [

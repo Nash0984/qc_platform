@@ -42,6 +42,24 @@ export function registerDocumentRoutes(
   app.get('/api/document-types', async () =>
     DOC_TYPES.map(value => ({value, label: DOC_TYPE_LABEL[value]})),
   );
+  app.get('/api/document-scans', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    const jobs = await d.svc.listScanJobs(await who(req));
+    return jobs.map(job => ({
+      id: job.id,
+      documentId: job.document_id,
+      version: job.version,
+      provider: job.provider_id,
+      status: job.status,
+      attempts: job.attempts,
+      lastError: job.last_error,
+      submittedAt: job.submitted_at,
+      nextAttemptAt: job.next_attempt_at,
+    }));
+  });
+  app.post('/api/document-scans/:id/retry', async req =>
+    d.svc.retryScanJob(await who(req), p(req).id),
+  );
   app.get('/api/cases/:id/documents', async req =>
     d.svc.list(await who(req), p(req).id),
   );

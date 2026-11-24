@@ -184,17 +184,24 @@ export class DocumentScreeningService {
       version: number;
       media_type: string;
       content: Uint8Array | null;
+      scan_status: string;
+      scan_completed_at: Date | null;
     }>(
       this.db,
-      `SELECT v.version,v.media_type,v.content FROM case_document_versions v
+      `SELECT v.version,v.media_type,v.content,v.scan_status,v.scan_completed_at
+         FROM case_document_versions v
        JOIN case_documents d ON d.id=v.document_id AND d.agency_id=v.agency_id
        WHERE v.document_id=$1 AND d.mailroom_withdrawn_at IS NULL ORDER BY v.version DESC LIMIT 1`,
       [doc.id],
     );
-    if (!v?.content)
+    if (
+      !v?.content ||
+      v.scan_status !== 'clean' ||
+      !v.scan_completed_at
+    )
       throw new DomainError(
         'wrong_state',
-        'This document has no content to check',
+        'This document cannot be checked until a clean scan result is recorded.',
         409,
       );
     const latest = await this.latestMeasurement();

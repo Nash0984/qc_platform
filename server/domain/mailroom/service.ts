@@ -270,7 +270,11 @@ export class MailroomService {
       content_hash: string;
     }>(
       db,
-      'SELECT file_key,page_count,scanned_at,received_at,content_hash FROM mailroom_originals WHERE agency_id=$1 AND batch_id=$2 ORDER BY file_key',
+      `SELECT file_key,page_count,scanned_at,received_at,content_hash
+         FROM mailroom_originals
+        WHERE agency_id=$1 AND batch_id=$2 AND malware_scan_status='clean'
+          AND malware_scan_completed_at IS NOT NULL
+        ORDER BY file_key`,
       [this.agency, batchId],
     );
     return {
@@ -473,15 +477,17 @@ export class MailroomService {
         );
       return this.acknowledgment(b);
     }
+    let prepared: Awaited<ReturnType<DocumentService['prepareFile']>>;
     let bytes: Buffer;
     let count: number;
     try {
-      bytes = await this.docs.prepareFile(
+      prepared = await this.docs.prepareFile(
         p,
         id,
         {mediaType: pdf, contentBase64: s.contentBase64},
         'mailroom_batch',
       );
+      bytes = prepared.bytes;
       count = (await readPdf(bytes)).getPageCount();
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
@@ -505,6 +511,13 @@ export class MailroomService {
       });
       throw error;
     }
+    const cleanScan = prepared.scan;
+    if (cleanScan.status !== 'clean')
+      throw new DomainError(
+        'async_scan_pending',
+        'Mailroom originals require a completed clean scan before intake.',
+        409,
+      );
     await this.write(async (tx, log) => {
       await this.batch(tx, p, id, true);
       const current = await this.findSource(tx, id, file);
@@ -520,8 +533,22 @@ export class MailroomService {
         return;
       }
       await tx.query(
-        'INSERT INTO mailroom_originals (agency_id,batch_id,file_key,media_type,scanned_at,page_count,content_hash,content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [this.agency, id, file, pdf, s.scannedAt, count, hash, bytes],
+        `INSERT INTO mailroom_originals
+         (agency_id,batch_id,file_key,media_type,scanned_at,page_count,content_hash,content,
+          malware_scan_status,malware_scan_provider,malware_scan_completed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'clean',$9,$10)`,
+        [
+          this.agency,
+          id,
+          file,
+          pdf,
+          s.scannedAt,
+          count,
+          hash,
+          bytes,
+          cleanScan.providerId,
+          cleanScan.completedAt,
+        ],
       );
       await tx.query(
         'DELETE FROM mailroom_file_exceptions WHERE agency_id=$1 AND batch_id=$2 AND file_key=$3',
@@ -542,7 +569,9 @@ export class MailroomService {
   private findSource(db: Queryable, id: string, file: string) {
     return one<ScanBytes & {scanned_at: Date}>(
       db,
-      'SELECT content,content_hash,scanned_at FROM mailroom_originals WHERE agency_id=$1 AND batch_id=$2 AND file_key=$3',
+      `SELECT content,content_hash,scanned_at FROM mailroom_originals
+        WHERE agency_id=$1 AND batch_id=$2 AND file_key=$3
+          AND malware_scan_status='clean' AND malware_scan_completed_at IS NOT NULL`,
       [this.agency, id, file],
     );
   }
@@ -981,12 +1010,20 @@ export class MailroomService {
         'Reconcile missing, duplicated or misplaced pages before handing off.',
       );
     const derived = await selectPages(w.grouping, source);
-    const bytes = await this.docs.prepareFile(
+    const prepared = await this.docs.prepareFile(
       p,
       b.id,
       {mediaType: pdf, contentBase64: derived.toString('base64')},
       'mailroom_batch',
     );
+    const cleanScan = prepared.scan;
+    if (cleanScan.status !== 'clean')
+      throw new DomainError(
+        'async_scan_pending',
+        'Mailroom handoff requires a completed clean scan.',
+        409,
+      );
+    const bytes = prepared.bytes;
     const result = await this.change(
       p,
       id,
@@ -1013,6 +1050,7 @@ export class MailroomService {
           1,
           {mediaType: pdf, fileName: `mail-${id}.pdf`},
           bytes,
+          cleanScan,
         );
         await tx.query(
           'UPDATE mailroom_work SET linked_document_id=$2,uncertain=false,revision=revision+1 WHERE agency_id=$1 AND id=$2',

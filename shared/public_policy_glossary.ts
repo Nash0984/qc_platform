@@ -12,7 +12,19 @@ export const PUBLIC_POLICY_GLOSSARY_PATH = '/benefits-glossary';
 export const PUBLIC_POLICY_GLOSSARY_API = '/api/rules/public-glossary';
 
 export interface PublicPolicyGlossary {
-  productName: string;
+  brand: {
+    agency: string;
+    product: string;
+    accent: string;
+    logoUrl?: string;
+    legalFooter?: string;
+    helpPhone?: string;
+    helpEmail?: string;
+    languageAccessNotice?: string;
+    accessibilityUrl?: string;
+    privacyUrl?: string;
+    webAddress?: string;
+  };
   terms: {
     key: string;
     term: string;

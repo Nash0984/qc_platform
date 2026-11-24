@@ -524,6 +524,7 @@ export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   state?: string,
   clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
+  documentScanner?: import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
 ) {
   const cfg = loadStateConfig(state);
   const scanner = await testScanner();
@@ -539,14 +540,22 @@ export async function bootWorld(
     baseUrl: BASE_URL,
     webRoot: WEB_ROOT,
     clerkVerifier,
+    documentScanner,
   });
   return {cfg, db, ...built};
 }
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
+  documentScanner?: import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
+  state?: string,
 ) {
-  const {cfg, db, ...built} = await bootWorld(mut, undefined, clerkVerifier);
+  const {cfg, db, ...built} = await bootWorld(
+    mut,
+    state,
+    clerkVerifier,
+    documentScanner,
+  );
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (
     jar: Jar,
