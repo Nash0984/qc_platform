@@ -38,23 +38,24 @@ For the configured Replit preview, isolated owner database and owner-account set
 Claude Code cloud sessions run these steps on their own through `.claude/hooks/session-start.sh`.
 
 ```
-nvm use                          # the Node version in .nvmrc (on Windows, nvm-windows: nvm install, then nvm use, with that version)
-npm --version                   # use a working npm satisfying package.json; no exact npm release is currently pinned
+nvm use                          # Node 26.13.1, as pinned in .nvmrc
+npm --version                   # npm 12.2.1, as required by package.json
 npm ci
 pnpm --dir portal install --frozen-lockfile   # the web app's own packages
 npm run tools:python             # the hash-pinned lint and coverage tools in .venv, used by npm run verify
 npx playwright-core install chromium   # once per server, and again after a playwright-core upgrade: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
-npm run admin:create -- --email you@example.org --name "Your Name"   # while no active account is an administrator
-npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager   # while no active account holds the role that approves privileged roles (gate HG-14); either order
-npm run db:migrate               # hosted database in production only: runs the schema files with DATABASE_URL_DIRECT (the migration login); the server then only checks them (docs/DATABASE.md)
+npm run db:migrate               # hosted database: apply schema with DATABASE_URL_DIRECT before provisioning
+npm run agency:configure         # explicitly writes metadata with DATABASE_URL_DIRECT (the migration login) or the local dev DB
+npm run admin:create -- --email you@example.org --name "Your Name" --password-from-env   # QCP_OWNER_INITIAL_PASSWORD must be set securely
+npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager --password-from-env
 npm start                        # http://localhost:3000
 npm run verify                   # every check and every test; run it before opening a pull request (Semaphore CI runs the same verification gate; see `docs/CONVENTIONS.md`)
 npm test                         # every test in test/; to run them on Postgres, set TEST_DATABASE_URL to a throwaway server where the login may create databases (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck
 ```
 
-Demo logins: `reviewer1@`, `supervisor@`, `director@`, `county@`, `policy@`, `corrective@`, `fns@`, `admin@`, `auditor@demo.example`; password `Demo-Passphrase-2026!`. First login forces authenticator enrolment: scan the QR, or type the key into any TOTP app. Seeding is refused when `NODE_ENV=production`.
+Application startup creates no demo users, cases, or policy records. The agency metadata command above is an explicit setup step; a fresh local database also applies schema migrations when opened. Normal startup only checks configuration and does not write these metadata rows.
 
 Local data lives in an embedded Postgres (PGlite) under `./data`; hosted PostgreSQL is also supported through the documented database configuration. The configured Replit owner preview deliberately uses its isolated local database. See [database operations](docs/DATABASE.md); never point development or tests at another product's database.
 

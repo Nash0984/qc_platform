@@ -11,7 +11,7 @@
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import type {Db} from '../db/client.js';
+import type {Db, Queryable} from '../db/client.js';
 import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
@@ -56,9 +56,56 @@ export const PROVISIONAL_TARGETS: Record<Target, number> = {
 const SEVERITIES = ['critical', 'high', 'moderate', 'low'] as const;
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+/** Writes the environment and agency marker during explicit database provisioning. */
+export async function configureDeploymentMarker(
+  db: Queryable,
+  cfg: AgencyConfig,
+): Promise<void> {
+  const m = await one<{
+    environment: 'production' | 'test' | 'training';
+    agency_id: string;
+  }>(db, 'SELECT environment, agency_id FROM deployment_marker');
+  if (!m) {
+    for (const t of ['users', 'cases', 'audit_log']) {
+      const other = await one<{n: number}>(
+        db,
+        `SELECT count(*)::int AS n FROM ${t} WHERE agency_id <> $1`,
+        [cfg.agencyId],
+      );
+      if (other && other.n > 0)
+        throw new Error(
+          `Refusing to configure this database: table ${t} holds rows for another agency.`,
+        );
+    }
+    await db.query(
+      'INSERT INTO deployment_marker (environment, agency_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+      [cfg.environment, cfg.agencyId],
+    );
+    const configured = await one<{
+      environment: 'production' | 'test' | 'training';
+      agency_id: string;
+    }>(db, 'SELECT environment, agency_id FROM deployment_marker');
+    if (
+      !configured ||
+      configured.environment !== cfg.environment ||
+      configured.agency_id !== cfg.agencyId
+    )
+      throw new Error(
+        'The deployment marker was concurrently configured for a different environment or agency; no reassignment was made.',
+      );
+  } else if (
+    m.environment !== cfg.environment ||
+    m.agency_id !== cfg.agencyId
+  ) {
+    throw new Error(
+      `Refusing to configure: this database is the ${m.environment} database for "${m.agency_id}", but the configuration says ${cfg.environment} for "${cfg.agencyId}".`,
+    );
+  }
+}
+
 /**
- * DE-10.1 and 10.2: refuse to start if this database belongs to another environment or holds another state's data.
- * The first start records the environment; later starts must match it, so test credentials and keys cannot reach production data.
+ * DE-10.1 and 10.2: read-only startup guard for deployment and agency identity.
+ * A missing marker must be written by explicit provisioning, never by app startup.
  */
 export async function assertDeployment(
   db: Db,
@@ -69,11 +116,10 @@ export async function assertDeployment(
     agency_id: string;
   }>(db, 'SELECT environment, agency_id FROM deployment_marker');
   if (!m)
-    await db.query(
-      'INSERT INTO deployment_marker (environment, agency_id) VALUES ($1,$2)',
-      [cfg.environment, cfg.agencyId],
+    throw new Error(
+      'This database has no deployment marker. Run npm run agency:configure before starting the application.',
     );
-  else if (m.environment !== cfg.environment || m.agency_id !== cfg.agencyId)
+  if (m.environment !== cfg.environment || m.agency_id !== cfg.agencyId)
     throw new Error(
       `Refusing to start: this database is the ${m.environment} database for "${m.agency_id}", but the configuration says ${cfg.environment} for "${cfg.agencyId}".`,
     );

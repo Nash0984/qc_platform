@@ -14,6 +14,7 @@ import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import prettier from 'prettier';
 import {buildApp} from '../server/app.js';
 import {loadStateConfig} from '../server/config.js';
+import {configureAgencyDatabase} from '../server/configure_agency.js';
 import {openLocalDb} from '../server/db/client.js';
 import {webRootFromEnv} from '../server/routes/web.js';
 
@@ -41,10 +42,8 @@ const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'query'] as const;
 /** The contract as a State-neutral file: the serving deployment fills in its own name, contact and address (routes/api_docs.ts). */
 export async function buildContract(): Promise<Contract> {
   const db = await openLocalDb();
-  await db.query(
-    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
-  );
   const cfg = loadStateConfig('demo');
+  await configureAgencyDatabase(db, cfg);
   const {app} = await buildApp({
     db,
     cfg,

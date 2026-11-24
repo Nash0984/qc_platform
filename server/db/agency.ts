@@ -19,9 +19,60 @@ export class AgencyLoginError extends Error {
   }
 }
 
+/** Explicitly assigns the migration login to one agency during provisioning. */
+export async function configureMigrationAgency(
+  db: Queryable,
+  agencyId: string,
+): Promise<'configured' | 'unchanged'> {
+  const r = await one<{
+    agency: string | null;
+    login: string;
+    migration: boolean;
+    purpose: string | null;
+  }>(
+    db,
+    `SELECT qcp_current_agency() AS agency, session_user AS login,
+            pg_has_role(session_user, (SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'db_login_agency'), 'MEMBER') AS migration,
+            (SELECT purpose FROM db_login_agency WHERE role_name = session_user) AS purpose`,
+  );
+  if (!r)
+    throw new AgencyLoginError('The database did not answer the agency check.');
+  if (!r.migration)
+    throw new AgencyLoginError(
+      'Agency setup must run with the database migration login.',
+    );
+  if (r.agency && r.agency !== agencyId)
+    throw new AgencyLoginError(
+      `The migration login already belongs to agency ${r.agency}; refusing to reassign it to ${agencyId}.`,
+    );
+  if (r.agency === agencyId && r.purpose === 'migration') return 'unchanged';
+  if (r.agency)
+    throw new AgencyLoginError(
+      `The migration login has an unexpected mapping purpose (${r.purpose ?? 'none'}).`,
+    );
+  const inserted = await db.query<{role_name: string}>(
+    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, $1, 'migration') ON CONFLICT (role_name) DO NOTHING RETURNING role_name",
+    [agencyId],
+  );
+  const configured = await one<{agency: string | null; purpose: string | null}>(
+    db,
+    `SELECT qcp_current_agency() AS agency,
+            (SELECT purpose FROM db_login_agency WHERE role_name = session_user) AS purpose`,
+  );
+  if (
+    !configured ||
+    configured.agency !== agencyId ||
+    configured.purpose !== 'migration'
+  )
+    throw new AgencyLoginError(
+      'The migration login was concurrently assigned to a different agency; no reassignment was made.',
+    );
+  return inserted.rows.length ? 'configured' : 'unchanged';
+}
+
 /**
- * Confirms the login's agency. The migration login (development and tests) is mapped to the configured agency, unless `allowMigrationLogin`
- * is false, as in production, where the server must use an app login made by scripts/db_login.ts.
+ * Checks the login's agency without changing the database. Provision the migration
+ * login separately with `npm run agency:configure`.
  */
 export async function bindAgency(
   db: Queryable,
@@ -32,10 +83,12 @@ export async function bindAgency(
     agency: string | null;
     login: string;
     migration: boolean;
+    purpose: string | null;
   }>(
     db,
     `SELECT qcp_current_agency() AS agency, session_user AS login,
-            pg_has_role(session_user, (SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'db_login_agency'), 'MEMBER') AS migration`,
+            pg_has_role(session_user, (SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'db_login_agency'), 'MEMBER') AS migration,
+            (SELECT purpose FROM db_login_agency WHERE role_name = session_user) AS purpose`,
   );
   if (!r)
     throw new AgencyLoginError('The database did not answer the agency check.');
@@ -44,12 +97,15 @@ export async function bindAgency(
       throw new AgencyLoginError(
         `The server is using the migration login (${r.login}) in production, which can change the database structure and the audit log. Use the agency's app login.`,
       );
-    // The migration login's mapping only fills the agency column on new rows in development and tests.
-    await db.query(
-      "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, $1, 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = EXCLUDED.agency_id",
-      [agencyId],
+    if (r.agency === agencyId && r.purpose === 'migration')
+      return 'migration-mapped';
+    if (r.agency)
+      throw new AgencyLoginError(
+        `The migration login belongs to agency ${r.agency}, not ${agencyId}.`,
+      );
+    throw new AgencyLoginError(
+      `The migration login has no agency mapping. Run npm run agency:configure for ${agencyId} before starting the application.`,
     );
-    return 'migration-mapped';
   }
   if (r.agency === agencyId) return 'bound';
   if (r.agency)

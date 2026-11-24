@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 import type {ReactNode} from 'react';
-import {ShieldCheck} from 'lucide-react';
+import {ArrowUpRight, BookOpen, ShieldCheck} from 'lucide-react';
 import './sign_in_frame.css';
+import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
 
 export function SignInFrame({
   product = 'QC Platform',
@@ -54,12 +55,32 @@ export function SignInFrame({
             source.
           </p>
         </div>
-        <p className="relative max-w-sm text-sm leading-relaxed opacity-80">
-          For authorized staff only. Activity is recorded.
-        </p>
+        <div className="relative max-w-sm">
+          <p className="mb-3 text-sm leading-relaxed opacity-80">
+            Staff workspace · Activity is recorded.
+          </p>
+          <a
+            className="auth-frame__public-link hidden min-h-14 items-center gap-3 rounded-md border border-white/30 px-4 py-3 text-sm font-semibold text-white lg:flex"
+            href={PUBLIC_POLICY_GLOSSARY_PATH}
+          >
+            <BookOpen aria-hidden="true" className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1">Public benefits glossary</span>
+            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+          </a>
+        </div>
       </aside>
       <main className="flex min-w-0 items-center px-3 lg:px-8 lg:py-10 xl:px-12">
-        <div className="auth-frame__content">{children}</div>
+        <div className="auth-frame__content">
+          {children}
+          <a
+            className="auth-frame__public-link mt-6 flex min-h-12 items-center gap-2 border-t border-border pt-4 text-sm font-semibold text-primary lg:hidden"
+            href={PUBLIC_POLICY_GLOSSARY_PATH}
+          >
+            <BookOpen aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">Public benefits glossary</span>
+            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+          </a>
+        </div>
       </main>
     </div>
   );

@@ -24,7 +24,7 @@ import {
   MigrationPendingError,
 } from '../server/db/client.js';
 import {readRuleFiles, seedRules} from '../server/rules/store.js';
-import {bindAgency} from '../server/db/agency.js';
+import {bindAgency, configureMigrationAgency} from '../server/db/agency.js';
 
 const baseline = migrationChecksum(
   readFileSync(new URL('../server/db/schema.sql', import.meta.url), 'utf8'),
@@ -144,6 +144,7 @@ test('retirement keeps the unapproved sample history and does not change approve
     const governed = fixture[0].rule.id;
     const db = await openLocalDb(dir);
     try {
+      await configureMigrationAgency(db, 'test-agency');
       await bindAgency(db, 'test-agency', {allowMigrationLogin: true});
       await seedRules(db, [...fixture, ...readRuleFiles().slice(0, 1)]);
       await db.query(

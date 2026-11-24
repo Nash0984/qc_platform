@@ -40,7 +40,7 @@ import {useJurisdictions} from './rules/jurisdictions.js';
 import {bindAgency} from './db/agency.js';
 import {DisputeService} from './domain/disputes.js';
 import {AccessSettingsService} from './domain/access_settings.js';
-import {syncWorkflowMarks} from './domain/stages.js';
+import {assertWorkflowMarksConfigured} from './domain/stages.js';
 import {assertDeployment, OpsService} from './domain/ops.js';
 import {SecurityReviewService} from './domain/security_review.js';
 import {RuleChangeService} from './domain/rule_changes.js';
@@ -281,7 +281,7 @@ async function createCoreServices(d: Deps) {
     allowMigrationLogin: process.env.NODE_ENV !== 'production',
   });
   useJurisdictions(await loadJurisdictionTree(d.db));
-  await syncWorkflowMarks(d.db, d.cfg);
+  await assertWorkflowMarksConfigured(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);
   const qc = await QcRules.fromDb(
     d.db,

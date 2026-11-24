@@ -534,14 +534,16 @@ export function Shell({
             <span className="text-sm font-bold">Menu</span>
           </button>
           <div className="flex min-w-0 flex-1 flex-col leading-tight lg:hidden">
-            <span className="truncate text-sm text-muted-foreground">
-              {S.pub?.brand?.product}
+            <span className="truncate text-xs font-semibold text-muted-foreground">
+              {currentGroup ?? 'Home'}
             </span>
-            <span
-              className="truncate text-sm font-semibold"
-              aria-current="page"
-            >
-              {currentPageLabel}
+            <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+              <span aria-hidden="true" className="shrink-0">
+                {ICONS[routeKey] ?? <ChevronRight size={16} />}
+              </span>
+              <span className="truncate" aria-current="page">
+                {currentPageLabel}
+              </span>
             </span>
           </div>
           <nav aria-label="Location" className="hidden min-w-0 flex-1 lg:block">

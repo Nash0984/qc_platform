@@ -61,12 +61,14 @@ unset DATABASE_URL DATABASE_URL_DIRECT
 source scripts/replit_env.sh
 export HOST=0.0.0.0 PORT=5000 BASE_URL="https://${REPLIT_DEV_DOMAIN}"
 export QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview-clean
+npm run agency:configure
 npm run dev
 ```
 
 Application startup does not create demo users, cases, rules, or agency
-defaults. A fresh local database must be explicitly provisioned. Do not put
-real household or medical information in the preview database.
+defaults. Run `agency:configure` once for a new local database; it writes only
+the migration-login mapping, deployment marker, and workflow stage positions.
+Do not put real household or medical information in the preview database.
 
 ## First owner account
 

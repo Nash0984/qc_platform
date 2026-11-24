@@ -9,6 +9,12 @@ Policy and parameter bodies must be data loaded and maintained through the appli
 
 **How to apply:** Store rule content as versioned data records with source and effective-period evidence. Keep official eligibility outcomes subject to staff confirmation; solver agreement and source capture alone do not establish legal authority or a complete decision.
 
+The owner is the sole project decision-maker and subject-matter expert for these program rules. The owner says material they supplied is present because they provided it as correct and complete; do not withhold its use or implementation solely while waiting for external regulatory sign-off. Surface a concrete source conflict or implementation gap instead of inventing an approval gate.
+
+**Why:** The owner stated this directly on 2026-11-24 and asked that their expertise not be treated as a reason to defer using the rule materials they supplied.
+
+**How to apply:** Use owner-supplied policy material in the product workflow, while still checking that the code actually ingests and uses it, preserving citation/effective-date provenance, and clearly reporting any concrete contradiction or missing executable path.
+
 When looking for rules, include the project's rules-as-code, compliance-by-design, documents-as-code, and notices-as-code work, along with the policy and notice authoring portals.
 
 **Why:** The owner asked to remember these as sources for finding existing rules and related work.

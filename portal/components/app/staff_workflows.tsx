@@ -2,13 +2,29 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 import type {Me} from '@/lib/api';
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardCheck,
+  Gavel,
+  Inbox,
+  Send,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 type WorkStep = [page: string, action: string, permission?: string];
 
-const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
+const workflows: {
+  title: string;
+  icon: ReactNode;
+  steps: WorkStep[];
+}[] = [
   {
     title: 'Complete sampled case reviews',
-    purpose: 'Find casework, check its progress, and hand it off for review.',
+    icon: <ClipboardCheck aria-hidden="true" size={20} />,
     steps: [
       ['my-tasks', 'Open your assigned tasks'],
       ['cases', 'Find a case you can access'],
@@ -20,8 +36,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Prepare state submissions and review results',
-    purpose:
-      'Keep the state’s submission and the federal review of its work distinct.',
+    icon: <Send aria-hidden="true" size={20} />,
     steps: [
       ['transmittal', 'Prepare or send the federal file'],
       ['cases', 'Find cases for federal re-review', 'case:read:all'],
@@ -31,7 +46,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Handle incoming evidence and communications',
-    purpose: 'Route records to the right people and help households respond.',
+    icon: <Inbox aria-hidden="true" size={20} />,
     steps: [
       ['mailroom', 'Route incoming documents'],
       ['document-checks', 'Review document requirements'],
@@ -42,8 +57,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Handle hearings and disputes',
-    purpose:
-      'Track hearings and arbitration separately from the original case review.',
+    icon: <Gavel aria-hidden="true" size={20} />,
     steps: [
       ['hearings', 'Work on fair hearings'],
       ['disputes', 'Respond to or review disputes'],
@@ -51,8 +65,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Find errors before approval and follow up',
-    purpose:
-      'Review checks, findings and corrective actions without mixing these cases into the federal sample.',
+    icon: <ShieldAlert aria-hidden="true" size={20} />,
     steps: [
       ['pre-approval', 'Open the checks before approval'],
       ['second-look', 'Review extra case checks'],
@@ -65,8 +78,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Review evidence independently',
-    purpose:
-      'Review assigned audits or inspect recorded assurance evidence within your access.',
+    icon: <ShieldCheck aria-hidden="true" size={20} />,
     steps: [
       ['qa-audits', 'Open post-QA audits'],
       ['assurance', 'Open independent assurance'],
@@ -74,7 +86,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Use policy and develop staff',
-    purpose: 'Check the rules, resolve policy questions, and support training.',
+    icon: <BookOpen aria-hidden="true" size={20} />,
     steps: [
       ['manual', 'Open the living policy manual'],
       ['chat', 'Open the living policy manual'],
@@ -86,8 +98,7 @@ const workflows: {title: string; purpose: string; steps: WorkStep[]}[] = [
   },
   {
     title: 'Manage access and operations',
-    purpose:
-      'Manage staff access and system settings separately from case decisions.',
+    icon: <Settings aria-hidden="true" size={20} />,
     steps: [
       ['staff', 'Find staff and assignments'],
       ['accounts', 'Manage accounts'],
@@ -112,49 +123,76 @@ export function StaffWorkflows({
 }) {
   const allowed = new Set(pages.map(page => page.key));
   const held = new Set(permissions);
-  const visible = workflows.flatMap(({title, purpose, steps}) => {
+  const visible = workflows.flatMap(({title, icon, steps}) => {
     const available = steps.filter(
       ([key, , permission]) =>
         allowed.has(key) &&
         (!permission || held.has(permission)) &&
         (key !== 'chat' || !allowed.has('manual')),
     );
-    return available.length ? [{title, purpose, steps: available}] : [];
+    return available.length
+      ? [{title, steps: available, icon}]
+      : [];
   });
   if (!visible.length) return null;
   return (
     <section aria-labelledby="staff-workflows" className="mb-6">
       <h2 id="staff-workflows" className="mb-1 text-xl font-bold">
-        Workflows
+        Your work areas
       </h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        Start with the work you need to do. Your access determines which steps
-        appear here.
+        Start with the task you came to do. Your access determines what appears.
       </p>
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        {visible.map(({title, purpose, steps}) => (
-          <section
-            key={title}
-            aria-label={title}
-            className="min-w-0 rounded-md border border-border bg-card px-4 py-3"
-          >
-            <h3 className="pb-1 text-base font-bold">{title}</h3>
-            <p className="mb-2 text-sm text-muted-foreground">{purpose}</p>
-            <ul className="divide-y divide-border">
-              {steps.map(([key, action]) => (
-                <li key={key}>
+      <nav aria-label="Work areas">
+        <ul className="divide-y divide-border border-y border-border">
+          {visible.map(({title, icon, steps}) => {
+            const [[firstKey, firstAction], ...related] = steps;
+            return (
+                <li
+                key={title}
+                  className="relative flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 py-3"
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
+                >
+                  {icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="m-0 text-base font-semibold">{title}</h3>
                   <a
-                    className="usa-link inline-flex min-h-11 items-center py-2"
-                    href={`#/${key}`}
+                    className="usa-link inline-flex min-h-11 items-center gap-2 py-1 font-semibold"
+                    href={`#/${firstKey}`}
                   >
-                    {action}
+                    {firstAction}
+                    <ArrowRight aria-hidden="true" size={16} />
                   </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+                </div>
+                {related.length > 0 && (
+                  <details className="relative w-full pl-14 sm:w-auto sm:pl-0">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-muted-foreground underline underline-offset-4">
+                      See {related.length} related{' '}
+                      {related.length === 1 ? 'page' : 'pages'}
+                    </summary>
+                    <ul className="mt-1 divide-y divide-border rounded-md border border-border bg-card px-3 sm:absolute sm:right-0 sm:top-full sm:z-10 sm:min-w-64 sm:shadow-lg">
+                      {related.map(([key, action]) => (
+                        <li key={key}>
+                          <a
+                            className="usa-link inline-flex min-h-11 items-center py-2"
+                            href={`#/${key}`}
+                          >
+                            {action}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </section>
   );
 }
