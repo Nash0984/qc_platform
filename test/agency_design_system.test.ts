@@ -14,6 +14,7 @@ test('an agency administrator chooses an installed design without changing other
   assert.deepEqual((await e.call({}, 'GET', path)).json, {
     active: 'qc-standard',
     unavailable: false,
+    installed: ['qc-standard', 'harbor'],
   });
   assert.equal((await e.call({}, 'PUT', path, {id: 'harbor'})).status, 401);
   assert.equal(
@@ -36,8 +37,13 @@ test('an agency administrator chooses an installed design without changing other
   assert.deepEqual((await e.call({}, 'GET', path)).json, {
     active: 'harbor',
     unavailable: false,
+    installed: ['qc-standard', 'harbor'],
   });
-  assert.equal((await other.app.inject(path)).json().active, 'qc-standard');
+  assert.deepEqual((await other.app.inject(path)).json(), {
+    active: 'qc-standard',
+    unavailable: false,
+    installed: ['qc-standard'],
+  });
   assert.equal((await e.call(admin, 'PUT', path, {id: 'harbor'})).status, 200);
   const audit = await e.db.query<{detail: string}>(
     "SELECT detail FROM audit_log WHERE action='config.design_system' AND agency_id=$1",
@@ -52,6 +58,7 @@ test('an agency administrator chooses an installed design without changing other
   assert.deepEqual((await e.call({}, 'GET', path)).json, {
     active: 'qc-standard',
     unavailable: true,
+    installed: ['qc-standard', 'harbor'],
   });
   assert.equal(
     (await e.call(admin, 'PUT', path, {id: 'qc-standard'})).status,

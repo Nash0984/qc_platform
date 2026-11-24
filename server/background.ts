@@ -35,6 +35,7 @@ export function startBackground(
     qaFlags: QaFlagService;
     trainingSvc?: TrainingService;
     preApproval?: PreApprovalService;
+    documentScans?: () => Promise<unknown>;
   },
 ): void {
   const {
@@ -48,6 +49,7 @@ export function startBackground(
     qaFlags,
     trainingSvc,
     preApproval,
+    documentScans,
   } = s;
   if (process.env.SIEM_URL) {
     const stop = startSecurityExport(audit, {
@@ -83,6 +85,12 @@ export function startBackground(
     setInterval(
       safe('access changes', () => access.sweep()),
       60_000,
+    ),
+    setInterval(
+      safe('document scan recovery', async () => {
+        await documentScans?.();
+      }),
+      30_000,
     ),
     setInterval(
       safe('account watch', async () => {

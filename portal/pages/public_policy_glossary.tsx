@@ -15,6 +15,7 @@ import {
   PUBLIC_POLICY_GLOSSARY_API,
   type PublicPolicyGlossary,
 } from '../../shared/public_policy_glossary.js';
+import {applyAgencyAccent} from '@/design-systems/apply';
 
 type GlossaryState = PublicPolicyGlossary | 'loading' | 'error';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -23,13 +24,17 @@ export default function PublicPolicyGlossaryPage() {
   const [glossary, setGlossary] = useState<GlossaryState>('loading');
   const [search, setSearch] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const productName = typeof glossary === 'object' ? glossary.productName : '';
+  const brand = typeof glossary === 'object' ? glossary.brand : null;
+  const productName = brand?.product ?? '';
 
   useEffect(() => {
     document.title = productName
       ? `Public benefits glossary · ${productName}`
       : 'Public benefits glossary';
   }, [productName]);
+  useEffect(() => {
+    applyAgencyAccent(brand?.accent);
+  }, [brand?.accent]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -76,14 +81,24 @@ export default function PublicPolicyGlossaryPage() {
       <header className="glossary-entry__topbar">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-sm border border-white/30 bg-white/10">
-              <BookOpen aria-hidden="true" className="size-4" />
-            </span>
+            {brand?.logoUrl ? (
+              <img
+                src={brand.logoUrl}
+                alt=""
+                className="h-9 max-w-40 shrink-0 object-contain"
+              />
+            ) : (
+              <span className="grid size-9 shrink-0 place-items-center rounded-sm border border-white/30 bg-white/10">
+                <BookOpen aria-hidden="true" className="size-4" />
+              </span>
+            )}
             <div className="min-w-0">
               <p className="glossary-entry__brandline truncate">
                 {productName || 'QC Platform'}
               </p>
-              <p className="text-xs opacity-75">Public policy reference</p>
+              <p className="truncate text-xs opacity-75">
+                {brand?.agency || 'Public policy reference'}
+              </p>
             </div>
           </div>
           <a
@@ -249,6 +264,25 @@ export default function PublicPolicyGlossaryPage() {
             Definitions are for general information. Use the linked official
             policy for the rule that applies to a specific program.
           </p>
+          {brand?.legalFooter && <p className="mt-2">{brand.legalFooter}</p>}
+          {(brand?.helpPhone || brand?.helpEmail) && (
+            <p className="mt-2">
+              {brand.helpPhone && `Help: ${brand.helpPhone}`}
+              {brand.helpPhone && brand.helpEmail && ' · '}
+              {brand.helpEmail && (
+                <a className="underline" href={`mailto:${brand.helpEmail}`}>
+                  {brand.helpEmail}
+                </a>
+              )}
+            </p>
+          )}
+          {brand?.privacyUrl && (
+            <p className="mt-2">
+              <a className="underline" href={brand.privacyUrl}>
+                Privacy
+              </a>
+            </p>
+          )}
         </footer>
       </main>
     </div>

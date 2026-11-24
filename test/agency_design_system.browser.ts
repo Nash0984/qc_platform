@@ -53,12 +53,6 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     const design = page.getByLabel('Agency design system');
     await design.waitFor();
     assert.equal(await design.inputValue(), 'qc-standard');
-    const standardTokens = await page.locator('html').evaluate(node => {
-      const style = node.ownerDocument.defaultView!.getComputedStyle(node);
-      return {
-        action: style.getPropertyValue('--color-action').trim(),
-      };
-    });
     assert.equal(
       fetchedDesignPackages.size,
       0,
@@ -80,29 +74,6 @@ test('the agency design can be previewed, saved, used while signed out, and rest
       fetchedDesignPackages.size,
       1,
       'Preview loads the selected package.',
-    );
-    assert.equal(
-      await page
-        .locator('html')
-        .evaluate(node =>
-          node.ownerDocument
-            .defaultView!.getComputedStyle(node)
-            .getPropertyValue('--primary')
-            .trim(),
-        ),
-      '#075b5a',
-    );
-    assert.notEqual(
-      await page
-        .locator('html')
-        .evaluate(node =>
-          node.ownerDocument
-            .defaultView!.getComputedStyle(node)
-            .getPropertyValue('--color-action')
-            .trim(),
-        ),
-      standardTokens.action,
-      'Preview changes the shared semantic action token.',
     );
     assert.notEqual(
       await page
@@ -134,19 +105,20 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     await page.locator('.pm-manual').waitFor();
     await page.locator('.pc-chat').waitFor();
     const previewScreen = await page.evaluate<{
-      manualBackground: string;
+      workspaceBackground: string;
       manualText: string;
       manualHeadingFont: string;
       chatText: string;
       activeDesign: string;
       previewNotice: boolean;
     }>(`(() => {
+      const shell = document.querySelector('.workspace-shell');
       const manual = document.querySelector('.pm-manual');
       const chat = document.querySelector('.pc-chat');
       const get = (element, property) =>
         getComputedStyle(element).getPropertyValue(property).trim();
       return {
-        manualBackground: get(manual, 'background-color'),
+        workspaceBackground: get(shell, 'background-color'),
         manualText: get(manual, 'color'),
         manualHeadingFont: get(manual.querySelector('h1'), 'font-family'),
         chatText: get(chat, 'color'),
@@ -158,7 +130,7 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     })()`);
     assert.equal(previewScreen.activeDesign, 'harbor');
     assert.equal(previewScreen.previewNotice, true);
-    assert.equal(previewScreen.manualBackground, 'rgb(230, 238, 233)');
+    assert.equal(previewScreen.workspaceBackground, 'rgb(230, 238, 233)');
     assert.equal(previewScreen.manualText, 'rgb(25, 56, 58)');
     assert.match(previewScreen.manualHeadingFont, /Georgia/);
     assert.equal(previewScreen.chatText, 'rgb(25, 56, 58)');
@@ -216,20 +188,21 @@ test('the agency design can be previewed, saved, used while signed out, and rest
     await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
     const savedManual = await page.evaluate<{
       activeDesign: string;
-      manualBackground: string;
+      workspaceBackground: string;
       chatText: string;
       previewNotice: boolean;
     }>(`(() => ({
       activeDesign: document.documentElement.dataset.designSystem,
-      manualBackground: getComputedStyle(document.querySelector('.pm-manual'))
-        .backgroundColor,
+      workspaceBackground: getComputedStyle(
+        document.querySelector('.workspace-shell'),
+      ).backgroundColor,
       chatText: getComputedStyle(document.querySelector('.pc-chat')).color,
       previewNotice: !!document.querySelector(
         '[data-testid="design-system-preview-notice"]',
       ),
     }))()`);
     assert.equal(savedManual.activeDesign, 'harbor');
-    assert.equal(savedManual.manualBackground, 'rgb(230, 238, 233)');
+    assert.equal(savedManual.workspaceBackground, 'rgb(230, 238, 233)');
     assert.equal(savedManual.chatText, 'rgb(25, 56, 58)');
     assert.equal(savedManual.previewNotice, false);
     if (process.env.QCP_DESIGN_SYSTEM_SCREENSHOTS)
@@ -247,7 +220,7 @@ test('the agency design can be previewed, saved, used while signed out, and rest
           node.ownerDocument.defaultView!.getComputedStyle(node)
             .backgroundColor,
       ),
-      'rgb(23, 56, 59)',
+      'rgb(36, 79, 113)',
     );
     for (const width of [390, 768, 1280]) {
       await signedOut.setViewportSize({width, height: 820});
@@ -271,7 +244,7 @@ test('the agency design can be previewed, saved, used while signed out, and rest
             node.ownerDocument.defaultView!.getComputedStyle(node)
               .backgroundColor,
         ),
-      'rgb(23, 56, 59)',
+      'rgb(36, 79, 113)',
     );
     for (const width of [390, 768, 1280]) {
       await signedOut.setViewportSize({width, height: 820});

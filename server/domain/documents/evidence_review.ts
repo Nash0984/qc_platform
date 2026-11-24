@@ -256,8 +256,10 @@ export class CaseEvidenceService {
       size_bytes: number;
     }>(
       db,
-      `SELECT version,file_name,content_hash,media_type,uploaded_by,content IS NOT NULL AS available,
-              malware_scanned_at IS NOT NULL AS scanned,size_bytes
+      `SELECT version,file_name,content_hash,media_type,uploaded_by,
+              (content IS NOT NULL AND scan_status='clean' AND scan_completed_at IS NOT NULL) AS available,
+              (scan_status='clean' AND scan_completed_at IS NOT NULL AND malware_scanned_at IS NOT NULL) AS scanned,
+              size_bytes
             FROM case_document_versions WHERE agency_id=$1 AND document_id=$2 ORDER BY version DESC LIMIT 1`,
       [this.agency, id],
     );

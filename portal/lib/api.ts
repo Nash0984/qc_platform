@@ -53,6 +53,7 @@ interface PublicConfig {
     logoUrl?: string;
     legalFooter?: string;
     helpPhone?: string;
+    helpEmail?: string;
     accessibilityUrl?: string;
     accent: string;
     languageAccessNotice?: string;
@@ -466,6 +467,14 @@ export interface CaseDocument {
     mediaType?: string;
     contentHash: string;
     disposed: boolean;
+    scanStatus:
+      | 'quarantined'
+      | 'pending'
+      | 'clean'
+      | 'infected'
+      | 'unavailable'
+      | 'failed';
+    scanCompletedAt: string | null;
   }[];
 }
 /** One line of a case's document checklist (/api/cases/:id/document-checklist). */

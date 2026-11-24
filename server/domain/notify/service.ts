@@ -547,6 +547,7 @@ export class NotificationService {
       try {
         accepted = await provider.send({
           to: pref.address,
+          fromName: this.cfg.brand.agency,
           body: m.body,
           language: m.language,
           channel: m.channel,

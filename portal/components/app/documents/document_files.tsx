@@ -304,6 +304,14 @@ export function DocumentFiles({
                       Version {v.version}: {v.fileName}{' '}
                       {v.disposed ? (
                         '(file disposed of)'
+                      ) : v.scanStatus !== 'clean' ? (
+                        <span className="text-sm text-muted-foreground">
+                          {v.scanStatus === 'infected'
+                            ? 'Blocked by the scanner'
+                            : v.scanStatus === 'failed'
+                              ? 'Scan failed; file remains blocked'
+                              : 'Waiting for a clean scan'}
+                        </span>
                       ) : (
                         <Button
                           variant="link"

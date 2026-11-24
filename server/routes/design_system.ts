@@ -4,6 +4,7 @@
 import {z} from 'zod';
 import {
   DEFAULT_DESIGN_SYSTEM,
+  DESIGN_SYSTEMS,
   DESIGN_SYSTEMS_PATH,
   isDesignSystemId,
   type DesignSystemSelection,
@@ -19,6 +20,14 @@ export function registerDesignSystemRoutes({app, d, audit, principalOf}: Hub) {
   const {db, cfg} = d;
   const agency = cfg.agencyId;
   const policy = new Policy(cfg);
+  const installedDesigns = () => {
+    const allowed = new Set(
+      cfg.deploymentProfile?.allowedDesignSystems ?? [DEFAULT_DESIGN_SYSTEM],
+    );
+    return DESIGN_SYSTEMS.filter(system => allowed.has(system.id)).map(
+      system => system.id,
+    );
+  };
   app.get(DESIGN_SYSTEMS_PATH, {config: {public: true}}, async request => {
     const row = await one<{design_system_id: string}>(
       db,
@@ -26,12 +35,14 @@ export function registerDesignSystemRoutes({app, d, audit, principalOf}: Hub) {
       [agency],
     );
     const requested = row?.design_system_id ?? DEFAULT_DESIGN_SYSTEM;
-    const installed = isDesignSystemId(requested);
-    if (!installed)
+    const installed = installedDesigns();
+    const available = isDesignSystemId(requested) && installed.includes(requested);
+    if (!available)
       request.log.warn({agency}, 'Saved agency design is not installed');
     return {
-      active: installed ? requested : DEFAULT_DESIGN_SYSTEM,
-      unavailable: !installed,
+      active: available ? requested : DEFAULT_DESIGN_SYSTEM,
+      unavailable: !available,
+      installed,
     } satisfies DesignSystemSelection;
   });
 
@@ -44,7 +55,7 @@ export function registerDesignSystemRoutes({app, d, audit, principalOf}: Hub) {
         403,
       );
     const {id} = selection.parse(request.body);
-    if (!isDesignSystemId(id))
+    if (!isDesignSystemId(id) || !installedDesigns().includes(id))
       throw new DomainError(
         'design_system_unavailable',
         'That design system is not installed.',
@@ -70,6 +81,10 @@ export function registerDesignSystemRoutes({app, d, audit, principalOf}: Hub) {
       });
     });
     notify?.();
-    return {active: id, unavailable: false} satisfies DesignSystemSelection;
+    return {
+      active: id,
+      unavailable: false,
+      installed: installedDesigns(),
+    } satisfies DesignSystemSelection;
   });
 }

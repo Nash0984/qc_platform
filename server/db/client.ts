@@ -47,6 +47,10 @@ const MIGRATIONS = [
   '012_case_eligibility_advice.sql',
   '013_notification_delivery_audit.sql',
   '014_agency_design_system.sql',
+  '015_shared_database_tenant_isolation.sql',
+  '016_white_label_agency_settings.sql',
+  '017_document_scan_lifecycle.sql',
+  '018_white_label_return_address.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

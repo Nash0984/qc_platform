@@ -53,9 +53,11 @@ export class OpenSourceProvider implements Provider {
       checkOutbound(this.s.smtpUrl!, this.s.outboundHosts);
       try {
         const r = await this.mail.sendMail({
-          from: this.s.from,
+          from: m.fromName
+            ? {name: m.fromName, address: this.s.from}
+            : this.s.from,
           to: m.to,
-          subject: m.subject ?? 'Message from your SNAP office',
+          subject: m.subject ?? 'Message from your agency',
           text: m.body,
         });
         return {providerRef: String(r.messageId)};

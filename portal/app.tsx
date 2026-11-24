@@ -120,6 +120,13 @@ export default function App() {
   const [authed, setAuthed] = useState(false);
   const [route, setRoute] = useState(hashPath());
   const [bootErr, setBootErr] = useState('');
+  const [brandVersion, setBrandVersion] = useState(0);
+  useEffect(() => {
+    const updateBrand = () => setBrandVersion(version => version + 1);
+    window.addEventListener('qc:public-config-updated', updateBrand);
+    return () =>
+      window.removeEventListener('qc:public-config-updated', updateBrand);
+  }, []);
   const go = useCallback((to: string) => {
     location.hash = to;
   }, []);
@@ -198,7 +205,7 @@ export default function App() {
       location.replace(
         `#/${MOVED[k0]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
       );
-  }, [route]);
+  }, [route, brandVersion]);
   useEffect(() => {
     const k = route.split('/').find(Boolean);
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
