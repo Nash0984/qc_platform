@@ -199,7 +199,7 @@ export async function installGate(
   // Principals the gate has already resolved from a valid API key, so a route does not look the key up twice.
   const keyed = new WeakMap<object, Principal>();
   // session + CSRF + stage enforcement
-  app.addHook('preHandler', async (req, reply) => {
+  app.addHook('preValidation', async (req, reply) => {
     req.sess = await auth.getSession(req.cookies[cookieName]);
     // Decide on the route the router matched, never on the raw address: the router decodes %-escapes, so "/%61pi/cases" reaches "/api/cases".
     // An address that matched no route is decoded the same way; one that cannot be decoded is refused.
