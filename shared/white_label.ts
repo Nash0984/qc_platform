@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-/** Tenant-editable presentation fields. Policy, permissions, providers and destinations are deliberately absent. */
+/**
+ * @file Names the brand fields and optional product modules an agency may change, with each module's label and description. The server and the web app both read this list.
+ * @module shared/white_label
+ * @remarks
+ * Data handled: none - field names and module labels only.
+ * Access: none - pure data.
+ */
+/** Agency-editable presentation fields. Policy, permissions, providers and destinations are deliberately absent. */
 export const TENANT_BRAND_FIELDS = [
   'agency',
   'product',

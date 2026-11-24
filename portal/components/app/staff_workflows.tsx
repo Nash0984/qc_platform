@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Shows staff a list of work steps, grouped by task, that link to the pages their access allows.
+ * @module components/app/staff_workflows
+ * @remarks
+ * Data handled: none
+ * Access: case:read:all. This file hides the federal re-review step unless the signed-in person holds that permission. The server also checks each page.
+ */
 import type {Me} from '@/lib/api';
 
 type WorkStep = [page: string, action: string, permission?: string];

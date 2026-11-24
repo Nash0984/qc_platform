@@ -4,7 +4,9 @@
 /**
  * @file Exercises wrong-case withdrawal and authorized refiling across case, mailroom and records staff.
  * @module mailroom_filing_corrections.test
- * @remarks Uses isolated fabricated scans and application-created staff sessions.
+ * @remarks
+ * Data handled: none - fabricated scans and demo staff accounts in isolated storage.
+ * Access: none - test; signs in as demo case, mailroom and records staff.
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';

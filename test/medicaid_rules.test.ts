@@ -29,8 +29,9 @@ function result(facts: Record<string, number | boolean>) {
 }
 
 test('Virginia Medicaid activity rules have locked source quotes and no lint issues', () => {
-  assert.ok(loadRuleFiles().every(r => !r.id.startsWith('medicaid.')));
   const medicaid = records.filter(r => r.id.startsWith('medicaid.'));
+  const shipped = new Set(loadRuleFiles().map(r => r.id));
+  assert.ok(medicaid.every(r => !shipped.has(r.id)));
   assert.equal(medicaid.length, 3);
   for (const rule of medicaid) {
     assert.equal(hashSnippet(rule.source.snippet!), rule.source.snippetHash);

@@ -335,24 +335,23 @@ test(
       uploadPath,
       original,
     );
-    // A historical row has no receipt; only the isolated database owner can model that state.
+    // A newer version that never finished its scan stays quarantined. Since migration 017 the database refuses a clean version without a scan receipt, so this is the only way a version lacks one.
     await e.db.query(
       `INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by)
        SELECT $1,document_id,agency_id,2,file_name,media_type,size_bytes,content_hash,content,uploaded_by
        FROM case_document_versions WHERE document_id=$2 AND version=1`,
       [randomUUID(), unscanned.documentId],
     );
-    const noReceipt = await okay<ExtractReply>(
-      supervisor,
-      'POST',
-      `${path}/extract`,
-      {
-        ...extractionRequest,
-        documentId: unscanned.documentId,
-        version: 2,
-      },
+    const noReceipt = await e.call(supervisor, 'POST', `${path}/extract`, {
+      ...extractionRequest,
+      documentId: unscanned.documentId,
+      version: 2,
+    });
+    assert.equal(noReceipt.status, 409);
+    assert.equal(
+      (noReceipt.json as {error: string}).error,
+      'evidence_version_changed',
     );
-    assert.equal(noReceipt.status, 'no_scan_receipt');
     const extracted = await okay<ExtractReply>(
       supervisor,
       'POST',

@@ -1,6 +1,12 @@
 /*
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file Page layout and colors for the sign-in screen: a side panel with the product name and a form area.
+ * @module components/app/sign_in_frame
+ * @remarks
+ * Data handled: none
+ * Access: none. The sign-in screen shows before anyone signs in.
  */
 .auth-frame {
   min-height: 100dvh;

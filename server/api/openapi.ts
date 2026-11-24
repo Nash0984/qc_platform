@@ -251,6 +251,7 @@ const AREA: Record<string, (typeof TAGS)[number]['name']> = {
   'document-disposals': 'documents',
   'document-flags': 'documents',
   'document-requirements': 'documents',
+  'document-scans': 'documents',
   'document-retention': 'documents',
   'document-screening': 'documents',
   sample: 'sample',

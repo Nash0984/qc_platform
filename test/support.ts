@@ -524,7 +524,8 @@ export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   state?: string,
   clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
-  documentScanner?: import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
+  documentScanner?:
+    import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
 ) {
   const cfg = loadStateConfig(state);
   const scanner = await testScanner();
@@ -547,7 +548,8 @@ export async function bootWorld(
 export async function apiEnv(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
   clerkVerifier?: import('../server/auth/clerk.js').ClerkVerifier,
-  documentScanner?: import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
+  documentScanner?:
+    import('../server/domain/documents/virus_scan.js').DocumentScanner | null,
   state?: string,
 ) {
   const {cfg, db, ...built} = await bootWorld(

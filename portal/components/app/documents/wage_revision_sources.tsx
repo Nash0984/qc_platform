@@ -4,6 +4,9 @@
 /**
  * @file Separates reusable wage evidence from prior sources that need attention.
  * @module components/app/documents/wage_revision_sources
+ * @remarks
+ * Data handled: Employer names, pay dates, gross pay and monthly income amounts from reviewed wage evidence. It shows them on screen only, sends nothing, and stores nothing. The server controls who can open the case evidence.
+ * Access: none checked in this file. The parent page and the server decide who can see case evidence.
  */
 import {money} from '@/lib/api';
 import {Button} from '@/components/ui/button';
