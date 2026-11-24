@@ -247,6 +247,7 @@ const AREA: Record<string, (typeof TAGS)[number]['name']> = {
   'wage-data': 'cases',
   'income-settings': 'cases',
   documents: 'documents',
+  'document-scans': 'documents',
   mailroom: 'documents',
   'document-disposals': 'documents',
   'document-flags': 'documents',

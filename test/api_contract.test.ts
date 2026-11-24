@@ -19,6 +19,7 @@ import {bootWorld} from './support.js';
 /** The routes that answer without sign-in, as the gate allows them. */
 const PUBLIC = [
   'get /api/health',
+  'get /api/config/design-system',
   'get /api/config/public',
   'get /api/rules/public-glossary',
   'get /api/auth/providers',
