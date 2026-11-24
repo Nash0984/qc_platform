@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Wraps the sign-in form in the agency-branded sign-in screen, with the product name, logo and a notice that activity is recorded.
+ * @module components/app/sign_in_frame
+ * @remarks
+ * Data handled: none. It shows only the product name, agency name and logo that its caller passes in.
+ * Access: none. The sign-in screen shows before anyone signs in.
+ */
 import type {ReactNode} from 'react';
 import {ShieldCheck} from 'lucide-react';
 import './sign_in_frame.css';
@@ -38,7 +45,11 @@ export function SignInFrame({
         <div className="relative flex items-center gap-3 text-sm font-semibold">
           <span className="grid size-10 shrink-0 place-items-center rounded-md border border-white/30 bg-white/10">
             {logoUrl ? (
-              <img src={logoUrl} alt="" className="h-7 max-w-40 object-contain" />
+              <img
+                src={logoUrl}
+                alt=""
+                className="h-7 max-w-40 object-contain"
+              />
             ) : (
               <ShieldCheck aria-hidden="true" className="h-5 w-5" />
             )}
@@ -47,7 +58,7 @@ export function SignInFrame({
         </div>
         <div className="relative">
           <p className="auth-frame__eyebrow mb-5">
-            {agency || 'Agency operations'}
+            {agency?.length ? agency : 'Agency operations'}
           </p>
           <p className="auth-frame__statement">
             Every review, decision and clearance is recorded and tied to its

@@ -153,7 +153,9 @@ function Message({
         )}
         {t.state === 'failed' && (
           <Banner tone="bad">
-            {t.problem || 'The question could not be answered. Try again.'}
+            {t.problem?.length
+              ? t.problem
+              : 'The question could not be answered. Try again.'}
           </Banner>
         )}
         {(t.state === 'sources' || t.state === 'done') && (
@@ -765,7 +767,7 @@ export default function PolicyChat({
           )}
         </aside>
         <section aria-label="Conversation" className="pc-conversation min-w-0">
-          {(threads.data?.length || threadId) && (
+          {(!!threads.data?.length || !!threadId) && (
             <Button
               className={`pc-list-toggle ${embedded ? 'mb-2' : 'mb-3 lg:hidden'}`}
               variant={embedded ? 'ghost' : 'outline'}

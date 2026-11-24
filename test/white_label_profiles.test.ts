@@ -1,10 +1,42 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Checks the white-label settings API under the shared and dedicated deployment profiles: an administrator changes agency labels and optional modules, reviewers and signed-out users are refused, and policy and deployment limits stay unchanged.
+ * @module white_label_profiles.test
+ * @remarks
+ * Data handled: none - fictional agency labels, address, phone and email only.
+ * Access: none - test; signs in as the demo administrator and a reviewer.
+ */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {z} from 'zod';
 import {DESIGN_SYSTEMS_PATH} from '../shared/design_systems.js';
 import {apiEnv} from './support.js';
+
+const profileReply = z.object({
+  branding: z.object({
+    profile: z.object({
+      id: z.string(),
+      dataBoundary: z.string(),
+      status: z.string(),
+    }),
+  }),
+  modules: z.array(z.object({id: z.string(), enabled: z.boolean()})),
+});
+const savedBranding = z.object({
+  effective: z.object({agency: z.string(), returnAddress: z.string()}),
+  sources: z.object({returnAddress: z.string()}),
+});
+const publicReply = z.object({
+  brand: z.object({
+    agency: z.string(),
+    product: z.string(),
+    accent: z.string(),
+  }),
+});
+const installedReply = z.object({installed: z.array(z.string())});
+const meReply = z.object({pages: z.array(z.object({key: z.string()}))});
 
 const brandingFor = (accent: string) => ({
   agency: 'North County Benefits Office',
@@ -34,13 +66,14 @@ test('shared profile applies tenant branding, modules, and package limits withou
   );
   const initial = await e.call(admin, 'GET', '/api/config/white-label');
   assert.equal(initial.status, 200);
-  assert.deepEqual(initial.json.branding.profile, {
+  assert.deepEqual(profileReply.parse(initial.json).branding.profile, {
     id: 'demo-shared',
     dataBoundary: 'shared_database',
     status: 'declared_not_independently_verified',
   });
   assert.deepEqual(
-    (await e.call(admin, 'GET', DESIGN_SYSTEMS_PATH)).json.installed,
+    installedReply.parse((await e.call(admin, 'GET', DESIGN_SYSTEMS_PATH)).json)
+      .installed,
     ['qc-standard', 'harbor'],
   );
 
@@ -51,13 +84,15 @@ test('shared profile applies tenant branding, modules, and package limits withou
     branding,
   );
   assert.equal(updated.status, 200, JSON.stringify(updated.json));
-  assert.equal(updated.json.effective.agency, branding.agency);
-  assert.equal(updated.json.effective.returnAddress, branding.returnAddress);
-  assert.equal(updated.json.sources.returnAddress, 'agency');
+  const saved = savedBranding.parse(updated.json);
+  assert.equal(saved.effective.agency, branding.agency);
+  assert.equal(saved.effective.returnAddress, branding.returnAddress);
+  assert.equal(saved.sources.returnAddress, 'agency');
   const publicConfig = await e.call({}, 'GET', '/api/config/public');
-  assert.equal(publicConfig.json.brand.agency, branding.agency);
-  assert.equal(publicConfig.json.brand.product, branding.product);
-  assert.equal(publicConfig.json.brand.accent, branding.accent);
+  const publicBrand = publicReply.parse(publicConfig.json).brand;
+  assert.equal(publicBrand.agency, branding.agency);
+  assert.equal(publicBrand.product, branding.product);
+  assert.equal(publicBrand.accent, branding.accent);
 
   const badProviderSetting = await e.call(
     admin,
@@ -82,7 +117,7 @@ test('shared profile applies tenant branding, modules, and package limits withou
   );
   assert.equal(disabled.status, 200, JSON.stringify(disabled.json));
   const me = await e.call(admin, 'GET', '/api/auth/me');
-  const pageKeys = (me.json.pages as {key: string}[]).map(page => page.key);
+  const pageKeys = meReply.parse(me.json).pages.map(page => page.key);
   assert.equal(pageKeys.includes('chat'), false);
   assert.equal(pageKeys.includes('rules'), true);
   assert.equal(e.cfg.brand.jurisdictionId, originalJurisdiction);
@@ -103,29 +138,27 @@ test('dedicated profile inherits deployment-owned modules and limits agency over
   const branding = brandingFor(e.cfg.brand.accent);
   const initial = await e.call(admin, 'GET', '/api/config/white-label');
   assert.equal(initial.status, 200);
-  assert.deepEqual(initial.json.branding.profile, {
+  assert.deepEqual(profileReply.parse(initial.json).branding.profile, {
     id: 'training-dedicated',
     dataBoundary: 'agency_dedicated',
     status: 'declared_not_independently_verified',
   });
   assert.deepEqual(
-    (await e.call(admin, 'GET', DESIGN_SYSTEMS_PATH)).json.installed,
+    installedReply.parse((await e.call(admin, 'GET', DESIGN_SYSTEMS_PATH)).json)
+      .installed,
     ['qc-standard'],
   );
   assert.equal(
-    initial.json.modules.find(
-      (module: {id: string}) => module.id === 'policy-chat',
-    ).enabled,
+    profileReply
+      .parse(initial.json)
+      .modules.find(module => module.id === 'policy-chat')?.enabled,
     true,
   );
   assert.equal(
     (
-      await e.call(
-        admin,
-        'PUT',
-        '/api/config/white-label/modules',
-        {modules: [{id: 'policy-chat', enabled: false}]},
-      )
+      await e.call(admin, 'PUT', '/api/config/white-label/modules', {
+        modules: [{id: 'policy-chat', enabled: false}],
+      })
     ).status,
     403,
   );
@@ -137,8 +170,9 @@ test('dedicated profile inherits deployment-owned modules and limits agency over
     branding,
   );
   assert.equal(updated.status, 200, JSON.stringify(updated.json));
-  assert.equal(updated.json.effective.agency, branding.agency);
-  assert.equal(updated.json.effective.returnAddress, branding.returnAddress);
+  const saved = savedBranding.parse(updated.json);
+  assert.equal(saved.effective.agency, branding.agency);
+  assert.equal(saved.effective.returnAddress, branding.returnAddress);
   const forbiddenProvider = await e.call(
     admin,
     'PUT',
@@ -148,7 +182,7 @@ test('dedicated profile inherits deployment-owned modules and limits agency over
   assert.equal(forbiddenProvider.status, 400);
 
   const me = await e.call(admin, 'GET', '/api/auth/me');
-  const pageKeys = (me.json.pages as {key: string}[]).map(page => page.key);
+  const pageKeys = meReply.parse(me.json).pages.map(page => page.key);
   assert.equal(pageKeys.includes('chat'), true);
   assert.equal(pageKeys.includes('rules'), true);
 });

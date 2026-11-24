@@ -20,11 +20,6 @@
       "count": 1
     }
   },
-  "portal/components/app/bits.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "portal/components/app/case_chat_facts.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 3
@@ -293,9 +288,6 @@
   "portal/pages/policy_chat.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 4
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "portal/pages/pre_approval_checks.tsx": {
@@ -975,12 +967,6 @@
   "test/assurance.test.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 5
     }
   },
   "test/branding.test.ts": {
@@ -1312,31 +1298,9 @@
       "count": 1
     }
   },
-  "test/page_registry.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
-    }
-  },
   "test/policy.test.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
-    }
-  },
-  "test/policy_chat.test.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    },
-    "@typescript-eslint/require-await": {
-      "count": 6
     }
   },
   "test/policy_chat_retention.test.ts": {

@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {z} from 'zod';
 import {apiEnv} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {
@@ -163,7 +164,13 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   ).rows[0];
   assert.equal(archived.audit_head, auditEntry.prev_hash);
   assert.equal(saved.auditHead, auditEntry.hash);
-  const auditDetail = JSON.parse(auditEntry.detail);
+  const auditDetail = z
+    .object({
+      eligibilityCalculationHash: z.string(),
+      caseVersion: z.number(),
+      verificationId: z.string(),
+    })
+    .parse(JSON.parse(auditEntry.detail));
   assert.equal(
     auditDetail.eligibilityCalculationHash,
     replay.advice.calculationHash,
