@@ -9,12 +9,6 @@ import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {attachApplication} from './browser_transport.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
-import {
-  allKidsReviewProposals,
-  approveRenewalRules,
-  proposeRenewalRules,
-  renewalProposals,
-} from './support/renewal_review.js';
 
 test('a signed-in director sees cited Medicaid and CHIP discrepancies and can recheck corrected records', async t => {
   assert.ok(
@@ -33,7 +27,6 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
     await e.app.close();
     await e.db.close();
   });
-  const policy = await e.signin('policy@demo.example');
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -83,19 +76,6 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
     item => item.name === e.cfg.auth.session.cookie,
   );
   assert.ok(cookie?.httpOnly);
-  const director = {
-    cookie: `${cookie.name}=${cookie.value}`,
-    csrf: session.csrf,
-  };
-  for (const parameters of [true, false])
-    await approveRenewalRules(
-      e,
-      director,
-      await proposeRenewalRules(e, policy, parameters, [
-        ...renewalProposals,
-        ...allKidsReviewProposals,
-      ]),
-    );
   await page.goto(`${BASE_URL}/#/eligibility-system`);
   await page
     .getByRole('heading', {name: 'Medicaid and CHIP renewal review'})

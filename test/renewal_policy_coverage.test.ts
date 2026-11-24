@@ -19,10 +19,7 @@ import {
 import {lintAll} from '../server/rules/lint.js';
 import {RuleSet, type RuleRecord} from '../server/rules/index.js';
 import {apiEnv} from './support.js';
-import {
-  approveRenewalRules,
-  renewalProposals,
-} from './support/renewal_review.js';
+import {renewalProposals} from './support/renewal_review.js';
 
 const cms = JSON.parse(
   readFileSync(
@@ -390,7 +387,7 @@ test('federal delegation and impartial review coexist with state-specific local 
   );
 });
 
-test('source-linked proposals change the Minnesota diagnostic only after approval, not when uploaded', async t => {
+test('source-linked Medicaid and CHIP rules run from the shared dated database', async t => {
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'MN';
   });
@@ -398,7 +395,6 @@ test('source-linked proposals change the Minnesota diagnostic only after approva
     await e.app.close();
     await e.db.close();
   });
-  const policy = await e.signin('policy@demo.example');
   const director = await e.signin('director@demo.example');
   const reviewer = await e.signin('reviewer1@demo.example');
   const path = `/api/iee/renewal-review/coverage?jurisdiction=MN&on=${on}`;
@@ -408,37 +404,40 @@ test('source-linked proposals change the Minnesota diagnostic only after approva
     (await e.call(director, 'GET', path.replace(on, '2026-02-31'))).status,
     422,
   );
-  const proposalIds: string[] = [];
-  for (const record of [...mnRecords, ...federalRoles, ...mnRoles, ...mnFcep]) {
-    const proposed = await e.call(policy, 'POST', '/api/rule-changes', {
-      record,
-      reason:
-        'Minnesota published group rule for isolated synthetic verification.',
-    });
-    assert.equal(proposed.status, 200, JSON.stringify(proposed.json));
-    proposalIds.push((proposed.json as {id: string}).id);
-  }
   const magiCoverage = async () => {
     const res = await e.call(director, 'GET', path);
     assert.equal(res.status, 200);
     return (res.json as RenewalPolicyCoverage).areas[0].records;
   };
-  assert.deepEqual(await magiCoverage(), []);
+  assert.equal((await magiCoverage()).length, 6);
   const fcepPath = '/api/iee/renewal-review';
+  const beforeFcep = await e.call(
+    director,
+    'POST',
+    fcepPath,
+    chipCase('MN', '2026-11-20', 'fcep', 278),
+  );
+  assert.equal(beforeFcep.status, 200);
+  assert.equal(
+    income(beforeFcep.json as RenewalReviewResult).status,
+    'not_verified',
+  );
   const fcepInput = chipCase('MN', '2026-11-21', 'fcep', 278);
   assert.equal(
     income(
       (await e.call(director, 'POST', fcepPath, fcepInput))
         .json as RenewalReviewResult,
     ).status,
-    'not_verified',
+    'consistent',
   );
-  await approveRenewalRules(e, director, proposalIds);
-  assert.equal((await magiCoverage()).length, 6);
   assert.equal(
     income(
-      (await e.call(director, 'POST', fcepPath, fcepInput))
-        .json as RenewalReviewResult,
+      (await e.call(
+        director,
+        'POST',
+        fcepPath,
+        chipCase('GA', '2026-11-21', 'peachcare_children', 247),
+      )).json as RenewalReviewResult,
     ).status,
     'consistent',
   );

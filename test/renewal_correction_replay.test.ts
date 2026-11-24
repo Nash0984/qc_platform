@@ -9,14 +9,9 @@ import type {
   RenewalReviewMember,
   RenewalReviewResult,
 } from '../contracts/renewal_review.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import type {RuleRecord} from '../server/rules/types.js';
 import {apiEnv, type Jar} from './support.js';
-import {
-  allKidsReviewProposals,
-  approveRenewalRules,
-  proposeRenewalRules,
-  renewalProposals,
-} from './support/renewal_review.js';
 
 const path = '/api/iee/renewal-review';
 const renewalOn = '2026-02-01';
@@ -52,24 +47,6 @@ function check(member: MemberResult, kind: RenewalReviewCheck) {
     `Member ${member.member} (${member.program}): missing ${kind} check`,
   );
   return found;
-}
-
-async function approveAlabamaMedicaidRules(
-  e: ReviewEnvironment,
-  proposer: Jar,
-  approver: Jar,
-) {
-  const proposals = renewalProposals.filter(
-    r =>
-      r.program.toLowerCase() === 'medicaid' &&
-      (r.jurisdiction === 'US' || r.jurisdiction === 'AL'),
-  );
-  for (const parameters of [true, false])
-    await approveRenewalRules(
-      e,
-      approver,
-      await proposeRenewalRules(e, proposer, parameters, proposals),
-    );
 }
 
 function snapshotCaseAndRuleRecords(e: ReviewEnvironment) {
@@ -188,44 +165,40 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     cfg.brand.jurisdictionId = 'AL';
   });
   t.after(() => e.app.close());
-  const proposer = await e.signin('policy@demo.example');
   const director = await e.signin('director@demo.example');
-  const proposals = [...renewalProposals, ...allKidsReviewProposals].filter(
-    r => r.jurisdiction === 'US' || r.jurisdiction === 'AL',
-  );
-  await approveRenewalRules(
-    e,
-    director,
-    await proposeRenewalRules(e, proposer, true, proposals),
-  );
-  const proposalIds = await proposeRenewalRules(e, proposer, false, proposals);
   const reviewOne = (member: RenewalReviewMember, on = renewalOn) =>
     review(e, director, [member], on);
   const checkOne = (result: RenewalReviewResult, kind: RenewalReviewCheck) =>
     check(result.members[0], kind);
-  for (const {original, procedure} of replays) {
-    const pending = await reviewOne(original);
-    assert.equal(checkOne(pending, 'income').status, 'not_verified');
-    assert.equal(checkOne(pending, procedure).status, 'not_verified');
-  }
-  await approveRenewalRules(e, director, proposalIds);
-
-  const installed = await e.db.query<{record: RuleRecord}>(
-    `SELECT record FROM rule_records
-     WHERE seeded_from IS NULL AND status = 'active' AND id LIKE '%.qc.renewal.%'`,
+  const installed = await e.db.query<{
+    record: RuleRecord;
+    seeded_from: string;
+  }>(
+    `SELECT record, seeded_from FROM rule_records
+     WHERE seeded_from = 'medicaid-chip-renewal.json'
+       AND status = 'active' AND jurisdiction = 'AL'
+       AND id LIKE '%.qc.renewal.%'
+     ORDER BY id`,
   );
-  assert.equal(installed.rows.length, proposals.length);
-  for (const {record} of installed.rows) {
-    const proposal = proposals.find(
-      r => r.id === record.id && r.jurisdiction === record.jurisdiction,
-    );
-    assert.ok(proposal, `Unexpected installed rule: ${record.id}`);
-    assert.deepEqual(record.effective, proposal.effective);
-    assert.deepEqual(record.expr, proposal.expr);
-    assert.deepEqual(record.value, proposal.value);
-    assert.equal(record.source.citation, proposal.source.citation);
-    assert.match(record.source.snippetHash ?? '', /^[a-f0-9]{64}$/);
-  }
+  const expected = readRuleFiles()
+    .filter(
+      ({file, rule}) =>
+        file === 'medicaid-chip-renewal.json' &&
+        rule.jurisdiction === 'AL' &&
+        rule.id.includes('.qc.renewal.'),
+    )
+    .map(({rule}) => rule)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  assert.equal(installed.rows.length, expected.length);
+  assert.deepEqual(
+    installed.rows.map(({record}) => record),
+    expected,
+  );
+  assert.ok(
+    installed.rows.every(
+      ({seeded_from}) => seeded_from === 'medicaid-chip-renewal.json',
+    ),
+  );
 
   const before = await snapshotCaseAndRuleRecords(e);
   const reviewIds: string[] = [];
@@ -292,9 +265,7 @@ test('a Medicaid renewal form for one household member leaves the other memberâ€
     cfg.brand.jurisdictionId = 'AL';
   });
   t.after(() => e.app.close());
-  const proposer = await e.signin('policy@demo.example');
   const reviewer = await e.signin('director@demo.example');
-  await approveAlabamaMedicaidRules(e, proposer, reviewer);
 
   // Two fictional children in the same household. The review packet has
   // verified income for only one; the other member's amount is unknown.
@@ -384,9 +355,7 @@ test('CMS Scenario 1c: a parentâ€™s missed Medicaid renewal deadline does not un
     cfg.brand.jurisdictionId = 'AL';
   });
   t.after(() => e.app.close());
-  const proposer = await e.signin('policy@demo.example');
   const reviewer = await e.signin('director@demo.example');
-  await approveAlabamaMedicaidRules(e, proposer, reviewer);
 
   // CMS individual-level renewal guidance, Attachment B, Scenario 1c.
   // Replay the no-response stage with fictional dates and Alabama rules,
