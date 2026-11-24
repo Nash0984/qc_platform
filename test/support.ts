@@ -26,6 +26,8 @@ import {evaluate} from '../server/rules/evaluate.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {QcRules} from '../server/domain/qc_rules.js';
 import type {Db} from '../server/db/client.js';
+import type {AgencyConfig} from '../server/config.js';
+import {configureAgencyDatabase} from '../server/configure_agency.js';
 
 /** One local, synthetic-only clamd-protocol fixture shared by tests that exercise uploads. */
 let testClamd: Promise<{url: string; host: string}> | undefined;
@@ -484,13 +486,12 @@ async function openEmbeddedDb(): Promise<TestDb> {
   }
   return d;
 }
-export async function openTestDb(): Promise<TestDb> {
+export async function openTestDb(
+  cfg: AgencyConfig = loadStateConfig(),
+): Promise<TestDb> {
   const d = SERVER_URL ? await openServerDb() : await openEmbeddedDb();
   current.push(d);
-  // The test login owns the tables; map it to the demo agency so new rows get an agency (bootWorld re-maps it to the configured one).
-  await d.query(
-    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
-  );
+  await configureAgencyDatabase(d, cfg);
   return d;
 }
 /** The same database, except that any query whose text contains `fragment` fails as a database outage would. Tests use it to check that a failed read is reported, never shown as an empty result. A plain text match, so no pattern built from a caller's input runs. */
@@ -530,7 +531,7 @@ export async function bootWorld(
   cfg.outboundHosts = [...new Set([...cfg.outboundHosts, scanner.host])];
   cfg.auth.password.pbkdf2Iterations = 1000;
   mut?.(cfg);
-  const db = await openTestDb();
+  const db = await openTestDb(cfg);
   const built = await buildApp({
     db,
     cfg,

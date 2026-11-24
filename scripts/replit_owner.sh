@@ -54,6 +54,9 @@ export QCP_SOFTWARE_OWNER_SOLO=1 QCP_SOFTWARE_OWNER_LOCAL=1
 export HOST=0.0.0.0 PORT=5000 BASE_URL="https://${REPLIT_DEV_DOMAIN:?Run this command inside the Replit workspace}"
 # shellcheck source=scripts/replit_env.sh
 source scripts/replit_env.sh
+if [ "$mode" = owner ] || [ "$mode" = setup ] || [ "$mode" = setup-secret ]; then
+  npm run -s agency:configure
+fi
 if [ "$mode" = owner ]; then
   node --import tsx scripts/claim_software_owner.ts --email "$2" --confirm-software-ownership
 elif [ "$mode" = setup ] || [ "$mode" = setup-secret ]; then

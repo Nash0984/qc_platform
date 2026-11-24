@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that the app starts again on a database that already holds data (as every real deployment restarts), including shipped rules with read-online sources.
+ * @file Verifies agency setup is explicit and repeated runtime checks do not create business or policy rows.
  * @module restart.test
  * @remarks
- * Data handled: none (rules only).
+ * Data handled: temporary database configuration only; no users, cases, or policy rules are created.
  * Access: none - test code.
  */
 import {test} from 'node:test';
@@ -14,88 +14,89 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openLocalDb} from '../server/db/client.js';
-import {readRuleFiles, seedRules} from '../server/rules/store.js';
+import {configureAgencyDatabase} from '../server/configure_agency.js';
 import {bindAgency} from '../server/db/agency.js';
-import {syncWorkflowMarks} from '../server/domain/stages.js';
+import {assertDeployment} from '../server/domain/ops.js';
+import {assertWorkflowMarksConfigured} from '../server/domain/stages.js';
 import {loadStateConfig} from '../server/config.js';
 
-test('restart: repeated starts keep seeded rules stable and preserve unrelated rules', async () => {
+test('runtime guards are read-only after explicit agency provisioning', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-'));
+  const cfg = loadStateConfig();
   try {
-    await checkRestart(dir);
+    for (let start = 0; start < 3; start += 1) {
+      const db = await openLocalDb(dir);
+      try {
+        if (start === 0) {
+          await assert.rejects(
+            bindAgency(db, cfg.agencyId, {allowMigrationLogin: true}),
+            /npm run agency:configure/,
+          );
+          await assert.rejects(
+            assertWorkflowMarksConfigured(db, cfg),
+            /npm run agency:configure/,
+          );
+          await assert.rejects(
+            assertDeployment(db, cfg),
+            /npm run agency:configure/,
+          );
+          await configureAgencyDatabase(db, cfg);
+        }
+
+        const before = await configuredRows(db);
+        assert.equal(
+          await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true}),
+          'migration-mapped',
+        );
+        await assertWorkflowMarksConfigured(db, cfg);
+        await assertDeployment(db, cfg);
+        assert.deepEqual(await configuredRows(db), before);
+        assert.deepEqual(await businessRows(db), {
+          users: 0,
+          cases: 0,
+          jurisdictions: 0,
+          rule_records: 0,
+        });
+      } finally {
+        await db.close();
+      }
+    }
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
 });
 
-async function checkRestart(dir: string) {
-  const cfg = loadStateConfig();
-  const expectedSeededCount = readRuleFiles().length;
-  let unrelatedBefore: unknown;
+async function configuredRows(db: Awaited<ReturnType<typeof openLocalDb>>) {
+  return {
+    agency: (
+      await db.query(
+        'SELECT role_name, agency_id, purpose FROM db_login_agency ORDER BY role_name',
+      )
+    ).rows,
+    deployment: (
+      await db.query(
+        'SELECT environment, agency_id FROM deployment_marker ORDER BY agency_id',
+      )
+    ).rows,
+    stages: (
+      await db.query('SELECT kind, idx FROM workflow_marks ORDER BY kind')
+    ).rows,
+  };
+}
 
-  for (let start = 0; start < 3; start += 1) {
-    const db = await openLocalDb(dir);
-    try {
-      await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
-      assert.equal(
-        await seedRules(db),
-        start === 0 ? expectedSeededCount : 0,
-        'only the first start inserts shipped rules',
-      );
-      await syncWorkflowMarks(db, cfg);
-
-      const counts = (
-        await db.query<{seeded: number; total: number}>(
-          `SELECT count(*) FILTER (WHERE seeded_from IS NOT NULL)::int AS seeded,
-                  count(*)::int AS total
-           FROM rule_records`,
-        )
-      ).rows[0];
-      assert.equal(counts.seeded, expectedSeededCount);
-      assert.equal(counts.total, expectedSeededCount + (start === 0 ? 0 : 1));
-
-      if (start === 0) {
-        // Add an application-owned rule that is not part of the shipped seed.
-        await db.query(
-          `INSERT INTO rule_records
-             (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record)
-           SELECT 'test.startup.unrelated|' || jurisdiction || '|' || effective_from,
-                  'test.startup.unrelated', jurisdiction, program, kind, status, tier,
-                  effective_from, effective_to,
-                  jsonb_set(record, '{id}', '"test.startup.unrelated"'::jsonb)
-           FROM rule_records
-           WHERE tier > 1
-           ORDER BY rule_key
-           LIMIT 1`,
-        );
-        unrelatedBefore = (
-          await db.query(
-            "SELECT to_jsonb(r) AS row FROM rule_records r WHERE id='test.startup.unrelated'",
-          )
-        ).rows;
-      } else {
-        const unrelatedAfter = (
-          await db.query(
-            "SELECT to_jsonb(r) AS row FROM rule_records r WHERE id='test.startup.unrelated'",
-          )
-        ).rows;
-        assert.deepEqual(
-          unrelatedAfter,
-          unrelatedBefore,
-          're-seeding leaves an application-owned rule unchanged',
-        );
-      }
-
-      if (start === 2) {
-        await assert.rejects(
-          db.query(
-            "UPDATE rule_records SET record = jsonb_set(record,'{source,governing}','[]'::jsonb) WHERE id=(SELECT id FROM rule_records WHERE tier=0 LIMIT 1)",
-          ),
-          /governing_check/,
-        );
-      }
-    } finally {
-      await db.close();
-    }
-  }
+async function businessRows(db: Awaited<ReturnType<typeof openLocalDb>>) {
+  return (
+    await db.query<{
+      users: number;
+      cases: number;
+      jurisdictions: number;
+      rule_records: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM users) AS users,
+        (SELECT count(*)::int FROM cases) AS cases,
+        (SELECT count(*)::int FROM jurisdictions) AS jurisdictions,
+        (SELECT count(*)::int FROM rule_records) AS rule_records`,
+    )
+  ).rows[0];
 }

@@ -121,7 +121,7 @@ Start the server with `DATABASE_URL`. It checks the schema, then starts.
 
 ## Data loaded at start
 
-- The schema files hold structure only. They hold no rows.
+- The schema migrations do not populate demo users, cases, jurisdictions, or rule records. Migration `006_retire_unapproved_medicaid_example.sql` makes one narrowly scoped update to matching old sample rules; it inserts nothing and is a no-op on a fresh database.
 - Application startup does not insert rule, jurisdiction, demo, or default-configuration rows.
 - `settings/rules/` remains a source collection; it is not copied into an application database at startup. A database without configured rules will not provide rule-backed workflows.
 - Existing application records are not removed by this change. Schema migrations still create and update structure; they are separate from application data setup.
@@ -161,11 +161,11 @@ In Neon's SQL editor, remove the `public` schema with CASCADE. Create it again, 
 {% endstep %}
 
 {% step %}
-Run `npm run db:migrate` once with the database settings above. It runs the schema files. Then start the server, which loads the delivered rules.
+Run `npm run db:migrate` once with the database settings above. Then run `npm run agency:configure` with the migration login. Start the server after both steps; it checks the configured agency and workflow and does not copy `settings/rules/` into the database.
 {% endstep %}
 
 {% step %}
-Map the app login with `npm run db:login`. Then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses. It prints the next step: run `scripts/first_admin.sh "Full Name" email --security-manager` for another person, the first security manager, who approves privileged roles (gate HG-14).
+Map the app login with `npm run db:login`, then run `npm run agency:configure` with the migration login to write the deployment marker and the workflow-stage positions selected by the State configuration. This is an explicit provisioning command; the application only checks these values at startup and refuses missing or mismatched configuration. Then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses. It prints the next step: run `scripts/first_admin.sh "Full Name" email --security-manager` for another person, the first security manager, who approves privileged roles (gate HG-14).
 {% endstep %}
 
 {% step %}

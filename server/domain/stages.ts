@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Maps the State's named review stages to fixed workflow roles, validates the stage setup, and writes the stage positions to the workflow_marks table at start.
+ * @file Maps the State's named review stages to fixed workflow roles, validates the stage setup, and explicitly configures the database stage positions.
  * @module domain/stages
  * @remarks
  * Data handled: none - configuration and stage positions only.
- * Access: enforced by caller; sync runs at startup with database access.
+ * Access: enforced by caller; configuration writes run only through explicit provisioning.
  */
 import type {AgencyConfig} from '../config.js';
-import type {Db} from '../db/client.js';
+import type {Queryable} from '../db/client.js';
 
 /** The fixed points of the review workflow that the engine itself has to know about. A state names which of its stages plays each part. */
 export const STAGE_KINDS = [
@@ -65,15 +65,34 @@ export function stageProblems(cfg: Pick<AgencyConfig, 'workflow'>): string[] {
 export const kindAt = (marks: StageMarks, idx: number): StageKind | null =>
   STAGE_KINDS.find(k => marks[k] === idx) ?? null;
 
-/** Write the state's stage positions where the database protections can read them. Run at every start. */
-export async function syncWorkflowMarks(
-  db: Db,
+/** Writes stage positions as an explicit agency-configuration operation. */
+export async function configureWorkflowMarks(
+  db: Queryable,
   cfg: Pick<AgencyConfig, 'workflow'>,
 ): Promise<void> {
   const m = stageMarks(cfg);
   for (const k of STAGE_KINDS)
     await db.query(
-      'INSERT INTO workflow_marks (kind, idx) VALUES ($1,$2) ON CONFLICT (kind) DO UPDATE SET idx=$2',
+      'INSERT INTO workflow_marks (kind, idx) VALUES ($1,$2) ON CONFLICT (kind) DO UPDATE SET idx=EXCLUDED.idx WHERE workflow_marks.idx IS DISTINCT FROM EXCLUDED.idx',
       [k, m[k]],
+    );
+}
+
+/** Verifies configured stage positions at startup without creating or changing rows. */
+export async function assertWorkflowMarksConfigured(
+  db: Queryable,
+  cfg: Pick<AgencyConfig, 'workflow'>,
+): Promise<void> {
+  const expected = stageMarks(cfg);
+  const rows = await db.query<{kind: string; idx: number}>(
+    'SELECT kind, idx FROM workflow_marks',
+  );
+  const actual = new Map(rows.rows.map(row => [row.kind, Number(row.idx)]));
+  const problems = STAGE_KINDS.filter(
+    kind => actual.get(kind) !== expected[kind],
+  );
+  if (problems.length || actual.size !== STAGE_KINDS.length)
+    throw new Error(
+      `Workflow stage configuration is missing or out of date (${problems.join(', ') || 'unexpected stage rows'}). Run npm run agency:configure before starting the application.`,
     );
 }

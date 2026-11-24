@@ -14,9 +14,7 @@ import {registerProvider, ConsoleProvider} from './domain/notify/providers.js';
 import {openProviderFromEnv} from './domain/notify/open_providers.js';
 import {loadStateConfig} from './config.js';
 import {openDbFromEnv} from './db/client.js';
-import {bindAgency} from './db/agency.js';
 import {loadDataKey} from './auth/crypto.js';
-import {syncWorkflowMarks} from './domain/stages.js';
 import {webRootFromEnv} from './routes/web.js';
 
 if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) {
@@ -59,14 +57,6 @@ const db = await openDbFromEnv(process.env, {
   production:
     cfg.environment === 'production' || process.env.NODE_ENV === 'production',
 });
-try {
-  await bindAgency(db, cfg.agencyId, {
-    allowMigrationLogin: process.env.NODE_ENV !== 'production',
-  });
-} catch (e) {
-  console.error(`Refusing to start: ${(e as Error).message}`);
-  process.exit(1);
-}
 let key: Buffer;
 try {
   key = loadDataKey(cfg.environment);
@@ -74,8 +64,6 @@ try {
   console.error(`Refusing to start: ${(e as Error).message}`);
   process.exit(1);
 }
-await syncWorkflowMarks(db, cfg);
-
 const userCount = (
   (await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as {
     n: number;
