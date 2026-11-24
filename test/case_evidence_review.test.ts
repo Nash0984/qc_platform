@@ -335,7 +335,7 @@ test(
       uploadPath,
       original,
     );
-    // A newer version that never finished its scan stays quarantined. Since migration 017 the database refuses a clean version without a scan receipt, so this is the only way a version lacks one.
+    // A newer version that never finished its scan stays quarantined. Since migration 017 the database refuses a clean version without a scan receipt, so a newer version that is still quarantined is the only way the latest version lacks one.
     await e.db.query(
       `INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by)
        SELECT $1,document_id,agency_id,2,file_name,media_type,size_bytes,content_hash,content,uploaded_by
