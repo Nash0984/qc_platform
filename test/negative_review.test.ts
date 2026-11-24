@@ -23,7 +23,7 @@ import {
   variancesRequired,
 } from '../server/domain/negative_review.js';
 import {QcRules} from '../server/domain/qc_rules.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {
   documentText,
   loadSourceManifest,
@@ -234,7 +234,7 @@ test('REV-27: 7 CFR 275.13(c)(2) as stored: an action that rested on a wrong SAV
     "The reviewer shall exclude the variance only if the State agency properly used SAVE, and the State agency provides the reviewer with: (i) The alien's name; (ii) The alien's status; and (iii) Either the Alien Status Verification Index (ASVI) Query Verification Number or the INS Form G-845, as annotated by INS.",
   ])
     assert.ok(cfr.includes(normalizeText(quote)), quote);
-  const qc = new QcRules(seedRuleSet(), 'US');
+  const qc = new QcRules(ruleSetFromSourceFiles(), 'US');
   const all = Object.fromEntries(
     Object.keys(SAVE_EXCLUSION_QUESTIONS).map(k => [k, true]),
   );
@@ -265,7 +265,7 @@ test('REV-28: 7 CFR 275.13(e)(1) as stored: a negative case is not complete only
       ),
     ),
   );
-  const qc = new QcRules(seedRuleSet(), 'US');
+  const qc = new QcRules(ruleSetFromSourceFiles(), 'US');
   assert.deepEqual(Object.keys(NOT_COMPLETE_REASONS), [
     'record_not_found',
     'late_with_fna_approval',

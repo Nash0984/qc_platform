@@ -3061,17 +3061,6 @@
         }
       }
     },
-    "/api/alert-rules/defaults": {
-      "post": {
-        "tags": ["reports"],
-        "responses": {
-          "200": {"description": "Default Response"},
-          "401": {"$ref": "#/components/responses/Unauthenticated"},
-          "403": {"$ref": "#/components/responses/Forbidden"},
-          "500": {"$ref": "#/components/responses/ServerError"}
-        }
-      }
-    },
     "/api/alert-rules/{id}": {
       "patch": {
         "tags": ["reports"],

@@ -42,7 +42,7 @@ import {
   currentJurisdictions,
   JurisdictionTree,
 } from '../server/rules/jurisdictions.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import type {Expr, RuleRecord} from '../server/rules/types.js';
 import {AlertService} from '../server/domain/alerts.js';
@@ -80,7 +80,11 @@ async function world() {
       db,
       cfg,
       audit,
-      new QcRules(seedRuleSet(), cfg.brand.jurisdictionId, cfg.solverTimeoutMs),
+      new QcRules(
+        ruleSetFromSourceFiles(),
+        cfg.brand.jurisdictionId,
+        cfg.solverTimeoutMs,
+      ),
     ),
     audit,
     alerts: new AlertService(db, cfg, audit),
@@ -415,7 +419,7 @@ test('X-18.4: a plan stays open until its owner has passed the module, then clos
 // ---- 7 CFR 275.16(b) corrective action triggers. Items, thresholds, titles and citations are read from the rule records, never typed here. ----
 const MONTH = '2026-10';
 const AT = rulesInForceOnForSampleMonth(MONTH);
-const RULES = seedRuleSet();
+const RULES = ruleSetFromSourceFiles();
 const QC = new QcRules(RULES);
 const CAP = CORRECTIVE_ACTION_TEST_RULE;
 const recordOf = (id: string, rules = RULES, jurisdiction?: string) =>

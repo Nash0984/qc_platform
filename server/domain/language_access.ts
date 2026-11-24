@@ -73,31 +73,6 @@ const PrefInput = z
     source: z.enum(['self_reported', 'state_system', 'worker_entered']),
   })
   .strict();
-/** Built-in interpreter choices. They go in on first use; the State then edits labels, order and whether each can be picked. */
-const OPTION_SEEDS: Record<
-  'service_type' | 'context' | 'status',
-  [string, string][]
-> = {
-  service_type: [
-    ['phone', 'Phone'],
-    ['video', 'Video'],
-    ['in_person', 'In person'],
-    ['document', 'Written translation'],
-  ],
-  context: [
-    ['interview', 'Interview'],
-    ['hearing', 'Hearing'],
-    ['call', 'Call'],
-    ['other', 'Other'],
-  ],
-  status: [
-    ['requested', 'Requested'],
-    ['confirmed', 'Confirmed'],
-    ['completed', 'Done'],
-    ['cancelled', 'Cancelled'],
-    ['no_show', 'No-show'],
-  ],
-};
 /** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not turned off. */
 const LOCKED = new Set(['status:requested', 'context:hearing']);
 const OptionKind = z.enum(['service_type', 'context', 'status']);
@@ -603,14 +578,6 @@ export class LanguageAccessService extends CaseAccessService {
   }
 
   // ---- the State's interpreter lists ----
-  private async seedOptions(): Promise<void> {
-    for (const [kind, rows] of Object.entries(OPTION_SEEDS))
-      for (const [i, [code, label]] of rows.entries())
-        await this.db.query(
-          'INSERT INTO interpreter_options (agency_id,list_kind,code,label,sort_order) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
-          [this.cfg.agencyId, kind, code, label, i],
-        );
-  }
   async options(p: Principal) {
     if (!this.canView(p))
       return this.deny(
@@ -618,7 +585,6 @@ export class LanguageAccessService extends CaseAccessService {
         'language.interpreter.options',
         'no permission to view the interpreter lists',
       );
-    await this.seedOptions();
     const rows = await q<{
       list_kind: 'service_type' | 'context' | 'status';
       code: string;
@@ -668,7 +634,6 @@ export class LanguageAccessService extends CaseAccessService {
         'The program relies on this choice, so it can be renamed but not turned off.',
         409,
       );
-    await this.seedOptions();
     await this.db.query(
       `INSERT INTO interpreter_options (agency_id,list_kind,code,label,enabled,sort_order,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT (agency_id,list_kind,code) DO UPDATE SET label=$4, enabled=$5, sort_order=$6, updated_by=$7, updated_at=now()`,
@@ -683,7 +648,6 @@ export class LanguageAccessService extends CaseAccessService {
     code: string,
     what: string,
   ) {
-    await this.seedOptions();
     if (
       !(await one<{x: number}>(
         this.db,

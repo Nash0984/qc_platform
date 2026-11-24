@@ -422,22 +422,7 @@ function Rules() {
       <Panel title="Alert rules" className="mb-4">
         {!data?.length ? (
           <div className="py-4">
-            <p className="mb-3">
-              No alert rules are set up yet. Start with the standard set, then
-              change the numbers and turn on the ones you want.
-            </p>
-            <Button
-              onClick={async () => {
-                try {
-                  await api('POST', '/api/alert-rules/defaults', {});
-                  void reload();
-                } catch (e) {
-                  err(e);
-                }
-              }}
-            >
-              Add the standard set of rules
-            </Button>
+            <p>No alert rules are configured for this agency.</p>
           </div>
         ) : (
           <Table aria-label="Current alert rules">

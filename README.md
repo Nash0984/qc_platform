@@ -49,7 +49,6 @@ npm run admin:create -- --email you@example.org --name "Your Name"   # while no 
 npm run admin:create -- --email isso@example.org --name "Their Name" --security-manager   # while no active account holds the role that approves privileged roles (gate HG-14); either order
 npm run db:migrate               # hosted database in production only: runs the schema files with DATABASE_URL_DIRECT (the migration login); the server then only checks them (docs/DATABASE.md)
 npm start                        # http://localhost:3000
-npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
 npm run verify                   # every check and every test; run it before opening a pull request (Semaphore CI runs the same verification gate; see `docs/CONVENTIONS.md`)
 npm test                         # every test in test/; to run them on Postgres, set TEST_DATABASE_URL to a throwaway server where the login may create databases (docs/CONVENTIONS.md, "Running the tests")
 npm run typecheck

@@ -35,11 +35,7 @@ import {BreakGlassService} from './auth/break_glass.js';
 import {loadDataKey} from './auth/crypto.js';
 import {CaseService} from './domain/cases.js';
 import {QcRules} from './domain/qc_rules.js';
-import {
-  loadJurisdictionTree,
-  seedJurisdictions,
-  seedRules,
-} from './rules/store.js';
+import {loadJurisdictionTree} from './rules/store.js';
 import {useJurisdictions} from './rules/jurisdictions.js';
 import {bindAgency} from './db/agency.js';
 import {DisputeService} from './domain/disputes.js';
@@ -236,7 +232,7 @@ const LOGGER = {
   },
 };
 
-/** Builds the Fastify instance, seeds the rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
+/** Builds the Fastify instance, loads configured rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
 async function createCoreServices(d: Deps) {
   const app = Fastify({
     logger: d.logger
@@ -284,9 +280,7 @@ async function createCoreServices(d: Deps) {
   await bindAgency(d.db, d.cfg.agencyId, {
     allowMigrationLogin: process.env.NODE_ENV !== 'production',
   });
-  await seedJurisdictions(d.db);
   useJurisdictions(await loadJurisdictionTree(d.db));
-  await seedRules(d.db);
   await syncWorkflowMarks(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);
   const qc = await QcRules.fromDb(

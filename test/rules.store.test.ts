@@ -22,7 +22,7 @@ import {
   seedRulesReport,
 } from '../server/rules/store.js';
 import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 
 test('rules are seeded into the database once and read back from it', async () => {
   const db = await openTestDb();
@@ -35,7 +35,7 @@ test('rules are seeded into the database once and read back from it', async () =
   );
   assert.equal(n, files.length);
   const fromDb = await loadRuleSet(db);
-  assert.deepEqual(fromDb.ids(), seedRuleSet().ids());
+  assert.deepEqual(fromDb.ids(), ruleSetFromSourceFiles().ids());
   assert.deepEqual(
     fromDb
       .all()

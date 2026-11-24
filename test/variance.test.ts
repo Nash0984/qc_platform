@@ -21,7 +21,7 @@ import {
 } from './support.js';
 import {variance as varianceC} from '../server/domain/calc.js';
 import {QcRules} from '../server/domain/qc_rules.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 
 /**
@@ -262,7 +262,7 @@ describe('tolerance not published', () => {
   // The shipped rules with the FY2027 tolerance taken out, as they stood before FNS published it.
   const unpublished = () =>
     new RuleSet(
-      seedRuleSet()
+      ruleSetFromSourceFiles()
         .all()
         .filter(
           r =>

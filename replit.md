@@ -64,10 +64,9 @@ export QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview-clean
 npm run dev
 ```
 
-The demo copy has fictional accounts and synthetic sample cases; these were
-not copied into the owner database. Both databases are under ignored `data/`;
-never put real household or medical information in it. To create another
-synthetic copy, use `npm run demo:seed -- <new-empty-folder>`.
+Application startup does not create demo users, cases, rules, or agency
+defaults. A fresh local database must be explicitly provisioned. Do not put
+real household or medical information in the preview database.
 
 ## First owner account
 
