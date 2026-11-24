@@ -5,7 +5,7 @@
  * @file Authorized mailroom intake, worklist, routing and case-evidence handoff.
  * @module domain/mailroom/service
  * @remarks Data handled: internal receipt evidence, restricted scan originals, routing, and staff decisions.
- * Access: mailroom:work for human review, intake:mailroom for service-owned transfers, mailroom:configure for operational settings, and existing case document checks for attachments.
+ * Access: mailroom:work for human review, intake:mailroom for service-owned transfers, mailroom:configure for operational settings, mailroom:withdraw to withdraw a scan filed on the wrong case, mailroom:reassign to read a withdrawn scan and refile it, and existing case document checks for attachments.
  */
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';

@@ -12,6 +12,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {currentJurisdictions} from '../server/rules/index.js';
+import {loadRuleFiles} from '../server/rules/load.js';
 import {readFileSync} from 'node:fs';
 import type {UtilityStandard} from '../server/domain/utility.js';
 import type {Evaluation, RuleRecord} from '../server/rules/types.js';
@@ -535,9 +536,22 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   assert.equal(response.status, 200, JSON.stringify(response.json));
   const coverage = response.json;
   assert.equal(coverage.asOf, '2026-10-01');
-  assert.equal(coverage.programCount, 2);
+  assert.equal(
+    coverage.programCount,
+    new Set(loadRuleFiles().map(r => r.program)).size,
+  );
   assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
   assert.equal(coverage.limitations.completenessCertified, false);
+  assert.equal(coverage.islandAreas.baselineCount, 5);
+  const configured = new Set(
+    currentJurisdictions()
+      .all()
+      .map(j => j.id.toUpperCase()),
+  );
+  assert.deepEqual(
+    coverage.islandAreas.missing.map(area => area.code),
+    ['AS', 'GU', 'MP', 'PR', 'VI'].filter(code => !configured.has(code)),
+  );
   assert.ok(coverage.programs.some(x => x.program === 'SNAP'));
   const ca = coverage.rows.find(
     x => x.program === 'SNAP' && x.jurisdiction === 'CA',

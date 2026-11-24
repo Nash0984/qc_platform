@@ -39,6 +39,7 @@
         "any": [
           "case:read:assigned",
           "case:read:unit",
+          "case:read:state",
           "case:read:all",
           "case:read:transmitted"
         ]
@@ -52,6 +53,7 @@
         "any": [
           "case:read:assigned",
           "case:read:unit",
+          "case:read:state",
           "case:read:all",
           "case:read:transmitted"
         ]
@@ -87,6 +89,7 @@
         "any": [
           "case:read:assigned",
           "case:read:unit",
+          "case:read:state",
           "case:read:all",
           "case:read:transmitted"
         ]
@@ -203,6 +206,13 @@
       "address": "/#/qa-audits"
     },
     {
+      "key": "assurance",
+      "label": "Independent assurance",
+      "group": "Quality control",
+      "rule": {"any": ["assurance:read"]},
+      "address": "/#/assurance"
+    },
+    {
       "key": "qa-flagged",
       "label": "Flagged cases",
       "group": "Quality control",
@@ -217,6 +227,7 @@
         "any": [
           "case:read:assigned",
           "case:read:unit",
+          "case:read:state",
           "case:read:all",
           "case:read:transmitted"
         ]
@@ -231,6 +242,7 @@
         "any": [
           "case:read:assigned",
           "case:read:unit",
+          "case:read:state",
           "case:read:all",
           "case:read:transmitted"
         ]
@@ -297,6 +309,7 @@
       "label": "Policy chat",
       "group": "Policy and guidance",
       "rule": {"open": true},
+      "flag": "policyChat",
       "address": "/#/chat"
     },
     {
@@ -485,6 +498,8 @@
             "letter:edit",
             "letter:send",
             "mailroom:configure",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:manage",
             "notify:read",
@@ -537,6 +552,7 @@
             "qa-follow-up",
             "document-checks",
             "qa-audits",
+            "assurance",
             "qa-flagged",
             "qc",
             "timeliness",
@@ -582,6 +598,7 @@
             "doc:write:assigned",
             "exception:decide:assigned",
             "letter:send",
+            "mailroom:withdraw",
             "second_look:work",
             "suggestion:decide:assigned"
           ],
@@ -638,6 +655,8 @@
             "language:manage",
             "letter:approve",
             "letter:send",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:read",
             "person:review",
@@ -1085,6 +1104,7 @@
           "pageKeys": [
             "",
             "notifications",
+            "assurance",
             "training",
             "chat",
             "rules",
@@ -1192,6 +1212,8 @@
             "letter:edit",
             "letter:send",
             "mailroom:configure",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:manage",
             "notify:read",
@@ -1244,6 +1266,7 @@
             "qa-follow-up",
             "document-checks",
             "qa-audits",
+            "assurance",
             "qa-flagged",
             "qc",
             "timeliness",
@@ -1289,6 +1312,7 @@
             "doc:write:assigned",
             "exception:decide:assigned",
             "letter:send",
+            "mailroom:withdraw",
             "second_look:work",
             "suggestion:decide:assigned"
           ],
@@ -1345,6 +1369,8 @@
             "language:manage",
             "letter:approve",
             "letter:send",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:read",
             "person:review",
@@ -1792,6 +1818,7 @@
           "pageKeys": [
             "",
             "notifications",
+            "assurance",
             "training",
             "chat",
             "rules",
@@ -1899,6 +1926,8 @@
             "letter:edit",
             "letter:send",
             "mailroom:configure",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:manage",
             "notify:read",
@@ -1951,6 +1980,7 @@
             "qa-follow-up",
             "document-checks",
             "qa-audits",
+            "assurance",
             "qa-flagged",
             "qc",
             "timeliness",
@@ -1996,6 +2026,7 @@
             "doc:write:assigned",
             "exception:decide:assigned",
             "letter:send",
+            "mailroom:withdraw",
             "second_look:work",
             "suggestion:decide:assigned"
           ],
@@ -2052,6 +2083,8 @@
             "language:manage",
             "letter:approve",
             "letter:send",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:read",
             "person:review",
@@ -2499,6 +2532,7 @@
           "pageKeys": [
             "",
             "notifications",
+            "assurance",
             "training",
             "chat",
             "rules",
@@ -2606,6 +2640,8 @@
             "letter:edit",
             "letter:send",
             "mailroom:configure",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:manage",
             "notify:read",
@@ -2658,6 +2694,7 @@
             "qa-follow-up",
             "document-checks",
             "qa-audits",
+            "assurance",
             "qa-flagged",
             "qc",
             "timeliness",
@@ -2703,6 +2740,7 @@
             "doc:write:assigned",
             "exception:decide:assigned",
             "letter:send",
+            "mailroom:withdraw",
             "second_look:work",
             "suggestion:decide:assigned"
           ],
@@ -2759,6 +2797,8 @@
             "language:manage",
             "letter:approve",
             "letter:send",
+            "mailroom:reassign",
+            "mailroom:withdraw",
             "mailroom:work",
             "notify:read",
             "person:review",
@@ -3206,6 +3246,7 @@
           "pageKeys": [
             "",
             "notifications",
+            "assurance",
             "training",
             "chat",
             "rules",

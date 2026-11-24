@@ -508,6 +508,58 @@
         }
       }
     },
+    "/api/config/design-system": {
+      "get": {
+        "tags": ["health"],
+        "security": [],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      },
+      "put": {
+        "tags": ["health"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/config/white-label": {
+      "get": {
+        "tags": ["health"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/config/white-label/branding": {
+      "put": {
+        "tags": ["health"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/config/white-label/modules": {
+      "put": {
+        "tags": ["health"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
     "/api/reference": {
       "get": {
         "operationId": "reference.read",
@@ -2356,7 +2408,24 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "productName": {"type": "string"},
+                    "brand": {
+                      "type": "object",
+                      "properties": {
+                        "agency": {"type": "string"},
+                        "product": {"type": "string"},
+                        "accent": {"type": "string"},
+                        "logoUrl": {"type": "string"},
+                        "legalFooter": {"type": "string"},
+                        "helpPhone": {"type": "string"},
+                        "helpEmail": {"type": "string"},
+                        "languageAccessNotice": {"type": "string"},
+                        "accessibilityUrl": {"type": "string"},
+                        "privacyUrl": {"type": "string"},
+                        "webAddress": {"type": "string"}
+                      },
+                      "required": ["agency", "product", "accent"],
+                      "additionalProperties": false
+                    },
                     "terms": {
                       "type": "array",
                       "items": {
@@ -2384,7 +2453,7 @@
                       }
                     }
                   },
-                  "required": ["productName", "terms"],
+                  "required": ["brand", "terms"],
                   "additionalProperties": false
                 }
               }
@@ -7804,6 +7873,37 @@
         "tags": ["reference"],
         "responses": {
           "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/document-scans": {
+      "get": {
+        "tags": ["documents"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
+      }
+    },
+    "/api/document-scans/{id}/retry": {
+      "post": {
+        "tags": ["documents"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}

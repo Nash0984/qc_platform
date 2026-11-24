@@ -25,54 +25,55 @@ These are frontend entry addresses, not a list of authentication callbacks or ba
 
 ## Complete screen map
 
-| Group                       | Screen                       | Address                            | Screen admission                                                                         |
-| --------------------------- | ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| My queue                    | Home                         | `/#/`                              | Every authenticated user                                                                 |
-| Casework                    | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| Linked detail/account       | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| My queue                    | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                     |
-| Casework                    | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                       |
-| Casework                    | Supervisory review           | `/#/review`                        | `case:clear`                                                                             |
-| Casework                    | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| My queue                    | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                             |
-| My queue                    | Notifications                | `/#/notifications`                 | Every authenticated user                                                                 |
-| Casework                    | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                       |
-| Policy and guidance         | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                 |
-| Casework                    | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                     |
-| Casework                    | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle` |
-| Casework                    | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                          |
-| Casework                    | Benefits mailroom            | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                  |
-| Casework                    | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                        |
-| Casework                    | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                    |
-| Quality control             | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                          |
-| Quality control             | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                             |
-| Quality control             | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                               |
-| Quality control             | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                 |
-| Quality control             | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                          |
-| Quality control             | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| Quality control             | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:all` OR `case:read:transmitted`   |
-| Quality control             | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                   |
-| Quality control             | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`               |
-| Performance and improvement | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                |
-| Performance and improvement | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                |
-| Policy and guidance         | Training                     | `/#/training`                      | Every authenticated user                                                                 |
-| Performance and improvement | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                            |
-| Performance and improvement | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                     |
-| Policy and guidance         | Policy chat                  | `/#/chat`                          | Every authenticated user                                                                 |
-| Policy and guidance         | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                 |
-| Policy and guidance         | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                 |
-| Administration              | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                 |
-| Administration              | Accounts                     | `/#/accounts`                      | `user:admin`                                                                             |
-| Administration              | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                            |
-| Administration              | Audit log                    | `/#/audit`                         | `audit:read`                                                                             |
-| Administration              | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                            |
-| Administration              | Extra check list             | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure` |
-| Administration              | Access settings              | `/#/access`                        | `access:read`                                                                            |
-| Administration              | Security notices             | `/#/security-notices`              | `access:notices`                                                                         |
-| Administration              | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                         |
-| Administration              | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                             |
-| Administration              | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                               |
-| Linked detail/account       | My account                   | `/#/account`                       | Every authenticated user                                                                 |
+| Group                       | Screen                       | Address                            | Screen admission                                                                                            |
+| --------------------------- | ---------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| My queue                    | Home                         | `/#/`                              | Every authenticated user                                                                                    |
+| Casework                    | Cases                        | `/#/cases`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted` |
+| Linked detail/account       | Case                         | `/#/case/:caseId`                  | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted` |
+| My queue                    | My tasks                     | `/#/my-tasks`                      | `case:work:assigned`                                                                                        |
+| Casework                    | Extra checks before approval | `/#/pre-approval`                  | `preapproval:read`                                                                                          |
+| Casework                    | Supervisory review           | `/#/review`                        | `case:clear`                                                                                                |
+| Casework                    | Case board                   | `/#/board`                         | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted` |
+| My queue                    | Alerts                       | `/#/alerts`                        | `alert:own` OR `alert:admin`                                                                                |
+| My queue                    | Notifications                | `/#/notifications`                 | Every authenticated user                                                                                    |
+| Casework                    | Letters                      | `/#/letters`                       | `letter:send` OR `letter:edit` OR `letter:approve`                                                          |
+| Policy and guidance         | Policy manual                | `/#/manual (or /#/manual/:caseId)` | `case:read:assigned` OR `config:read` OR `param:propose`                                                    |
+| Casework                    | Fair hearings                | `/#/hearings`                      | `hearing:manage` OR `hearing:decide`                                                                        |
+| Casework                    | Language access              | `/#/language-access`               | `language:manage` OR `letter:send` OR `letter:edit` OR `letter:approve` OR `call:handle`                    |
+| Casework                    | Calls                        | `/#/calls`                         | `call:handle`; flag: callCenter                                                                             |
+| Casework                    | Benefits mailroom            | `/#/mailroom`                      | `mailroom:work` OR `mailroom:configure`                                                                     |
+| Casework                    | Federal upload file          | `/#/transmittal`                   | `transmit:create`                                                                                           |
+| Casework                    | Disputes and arbitration     | `/#/disputes`                      | `dispute:respond` OR `dispute:decide`                                                                       |
+| Quality control             | QA reviews                   | `/#/qa-reviews`                    | `sample:manage`                                                                                             |
+| Quality control             | QA follow-up                 | `/#/qa-follow-up`                  | `sample:manage` OR `finding:read:own` OR `finding:read:team`                                                |
+| Quality control             | Document checks              | `/#/document-checks`               | `doc:requirements:approve`                                                                                  |
+| Quality control             | Post-QA audits               | `/#/qa-audits`                     | `sample:manage` OR `audit:work:assigned`                                                                    |
+| Quality control             | Independent assurance        | `/#/assurance`                     | `assurance:read`                                                                                            |
+| Quality control             | Flagged cases                | `/#/qa-flagged`                    | `sample:manage`                                                                                             |
+| Quality control             | QC summary                   | `/#/qc`                            | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted` |
+| Quality control             | Timeliness                   | `/#/timeliness`                    | `case:read:assigned` OR `case:read:unit` OR `case:read:state` OR `case:read:all` OR `case:read:transmitted` |
+| Quality control             | Payment error rate           | `/#/payment-error-rate`            | `analytics:read:state`                                                                                      |
+| Quality control             | Error results                | `/#/results`                       | `analytics:read:state` OR `analytics:read:office` OR `analytics:read:unit`                                  |
+| Performance and improvement | Corrective actions           | `/#/corrective-actions`            | `ca:read`                                                                                                   |
+| Performance and improvement | Findings for my work         | `/#/my-findings`                   | `finding:read:own` OR `finding:read:team`                                                                   |
+| Policy and guidance         | Training                     | `/#/training`                      | Every authenticated user                                                                                    |
+| Performance and improvement | Reviewer reports             | `/#/reports`                       | `coaching:read:unit` OR `coaching:read:state`                                                               |
+| Performance and improvement | Unit workload                | `/#/unit-workload`                 | `coaching:read:unit`                                                                                        |
+| Policy and guidance         | Policy chat                  | `/#/chat`                          | Every authenticated user; flag: policyChat                                                                  |
+| Policy and guidance         | Rules and sources            | `/#/rules`                         | Every authenticated user                                                                                    |
+| Policy and guidance         | How it works                 | `/#/how-it-works`                  | Every authenticated user                                                                                    |
+| Administration              | Jurisdiction configuration   | `/#/configuration`                 | Every authenticated user                                                                                    |
+| Administration              | Accounts                     | `/#/accounts`                      | `user:admin`                                                                                                |
+| Administration              | Staff                        | `/#/staff`                         | `case:assign` OR `user:admin` OR `audit:read`                                                               |
+| Administration              | Audit log                    | `/#/audit`                         | `audit:read`                                                                                                |
+| Administration              | Eligibility system           | `/#/eligibility-system`            | `iee:read` OR `iee:configure`                                                                               |
+| Administration              | Extra check list             | `/#/second-look`                   | `second_look:work` OR `second_look:read` OR `second_look:run` OR `second_look:configure`                    |
+| Administration              | Access settings              | `/#/access`                        | `access:read`                                                                                               |
+| Administration              | Security notices             | `/#/security-notices`              | `access:notices`                                                                                            |
+| Administration              | Access reviews               | `/#/access-reviews`                | `access:notices`                                                                                            |
+| Administration              | Emergency access             | `/#/emergency`                     | `breakglass:request` OR `breakglass:approve` OR `audit:read`                                                |
+| Administration              | System health                | `/#/ops`                           | `ops:read` OR `ops:manage`                                                                                  |
+| Linked detail/account       | My account                   | `/#/account`                       | Every authenticated user                                                                                    |
 
 ## Configuration: de
 
@@ -80,7 +81,7 @@ Agency: `delaware`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 46 screen entries.
+Principal kind: **human**. 47 screen entries.
 
 **My queue**
 
@@ -109,6 +110,7 @@ Principal kind: **human**. 46 screen entries.
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
+- Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
@@ -126,7 +128,7 @@ Principal kind: **human**. 46 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -178,7 +180,7 @@ Principal kind: **human**. 21 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -232,7 +234,7 @@ Principal kind: **human**. 30 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -289,7 +291,7 @@ Principal kind: **human**. 35 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -334,7 +336,7 @@ Principal kind: **human**. 16 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -360,7 +362,7 @@ Principal kind: **human**. 8 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -399,7 +401,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -438,7 +440,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -474,7 +476,7 @@ Principal kind: **human**. 11 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -502,7 +504,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -538,7 +540,7 @@ Principal kind: **human**. 17 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -571,7 +573,7 @@ Principal kind: **human**. 18 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -602,7 +604,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -645,7 +647,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -666,17 +668,21 @@ Principal kind: **human**. 15 screen entries.
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 8 screen entries.
+Principal kind: **human**. 9 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
+**Quality control**
+
+- Independent assurance: `/#/assurance`
+
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -704,7 +710,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -722,7 +728,7 @@ Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 46 screen entries.
+Principal kind: **human**. 47 screen entries.
 
 **My queue**
 
@@ -751,6 +757,7 @@ Principal kind: **human**. 46 screen entries.
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
+- Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
@@ -768,7 +775,7 @@ Principal kind: **human**. 46 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -820,7 +827,7 @@ Principal kind: **human**. 21 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -874,7 +881,7 @@ Principal kind: **human**. 30 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -931,7 +938,7 @@ Principal kind: **human**. 35 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -976,7 +983,7 @@ Principal kind: **human**. 16 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1002,7 +1009,7 @@ Principal kind: **human**. 8 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1041,7 +1048,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1080,7 +1087,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1116,7 +1123,7 @@ Principal kind: **human**. 11 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1144,7 +1151,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1180,7 +1187,7 @@ Principal kind: **human**. 17 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1213,7 +1220,7 @@ Principal kind: **human**. 18 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1244,7 +1251,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1287,7 +1294,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1308,17 +1315,21 @@ Principal kind: **human**. 15 screen entries.
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 8 screen entries.
+Principal kind: **human**. 9 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
+**Quality control**
+
+- Independent assurance: `/#/assurance`
+
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1346,7 +1357,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1364,7 +1375,7 @@ Agency: `demo-state`. Environment: `test`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 46 screen entries.
+Principal kind: **human**. 47 screen entries.
 
 **My queue**
 
@@ -1393,6 +1404,7 @@ Principal kind: **human**. 46 screen entries.
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
+- Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
@@ -1410,7 +1422,7 @@ Principal kind: **human**. 46 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1462,7 +1474,7 @@ Principal kind: **human**. 21 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1516,7 +1528,7 @@ Principal kind: **human**. 30 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1573,7 +1585,7 @@ Principal kind: **human**. 35 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1618,7 +1630,7 @@ Principal kind: **human**. 16 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1644,7 +1656,7 @@ Principal kind: **human**. 8 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1683,7 +1695,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1722,7 +1734,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1758,7 +1770,7 @@ Principal kind: **human**. 11 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1786,7 +1798,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1822,7 +1834,7 @@ Principal kind: **human**. 17 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1855,7 +1867,7 @@ Principal kind: **human**. 18 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1886,7 +1898,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1929,7 +1941,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1950,17 +1962,21 @@ Principal kind: **human**. 15 screen entries.
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 8 screen entries.
+Principal kind: **human**. 9 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
+**Quality control**
+
+- Independent assurance: `/#/assurance`
+
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -1988,7 +2004,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2006,7 +2022,7 @@ Agency: `training-state`. Environment: `training`. 18 configured roles.
 
 ### Software owner (`software_owner`)
 
-Principal kind: **human**. 46 screen entries.
+Principal kind: **human**. 47 screen entries.
 
 **My queue**
 
@@ -2035,6 +2051,7 @@ Principal kind: **human**. 46 screen entries.
 - QA follow-up: `/#/qa-follow-up`
 - Document checks: `/#/document-checks`
 - Post-QA audits: `/#/qa-audits`
+- Independent assurance: `/#/assurance`
 - Flagged cases: `/#/qa-flagged`
 - QC summary: `/#/qc`
 - Timeliness: `/#/timeliness`
@@ -2052,7 +2069,7 @@ Principal kind: **human**. 46 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2104,7 +2121,7 @@ Principal kind: **human**. 21 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2158,7 +2175,7 @@ Principal kind: **human**. 30 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2215,7 +2232,7 @@ Principal kind: **human**. 35 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2260,7 +2277,7 @@ Principal kind: **human**. 16 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2286,7 +2303,7 @@ Principal kind: **human**. 8 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2325,7 +2342,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2364,7 +2381,7 @@ Principal kind: **human**. 14 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2400,7 +2417,7 @@ Principal kind: **human**. 11 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2428,7 +2445,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2464,7 +2481,7 @@ Principal kind: **human**. 17 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2497,7 +2514,7 @@ Principal kind: **human**. 18 screen entries.
 
 - Policy manual: `/#/manual (or /#/manual/:caseId)`
 - Training: `/#/training`
-- Policy chat: `/#/chat` — legacy alias; hidden in menu
+- Policy chat: `/#/chat` — requires policyChat — legacy alias; hidden in menu
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2528,7 +2545,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2571,7 +2588,7 @@ Principal kind: **human**. 15 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2592,17 +2609,21 @@ Principal kind: **human**. 15 screen entries.
 
 ### QA contractor (`qa_contractor`)
 
-Principal kind: **human**. 8 screen entries.
+Principal kind: **human**. 9 screen entries.
 
 **My queue**
 
 - Home: `/#/`
 - Notifications: `/#/notifications`
 
+**Quality control**
+
+- Independent assurance: `/#/assurance`
+
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 
@@ -2630,7 +2651,7 @@ Principal kind: **human**. 9 screen entries.
 **Policy and guidance**
 
 - Training: `/#/training`
-- Policy chat: `/#/chat`
+- Policy chat: `/#/chat` — requires policyChat
 - Rules and sources: `/#/rules`
 - How it works: `/#/how-it-works`
 

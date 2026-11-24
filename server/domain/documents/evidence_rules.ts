@@ -162,7 +162,7 @@ export async function currentEvidenceDocuments(
     Omit<EvidenceDocumentVersion, 'doc_type'> & {document_id: string}
   >(
     db,
-     `SELECT DISTINCT ON (document_id) document_id, version, content_hash, uploaded_by,
+    `SELECT DISTINCT ON (document_id) document_id, version, content_hash, uploaded_by,
         (content IS NOT NULL AND scan_status='clean' AND scan_completed_at IS NOT NULL) AS available
      FROM case_document_versions WHERE agency_id=$1 AND document_id=ANY($2::uuid[])
      ORDER BY document_id, version DESC`,

@@ -439,12 +439,14 @@ test('source-linked Medicaid and CHIP rules run from the shared dated database',
   );
   assert.equal(
     income(
-      (await e.call(
-        director,
-        'POST',
-        fcepPath,
-        chipCase('GA', '2026-11-21', 'peachcare_children', 247),
-      )).json as RenewalReviewResult,
+      (
+        await e.call(
+          director,
+          'POST',
+          fcepPath,
+          chipCase('GA', '2026-11-21', 'peachcare_children', 247),
+        )
+      ).json as RenewalReviewResult,
     ).status,
     'consistent',
   );

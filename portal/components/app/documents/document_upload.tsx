@@ -204,8 +204,9 @@ export function DocumentUpload({
           >
             {out.scan.status === 'pending' ? (
               <p>
-                The file is held in quarantine. It cannot be downloaded, reviewed,
-                or used by policy checks until the scanner records a clean result.
+                The file is held in quarantine. It cannot be downloaded,
+                reviewed, or used by policy checks until the scanner records a
+                clean result.
               </p>
             ) : out.checks?.flags.length ? (
               <div>
