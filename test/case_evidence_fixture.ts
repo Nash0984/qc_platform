@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import type {CaseEvidenceService} from '../server/domain/documents/evidence_review.js';
 import type {CaseService} from '../server/domain/cases.js';
 import type {RuleRecord} from '../server/rules/types.js';
@@ -45,13 +46,25 @@ export async function caseEvidenceFixture(
   index = 1,
   month = '2026-10',
 ) {
-  const reviewerId = e.seeded.ids['reviewer1@demo.example'];
-  const reviewer = await e.signin('reviewer1@demo.example');
-  const supervisor = await e.signin('supervisor@demo.example');
-  const adapter = await e.auth.principalOf(e.seeded.adapterId);
-  const superPrincipal = await e.auth.principalOf(
-    e.seeded.ids['supervisor@demo.example'],
-  );
+  const supervisorActor = await createTestActor(e, {
+    name: 'Test evidence supervisor',
+    roles: ['qc_supervisor'],
+    office: 'Riverside County',
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test evidence reviewer',
+    roles: ['qc_reviewer'],
+    office: 'Riverside County',
+    supervisorId: supervisorActor.id,
+  });
+  const adapterActor = await createTestActor(e, {
+    name: 'Test evidence intake adapter',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
+  const reviewer = await reviewerActor.signIn();
+  const supervisor = await supervisorActor.signIn();
+  const superPrincipal = supervisorActor.principal;
   const ew = {
     hh: 2,
     ed: false,
@@ -65,7 +78,7 @@ export async function caseEvidenceFixture(
     util: 0,
     homeless: false,
   };
-  const caseId = await e.svc.intake(adapter, {
+  const caseId = await e.svc.intake(adapterActor.principal, {
     reviewNo: `27010${index}`,
     caseNumber: `EVID-000${index}`,
     type: 'Active',
@@ -80,7 +93,7 @@ export async function caseEvidenceFixture(
     ew,
     authorized: {cents: 30000},
   });
-  await e.svc.assign(superPrincipal, caseId, reviewerId);
+  await e.svc.assign(superPrincipal, caseId, reviewerActor.id);
   const path = `/api/cases/${caseId}/evidence-review`;
   const okay = async <T = unknown>(
     ...args: Parameters<EvidenceEnv['call']>
@@ -97,8 +110,16 @@ export async function caseEvidenceFixture(
 }
 
 export async function proposeWageRule(e: EvidenceEnv) {
-  const policy = await e.signin('policy@demo.example');
-  const director = await e.signin('director@demo.example');
+  const policyActor = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const directorActor = await createTestActor(e, {
+    name: 'Test QC director',
+    roles: ['qc_director'],
+  });
+  const policy = await policyActor.signIn();
+  const director = await directorActor.signIn();
   const proposal = await e.call(policy, 'POST', '/api/rule-changes', {
     record,
     reason:
