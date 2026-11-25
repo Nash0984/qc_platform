@@ -33,7 +33,7 @@ const PUBLIC = [
   'post /api/notifications/inbound',
 ];
 
-const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
+const METHODS = ['get', 'head', 'options', 'put', 'post', 'delete', 'patch'];
 /** A shared reply in components.responses; the contract type leaves components loosely typed, so the tests name the part they read. */
 type SharedReplies = Record<
   string,
@@ -62,18 +62,18 @@ test('every operation has a known tag, and security unless the gate lets it thro
       if (!op) continue;
       n++;
       assert.ok(tags.has(op.tags?.[0]), `${m} ${path} has no known tag`);
-      if (PUBLIC.includes(`${m} ${path}`))
-        assert.deepEqual(op.security, [], `${m} ${path} is public`);
-      else if (path.startsWith('/scim/'))
-        assert.deepEqual(op.security, [{scimToken: []}]);
-      else if (path === '/api/auth/clerk/session')
-        assert.deepEqual(op.security, [{clerkSession: []}]);
-      else
-        assert.equal(
-          op.security,
-          undefined,
-          `${m} ${path} uses the default security`,
-        );
+      const safe = ['get', 'head', 'options'].includes(m);
+      const session = safe ? {session: []} : {session: [], csrf: []};
+      const expected = PUBLIC.includes(`${m} ${path}`)
+        ? []
+        : path.startsWith('/scim/')
+          ? [{scimToken: []}]
+          : path === '/api/auth/clerk/session'
+            ? [{clerkSession: []}]
+            : path.startsWith('/api/auth/')
+              ? [session]
+              : [session, {serviceKey: []}];
+      assert.deepEqual(op.security, expected, `${m} ${path} security`);
     }
   assert.ok(n > 300, `expected the whole route table, found ${n}`);
   const open = Object.entries(doc.paths).flatMap(([path, item]) =>
@@ -93,7 +93,11 @@ test('every operation has a known tag, and security unless the gate lets it thro
     'serviceKey',
     'session',
   ]);
-  assert.deepEqual(doc.security, [{session: [], csrf: []}, {serviceKey: []}]);
+  assert.equal(
+    doc.security,
+    undefined,
+    'every operation declares its own accurate security requirements',
+  );
 });
 
 test('the contract names no State and no route the server lacks', async () => {
