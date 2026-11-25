@@ -13,10 +13,10 @@ import {cpSync} from 'node:fs';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {installEligibilityExample} from './case_eligibility_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {workCase} from './case_work_fixture.js';
 
 test('the reviewer can verify and replay the chat calculation, then the supervisor can link it when clearing the case', async () => {
@@ -29,44 +29,40 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     ].every(key => !process.env[key]),
     'Browser checks require a disposable local database.',
   );
-  const e = await apiEnv();
-  const id = e.seeded.caseIds[0];
+  const e = await apiEnv(cfg => {
+    cfg.auth.localSignIn = 'demo';
+  });
+  const scenario = await createCaseEligibilityScenario(e);
+  const id = scenario.caseIds[0];
   await installEligibilityExample(e.db, [{id}]);
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   const pageErrors: string[] = [];
-  const reviewer = 'reviewer1@demo.example';
+  const reviewer = scenario.emails.reviewerOne;
   try {
     const login = async (email: string) => {
       const context = await browser.newContext({
         viewport: {width: 1280, height: 900},
       });
       await attachApplication(context, e.app);
+      const session = await e.signin(email, scenario.password);
+      assert.ok(session.cookie);
+      const separator = session.cookie.indexOf('=');
+      assert.notEqual(separator, -1);
+      await context.addCookies([
+        {
+          name: session.cookie.slice(0, separator),
+          value: session.cookie.slice(separator + 1),
+          url: BASE_URL,
+          httpOnly: true,
+          sameSite: 'Strict',
+        },
+      ]);
       const page = await context.newPage();
       page.on('pageerror', error => pageErrors.push(error.message));
-      const cdp = await context.newCDPSession(page);
-      await cdp.send('WebAuthn.enable');
-      await cdp.send('WebAuthn.addVirtualAuthenticator', {
-        options: {
-          protocol: 'ctap2',
-          transport: 'internal',
-          hasResidentKey: true,
-          hasUserVerification: true,
-          isUserVerified: true,
-          automaticPresenceSimulation: true,
-        },
-      });
       await page.goto(BASE_URL);
-      await page.getByLabel('Email', {exact: true}).fill(email);
-      await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
-      await page.getByRole('button', {name: 'Sign in', exact: true}).click();
-      await page
-        .getByRole('button', {
-          name: /^(Register a passkey or security key|Set up a security key or passkey)$/,
-        })
-        .click();
       await page.waitForFunction(async () => {
         const response = await fetch('/api/auth/me');
         const session = (await response.json()) as {stage?: string};
@@ -118,12 +114,12 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     );
 
     const actor = await e.auth.principalOf(
-      e.seeded.ids[reviewer],
+      scenario.ids.reviewerOne,
       2,
       new Date(),
     );
     await workCase(e.svc, actor, id);
-    const supervisor = await login('supervisor@demo.example');
+    const supervisor = await login(scenario.emails.supervisor);
     await supervisor.goto(`${BASE_URL}/${replayUrl}`);
     await supervisor
       .getByRole('button', {name: 'Link this calculation to my QC decision'})
@@ -148,7 +144,7 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     await supervisor.goto(`${BASE_URL}/${replayUrl}`);
     await supervisor.reload();
     await supervisor
-      .getByText(/Dana Whitfield\s+cleared\s+the\s+QC review/)
+      .getByText(/Test Supervisor\s+cleared\s+the\s+QC review/)
       .waitFor();
     assert.deepEqual(pageErrors, []);
   } finally {
