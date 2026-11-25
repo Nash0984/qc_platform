@@ -148,6 +148,10 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     await page
       .getByText('Advisory SNAP calculation — not a decision', {exact: true})
       .waitFor();
+    await page.screenshot({
+      path: `${screenshots}/case-linked-snap-advisory.png`,
+      animations: 'disabled',
+    });
     const link = page.getByRole('link', {
       name: 'Replay this calculation on the case',
     });
@@ -162,6 +166,10 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
       .getByRole('region', {name: 'Rule versions and citations'})
       .getByText(/273\./)
       .waitFor();
+    await page.screenshot({
+      path: `${screenshots}/case-linked-snap-rules-and-citations.png`,
+      animations: 'disabled',
+    });
     assert.equal(
       await page
         .getByRole('button', {name: 'Link this calculation to my QC decision'})
@@ -202,6 +210,10 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
     await supervisor
       .getByText(/Test Supervisor\s+cleared\s+the\s+QC review/)
       .waitFor();
+    await supervisor.screenshot({
+      path: `${screenshots}/case-linked-snap-supervisor-clearance.png`,
+      animations: 'disabled',
+    });
     assert.deepEqual(pageErrors, []);
   } finally {
     await browser.close();
