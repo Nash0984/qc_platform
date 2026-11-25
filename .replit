@@ -1,5 +1,3 @@
-# Replit currently offers Node 24 as an IDE module; project commands use the
-# checksum-verified Node 26 runtime selected by scripts/replit_env.sh.
 modules = ["web", "python-3.12", "bash", "nodejs-24", "postgresql-16"]
 
 [nix]
