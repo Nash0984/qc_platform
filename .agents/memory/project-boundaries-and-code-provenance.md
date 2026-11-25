@@ -207,11 +207,11 @@ JAWN the Younger is a reference example of the state integrated-eligibility syst
 
 **How to apply:** Translate verified state-system requirements into product-neutral API contracts, tenant configuration, evidence exchange, and end-to-end conformance tests. Keep QC Platform's independent product boundary and do not infer that a portal or integration is already implemented.
 
-The owner is exploring a product-facing MCP or similar agent interface as a way for community-partner tools to use the portfolio's policy and service knowledge, analogous to AI-tool integrations used during development. Replit Agent MCP connections are development-time integrations, not endpoints in the running product.
+The owner is exploring a product-facing MCP or similar agent interface as a way for community-partner tools to use the portfolio's policy and service knowledge, analogous to AI-tool integrations used during development. Replit Agent MCP connections are development-time integrations, not endpoints in the running product. When multiple MCP paths exist, inspect their history, consumers, tool overlap, data sources, and trust boundaries before deciding whether to retain, share, or consolidate them.
 
 **Why:** The owner described MCP as a possible way to make the accumulated benefits-access knowledge usable through the kinds of AI integrations people now use.
 
-**How to apply:** Evaluate any product MCP surface over authorized domain APIs and the shared rules/services, not as a new source of truth or direct database path. Keep ordinary partner APIs and human-facing portal workflows available; verify existing MCP code and permissions before treating it as implemented or choosing MCP as the required interface.
+**How to apply:** Evaluate any product MCP surface over authorized domain APIs and the shared rules/services, not as a new source of truth or direct database path. Keep ordinary partner APIs and human-facing portal workflows available; verify existing MCP code and permissions before treating it as implemented or choosing MCP as the required interface. Distinct transports may be justified by different trust boundaries, but avoid duplicate business logic and policy sources.
 
 The owner authorizes adapting or copying owner-created code from other JAWN repositories into QC Platform when review shows it is useful and technically sound. Dated repository inventories remain useful maps to candidate code; their age is not a reason to discard them, but they are not proof that the code still works.
 
