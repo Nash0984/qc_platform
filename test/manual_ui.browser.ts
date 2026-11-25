@@ -165,10 +165,21 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       false,
       'the embedded manual does not reserve space for a hidden conversation list',
     );
-    await page
-      .getByText('TEST FIXTURE ONLY.', {exact: false})
-      .first()
-      .waitFor();
+    const readerToggle = page.getByRole('button', {
+      name: 'Open policy reader',
+    });
+    assert.equal(
+      await readerToggle.getAttribute('aria-expanded'),
+      'false',
+      'the policy reader starts closed so the conversation owns the workspace',
+    );
+    await readerToggle.click();
+    const readerDrawer = page.locator('#manual-reader');
+    await readerDrawer.waitFor({state: 'visible'});
+    assert.equal(await readerToggle.getAttribute('aria-expanded'), 'true');
+    await readerDrawer.getByRole('button', {name: 'Close'}).click();
+    await readerDrawer.waitFor({state: 'detached'});
+    assert.equal(await readerToggle.getAttribute('aria-expanded'), 'false');
     await page.getByRole('tab', {name: 'Read and ask'}).focus();
     await page.keyboard.press('ArrowRight');
     await page
@@ -199,6 +210,12 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       '3px',
       'keyboard focus stays visible',
     );
+    await readerToggle.click();
+    await readerDrawer.waitFor({state: 'visible'});
+    await page
+      .getByText('TEST FIXTURE ONLY.', {exact: false})
+      .first()
+      .waitFor();
     await page.getByText('Current edition', {exact: true}).waitFor();
     const contextSummary = page.locator('.pc-composer-context > summary');
     await contextSummary.click();
@@ -244,13 +261,20 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
         `manual stays within the viewport at ${width}px`,
       );
     }
+    await page.setViewportSize({width: 1280, height: 900});
     const desktopReader = await page.locator('#manual-reader').boundingBox();
     const desktopChat = await page
       .locator('#manual-conversation')
       .boundingBox();
+    const workspace = await page.locator('.pm-read-workspace').boundingBox();
     assert.ok(
-      desktopReader && desktopChat && desktopChat.x < desktopReader.x,
-      'the conversation leads the source in the side-by-side workspace',
+      desktopReader &&
+        desktopReader.x > 0 &&
+        desktopReader.x + desktopReader.width <= 1280 &&
+        desktopChat &&
+        workspace &&
+        desktopChat.width >= workspace.width * 0.95,
+      'the conversation stays full-width while the reader opens as a right-side drawer',
     );
     const desktopPresentation = await page.evaluate<{
       headerRadius: string;
@@ -274,7 +298,6 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       conversationRadius: '0px',
       conversationShadow: 'none',
     });
-    await page.setViewportSize({width: 1280, height: 900});
     await page.evaluate('window.scrollTo(0, 0)');
     await page.screenshot({
       path: `${out}/living-policy-manual-reader-desktop.png`,
@@ -304,6 +327,8 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       await page.locator('.pm-edition-status').innerText(),
       /Older edition/,
     );
+    await readerDrawer.getByRole('button', {name: 'Close'}).click();
+    await readerDrawer.waitFor({state: 'detached'});
 
     await page.setViewportSize({width: 390, height: 844});
     await page.getByRole('heading', {name: 'Living policy manual'}).waitFor();
@@ -320,6 +345,21 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
         phoneSend &&
         phoneSend.y + phoneSend.height <= 844,
       'phone question field and send button are available without scrolling through the manual',
+    );
+    await readerToggle.click();
+    await readerDrawer.waitFor({state: 'visible'});
+    assert.match(
+      await page.locator('.pm-edition-status').innerText(),
+      /Older edition/,
+      'the selected manual edition remains selected after closing and reopening the reader',
+    );
+    const phoneReader = await readerDrawer.boundingBox();
+    assert.ok(
+      phoneReader &&
+        phoneReader.width >= 380 &&
+        phoneReader.x >= 0 &&
+        phoneReader.x + phoneReader.width <= 390,
+      'the phone reader overlays nearly the full viewport instead of squeezing chat',
     );
     const menu = page.getByRole('button', {name: /Contents/});
     assert.ok(
@@ -359,9 +399,12 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       .getByRole('button', {name: 'Ask about this section'})
       .first()
       .press('Enter');
+    await readerDrawer.waitFor({state: 'detached'});
     await page.locator('#chat-q:focus').waitFor();
     await page.getByText(/Question context: Section 1220/).waitFor();
+    assert.equal(await readerToggle.getAttribute('aria-expanded'), 'false');
     await page.getByRole('button', {name: 'Return to section'}).press('Enter');
+    await readerDrawer.waitFor({state: 'visible'});
     await page.locator('#s-1220:focus').waitFor();
     await page
       .getByRole('button', {name: 'Ask about this section'})
@@ -409,12 +452,12 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       await page.evaluate<string>(
         'getComputedStyle(document.querySelector("#manual-conversation")).borderBottomWidth',
       ),
-      '1px',
-      'the conversation and reader stack with a simple divider on a tablet',
+      '0px',
+      'the conversation remains the full-width tablet workspace',
     );
     assert.ok(
-      await page.getByRole('button', {name: /contents/i}).isVisible(),
-      'tablet keeps its section contents collapsible',
+      await readerToggle.isVisible(),
+      'tablet keeps an accessible reader control beside the full-width conversation',
     );
     await page.screenshot({
       path: `${out}/living-policy-manual-tablet.png`,
@@ -696,11 +739,39 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       })
       .first();
     await engineResults.waitFor({timeout: 30_000});
+    const calculationDetails = engineResults.locator('.pc-engine-values');
+    await calculationDetails.getByText('Calculation details').waitFor();
+    assert.equal(
+      await calculationDetails.locator('.pc-computed').first().isVisible(),
+      false,
+      'long calculation values start collapsed while the engine authority remains visible',
+    );
+    await calculationDetails.locator('summary').click();
+    assert.ok(
+      await calculationDetails.locator('.pc-computed').first().isVisible(),
+      'calculation details can be expanded from the conversation',
+    );
+    await calculationDetails.locator('summary').click();
     await reviewerConversation
       .locator('.pc-turn')
       .last()
       .locator('.pc-audit')
       .waitFor({timeout: 30_000});
+    const auditDetails = reviewerConversation
+      .locator('.pc-turn')
+      .last()
+      .locator('.pc-audit');
+    assert.match(
+      await auditDetails.innerText(),
+      /Advice only: a person decides/,
+      'human decision disclosure remains visible outside audit details',
+    );
+    await auditDetails.locator('summary').click();
+    assert.ok(
+      (await auditDetails.locator('code').innerText()).length > 12,
+      'the full audit identifier is available on demand',
+    );
+    await auditDetails.locator('summary').click();
     await calculate.click();
     await reviewerConversation
       .locator('.pc-turn')

@@ -111,9 +111,7 @@
 .pm-manual .pm-read-workspace {
   align-items: start;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'conversation'
-    'reader';
+  grid-template-areas: 'conversation';
 }
 
 .pm-manual #manual-conversation {
@@ -124,12 +122,6 @@
   border-radius: 0;
   box-shadow: none;
   padding: 0 0 1rem;
-}
-
-.pm-manual #manual-reader {
-  container-name: pm-reader;
-  container-type: inline-size;
-  grid-area: reader;
 }
 
 .pm-manual .pm-context-notice {
@@ -463,21 +455,20 @@
  */
 @container pm-manual (min-width: 56rem) {
   .pm-manual .pm-read-workspace {
-    gap: clamp(1.1rem, 2vw, 2rem);
-    grid-template-areas: 'conversation reader';
-    grid-template-columns: minmax(22rem, 0.9fr) minmax(28rem, 1.1fr);
+    gap: 0;
+    grid-template-areas: 'conversation';
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pm-manual #manual-conversation {
     border-bottom: 0;
-    border-inline-end: 1px solid var(--color-border);
-    padding: 0 clamp(1rem, 1.8vw, 1.5rem) 0 0;
-    position: sticky;
-    top: 1rem;
+    border-inline-end: 0;
+    padding: 0;
+    position: static;
   }
 
   .pm-manual #manual-conversation .pc-transcript {
-    max-height: min(39dvh, 31rem);
+    max-height: min(62dvh, 48rem);
   }
 }
 
@@ -491,8 +482,8 @@
 
   .pm-manual #manual-conversation {
     border-inline-end: 0;
-    border-bottom: 1px solid var(--color-border);
-    padding: 0 0 1rem;
+    border-bottom: 0;
+    padding: 0;
   }
 
   .pm-manual #manual-conversation .pc-transcript {
@@ -615,4 +606,106 @@
 
 .pm-manual .pm-contents-panel {
   border-radius: 0.55rem;
+}
+
+/* Keep the embedded exchange usable as a real reading companion at every width. */
+.pm-manual #manual-conversation .pc-transcript {
+  max-height: min(58dvh, 45rem);
+  min-height: 15rem;
+  overscroll-behavior: contain;
+}
+
+.pm-manual #manual-conversation .pc-assistant {
+  padding-inline: clamp(0.1rem, 0.75vw, 0.75rem);
+}
+
+.pm-manual #manual-conversation .pc-user-line {
+  margin-bottom: 0.7rem;
+}
+
+.pm-manual #manual-conversation .pc-composer {
+  background: var(--color-surface);
+  border-top-color: var(--color-border);
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pm-manual .pm-chat-panel-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pm-manual .pm-chat-panel-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: flex-end;
+}
+
+.pm-manual .pm-reader-trigger {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
+.pm-reader-sheet {
+  box-sizing: border-box;
+  container-name: pm-reader;
+  container-type: inline-size;
+  width: min(92vw, 70rem);
+  max-width: none !important;
+  padding: clamp(1rem, 2vw, 1.75rem);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.pm-reader-sheet-head {
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.pm-reader-sheet-body {
+  min-width: 0;
+}
+
+@container pm-manual (max-width: 55.99rem) {
+  .pm-manual #manual-conversation .pc-transcript {
+    max-height: min(52dvh, 34rem);
+    min-height: 12rem;
+  }
+}
+
+@media (max-width: 25rem) {
+  .pm-manual .pm-chat-panel-head {
+    align-items: flex-start;
+  }
+
+  .pm-manual .pm-chat-panel-actions {
+    align-items: flex-end;
+    flex-direction: column-reverse;
+  }
+
+  .pm-reader-sheet {
+    width: 100vw;
+    max-width: 100vw !important;
+    padding: 1rem;
+  }
+
+  .pm-manual #manual-conversation .pc-composer-input-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pm-manual #manual-conversation .pc-composer-input-row .pc-send-button,
+  .pm-manual #manual-conversation .pc-composer-input-row .pc-stop-button {
+    align-self: flex-end;
+    min-width: 5.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(.pm-reader-sheet) [data-state='open'] {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
