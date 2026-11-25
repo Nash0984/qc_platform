@@ -1,7 +1,7 @@
-# Skill-bank repository reference
+# Public skill-bank repository reference
 
 **Prepared:** 2026-11-24  
-**Purpose:** A single, clickable index of public skill repositories and related JAWN skill leads found during the bounded partner search.
+**Purpose:** A single, clickable index of public skill repositories found during the bounded partner search.
 
 These repositories are references to inspect or load selectively. Their presence in this list does not establish a formal partnership, approve reuse of their code, or mean their contents have been reviewed for fit. Do not add overlapping skill collections twice.
 
@@ -26,11 +26,6 @@ These appeared in GitHub code search but are not broad public-service skill bank
 - [PolicyEngine slides](https://github.com/PolicyEngine/policyengine-slides) — includes GitNexus repository-navigation skills.
 - [PolicyEngine UK Data Service MCP](https://github.com/PolicyEngine/ukds-mcp) — includes a top-level `SKILL.md`; UK data context, so assess relevance before loading.
 - [Samplics survey statistics](https://github.com/samplics-org/svy) — one package-specific skill at [`packages/svy/src/svy/_skills/svy/SKILL.md`](https://github.com/samplics-org/svy/blob/6df9543f963f20406c51f1e164544de637469b5a/packages/svy/src/svy/_skills/svy/SKILL.md). This is a statistical-package guide, not a general skills bank.
-
-## JAWN portfolio leads
-
-- [Nash0984/JAWNmono1](https://github.com/Nash0984/JAWNmono1) — the local repository harvest reports 124 third-party agent-skill paths under `.agents/skills/`. This is an older sibling-project snapshot, not a civic-tech partner repository and not a fresh count from GitHub. Use it as a discovery lead; check the exact current revision and each skill's terms before loading.
-- The local harvest also records an `og2` `skills-lock.json` with 10 third-party skill references. That is a lockfile/index, not the skill contents, and this pass did not establish a public repository URL for it.
 
 ## Other organizations found in the research
 
