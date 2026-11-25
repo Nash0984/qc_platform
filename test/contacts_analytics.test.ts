@@ -11,23 +11,26 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, auth, svc, audit} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 12);
-  const P = async (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  return {cfg, db, svc, auth, audit, P, seeded};
+  const env = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(env);
+  const P = async (
+    person: keyof typeof scenario.ids,
+  ): Promise<Principal> =>
+    env.auth.principalOf(scenario.ids[person], 2, new Date());
+  return {...env, P, scenario};
 }
 
 test('contact log: assigned reviewer logs contacts; bad type, empty outcome and other reviewers are refused', async () => {
   const w = await world();
   const {svc} = w;
-  const rev1 = await w.P('reviewer1@demo.example'),
-    rev2 = await w.P('reviewer2@demo.example');
+  const rev1 = await w.P('reviewerOne'),
+    rev2 = await w.P('reviewerTwo');
   const mine = (await svc.list(rev1))[0];
   const id = await svc.addContact(
     rev1,
@@ -56,7 +59,7 @@ test('contact log: assigned reviewer logs contacts; bad type, empty outcome and 
 test('contact log: an empty "information is from" date is saved as no date, and a bad date is refused', async () => {
   const w = await world();
   const {svc} = w;
-  const rev1 = await w.P('reviewer1@demo.example');
+  const rev1 = await w.P('reviewerOne');
   const mine = (await svc.list(rev1))[0];
   await svc.addContact(
     rev1,
@@ -82,7 +85,7 @@ test('contact log: an empty "information is from" date is saved as no date, and 
 test('draft letter: returns placeholder text marked as not sent; unknown task is not found', async () => {
   const w = await world();
   const {svc} = w;
-  const rev1 = await w.P('reviewer1@demo.example');
+  const rev1 = await w.P('reviewerOne');
   const mine = (await svc.list(rev1))[0];
   const L = await svc.draftLetter(rev1, mine.id, 'int');
   assert.equal(L.sent, false);
@@ -98,12 +101,29 @@ test('draft letter: returns placeholder text marked as not sent; unknown task is
 test('analytics: dollar error rate is error dollars over issued dollars; below-tolerance variances are not errors; negative cases excluded', async () => {
   const w = await world();
   const {svc, db} = w;
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   // Force three completed reviews: one real error, one below-tolerance variance (item 8 and the actual amount recorded, not counted), one negative case.
   const rows = await q<Record<string, unknown>>(
     db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 3',
   );
+  const reviewers = [await w.P('reviewerOne'), await w.P('reviewerTwo')];
+  for (const [index, row] of rows.slice(0, 2).entries()) {
+    const id = String(row.id);
+    const current = await svc.get(reviewers[index], id);
+    await svc.update(
+      reviewers[index],
+      id,
+      {
+        authorized: {
+          cents: 20_000,
+          restoredCents: 0,
+          source: 'reviewer',
+        },
+      },
+      current.summary.version,
+    );
+  }
   await db.query(
     'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=10000 WHERE id=$1',
     [rows[0].id],
@@ -158,7 +178,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
 test('agency filters: user, transmittal and reviewer queries are scoped to the agency', async () => {
   const w = await world();
   const {svc, db} = w;
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   await db.query(
     "INSERT INTO users (id, agency_id, email, display_name) VALUES ('other-u','other-agency','x@other.example','Other')",
   );
@@ -196,29 +216,27 @@ test('audit log: a fork of the chain and TRUNCATE are refused by the database', 
 
 test('supervisor unit: a supervisor sees, assigns and gets analytics for their own reviewers only; the director sees everything', async () => {
   const w = await world();
-  const {svc, db, auth} = w;
-  const sup1 = await w.P('supervisor@demo.example'),
-    dir = await w.P('director@demo.example');
-  const sup2Id = await auth.createUser({
+  const {svc, db} = w;
+  const sup1 = await w.P('supervisor'),
+    dir = await w.P('director');
+  const sup2Actor = await createTestActor(w, {
     email: 'sup2@demo.example',
-    name: 'Second Supervisor',
-    password: 'Demo-Passphrase-2026!',
+    name: 'Test second supervisor',
     roles: ['qc_supervisor'],
   });
-  const rev3Id = await auth.createUser({
+  const rev3 = await createTestActor(w, {
     email: 'rev3@demo.example',
-    name: 'Third Reviewer',
-    password: 'Demo-Passphrase-2026!',
+    name: 'Test third reviewer',
     roles: ['qc_reviewer'],
-    supervisorId: sup2Id,
+    supervisorId: sup2Actor.id,
   });
-  const sup2 = await auth.principalOf(sup2Id, 2, new Date());
+  const sup2 = sup2Actor.principal;
   const all = (await svc.list(dir)).length;
-  assert.equal(all, 12, 'the director reads every case');
+  assert.equal(all, 3, 'the director reads every case in this fixture');
   assert.equal(
     (await svc.list(sup1)).length,
-    12,
-    'sup1 supervises both seeded reviewers',
+    3,
+    'the supervisor sees cases assigned to their two reviewers',
   );
   assert.equal(
     (await svc.list(sup2)).length,
@@ -231,16 +249,16 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
     (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
-    () => svc.assign(sup2, caseId, w.seeded.ids['reviewer1@demo.example']),
+    () => svc.assign(sup2, caseId, w.scenario.ids.reviewerOne),
     (e: {status?: number}) => e.status === 403,
     'sup2 cannot assign to sup1 reviewer',
   );
   await assert.rejects(
-    () => svc.assign(sup1, caseId, rev3Id),
+    () => svc.assign(sup1, caseId, rev3.id),
     (e: {status?: number}) => e.status === 403,
     'sup1 cannot assign to sup2 reviewer',
   );
-  await svc.assign(sup2, caseId, rev3Id).then(
+  await svc.assign(sup2, caseId, rev3.id).then(
     () =>
       assert.fail(
         'sup2 may not take a case that is already assigned to a sup1 reviewer',
@@ -269,14 +287,13 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
 test('a reviewer can only report to an active QC supervisor in the same agency', async () => {
   const w = await world();
   const {auth} = w;
-  const rev = w.seeded.ids['reviewer1@demo.example'],
-    sup = w.seeded.ids['supervisor@demo.example'];
+  const rev = w.scenario.ids.reviewerOne,
+    sup = w.scenario.ids.supervisor;
   await assert.rejects(
     () =>
-      auth.createUser({
+      createTestActor(w, {
         email: 'a@x.gov',
         name: 'A',
-        password: 'Demo-Passphrase-2026!',
         roles: ['qc_reviewer'],
         supervisorId: rev,
       }),
@@ -284,10 +301,9 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
   );
   await assert.rejects(
     () =>
-      auth.createUser({
+      createTestActor(w, {
         email: 'b@x.gov',
         name: 'B',
-        password: 'Demo-Passphrase-2026!',
         roles: ['qc_reviewer'],
         supervisorId: 'nobody',
       }),
@@ -295,10 +311,9 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
   );
   await assert.rejects(
     () =>
-      auth.createUser({
+      createTestActor(w, {
         email: 'c@x.gov',
         name: 'C',
-        password: 'Demo-Passphrase-2026!',
         roles: ['county_staff'],
         supervisorId: sup,
       }),
@@ -309,7 +324,7 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
 test('case history: saving work names the fields in plain words, never the stored field names', async () => {
   const w = await world();
   const {svc} = w;
-  const rev1 = await w.P('reviewer1@demo.example');
+  const rev1 = await w.P('reviewerOne');
   const mine = (await svc.list(rev1))[0];
   const g = await svc.get(rev1, mine.id);
   await svc.update(
