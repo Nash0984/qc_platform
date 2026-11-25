@@ -201,6 +201,12 @@ Treat the JAWN portfolio as a white-label U.S. social-safety-net and tax operati
 
 **How to apply:** Trace how residents, community partners, staff, policy teams, agencies, and oversight users use the portfolio from access and application through decisions, delivery, renewals, appeals, filing, reconciliation, and program improvement. Build the full portfolio roadmap alongside the first independently governed QC Platform slice; distinguish where analytics helps from where rules or workflow design are better, keep sibling products independently owned and operated, and do not treat present implementation or compatibility as a ceiling.
 
+JAWN the Younger is a reference example of the state integrated-eligibility systems QC Platform must be white-label compatible with, not a reason to move QC functionality into that product. Use its applicable research and technical requirements to shape QC interoperability and capability profiles, while verifying the specific artifact and revision before treating any capability as current.
+
+**Why:** The owner clarified that JAWN the Younger represents the kind of state system QC Platform is being built to work with through white-label compatibility.
+
+**How to apply:** Translate verified state-system requirements into product-neutral API contracts, tenant configuration, evidence exchange, and end-to-end conformance tests. Keep QC Platform's independent product boundary and do not infer that a portal or integration is already implemented.
+
 Treat this as a white-label, agency-configurable, sovereign system, not a product tied to one universal vendor or authority. Use accessible, plain language to reduce administrative burden for residents seeking benefits and for the workers processing applications, as well as other users.
 
 **Why:** The owner explicitly describes the product as configurable and sovereign, and says it should start with residents who need benefits and workers who process applications.
