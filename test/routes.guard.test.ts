@@ -6,8 +6,8 @@
  * @module routes.guard.test
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: synthetic test data only; every request is refused before it reaches any case data; log lines are kept in memory.
- * Access: none - this test checks that access is refused to callers with no valid credentials.
+ * Data handled: an isolated test user; requests are checked before any case data is reached, and log lines are kept in memory.
+ * Access: one test-only director signs in to verify the cross-site logout guard.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -158,6 +158,14 @@ test('every reply carries the security headers; HSTS is sent only over https', a
 
 test('Fetch Metadata: a change sent by another site is refused; same-origin, same-site, none and no header pass; the SAML return is exempt', async () => {
   const e = await apiEnv();
+  const email = 'director@example.test';
+  const password = randomBytes(32).toString('base64url');
+  await e.auth.createUser({
+    email,
+    name: 'Test Director',
+    password,
+    roles: ['qc_director'],
+  });
   const login = (site?: string) =>
     e.app.inject({
       method: 'POST',
@@ -190,7 +198,7 @@ test('Fetch Metadata: a change sent by another site is refused; same-origin, sam
     });
     assert.equal(read.statusCode, 200);
     // A signed-in change with a good CSRF token is still refused when another site sent it.
-    const jar = await e.signin('director@demo.example');
+    const jar = await e.signin(email, password);
     const out = await e.app.inject({
       method: 'POST',
       url: '/api/auth/logout',
