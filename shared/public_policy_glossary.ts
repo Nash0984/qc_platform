@@ -30,5 +30,7 @@ export interface PublicPolicyGlossary {
     term: string;
     definition: string;
     sources: {label: string; url: string}[];
+    jurisdiction?: string;
+    program?: string;
   }[];
 }

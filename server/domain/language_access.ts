@@ -460,17 +460,22 @@ export class LanguageAccessService extends CaseAccessService {
   }
   /** English words and phrases from the State's list that appear in the text. */
   async flaggedTerms(text: string): Promise<string[]> {
-    const rows = await q<{term: string}>(
+    return (await this.plainLanguageSuggestions(text)).map(({term}) => term);
+  }
+  async plainLanguageSuggestions(
+    text: string,
+  ): Promise<{term: string; plain: string}[]> {
+    const rows = await q<{term: string; plain: string}>(
       this.db,
-      'SELECT term FROM plain_language_terms WHERE agency_id=$1 AND enabled',
+      'SELECT term, plain FROM plain_language_terms WHERE agency_id=$1 AND enabled',
       [this.cfg.agencyId],
     );
     return rows
-      .map(r => r.term)
-      .filter(t => hasWord(text, t))
-      .sort();
+      .filter(r => hasWord(text, r.term))
+      .map(({term, plain}) => ({term, plain}))
+      .sort((a, b) => a.term.localeCompare(b.term));
   }
-  /** The reading grade is a warning, not a block. Only English is scored: the measure does not fit other languages, so other languages are checked by human review. */
+  /** English copy gets a reading check and concrete word choices; other languages require a separate human review. */
   async checkText(
     language: string,
     text: string,
@@ -478,21 +483,29 @@ export class LanguageAccessService extends CaseAccessService {
     grade: number | null;
     maxGrade: number;
     flagged: string[];
+    suggestions: {term: string; plain: string}[];
     warnings: string[];
   }> {
     const maxGrade = await this.maxGrade();
     if (language.split('-')[0] !== 'en')
-      return {grade: null, maxGrade, flagged: [], warnings: []};
+      return {
+        grade: null,
+        maxGrade,
+        flagged: [],
+        suggestions: [],
+        warnings: [],
+      };
     const grade = gradeLevel(text);
-    const flagged = await this.flaggedTerms(text);
+    const suggestions = await this.plainLanguageSuggestions(text);
+    const flagged = suggestions.map(({term}) => term);
     const warnings: string[] = [];
     if (grade !== null && grade > maxGrade)
       warnings.push(
         `This letter reads at grade ${grade}. Your State's limit is grade ${maxGrade}. Use shorter sentences and plainer words.`,
       );
-    if (flagged.length)
-      warnings.push(`Plainer words are available for: ${flagged.join(', ')}.`);
-    return {grade, maxGrade, flagged, warnings};
+    for (const {term, plain} of suggestions)
+      warnings.push(`Replace “${term}” with “${plain}” where it keeps the same meaning.`);
+    return {grade, maxGrade, flagged, suggestions, warnings};
   }
 
   // ---- household language choices ----
