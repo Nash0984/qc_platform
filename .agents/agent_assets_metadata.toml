@@ -769,3 +769,17 @@ mtime_ms = 1795375895336
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f3acd9f3-e623-40ce-99a0-5fe54bfb54f4/b4dc6217-e55e-4543-a964-4664f9278eee"
 storage_version_token = "1795375914829806"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "5IIKw3ZSGrrkOujOp-df1"
+uri = "file://research/skill-bank-repository-reference.md"
+type = "text"
+title = "Skill-bank repository reference"
+description = "Clickable index of the identified civic-tech, policy-modeling, and general skill repositories, with relevance notes and search limitations."
+logical_id = "893a949d-1c79-47e5-91c2-3b222bf511ee"
+content_hash = "sha256:7ef566d9bbf06981ab07d469800c34eb2cae1d0d780997ff3c4f9aaa8da7fc7d"
+size = 6639
+mtime_ms = 1795570866415
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/893a949d-1c79-47e5-91c2-3b222bf511ee/7c07497d-a132-4655-a3cf-933e33ca23cb"
+storage_version_token = "1795570893320786"
+content_type = "text/markdown"
