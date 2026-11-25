@@ -16,9 +16,11 @@ import {chromium} from 'playwright-core';
 import {AlertService} from '../server/domain/alerts.js';
 import {ManualService} from '../server/domain/manual.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
 
 const fixture = (first: string) =>
   `1220 Synthetic source review
@@ -40,12 +42,32 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
 
   const out = 'generated-artifacts/reports/verification';
   mkdirSync(out, {recursive: true});
-  const e = await apiEnv();
+  const e = await apiEnv(cfg => {
+    cfg.auth.localSignIn = 'demo';
+  });
+  const scenario = await createCaseEligibilityScenario(e);
+  await installEligibilityExample(e.db, [{id: scenario.caseIds[0]}]);
+  const policyEmail = `policy.${randomUUID()}@example.test`;
+  const ownerEmail = `owner.${randomUUID()}@example.test`;
+  await e.auth.createUser({
+    email: policyEmail,
+    name: 'Test Policy Staff',
+    password: scenario.password,
+    roles: ['policy_staff'],
+  });
+  const ownerId = await e.auth.createUser({
+    email: ownerEmail,
+    name: 'Test Software Owner',
+    password: scenario.password,
+    roles: [],
+  });
+  assert.ok(ownerId);
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerEmail);
   const user = await e.db.query<{id: string}>(
     'SELECT id FROM users WHERE email=$1',
-    ['policy@demo.example'],
+    [policyEmail],
   );
-  assert.ok(user.rows[0], 'synthetic policy staff account exists');
+  assert.ok(user.rows[0], 'isolated policy staff account exists');
   const policy = await e.auth.principalOf(user.rows[0].id, 2, new Date());
   const manuals = new ManualService(
     e.db,
@@ -104,8 +126,8 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
 
     await page.setViewportSize({width: 1280, height: 900});
     await page.goto(BASE_URL);
-    await page.getByLabel('Email', {exact: true}).fill('policy@demo.example');
-    await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
+    await page.getByLabel('Email', {exact: true}).fill(policyEmail);
+    await page.getByLabel('Password', {exact: true}).fill(scenario.password);
     await page.getByRole('button', {name: 'Sign in', exact: true}).click();
     await page
       .getByRole('button', {
@@ -122,6 +144,18 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       .getByRole('heading', {name: 'Living policy manual'})
       .waitFor({timeout: 30_000});
     await page.getByRole('heading', {name: 'Ask about policy'}).waitFor();
+    assert.equal(
+      await page.locator('.pc-assistance-mode').innerText(),
+      'Rules only',
+      'the app discloses that no live language-model provider is configured',
+    );
+    await page.locator('.pc-admin-settings > summary').click();
+    await page
+      .getByText('This workspace uses rules and cited sources only.', {
+        exact: false,
+      })
+      .waitFor();
+    await page.locator('.pc-admin-settings > summary').click();
     assert.ok(
       await page.getByText('Advisory only', {exact: true}).isVisible(),
       'the chat is clearly labeled as advisory',
@@ -575,12 +609,7 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
     );
     await page.keyboard.press('Escape');
     await sourceDialog.waitFor({state: 'hidden'});
-    const adminId = await e.db.query<{id: string}>(
-      'SELECT id FROM users WHERE email=$1',
-      ['admin@demo.example'],
-    );
-    assert.ok(adminId.rows[0], 'synthetic administrator account exists');
-    const adminJar = await e.signin('admin@demo.example');
+    const adminJar = await e.signin(ownerEmail, scenario.password);
     const adminContext = await browser.newContext();
     await attachApplication(adminContext, e.app);
     const adminCookie = adminJar.cookie!.indexOf('=');
@@ -626,7 +655,10 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
     await adminPage.getByRole('button', {name: 'Save setting'}).click();
     await waitForSwitch('true');
     await adminContext.close();
-    const reviewerJar = await e.signin('reviewer1@demo.example');
+    const reviewerJar = await e.signin(
+      scenario.emails.reviewerOne,
+      scenario.password,
+    );
     const reviewerContext = await browser.newContext();
     await attachApplication(reviewerContext, e.app);
     const reviewerCookie = reviewerJar.cookie!.indexOf('=');
@@ -713,7 +745,9 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       viewport: 'desktop',
       noOverflow: desktopNoOverflow,
       sourceAndRules: true,
-      sharedStreamingChat: true,
+      sharedManualAndChatExperience: true,
+      rulesOnlyMode: true,
+      modelStreamingCoverage: 'policy_chat.test.ts and policy_stream.test.ts',
       caseCalculationDisclosure: true,
       manualTranscriptFollowControls: true,
       flagsAndSetup: true,

@@ -11,10 +11,10 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {usd} from '../server/domain/lines.js';
-import {bootWorld, openTestDb} from './support.js';
+import {apiEnv, openTestDb} from './support.js';
 import {
   embeddingDimensions,
   ingestPolicyChunks,
@@ -22,8 +22,10 @@ import {
 } from '../scripts/policy_chunks_ingest.js';
 import type {Section} from '../server/domain/policy_chat/sections.js';
 import type {Embedder} from '../server/domain/policy_chat/embedder.js';
-import {seedDemo} from '../tools/demo/seed.js';
 import {PolicyChatService} from '../server/domain/policy_chat/service.js';
+import {claimSoftwareOwner} from '../server/auth/software_owner.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
 import {providerFor} from '../server/domain/policy_chat/provider.js';
 import type {
   ModelProvider,
@@ -48,10 +50,51 @@ function fake(
 }
 
 async function world(provider?: ModelProvider) {
-  const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 4);
-  const P = (email: string) =>
-    w.auth.principalOf(seeded.ids[email], 2, new Date());
+  const w = await apiEnv(cfg => {
+    cfg.auth.localSignIn = 'demo';
+    cfg.softwareOwnership.soloApproval = true;
+  });
+  const scenario = await createCaseEligibilityScenario(w);
+  await installEligibilityExample(w.db, [{id: scenario.caseIds[0]}]);
+  const ownerEmail = `owner.${randomUUID()}@example.test`;
+  const owner = await w.auth.createAccount({
+    email: ownerEmail,
+    name: 'Test Software Owner',
+    password: scenario.password,
+    roles: [],
+  });
+  await claimSoftwareOwner(w.db, w.audit, w.cfg.agencyId, ownerEmail);
+  const ownerPrincipal = await w.auth.principalOf(owner.id, 2, new Date());
+  const auditorEmail = `auditor.${randomUUID()}@example.test`;
+  const auditor = await w.auth.createAccount({
+    email: auditorEmail,
+    name: 'Test Security Auditor',
+    password: scenario.password,
+    roles: ['security_auditor'],
+    actorId: owner.id,
+  });
+  assert.ok(auditor.roleGrant);
+  await w.auth.decideRoleGrant(
+    ownerPrincipal,
+    auditor.roleGrant.id,
+    'approve',
+    'Isolated policy chat access fixture',
+  );
+  const seeded = {
+    ids: {
+      'reviewer1@demo.example': scenario.ids.reviewerOne,
+      'reviewer2@demo.example': scenario.ids.reviewerTwo,
+      'admin@demo.example': owner.id,
+      'auditor@demo.example': auditor.id,
+    },
+    caseIds: scenario.caseIds,
+    adapterId: scenario.adapterId,
+  };
+  const P = (email: string) => {
+    const id = seeded.ids[email as keyof typeof seeded.ids];
+    if (!id) throw new Error(`Unknown test identity: ${email}`);
+    return w.auth.principalOf(id, 2, new Date());
+  };
   const chat = new PolicyChatService(
     w.db,
     w.cfg,
