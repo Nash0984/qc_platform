@@ -10,13 +10,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {PAGES} from '../server/domain/page_registry.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
-import {DEMO_PASSWORD, DEMO_IEE_STAFF} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 test(
   'every human RBAC role opens allowed screens and is refused forbidden screens',
@@ -44,6 +45,12 @@ test(
     const output =
       process.env.RBAC_REPORT ??
       'generated-artifacts/reports/verification/rbac-browser-matrix.json';
+    const selectedPages =
+      process.env.RBAC_PAGES === undefined
+        ? PAGES
+        : PAGES.filter(target =>
+            process.env.RBAC_PAGES?.split(',').includes(target.key),
+          );
     mkdirSync('generated-artifacts/reports/verification', {recursive: true});
     const save = () =>
       writeFileSync(
@@ -55,7 +62,8 @@ test(
             transport:
               'Real built frontend and Fastify inject, no HTTP listener; real native password and Chromium virtual passkey.',
             configuration: 'demo',
-            screenCount: PAGES.length,
+            screenCount: selectedPages.length,
+            selectedPages: selectedPages.map(page => page.key || 'home'),
             humanRoles: Object.entries(e.cfg.roles)
               .filter(([, r]) => r.kind === 'human')
               .map(([id]) => id),
@@ -73,13 +81,9 @@ test(
          VALUES ($1,$2,'restore_test','2026-11-12','test operator','pass',0,$1,'Browser fixture restore evidence','test operator')`,
         [reportRef, e.cfg.agencyId],
       );
-      const fixture = (
-        await e.db.query<{id: string}>(
-          'SELECT id FROM cases WHERE agency_id=$1 ORDER BY stage LIMIT 1',
-          [e.cfg.agencyId],
-        )
-      ).rows[0];
-      assert.ok(fixture);
+      const scenario = await createCaseEligibilityScenario(e);
+      const fixtureId = scenario.caseIds[0];
+      assert.ok(fixtureId);
       for (const [index, [roleId, role]] of Object.entries(
         e.cfg.roles,
       ).entries()) {
@@ -97,28 +101,26 @@ test(
           continue;
         }
         const email = `browser-${roleId}@demo.example`;
+        const password = randomBytes(32).toString('base64url');
         const userId = await e.auth.createUser({
           email,
-          name: `Synthetic ${roleId}`,
-          password: DEMO_PASSWORD,
+          name: `Test ${roleId}`,
+          password,
           roles: roleId === 'software_owner' ? [] : [roleId],
-          provisionedBy: 'seed',
           mustChange: false,
           viaIdp: roleId.startsWith('iee_'),
           office: 'Riverside County',
-          staffRef: DEMO_IEE_STAFF.find(staff => staff.role === roleId)
-            ?.staffRef,
         });
         if (roleId === 'software_owner')
           await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, email);
         if (role.permissions.includes('case:read:assigned'))
           await e.db.query('UPDATE cases SET reviewer_id=$1 WHERE id=$2', [
             userId,
-            fixture.id,
+            fixtureId,
           ]);
         else if (role.permissions.includes('case:read:unit'))
           await e.db.query('UPDATE cases SET reviewer_id=NULL WHERE id=$1', [
-            fixture.id,
+            fixtureId,
           ]);
         const context = await browser.newContext({
           viewport: {width: 1365, height: 900},
@@ -160,7 +162,7 @@ test(
           await page
             .getByRole('textbox', {name: 'Email', exact: true})
             .fill(email);
-          await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
+          await page.getByLabel('Password', {exact: true}).fill(password);
           const signIn = async () => {
             const [response] = await Promise.all([
               page.waitForResponse(
@@ -198,17 +200,12 @@ test(
             action: 'browser password and passkey enrollment',
             result: 'passed',
           });
-          for (const target of PAGES) {
-            if (
-              process.env.RBAC_PAGES &&
-              !process.env.RBAC_PAGES.split(',').includes(target.key)
-            )
-              continue;
+          for (const target of selectedPages) {
             currentErrors = [];
             currentCalls = [];
             try {
               const address =
-                target.key === 'case' ? `case/${fixture.id}` : target.key;
+                target.key === 'case' ? `case/${fixtureId}` : target.key;
               await page.goto(
                 `${BASE_URL}/?rbac-screen=${encodeURIComponent(target.key)}#/${address}`,
               );
@@ -219,7 +216,10 @@ test(
               await page.waitForLoadState('networkidle', {timeout: 12_000});
               if (target.key === '') {
                 const links = page
-                  .getByRole('region', {name: 'Workflows', exact: true})
+                  .getByRole('navigation', {
+                    name: 'Available work areas',
+                    exact: true,
+                  })
                   .getByRole('link');
                 const destinations = await Promise.all(
                   (await links.all()).map(async link =>
@@ -227,6 +227,18 @@ test(
                   ),
                 );
                 assert.ok(destinations.length, 'Home offers work destinations');
+                const expected = PAGES.filter(
+                  target =>
+                    !!target.group &&
+                    !!target.key &&
+                    allowed.has(target.key) &&
+                    !(target.key === 'chat' && allowed.has('manual')),
+                ).map(target => target.key);
+                assert.deepEqual(
+                  [...destinations].sort(),
+                  [...expected].sort(),
+                  'Home shows every grouped page granted by the server',
+                );
                 for (const dest of destinations)
                   assert.ok(
                     dest && allowed.has(dest),
@@ -239,7 +251,10 @@ test(
                 if (roleId === 'qa_contractor') {
                   assert.equal(destinations.includes('cases'), false);
                   await page
-                    .getByRole('link', {name: 'Open independent assurance'})
+                    .getByRole('link', {
+                      name: 'Independent assurance',
+                      exact: true,
+                    })
                     .click();
                   await page
                     .getByRole('heading', {
@@ -460,7 +475,7 @@ test(
           await page
             .getByRole('textbox', {name: 'Email', exact: true})
             .fill(email);
-          await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
+          await page.getByLabel('Password', {exact: true}).fill(password);
           await signIn();
           await page
             .getByRole('button', {
