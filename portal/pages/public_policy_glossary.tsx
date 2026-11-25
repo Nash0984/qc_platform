@@ -68,8 +68,14 @@ export default function PublicPolicyGlossaryPage() {
   const needle = search.trim().toLocaleLowerCase('en-US');
   const visible =
     typeof glossary === 'object'
-      ? glossary.terms.filter(({term, definition, sources}) =>
-          [term, definition, ...sources.map(source => source.label)]
+      ? glossary.terms.filter(({term, definition, sources, jurisdiction, program}) =>
+          [
+            term,
+            definition,
+            jurisdiction ?? '',
+            program ?? '',
+            ...sources.map(source => source.label),
+          ]
             .join(' ')
             .toLocaleLowerCase('en-US')
             .includes(needle),
@@ -207,7 +213,11 @@ export default function PublicPolicyGlossaryPage() {
 
               {visible.length > 0 ? (
                 <dl className="mt-7 grid gap-4 sm:gap-5">
-                  {visible.map(({key, term, definition, sources}, index) => (
+                  {visible.map(
+                    (
+                      {key, term, definition, sources, jurisdiction, program},
+                      index,
+                    ) => (
                     <div
                       key={key}
                       className="glossary-entry__term px-5 py-5 sm:px-7 sm:py-6"
@@ -224,6 +234,12 @@ export default function PublicPolicyGlossaryPage() {
                       <dd className="m-0 mt-3 max-w-4xl leading-relaxed">
                         {definition}
                       </dd>
+                      {(jurisdiction || program) && (
+                        <dd className="m-0 mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                          {jurisdiction && <span>Applies to: {jurisdiction}</span>}
+                          {program && <span>Program: {program}</span>}
+                        </dd>
+                      )}
                       <dd className="glossary-entry__sources m-0 mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-sm">
                         <span className="font-semibold text-muted-foreground">
                           Official source
@@ -243,7 +259,8 @@ export default function PublicPolicyGlossaryPage() {
                         ))}
                       </dd>
                     </div>
-                  ))}
+                    ),
+                  )}
                 </dl>
               ) : (
                 needle && (

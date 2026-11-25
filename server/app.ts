@@ -74,6 +74,8 @@ import {AlertService} from './domain/alerts.js';
 import {ModelMonitoringService} from './domain/model_monitoring.js';
 import {LanguageAccessService} from './domain/language_access.js';
 import {registerLanguageAccessRoutes} from './routes/language_access.js';
+import {PublicGlossaryService} from './domain/public_glossary.js';
+import {registerStaffPublicGlossaryRoutes} from './routes/staff_public_glossary.js';
 import {NoticeClockService} from './domain/notice_clocks.js';
 import {HearingService} from './domain/hearings.js';
 import {registerHearingRoutes} from './routes/hearings.js';
@@ -424,6 +426,10 @@ async function createCoreServices(d: Deps) {
       privacyUrl,
       webAddress,
     };
+  }, {
+    db: d.db,
+    agencyId: d.cfg.agencyId,
+    jurisdiction: d.cfg.brand.jurisdictionId,
   });
   registerRuleRoutes(app, {
     db: d.db,
@@ -457,6 +463,10 @@ async function createCoreServices(d: Deps) {
   registerAlertRoutes(app, {svc: alertSvc, principalOf});
   const langSvc = new LanguageAccessService(d.db, d.cfg, audit);
   registerLanguageAccessRoutes(app, {svc: langSvc, principalOf});
+  registerStaffPublicGlossaryRoutes(app, {
+    svc: new PublicGlossaryService(d.db, d.cfg, audit),
+    principalOf,
+  });
   const clockSvc = new NoticeClockService(d.db, d.cfg, audit);
   registerHearingRoutes(app, {
     svc: new HearingService(d.db, d.cfg, audit, clockSvc, langSvc, qc),

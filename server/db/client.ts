@@ -51,6 +51,7 @@ const MIGRATIONS = [
   '016_white_label_agency_settings.sql',
   '017_document_scan_lifecycle.sql',
   '018_white_label_return_address.sql',
+  '019_public_glossary_versions.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
