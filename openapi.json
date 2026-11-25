@@ -171,7 +171,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       },
       "get": {
         "tags": ["auth"],
@@ -180,7 +181,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}]
       }
     },
     "/api/health": {
@@ -201,7 +203,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/config/public": {
@@ -279,7 +282,8 @@
           "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/me": {
@@ -309,7 +313,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/logout": {
@@ -320,7 +325,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/mfa/totp/enroll/start": {
@@ -331,7 +337,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/mfa/totp/enroll/confirm": {
@@ -342,7 +349,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/mfa/verify": {
@@ -354,7 +362,8 @@
           "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/stepup": {
@@ -366,7 +375,8 @@
           "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/webauthn/register/options": {
@@ -377,7 +387,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/webauthn/register/verify": {
@@ -388,7 +399,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/webauthn/auth/options": {
@@ -399,7 +411,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/webauthn/auth/verify": {
@@ -410,7 +423,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}]
       }
     },
     "/api/auth/oidc/{id}/start": {
@@ -524,7 +538,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/config/white-label": {
@@ -535,7 +550,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/config/white-label/branding": {
@@ -546,7 +562,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/config/white-label/modules": {
@@ -557,7 +574,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/reference": {
@@ -660,7 +678,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/how-it-works": {
@@ -671,7 +690,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/gates": {
@@ -682,7 +702,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/intake": {
@@ -694,7 +715,8 @@
           "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/intake/batch": {
@@ -706,7 +728,8 @@
           "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/findings/mine": {
@@ -717,7 +740,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases": {
@@ -728,7 +752,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}": {
@@ -748,7 +773,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "patch": {
         "operationId": "cases.update",
@@ -946,7 +972,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/eligibility-replay": {
@@ -966,7 +993,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/eligibility-replay/{exchangeId}": {
@@ -992,7 +1020,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/eligibility-verification": {
@@ -1012,7 +1041,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/utility-check": {
@@ -1032,7 +1062,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/assign": {
@@ -1052,7 +1083,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/board": {
@@ -1063,7 +1095,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/board/stream": {
@@ -1074,7 +1107,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/events": {
@@ -1094,7 +1128,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/move-stage": {
@@ -1114,7 +1149,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/advance": {
@@ -1134,7 +1170,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/clearance": {
@@ -1243,7 +1280,8 @@
             }
           },
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/reopen": {
@@ -1305,7 +1343,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/contacts": {
@@ -1325,7 +1364,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/proof": {
@@ -1345,7 +1385,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/record": {
@@ -1365,7 +1406,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/letters/{task}": {
@@ -1391,7 +1433,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/hitl": {
@@ -1402,7 +1445,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/hitl/{id}/decide": {
@@ -1422,7 +1466,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes": {
@@ -1433,7 +1478,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes/{id}": {
@@ -1453,7 +1499,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/disputes": {
@@ -1473,7 +1520,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes/{id}/revised-letter": {
@@ -1493,7 +1541,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes/{id}/packet": {
@@ -1513,7 +1562,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes/{id}/arbitration-request": {
@@ -1533,7 +1583,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes/{id}/decision": {
@@ -1553,7 +1604,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/disputes/{id}/close": {
@@ -1573,7 +1625,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/regional-outcomes": {
@@ -1593,7 +1646,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["cases"],
@@ -1611,7 +1665,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/break-glass": {
@@ -1622,7 +1677,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/break-glass/state": {
@@ -1633,7 +1689,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/break-glass/provision": {
@@ -1644,7 +1701,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/break-glass/requests": {
@@ -1655,7 +1713,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/break-glass/requests/{id}/approve": {
@@ -1686,7 +1745,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/break-glass/requests/{id}/close": {
@@ -1706,7 +1766,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/transmittals": {
@@ -1717,7 +1778,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["federal"],
@@ -1751,7 +1813,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/transmittals/{id}": {
@@ -1771,7 +1834,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/transmittals/{id}/approve": {
@@ -1791,7 +1855,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/transmittals/{id}/record-sent": {
@@ -1828,7 +1893,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/analytics": {
@@ -1839,7 +1905,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/review-intake-forecast": {
@@ -1850,7 +1917,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/error-rate-forecast": {
@@ -1861,7 +1929,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/review-results": {
@@ -1872,7 +1941,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/federal-agreement": {
@@ -1883,7 +1953,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cost-share": {
@@ -1894,7 +1965,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cost-share/scenarios": {
@@ -1905,7 +1977,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/coaching": {
@@ -1916,7 +1989,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/users": {
@@ -1927,7 +2001,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "operationId": "admin.createUser",
@@ -1969,7 +2044,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/users/{id}/roles": {
@@ -2022,7 +2098,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/users/{id}/disable": {
@@ -2042,7 +2119,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/users/{id}/enable": {
@@ -2062,7 +2140,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/users/{id}/reset-sign-in": {
@@ -2131,7 +2210,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/users/{id}/api-key": {
@@ -2151,7 +2231,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/role-grants": {
@@ -2208,7 +2289,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/role-grants/{id}/decide": {
@@ -2271,7 +2353,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/admin/config": {
@@ -2282,7 +2365,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/audit": {
@@ -2293,7 +2377,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/audit/verify": {
@@ -2304,7 +2389,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/security/notices": {
@@ -2315,7 +2401,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/security/notices/{id}/acknowledge": {
@@ -2335,7 +2422,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access-reviews": {
@@ -2346,7 +2434,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/access-reviews/{id}": {
@@ -2366,7 +2455,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/access-reviews/{id}/accounts/{userId}": {
@@ -2392,7 +2482,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/public-glossary": {
@@ -2471,7 +2562,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/inventory": {
@@ -2482,7 +2574,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/inventory/export": {
@@ -2493,7 +2586,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/inventory/assets/{occurrenceId}": {
@@ -2601,7 +2695,8 @@
             }
           },
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/inventory/records/{occurrenceId}": {
@@ -2733,7 +2828,8 @@
             }
           },
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/inventory/records/{occurrenceId}/test-info": {
@@ -2753,7 +2849,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/inventory/records/{occurrenceId}/test": {
@@ -2773,7 +2870,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/coverage": {
@@ -2793,7 +2891,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/jurisdiction-comparison": {
@@ -2804,7 +2903,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/{id}/resolved": {
@@ -2824,7 +2924,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/{id}": {
@@ -2844,7 +2945,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/evaluate": {
@@ -2855,7 +2957,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/rules/utility-standard": {
@@ -2866,7 +2969,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-documents": {
@@ -2877,7 +2981,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["rules"],
@@ -2886,7 +2991,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-documents/{id}/review": {
@@ -2906,7 +3012,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/assurance/{section}": {
@@ -2926,7 +3033,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/data-dictionary": {
@@ -2937,7 +3045,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["reference"],
@@ -2946,7 +3055,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/model-sources": {
@@ -2957,7 +3067,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["reference"],
@@ -2966,7 +3077,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/model-sources/{id}/end": {
@@ -2986,7 +3098,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/notifications/consent": {
@@ -2997,7 +3110,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/notifications/consent/revoke": {
@@ -3008,7 +3122,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/notifications/inbound": {
@@ -3029,7 +3144,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "tags": ["letters"],
@@ -3038,7 +3154,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/alert-rules": {
@@ -3049,7 +3166,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["reports"],
@@ -3058,7 +3176,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/alert-rules/{id}": {
@@ -3078,7 +3197,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/alerts": {
@@ -3089,7 +3209,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/alerts/{id}/acknowledge": {
@@ -3109,7 +3230,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/alerts/{id}/snooze": {
@@ -3129,7 +3251,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/alerts/{id}/escalate": {
@@ -3149,7 +3272,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/alert-preferences": {
@@ -3160,7 +3284,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/languages": {
@@ -3171,7 +3296,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/library": {
@@ -3182,7 +3308,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/languages/{id}": {
@@ -3202,7 +3329,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/languages/{id}/sections": {
@@ -3222,7 +3350,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/languages/{id}/sections/{key}": {
@@ -3248,7 +3377,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/reading-limit": {
@@ -3259,7 +3389,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/terms": {
@@ -3270,7 +3401,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/terms/{id}": {
@@ -3290,7 +3422,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/cases/{id}/preference": {
@@ -3310,7 +3443,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["letters"],
@@ -3328,7 +3462,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/interpreter-requests": {
@@ -3339,7 +3474,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["letters"],
@@ -3348,7 +3484,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/interpreter-requests/{id}/book": {
@@ -3368,7 +3505,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/interpreter-requests/{id}/status": {
@@ -3388,7 +3526,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/interpreter-options": {
@@ -3399,7 +3538,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/interpreter-options/{kind}/{id}": {
@@ -3425,7 +3565,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/language-access/report": {
@@ -3436,7 +3577,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/notice-settings": {
@@ -3447,7 +3589,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["letters"],
@@ -3456,7 +3599,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/notices": {
@@ -3467,7 +3611,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["letters"],
@@ -3476,7 +3621,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings": {
@@ -3487,7 +3633,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["federal"],
@@ -3496,7 +3643,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/guard/{id}": {
@@ -3516,7 +3664,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/opt-out": {
@@ -3536,7 +3685,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/schedule": {
@@ -3556,7 +3706,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/continuances": {
@@ -3576,7 +3727,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearing-continuances/{id}/decide": {
@@ -3596,7 +3748,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/interpreter": {
@@ -3616,7 +3769,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/held": {
@@ -3636,7 +3790,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/decision": {
@@ -3656,7 +3811,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/decision/approve": {
@@ -3676,7 +3832,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/compliance": {
@@ -3696,7 +3853,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/hearings/{id}/withdraw": {
@@ -3716,7 +3874,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-templates": {
@@ -3727,7 +3886,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["letters"],
@@ -3736,7 +3896,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-templates/{id}": {
@@ -3756,7 +3917,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-templates/{id}/approve": {
@@ -3776,7 +3938,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-templates/{id}/review": {
@@ -3796,7 +3959,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/preview": {
@@ -3807,7 +3971,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/generate": {
@@ -3818,7 +3983,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-batches": {
@@ -3829,7 +3995,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-batches/{id}/files": {
@@ -3849,7 +4016,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/{id}/letter.pdf": {
@@ -3869,7 +4037,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/letter-batches/{id}/letters.pdf": {
@@ -3889,7 +4058,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/{id}/address-review": {
@@ -3909,7 +4079,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/mailed": {
@@ -3920,7 +4091,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/{id}/certified-mail": {
@@ -3940,7 +4112,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/letters/{id}/returned": {
@@ -3960,7 +4133,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access": {
@@ -3971,7 +4145,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/access/changes": {
@@ -3982,7 +4157,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access/changes/{id}/approve": {
@@ -4002,7 +4178,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access/changes/{id}/concur": {
@@ -4022,7 +4199,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access/changes/{id}/reject": {
@@ -4042,7 +4220,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access/changes/{id}/withdraw": {
@@ -4062,7 +4241,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/access/changes/{id}/rollback": {
@@ -4082,7 +4262,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/help/me": {
@@ -4093,7 +4274,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/help/changes": {
@@ -4104,7 +4286,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["health"],
@@ -4113,7 +4296,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/help/changes/{id}/decide": {
@@ -4133,7 +4317,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/help/changes/{id}/withdraw": {
@@ -4153,7 +4338,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee": {
@@ -4164,7 +4350,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/mappings": {
@@ -4175,7 +4362,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/mappings/{id}/approve": {
@@ -4195,7 +4383,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/mappings/{id}/reject": {
@@ -4215,7 +4404,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/mappings/{id}/withdraw": {
@@ -4235,7 +4425,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/extracts": {
@@ -4246,7 +4437,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/schedules": {
@@ -4257,7 +4449,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["integrations"],
@@ -4266,7 +4459,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/schedules/{id}/enable": {
@@ -4286,7 +4480,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/schedules/{id}/run": {
@@ -4306,7 +4501,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/extracts/{id}/rejects": {
@@ -4326,7 +4522,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/extracts/{id}/recompute": {
@@ -4346,7 +4543,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/runs/{id}/resume": {
@@ -4366,7 +4564,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/extracts/{id}/runs": {
@@ -4386,7 +4585,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/runs/{id}/results": {
@@ -4406,7 +4606,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/renewal-review/jurisdictions": {
@@ -4417,7 +4618,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/renewal-review/coverage": {
@@ -4428,7 +4630,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/iee/renewal-review": {
@@ -4439,7 +4642,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/runs": {
@@ -4450,7 +4654,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["screening"],
@@ -4459,7 +4664,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/runs/{id}/report": {
@@ -4479,7 +4685,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/runs/{id}/work": {
@@ -4499,7 +4706,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/runs/{id}/work/{pid}/decision": {
@@ -4525,7 +4733,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/runs/{id}/work/{pid}/assign": {
@@ -4551,7 +4760,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/reviewers": {
@@ -4562,7 +4772,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/cases/{id}": {
@@ -4582,7 +4793,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/lists": {
@@ -4593,7 +4805,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/settings": {
@@ -4604,7 +4817,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/settings/changes": {
@@ -4615,7 +4829,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/settings/changes/{id}/decision": {
@@ -4635,7 +4850,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/settings/emergency-off": {
@@ -4646,7 +4862,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/settings/changes/{id}/withdraw": {
@@ -4666,7 +4883,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/monitoring": {
@@ -4677,7 +4895,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/monitoring/check": {
@@ -4688,7 +4907,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/evidence": {
@@ -4699,7 +4919,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["screening"],
@@ -4708,7 +4929,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/second-look/training": {
@@ -4719,7 +4941,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["screening"],
@@ -4728,7 +4951,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/pre-approval": {
@@ -4739,7 +4963,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/pre-approval/lookup": {
@@ -4750,7 +4975,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/pre-approval/respond": {
@@ -4761,7 +4987,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/security-review": {
@@ -4772,7 +4999,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/status": {
@@ -4783,7 +5011,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/targets": {
@@ -4794,7 +5023,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["reports"],
@@ -4803,7 +5033,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/evidence": {
@@ -4814,7 +5045,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/incidents": {
@@ -4825,7 +5057,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["reports"],
@@ -4834,7 +5067,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/incidents/{id}/updates": {
@@ -4854,7 +5088,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/releases": {
@@ -4865,7 +5100,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["reports"],
@@ -4874,7 +5110,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/ops/identifier-scan": {
@@ -4885,7 +5122,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/desk-aids": {
@@ -4898,7 +5136,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "operationId": "training.deskAidCreate",
@@ -4909,7 +5148,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/desk-aids/{id}": {
@@ -4931,7 +5171,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules-to-review": {
@@ -4953,7 +5194,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules-to-review/{id}/review": {
@@ -4975,7 +5217,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules": {
@@ -4986,7 +5229,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["training"],
@@ -4995,7 +5239,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}": {
@@ -5015,7 +5260,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/lessons": {
@@ -5035,7 +5281,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/lessons/{id}/verify": {
@@ -5055,7 +5302,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/publish": {
@@ -5075,7 +5323,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/retire": {
@@ -5095,7 +5344,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/attempt": {
@@ -5115,7 +5365,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/read": {
@@ -5135,7 +5386,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/reset": {
@@ -5155,7 +5407,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/push": {
@@ -5175,7 +5428,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/modules/{id}/push-log": {
@@ -5195,7 +5449,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/mine": {
@@ -5206,7 +5461,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/progress": {
@@ -5217,7 +5473,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/error-trends": {
@@ -5228,7 +5485,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/certificates/mine": {
@@ -5239,7 +5497,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/training/certificates/refresher-sweep": {
@@ -5250,7 +5509,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/badges": {
@@ -5261,7 +5521,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/training/badges/mine": {
@@ -5272,7 +5533,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/calls/menu": {
@@ -5283,7 +5545,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/calls/inbound": {
@@ -5294,7 +5557,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/calls/stream": {
@@ -5305,7 +5569,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/calls/{id}/answer": {
@@ -5325,7 +5590,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/calls/{id}/complete": {
@@ -5345,7 +5611,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/callbacks": {
@@ -5356,7 +5623,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["letters"],
@@ -5365,7 +5633,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/callbacks/{id}/claim": {
@@ -5385,7 +5654,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/callbacks/{id}/finish": {
@@ -5405,7 +5675,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/scim/v2/ServiceProviderConfig": {
@@ -5569,7 +5840,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/users/{id}/grade": {
@@ -5589,7 +5861,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/workload": {
@@ -5600,7 +5873,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/access": {
@@ -5611,7 +5885,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/profiles": {
@@ -5622,7 +5897,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["rules"],
@@ -5631,7 +5907,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/books": {
@@ -5642,7 +5919,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["rules"],
@@ -5651,7 +5929,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/books/{id}": {
@@ -5671,7 +5950,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/search": {
@@ -5682,7 +5962,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/compare": {
@@ -5693,7 +5974,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/links": {
@@ -5704,7 +5986,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/links/import": {
@@ -5715,7 +5998,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/links/{id}": {
@@ -5735,7 +6019,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/flags": {
@@ -5746,7 +6031,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["rules"],
@@ -5755,7 +6041,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/manual/flags/{id}/decide": {
@@ -5775,7 +6062,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/causes": {
@@ -5786,7 +6074,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["qa"],
@@ -5795,7 +6084,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/causes/{id}": {
@@ -5815,7 +6105,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/reviews/{id}/findings": {
@@ -5835,7 +6126,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/reviews/{id}/errors": {
@@ -5855,7 +6147,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/errors": {
@@ -5866,7 +6159,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/errors/mine": {
@@ -5877,7 +6171,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/errors/{id}/correction": {
@@ -5897,7 +6192,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/accountability": {
@@ -5908,7 +6204,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/report": {
@@ -5919,7 +6216,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/flag-rules": {
@@ -5930,7 +6228,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["qa"],
@@ -5939,7 +6238,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/flag-rules/{id}": {
@@ -5959,7 +6259,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/flag-lists": {
@@ -5970,7 +6271,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["qa"],
@@ -5979,7 +6281,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/flag-lists/{id}": {
@@ -5999,7 +6302,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/audit-settings": {
@@ -6010,7 +6314,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["qa"],
@@ -6019,7 +6324,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/auditors": {
@@ -6030,7 +6336,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/audits/draw": {
@@ -6041,7 +6348,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/audits": {
@@ -6052,7 +6360,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/audits/{id}/auditor": {
@@ -6072,7 +6381,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/audits/{id}/result": {
@@ -6092,7 +6402,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/feedback": {
@@ -6103,7 +6414,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/feedback/report": {
@@ -6114,7 +6426,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/settings": {
@@ -6125,7 +6438,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["qa"],
@@ -6134,7 +6448,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/pool": {
@@ -6145,7 +6460,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/draws": {
@@ -6156,7 +6472,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "tags": ["qa"],
@@ -6165,7 +6482,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/reviews/{id}/start": {
@@ -6185,7 +6503,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/qa/reviews": {
@@ -6196,7 +6515,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/ask": {
@@ -6207,7 +6527,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/ask-stream": {
@@ -6218,7 +6539,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/threads": {
@@ -6229,7 +6551,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/threads/{id}": {
@@ -6249,7 +6572,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/exchanges/{id}/decision": {
@@ -6269,7 +6593,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/exchanges": {
@@ -6280,7 +6605,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/records/{id}/hold": {
@@ -6302,7 +6628,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/records/{id}/release": {
@@ -6324,7 +6651,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/records/delete-expired": {
@@ -6337,7 +6665,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/status": {
@@ -6348,7 +6677,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/policy-chat/switch": {
@@ -6359,7 +6689,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/llm/switch": {
@@ -6389,7 +6720,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/sample/frames": {
@@ -6414,7 +6746,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/sample/list": {
@@ -6450,7 +6783,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/sample/plan": {
@@ -6493,7 +6827,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "operationId": "sample.planRead",
@@ -6677,7 +7012,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/payment-error-rate": {
@@ -6958,7 +7294,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/members": {
@@ -6978,7 +7315,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "tags": ["cases"],
@@ -6996,7 +7334,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/members/{id}/proposals": {
@@ -7016,7 +7355,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/members/{id}/confirm": {
@@ -7036,7 +7376,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/members/{id}/unlink": {
@@ -7056,7 +7397,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/persons/{no}": {
@@ -7076,7 +7418,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/reviewers": {
@@ -7087,7 +7430,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/monthly": {
@@ -7098,7 +7442,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/reports/error-types": {
@@ -7109,7 +7454,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/batches": {
@@ -7300,7 +7646,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/batches/{id}": {
@@ -7321,7 +7668,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/batches/{id}/scans/{name}": {
@@ -7369,7 +7717,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "tags": ["documents"],
@@ -7393,7 +7742,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work": {
@@ -7404,7 +7754,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}": {
@@ -7424,7 +7775,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/read-scan": {
@@ -7464,7 +7816,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/pages": {
@@ -7484,7 +7837,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/screen": {
@@ -7504,7 +7858,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/match": {
@@ -7524,7 +7879,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/route": {
@@ -7544,7 +7900,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/handoff": {
@@ -7564,7 +7921,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/resolve": {
@@ -7584,7 +7942,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/filing-reassignment": {
@@ -7639,7 +7998,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/withdrawn-scan": {
@@ -7659,7 +8019,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/work/{id}/close-disposed-filing": {
@@ -7699,7 +8060,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/settings": {
@@ -7710,7 +8072,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["documents"],
@@ -7719,7 +8082,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/mailroom/settings/history": {
@@ -7730,7 +8094,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/mailroom-evidence": {
@@ -7750,7 +8115,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/mailroom-filing-notices": {
@@ -7770,7 +8136,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/mailroom-evidence/{documentId}/withdraw": {
@@ -7816,7 +8183,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/documents": {
@@ -7836,7 +8204,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "tags": ["cases"],
@@ -7854,7 +8223,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/document-types": {
@@ -7865,7 +8235,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/document-scans": {
@@ -7876,7 +8247,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/document-scans/{id}/retry": {
@@ -7896,7 +8268,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/documents/{id}/content": {
@@ -7916,7 +8289,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/document-checklist": {
@@ -7936,7 +8310,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/document-verifications": {
@@ -7956,7 +8331,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/evidence-review": {
@@ -7976,7 +8352,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/evidence-review/extract": {
@@ -7997,7 +8374,8 @@
           "403": {"$ref": "#/components/responses/Forbidden"},
           "429": {"$ref": "#/components/responses/RateLimited"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/evidence-review/decisions": {
@@ -8017,7 +8395,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/evidence-review/apply": {
@@ -8037,7 +8416,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-requirements": {
@@ -8048,7 +8428,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["documents"],
@@ -8057,7 +8438,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-requirements/{id}/approve": {
@@ -8077,7 +8459,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-requirements/{id}/retire": {
@@ -8097,7 +8480,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/verification-sources": {
@@ -8108,7 +8492,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/verification-sources/{id}/basis": {
@@ -8128,7 +8513,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/verification-sources/{id}/readiness": {
@@ -8148,7 +8534,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/documents/{id}/retention": {
@@ -8168,7 +8555,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/documents/{id}/hold": {
@@ -8188,7 +8576,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/documents/{id}/hold/release": {
@@ -8208,7 +8597,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-retention/sweep": {
@@ -8219,7 +8609,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/documents/{id}/dispose": {
@@ -8239,7 +8630,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-disposals/{id}/decide": {
@@ -8259,7 +8651,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-disposals": {
@@ -8270,7 +8663,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/documents/{id}/screen": {
@@ -8290,7 +8684,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/document-flags": {
@@ -8310,7 +8705,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/document-flags/{id}/decision": {
@@ -8330,7 +8726,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/document-screening/measurements": {
@@ -8341,7 +8738,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       },
       "get": {
         "tags": ["documents"],
@@ -8350,7 +8748,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/income": {
@@ -8370,7 +8769,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["cases"],
@@ -8388,7 +8788,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/income/import": {
@@ -8408,7 +8809,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/income/{lineId}/verification": {
@@ -8434,7 +8836,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/income-settings": {
@@ -8445,7 +8848,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "put": {
         "tags": ["cases"],
@@ -8454,7 +8858,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/income-settings/restricted": {
@@ -8465,7 +8870,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/employer-verification": {
@@ -8485,7 +8891,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/employer-verification/consents": {
@@ -8505,7 +8912,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/employer-verification/consents/{rid}/withdraw": {
@@ -8531,7 +8939,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/employer-verification/draft": {
@@ -8551,7 +8960,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/employer-verification/requests": {
@@ -8571,7 +8981,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/employer-verification/requests/{rid}/response": {
@@ -8597,7 +9008,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/wage-data/load": {
@@ -8608,7 +9020,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/wage-data/batches": {
@@ -8619,7 +9032,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/wage-data": {
@@ -8639,7 +9053,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["cases"],
@@ -8657,7 +9072,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/chat-facts/catalogue": {
@@ -8668,7 +9084,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/chat-facts": {
@@ -8688,7 +9105,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/chat-facts": {
@@ -8699,7 +9117,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/chat-facts/{id}/decide": {
@@ -8719,7 +9138,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/my-tasks": {
@@ -8730,7 +9150,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/cases/{id}/file.pdf": {
@@ -8750,7 +9171,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rule-changes": {
@@ -8761,7 +9183,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["rules"],
@@ -8770,7 +9193,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/rule-changes/{id}": {
@@ -8790,7 +9214,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     },
     "/api/rule-changes/{id}/test": {
@@ -8810,7 +9235,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/rule-changes/{id}/withdraw": {
@@ -8830,7 +9256,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/rule-changes/{id}/decide": {
@@ -8850,7 +9277,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/corrective-actions": {
@@ -8861,7 +9289,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       },
       "post": {
         "tags": ["qa"],
@@ -8905,7 +9334,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/corrective-actions/{id}/move": {
@@ -9038,7 +9468,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/corrective-actions/trigger-check": {
@@ -9049,7 +9480,8 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/corrective-actions/{id}/history": {
@@ -9069,14 +9501,14 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "500": {"$ref": "#/components/responses/ServerError"}
-        }
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
       }
     }
   },
   "servers": [
     {"url": "/", "description": "The State deployment serving this file"}
   ],
-  "security": [{"session": [], "csrf": []}, {"serviceKey": []}],
   "tags": [
     {
       "name": "health",

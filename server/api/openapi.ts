@@ -150,11 +150,6 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
       {url: new URL(baseUrl).origin, description: cfg.brand.jurisdictionName},
     ],
     tags: TAGS.map(t => ({...t})),
-    // A session needs both the cookie and the CSRF header; a service uses its key alone.
-    security: [{session: [], csrf: []}, {serviceKey: []}] as Record<
-      string,
-      string[]
-    >[],
     components: {
       securitySchemes: {
         session: {
@@ -361,8 +356,11 @@ const GATE_REPLIES = {
   scim: [],
 } as const satisfies Record<OperationKind, readonly ReplyCode[]>;
 
+const SAFE_METHODS = new Set(['get', 'head', 'options']);
 const HTTP_METHODS: readonly string[] = [
   'get',
+  'head',
+  'options',
   'put',
   'post',
   'delete',
@@ -395,7 +393,20 @@ function withGateReplies(
   op: Operation,
 ): Operation {
   const kind = kindOf(path, op);
-  if (kind === 'scim') return op;
+  const upperMethod = method.toLowerCase();
+  let security: readonly unknown[];
+  if (kind === 'public') security = [];
+  else if (kind === 'scim') security = [{scimToken: []}];
+  else if (path === '/api/auth/clerk/session') security = [{clerkSession: []}];
+  else {
+    const session = SAFE_METHODS.has(upperMethod)
+      ? {session: []}
+      : {session: [], csrf: []};
+    security = path.startsWith('/api/auth/')
+      ? [session]
+      : [session, {serviceKey: []}];
+  }
+  if (kind === 'scim') return {...op, security};
   const codes: ReplyCode[] = [...GATE_REPLIES[kind]];
   if (takesInput(op)) codes.push('400');
   if (rateLimited.has(operationKey(method, path))) codes.push('429');
@@ -407,7 +418,7 @@ function withGateReplies(
         {$ref: `#/components/responses/${REPLY_COMPONENT[code]}`},
       ]),
   );
-  return {...op, responses: {...op.responses, ...added}};
+  return {...op, security, responses: {...op.responses, ...added}};
 }
 
 /**
