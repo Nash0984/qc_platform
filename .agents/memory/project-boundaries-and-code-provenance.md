@@ -207,6 +207,18 @@ JAWN the Younger is a reference example of the state integrated-eligibility syst
 
 **How to apply:** Translate verified state-system requirements into product-neutral API contracts, tenant configuration, evidence exchange, and end-to-end conformance tests. Keep QC Platform's independent product boundary and do not infer that a portal or integration is already implemented.
 
+The owner is exploring a product-facing MCP or similar agent interface as a way for community-partner tools to use the portfolio's policy and service knowledge, analogous to AI-tool integrations used during development. Replit Agent MCP connections are development-time integrations, not endpoints in the running product.
+
+**Why:** The owner described MCP as a possible way to make the accumulated benefits-access knowledge usable through the kinds of AI integrations people now use.
+
+**How to apply:** Evaluate any product MCP surface over authorized domain APIs and the shared rules/services, not as a new source of truth or direct database path. Keep ordinary partner APIs and human-facing portal workflows available; verify existing MCP code and permissions before treating it as implemented or choosing MCP as the required interface.
+
+The owner authorizes adapting or copying owner-created code from other JAWN repositories into QC Platform when review shows it is useful and technically sound. Dated repository inventories remain useful maps to candidate code; their age is not a reason to discard them, but they are not proof that the code still works.
+
+**Why:** The owner said the work under review was created from their subject-matter expertise and explicitly permitted reuse when the code is good.
+
+**How to apply:** Use dated inventories to find candidates, then inspect the exact source revision, current runtime behavior, tests, dependencies, and applicable licenses before reuse. Bring over the smallest coherent implementation that serves QC Platform; do not copy a whole sibling product or infer functionality from paths alone.
+
 Treat this as a white-label, agency-configurable, sovereign system, not a product tied to one universal vendor or authority. Use accessible, plain language to reduce administrative burden for residents seeking benefits and for the workers processing applications, as well as other users.
 
 **Why:** The owner explicitly describes the product as configurable and sovereign, and says it should start with residents who need benefits and workers who process applications.
