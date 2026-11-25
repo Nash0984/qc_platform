@@ -9,7 +9,7 @@
  * Access: application-created sessions for the reviewer and supervisor.
  */
 import assert from 'node:assert/strict';
-import {cpSync} from 'node:fs';
+import {cpSync, mkdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
@@ -71,6 +71,62 @@ test('the reviewer can verify and replay the chat calculation, then the supervis
       return page;
     };
     const page = await login(reviewer);
+    const screenshots = 'generated-artifacts/reports/verification';
+    mkdirSync(screenshots, {recursive: true});
+    const workAreas = page.getByRole('navigation', {
+      name: 'Available work areas',
+      exact: true,
+    });
+    for (const [width, height] of [
+      [1280, 900],
+      [768, 900],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({width, height});
+      await page.goto(`${BASE_URL}/#/`);
+      await page
+        .getByRole('heading', {name: 'Your work areas', exact: true})
+        .waitFor();
+      if (width === 1280) {
+        await page
+          .getByRole('heading', {
+            name: 'Responsibilities configured for your roles',
+            exact: true,
+          })
+          .waitFor();
+        await page
+          .getByText(/FNS Handbook 310/)
+          .first()
+          .waitFor();
+      }
+      const links = workAreas.getByRole('link');
+      const linkCount = await links.count();
+      assert.ok(linkCount > 0, 'authorized destinations are visible');
+      for (const link of await links.all()) {
+        assert.ok(await link.isVisible(), 'work-area links are not collapsed');
+        const box = await link.boundingBox();
+        assert.ok(box && box.height >= 44, 'links meet touch-target height');
+      }
+      assert.equal(
+        await page.evaluate(
+          'document.documentElement.scrollWidth <= window.innerWidth + 1',
+        ),
+        true,
+        `no horizontal overflow at ${width}px`,
+      );
+      if (width === 1280 || width === 390) {
+        await page.screenshot({
+          path: `${screenshots}/role-work-areas-${width}.png`,
+        });
+        await workAreas.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `${screenshots}/role-work-areas-links-${width}.png`,
+        });
+      }
+    }
+    await page.setViewportSize({width: 1280, height: 900});
+    await workAreas.getByRole('link', {name: 'My tasks', exact: true}).click();
+    await page.getByRole('heading', {name: 'My tasks', exact: true}).waitFor();
     await page.goto(`${BASE_URL}/#/case/${id}`);
     await page
       .getByText('Verify the current case inputs', {exact: true})

@@ -37,7 +37,8 @@ import {
 } from '@/components/app/bits';
 import {canCases} from '@/components/app/shell';
 import {OwnerWorkspace} from '@/components/app/owner_workspace';
-import {StaffWorkflows} from '@/components/app/staff_workflows';
+import {RoleWorkAreas} from '@/components/app/role_work_areas';
+import {RoleResponsibilities} from '@/components/app/role_responsibilities';
 import {useEffect, useState} from 'react';
 import {deadlineNotes, type Note} from '@/pages/notifications';
 import {
@@ -80,9 +81,17 @@ export default function Home({go}: {go: (t: string) => void}) {
       .catch(() => setDeadlines([]));
   }, [seesDeadlines]);
   // Privileged role requests wait for the required role of gate HG-14, read from the settings.
-  const how = useApi<{gates: {id: string; requiredRole: string}[]}>(
-    has('access:notices') ? '/api/how-it-works' : null,
-  );
+  const how = useApi<{
+    roles: Record<
+      string,
+      {
+        kind: string;
+        label: string;
+        duties: {text: string; source: string}[];
+      }
+    >;
+    gates: {id: string; requiredRole: string}[];
+  }>('/api/how-it-works');
   const decider = how.data?.gates.find(g => g.id === 'HG-14')?.requiredRole;
   const grants = useApi<OwnerRoleGrant[]>(
     decider &&
@@ -233,6 +242,10 @@ export default function Home({go}: {go: (t: string) => void}) {
           </div>
         </section>
       ) : null}
+      <RoleResponsibilities
+        roleIds={S.me?.user?.roles}
+        definitions={how.data?.roles}
+      />
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
@@ -254,7 +267,7 @@ export default function Home({go}: {go: (t: string) => void}) {
           )}
         </div>
       )}
-      <StaffWorkflows pages={S.me?.pages} permissions={S.me?.permissions} />
+      <RoleWorkAreas kind={S.me?.user?.kind} pages={S.me?.pages} />
       <div className="grid gap-4">
         {seesDeadlines && (
           <Panel
