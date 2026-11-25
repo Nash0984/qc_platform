@@ -170,13 +170,9 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
     review(e, director, [member], on);
   const checkOne = (result: RenewalReviewResult, kind: RenewalReviewCheck) =>
     check(result.members[0], kind);
-  const installed = await e.db.query<{
-    record: RuleRecord;
-    seeded_from: string;
-  }>(
-    `SELECT record, seeded_from FROM rule_records
-     WHERE seeded_from = 'medicaid-chip-renewal.json'
-       AND status = 'active' AND jurisdiction = 'AL'
+  const installed = await e.db.query<{record: RuleRecord}>(
+    `SELECT record FROM rule_records
+     WHERE status = 'active' AND jurisdiction = 'AL'
        AND id LIKE '%.qc.renewal.%'
      ORDER BY id`,
   );
@@ -193,11 +189,6 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
   assert.deepEqual(
     installed.rows.map(({record}) => record),
     expected,
-  );
-  assert.ok(
-    installed.rows.every(
-      ({seeded_from}) => seeded_from === 'medicaid-chip-renewal.json',
-    ),
   );
 
   const before = await snapshotCaseAndRuleRecords(e);

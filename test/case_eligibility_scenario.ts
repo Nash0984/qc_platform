@@ -9,62 +9,17 @@
  * Access: test-only fixture; never used by application startup or deployment.
  */
 import {randomBytes} from 'node:crypto';
-import {assertSnippetsIntact} from '../server/rules/integrity.js';
-import {
-  readJurisdictionFile,
-  useJurisdictions,
-} from '../server/rules/jurisdictions.js';
-import {
-  loadJurisdictionTree,
-  readRuleFiles,
-  ruleKey,
-} from '../server/rules/store.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {apiEnv} from './support.js';
+import {installRuleFixture} from './rule_fixture.js';
 
 type Environment = Awaited<ReturnType<typeof apiEnv>>;
 
 async function loadPolicyFixtures(e: Environment) {
-  const jurisdictions = readJurisdictionFile();
-  const rules = readRuleFiles();
-  assertSnippetsIntact(rules.map(({rule}) => rule));
-  await e.db.transaction(async tx => {
-    await tx.query(
-      `INSERT INTO jurisdictions (id,name,type,parents)
-       SELECT id,name,type,parents
-       FROM jsonb_to_recordset($1::jsonb) AS row(id text,name text,type text,parents text[])
-       ON CONFLICT (id) DO NOTHING`,
-      [JSON.stringify(jurisdictions)],
-    );
-    await tx.query(
-      `INSERT INTO rule_records
-         (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record,seeded_from)
-       SELECT rule_key,id,jurisdiction,program,kind,status,tier,effective_from::date,effective_to::date,record,seeded_from
-       FROM jsonb_to_recordset($1::jsonb) AS row(
-         rule_key text,id text,jurisdiction text,program text,kind text,status text,
-         tier integer,effective_from text,effective_to text,record jsonb,seeded_from text
-       )
-       ON CONFLICT (rule_key) DO NOTHING`,
-      [
-        JSON.stringify(
-          rules.map(({file, rule}) => ({
-            rule_key: ruleKey(rule),
-            id: rule.id,
-            jurisdiction: rule.jurisdiction,
-            program: rule.program,
-            kind: rule.kind,
-            status: rule.status,
-            tier: rule.source.tier,
-            effective_from: rule.effective.from,
-            effective_to: rule.effective.to ?? null,
-            record: rule,
-            seeded_from: file,
-          })),
-        ),
-      ],
-    );
-  });
-  useJurisdictions(await loadJurisdictionTree(e.db));
-  await e.svc.qc.reload(e.db);
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
 }
 
 export async function createCaseEligibilityScenario(e: Environment) {

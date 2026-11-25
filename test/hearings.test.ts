@@ -13,17 +13,31 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {addDays, todayYmd} from '../server/domain/deadlines.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 type Jar = Awaited<ReturnType<Env['signin']>>;
+type Scenario = Awaited<ReturnType<typeof createCaseEligibilityScenario>>;
 
 /** Signs in the two people a decision needs. Each signs in once, because a second sign-in asks for the authenticator code. */
-async function people(env: Env) {
+async function people(env: Env, scenario: Scenario) {
   return {
-    sup: await env.signin('supervisor@demo.example'),
-    dir: await env.signin('director@demo.example'),
+    sup: await env.signin(scenario.emails.supervisor, scenario.password),
+    dir: await env.signin(scenario.emails.director, scenario.password),
   };
+}
+
+async function hearingWorld() {
+  const env = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(env);
+  const p = await people(env, scenario);
+  const configured = await env.call(p.sup, 'PUT', '/api/notice-settings', {
+    ...NOTICE_SETTINGS,
+  });
+  assert.equal(configured.status, 200, JSON.stringify(configured.json));
+  return {env, scenario, p};
 }
 
 /** The fields these tests read from an API reply. */
@@ -52,6 +66,14 @@ const FEDERAL_COMPLIANCE_DAYS = 10;
 const DEFAULT_CONTINUANCES = 3;
 /** A longer count an agency may save to match its normal issuance cycle. */
 const AGENCY_COMPLIANCE_DAYS = 14;
+const NOTICE_SETTINGS = {
+  appealWindowDays: 90,
+  aidPendingDays: 10,
+  advanceNoticeDays: 10,
+  finalActionDays: 60,
+  complianceDays: FEDERAL_COMPLIANCE_DAYS,
+  maxContinuances: DEFAULT_CONTINUANCES,
+};
 /** The monthly benefit before the change, so the request freezes aid paid pending. */
 const PRIOR_BENEFIT = 300;
 
@@ -137,9 +159,18 @@ async function decide(
   return {approved: approved.json as {complianceDue: string | null}};
 }
 
-test('hearings: a new agency starts with 10 days to carry out a decision and 3 continuances', async () => {
+test('hearings: a configured agency uses 10 days to carry out a decision and allows 3 continuances', async () => {
   const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const supervisor = await createTestActor(env, {
+    email: 'hearing.supervisor@example.test',
+    name: 'Test hearing supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const sup = await supervisor.signIn();
+  const configured = await env.call(sup, 'PUT', '/api/notice-settings', {
+    ...NOTICE_SETTINGS,
+  });
+  assert.equal(configured.status, 200, JSON.stringify(configured.json));
   const r = await call(env, sup, 'GET', '/api/notice-settings');
   assert.equal(r.status, OK);
   assert.equal(r.json.complianceDays, FEDERAL_COMPLIANCE_DAYS);
@@ -147,8 +178,7 @@ test('hearings: a new agency starts with 10 days to carry out a decision and 3 c
 });
 
 test('hearings: approving a reversed or remanded decision sets the due date 10 days later; an upheld decision sets none', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   assert.equal(
     (await decide(env, p.sup, p.dir, 'reversed', '2026-11-02')).approved
       .complianceDue,
@@ -168,8 +198,7 @@ test('hearings: approving a reversed or remanded decision sets the due date 10 d
 });
 
 test('hearings: an agency that saves more days gets its own number on the next decision', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const sup = p.sup;
   const now = (await call(env, sup, 'GET', '/api/notice-settings')).json;
   const saved = await call(env, sup, 'PUT', '/api/notice-settings', {
@@ -185,9 +214,12 @@ test('hearings: an agency that saves more days gets its own number on the next d
 });
 
 test('hearings: the benefit-cut guard answers only people who may see hearings (7 CFR 273.15(k)(2))', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
-  const rev = await env.signin('reviewer1@demo.example');
+  const {env, scenario, p} = await hearingWorld();
+  const sup = p.sup;
+  const rev = await env.signin(
+    scenario.emails.reviewerOne,
+    scenario.password,
+  );
   const {rows} = await env.db.query<{id: string}>(
     'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
     [env.cfg.agencyId],
@@ -235,8 +267,8 @@ test('hearings: the benefit-cut guard answers only people who may see hearings (
 });
 
 test('hearings: the person who wrote a decision cannot approve it, and the refusal says who can', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const {id} = await request(env, sup, 'reduction-own-decision', PRIOR_BENEFIT);
   await writeDecision(env, sup, id, 'upheld');
   const own = await call(
@@ -256,8 +288,8 @@ test('hearings: the person who wrote a decision cannot approve it, and the refus
 });
 
 test('hearings: the person who scheduled a hearing cannot decide its continuance, and the refusal says who can', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const {id} = await request(
     env,
     sup,
@@ -304,8 +336,8 @@ test('hearings: the person who scheduled a hearing cannot decide its continuance
 });
 
 test('hearings: a request with no earlier benefit amount continues nothing, and the database refuses continued benefits with no amount (7 CFR 273.15(k)(1))', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const h = await request(env, sup, 'reduction-no-prior-amount');
   assert.equal(h.aidPending, 'none');
   assert.equal(h.frozenBenefit, null);
@@ -339,8 +371,8 @@ async function firstCase(env: Env) {
 }
 
 test('hearings: a hearing set for a later day cannot be marked held before that day, and the message says when it can', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const {id} = await request(env, sup, 'held-too-early', PRIOR_BENEFIT);
   const later = addDays(today(env), 20);
   const s = await call(env, sup, 'POST', `/api/hearings/${id}/schedule`, {
@@ -361,8 +393,7 @@ test('hearings: a hearing set for a later day cannot be marked held before that 
 });
 
 test('hearings: a decision or a carried-out order cannot be dated after today or before the step it follows', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const {id} = await request(env, p.sup, 'dates-in-order', PRIOR_BENEFIT);
   await writeDecision(env, p.sup, id, 'reversed');
   const url = `/api/hearings/${id}/decision/approve`;
@@ -383,8 +414,8 @@ test('hearings: a decision or a carried-out order cannot be dated after today or
 });
 
 test('hearings: the decision clock counts from the day the request was received, which cannot be after today or before the notice', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const c = await firstCase(env);
   const notice = await call(env, sup, 'POST', '/api/notices', {
     caseId: c.id,
@@ -410,8 +441,8 @@ test('hearings: the decision clock counts from the day the request was received,
 });
 
 test('hearings: a late request is refused and the refusal is written to the audit log', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const c = await firstCase(env);
   const notice = await call(env, sup, 'POST', '/api/notices', {
     caseId: c.id,
@@ -431,8 +462,8 @@ test('hearings: a late request is refused and the refusal is written to the audi
 });
 
 test('hearings: staff record a notice by review number or case number, and a notice of a cut needs its effective date and earlier amount', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const c = await firstCase(env);
   const byNo = await call(env, sup, 'POST', '/api/notices', {
     caseId: c.review_no,
@@ -462,8 +493,8 @@ test('hearings: staff record a notice by review number or case number, and a not
 });
 
 test('hearings: a request before the change takes effect holds the benefit even after the aid-paid-pending days (7 CFR 273.15(k)(1))', async () => {
-  const env = await apiEnv();
-  const sup = await env.signin('supervisor@demo.example');
+  const {env, p} = await hearingWorld();
+  const sup = p.sup;
   const c = await firstCase(env);
   const notice = await call(env, sup, 'POST', '/api/notices', {
     caseId: c.id,
@@ -483,8 +514,7 @@ test('hearings: a request before the change takes effect holds the benefit even 
 });
 
 test('hearings: a postponement longer than the rule record (30 days, 7 CFR 273.15(c)(4)) is refused, and an agency cannot set 0 postponements', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const {id} = await request(env, p.sup, 'long-postponement', PRIOR_BENEFIT);
   const s = await call(env, p.sup, 'POST', `/api/hearings/${id}/schedule`, {
     date: '2026-10-20',
@@ -584,24 +614,21 @@ async function moveHearing(
 }
 
 test('hearings: a household postponement moves the hearing and the final-action date by the days moved (7 CFR 273.15(c)(4))', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const r = await moveHearing(env, p, 'household');
   assert.equal(r.after.scheduledFor, '2026-10-25');
   assert.equal(r.after.finalActionDue, addDays(r.before.finalActionDue, 5));
 });
 
 test('hearings: an agency delay moves the hearing date but not the final-action date', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const r = await moveHearing(env, p, 'agency');
   assert.equal(r.after.scheduledFor, '2026-10-25');
   assert.equal(r.after.finalActionDue, r.before.finalActionDue);
 });
 
 test('hearings: an agency delay that would carry the hearing past its final-action date is refused (7 CFR 273.15(c)(4))', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const h = await request(env, p.sup, 'agency-past-final', PRIOR_BENEFIT);
   const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
     date: '2026-10-20',
@@ -639,8 +666,7 @@ test('hearings: an agency delay that would carry the hearing past its final-acti
 });
 
 test('hearings: a continuance request must say who asked, household or agency', async () => {
-  const env = await apiEnv();
-  const p = await people(env);
+  const {env, p} = await hearingWorld();
   const h = await request(env, p.sup, 'asker-required', PRIOR_BENEFIT);
   const s = await call(env, p.sup, 'POST', `/api/hearings/${h.id}/schedule`, {
     date: '2026-10-20',

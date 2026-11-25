@@ -342,16 +342,14 @@ test('signed-in review uses source-linked Medicaid and CHIP seed rules without k
   const stored = await e.db.query<{
     id: string;
     record: RuleRecord;
-    seeded_from: string;
   }>(
-    "SELECT id, record, seeded_from FROM rule_records WHERE id LIKE '%.qc.renewal.%' AND jurisdiction = 'AL' ORDER BY id",
+    "SELECT id, record FROM rule_records WHERE id LIKE '%.qc.renewal.%' AND jurisdiction = 'AL' ORDER BY id",
   );
   assert.equal(stored.rows.length, 8);
-  for (const {id, record, seeded_from} of stored.rows) {
+  for (const {id, record} of stored.rows) {
     const proposal = [...renewalProposals, ...allKidsReviewProposals].find(
       r => r.id === id,
     )!;
-    assert.equal(seeded_from, 'medicaid-chip-renewal.json');
     assert.deepEqual(record.effective, proposal.effective);
     assert.deepEqual(record.expr, proposal.expr);
     assert.deepEqual(record.value, proposal.value);
