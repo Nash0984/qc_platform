@@ -23,8 +23,6 @@ import {
   MigrationChangedError,
   MigrationPendingError,
 } from '../server/db/client.js';
-import {readRuleFiles, seedRules} from '../server/rules/store.js';
-import {bindAgency, configureMigrationAgency} from '../server/db/agency.js';
 
 const baseline = migrationChecksum(
   readFileSync(new URL('../server/db/schema.sql', import.meta.url), 'utf8'),
@@ -137,54 +135,25 @@ test('when recording a migration fails, its schema and data changes roll back an
     }
   }));
 
-test('retirement keeps the unapproved sample history and does not change approved or SNAP rules', async () =>
+test('the current schema removes obsolete rule import bookkeeping', async () =>
   withDir(async dir => {
-    const migration = '006_retire_unapproved_medicaid_example.sql';
-    const fixture = readRuleFiles(new URL('./fixtures/', import.meta.url));
-    const governed = fixture[0].rule.id;
     const db = await openLocalDb(dir);
     try {
-      await configureMigrationAgency(db, 'test-agency');
-      await bindAgency(db, 'test-agency', {allowMigrationLogin: true});
-      await seedRules(db, [...fixture, ...readRuleFiles().slice(0, 1)]);
-      await db.query(
-        "UPDATE rule_records SET record = jsonb_set(record, '{changedBy}', '\"test-approver\"') WHERE id=$1",
-        [governed],
+      const columns = await db.query<{column_name: string}>(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_name='rule_records' AND column_name='seeded_from'`,
       );
-      await db.query('DELETE FROM schema_migrations WHERE name=$1', [
-        migration,
-      ]);
+      assert.deepEqual(columns.rows, []);
+      const correctionHistory = await db.query<{present: boolean}>(
+        "SELECT to_regclass('rule_start_corrections') IS NOT NULL AS present",
+      );
+      assert.deepEqual(correctionHistory.rows, [{present: false}]);
+      const tables = await db.query<{present: boolean}>(
+        "SELECT to_regclass('rule_records') IS NOT NULL AS present",
+      );
+      assert.deepEqual(tables.rows, [{present: true}]);
     } finally {
       await db.close();
-    }
-    const migrated = await openLocalDb(dir);
-    try {
-      const {rows} = await migrated.query<{
-        id: string;
-        status: string;
-        jsonStatus: string;
-      }>(
-        `SELECT id, status, record->>'status' AS "jsonStatus" FROM rule_records
-         WHERE seeded_from = $1 ORDER BY id`,
-        [fixture[0].file],
-      );
-      assert.equal(rows.length, 3);
-      for (const row of rows) {
-        const status = row.id === governed ? 'active' : 'retired';
-        assert.equal(row.status, status);
-        assert.equal(row.jsonStatus, status);
-      }
-      const snap = readRuleFiles()[0].rule;
-      assert.deepEqual(
-        (
-          await migrated.query('SELECT status FROM rule_records WHERE id=$1', [
-            snap.id,
-          ])
-        ).rows,
-        [{status: snap.status}],
-      );
-    } finally {
-      await migrated.close();
     }
   }));
 

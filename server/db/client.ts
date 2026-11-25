@@ -52,6 +52,7 @@ const MIGRATIONS = [
   '017_document_scan_lifecycle.sql',
   '018_white_label_return_address.sql',
   '019_public_glossary_versions.sql',
+  '020_remove_legacy_rule_import_metadata.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

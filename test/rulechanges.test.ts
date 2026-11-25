@@ -12,13 +12,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {hashSnippet} from '../server/rules/index.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {todayYmd} from '../server/domain/deadlines.js';
 import type {Evaluation, RuleRecord} from '../server/rules/types.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
-const POLICY = 'policy@demo.example',
-  DIRECTOR = 'director@demo.example',
-  REVIEWER = 'reviewer1@demo.example';
 type Ver = RuleRecord;
 type Served = Ver & {inForce?: boolean; hash?: string; problems?: unknown};
 const asRecord = (v: Served): Ver => {
@@ -65,40 +66,37 @@ const live = (e: Env) =>
   );
 async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
   const e = await apiEnv(mut);
-  const base = (
-    await e.db.query(
-      "SELECT record FROM rule_records WHERE id='snap.param.shelter_threshold_pct' ORDER BY effective_from LIMIT 1",
-    )
-  ).rows[0] as {record: RuleRecord};
+  const base = readRuleFiles().find(
+    ({rule}) => rule.id === 'snap.param.shelter_threshold_pct',
+  )?.rule;
+  assert.ok(base, 'the test source record must exist');
   const rec = {
-    ...base.record,
+    ...base,
     id: TOL,
     title: 'Test fixture threshold',
     value: 50,
     effective: {from: FY27},
-    source: {...base.record.source, tier: 2},
+    source: {...base.source, tier: 2},
   };
-  await e.db.query(
-    `INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record,seeded_from)
-    VALUES ($1,$2,$3,$4,$5,$6,2,$7,NULL,$8::jsonb,'test-fixture')`,
-    [
-      `${TOL}|${rec.jurisdiction}|${FY27}`,
-      TOL,
-      rec.jurisdiction,
-      rec.program,
-      rec.kind,
-      rec.status,
-      FY27,
-      JSON.stringify(rec),
-    ],
-  );
-  await e.qc.reload(e.db);
-  return e;
+  await installRuleFixture(e, [rec], ['PA', 'MD']);
+  const policy = await createTestActor(e, {
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  const director = await createTestActor(e, {
+    name: 'Test QC Director',
+    roles: ['qc_director'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  return {...e, policy, director, reviewer};
 }
 
 test('a reviewer cannot propose or list rule changes', async () => {
   const e = await withFixture();
-  const rev = await e.signin(REVIEWER);
+  const rev = await e.reviewer.signIn();
   assert.equal((await e.call(rev, 'GET', '/api/rule-changes')).status, 403);
   const cur = await version(e, rev, TOL, FY27);
   assert.equal(
@@ -114,8 +112,8 @@ test('a reviewer cannot propose or list rule changes', async () => {
 
 test('propose by policy staff, approve by the director: the rule changes, is hashed, audited and live', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
   const cur = await version(e, pol, TOL, FY27);
   assert.equal(cur.value, 50);
   assert.equal(cur.source.tier, 2);
@@ -154,7 +152,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   const testPath = `${proposalPath}/test`;
   const sample = {rulesInForceOn: FY27, facts: {}};
   assert.equal(
-    (await e.call(await e.signin(REVIEWER), 'POST', testPath, sample)).status,
+    (await e.call(await e.reviewer.signIn(), 'POST', testPath, sample)).status,
     403,
   );
   assert.equal(
@@ -234,8 +232,8 @@ test('propose by policy staff, approve by the director: the rule changes, is has
 
 test('SOD-4: the proposer cannot decide their own change; only the proposer can withdraw', async () => {
   const e = await withFixture();
-  const dir = await e.signin(DIRECTOR);
-  const pol = await e.signin(POLICY);
+  const dir = await e.director.signIn();
+  const pol = await e.policy.signIn();
   const cur = await version(e, dir, TOL, FY27);
   const pr = await e.call(dir, 'POST', '/api/rule-changes', {
     record: checked(cur, {value: 55}),
@@ -280,8 +278,8 @@ test('SOD-4: the proposer cannot decide their own change; only the proposer can 
 
 test('reject needs a reason and leaves the rule alone', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
   const pr = await e.call(pol, 'POST', '/api/rule-changes', {
     record: checked(await version(e, pol, TOL, FY27), {value: 60}),
     reason: 'proposal',
@@ -316,7 +314,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   const e = await withFixture(c => {
     c.brand.jurisdictionId = 'MD';
   });
-  const pol = await e.signin(POLICY);
+  const pol = await e.policy.signIn();
   const cur = await version(e, pol, TOL, FY27);
   const post = (record: object) =>
     e.call(pol, 'POST', '/api/rule-changes', {
@@ -413,7 +411,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
 
 test('no jurisdiction configured: rules below the top cannot be proposed', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
+  const pol = await e.policy.signIn();
   const cur = await version(e, pol, TOL, FY27);
   const r = await e.call(pol, 'POST', '/api/rule-changes', {
     record: {
@@ -431,8 +429,8 @@ test('no jurisdiction configured: rules below the top cannot be proposed', async
 
 test('approval refuses a stale proposal and re-runs the checks', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
   const pr = await e.call(pol, 'POST', '/api/rule-changes', {
     record: checked(await version(e, pol, TOL, FY27), {value: 55}),
     reason: 'proposal',
@@ -457,8 +455,8 @@ test('a director whose second factor is not recent is asked to step up, and the 
   const e = await withFixture(c => {
     c.auth.mfa.stepUpMinutes = 0;
   });
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
   const pr = await e.call(pol, 'POST', '/api/rule-changes', {
     record: checked(await version(e, pol, TOL, FY27), {value: 55}),
     reason: 'proposal',
@@ -482,8 +480,8 @@ test('a director whose second factor is not recent is asked to step up, and the 
 
 test('a tier 0 or 1 rule must name complete governing sources, and a tampered proposal cannot be approved', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
   const cur = await version(e, pol, TOL, FY27);
   const bad = async (governing: unknown) =>
     await e.call(pol, 'POST', '/api/rule-changes', {
@@ -533,7 +531,7 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
 });
 
 // The record the rules screen sends (portal/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
-const fromForm = (base: RuleRecord, from: string) => {
+const fromForm = (base: RuleRecord, from: string, checkedAt: string) => {
   const {changedBy: _a, changedAt: _b, reason: _c, ...clean} = base;
   const s = base.source;
   return {
@@ -545,7 +543,7 @@ const fromForm = (base: RuleRecord, from: string) => {
       ...(s.url ? {url: s.url} : {}),
       ...(s.snippet ? {snippet: s.snippet} : {}),
       verifiedBy: s.verifiedBy,
-      verifiedAt: s.verifiedAt,
+      verifiedAt: checkedAt,
       ...(s.governing ? {governing: s.governing} : {}),
     },
   };
@@ -553,7 +551,7 @@ const fromForm = (base: RuleRecord, from: string) => {
 
 test('a new version of a tier 0 rule, sent the way the rules screen sends it, keeps its governing sources', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
+  const pol = await e.policy.signIn();
   const tier0 = checked(await version(e, pol, TOL, FY27));
   const ended = {
     ...tier0,
@@ -568,7 +566,14 @@ test('a new version of a tier 0 rule, sent the way the rules screen sends it, ke
   const base = await version(e, pol, TOL, FY27);
   assert.equal(base.source.tier, 0);
   const r = await e.call(pol, 'POST', '/api/rule-changes', {
-    record: {...fromForm(base, '2026-10-01'), value: 55},
+    record: {
+      ...fromForm(
+        base,
+        '2026-10-01',
+        todayYmd(e.cfg.accountManagement.workHours.timeZone),
+      ),
+      value: 55,
+    },
     reason: 'FNS published the FY2027 threshold',
   });
   assert.equal(r.status, 200, r.json.message);
@@ -577,7 +582,7 @@ test('a new version of a tier 0 rule, sent the way the rules screen sends it, ke
 
 test('a tier 0 or 1 proposal with no governing sources gets a message that says what to do, and keeps its code', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
+  const pol = await e.policy.signIn();
   const cur = await version(e, pol, TOL, FY27);
   const {governing: _g, ...noGov} = checked(cur).source;
   const r = await e.call(pol, 'POST', '/api/rule-changes', {
@@ -591,7 +596,7 @@ test('a tier 0 or 1 proposal with no governing sources gets a message that says 
   assert.doesNotMatch(r.json.message, /governing_sources_required/);
 });
 
-test('the database itself refuses an app-written tier 0 rule without governing sources, and does not exempt seeded rules', async () => {
+test('the database requires governing sources for tier 0 and tier 1 rules', async () => {
   const e = await withFixture();
   await assert.rejects(() =>
     e.db.query(
@@ -601,9 +606,9 @@ test('the database itself refuses an app-written tier 0 rule without governing s
   await assert.rejects(
     () =>
       e.db.query(
-        "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record,seeded_from) VALUES ('z|US|2026-10-01','z','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb,'settings/rules/x.json')",
+        "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('z|US|2026-10-01','z','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb)",
       ),
-    'seeded rules at tier 0 or 1 need governing sources too',
+    'tier 1 rules need governing sources too',
   );
   await e.db.query(
     "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('y|US|2026-10-01','y','US','SNAP','parameter','draft',2,'2026-10-01','{\"source\":{}}'::jsonb)",
@@ -622,9 +627,9 @@ const DOC = {
 
 test('policy documents: registered by policy staff, reviewed by the director with a reason, never by the person who registered them', async () => {
   const e = await withFixture();
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
-  const rev = await e.signin(REVIEWER);
+  const pol = await e.policy.signIn();
+  const dir = await e.director.signIn();
+  const rev = await e.reviewer.signIn();
   assert.equal(
     (await e.call(rev, 'POST', '/api/policy-documents', DOC)).status,
     403,

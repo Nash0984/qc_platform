@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor, createTestActors} from './actor_fixture.js';
 import {Provisioning} from '../server/auth/provisioning.js';
 import {
   AgencyConfigSchema,
@@ -32,20 +33,23 @@ interface Held {
 
 async function world() {
   const e = await apiEnv();
-  const id = async (email: string) =>
-    (
-      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-        email,
-      ])
-    ).rows[0].id;
+  const actors = await createTestActors(e, {
+    admin: {name: 'Test administrator', roles: ['system_admin']},
+    secmgr: {name: 'Test security manager', roles: ['security_manager']},
+    auditor: {name: 'Test security auditor', roles: ['security_auditor']},
+    reviewer: {name: 'Test QC reviewer', roles: ['qc_reviewer']},
+    reviewer2: {name: 'Second test QC reviewer', roles: ['qc_reviewer']},
+    director: {name: 'Test QC director', roles: ['qc_director']},
+    policy: {name: 'Test policy staff', roles: ['policy_staff']},
+  });
   const ids = {
-    admin: await id('admin@demo.example'),
-    secmgr: await id('securitymgr@demo.example'),
-    auditor: await id('auditor@demo.example'),
-    reviewer: await id('reviewer1@demo.example'),
-    reviewer2: await id('reviewer2@demo.example'),
+    admin: actors.admin.id,
+    secmgr: actors.secmgr.id,
+    auditor: actors.auditor.id,
+    reviewer: actors.reviewer.id,
+    reviewer2: actors.reviewer2.id,
   };
-  // Start the watch after the demo data was made, as a running system would be.
+  // Start the watch after this test's accounts exist, as a running system would be.
   await e.db.query(
     "INSERT INTO job_state (agency_id, name, value) VALUES ($1,'audit_cursor',(SELECT COALESCE(MAX(seq),0)::text FROM audit_log)), ($1,'signin_cursor',$2), ($1,'inactivity_start','2000-01-01T00:00:00.000Z')",
     [e.cfg.agencyId, new Date().toISOString()],
@@ -96,9 +100,9 @@ async function world() {
     await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
     return e.watch.run(now);
   };
-  /** The person who decides privileged role requests (gate HG-14): the demo's security manager, with a fresh second factor. */
+  /** The person who decides privileged role requests (gate HG-14), with a fresh second factor. */
   const decider = () => e.auth.principalOf(ids.secmgr, 2, new Date());
-  return {e, ids, notices, told, status, idle, run, decider};
+  return {e, ids, actors, notices, told, status, idle, run, decider};
 }
 
 test("helpers: network to /24 or /48, browser family without version, local time in the agency's zone", () => {
@@ -178,7 +182,7 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
   );
   assert.equal(await w.status(w.ids.reviewer), 'active');
 
-  const jar = await w.e.signin('reviewer2@demo.example');
+  const jar = await w.actors.reviewer2.signIn();
   await w.idle(w.ids.reviewer2, 95, now);
   await w.run(new Date(now));
   assert.equal(await w.status(w.ids.reviewer2), 'disabled');
@@ -202,12 +206,8 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
   assert.deepEqual(await w.told(off.id), [w.ids.secmgr]);
 
   // Using the account moves the clock.
-  const j2 = await w.e.signin('director@demo.example');
-  const dir = (
-    await w.e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='director@demo.example'",
-    )
-  ).rows[0].id;
+  const j2 = await w.actors.director.signIn();
+  const dir = w.actors.director.id;
   await w.idle(dir, 50, now);
   await w.e.call(j2, 'GET', '/api/cases');
   const last = (
@@ -219,8 +219,13 @@ test('inactivity: warnings at 14 and 3 days before, once each; switched off at 9
   assert.ok(now - new Date(last!).getTime() < 60_000);
 });
 
-test('inactivity never switches off the break-glass account or service accounts', async () => {
+test('inactivity never switches off service accounts', async () => {
   const w = await world();
+  await createTestActor(w.e, {
+    name: 'Test document intake adapter',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
   await w.e.db.query(
     "UPDATE users SET last_active_at=now() - interval '200 days'",
   );
@@ -235,7 +240,7 @@ test('inactivity never switches off the break-glass account or service accounts'
 
 test('an administrator can switch an account back on with a reason, never their own; its clock restarts', async () => {
   const w = await world();
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   assert.equal(
     (
       await w.e.call(
@@ -277,7 +282,7 @@ test('an administrator can switch an account back on with a reason, never their 
     ).status,
     400,
   );
-  const rev = await w.e.signin('reviewer1@demo.example');
+  const rev = await w.actors.reviewer.signIn();
   assert.equal(
     (
       await w.e.call(
@@ -294,7 +299,7 @@ test('an administrator can switch an account back on with a reason, never their 
 test('AC-2(h): switch-off, removed roles and a move reach the security manager; nobody is told about themselves', async () => {
   const w = await world();
   await w.run(); // first run: sets the cursors
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   await w.e.call(adm, 'POST', `/api/admin/users/${w.ids.reviewer}/disable`, {
     reason: 'Left the agency',
   });
@@ -305,11 +310,7 @@ test('AC-2(h): switch-off, removed roles and a move reach the security manager; 
     false,
     'scim',
   );
-  const dir = (
-    await w.e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='director@demo.example'",
-    )
-  ).rows[0].id;
+  const dir = w.actors.director.id;
   await w.e.db.query("UPDATE users SET provisioned_by='admin' WHERE id=$1", [
     dir,
   ]);
@@ -385,7 +386,7 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
     1,
   );
 
-  const sm = await w.e.signin('securitymgr@demo.example');
+  const sm = await w.actors.secmgr.signIn();
   assert.equal(
     (
       await w.e.call(
@@ -437,7 +438,7 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
     'disabled',
     'remove switches the account off now',
   );
-  const aud = await w.e.signin('auditor@demo.example');
+  const aud = await w.actors.auditor.signIn();
   assert.equal(
     (await w.e.call(aud, 'GET', `/api/access-reviews/${priv.id}`)).status,
     200,
@@ -455,7 +456,7 @@ test('AC-2(j): reviews open for privileged and other accounts; keep, remove, nob
     403,
     'but not decide',
   );
-  const rev = await w.e.signin('reviewer1@demo.example');
+  const rev = await w.actors.reviewer.signIn();
   assert.equal((await w.e.call(rev, 'GET', '/api/access-reviews')).status, 403);
 
   // Past its due date and unfinished: reported once.
@@ -571,11 +572,7 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
     action: 'breakglass.use',
     outcome: 'success',
   });
-  const dir = (
-    await w.e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='director@demo.example'",
-    )
-  ).rows[0].id;
+  const dir = w.actors.director.id;
   await w.e.db.query("UPDATE users SET provisioned_by='admin' WHERE id=$1", [
     dir,
   ]);
@@ -624,7 +621,7 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
 test('notices: the security manager reads and closes them; the auditor reads only; nobody sees or closes their own', async () => {
   const w = await world();
   await w.run();
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   await w.e.call(adm, 'POST', `/api/admin/users/${w.ids.reviewer}/disable`, {
     reason: 'Left',
   });
@@ -638,7 +635,7 @@ test('notices: the security manager reads and closes them; the auditor reads onl
   await w.e.db.query("UPDATE users SET status='active' WHERE id=$1", [
     w.ids.secmgr,
   ]);
-  const sm = await w.e.signin('securitymgr@demo.example');
+  const sm = await w.actors.secmgr.signIn();
   const list = (await w.e.call(sm, 'GET', '/api/security/notices?open=1'))
     .json as {id: string; subject: string; signal: string; message: string}[];
   assert.ok(list.length >= 1);
@@ -676,7 +673,7 @@ test('notices: the security manager reads and closes them; the auditor reads onl
     ).status,
     403,
   );
-  const aud = await w.e.signin('auditor@demo.example');
+  const aud = await w.actors.auditor.signIn();
   assert.equal(
     (await w.e.call(aud, 'GET', '/api/security/notices')).status,
     200,
@@ -692,7 +689,7 @@ test('notices: the security manager reads and closes them; the auditor reads onl
     ).status,
     403,
   );
-  const rev = await w.e.signin('reviewer2@demo.example');
+  const rev = await w.actors.reviewer2.signIn();
   assert.equal(
     (await w.e.call(rev, 'GET', '/api/security/notices')).status,
     403,
@@ -719,17 +716,25 @@ test('signing in answers an inactivity warning, so it is not shown afterwards', 
       )
     ).rows[0].n;
   assert.equal(await open(), 1);
-  const jar = await w.e.signin('reviewer1@demo.example');
+  const jar = await w.actors.reviewer.signIn();
   await w.e.call(jar, 'GET', '/api/cases');
   assert.equal(await open(), 0);
 });
 
 test('switching the watch on never switches off old accounts at once: the 90 days start at the first run', async () => {
   const e = await apiEnv();
+  await createTestActor(e, {
+    name: 'Inactive test reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const firstRunAt = new Date();
+  await e.db.query(
+    "DELETE FROM job_state WHERE name IN ('inactivity_start','account_watch_lease')",
+  );
   await e.db.query(
     "UPDATE users SET last_active_at=now() - interval '400 days'",
   );
-  await e.watch.run();
+  assert.equal((await e.watch.run(firstRunAt)).ran, true);
   const off = (
     await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM users WHERE status='disabled'",
@@ -738,7 +743,12 @@ test('switching the watch on never switches off old accounts at once: the 90 day
   assert.equal(off, 0);
   // 77 days after the first run, the first warning goes out.
   await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
-  await e.watch.run(new Date(Date.now() + 77 * DAY));
+  assert.equal(
+    (
+      await e.watch.run(new Date(firstRunAt.getTime() + 77 * DAY))
+    ).ran,
+    true,
+  );
   const warned = (
     await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM account_notices WHERE kind='inactivity_warning'",
@@ -749,9 +759,9 @@ test('switching the watch on never switches off old accounts at once: the 90 day
 
 test('a privileged role given to a new account once the security manager approves it, and the emergency account switched on, reach the security manager', async () => {
   const w = await world();
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   const made = await w.e.call(adm, 'POST', '/api/admin/users', {
-    email: 'newadmin@demo.example',
+    email: 'newadmin@example.test',
     name: 'New Admin',
     password: 'Long-Enough-Passphrase-2026!',
     roles: ['system_admin'],
@@ -760,11 +770,11 @@ test('a privileged role given to a new account once the security manager approve
   // An account made outside the admin routes comes with its role at once, so it reaches the "new account" notice.
   const second = {
     id: await w.e.auth.createUser({
-      email: 'admin2@demo.example',
+      email: 'admin2@example.test',
       name: 'Second Admin',
       password: 'Long-Enough-Passphrase-2026!',
       roles: ['system_admin'],
-      provisionedBy: 'seed',
+      provisionedBy: 'admin',
     }),
   };
   // The security manager approves at gate HG-14.
@@ -804,7 +814,7 @@ test('a privileged role given to a new account once the security manager approve
 
 test('at least two people keep receiving security notices: the last ones cannot be switched off or lose the role', async () => {
   const w = await world();
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   // The demo has one security manager and one security auditor: switching either off would leave one.
   const r = await w.e.call(
     adm,
@@ -852,7 +862,7 @@ test('at least two people keep receiving security notices: the last ones cannot 
 
 test('a role change counts only the roles that apply now: one that moves a security notice role into a waiting request is refused when too few would be left (SEC-101(c))', async () => {
   const w = await world();
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   // The demo has one security manager and one security auditor. Asking for policy staff and security manager would leave the auditor with policy staff only until the security manager decides.
   const r = await w.e.call(
     adm,
@@ -887,7 +897,7 @@ test('a role change counts only the roles that apply now: one that moves a secur
 
 test('an account keeps its roles while the only role asked for is privileged and waits; a kept role that does not fit with it does not block the request, because approval replaces the roles (SEC-101(c), walkthrough F5)', async () => {
   const w = await world();
-  const adm = await w.e.signin('admin@demo.example');
+  const adm = await w.actors.admin.signIn();
   const roleRows = async (id: string) =>
     (
       await w.e.db.query<{role_id: string}>(
@@ -895,11 +905,7 @@ test('an account keeps its roles while the only role asked for is privileged and
         [id],
       )
     ).rows.map(x => x.role_id);
-  const policy = (
-    await w.e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='policy@demo.example'",
-    )
-  ).rows[0].id;
+  const policy = w.actors.policy.id;
   const before = await roleRows(policy);
   const r = await w.e.call(adm, 'POST', `/api/admin/users/${policy}/roles`, {
     roles: ['system_admin'],
@@ -927,7 +933,7 @@ test('removing access in a review needs a fresh second-factor check', async () =
       "SELECT id FROM access_reviews WHERE scope='privileged'",
     )
   ).rows[0].id;
-  const sm = await w.e.signin('securitymgr@demo.example');
+  const sm = await w.actors.secmgr.signIn();
   await w.e.db.query(
     "UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE user_id=$1",
     [w.ids.secmgr],
@@ -957,11 +963,17 @@ test('removing access in a review needs a fresh second-factor check', async () =
 
 test('service keys unused for 90 days are revoked and the security manager is told', async () => {
   const w = await world();
+  const service = await createTestActor(w.e, {
+    name: 'Test extraction service',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
   const svc = (
     await w.e.db.query<{id: string}>(
       "SELECT id FROM users WHERE kind='service' LIMIT 1",
     )
-  ).rows[0].id;
+  ).rows[0]?.id;
+  assert.equal(svc, service.id, 'the fixture created the expected service');
   const key = await w.e.auth.createApiKey(svc, 'extract adapter', w.ids.admin);
   assert.ok(await w.e.auth.principalFromApiKey(key));
   await w.e.db.query(
@@ -978,7 +990,7 @@ test('service keys unused for 90 days are revoked and the security manager is to
 
 test('the security manager can see whether the automatic account checks ran: off before the first run, on after it (walkthrough F10)', async () => {
   const w = await world();
-  const sm = await w.e.signin('securitymgr@demo.example');
+  const sm = await w.actors.secmgr.signIn();
   const watch = async () =>
     (
       (await w.e.call(sm, 'GET', '/api/ops/status')).json as {

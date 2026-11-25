@@ -11,6 +11,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {connect, createServer} from 'node:net';
 import {once} from 'node:events';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {PDFDocument} from 'pdf-lib';
 import {apiEnv} from './support.js';
 import {
@@ -60,11 +64,56 @@ async function ok<T = unknown>(pending: Promise<Response>) {
 }
 const errorCode = (r: Response) => (r.json as {error?: string})?.error;
 
+async function configureTestQueue(
+  e: Awaited<ReturnType<typeof apiEnv>>,
+  adminActor: Awaited<ReturnType<typeof createTestActor>>,
+) {
+  const admin = await adminActor.signIn();
+  const result = await e.call(admin, 'PUT', '/api/mailroom/settings', {
+    settings: SETTINGS,
+    revision: 0,
+    reason: 'Configure this test mailroom queue',
+  });
+  assert.equal(result.status, 200, JSON.stringify(result.json));
+}
+
+async function installSnapMailRules(e: Awaited<ReturnType<typeof apiEnv>>) {
+  const requiredIds = new Set([
+    'snap.mail.filing',
+    'snap.mail.after_hours',
+    'snap.mail.institutional_release',
+    'snap.mail.screen_at_filing',
+    'snap.mail.late_discovery',
+    'snap.exp.issue_days',
+  ]);
+  const rules = readRuleFiles()
+    .map(({rule}) => rule)
+    .filter(rule => requiredIds.has(rule.id));
+  assert.deepEqual(
+    new Set(rules.map(rule => rule.id)),
+    requiredIds,
+    'source records for each SNAP mailing rule must be present',
+  );
+  await installRuleFixture(e, rules);
+}
+
 test('mailroom keeps independent flags, reconciles scans, and hands off the ordered pages under one document ID', async t => {
   const e = await apiEnv();
-  const staff = await e.signin('supervisor@demo.example');
-  const admin = await e.signin('admin@demo.example');
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const adminActor = await createTestActor(e, {
+    email: 'admin@example.test',
+    name: 'Test mailroom administrator',
+    roles: ['system_admin'],
+  });
+  const scenario = await createCaseEligibilityScenario(e);
+  const staff = await e.signin(
+    scenario.emails.supervisor,
+    scenario.password,
+  );
+  const admin = await adminActor.signIn();
+  const reviewer = await e.signin(
+    scenario.emails.reviewerOne,
+    scenario.password,
+  );
   const method = (m: string, path: string, data?: unknown) =>
     e.call(staff, m, `/api/mailroom${path}`, data);
   const cases = (
@@ -74,7 +123,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
     )
   ).rows;
   const mine = cases.find(
-    c => c.reviewer_id === e.seeded.ids['reviewer1@demo.example'],
+    c => c.reviewer_id === scenario.ids.reviewerOne,
   )!;
   const other = cases.find(c => c.reviewer_id !== mine.reviewer_id)!;
   assert.ok(mine && other);
@@ -142,7 +191,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
     roles: ['scan_center_transfer'],
     kind: 'service',
   });
-  const authorization = `Bearer ${await e.auth.createApiKey(transferUser, 'Isolated test key', e.seeded.ids['admin@demo.example'])}`;
+  const authorization = `Bearer ${await e.auth.createApiKey(transferUser, 'Isolated test key', adminActor.id)}`;
   const send = (m: string, path: string, body?: unknown) =>
     e.call({}, m, `/api/mailroom${path}`, body, {authorization});
   const manifest = mailManifest(other.review_no);
@@ -266,7 +315,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
   );
   assert.equal(
     (await detail(snap)).assignedTo,
-    e.seeded.ids['supervisor@demo.example'],
+    scenario.ids.supervisor,
   );
   assert.equal((await detail(snap)).caseId, null);
 
@@ -481,7 +530,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
     new DocumentService(e.db, isolated, audit, () => '2026-10-14'),
   );
   const person = await e.auth.principalOf(
-    e.seeded.ids['supervisor@demo.example'],
+    scenario.ids.supervisor,
     2,
     new Date(),
   );
@@ -493,6 +542,10 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
   await e.db.query(
     "INSERT INTO users (id,agency_id,email,display_name,kind) VALUES ($1,$2,'mail@other.example','Other agency staff','human')",
     [foreignStaff.id, isolated.agencyId],
+  );
+  await e.db.query(
+    'INSERT INTO mailroom_queue_settings (agency_id,settings,revision) VALUES ($1,$2,1)',
+    [isolated.agencyId, SETTINGS],
   );
   assert.deepEqual(
     (await service.list(foreignStaff, 'open', 0, 'all')).items,
@@ -512,7 +565,19 @@ const EICAR =
 
 test('replacement pages invalidate a completed negative screening and cannot close without fresh review', async () => {
   const e = await apiEnv();
-  const staff = await e.signin('supervisor@demo.example');
+  await installSnapMailRules(e);
+  const staffActor = await createTestActor(e, {
+    email: 'mailroom.supervisor@example.test',
+    name: 'Test mailroom supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const adminActor = await createTestActor(e, {
+    email: 'mailroom.admin@example.test',
+    name: 'Test mailroom administrator',
+    roles: ['system_admin'],
+  });
+  await configureTestQueue(e, adminActor);
+  const staff = await staffActor.signIn();
   const draft = mailManifest('untrusted lead');
   const manifest = {
     ...draft,
@@ -652,8 +717,25 @@ test(
   },
   async t => {
     const e = await apiEnv();
-    const staff = await e.signin('supervisor@demo.example');
-    const reviewer = await e.signin('reviewer1@demo.example');
+    await installSnapMailRules(e);
+    const staffActor = await createTestActor(e, {
+      email: 'mailroom.supervisor@example.test',
+      name: 'Test mailroom supervisor',
+      roles: ['qc_supervisor'],
+    });
+    const adminActor = await createTestActor(e, {
+      email: 'mailroom.admin@example.test',
+      name: 'Test mailroom administrator',
+      roles: ['system_admin'],
+    });
+    await configureTestQueue(e, adminActor);
+    const reviewerActor = await createTestActor(e, {
+      email: 'reviewer@example.test',
+      name: 'Test mailroom reviewer',
+      roles: ['qc_reviewer'],
+    });
+    const staff = await staffActor.signIn();
+    const reviewer = await reviewerActor.signIn();
     const draft = mailManifest('untrusted lead');
     const results = [];
     for (const [title, signal] of [
@@ -762,7 +844,18 @@ test('scanner rejection and outage do not store unapproved mail, erase the recei
     cfg.outboundHosts.push(`127.0.0.1:${port}`);
   });
   try {
-    const person = await e.signin('supervisor@demo.example');
+    const supervisor = await createTestActor(e, {
+      email: 'mailroom.supervisor@example.test',
+      name: 'Test mailroom supervisor',
+      roles: ['qc_supervisor'],
+    });
+    const adminActor = await createTestActor(e, {
+      email: 'mailroom.admin@example.test',
+      name: 'Test mailroom administrator',
+      roles: ['system_admin'],
+    });
+    await configureTestQueue(e, adminActor);
+    const person = await supervisor.signIn();
     const m = mailManifest('unknown');
     const intake = await ok<MailAcknowledgment>(
       e.call(person, 'POST', '/api/mailroom/batches', m),
@@ -854,7 +947,19 @@ test(
         cfg.documents.virusScan = {url: `tls://${address}`, timeoutMs: 5000};
         cfg.outboundHosts.push(address);
       });
-      const person = await e.signin('supervisor@demo.example');
+      const supervisor = await createTestActor(e, {
+        email: 'mailroom.supervisor@example.test',
+        name: 'Test mailroom supervisor',
+        roles: ['qc_supervisor'],
+      });
+      const adminActor = await createTestActor(e, {
+        email: 'mailroom.admin@example.test',
+        name: 'Test mailroom administrator',
+        roles: ['system_admin'],
+      });
+      await configureTestQueue(e, adminActor);
+      const scenario = await createCaseEligibilityScenario(e);
+      const person = await supervisor.signIn();
       const manifest = mailManifest('unknown');
       const intake = await ok<MailAcknowledgment>(
         e.call(person, 'POST', '/api/mailroom/batches', manifest),
@@ -888,7 +993,7 @@ test(
       const caseId = (
         await e.db.query<{id: string}>(
           'SELECT id FROM cases WHERE agency_id=$1 AND reviewer_id=$2 LIMIT 1',
-          [e.cfg.agencyId, e.seeded.ids['reviewer1@demo.example']],
+          [e.cfg.agencyId, scenario.ids.reviewerOne],
         )
       ).rows[0].id;
       const id = intake.documents.find(d => d.key === 'snap')!.id;
