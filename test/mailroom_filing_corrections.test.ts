@@ -9,6 +9,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {
   caseEvidenceFixture,
   errorCode,
@@ -28,25 +30,57 @@ import type {DocumentService} from '../server/domain/documents/service.js';
 type Work = Awaited<ReturnType<MailroomService['detail']>>;
 type Evidence = Awaited<ReturnType<MailroomService['evidence']>>;
 type Documents = Awaited<ReturnType<DocumentService['list']>>;
+const QUEUE_SETTINGS = {
+  priority: 'Expedited desk',
+  matching: 'Index desk',
+  general: 'Receiving',
+  escalation: 'On-duty supervisor',
+  priorityMinutes: 60,
+  matchingMinutes: 120,
+};
+
+async function configureMailroom(
+  e: Awaited<ReturnType<typeof apiEnv>>,
+  admin: Awaited<ReturnType<typeof createTestActor>>,
+) {
+  const response = await e.call(
+    await admin.signIn(),
+    'PUT',
+    '/api/mailroom/settings',
+    {
+      settings: QUEUE_SETTINGS,
+      revision: 0,
+      reason: 'Configure the isolated test queue.',
+    },
+  );
+  assert.equal(response.status, 200, JSON.stringify(response.json));
+}
 
 test('withdrawal blocks access immediately, preserves decisions for audit, and refiles the exact scan once', async t => {
   const e = await apiEnv(cfg => {
     cfg.roles.qc_reviewer.permissions.push('mailroom:work');
   });
   t.after(() => e.app.close());
+  const scenario = await createCaseEligibilityScenario(e);
   const {reviewer, supervisor, okay, caseId, path} =
-    await caseEvidenceFixture(e);
-  const director = await e.signin('director@demo.example');
-  const readOnly = await e.signin('fns@demo.example');
-  const admin = await e.signin('admin@demo.example');
-  const otherReviewer = await e.signin('reviewer2@demo.example');
-  const dest = await caseEvidenceFixture(e, 2);
-  await e.svc.assign(
-    await e.auth.principalOf(e.seeded.ids['supervisor@demo.example']),
-    dest.caseId,
-    e.seeded.ids['reviewer2@demo.example'],
-    'Assign the destination household to a different reviewer.',
+    await caseEvidenceFixture(e, scenario);
+  const director = await e.signin(
+    scenario.emails.director,
+    scenario.password,
   );
+  const readOnlyActor = await createTestActor(e, {
+    name: 'Test FNA reviewer',
+    roles: ['fna_reviewer'],
+  });
+  const adminActor = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const readOnly = await readOnlyActor.signIn();
+  const admin = await adminActor.signIn();
+  await configureMailroom(e, adminActor);
+  const dest = await caseEvidenceFixture(e, scenario, 2);
+  const otherReviewer = dest.reviewer;
   const destination = dest.caseId;
   const caseUrl = `/api/cases/${caseId}`;
   const destUrl = `/api/cases/${destination}`;
@@ -112,7 +146,7 @@ test('withdrawal blocks access immediately, preserves decisions for audit, and r
     contentHash: string;
     contentBase64: string;
   }>(reviewer, 'GET', contentUrl);
-  const approval = await proposeWageRule(e);
+  const approval = await proposeWageRule(e, scenario);
   await approval();
   const sheet = await okay<EvidenceSheet>(supervisor, 'GET', path);
   const rule = sheet.requirements[0];
@@ -351,15 +385,15 @@ test('withdrawal blocks access immediately, preserves decisions for audit, and r
     409,
   );
   await e.db.query('UPDATE users SET supervisor_id=NULL WHERE id=$1', [
-    e.seeded.ids['reviewer2@demo.example'],
+    scenario.ids.reviewerTwo,
   ]);
   assert.equal(
     (await e.call(supervisor, 'POST', reassign, request)).status,
     403,
   );
   await e.db.query('UPDATE users SET supervisor_id=$2 WHERE id=$1', [
-    e.seeded.ids['reviewer2@demo.example'],
-    e.seeded.ids['supervisor@demo.example'],
+    scenario.ids.reviewerTwo,
+    scenario.ids.supervisor,
   ]);
   const attempts = await Promise.all([
     e.call(supervisor, 'POST', reassign, request),
@@ -450,9 +484,21 @@ test('withdrawal blocks access immediately, preserves decisions for audit, and r
 test('staff can withdraw an already disposed scan but cannot restore it from the batch', async t => {
   const e = await apiEnv();
   t.after(() => e.app.close());
-  const {reviewer, supervisor, okay, caseId} = await caseEvidenceFixture(e);
-  const {caseId: destination} = await caseEvidenceFixture(e, 2);
-  const director = await e.signin('director@demo.example');
+  const adminActor = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  await configureMailroom(e, adminActor);
+  const scenario = await createCaseEligibilityScenario(e);
+  const {reviewer, supervisor, okay, caseId} = await caseEvidenceFixture(
+    e,
+    scenario,
+  );
+  const {caseId: destination} = await caseEvidenceFixture(e, scenario, 2);
+  const director = await e.signin(
+    scenario.emails.director,
+    scenario.password,
+  );
   const manifest = mailManifest(caseId);
   manifest.documents = manifest.documents.filter(doc => doc.key === 'late');
   const batch = await okay<MailAcknowledgment>(

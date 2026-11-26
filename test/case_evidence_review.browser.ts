@@ -14,6 +14,7 @@ import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {attachApplication} from './browser_transport.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {
   caseEvidenceFixture,
   payImage,
@@ -33,9 +34,10 @@ test(
       await e.app.close();
       await e.db.close();
     });
+    const scenario = await createCaseEligibilityScenario(e);
     const {caseId, path, okay, reviewer, supervisor} =
-      await caseEvidenceFixture(e);
-    const approval = await proposeWageRule(e);
+      await caseEvidenceFixture(e, scenario);
+    const approval = await proposeWageRule(e, scenario);
     cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
       recursive: true,
     });
