@@ -22,7 +22,6 @@ import {
   registerProvider,
   type Provider,
 } from '../server/domain/notify/providers.js';
-import type {Principal} from '../server/policy/permissions.js';
 
 const SECRET = randomBytes(32).toString('hex');
 const console_ = new ConsoleProvider(SECRET);

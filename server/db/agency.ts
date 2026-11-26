@@ -59,10 +59,7 @@ export async function configureMigrationAgency(
     `SELECT qcp_current_agency() AS agency,
             (SELECT purpose FROM db_login_agency WHERE role_name = session_user) AS purpose`,
   );
-  if (
-    configured?.agency !== agencyId ||
-    configured.purpose !== 'migration'
-  )
+  if (configured?.agency !== agencyId || configured.purpose !== 'migration')
     throw new AgencyLoginError(
       'The migration login was concurrently assigned to a different agency; no reassignment was made.',
     );

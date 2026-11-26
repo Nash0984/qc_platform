@@ -25,10 +25,7 @@ import {loadRuleList} from '../server/domain/second_look_rules.js';
 import {productionHealth} from '../server/domain/second_look_evidence.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 import {createTestActor} from './actor_fixture.js';
-import {
-  createAssignedCaseScenario,
-  createCaseEligibilityScenario,
-} from './case_eligibility_scenario.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
