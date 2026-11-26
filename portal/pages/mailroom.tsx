@@ -48,7 +48,10 @@ function QueueConfiguration() {
     '/api/mailroom/settings',
   );
   const history = useApi<
-    (Work['history'][number] & {before: QueueSettings; after: QueueSettings})[]
+    (Work['history'][number] & {
+      before: QueueSettings | null;
+      after: QueueSettings;
+    })[]
   >('/api/mailroom/settings/history');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -142,10 +145,12 @@ function QueueConfiguration() {
               <WorkHistory events={[event]} />
               <ul className="list-disc pl-8">
                 {fields
-                  .filter(([k]) => event.before[k] !== event.after[k])
+                  .filter(([k]) => event.before?.[k] !== event.after[k])
                   .map(([k, label]) => (
                     <li key={k}>
-                      {label}: {event.before[k]} → {event.after[k]}
+                      {label}:{' '}
+                      {event.before ? event.before[k] : 'Not set'} →{' '}
+                      {event.after[k]}
                     </li>
                   ))}
               </ul>

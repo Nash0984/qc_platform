@@ -34,7 +34,7 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     'Browser checks require isolated test storage.',
   );
   const e = await apiEnv();
-  const scenario = await createCaseEligibilityScenario(e, {caseCount: 2});
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 4});
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
