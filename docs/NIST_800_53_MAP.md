@@ -140,7 +140,7 @@ In the evidence column, "code" is a source file, "test" is an automated test, "p
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| SC-5 | Denial of service protection | Partial | Route-level rate limits are configured and the host provides network protection; load capacity has not been measured with a supported current harness. | code: `server/app.ts`, `server/routes/auth_routes.ts`, `server/routes/documents.ts`, `server/routes/cases.ts`, `server/routes/scim.ts`, `server/routes/clerk.ts`<br>page: `docs/LOAD_TEST.md` |
+| SC-5 | Denial of service protection | Partial | Route-level rate limits are configured. No current load-capacity test is available. | code: `server/app.ts`<br>page: `docs/LOAD_TEST.md` |
 | SC-7 | Boundary protection | Inherited from the host | Network boundary is the host's; the app trusts only named proxies. The app calls out only to hosts in outboundHosts, and each refused call writes an outbound.blocked audit row. | code: `server/server.ts`<br>code: `server/outbound.ts`<br>test: `test/not_yet_built.verify.test.ts` |
 | SC-8 | Transmission confidentiality and integrity | Partial | Production refuses a non-HTTPS base URL; the TLS scan result is recorded as evidence. | code: `server/server.ts`<br>operations record: `tls_scan` |
 | SC-12 | Cryptographic key establishment and management | Partial | A data key is read from the environment; no rotation tool or key management service yet. | code: `server/auth/crypto.ts` |
