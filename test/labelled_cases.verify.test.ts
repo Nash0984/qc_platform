@@ -11,6 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {z} from 'zod';
 import {apiEnv, qcFor, testParams, calc} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {loadLabelledCases} from '../server/domain/labelled_cases.js';
@@ -29,6 +30,15 @@ import {
 import {loadRuleList} from '../server/domain/second_look_rules.js';
 
 const HASH = 'a'.repeat(64);
+
+const faceData = z.looseObject({
+  face: z.looseObject({}),
+  authorized: z.unknown().optional(),
+});
+const householdData = z.looseObject({
+  ew: z.looseObject({}),
+  face: z.looseObject({}),
+});
 
 /** Freezes a result for a case in the given round, as supervisory review does. */
 const freeze = (
@@ -62,7 +72,7 @@ async function clearedWorld(
       'SELECT data FROM cases WHERE id=$1',
       [id],
     );
-    const d = JSON.parse(row.data);
+    const d = faceData.parse(JSON.parse(row.data));
     d.face.program = 'SNAP';
     d.authorized = {cents: 30000, restoredCents: 0, source: 'intake'};
     await w.db.query('UPDATE cases SET data=$2, stage=$3 WHERE id=$1', [
@@ -306,7 +316,7 @@ test('X-16.40: a case the extra check list flagged onto a work list never gives 
     ['Active'],
   );
   for (const c of householdCases) {
-    const data = JSON.parse(c.data);
+    const data = householdData.parse(JSON.parse(c.data));
     data.ew.hh = 3;
     data.face.hh = 3;
     await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [

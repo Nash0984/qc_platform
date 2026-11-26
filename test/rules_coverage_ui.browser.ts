@@ -10,6 +10,7 @@
  */
 import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {z} from 'zod';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
@@ -27,6 +28,11 @@ type InventoryExportResponse = InventoryResponse & {
   sqlDefinitionGroups: NonNullable<InventoryResponse['sqlDefinitionGroups']>;
 };
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+
+const coverageReply = z.object({
+  jurisdictionCount: z.number(),
+  rows: z.array(z.object({jurisdiction: z.string()})),
+});
 
 test('rule coverage inventory is understandable, navigable, and responsive', async () => {
   assert.ok(
@@ -66,9 +72,10 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       '/api/rules/coverage?asOf=2026-10-01',
     );
     assert.equal(coverage.status, 200);
-    assert.equal(coverage.json.jurisdictionCount, 58);
+    const coverageBody = coverageReply.parse(coverage.json);
+    assert.equal(coverageBody.jurisdictionCount, 58);
     const configuredIds = new Set(
-      coverage.json.rows.map((row: {jurisdiction: string}) => row.jurisdiction),
+      coverageBody.rows.map(row => row.jurisdiction),
     );
     assert.ok(
       ['AS', 'GU', 'MP', 'PR', 'VI'].every(id => configuredIds.has(id)),
