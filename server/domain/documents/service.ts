@@ -6,7 +6,7 @@
  * @module domain/documents/service
  * @remarks
  * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a required virus scan by the jurisdiction's ClamAV server before anything is saved (a missing scanner, virus or unavailable scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
- * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify; `config:admin` to list and retry scanner jobs.
+ * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify.
  */
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -16,12 +16,7 @@ import type {AgencyConfig} from '../../config.js';
 import type {Audit} from '../../audit/chain.js';
 import {Policy, type Principal} from '../../policy/permissions.js';
 import {DomainError} from '../errors.js';
-import {
-  CATEGORY,
-  DOC_TYPES,
-  REQUIREMENT_SEEDS,
-  SOURCE_SEEDS,
-} from './reference.js';
+import {CATEGORY, DOC_TYPES} from './reference.js';
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
 import {IMAGE_FORMATS, pictureHeader, tooManyPixels} from './screen_file.js';
 import {
@@ -50,11 +45,6 @@ export const documentHash = (b: Buffer) =>
   createHash('sha256').update(b).digest('hex');
 const sha = documentHash;
 
-/** One or more characters, none of them a control character (U+0000 to U+001F, U+007F). Built from code points so the pattern holds no raw control characters. */
-const NO_CONTROL_CHARACTERS = new RegExp(
-  `^[^${String.fromCodePoint(0x00)}-${String.fromCodePoint(0x1f)}${String.fromCodePoint(0x7f)}]+$`,
-);
-
 const ProviderScanResultSchema = z.discriminatedUnion('outcome', [
   z.strictObject({outcome: z.literal('clean')}),
   z.strictObject({
@@ -63,7 +53,11 @@ const ProviderScanResultSchema = z.discriminatedUnion('outcome', [
   }),
   z.strictObject({
     outcome: z.literal('pending'),
-    reference: z.string().min(1).max(256).regex(NO_CONTROL_CHARACTERS),
+    reference: z
+      .string()
+      .min(1)
+      .max(256)
+      .regex(/^[^\p{Cc}]+$/u),
   }),
   z.strictObject({
     outcome: z.literal('unavailable'),
@@ -141,7 +135,6 @@ interface CaseRow {
 
 export class DocumentService {
   readonly policy: Policy;
-  private seeded = false;
   private readonly injectedScanner: DocumentScanner | null | undefined;
   /** Set by the app: runs after each upload (document screening, X-5.1) and returns what it found. */
   afterUpload?: (
@@ -331,61 +324,6 @@ export class DocumentService {
     if (p.kind !== 'human' || !this.policy.has(p, perm))
       return this.deny(p, action, `requires ${perm} as a person`);
     return undefined;
-  }
-
-  /** Recovered rows go in once, as candidates and not-live. Safe to run repeatedly. */
-  async ensureSeeded(): Promise<void> {
-    if (this.seeded) return;
-
-    if (REQUIREMENT_SEEDS.length > 0) {
-      const rValues: string[] = [];
-      const rParams: unknown[] = [];
-      let pIdx = 1;
-      for (const r of REQUIREMENT_SEEDS) {
-        rValues.push(
-          `($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},'candidate','recovered','system:recovered')`,
-        );
-        rParams.push(
-          randomUUID(),
-          this.t,
-          r.code,
-          r.kind,
-          r.title,
-          r.plain,
-          r.types,
-          r.maxAgeDays,
-        );
-      }
-      await this.db.query(
-        `INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,status,origin,authored_by) VALUES ${rValues.join(',')} ON CONFLICT (agency_id,code) DO NOTHING`,
-        rParams,
-      );
-    }
-
-    if (SOURCE_SEEDS.length > 0) {
-      const sValues: string[] = [];
-      const sParams: unknown[] = [];
-      let pIdx = 1;
-      for (const s of SOURCE_SEEDS) {
-        sValues.push(
-          `($${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++},$${pIdx++})`,
-        );
-        sParams.push(
-          this.t,
-          s.id,
-          s.name,
-          s.basis,
-          s.degradation,
-          s.activation,
-        );
-      }
-      await this.db.query(
-        `INSERT INTO verification_sources (agency_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ${sValues.join(',')} ON CONFLICT (agency_id,source_id) DO NOTHING`,
-        sParams,
-      );
-    }
-
-    this.seeded = true;
   }
 
   /** The case behind a document action, if the person may see it. `opts.review` lets a grade read (DQ-1) through; only pure reads pass it. */
@@ -599,7 +537,6 @@ export class DocumentService {
   }
 
   async upload(p: Principal, caseId: string, input: unknown) {
-    await this.ensureSeeded();
     await this.requireUpload(p, caseId);
     const b = UploadSchema.parse(input);
     if (
@@ -1307,7 +1244,6 @@ export class DocumentService {
     caseId: string,
     opts: {rulesInForceOn?: string; codes?: string[]} = {},
   ) {
-    await this.ensureSeeded();
     await this.caseFor(p, caseId, 'document.checklist', {review: true});
     const rulesInForceOn = opts.rulesInForceOn
       ? DATE.parse(opts.rulesInForceOn)

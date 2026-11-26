@@ -76,11 +76,19 @@ export function installClerk(h: Hub, verify?: ClerkVerifier) {
       'SELECT id_hash,user_id FROM sessions WHERE id_hash=$1 AND clerk_session_id IS NOT NULL AND revoked_at IS NULL',
       [sha256(token)],
     );
-    if (s)
-      await accounts.validateSession(
+    if (s) {
+      if (unavailable.has(req))
+        throw new AuthError(
+          'clerk_unavailable',
+          'Clerk could not verify this sign-in. Try again or use your existing platform credentials.',
+          503,
+        );
+      const valid = await accounts.validateSession(
         {idHash: s.id_hash, userId: s.user_id},
         verified.get(req) ?? null,
       );
+      if (!valid) req.sess = undefined;
+    }
   });
   const sameOrigin = (req: Parameters<ClerkVerifier>[0]) => {
     if (req.headers.origin !== new URL(d.baseUrl).origin)

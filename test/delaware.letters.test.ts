@@ -6,14 +6,15 @@
  * @module delaware.letters.test
  * @see DE-4.1 to DE-4.6
  * @remarks
- * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
+ * Data handled: isolated test records with fabricated names and mailing addresses in merged letters.
  * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
  */
 // Letters cannot be dated before today, so these tests mail on 14 October 2037, a fixed future day on the same weekdays as 14 October 2026.
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {LetterService} from '../server/domain/letters.js';
 import {closePdfBrowser, pdfHash} from '../server/domain/letters_pdf.js';
 import {PDFDocument, PDFName} from 'pdf-lib';
@@ -25,41 +26,56 @@ import type {Principal} from '../server/policy/permissions.js';
 after(closePdfBrowser);
 
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const e = await apiEnv(c => {
     c.workflow.stateHolidays = ['2037-10-26'];
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const lang = new LanguageAccessService(db, cfg, audit);
-  const alerts = new AlertService(db, cfg, audit);
+  const scenario = await createCaseEligibilityScenario(e);
+  await e.svc.assign(
+    await e.auth.principalOf(scenario.ids.supervisor, 2, new Date()),
+    scenario.caseIds[1],
+    scenario.ids.reviewerOne,
+    'Assign the second test case to the same reviewer',
+  );
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const admin = await createTestActor(e, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
+  const ids = {
+    policy: policy.id,
+    admin: admin.id,
+    supervisor: scenario.ids.supervisor,
+    reviewerOne: scenario.ids.reviewerOne,
+  };
+  const P = (role: keyof typeof ids): Promise<Principal> =>
+    e.auth.principalOf(ids[role], 2, new Date());
+  const lang = new LanguageAccessService(e.db, e.cfg, e.audit);
+  const alerts = new AlertService(e.db, e.cfg, e.audit);
   const letters = new LetterService(
-    db,
-    cfg,
-    audit,
+    e.db,
+    e.cfg,
+    e.audit,
     lang,
-    new NoticeClockService(db, cfg, audit),
+    new NoticeClockService(e.db, e.cfg, e.audit),
     alerts,
   );
   // The State enters its own language wording; the tests use plain stand-in text.
-  await lang.setLanguage(await P('supervisor@demo.example'), 'en', {
+  await lang.setLanguage(await P('supervisor'), 'en', {
     label: 'English',
     tagline: 'Test tagline: free help in other languages.',
     enabled: true,
   });
-  await lang.setSection(
-    await P('supervisor@demo.example'),
-    'en',
-    'fair_hearing',
-    {
-      title: 'Your right to a fair hearing',
-      content: 'Test fair hearing text.',
-      source: 'Test stand-in',
-      sortOrder: 1,
-      enabled: true,
-    },
-  );
-  return {letters, lang, svc, db, P, seeded, alerts};
+  await lang.setSection(await P('supervisor'), 'en', 'fair_hearing', {
+    title: 'Your right to a fair hearing',
+    content: 'Test fair hearing text.',
+    source: 'Test stand-in',
+    sortOrder: 1,
+    enabled: true,
+  });
+  return {letters, lang, svc: e.svc, db: e.db, P, alerts};
 }
 const BODY =
   'Dear {{household_head}},\n\nReview {{review_no}} (case {{case_number}}, sample month {{sample_month}}). Sent {{sent_on}}. Please reply by {{response_due}} or call {{contact_number}}.';
@@ -74,9 +90,9 @@ const tmpl = (over: Record<string, unknown> = {}) => ({
 
 test('letters: only an approved template is used, never by its author, and each letter names the version it was sent from', async () => {
   const w = await world();
-  const policy = await w.P('policy@demo.example'),
-    sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const policy = await w.P('policy'),
+    sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne');
   const mine = (await w.svc.list(r1)).map(c => c.id);
   assert.ok(mine.length >= 3);
 
@@ -153,9 +169,9 @@ test('letters: only an approved template is used, never by its author, and each 
 
 test('letters: merged content is right, the due date skips weekends and state holidays, a batch gives print and mail-house files and writes the contact record', async () => {
   const w = await world();
-  const policy = await w.P('policy@demo.example'),
-    sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const policy = await w.P('policy'),
+    sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne');
   const id = (await w.letters.createTemplate(policy, tmpl())).id;
   await w.letters.approveTemplate(sup, id);
   const cases = (await w.svc.list(r1)).slice(0, 2);
@@ -169,7 +185,7 @@ test('letters: merged content is right, the due date skips weekends and state ho
   // 14 Oct 2037 + 10 days = Saturday 24 Oct; Monday 26 Oct is a configured holiday; so Tuesday 27 Oct.
   assert.equal(prev.responseDue, '2037-10-27');
   assert.ok(prev.text.includes(`Review ${cases[0].reviewNo} `), prev.text);
-  assert.match(prev.text, /Demo household|household,/);
+  assert.match(prev.text, /Test household|household,/);
   assert.match(prev.text, /October 2026|2026/);
   assert.match(prev.text, /call 555-0100/);
   assert.doesNotMatch(prev.text, /\{\{/, 'no merge field is left unfilled');
@@ -212,9 +228,9 @@ test('letters: merged content is right, the due date skips weekends and state ho
 
 test('letters: A-62 a batch saves one PDF per letter that never changes; a letter outside a batch gives a fresh preview; the batch PDF joins the saved ones', async () => {
   const w = await world();
-  const policy = await w.P('policy@demo.example'),
-    sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const policy = await w.P('policy'),
+    sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne');
   const tid = (await w.letters.createTemplate(policy, tmpl())).id;
   await w.letters.approveTemplate(sup, tid);
   const cases = (await w.svc.list(r1)).slice(0, 2);
@@ -278,16 +294,14 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
     w.db.query('DELETE FROM letter_pdfs WHERE letter_id=$1', [first]),
   );
   // Without letter:send nothing opens.
-  await assert.rejects(
-    w.letters.letterPdf(await w.P('policy@demo.example'), first),
-  );
+  await assert.rejects(w.letters.letterPdf(await w.P('policy'), first));
 });
 
 test('letters: returned mail is recorded against the case; a case without an address is reported, not dropped', async () => {
   const w = await world();
-  const policy = await w.P('policy@demo.example'),
-    sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const policy = await w.P('policy'),
+    sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne');
   const t = (await w.letters.createTemplate(policy, tmpl())).id;
   await w.letters.approveTemplate(sup, t);
   const cs = await w.svc.list(r1);
@@ -388,10 +402,10 @@ test('letters: returned mail is recorded against the case; a case without an add
 
 test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer when a returned-mail rule is on, and none when it is off', async () => {
   const w = await world();
-  const policy = await w.P('policy@demo.example'),
-    sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    admin = await w.P('admin@demo.example');
+  const policy = await w.P('policy'),
+    sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne'),
+    admin = await w.P('admin');
   const t = (await w.letters.createTemplate(policy, tmpl())).id;
   await w.letters.approveTemplate(sup, t);
   const cs = await w.svc.list(r1);

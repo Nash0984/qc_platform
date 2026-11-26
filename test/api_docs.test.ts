@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the published contract routes: /api/openapi.json and /api/docs answer without sign-in, the served contract is the checked-in one with this State's name and address filled in, and with the State setting off both ask for sign-in like any unknown address.
+ * @file Tests the published contract routes: /api/openapi.json and /api/docs answer without sign-in, the served contract is the checked-in one with this State's name and address filled in, and with the State setting off neither route is registered.
  * @module api_docs.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -34,13 +34,12 @@ test("the contract and its reference page are public, and carry this State's det
   assert.deepEqual(ui.json().paths, file.paths);
 });
 
-test('a State that turns the contract off serves neither path', async () => {
+test('a State that turns the contract off registers neither path', async () => {
   const {app} = await bootWorld(c => {
     c.apiDocs.public = false;
   });
   for (const url of ['/api/openapi.json', '/api/docs/', '/api/docs/json']) {
     const r = await app.inject({method: 'GET', url});
-    // No route answers, and like any unknown /api address it asks for sign-in, so it reveals nothing (NIST SP 800-228 REC-API-23).
-    assert.equal(r.statusCode, 401, url);
+    assert.equal(r.statusCode, 404, url);
   }
 });

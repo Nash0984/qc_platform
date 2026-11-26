@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {
   HelpContentService,
   defaultHelp,
@@ -20,9 +21,7 @@ import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   const mk = async (
     id: string,
     role: string,
@@ -223,7 +222,16 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
 
 test('the help routes return the signed-in user their own help', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const jar = await reviewer.signIn();
   const r = await e.call(jar, 'GET', '/api/help/me');
   assert.equal(r.status, 200);
   assert.ok(Array.isArray(r.json.contacts) && r.json.topics.length > 0);

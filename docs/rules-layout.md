@@ -28,13 +28,13 @@ Delivered rule records sit in `settings/rules/`. Each file is one JSON object wi
 
 ### How a rule gets evaluated
 
-The JSON files are seed data, not files that every request re-reads. At startup, `seedRules` adds delivered records that are not already in the database; existing records and edits are preserved. Tests can also load the JSON directly into an in-memory rule set.
+The JSON files are source records, not application database writes. Startup does not insert them. `loadRuleFiles` reads them for explicit in-memory evaluation; the application’s rule-backed workflows read the agency database and fail when required rule records are absent.
 
 The read-only `POST /api/rules/evaluate` route accepts an as-of date, an optional jurisdiction, supplied facts, and one or more rule IDs (`targets`). It loads records from the database, resolves each target and its dependencies, and returns values plus a trace containing the selected jurisdiction, effective dates, facts and rule values read, units, citations, and evidence tiers. A missing fact, missing in-force rule, ambiguous jurisdiction, or invalid value is reported as an error rather than silently guessed. The Rules page's **Try it** tab calls this endpoint and does not save the supplied facts.
 
 The evaluator itself is the pure, deterministic `evaluate(rules, facts, scope, targets)` function. The SNAP calculation path calls it for SNAP-specific result IDs. The what-if endpoint is not a Medicaid eligibility endpoint. The Virginia Medicaid activity example is a test fixture, not approved policy.
 
-Rule changes made in the application follow a proposal and separate approval flow; approval rechecks the candidate before saving it to the database. In **Changes**, **Test proposed rule** exercises a pending proposal in its issuing jurisdiction with installed dependencies. The result is read-only and does not install or approve the candidate. Updating a seed JSON file alone does not overwrite an existing database record.
+Rule changes made in the application follow a proposal and separate approval flow; approval rechecks the candidate before saving it to the database. In **Changes**, **Test proposed rule** exercises a pending proposal in its issuing jurisdiction with installed dependencies. The result is read-only and does not install or approve the candidate. Changing a source JSON file does not alter database records.
 
 ### How a jurisdiction's rule replaces the rule above it
 

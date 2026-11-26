@@ -10,9 +10,9 @@
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {z} from 'zod';
 import {apiEnv} from './support.js';
 import {workCase} from './case_work_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {
   expectedAllotment,
   installEligibilityExample,
@@ -25,8 +25,6 @@ type EligibilityRecords = Awaited<
 >;
 type Replay = Awaited<ReturnType<CaseService['eligibilityReplay']>>;
 
-const reviewers = ['reviewer1@demo.example', 'reviewer2@demo.example'] as const;
-const supervisor = 'supervisor@demo.example';
 const question = {
   question: 'Calculate SNAP eligibility for this case',
   intent: 'eligibility_advisory',
@@ -34,17 +32,22 @@ const question = {
 
 test('verified SNAP inputs replay from the archived rules and link only to an authorized human QC clearance', async () => {
   const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
   const [owner, outsider, sup] = await Promise.all(
-    [...reviewers, supervisor].map(e.signin),
+    [
+      scenario.emails.reviewerOne,
+      scenario.emails.reviewerTwo,
+      scenario.emails.supervisor,
+    ].map(email => e.signin(email, scenario.password)),
   );
   const actor = await e.auth.principalOf(
-    e.seeded.ids[reviewers[0]],
+    scenario.ids.reviewerOne,
     2,
     new Date(),
   );
-  const id = e.seeded.caseIds[0];
-  const otherId = e.seeded.caseIds[1];
-  const missingId = e.seeded.caseIds[2];
+  const id = scenario.caseIds[0];
+  const otherId = scenario.caseIds[1];
+  const missingId = scenario.caseIds[2];
   const url = `/api/cases/${id}`;
   const inputs = await installEligibilityExample(e.db, [
     {id},
@@ -164,13 +167,7 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   ).rows[0];
   assert.equal(archived.audit_head, auditEntry.prev_hash);
   assert.equal(saved.auditHead, auditEntry.hash);
-  const auditDetail = z
-    .object({
-      eligibilityCalculationHash: z.string(),
-      caseVersion: z.number(),
-      verificationId: z.string(),
-    })
-    .parse(JSON.parse(auditEntry.detail));
+  const auditDetail = JSON.parse(auditEntry.detail) as Record<string, unknown>;
   assert.equal(
     auditDetail.eligibilityCalculationHash,
     replay.advice.calculationHash,
@@ -178,10 +175,7 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   assert.equal(auditDetail.caseVersion, replay.advice.caseVersion);
   assert.equal(auditDetail.verificationId, replay.advice.verification.id);
   assert.equal((await e.audit.verify()).ok, true);
-  assert.equal(
-    replay.advice.verification.verifiedBy,
-    e.seeded.ids[reviewers[0]],
-  );
+  assert.equal(replay.advice.verification.verifiedBy, scenario.ids.reviewerOne);
   assert.equal(replay.advice.calculation.result.L[32], 30_600);
   assert.equal(replay.advice.calculation.result.L[34], expectedAllotment);
   assert.ok(
@@ -359,18 +353,18 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
   await changeRule('active');
   await e.db.query(
     "UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE user_id=$1",
-    [e.seeded.ids[supervisor]],
+    [scenario.ids.supervisor],
   );
   assert.equal(
     (await e.call(sup, 'POST', `${url}/clearance`, decision)).status,
     401,
   );
-  assert.equal(await e.stepUp(supervisor, sup), 200);
+  assert.equal(await e.stepUp(scenario.emails.supervisor, sup), 200);
   ok(await e.call(sup, 'POST', `${url}/clearance`, decision));
   const afterDecision = await fetchReplay();
   assert.equal(afterDecision.matched, true);
   assert.equal(afterDecision.decisions[0].decision, 'cleared');
-  assert.equal(afterDecision.decisions[0].decidedBy, e.seeded.ids[supervisor]);
+  assert.equal(afterDecision.decisions[0].decidedBy, scenario.ids.supervisor);
   assert.equal(
     afterDecision.decisions[0].reviewedCaseVersion,
     worked.summary.version,
@@ -393,7 +387,7 @@ test('verified SNAP inputs replay from the archived rules and link only to an au
     "UPDATE policy_chat_exchanges SET keep_until=DATE '2020-01-01' WHERE id=$1",
     [saved.id],
   );
-  const director = await e.signin('director@demo.example');
+  const director = await e.signin(scenario.emails.director, scenario.password);
   ok(await e.call(director, 'POST', '/api/policy-chat/records/delete-expired'));
   assert.equal(
     (

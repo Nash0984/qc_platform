@@ -13,7 +13,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, openTestDb, agencyDay} from './support.js';
 import {workCase} from './case_work_fixture.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 import {
   OpsService,
   assertDeployment,
@@ -27,10 +28,19 @@ const today = () => agencyDay();
 
 async function world() {
   const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 0);
+  const admin = await createTestActor(w, {
+    email: 'ops-admin@example.test',
+    name: 'Test Operations Administrator',
+    roles: ['system_admin'],
+  });
+  const reviewer = await createTestActor(w, {
+    email: 'ops-reviewer@example.test',
+    name: 'Test Reviewer',
+    roles: ['qc_reviewer'],
+  });
   const ops = new OpsService(w.db, w.cfg, w.audit);
-  const P = (email: string) =>
-    w.auth.principalOf(seeded.ids[email], 2, new Date());
+  const P = (role: 'admin' | 'reviewer') =>
+    role === 'admin' ? admin.principal : reviewer.principal;
   return {...w, ops, P};
 }
 const incident = (over: Record<string, unknown> = {}) => ({
@@ -43,7 +53,7 @@ const incident = (over: Record<string, unknown> = {}) => ({
 
 test('DE-6.8: an incident is recorded with the time the State must be told, 24 hours after detection by default', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const admin = w.P('admin');
   const detected = iso(2 * H);
   const {id} = await w.ops.openIncident(
     admin,
@@ -77,7 +87,7 @@ test('DE-6.8: an incident is recorded with the time the State must be told, 24 h
 
 test('DE-6.8: telling the State in time, or late, is recorded once; a closed incident takes no more updates', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const admin = w.P('admin');
   const a = await w.ops.openIncident(
     admin,
     incident({detectedAt: iso(30 * H)}),
@@ -133,7 +143,7 @@ test('DE-6.8: telling the State in time, or late, is recorded once; a closed inc
 
 test('DE-6.8: the notice period is a setting; a State that agrees 4 hours gets a 4 hour clock', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const admin = w.P('admin');
   await w.ops.setTarget(admin, {
     name: 'incident_notify_hours',
     value: 4,
@@ -152,7 +162,7 @@ test('DE-6.8: the notice period is a setting; a State that agrees 4 hours gets a
 
 test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the notice period and the yearly interval', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const admin = w.P('admin');
   assert.equal(
     (await w.ops.status(admin)).incidentDrill.status,
     'no drill on file',
@@ -188,13 +198,9 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
   // A drill older than a year is out of date even if it was fast.
   const old = agencyDay(-400);
   const w2 = await world();
-  await w2.ops.recordEvidence(
-    await w2.P('admin@demo.example'),
-    drill({performedOn: old}),
-  );
+  await w2.ops.recordEvidence(w2.P('admin'), drill({performedOn: old}));
   assert.equal(
-    (await w2.ops.status(await w2.P('admin@demo.example'))).incidentDrill
-      .status,
+    (await w2.ops.status(w2.P('admin'))).incidentDrill.status,
     'does not meet target (provisional target)',
   );
   // A drill must say how long notice took.
@@ -206,8 +212,8 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
 
 test('DE-6.8: only an operations manager records incidents; times cannot be in the future or before detection', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example'),
-    rev = await w.P('reviewer1@demo.example');
+  const admin = w.P('admin'),
+    rev = w.P('reviewer');
   await assert.rejects(
     w.ops.openIncident(rev, incident()),
     (e: {status?: number}) => e.status === 403,
@@ -240,13 +246,23 @@ test('DE-6.8: only an operations manager records incidents; times cannot be in t
 
 // ---- DE-10.7 ----
 
-test('DE-10.7: the training environment is its own agency, marked training, holding synthetic data only', async () => {
+test('DE-10.7: the training environment is isolated and contains only test-marked records', async () => {
   const t = loadStateConfig('training');
   assert.equal(t.environment, 'training');
   assert.equal(t.agencyId, 'training-state');
   const w = await bootWorld(undefined, 'training');
   assert.equal(w.cfg.agencyId, 'training-state');
-  await seedDemo(w.db, w.cfg, w.auth, w.svc, 6);
+  const scenario = await createCaseEligibilityScenario(w, {caseCount: 6});
+  const policy = await createTestActor(w, {
+    email: 'policy-staff@example.test',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  for (const [index, id] of scenario.caseIds.entries())
+    await w.db.query('UPDATE cases SET case_number=$2 WHERE id=$1', [
+      id,
+      `SYN-TRAINING-${index + 1}`,
+    ]);
   const scan = await scanForProductionIdentifiers(w.db, w.cfg);
   assert.deepEqual(
     [
@@ -264,9 +280,11 @@ test('DE-10.7: the training environment is its own agency, marked training, hold
   const emails = (
     await w.db.query<{email: string}>('SELECT email FROM users')
   ).rows.map(r => r.email);
-  assert.ok(emails.length > 10);
+  assert.equal(emails.length, 6);
   assert.ok(
-    emails.every(e => /@(demo\.example|example\.invalid)$/.test(e)),
+    emails.every(e =>
+      /@(demo\.example|example\.invalid|example\.test)$/.test(e),
+    ),
     emails.join(','),
   );
   // The scan is not a rubber stamp: a real-looking case number, an SSN-shaped value and a real-looking email each fail it.
@@ -276,9 +294,9 @@ test('DE-10.7: the training environment is its own agency, marked training, hold
   await w.db.query(
     "UPDATE cases SET data = data || ' 123-45-6789' WHERE id=(SELECT id FROM cases ORDER BY id LIMIT 1)",
   );
-  await w.db.query(
-    "UPDATE users SET email='someone@gmail.com' WHERE email='policy@demo.example'",
-  );
+  await w.db.query("UPDATE users SET email='someone@gmail.com' WHERE id=$1", [
+    policy.id,
+  ]);
   const bad = await scanForProductionIdentifiers(w.db, w.cfg);
   assert.equal(bad.clean, false);
   assert.ok(bad.casesNotMarkedSynthetic >= 1);
@@ -288,9 +306,13 @@ test('DE-10.7: the training environment is its own agency, marked training, hold
 
 test('DE-10.7: a trainee works a case in the training database; no production database is touched and none can be shared', async () => {
   const w = await bootWorld(undefined, 'training');
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 4);
+  const scenario = await createCaseEligibilityScenario(w, {
+    caseCount: 4,
+    sampleMonth: '2026-09',
+    authorizedCents: 29_800,
+  });
   const trainee = await w.auth.principalOf(
-    seeded.ids['reviewer1@demo.example'],
+    scenario.ids.reviewerOne,
     2,
     new Date(),
   );
@@ -315,7 +337,11 @@ test('DE-10.7: a trainee works a case in the training database; no production da
     ).rows[0].n >= 4,
   );
   // A separate production-side database saw none of it.
-  const prod = await openTestDb();
+  const prod = await openTestDb({
+    ...loadStateConfig(),
+    environment: 'production',
+    agencyId: 'de',
+  });
   for (const t of ['users', 'cases', 'audit_log', 'case_events'])
     assert.equal(
       (await prod.query<{n: number}>(`SELECT count(*)::int n FROM ${t}`))
@@ -346,16 +372,17 @@ test('DE-10.7: a trainee works a case in the training database; no production da
     /Refusing to start/,
   );
   // And a production-marked database refuses a training configuration.
-  await prod.query(
-    "INSERT INTO deployment_marker (environment, agency_id) VALUES ('production','de')",
+  const productionMarker = (
+    await prod.query<{environment: string; agency_id: string}>(
+      'SELECT environment, agency_id FROM deployment_marker',
+    )
+  ).rows[0];
+  assert.deepEqual(
+    [productionMarker.environment, productionMarker.agency_id],
+    ['production', 'de'],
   );
   await assert.rejects(
     assertDeployment(prod, w.cfg),
     /this database is the production database for "de"/,
-  );
-  // The seed itself refuses to run on a production configuration.
-  await assert.rejects(
-    seedDemo(w.db, {...w.cfg, environment: 'production'}, w.auth, w.svc, 1),
-    /only for test and training/,
   );
 });

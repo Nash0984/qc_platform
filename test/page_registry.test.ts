@@ -10,6 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createTestActor} from './actor_fixture.js';
 import {readFileSync} from 'node:fs';
 import {
   PAGES,
@@ -128,7 +129,11 @@ test('a user sees only the pages their abilities unlock, and the calls page also
 
 test('the sign-in session returns the page list for the signed-in role', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('policy@demo.example');
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const jar = await policy.signIn();
   const me = (await e.call(jar, 'GET', '/api/auth/me')).json as {
     pages: PageView[];
   };

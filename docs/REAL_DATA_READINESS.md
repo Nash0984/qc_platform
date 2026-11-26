@@ -81,25 +81,23 @@ Node's trust configuration. Before real-data use, production must use an
 agency-managed scanner endpoint and approved certificate authority. Do not
 disable certificate validation or send documents to a public scanning API.
 
-A local ClamAV 1.4.6 TLS check runs at preview startup: it accepts clean
-synthetic content and detects `Eicar-Test-Signature`; the integration test also
-checks storage behavior through the application service. This local scanner
-does not count as agency approval. An agency-managed scanner remains mandatory
-before production or real-data use.
+A local ClamAV 1.4.6 TLS smoke check runs at preview startup: it sends clean
+test bytes directly to the scanner and detects `Eicar-Test-Signature`. It does
+not start the application or write test records. This local scanner does not
+count as agency approval. An agency-managed scanner remains mandatory before
+production or real-data use.
 
-Verification command, run with external database URLs unset:
+Verification command, while the local preview TLS scanner is running:
 
 ```sh
-node --import tsx --test test/virus_scan.test.ts
+npm run preview:clamav:verify
 ```
 
-The protocol tests cover clean and EICAR responses, missing, unavailable, and
-hanging scanners, chunked uploads, incomplete replies, rejection of untrusted
-TLS certificates, SNI handling, refusal to store infected or unscanned uploads,
-and production configuration requirements. The preview verification runs
-automatically from `scripts/start-preview-with-clamav.sh` after the local TLS
-scanner is ready and before the app starts. Rerun equivalent checks against
-the agency endpoint before production use.
+The broader `test/virus_scan.test.ts` suite is separate from startup. It
+currently depends on the removed demo-data builder and does not typecheck or
+run; the smoke check above is the only scanner check performed automatically.
+Rerun equivalent service-level checks against the agency endpoint before
+production use.
 
 ## Required before real-data use
 

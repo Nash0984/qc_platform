@@ -368,8 +368,8 @@ test('every seeded rule file entry passes the strict proposal schema (no unknown
 
 test('tolerance follows the fiscal year: FY2026 is $58, FY2027 is $59, and a month with no published threshold fails with a clear error', async () => {
   const {QcRules} = await import('../server/domain/qc_rules.js');
-  const {seedRuleSet} = await import('../server/rules/load.js');
-  const q = new QcRules(seedRuleSet());
+  const {ruleSetFromSourceFiles} = await import('../server/rules/load.js');
+  const q = new QcRules(ruleSetFromSourceFiles());
   assert.equal(q.toleranceCents('2026-09'), 5800);
   assert.equal(q.toleranceCents('2026-10'), 5900);
   assert.equal(q.toleranceCents('2027-09'), 5900);

@@ -64,13 +64,9 @@ export class NoticeClockService {
     this.policy = new Policy(cfg);
   }
 
-  /** The State's day counts. The first read stores the federal defaults from the table definition; the State edits them from then on. */
+  /** The agency's configured day counts. Missing configuration is an explicit setup error. */
   async clocks(): Promise<Clocks> {
-    await this.db.query(
-      'INSERT INTO notice_settings (agency_id) VALUES ($1) ON CONFLICT DO NOTHING',
-      [this.cfg.agencyId],
-    );
-    const r = (await one<{
+    const r = await one<{
       agency_id: string;
       appeal_window_days: number;
       aid_pending_days: number;
@@ -82,7 +78,13 @@ export class NoticeClockService {
       updated_at: Date;
     }>(this.db, 'SELECT * FROM notice_settings WHERE agency_id=$1', [
       this.cfg.agencyId,
-    ]))!;
+    ]);
+    if (!r)
+      throw new DomainError(
+        'NOTICE_SETTINGS_NOT_CONFIGURED',
+        'Notice deadlines have not been configured for this agency.',
+        409,
+      );
     return {
       appealWindowDays: r.appeal_window_days,
       aidPendingDays: r.aid_pending_days,
@@ -126,9 +128,19 @@ export class NoticeClockService {
       );
     }
     const b = SettingsInput.parse(input);
-    await this.clocks();
     await this.db.query(
-      'UPDATE notice_settings SET appeal_window_days=$2, aid_pending_days=$3, advance_notice_days=$4, final_action_days=$5, compliance_days=$6, max_continuances=$7, updated_by=$8, updated_at=now() WHERE agency_id=$1',
+      `INSERT INTO notice_settings
+        (agency_id, appeal_window_days, aid_pending_days, advance_notice_days, final_action_days, compliance_days, max_continuances, updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (agency_id) DO UPDATE SET
+        appeal_window_days=EXCLUDED.appeal_window_days,
+        aid_pending_days=EXCLUDED.aid_pending_days,
+        advance_notice_days=EXCLUDED.advance_notice_days,
+        final_action_days=EXCLUDED.final_action_days,
+        compliance_days=EXCLUDED.compliance_days,
+        max_continuances=EXCLUDED.max_continuances,
+        updated_by=EXCLUDED.updated_by,
+        updated_at=now()`,
       [
         this.cfg.agencyId,
         b.appealWindowDays,

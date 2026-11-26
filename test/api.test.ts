@@ -22,7 +22,8 @@ import {loadStateConfig, roleName} from '../server/config.js';
 import {actionName, detailFields} from '../portal/pages/audit_labels.js';
 import {stageMarks} from '../server/domain/stages.js';
 import {workCase, workCaseToDetermination} from './case_work_fixture.js';
-import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 import {EXCLUSION_LABELS, EXCLUSIONS} from '../server/domain/findings.js';
 import {
   NOT_COMPLETE_REASONS,
@@ -35,7 +36,48 @@ interface Jar {
 }
 async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
   const {cfg, db, ...built} = await bootWorld(mut);
-  const seeded = await seedDemo(db, cfg, built.auth, built.svc, 8);
+  const scenario = await createCaseEligibilityScenario(
+    {...built, cfg, db},
+    {
+      caseCount: 8,
+      includeStaffReferences: true,
+      sampleMonth: '2025-10',
+      localAgencyCode: '047',
+      authorizedCents: 19_800,
+    },
+  );
+  const admin = await createTestActor(built, {
+    email: 'admin@example.test',
+    name: 'Test Administrator',
+    roles: ['system_admin'],
+  });
+  const auditor = await createTestActor(built, {
+    email: 'auditor@example.test',
+    name: 'Test Auditor',
+    roles: ['security_auditor'],
+  });
+  const accounts = {
+    reviewerOne: {
+      email: scenario.emails.reviewerOne,
+      password: scenario.password,
+    },
+    reviewerTwo: {
+      email: scenario.emails.reviewerTwo,
+      password: scenario.password,
+    },
+    supervisor: {
+      email: scenario.emails.supervisor,
+      password: scenario.password,
+    },
+    director: {
+      email: scenario.emails.director,
+      password: scenario.password,
+    },
+    admin: {email: admin.email, password: admin.password!},
+    auditor: {email: auditor.email, password: auditor.password!},
+  };
+  const P = (role: keyof typeof scenario.ids) =>
+    built.auth.principalOf(scenario.ids[role], 2, new Date());
   const call = async (
     jar: Jar,
     method: string,
@@ -63,29 +105,43 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
     }
     return {status: r.statusCode, json, headers: r.headers, body: r.body};
   };
-  const keys: Record<string, SoftPasskey> = {};
+  const keys: Partial<Record<keyof typeof accounts, SoftPasskey>> = {};
   const origin = new URL(BASE_URL).origin;
-  const signin = async (email: string): Promise<Jar> => {
+  const signin = async (role: keyof typeof accounts): Promise<Jar> => {
+    const {email, password} = accounts[role];
     const jar: Jar = {};
     const l = await call(jar, 'POST', '/api/auth/login', {
       email,
-      password: DEMO_PASSWORD,
+      password,
     });
     assert.equal(l.status, 200);
     jar.csrf = l.json.csrf;
     if (l.json.stage === 'enroll')
-      keys[email] = await enrollPasskey(call, jar, origin);
+      keys[role] = await enrollPasskey(call, jar, origin);
     return jar;
   };
-  return {...built, cfg, db, seeded, call, signin, keys, origin};
+  return {
+    ...built,
+    cfg,
+    db,
+    scenario,
+    admin,
+    auditor,
+    P,
+    call,
+    signin,
+    keys,
+    origin,
+  };
 }
 
 test('session stages: password alone cannot reach data; MFA enrolment unlocks it; CSRF is required', async () => {
   const e = await env();
+  const reviewerEmail = e.scenario.emails.reviewerOne;
   const jar: Jar = {};
   const l = await e.call(jar, 'POST', '/api/auth/login', {
-    email: 'reviewer1@demo.example',
-    password: DEMO_PASSWORD,
+    email: reviewerEmail,
+    password: e.scenario.password,
   });
   assert.equal(l.status, 200);
   assert.equal(l.json.stage, 'enroll');
@@ -123,11 +179,12 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
 
 test('the local agency code (380.A.LAC) is set on a case by the person who works it; a code that is not three digits is refused', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
+  const jar = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const row = (
     await e.db.query<{id: string}>(
-      "SELECT c.id FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1 AND u.email='reviewer1@demo.example' ORDER BY c.id LIMIT 1",
-      [e.cfg.agencyId],
+      'SELECT id FROM cases WHERE agency_id=$1 AND reviewer_id=$2 ORDER BY id LIMIT 1',
+      [e.cfg.agencyId, scenario.ids.reviewerOne],
     )
   ).rows[0];
   const bad = await e.call(jar, 'PATCH', `/api/cases/${row.id}`, {
@@ -152,11 +209,38 @@ test('the local agency code (380.A.LAC) is set on a case by the person who works
 test('API keys: adapter can ingest but not read; reviewer sees only own cases; admin sees no cases but can manage users; auditor verifies chain', async () => {
   const e = await env();
   const key = await e.auth.createApiKey(
-    e.seeded.adapterId,
+    e.scenario.adapterId,
     'test',
-    e.seeded.ids['admin@demo.example'],
+    e.admin.id,
   );
-  const c = synthCase(99);
+  const c = {
+    reviewNo: '990099',
+    caseNumber: 'TST-API-99',
+    type: 'Active',
+    sampleMonth: '2025-10',
+    office: 'Test County',
+    face: {
+      head: 'Test API household',
+      hh: 1,
+      program: 'SNAP',
+      participation: 'Participating',
+      address: '199 Test Avenue, Test City',
+    },
+    ew: {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+    },
+    authorized: {cents: 19_800},
+  };
   const ok = await e.call({}, 'POST', '/api/intake', c, {
     authorization: `Bearer ${key}`,
   });
@@ -198,17 +282,17 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
     403,
   );
 
-  const rev = await e.signin('reviewer1@demo.example');
+  const rev = await e.signin('reviewerOne');
   const mine = (await e.call(rev, 'GET', '/api/cases')).json;
   assert.ok(
     mine.length > 0 &&
       mine.every(
         (x: {reviewerId: string}) =>
-          x.reviewerId === e.seeded.ids['reviewer1@demo.example'],
+          x.reviewerId === e.scenario.ids.reviewerOne,
       ),
   );
   const theirs = (
-    await e.call(await e.signin('reviewer2@demo.example'), 'GET', '/api/cases')
+    await e.call(await e.signin('reviewerTwo'), 'GET', '/api/cases')
   ).json[0];
   assert.equal(
     (await e.call(rev, 'GET', `/api/cases/${theirs.id}`)).status,
@@ -217,15 +301,19 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   assert.equal((await e.call(rev, 'GET', '/api/admin/users')).status, 403);
   assert.equal((await e.call(rev, 'GET', '/api/audit')).status, 403);
 
-  const adm = await e.signin('admin@demo.example');
+  const adm = await e.signin('admin');
   assert.equal((await e.call(adm, 'GET', '/api/cases')).json.length, 0);
-  assert.ok((await e.call(adm, 'GET', '/api/admin/users')).json.length >= 10);
+  assert.equal(
+    (await e.call(adm, 'GET', '/api/admin/users')).json.length,
+    7,
+    'only the seven identities explicitly created for this test exist',
+  );
   assert.equal(
     (await e.call(adm, 'GET', '/api/audit')).status,
     403,
     'admins cannot read the audit log',
   );
-  const aud = await e.signin('auditor@demo.example');
+  const aud = await e.signin('auditor');
   assert.equal((await e.call(aud, 'GET', '/api/audit/verify')).json.ok, true);
   assert.ok(
     (await e.call(aud, 'GET', '/api/audit')).json.rows.some(
@@ -238,8 +326,8 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
 
 test('step-up: supervisor must re-confirm with a passkey before clearing', async () => {
   const e = await env();
-  const rev = await e.signin('reviewer1@demo.example');
-  const sup = await e.signin('supervisor@demo.example');
+  const rev = await e.signin('reviewerOne');
+  const sup = await e.signin('supervisor');
   const me = (await e.call(sup, 'GET', '/api/auth/me')).json;
   assert.equal(me.stepUpValid, true);
   // age the session's MFA time beyond the window
@@ -250,11 +338,7 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
   // Work the case to supervisory review: clearing checks every earlier step again.
   await workCase(
     e.svc,
-    await e.auth.principalOf(
-      e.seeded.ids['reviewer1@demo.example'],
-      2,
-      new Date(),
-    ),
+    await e.auth.principalOf(e.scenario.ids.reviewerOne, 2, new Date()),
     (cases as {id: string}[])[0].id,
   );
   const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
@@ -262,10 +346,9 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
   });
   assert.equal(r.status, 401);
   assert.equal(r.json.error, 'step_up_required');
-  assert.equal(
-    await usePasskey(e.call, sup, e.keys['supervisor@demo.example'], 'stepup'),
-    200,
-  );
+  const supervisorPasskey = e.keys.supervisor;
+  assert.ok(supervisorPasskey);
+  assert.equal(await usePasskey(e.call, sup, supervisorPasskey, 'stepup'), 200);
   const ok = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',
   });
@@ -274,8 +357,8 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
 
 test('variance exclusions over HTTP: the reference lists them with plain names, a save takes an exclusion and the negative case fields, and clearing answers 409 exclusion_not_met with each failed check', async () => {
   const e = await env();
-  const rev = await e.signin('reviewer1@demo.example');
-  const sup = await e.signin('supervisor@demo.example');
+  const rev = await e.signin('reviewerOne');
+  const sup = await e.signin('supervisor');
   const ref = (await e.call(rev, 'GET', '/api/reference')).json as {
     EXCLUSIONS: {rule: string; label: string; citation: string}[];
     SAVE_EXCLUSION: Record<string, string>;
@@ -606,7 +689,7 @@ test('agency sign-in: a provider not trusted for MFA is not asked for acr and ac
 
 test('Saving a case returns its new version, so two saves in a row both land; a save on an old version is refused', async () => {
   const e = await env();
-  const rev = await e.signin('reviewer1@demo.example');
+  const rev = await e.signin('reviewerOne');
   interface CaseRow {
     id: string;
     stage: number;
@@ -649,15 +732,15 @@ test('Saving a case returns its new version, so two saves in a row both land; a 
 });
 
 test('the audit log names what each entry is about, and a passkey registration is not called an authenticator app (walkthrough F15, F16)', async () => {
-  const e = await apiEnv();
-  const adm = await e.signin('admin@demo.example');
+  const e = await env();
+  const adm = await e.signin('admin');
   const target = (
     (await e.call(adm, 'GET', '/api/admin/users')).json as {
       id: string;
       email: string;
       display_name: string;
     }[]
-  ).find(u => u.email === 'reviewer1@demo.example')!;
+  ).find(u => u.email === e.scenario.emails.reviewerOne)!;
   assert.equal(
     (
       await e.call(adm, 'POST', `/api/admin/users/${target.id}/disable`, {
@@ -666,7 +749,7 @@ test('the audit log names what each entry is about, and a passkey registration i
     ).status,
     200,
   );
-  const aud = await e.signin('auditor@demo.example');
+  const aud = await e.signin('auditor');
   const rows = (
     (await e.call(aud, 'GET', '/api/audit')).json as {
       rows: {action: string; resource_name: string | null; detail: string}[];
@@ -700,7 +783,7 @@ test('the audit log names what each entry is about, and a passkey registration i
 
 test('QC figures start as copies of the agency figure: no result, no acceptance and no leaving Determination until each is entered or confirmed; Filed needs a document on the case', async () => {
   const e = await env();
-  const rev = await e.signin('reviewer1@demo.example');
+  const rev = await e.signin('reviewerOne');
   interface Row {
     id: string;
     stage: number;
@@ -797,8 +880,8 @@ test('QC figures start as copies of the agency figure: no result, no acceptance 
 
 test('a supervisor return needs a comment that says what to reconsider, and the reviewer sees the comment on the returned case', async () => {
   const e = await env();
-  const rev = await e.signin('reviewer1@demo.example');
-  const sup = await e.signin('supervisor@demo.example');
+  const rev = await e.signin('reviewerOne');
+  const sup = await e.signin('supervisor');
   interface Row {
     id: string;
     reviewerId?: string;
@@ -826,8 +909,8 @@ test('a supervisor return needs a comment that says what to reconsider, and the 
 
 test('a case cleared after its due date stays listed with how many days late, and the supervisor who cleared it is named', async () => {
   const e = await env();
-  const rev = await e.signin('reviewer1@demo.example');
-  const sup = await e.signin('supervisor@demo.example');
+  const rev = await e.signin('reviewerOne');
+  const sup = await e.signin('supervisor');
   interface Row {
     id: string;
     due: string;
@@ -839,7 +922,7 @@ test('a case cleared after its due date stays listed with how many days late, an
   const supId = (
     await e.db.query<{id: string; display_name: string}>(
       'SELECT id, display_name FROM users WHERE email=$1',
-      ['supervisor@demo.example'],
+      [e.scenario.emails.supervisor],
     )
   ).rows[0];
   const cleared = stageMarks(e.cfg).cleared;
@@ -864,23 +947,23 @@ test('a case cleared after its due date stays listed with how many days late, an
 
 test('the Federal upload file names the reviewer and supervisor by staff reference number, refuses in plain words when one has none, and ends with the jurisdiction name from settings', async () => {
   const e = await env();
-  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
-  const rev = await P('reviewer1@demo.example');
+  const P = e.P;
+  const rev = await P('reviewerOne');
   const caseId = (await e.svc.list(rev)).find(c => c.stage === 0)!.id;
   await workCase(e.svc, rev, caseId);
-  await e.svc.clearance(await P('supervisor@demo.example'), caseId, {
+  await e.svc.clearance(await P('supervisor'), caseId, {
     decision: 'cleared',
   });
-  const dir = await e.signin('director@demo.example');
-  const refOf = async (m: string) =>
+  const dir = await e.signin('director');
+  const refOf = async (role: keyof typeof e.scenario.ids) =>
     (
       await e.db.query<{staff_ref: string}>(
         'SELECT staff_ref FROM users WHERE id=$1',
-        [e.seeded.ids[m]],
+        [e.scenario.ids[role]],
       )
     ).rows[0].staff_ref;
-  const revRef = await refOf('reviewer1@demo.example');
-  const supRef = await refOf('supervisor@demo.example');
+  const revRef = await refOf('reviewerOne');
+  const supRef = await refOf('supervisor');
   await e.db.query('UPDATE users SET staff_ref=NULL WHERE id=$1', [rev.id]);
   const refused = await e.call(dir, 'POST', '/api/transmittals', {
     fiscalYear: 2026,
@@ -888,7 +971,7 @@ test('the Federal upload file names the reviewer and supervisor by staff referen
   assert.equal(refused.status, 409);
   const why = refused.json as {error: string; message: string};
   assert.equal(why.error, 'staff_ref_missing');
-  assert.match(why.message, /Rosa Alvarez \(reviewer on review \d+\)/);
+  assert.match(why.message, /Test Reviewer One \(reviewer on review \d+\)/);
   await e.db.query('UPDATE users SET staff_ref=$2 WHERE id=$1', [
     rev.id,
     revRef,
@@ -915,14 +998,14 @@ test('the Federal upload file names the reviewer and supervisor by staff referen
 
 test('the Federal upload file takes {380.A.LAC} from each case local agency code, refuses a case without one by review number, and never derives it from the office name', async () => {
   const e = await env();
-  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
-  const rev = await P('reviewer1@demo.example');
+  const P = e.P;
+  const rev = await P('reviewerOne');
   const caseRow = (await e.svc.list(rev)).find(c => c.stage === 0)!;
   await workCase(e.svc, rev, caseRow.id);
-  await e.svc.clearance(await P('supervisor@demo.example'), caseRow.id, {
+  await e.svc.clearance(await P('supervisor'), caseRow.id, {
     decision: 'cleared',
   });
-  const dir = await e.signin('director@demo.example');
+  const dir = await e.signin('director');
   const reviewNo = (
     await e.db.query<{review_no: string}>(
       'SELECT review_no FROM cases WHERE id=$1',
@@ -968,8 +1051,8 @@ test('the Federal upload file takes {380.A.LAC} from each case local agency code
 
 test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 item 7) stores no item 8 or item 10 and is not counted', async () => {
   const e = await env();
-  const P = (m: string) => e.auth.principalOf(e.seeded.ids[m], 2, new Date());
-  const rev = await P('reviewer1@demo.example');
+  const P = e.P;
+  const rev = await P('reviewerOne');
   const open = (await e.svc.list(rev)).filter(
     c => c.stage === 0 && c.type === 'Active',
   );
@@ -986,7 +1069,7 @@ test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 it
     ).rows[0];
   assert.notEqual((await stored(done.id)).item8, null);
   assert.deepEqual(await stored(notDone.id), {item8: null, error_amount: null});
-  const sup = await e.signin('supervisor@demo.example');
+  const sup = await e.signin('supervisor');
   const a = (await e.call(sup, 'GET', '/api/analytics')).json as {
     cases: number;
   };
@@ -996,11 +1079,11 @@ test('error counts use completed reviews only: a case coded 2 to 4 (FNS-380-1 it
 test('a case moved past Determination by hand cannot be cleared: the earlier stage checks run again before the result is frozen', async () => {
   const e = await env();
   const rev = await e.auth.principalOf(
-    e.seeded.ids['reviewer1@demo.example'],
+    e.scenario.ids.reviewerOne,
     2,
     new Date(),
   );
-  const sup = await e.signin('supervisor@demo.example');
+  const sup = await e.signin('supervisor');
   const c = (await e.svc.list(rev)).find(
     x => x.stage === 0 && x.type === 'Active',
   )!;
@@ -1043,7 +1126,7 @@ test('a case moved past Determination by hand cannot be cleared: the earlier sta
 test('sending a case to supervisory review on an old version is refused and leaves no open supervisory review task', async () => {
   const e = await env();
   const rev = await e.auth.principalOf(
-    e.seeded.ids['reviewer1@demo.example'],
+    e.scenario.ids.reviewerOne,
     2,
     new Date(),
   );
@@ -1058,7 +1141,7 @@ test('sending a case to supervisory review on an old version is refused and leav
     {narrE: 'One more line from the reviewer.'},
     old,
   );
-  const jar = await e.signin('reviewer1@demo.example');
+  const jar = await e.signin('reviewerOne');
   const r = await e.call(jar, 'POST', `/api/cases/${c.id}/advance`, {
     version: old,
   });
@@ -1084,7 +1167,7 @@ test('sending a case to supervisory review on an old version is refused and leav
 test('an initial-month case cannot leave Determination until the application day is entered, then the proration item is met', async () => {
   const e = await env();
   const rev = await e.auth.principalOf(
-    e.seeded.ids['reviewer1@demo.example'],
+    e.scenario.ids.reviewerOne,
     2,
     new Date(),
   );
@@ -1092,7 +1175,7 @@ test('an initial-month case cannot leave Determination until the application day
     x => x.stage === 0 && x.type === 'Active',
   )!;
   await workCaseToDetermination(e.svc, rev, c.id);
-  const jar = await e.signin('reviewer1@demo.example');
+  const jar = await e.signin('reviewerOne');
   const url = `/api/cases/${c.id}`;
   interface Rec {
     summary: {version: number};

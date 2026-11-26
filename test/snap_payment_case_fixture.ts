@@ -10,6 +10,8 @@
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {workCase} from './case_work_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 
 export const reviewNo = '269990';
 export const sampleMonth = '2025-10';
@@ -33,19 +35,40 @@ export async function clearedSnapPaymentCase(
     item8: 3,
   },
 ) {
-  const reviewerEmail = 'reviewer1@demo.example';
-  const supervisorEmail = 'supervisor@demo.example';
-  const directorEmail = 'director@demo.example';
-  const authorEmail = 'policy@demo.example';
-  const who = (email: string) =>
-    env.auth.principalOf(env.seeded.ids[email], 2, new Date());
-  const reviewer = await who(reviewerEmail);
-  const supervisor = await who(supervisorEmail);
-  const adapter = await env.auth.principalOf(env.seeded.adapterId, 0);
-  const sup = await env.signin(supervisorEmail);
-  const dir = await env.signin(directorEmail);
-  const rev = await env.signin(reviewerEmail);
-  const author = await env.signin(authorEmail);
+  const staff = await createCaseEligibilityScenario(env, {
+    caseCount: 0,
+    sampleMonth,
+    localAgencyCode: '001',
+    authorizedCents: scenario.authorizedCents,
+    includeStaffReferences: true,
+  });
+  const authorActor = await createTestActor(env, {
+    email: 'payment-policy-staff@example.test',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  const who = (role: keyof typeof staff.ids) =>
+    env.auth.principalOf(staff.ids[role], 2, new Date());
+  const reviewer = await who('reviewerOne');
+  const supervisor = await who('supervisor');
+  const adapter = await env.auth.principalOf(staff.adapterId, 0);
+  const sup = await env.signin(staff.emails.supervisor, staff.password);
+  const dir = await env.signin(staff.emails.director, staff.password);
+  const rev = await env.signin(staff.emails.reviewerOne, staff.password);
+  const author = await authorActor.signIn();
+  const noticeSettings = await env.call(sup, 'PUT', '/api/notice-settings', {
+    appealWindowDays: 90,
+    aidPendingDays: 10,
+    advanceNoticeDays: 10,
+    finalActionDays: 60,
+    complianceDays: 10,
+    maxContinuances: 3,
+  });
+  assert.equal(
+    noticeSettings.status,
+    200,
+    `notice settings: ${JSON.stringify(noticeSettings.json)}`,
+  );
   const okay = async <T = unknown>(
     ...args: Parameters<typeof env.call>
   ): Promise<T> => {
@@ -124,7 +147,7 @@ export async function clearedSnapPaymentCase(
       {fiscalYear: 2026},
     );
     assert.equal(draft.count, 1);
-    assert.equal(await env.stepUp(directorEmail, dir), 200);
+    assert.equal(await env.stepUp(staff.emails.director, dir), 200);
     await okay(dir, 'POST', `/api/transmittals/${draft.id}/approve`, {});
     await okay(dir, 'POST', `/api/transmittals/${draft.id}/record-sent`, {
       confirmed: true,
@@ -145,8 +168,8 @@ export async function clearedSnapPaymentCase(
     dir,
     rev,
     author,
-    authorEmail,
-    who,
+    authorPrincipal: authorActor.principal,
+    authorId: authorActor.id,
     okay,
     release,
   };

@@ -14,6 +14,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {apiEnv, foreignKeysFrom} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
 import {
   SecondLookService,
@@ -24,6 +25,7 @@ import type {Db} from '../server/db/client.js';
 
 async function world() {
   const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 3});
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const cases = (
     await e.db.query<{
@@ -34,7 +36,7 @@ async function world() {
       'SELECT id, reviewer_id, case_type FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number',
     )
   ).rows;
-  return {e, svc, cases};
+  return {e, svc, cases, scenario};
 }
 const sampleSnapshot = async (e: {db: Db}) => {
   const out: Record<string, string> = {};
@@ -60,7 +62,7 @@ const sampleSnapshot = async (e: {db: Db}) => {
   return out;
 };
 
-test('the real Delaware list with no case-record facts: every result is recorded, none is silently low, and no blocking suggestion is opened for an unavailable result', async () => {
+test('the real Delaware list preserves missing facts as missing when known figures disprove every applicable rule', async () => {
   const {e, svc, cases} = await world();
   const model = loadSecondLookModel(
     'blended_delivery_Delaware_2022_2024_budget05.csv',
@@ -68,43 +70,26 @@ test('the real Delaware list with no case-record facts: every result is recorded
   assert.equal(model.list.rules.length, 65);
   assert.equal(model.budget, '05');
   assert.equal(model.version, 'giannella-v2.7.0');
-  let unavailable = 0;
   for (const c of cases) {
     const r = await svc.scoreSampledCase(c.id, model, 'job:second_look');
-    assert.ok(['flagged', 'not_flagged', 'unavailable'].includes(r.result));
+    assert.equal(r.result, 'not_flagged');
     assert.equal(r.provenance, 'unvalidated_prior');
     assert.equal(r.listSha256, model.list.fileSha256);
-    if (r.result === 'unavailable') {
-      unavailable++;
-      assert.ok(r.unavailableReason);
-      assert.equal(r.firedRanks.length, 0);
-    } else assert.equal(r.unavailableReason, null);
-    if (r.unavailableReason === 'rule_inputs_unavailable')
-      assert.ok(
-        r.needs.some(n => n.startsWith('cert.')),
-        'names the missing record facts',
-      );
+    assert.equal(r.unavailableReason, null);
+    assert.equal(r.features.months_since_cert_n, null);
+    assert.equal(r.features.percent_abawd, null);
+    assert.deepEqual(r.firedRanks, []);
   }
-  assert.ok(
-    unavailable > 0,
-    'with no months-since-certification or ABAWD facts, most rules cannot be checked',
-  );
   const n = (
     await e.db.query<{n: number}>(
       'SELECT count(*)::int n FROM second_look_predictions',
     )
   ).rows[0].n;
   assert.equal(n, cases.length);
-  const blocking = (
-    await e.db.query<{n: number}>(
-      "SELECT count(*)::int n FROM hitl_tasks h JOIN second_look_predictions p ON p.case_id=h.case_id WHERE h.kind='second-look' AND p.result='unavailable' AND NOT EXISTS (SELECT 1 FROM second_look_predictions f WHERE f.case_id=h.case_id AND f.result='flagged')",
-    )
-  ).rows[0].n;
-  assert.equal(blocking, 0, 'an unavailable result never opens a suggestion');
 });
 
 test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer; a re-run adds a prediction row but no second suggestion; the reviewer must give a reason', async () => {
-  const {e, svc, cases} = await world();
+  const {e, svc, cases, scenario} = await world();
   const model = everyoneModel();
   const c = cases[0];
   const r1 = await svc.scoreSampledCase(c.id, model, 'job:second_look');
@@ -148,7 +133,7 @@ test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer;
       [c.reviewer_id],
     )
   ).rows[0];
-  const jar = await e.signin(users.email);
+  const jar = await e.signin(users.email, scenario.password);
   assert.equal(
     (
       await e.call(jar, 'POST', `/api/hitl/${tasks[0].id}/decide`, {
@@ -191,7 +176,7 @@ test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer;
 });
 
 test('another reviewer cannot decide the suggestion', async () => {
-  const {e, svc, cases} = await world();
+  const {e, svc, cases, scenario} = await world();
   await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:second_look');
   const t = (
     await e.db.query<{id: string}>(
@@ -205,7 +190,7 @@ test('another reviewer cannot decide the suggestion', async () => {
       [cases[0].reviewer_id],
     )
   ).rows[0];
-  const jar = await e.signin(other.email);
+  const jar = await e.signin(other.email, scenario.password);
   assert.equal(
     (
       await e.call(jar, 'POST', `/api/hitl/${t.id}/decide`, {
@@ -312,6 +297,13 @@ test('a negative case, unreadable case data, and a figure the computation refuse
       r.unavailableReason!,
     ),
   );
+  const blocking = (
+    await e.db.query<{n: number}>(
+      "SELECT count(*)::int n FROM hitl_tasks WHERE case_id = ANY($1::text[]) AND kind='second-look'",
+      [[cases[0].id, cases[1].id, cases[2].id]],
+    )
+  ).rows[0].n;
+  assert.equal(blocking, 0, 'unavailable cases never open a suggestion');
 });
 
 test('X-16.6: a case from another program is recorded as unavailable, never scored, because the list was built from SNAP cases only', async () => {

@@ -13,8 +13,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createServer, type Socket} from 'node:net';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {NotificationService} from '../server/domain/notify/service.js';
 import {
   ConsoleProvider,
@@ -53,28 +54,28 @@ const REMINDER = {
 };
 
 async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const e = await apiEnv(c => {
     c.messageProvider = provider;
     c.notifications!.reminders = reminders as NonNullable<
       AgencyConfig['notifications']
     >['reminders'];
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 3);
-  const admin = await auth.principalOf(
-    seeded.ids['admin@demo.example'],
-    2,
-    new Date(),
-  );
-  const n = new NotificationService(db, cfg, audit);
+  const scenario = await createCaseEligibilityScenario(e);
+  const adminActor = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const admin = adminActor.principal;
+  const n = new NotificationService(e.db, e.cfg, e.audit);
   const caseRows = (
-    await db.query<{id: string; case_number: string}>(
+    await e.db.query<{id: string; case_number: string}>(
       'SELECT id, case_number FROM cases ORDER BY case_number LIMIT 3',
     )
   ).rows as {id: string; case_number: string}[];
   const tmpl = randomUUID();
-  await db.query(
+  await e.db.query(
     "INSERT INTO letter_templates (id,agency_id,kind,language,version,title,body,status,authored_by) VALUES ($1,$2,'verification_request','en',1,'Verification request','Body','approved',$3)",
-    [tmpl, cfg.agencyId, seeded.ids['admin@demo.example']],
+    [tmpl, e.cfg.agencyId, admin.id],
   );
   const letter = (
     caseId: string,
@@ -82,18 +83,9 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
     due: string,
     status = 'batched',
   ) =>
-    db.query(
+    e.db.query(
       "INSERT INTO letters (id,agency_id,case_id,template_id,kind,template_version,rendered,sent_on,response_due,status,created_by) VALUES ($1,$2,$3,$4,$5,1,'text','2026-10-01',$6,$7,$8)",
-      [
-        randomUUID(),
-        cfg.agencyId,
-        caseId,
-        tmpl,
-        kind,
-        due,
-        status,
-        seeded.ids['admin@demo.example'],
-      ],
+      [randomUUID(), e.cfg.agencyId, caseId, tmpl, kind, due, status, admin.id],
     );
   const consent = (caseRef: string, channel: string, address: string) =>
     n.grantConsent(admin, {
@@ -123,12 +115,18 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
         (a, b) =>
           a.at.localeCompare(b.at) || a.channel.localeCompare(b.channel),
       );
-  const sup = await auth.principalOf(
-    seeded.ids['supervisor@demo.example'],
-    2,
-    new Date(),
-  );
-  return {cfg, db, n, admin, sup, caseRows, letter, consent, list};
+  const sup = await e.auth.principalOf(scenario.ids.supervisor, 2, new Date());
+  return {
+    cfg: e.cfg,
+    db: e.db,
+    n,
+    admin,
+    sup,
+    caseRows,
+    letter,
+    consent,
+    list,
+  };
 }
 
 test('DE-5.1: a text and an email reminder are queued at each configured point and sent at that time, once', async () => {

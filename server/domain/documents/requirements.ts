@@ -58,7 +58,6 @@ export class DocumentRequirementService {
   async listRequirements(p: Principal) {
     if (p.kind !== 'human')
       return this.docs.deny(p, 'document.requirement.list', 'people only');
-    await this.docs.ensureSeeded();
     const rows = await q<{
       id: string;
       agency_id: string;
@@ -258,7 +257,6 @@ export class DocumentRequirementService {
   async listSources(p: Principal) {
     if (p.kind !== 'human')
       return this.docs.deny(p, 'document.source.list', 'people only');
-    await this.docs.ensureSeeded();
     const rows = await q<{
       agency_id: string;
       source_id: string;
@@ -301,7 +299,6 @@ export class DocumentRequirementService {
       })
       .strict()
       .parse(input);
-    await this.docs.ensureSeeded();
     if (
       !(await one(
         this.db,
@@ -329,7 +326,6 @@ export class DocumentRequirementService {
       })
       .strict()
       .parse(input);
-    await this.docs.ensureSeeded();
     const s = await one<{
       agency_id: string;
       source_id: string;

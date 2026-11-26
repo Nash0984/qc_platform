@@ -35,16 +35,12 @@ import {BreakGlassService} from './auth/break_glass.js';
 import {loadDataKey} from './auth/crypto.js';
 import {CaseService} from './domain/cases.js';
 import {QcRules} from './domain/qc_rules.js';
-import {
-  loadJurisdictionTree,
-  seedJurisdictions,
-  seedRules,
-} from './rules/store.js';
+import {loadJurisdictionTree} from './rules/store.js';
 import {useJurisdictions} from './rules/jurisdictions.js';
 import {bindAgency} from './db/agency.js';
 import {DisputeService} from './domain/disputes.js';
 import {AccessSettingsService} from './domain/access_settings.js';
-import {syncWorkflowMarks} from './domain/stages.js';
+import {assertWorkflowMarksConfigured} from './domain/stages.js';
 import {assertDeployment, OpsService} from './domain/ops.js';
 import {SecurityReviewService} from './domain/security_review.js';
 import {RuleChangeService} from './domain/rule_changes.js';
@@ -78,6 +74,8 @@ import {AlertService} from './domain/alerts.js';
 import {ModelMonitoringService} from './domain/model_monitoring.js';
 import {LanguageAccessService} from './domain/language_access.js';
 import {registerLanguageAccessRoutes} from './routes/language_access.js';
+import {PublicGlossaryService} from './domain/public_glossary.js';
+import {registerStaffPublicGlossaryRoutes} from './routes/staff_public_glossary.js';
 import {NoticeClockService} from './domain/notice_clocks.js';
 import {HearingService} from './domain/hearings.js';
 import {registerHearingRoutes} from './routes/hearings.js';
@@ -236,7 +234,7 @@ const LOGGER = {
   },
 };
 
-/** Builds the Fastify instance, seeds the rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
+/** Builds the Fastify instance, loads configured rules, makes the core services, installs the plugins and the gate, registers the core routes and starts the background jobs. Returns what the feature routes and the caller need. */
 async function createCoreServices(d: Deps) {
   const app = Fastify({
     logger: d.logger
@@ -284,10 +282,8 @@ async function createCoreServices(d: Deps) {
   await bindAgency(d.db, d.cfg.agencyId, {
     allowMigrationLogin: process.env.NODE_ENV !== 'production',
   });
-  await seedJurisdictions(d.db);
   useJurisdictions(await loadJurisdictionTree(d.db));
-  await seedRules(d.db);
-  await syncWorkflowMarks(d.db, d.cfg);
+  await assertWorkflowMarksConfigured(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);
   const qc = await QcRules.fromDb(
     d.db,
@@ -403,34 +399,42 @@ async function createCoreServices(d: Deps) {
     documentScans: () => docSvc.processPendingScans(),
   });
 
-  registerPublicPolicyGlossary(app, () => {
-    const {
-      agency,
-      product,
-      accent,
-      logoUrl,
-      legalFooter,
-      helpPhone,
-      helpEmail,
-      languageAccessNotice,
-      accessibilityUrl,
-      privacyUrl,
-      webAddress,
-    } = d.cfg.brand;
-    return {
-      agency,
-      product,
-      accent,
-      logoUrl,
-      legalFooter,
-      helpPhone,
-      helpEmail,
-      languageAccessNotice,
-      accessibilityUrl,
-      privacyUrl,
-      webAddress,
-    };
-  });
+  registerPublicPolicyGlossary(
+    app,
+    () => {
+      const {
+        agency,
+        product,
+        accent,
+        logoUrl,
+        legalFooter,
+        helpPhone,
+        helpEmail,
+        languageAccessNotice,
+        accessibilityUrl,
+        privacyUrl,
+        webAddress,
+      } = d.cfg.brand;
+      return {
+        agency,
+        product,
+        accent,
+        logoUrl,
+        legalFooter,
+        helpPhone,
+        helpEmail,
+        languageAccessNotice,
+        accessibilityUrl,
+        privacyUrl,
+        webAddress,
+      };
+    },
+    {
+      db: d.db,
+      agencyId: d.cfg.agencyId,
+      jurisdiction: d.cfg.brand.jurisdictionId,
+    },
+  );
   registerRuleRoutes(app, {
     db: d.db,
     need,
@@ -463,6 +467,10 @@ async function createCoreServices(d: Deps) {
   registerAlertRoutes(app, {svc: alertSvc, principalOf});
   const langSvc = new LanguageAccessService(d.db, d.cfg, audit);
   registerLanguageAccessRoutes(app, {svc: langSvc, principalOf});
+  registerStaffPublicGlossaryRoutes(app, {
+    svc: new PublicGlossaryService(d.db, d.cfg, audit),
+    principalOf,
+  });
   const clockSvc = new NoticeClockService(d.db, d.cfg, audit);
   registerHearingRoutes(app, {
     svc: new HearingService(d.db, d.cfg, audit, clockSvc, langSvc, qc),

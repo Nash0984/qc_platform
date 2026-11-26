@@ -13,7 +13,7 @@ import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {testParams, toCents, type Inputs} from './support.js';
 import {variance, rulesInForceOnForSampleMonth} from '../server/domain/calc.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {evaluate} from '../server/rules/evaluate.js';
 
@@ -97,7 +97,7 @@ describe('Item 71 and the choice between comparisons', () => {
   });
   test('No tolerance published for the sample month: Item 71 is undetermined unless the case is ineligible', () => {
     const rules = new RuleSet(
-      seedRuleSet()
+      ruleSetFromSourceFiles()
         .all()
         .filter(
           r =>
@@ -136,8 +136,9 @@ describe('Item 71 and the choice between comparisons', () => {
 
 describe('error tolerance threshold history (FNA page)', () => {
   const at = (d: string) =>
-    evaluate(seedRuleSet(), {}, {rulesInForceOn: d}, ['snap.param.tolerance'])
-      .values['snap.param.tolerance'] as number;
+    evaluate(ruleSetFromSourceFiles(), {}, {rulesInForceOn: d}, [
+      'snap.param.tolerance',
+    ]).values['snap.param.tolerance'] as number;
   test('fiscal years 2010 to 2014', () => {
     assert.equal(at('2009-10-01'), 2500);
     assert.equal(at('2011-09-30'), 2500);

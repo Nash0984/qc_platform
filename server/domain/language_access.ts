@@ -73,31 +73,6 @@ const PrefInput = z
     source: z.enum(['self_reported', 'state_system', 'worker_entered']),
   })
   .strict();
-/** Built-in interpreter choices. They go in on first use; the State then edits labels, order and whether each can be picked. */
-const OPTION_SEEDS: Record<
-  'service_type' | 'context' | 'status',
-  [string, string][]
-> = {
-  service_type: [
-    ['phone', 'Phone'],
-    ['video', 'Video'],
-    ['in_person', 'In person'],
-    ['document', 'Written translation'],
-  ],
-  context: [
-    ['interview', 'Interview'],
-    ['hearing', 'Hearing'],
-    ['call', 'Call'],
-    ['other', 'Other'],
-  ],
-  status: [
-    ['requested', 'Requested'],
-    ['confirmed', 'Confirmed'],
-    ['completed', 'Done'],
-    ['cancelled', 'Cancelled'],
-    ['no_show', 'No-show'],
-  ],
-};
 /** Choices the program itself relies on: a new request starts as "requested" and a hearing asks for the "hearing" context. They can be renamed but not turned off. */
 const LOCKED = new Set(['status:requested', 'context:hearing']);
 const OptionKind = z.enum(['service_type', 'context', 'status']);
@@ -485,17 +460,22 @@ export class LanguageAccessService extends CaseAccessService {
   }
   /** English words and phrases from the State's list that appear in the text. */
   async flaggedTerms(text: string): Promise<string[]> {
-    const rows = await q<{term: string}>(
+    return (await this.plainLanguageSuggestions(text)).map(({term}) => term);
+  }
+  async plainLanguageSuggestions(
+    text: string,
+  ): Promise<{term: string; plain: string}[]> {
+    const rows = await q<{term: string; plain: string}>(
       this.db,
-      'SELECT term FROM plain_language_terms WHERE agency_id=$1 AND enabled',
+      'SELECT term, plain FROM plain_language_terms WHERE agency_id=$1 AND enabled',
       [this.cfg.agencyId],
     );
     return rows
-      .map(r => r.term)
-      .filter(t => hasWord(text, t))
-      .sort();
+      .filter(r => hasWord(text, r.term))
+      .map(({term, plain}) => ({term, plain}))
+      .sort((a, b) => a.term.localeCompare(b.term));
   }
-  /** The reading grade is a warning, not a block. Only English is scored: the measure does not fit other languages, so other languages are checked by human review. */
+  /** English copy gets a reading check and concrete word choices; other languages require a separate human review. */
   async checkText(
     language: string,
     text: string,
@@ -503,21 +483,31 @@ export class LanguageAccessService extends CaseAccessService {
     grade: number | null;
     maxGrade: number;
     flagged: string[];
+    suggestions: {term: string; plain: string}[];
     warnings: string[];
   }> {
     const maxGrade = await this.maxGrade();
     if (language.split('-')[0] !== 'en')
-      return {grade: null, maxGrade, flagged: [], warnings: []};
+      return {
+        grade: null,
+        maxGrade,
+        flagged: [],
+        suggestions: [],
+        warnings: [],
+      };
     const grade = gradeLevel(text);
-    const flagged = await this.flaggedTerms(text);
+    const suggestions = await this.plainLanguageSuggestions(text);
+    const flagged = suggestions.map(({term}) => term);
     const warnings: string[] = [];
     if (grade !== null && grade > maxGrade)
       warnings.push(
         `This letter reads at grade ${grade}. Your State's limit is grade ${maxGrade}. Use shorter sentences and plainer words.`,
       );
-    if (flagged.length)
-      warnings.push(`Plainer words are available for: ${flagged.join(', ')}.`);
-    return {grade, maxGrade, flagged, warnings};
+    for (const {term, plain} of suggestions)
+      warnings.push(
+        `Replace “${term}” with “${plain}” where it keeps the same meaning.`,
+      );
+    return {grade, maxGrade, flagged, suggestions, warnings};
   }
 
   // ---- household language choices ----
@@ -603,14 +593,6 @@ export class LanguageAccessService extends CaseAccessService {
   }
 
   // ---- the State's interpreter lists ----
-  private async seedOptions(): Promise<void> {
-    for (const [kind, rows] of Object.entries(OPTION_SEEDS))
-      for (const [i, [code, label]] of rows.entries())
-        await this.db.query(
-          'INSERT INTO interpreter_options (agency_id,list_kind,code,label,sort_order) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
-          [this.cfg.agencyId, kind, code, label, i],
-        );
-  }
   async options(p: Principal) {
     if (!this.canView(p))
       return this.deny(
@@ -618,7 +600,6 @@ export class LanguageAccessService extends CaseAccessService {
         'language.interpreter.options',
         'no permission to view the interpreter lists',
       );
-    await this.seedOptions();
     const rows = await q<{
       list_kind: 'service_type' | 'context' | 'status';
       code: string;
@@ -668,7 +649,6 @@ export class LanguageAccessService extends CaseAccessService {
         'The program relies on this choice, so it can be renamed but not turned off.',
         409,
       );
-    await this.seedOptions();
     await this.db.query(
       `INSERT INTO interpreter_options (agency_id,list_kind,code,label,enabled,sort_order,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT (agency_id,list_kind,code) DO UPDATE SET label=$4, enabled=$5, sort_order=$6, updated_by=$7, updated_at=now()`,
@@ -683,7 +663,6 @@ export class LanguageAccessService extends CaseAccessService {
     code: string,
     what: string,
   ) {
-    await this.seedOptions();
     if (
       !(await one<{x: number}>(
         this.db,

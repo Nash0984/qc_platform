@@ -12,8 +12,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {q} from '../server/db/client.js';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {
   IdentityService,
   formatPersonNo,
@@ -23,14 +24,89 @@ import type {Principal} from '../server/policy/permissions.js';
 import type {AgencyConfig} from '../server/config.js';
 
 async function world(mut?: (c: AgencyConfig) => void) {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const e = await apiEnv(c => {
     c.brand.jurisdictionId = 'DE';
     mut?.(c);
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 3);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
+  const {cfg, db, audit, auth, svc} = e;
+  const password = randomBytes(24).toString('base64url');
+  const ids = {
+    supervisor: await auth.createUser({
+      email: 'supervisor@example.test',
+      name: 'Test supervisor',
+      password,
+      roles: ['qc_supervisor'],
+      office: 'Test QC Unit',
+    }),
+    reviewer1: '',
+    reviewer2: '',
+  };
+  ids.reviewer1 = await auth.createUser({
+    email: 'reviewer.one@example.test',
+    name: 'Test reviewer one',
+    password,
+    roles: ['qc_reviewer'],
+    office: 'Test County',
+    supervisorId: ids.supervisor,
+  });
+  ids.reviewer2 = await auth.createUser({
+    email: 'reviewer.two@example.test',
+    name: 'Test reviewer two',
+    password,
+    roles: ['qc_reviewer'],
+    office: 'Test County',
+    supervisorId: ids.supervisor,
+  });
+  const P = (key: keyof typeof ids): Promise<Principal> =>
+    auth.principalOf(ids[key], 2, new Date());
   const id = new IdentityService(db, cfg, audit, svc, randomBytes(32));
+  const adapterId = await auth.createUser({
+    email: 'identity-adapter@example.test',
+    name: 'Test identity adapter',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
+  const adapter = await auth.principalOf(adapterId);
+  const supervisor = await P('supervisor');
+  const prefix = randomBytes(4).toString('hex');
+  const caseIds: string[] = [];
+  const caseReviewers = [ids.reviewer1, ids.reviewer2, ids.reviewer1];
+
+  for (let index = 0; index < caseReviewers.length; index++) {
+    const id = await svc.intake(adapter, {
+      reviewNo: String(990000 + index + 1),
+      caseNumber: `TEST-IDENTITY-${prefix}-${index + 1}`,
+      type: 'Active',
+      sampleMonth: '2026-10',
+      office: 'Test County',
+      face: {
+        head: `Test household ${index + 1}`,
+        program: 'SNAP',
+        hh: 1,
+        participation: 'Participating',
+      },
+      ew: {
+        hh: 1,
+        ed: false,
+        cat: false,
+        earned: 0,
+        unearned: 0,
+        medical: 0,
+        depcare: 0,
+        child: 0,
+        rent: 0,
+        util: 0,
+        homeless: false,
+      },
+      authorized: {cents: 0},
+    });
+    await svc.assign(supervisor, id, caseReviewers[index]);
+    caseIds.push(id);
+  }
   return {
     cfg,
     db,
@@ -38,8 +114,8 @@ async function world(mut?: (c: AgencyConfig) => void) {
     svc,
     id,
     P,
-    seeded,
-    adapter: await auth.principalOf(seeded.adapterId),
+    caseIds,
+    adapter,
   };
 }
 const ada = {
@@ -53,7 +129,7 @@ const ada = {
 
 test('person numbers: the same name, birth date and SSN last four share one number across cases; nothing readable is stored', async () => {
   const w = await world();
-  const [c0, c1] = w.seeded.caseIds;
+  const [c0, c1] = w.caseIds;
   const a = (await w.id.addMembers(w.adapter, c0, [ada]))[0];
   const b = (
     await w.id.addMembers(w.adapter, c1, [
@@ -99,7 +175,7 @@ test('person numbers: the same name, birth date and SSN last four share one numb
         `${secret} must not be stored in the clear`,
       );
   }
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   assert.deepEqual(
     (await w.id.members(sup, c0)).map(m => [
       m.givenName,
@@ -121,13 +197,13 @@ test('person numbers: the same name, birth date and SSN last four share one numb
 
 test('person numbers: a different last four is a different person, offered as a proposal and never linked on its own', async () => {
   const w = await world();
-  const [c0, c1] = w.seeded.caseIds;
+  const [c0, c1] = w.caseIds;
   const a = (await w.id.addMembers(w.adapter, c0, [ada]))[0];
   const b = (
     await w.id.addMembers(w.adapter, c1, [{...ada, ssnLast4: '9999'}])
   )[0];
   assert.notEqual(a.personNo, b.personNo);
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const props = await w.id.proposals(sup, b.id);
   assert.equal(props.length, 1);
   assert.equal(props[0].personNo, a.personNo);
@@ -158,13 +234,13 @@ test('person numbers: a different last four is a different person, offered as a 
 
 test('person numbers: only a supervisor can confirm or undo, a reason is required, and history is kept', async () => {
   const w = await world();
-  const [c0, c1] = w.seeded.caseIds;
+  const [c0, c1] = w.caseIds;
   const a = (await w.id.addMembers(w.adapter, c0, [ada]))[0];
   const b = (
     await w.id.addMembers(w.adapter, c1, [{...ada, ssnLast4: '9999'}])
   )[0];
-  const sup = await w.P('supervisor@demo.example'),
-    rev = await w.P('reviewer2@demo.example');
+  const sup = await w.P('supervisor'),
+    rev = await w.P('reviewer2');
   await assert.rejects(
     w.id.confirm(rev, b.id, {personNo: a.personNo, reason: 'same person'}),
     {status: 403},
@@ -209,12 +285,12 @@ test('person numbers: only a supervisor can confirm or undo, a reason is require
 
 test('person lookup shows only the cases the caller may open, and says how many it left out', async () => {
   const w = await world();
-  const [c0, c1] = w.seeded.caseIds;
+  const [c0, c1] = w.caseIds;
   const a = (await w.id.addMembers(w.adapter, c0, [ada]))[0];
   await w.id.addMembers(w.adapter, c1, [ada]);
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   assert.equal((await w.id.person(sup, a.personNo)).cases.length, 2);
-  const r1 = await w.P('reviewer1@demo.example');
+  const r1 = await w.P('reviewer1');
   const seen = await w.id.person(r1, a.personNo);
   assert.equal(seen.cases.length + seen.hiddenCases, 2);
   assert.ok(seen.hiddenCases >= 1);
@@ -224,8 +300,8 @@ test('person lookup shows only the cases the caller may open, and says how many 
 
 test('members: only the intake account can add; bad input is refused', async () => {
   const w = await world();
-  const [c0] = w.seeded.caseIds;
-  const rev = await w.P('reviewer1@demo.example');
+  const [c0] = w.caseIds;
+  const rev = await w.P('reviewer1');
   await assert.rejects(w.id.addMembers(rev, c0, [ada]), {status: 403});
   await assert.rejects(
     w.id.addMembers(w.adapter, c0, [{...ada, dob: '1980-02-30'}]),

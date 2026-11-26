@@ -25,7 +25,6 @@ import {KeyRound} from 'lucide-react';
 import {ClerkSignIn, clerkClientConfigured} from './clerk_auth';
 import {PasskeyHelp} from './passkey_help';
 import {SignInFrame} from './sign_in_frame';
-import {PUBLIC_POLICY_GLOSSARY_PATH} from '../../../shared/public_policy_glossary.js';
 
 /** Plain messages for a failed return from the agency's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
@@ -390,11 +389,6 @@ export function Auth({onDone}: {onDone: () => void}) {
             </details>
           )}
         {mode === 'off' && !S.pub?.ownerLocalSignIn && Err()}
-        <p className="mt-6 border-t pt-4 text-sm">
-          <a className="usa-link" href={PUBLIC_POLICY_GLOSSARY_PATH}>
-            Public benefits glossary
-          </a>
-        </p>
       </Frame>
     );
   }

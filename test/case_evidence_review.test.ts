@@ -14,6 +14,7 @@ import {once} from 'node:events';
 import {createServer} from 'node:net';
 import {test} from 'node:test';
 import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {workCase} from './case_work_fixture.js';
 import {
   caseEvidenceFixture,
@@ -121,11 +122,15 @@ test(
       await e.app.close();
       await e.db.close();
     });
+    const scenario = await createCaseEligibilityScenario(e);
     const {caseId, path, okay, reviewer, supervisor} =
-      await caseEvidenceFixture(e);
-    const earlier = await caseEvidenceFixture(e, 2, '2026-09');
-    const other = await e.signin('reviewer2@demo.example');
-    const approval = await proposeWageRule(e);
+      await caseEvidenceFixture(e, scenario);
+    const earlier = await caseEvidenceFixture(e, scenario, 2, '2026-09');
+    const other = await e.signin(
+      scenario.emails.reviewerTwo,
+      scenario.password,
+    );
+    const approval = await proposeWageRule(e, scenario);
     assert.deepEqual(
       (await okay<EvidenceSheet>(reviewer, 'GET', path)).requirements,
       [],
@@ -140,7 +145,7 @@ test(
     );
     assert.equal((await e.call({}, 'GET', path)).status, 401);
     assert.equal((await e.call(other, 'GET', path)).status, 403);
-    const foreignId = e.seeded.caseIds[1];
+    const foreignId = scenario.caseIds[1];
     await e.db.query('UPDATE cases SET agency_id=$1 WHERE id=$2', [
       'second-fixture-agency',
       foreignId,
@@ -327,7 +332,7 @@ test(
         documentId: duplicate.documentId,
       },
     );
-    assert.equal(unclear.status, 'unconfirmed');
+    assert.equal(unclear.status, 'unconfirmed', JSON.stringify(unclear));
     assert.equal(unclear.suggestion, undefined);
     const unscanned = await okay<UploadReply>(
       reviewer,
@@ -335,23 +340,37 @@ test(
       uploadPath,
       original,
     );
-    // A newer version that never finished its scan stays quarantined. Since migration 017 the database refuses a clean version without a scan receipt, so a newer version that is still quarantined is the only way the latest version lacks one.
-    await e.db.query(
-      `INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by)
-       SELECT $1,document_id,agency_id,2,file_name,media_type,size_bytes,content_hash,content,uploaded_by
-       FROM case_document_versions WHERE document_id=$2 AND version=1`,
-      [randomUUID(), unscanned.documentId],
-    );
-    const noReceipt = await e.call(supervisor, 'POST', `${path}/extract`, {
-      ...extractionRequest,
-      documentId: unscanned.documentId,
-      version: 2,
+    // Keep the pending version and its scanner job in the same test transaction.
+    const scanReference = randomUUID();
+    await e.db.transaction(async tx => {
+      await tx.query(
+        `INSERT INTO case_document_versions
+          (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by,
+           scan_status,scan_provider,scan_reference)
+         SELECT $1,document_id,agency_id,2,file_name,media_type,size_bytes,content_hash,content,uploaded_by,
+           'pending','test-pending',$3
+         FROM case_document_versions WHERE document_id=$2 AND version=1`,
+        [randomUUID(), unscanned.documentId, scanReference],
+      );
+      await tx.query(
+        `INSERT INTO document_scan_jobs
+          (id,agency_id,document_id,version,provider_id,provider_reference)
+         SELECT $1,agency_id,document_id,2,'test-pending',$3
+         FROM case_document_versions WHERE document_id=$2 AND version=2`,
+        [randomUUID(), unscanned.documentId, scanReference],
+      );
     });
-    assert.equal(noReceipt.status, 409);
-    assert.equal(
-      (noReceipt.json as {error: string}).error,
-      'evidence_version_changed',
+    const noReceipt = await okay<ExtractReply>(
+      supervisor,
+      'POST',
+      `${path}/extract`,
+      {
+        ...extractionRequest,
+        documentId: unscanned.documentId,
+        version: 2,
+      },
     );
+    assert.equal(noReceipt.status, 'no_scan_receipt');
     const extracted = await okay<ExtractReply>(
       supervisor,
       'POST',
@@ -779,11 +798,7 @@ test(
     });
     await workCase(
       e.svc,
-      await e.auth.principalOf(
-        e.seeded.ids['reviewer1@demo.example'],
-        2,
-        new Date(),
-      ),
+      await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date()),
       caseId,
     );
     await okay(supervisor, 'POST', `/api/cases/${caseId}/clearance`, {

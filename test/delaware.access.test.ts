@@ -13,7 +13,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {apiEnv, enrollPasskey} from './support.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {
+  createTestActor,
+  createTestActors,
+  type TestActor,
+} from './actor_fixture.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import {roleName, type AgencyConfig} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
@@ -32,41 +36,46 @@ interface AccessRow {
 }
 const BG = 'breakglass@demo.example';
 const BG_PASSWORD = randomBytes(24).toString('base64url');
+const testPassword = () => `${randomBytes(24).toString('base64url')}Aa9!`;
 const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
 };
 
 test('disabling an account ends its sessions at once and is logged; you cannot disable yourself', async () => {
-  const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
-  const rev = await e.signin('reviewer1@demo.example');
+  const w = await twoAdmins();
+  const e = w.e;
+  const admin = w.actors.admin.signIn();
+  const rev = w.actors.reviewer1.signIn();
+  const [adminJar, reviewerJar] = await Promise.all([admin, rev]);
   assert.equal(
-    (await e.call(rev, 'GET', '/api/auth/me')).json.authenticated,
+    (await e.call(reviewerJar, 'GET', '/api/auth/me')).json.authenticated,
     true,
   );
-  const users = (await e.call(admin, 'GET', '/api/admin/users'))
+  const users = (await e.call(adminJar, 'GET', '/api/admin/users'))
     .json as AdminUser[];
   const target = users.find(u => u.email === 'reviewer1@demo.example')!;
   const self = users.find(u => u.email === 'admin@demo.example')!;
   assert.equal(
-    (await e.call(admin, 'POST', `/api/admin/users/${self.id}/disable`)).status,
+    (await e.call(adminJar, 'POST', `/api/admin/users/${self.id}/disable`))
+      .status,
     400,
   );
   assert.equal(
-    (await e.call(rev, 'POST', `/api/admin/users/${target.id}/disable`)).status,
+    (await e.call(reviewerJar, 'POST', `/api/admin/users/${target.id}/disable`))
+      .status,
     403,
     'a reviewer cannot disable accounts',
   );
   assert.equal(
     (
-      await e.call(admin, 'POST', `/api/admin/users/${target.id}/disable`, {
+      await e.call(adminJar, 'POST', `/api/admin/users/${target.id}/disable`, {
         reason: 'left the unit',
       })
     ).status,
     200,
   );
   assert.equal(
-    (await e.call(rev, 'GET', '/api/auth/me')).json.authenticated,
+    (await e.call(reviewerJar, 'GET', '/api/auth/me')).json.authenticated,
     false,
     'the signed-in reviewer is signed out on the very next request',
   );
@@ -84,9 +93,10 @@ test('disabling an account ends its sessions at once and is logged; you cannot d
 });
 
 test('access report lists exactly the users and roles in the system; a role change shows in it and in the audit trail', async () => {
-  const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
-  const aud = await e.signin('auditor@demo.example');
+  const w = await twoAdmins();
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
+  const aud = await w.actors.auditor.signIn();
   const users = (await e.call(admin, 'GET', '/api/admin/users'))
     .json as AdminUser[];
   const rep1 = (await e.call(aud, 'GET', '/api/reports/access'))
@@ -104,7 +114,7 @@ test('access report lists exactly the users and roles in the system; a role chan
   assert.equal(
     (
       await e.call(
-        await e.signin('reviewer2@demo.example'),
+        await w.actors.reviewer2.signIn(),
         'GET',
         '/api/reports/access',
       )
@@ -122,7 +132,7 @@ test('access report lists exactly the users and roles in the system; a role chan
     ).find(x => x.id === t.id)!.roles,
     /^qc_reviewer$/,
   );
-  const sess = await e.signin('reviewer2@demo.example');
+  const sess = await w.actors.reviewer2.signIn();
   assert.equal(
     (
       await e.call(admin, 'POST', `/api/admin/users/${t.id}/roles`, {
@@ -152,11 +162,12 @@ test('access report lists exactly the users and roles in the system; a role chan
 });
 
 test('break-glass: not configured means refused', async () => {
-  const off = await apiEnv();
+  const w = await twoAdmins();
+  const off = w.e;
   assert.equal(
     (
       await off.call(
-        await off.signin('admin@demo.example'),
+        await w.actors.admin.signIn(),
         'POST',
         '/api/break-glass/requests',
         {reason: 'systems are down and nobody can sign in'},
@@ -167,8 +178,9 @@ test('break-glass: not configured means refused', async () => {
 });
 
 test('break-glass: needs two other people to enable; time-limited; closing turns it off; all logged', async () => {
-  const e = await apiEnv(withBG);
-  const admin = await e.signin('admin@demo.example');
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
   assert.equal(
     (await e.call(admin, 'GET', '/api/break-glass/state')).json.accountExists,
     false,
@@ -222,30 +234,30 @@ async function assertTwoOtherApprovers(
   id: string,
   statusOf: () => Promise<string>,
 ) {
-  const approve = async (email: string) =>
+  const approve = async (actor: TestActor) =>
     e.call(
-      await e.signin(email),
+      await actor.signIn(),
       'POST',
       `/api/break-glass/requests/${id}/approve`,
       {reason: APPROVE_REASON},
     );
   assert.equal(
-    (await approve('admin@demo.example')).status,
+    (await approve(e.actors.admin)).status,
     403,
     'requester cannot approve',
   );
-  assert.equal((await approve('director@demo.example')).json.enabled, false);
+  assert.equal((await approve(e.actors.director)).json.enabled, false);
   assert.equal(await statusOf(), 'disabled', 'one approval is not enough');
   for (const [who, code, why] of [
-    ['director@demo.example', 409, 'the same person cannot approve twice'],
+    [e.actors.director, 409, 'the same person cannot approve twice'],
     [
-      'auditor@demo.example',
+      e.actors.auditor,
       403,
       'the independent auditor never approves what it audits',
     ],
   ] as const)
     assert.equal((await approve(who)).status, code, why);
-  const a2 = await approve('securitymgr@demo.example');
+  const a2 = await approve(e.actors.securityManager);
   assert.equal(a2.json.enabled, true);
   assert.equal(await statusOf(), 'active');
   const hrs = (Date.parse(a2.json.expiresAt) - Date.now()) / 3_600_000;
@@ -256,7 +268,17 @@ async function assertTwoOtherApprovers(
   );
 }
 
-type Env = Awaited<ReturnType<typeof apiEnv>>;
+type TestActors = {
+  admin: TestActor;
+  admin2: TestActor;
+  securityManager: TestActor;
+  director: TestActor;
+  auditor: TestActor;
+  reviewer1: TestActor;
+  reviewer2: TestActor;
+  policy: TestActor;
+};
+type Env = Awaited<ReturnType<typeof apiEnv>> & {actors: TestActors};
 type Jar = Awaited<ReturnType<Env['signin']>>;
 const REQUEST_REASON = 'identity provider outage, no one can sign in';
 const APPROVE_REASON = 'Confirmed the outage with the help desk';
@@ -284,9 +306,9 @@ async function turnOnBreakGlass(e: Env, admin: Jar): Promise<string> {
     reason: REQUEST_REASON,
   });
   const rqId = (rq.json as {id: string}).id;
-  for (const who of ['director@demo.example', 'securitymgr@demo.example'])
+  for (const who of [e.actors.director, e.actors.securityManager])
     await e.call(
-      await e.signin(who),
+      await who.signIn(),
       'POST',
       `/api/break-glass/requests/${rqId}/approve`,
       {reason: APPROVE_REASON},
@@ -308,7 +330,7 @@ async function closeRows(e: Env) {
 
 /** The enable, roles and sign-in reset routes each refuse the account with 403 and a deny row, and change nothing. */
 async function assertAdminRoutesRefuse(e: Env, admin: Jar, id: string) {
-  const sm = await e.signin('securitymgr@demo.example');
+  const sm = await e.actors.securityManager.signIn();
   const tries = [
     {who: admin, path: 'enable', body: {reason: 'maintenance'}},
     {who: admin, path: 'roles', body: {roles: ['qc_director']}},
@@ -360,8 +382,9 @@ async function assertOtherAccountsTurnOffAndOn(e: Env, admin: Jar) {
 }
 
 test('the admin routes cannot turn the break-glass account on, change its roles or reset its sign-in; turning it off ends its use at once; each step is logged (F2, CWE-863; NIST 800-53 AC-2(3), AC-14)', async () => {
-  const e = await apiEnv(withBG);
-  const admin = await e.signin('admin@demo.example');
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
   const {id, statusOf} = await provisionBreakGlass(e, admin);
   await assertAdminRoutesRefuse(e, admin, id);
   assert.equal(await statusOf(), 'disabled', 'still turned off');
@@ -383,8 +406,9 @@ test('the admin routes cannot turn the break-glass account on, change its roles 
 });
 
 test('turning an account off needs a reason, and the message says what to enter; a stop with no open request names the account (PR #89 second review, item 1; NIST 800-53 AC-2, AU-3)', async () => {
-  const e = await apiEnv(withBG);
-  const admin = await e.signin('admin@demo.example');
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
   const {id, statusOf} = await provisionBreakGlass(e, admin);
   await turnOnBreakGlass(e, admin);
   for (const body of [undefined, {}, {reason: ' x '}]) {
@@ -415,8 +439,9 @@ test('turning an account off needs a reason, and the message says what to enter;
 });
 
 test('a break-glass stop changes the account, its request, its sessions and the log together, or none of them (PR #89 second review, item 1; third review, item 4)', async () => {
-  const e = await apiEnv(withBG);
-  const admin = await e.signin('admin@demo.example');
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
   const {statusOf, id} = await provisionBreakGlass(e, admin);
   const rqId = await turnOnBreakGlass(e, admin);
   const signedIn = await e.call({}, 'POST', '/api/auth/login', {
@@ -461,14 +486,6 @@ test('a break-glass stop changes the account, its request, its sessions and the 
 
 /** The requester and the two approvers, as the break-glass service sees them, and a reader for a request's status and approvers. */
 async function bgPeople(e: Env) {
-  const as = async (email: string) => {
-    const {id} = (
-      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-        email,
-      ])
-    ).rows[0];
-    return e.auth.principalOf(id, 2, new Date());
-  };
   const request = async (id: string) => {
     const r = (
       await e.db.query<{status: string; approvals: string}>(
@@ -480,10 +497,10 @@ async function bgPeople(e: Env) {
     return {status: r.status, approvers: by.sort()};
   };
   return {
-    asker: await as('admin@demo.example'),
+    asker: e.actors.admin.principal,
     approvers: [
-      await as('director@demo.example'),
-      await as('securitymgr@demo.example'),
+      e.actors.director.principal,
+      e.actors.securityManager.principal,
     ],
     request,
   };
@@ -505,10 +522,11 @@ const refusedCleanly = (r: PromiseSettledResult<unknown>) => {
 };
 
 test('a close at the same moment as the second approval always leaves the account off and the request ended (PR #89 third review, item 1)', async () => {
-  const e = await apiEnv(withBG);
+  const w = await twoAdmins(withBG);
+  const e = w.e;
   const {statusOf} = await provisionBreakGlass(
     e,
-    await e.signin('admin@demo.example'),
+    await w.actors.admin.signIn(),
   );
   const {asker, approvers, request} = await bgPeople(e);
   const [first, second] = approvers;
@@ -534,10 +552,11 @@ test('a close at the same moment as the second approval always leaves the accoun
 });
 
 test('two first approvals at the same moment both count, so the account turns on (PR #89 third review, item 1)', async () => {
-  const e = await apiEnv(withBG);
+  const w = await twoAdmins(withBG);
+  const e = w.e;
   const {statusOf} = await provisionBreakGlass(
     e,
-    await e.signin('admin@demo.example'),
+    await w.actors.admin.signIn(),
   );
   const {asker, approvers, request} = await bgPeople(e);
   const {id} = await e.bg.request(asker, REQUEST_REASON);
@@ -556,12 +575,13 @@ test('two first approvals at the same moment both count, so the account turns on
 });
 
 test('account messages say what to do next, in positive words (docs/COPY_STANDARD.md, Errors)', async () => {
-  const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
-  const rev = await e.signin('reviewer1@demo.example');
+  const w = await twoAdmins();
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
+  const rev = await w.actors.reviewer1.signIn();
   const adminId = (
     await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-      'admin@demo.example',
+      w.actors.admin.email,
     ])
   ).rows[0].id;
   const said = async (
@@ -688,31 +708,62 @@ interface RoleGrantRow {
 }
 /** A role request id that is a valid UUID but names no request. */
 const NO_REQUEST = '00000000-0000-4000-8000-0000000000ff';
-/** The demo agency with a second administrator and the person who decides role requests (gate HG-14), each signed in with a fresh passkey, and helpers to read accounts, requests and the audit log. */
+/** Explicit agency accounts for the role-grant and account-security tests, with helpers to read requests and audit rows. */
 async function twoAdmins(mut?: (c: AgencyConfig) => void) {
   const e = await apiEnv(mut);
   // The administrator role comes from the settings: the privileged role that holds user:admin.
   const adminRole = e.cfg.accountManagement.privilegedRoles.find(r =>
     roleDef(e.cfg, r).permissions.includes('user:admin'),
   )!;
-  const admin2Id = await e.auth.createUser({
-    email: 'admin2@demo.example',
-    name: 'Second Admin',
-    password: DEMO_PASSWORD,
-    roles: [adminRole],
-    provisionedBy: 'seed',
-  });
-  const admin = await e.signin('admin@demo.example');
-  const admin2 = await e.signin('admin2@demo.example');
   // The decider's role comes from the settings: the required role of gate HG-14.
   const deciderRole = e.auth.policy.gate('HG-14').requiredRole;
-  const smEmail = (
-    await e.db.query<{email: string}>(
-      "SELECT u.email FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE ur.role_id=$1 AND u.status='active' ORDER BY u.email LIMIT 1",
-      [deciderRole],
-    )
-  ).rows[0].email;
-  const sm = await e.signin(smEmail);
+  const actors = await createTestActors(e, {
+    admin: {
+      email: 'admin@demo.example',
+      name: 'Test administrator',
+      roles: [adminRole],
+    },
+    admin2: {
+      email: 'admin2@demo.example',
+      name: 'Second test administrator',
+      roles: [adminRole],
+    },
+    securityManager: {
+      email: 'securitymgr@demo.example',
+      name: 'Test security manager',
+      roles: [deciderRole],
+    },
+    director: {
+      email: 'director@demo.example',
+      name: 'Test QC director',
+      roles: ['qc_director'],
+    },
+    auditor: {
+      email: 'auditor@demo.example',
+      name: 'Test security auditor',
+      roles: ['security_auditor'],
+    },
+    reviewer1: {
+      email: 'reviewer1@demo.example',
+      name: 'Test QC reviewer one',
+      roles: ['qc_reviewer'],
+    },
+    reviewer2: {
+      email: 'reviewer2@demo.example',
+      name: 'Test QC reviewer two',
+      roles: ['qc_reviewer'],
+    },
+    policy: {
+      email: 'policy@demo.example',
+      name: 'Test policy staff',
+      roles: ['policy_staff'],
+    },
+  });
+  const testEnv: Env = {...e, actors};
+  const admin = await actors.admin.signIn();
+  const admin2 = await actors.admin2.signIn();
+  const smEmail = actors.securityManager.email;
+  const sm = await actors.securityManager.signIn();
   const idOf = async (email: string) =>
     (
       await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
@@ -781,17 +832,18 @@ async function twoAdmins(mut?: (c: AgencyConfig) => void) {
       ],
     );
   return {
-    e,
+    e: testEnv,
     adminRole,
     deciderRole,
     admin,
     admin2,
     sm,
     smEmail,
-    smId: await idOf(smEmail),
+    smId: actors.securityManager.id,
     insert,
-    adminId: await idOf('admin@demo.example'),
-    admin2Id,
+    adminId: actors.admin.id,
+    admin2Id: actors.admin2.id,
+    actors,
     idOf,
     rolesOf,
     grantRows,
@@ -822,7 +874,7 @@ test('an administrator who makes an account with a privileged role gets the acco
   assert.equal(pending[0].requestedBy, w.adminId);
   assert.deepEqual(pending[0].roles, [w.adminRole]);
   assert.equal(
-    (await w.grants(await w.e.signin('reviewer1@demo.example'))).status,
+    (await w.grants(await w.actors.reviewer1.signIn())).status,
     403,
     'only administrators and the decider see role requests',
   );
@@ -847,11 +899,7 @@ test('only the role of gate HG-14 decides: an administrator, the QC director and
   const gid = made.json.roleGrant!.id;
   const body = {decision: 'approve', reason: 'I need a second account'};
   // The administrator who asked, another administrator, and a person with neither role.
-  for (const who of [
-    w.admin,
-    w.admin2,
-    await w.e.signin('director@demo.example'),
-  ]) {
+  for (const who of [w.admin, w.admin2, await w.actors.director.signIn()]) {
     const r = await w.decide(who, gid, body);
     assert.equal(r.status, 403);
     assert.equal(r.json.error, 'forbidden');
@@ -940,7 +988,7 @@ test("the security manager with a fresh second factor approves: the roles apply,
   const w = await twoAdmins();
   const pid = await w.idOf('policy@demo.example');
   const before = await w.rolesOf(pid);
-  const sess = await w.e.signin('policy@demo.example');
+  const sess = await w.actors.policy.signIn();
   const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
     roles: [...before, w.adminRole],
   });
@@ -1210,7 +1258,7 @@ test("a request in another agency's rows is not listed, and deciding it gives 40
 test('a person without the decider role who tries to decide gets 403 and a deny row (SEC-101(c), gate HG-14)', async () => {
   const w = await twoAdmins();
   const {gid} = await askAdminRoleForPolicy(w);
-  const rev = await w.e.signin('reviewer1@demo.example');
+  const rev = await w.actors.reviewer1.signIn();
   const r = await w.decide(rev, gid, {decision: 'approve', reason: 'Fine'});
   assert.equal(r.status, 403);
   assert.equal(
@@ -1267,7 +1315,7 @@ test('a role change that removes one role and adds a privileged one removes it n
     ).status,
     200,
   );
-  const sess = await w.e.signin('policy@demo.example');
+  const sess = await w.actors.policy.signIn();
   const r = await w.send(w.admin, 'POST', `/api/admin/users/${pid}/roles`, {
     roles: [keep, w.adminRole],
   });
@@ -1350,7 +1398,7 @@ test('a twoPersonControl field sent to the account route is dropped, so the priv
   const made = await w.send(w.admin, 'POST', '/api/admin/users', {
     email: 'sneaky@demo.example',
     name: 'Sneaky Admin',
-    password: 'Long-Enough-Passphrase-2026!',
+    password: testPassword(),
     roles: [w.adminRole],
     twoPersonControl: true,
   });
@@ -1362,14 +1410,12 @@ test('a twoPersonControl field sent to the account route is dropped, so the priv
 test('two security managers approving the same request at the same moment: one succeeds, the other gets 409, and the roles and the decision are written once (SEC-101(c), gate HG-14)', async () => {
   const w = await twoAdmins();
   // A second person with the decider's role.
-  await w.e.auth.createUser({
+  const secondSecurityManager = await createTestActor(w.e, {
     email: 'sm2@demo.example',
-    name: 'Second Security Manager',
-    password: DEMO_PASSWORD,
+    name: 'Second test security manager',
     roles: [w.deciderRole],
-    provisionedBy: 'seed',
   });
-  const sm2 = await w.e.signin('sm2@demo.example');
+  const sm2 = await secondSecurityManager.signIn();
   const {pid, before, gid} = await askAdminRoleForPolicy(w);
   const body = {decision: 'approve', reason: 'Covers system administration'};
   const both = await Promise.all([
@@ -1524,8 +1570,9 @@ test('approval is refused when the administrator who sent the request is no long
 });
 
 test('the break-glass account is created turned off in the same INSERT, and its creation row says so (SEC-101(c); server/auth/break_glass.ts)', async () => {
-  const e = await apiEnv(withBG);
-  const admin = await e.signin('admin@demo.example');
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  const admin = await w.actors.admin.signIn();
   const {id, statusOf} = await provisionBreakGlass(e, admin);
   assert.equal(await statusOf(), 'disabled');
   const made = (
@@ -1748,12 +1795,10 @@ test('an account made with only privileged roles waits turned off with no role, 
 test('a hand role change that removes the role of gate HG-14 from its last active holder is refused with 409 and a deny row; turning that account off is allowed, its row says lastDecider, the security role is told, and admin:create makes a new one (gate HG-14; NIST 800-53 AC-2(3), AC-2(h))', async () => {
   const w = await twoAdmins();
   // A third person receives security notices, so only the HG-14 rule is in play.
-  await w.e.auth.createUser({
+  await createTestActor(w.e, {
     email: 'auditor2@demo.example',
-    name: 'Second Auditor',
-    password: DEMO_PASSWORD,
+    name: 'Second test auditor',
     roles: [w.e.cfg.accountManagement.fallbackRoles[0]],
-    provisionedBy: 'seed',
   });
   const keep = await w.rolesOf(w.smId);
   const other = keep.filter(r => r !== w.deciderRole);
@@ -1942,20 +1987,17 @@ test('a sender turned off between the first check and the approval transaction i
 test('with a second active holder of gate HG-14, removing the role from one applies, and turning one off writes no lastDecider marker (gate HG-14)', async () => {
   const w = await twoAdmins();
   // A third person receives security notices, so only the HG-14 rule is in play.
-  await w.e.auth.createUser({
+  await createTestActor(w.e, {
     email: 'auditor2@demo.example',
-    name: 'Second Auditor',
-    password: DEMO_PASSWORD,
+    name: 'Second test auditor',
     roles: [w.e.cfg.accountManagement.fallbackRoles[0]],
-    provisionedBy: 'seed',
   });
-  const sm2 = await w.e.auth.createUser({
+  const secondSecurityManager = await createTestActor(w.e, {
     email: 'sm2@demo.example',
-    name: 'Second Security Manager',
-    password: DEMO_PASSWORD,
+    name: 'Second test security manager',
     roles: [w.deciderRole],
-    provisionedBy: 'seed',
   });
+  const sm2 = secondSecurityManager.id;
   const plain = Object.keys(w.e.cfg.roles).find(
     r =>
       roleDef(w.e.cfg, r).kind === 'human' &&
@@ -1980,8 +2022,19 @@ test('with a second active holder of gate HG-14, removing the role from one appl
 
 test('a new account must set its own password before anything else: the server refuses other calls and the second sign-in step, checks the rules, clears the flag and logs it (walkthrough F1)', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
-  const temp = 'Temporary-Pass-Phrase-2026';
+  const adminRole = Object.keys(e.cfg.roles).find(r =>
+    roleDef(e.cfg, r).permissions.includes('user:admin'),
+  );
+  assert.ok(
+    adminRole,
+    'the test state must name its account administrator role',
+  );
+  const adminAccount = await createTestActor(e, {
+    name: 'Test account administrator',
+    roles: [adminRole],
+  });
+  const admin = await adminAccount.signIn();
+  const temp = testPassword();
   // A role that is not privileged, so the account works at once.
   const role = Object.keys(e.cfg.roles).find(
     r =>
@@ -2134,8 +2187,9 @@ test('the first administrator from admin:create must also set their own password
 });
 
 test('approving emergency access needs a written reason and a fresh second sign-in step, each refusal is logged, and the reason is kept (review finding A; NIST 800-53 AC-5)', async () => {
-  const e = await apiEnv(withBG);
-  await provisionBreakGlass(e, await e.signin('admin@demo.example'));
+  const w = await twoAdmins(withBG);
+  const e = w.e;
+  await provisionBreakGlass(e, await w.actors.admin.signIn());
   const {asker, approvers, request} = await bgPeople(e);
   const {id} = await e.bg.request(asker, REQUEST_REASON);
   const [first] = approvers;
@@ -2189,13 +2243,14 @@ test('a fully signed-in session adds a sign-in method only with a fresh second s
     ];
     c.auth.mfa.appCodeReason = 'Test: shared devices on the floor';
   });
-  const email = 'reviewer1@demo.example';
-  const jar = await e.signin(email);
-  const uid = (
-    await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-      email,
-    ])
-  ).rows[0].id;
+  const reviewer = await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const email = reviewer.email;
+  const jar = await reviewer.signIn();
+  const uid = reviewer.id;
   await e.db.query(
     'UPDATE sessions SET mfa_at = now() - make_interval(mins => $2) WHERE user_id=$1',
     [uid, e.cfg.auth.mfa.stepUpMinutes + 5],

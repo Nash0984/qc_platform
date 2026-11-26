@@ -9,11 +9,11 @@
  * Data handled: public policy text, staff notes and, when a person comes from a case, that case's id. Questions go to policy chat, which removes Social Security numbers before storing. Nothing is kept in the browser.
  * Access: case:read:assigned, config:read or param:propose to read, ask and flag; param:propose to set up profiles and load editions; the HG-7 director step to decide a flag. Enforced by App and the server.
  */
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName, canOpen} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
-import {Copy, Search, X} from 'lucide-react';
+import {BookOpen, Copy, Search, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -32,6 +32,13 @@ import {
   Panel,
 } from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import ManualSetup from '@/components/app/manual_setup';
 import PolicyChat from '@/pages/policy_chat';
 import './manual.css';
@@ -49,25 +56,45 @@ export default function Manual({
   const [chatContext, setChatContext] = useState<
     {section: string; title: string} | undefined
   >();
+  const [readerOpen, setReaderOpen] = useState(false);
+  const pendingChatFocus = useRef(false);
+  const [manualId, setManualId] = useState('');
   const [tab, setTab] = useUrlTab('read', [
     'read',
     ...(mayRead ? ['flags'] : []),
     ...(has('param:propose') ? ['setup'] : []),
   ]);
+  const changeTab = (next: string) => {
+    if (next !== 'read') setReaderOpen(false);
+    setTab(next);
+  };
   const askSection = (page?: ManualPage) => {
-    setChatContext(
-      page ? {section: page.section, title: page.title} : undefined,
-    );
-    window.requestAnimationFrame(() => {
-      const composer = document.getElementById('chat-q');
-      composer?.scrollIntoView({
-        block: 'center',
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'auto'
-          : 'smooth',
-      });
-      composer?.focus({preventScroll: true});
-    });
+    if (!page) {
+      setChatContext(undefined);
+      return;
+    }
+    setChatContext({section: page.section, title: page.title});
+    pendingChatFocus.current = true;
+    setReaderOpen(false);
+  };
+  const returnToSection = (sectionId: string) => {
+    setReaderOpen(true);
+    let attempts = 60;
+    const reveal = () => {
+      const section = document.getElementById(`s-${sectionId}`);
+      if (section) {
+        section.scrollIntoView({
+          block: 'start',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'auto'
+            : 'smooth',
+        });
+        section.focus({preventScroll: true});
+      } else if (attempts-- > 0) {
+        window.requestAnimationFrame(reveal);
+      }
+    };
+    window.requestAnimationFrame(reveal);
   };
   return (
     <div className="pm-manual">
@@ -75,7 +102,7 @@ export default function Manual({
         title="Living policy manual"
         sub="Read policy, ask questions, and see the rules and case calculations QC uses."
       />
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="pm-manual-tabs mb-4">
           <TabsTrigger value="read">Read and ask</TabsTrigger>
           {mayRead && (
@@ -97,7 +124,21 @@ export default function Manual({
                   <p className="pm-chat-kicker">Manual and rules engine</p>
                   <h2 className="text-xl font-bold">Ask about policy</h2>
                 </div>
-                <span className="pm-chat-status">Advisory only</span>
+                <div className="pm-chat-panel-actions">
+                  <span className="pm-chat-status">Advisory only</span>
+                  {mayRead && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="pm-reader-trigger"
+                      aria-expanded={readerOpen}
+                      onClick={() => setReaderOpen(true)}
+                    >
+                      <BookOpen aria-hidden="true" size={16} />
+                      Open policy reader
+                    </Button>
+                  )}
+                </div>
               </div>
               <p className="mb-3 mt-1 text-sm text-muted-foreground">
                 Answers cite policy and use QC’s rules engine. A person makes
@@ -115,18 +156,7 @@ export default function Manual({
                       size="sm"
                       className="px-0"
                       onClick={() => {
-                        const section = document.getElementById(
-                          `s-${chatContext.section}`,
-                        );
-                        section?.scrollIntoView({
-                          block: 'start',
-                          behavior: matchMedia(
-                            '(prefers-reduced-motion: reduce)',
-                          ).matches
-                            ? 'auto'
-                            : 'smooth',
-                        });
-                        section?.focus({preventScroll: true});
+                        returnToSection(chatContext.section);
                       }}
                     >
                       Return to section
@@ -147,22 +177,56 @@ export default function Manual({
                 contextCaseId={caseId}
                 sectionContext={chatContext}
               />
-            </aside>
-            <div id="manual-reader" className="min-w-0" tabIndex={-1}>
-              {mayRead ? (
-                <Reader
-                  caseId={caseId}
-                  toSetup={() => setTab('setup')}
-                  onAsk={askSection}
-                />
-              ) : (
+              {!mayRead && (
                 <Banner>
                   You can ask about policy here. Reading loaded manual editions
                   requires your agency’s manual access permission.
                 </Banner>
               )}
-            </div>
+            </aside>
           </div>
+          {mayRead && (
+            <Sheet open={readerOpen} onOpenChange={setReaderOpen}>
+              <SheetContent
+                id="manual-reader"
+                className="pm-reader-sheet pm-manual overflow-y-auto"
+                onCloseAutoFocus={event => {
+                  if (!pendingChatFocus.current) return;
+                  pendingChatFocus.current = false;
+                  event.preventDefault();
+                  window.requestAnimationFrame(() => {
+                    const composer = document.getElementById('chat-q');
+                    composer?.scrollIntoView({
+                      block: 'center',
+                      behavior: matchMedia('(prefers-reduced-motion: reduce)')
+                        .matches
+                        ? 'auto'
+                        : 'smooth',
+                    });
+                    composer?.focus({preventScroll: true});
+                  });
+                }}
+              >
+                <SheetHeader className="pm-reader-sheet-head">
+                  <SheetTitle>Policy reader</SheetTitle>
+                  <SheetDescription>
+                    Browse loaded editions and follow each section’s linked
+                    rules. Asking about a section returns you to this
+                    conversation.
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="pm-reader-sheet-body">
+                  <Reader
+                    selectedId={manualId}
+                    onSelectId={setManualId}
+                    caseId={caseId}
+                    toSetup={() => changeTab('setup')}
+                    onAsk={askSection}
+                  />
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
         </TabsContent>
         {mayRead && (
           <TabsContent value="flags">
@@ -260,10 +324,14 @@ function sectionMatches(p: ManualPage, query: string) {
 }
 
 function Reader({
+  selectedId,
+  onSelectId,
   caseId,
   toSetup,
   onAsk,
 }: {
+  selectedId: string;
+  onSelectId: (id: string) => void;
   caseId?: string;
   toSetup: () => void;
   onAsk: (page?: ManualPage) => void;
@@ -272,7 +340,6 @@ function Reader({
     useApi<{id: string; family: string; edition: string; status: string}[]>(
       '/api/manual/books',
     );
-  const [id, setId] = useState('');
   if (books.loading) return <Loading />;
   if (books.error) return <ErrorBox e={books.error} />;
   if (!books.data?.length)
@@ -291,7 +358,9 @@ function Reader({
       </Empty>
     );
   const cur =
-    id || books.data.find(b => b.status === 'current')?.id || books.data[0].id;
+    selectedId ||
+    books.data.find(b => b.status === 'current')?.id ||
+    books.data[0].id;
   const currentBook = books.data.find(b => b.id === cur) ?? books.data[0];
   const editions = books.data.filter(b => b.family === currentBook.family);
   return (
@@ -309,7 +378,7 @@ function Reader({
           label="Manual"
           value={cur}
           onChange={(v: string) => {
-            setId(v);
+            onSelectId(v);
             onAsk();
           }}
           className="w-full sm:max-w-md"
@@ -328,7 +397,7 @@ function Reader({
         status={currentBook.status}
         editions={editions}
         onSelectEdition={editionId => {
-          setId(editionId);
+          onSelectId(editionId);
           onAsk();
         }}
       />

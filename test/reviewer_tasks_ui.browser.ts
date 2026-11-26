@@ -5,7 +5,7 @@
  * @file Exercises task-first guidance and case handoffs in the built app.
  * @module reviewer_tasks_ui.browser
  * @remarks
- * Data handled: isolated synthetic fixtures only.
+ * Data handled: isolated test records only.
  * Access: normal test sign-in; never bypasses application authentication.
  */
 import {test} from 'node:test';
@@ -15,6 +15,7 @@ import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {CaseData} from '../server/domain/cases.js';
 import {
   prioritizeReviewerTasks,
@@ -30,16 +31,17 @@ test('a reviewer opens the next task and returns to the worklist across screen s
       'TEST_DATABASE_URL',
       'TEST_DATABASE_URL_DIRECT',
     ].every(key => !process.env[key]),
-    'Browser checks require isolated synthetic storage.',
+    'Browser checks require isolated test storage.',
   );
   const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 2});
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   try {
-    const jar = await e.signin('reviewer1@demo.example');
-    const reviewer = e.seeded.ids['reviewer1@demo.example'];
+    const jar = await e.signin(scenario.emails.reviewerOne, scenario.password);
+    const reviewer = scenario.ids.reviewerOne;
     const fixtures = (
       await e.db.query<{id: string; data: string}>(
         'SELECT id, data FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
@@ -61,13 +63,13 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     await e.db.query(
       "INSERT INTO hitl_tasks (id,agency_id,gate_id,kind,case_id,required_role,assignee_id,payload) VALUES ($1,$2,'HG-2','suggestion',$3,'qc_reviewer',$4,$5)",
       [
-        'synthetic-reviewer-decision',
+        'test-reviewer-decision',
         e.cfg.agencyId,
         fixtures[1].id,
         reviewer,
         JSON.stringify({
-          note: 'Synthetic suggestion: verify income evidence.',
-          rules: ['Check the synthetic source before deciding.'],
+          note: 'Test suggestion: verify income evidence.',
+          rules: ['Check the test source before deciding.'],
         }),
       ],
     );
@@ -302,19 +304,20 @@ test('a reviewer opens the next task and returns to the worklist across screen s
       .getByText('Enter the reason for your decision.', {exact: true})
       .first()
       .waitFor();
-    const other = await e.signin('reviewer2@demo.example');
+    const other = await e.signin(
+      scenario.emails.reviewerTwo,
+      scenario.password,
+    );
     const denied = await e.call(
       other,
       'POST',
-      '/api/hitl/synthetic-reviewer-decision/decide',
-      {accept: true, reason: 'Synthetic cross-user attempt'},
+      '/api/hitl/test-reviewer-decision/decide',
+      {accept: true, reason: 'Test cross-user attempt'},
     );
     assert.equal(denied.status, 403);
     await page
       .getByLabel('Reason for this model suggestion decision', {exact: true})
-      .fill(
-        'Synthetic source reviewed; suggestion rejected after evidence check.',
-      );
+      .fill('Test source reviewed; suggestion rejected after evidence check.');
     await page
       .getByRole('button', {name: 'Reject model suggestion', exact: true})
       .click();
@@ -322,30 +325,30 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     const decided = (
       await e.db.query<{status: string; decision: string}>(
         'SELECT status,decision FROM hitl_tasks WHERE id=$1',
-        ['synthetic-reviewer-decision'],
+        ['test-reviewer-decision'],
       )
     ).rows[0];
     assert.deepEqual(decided, {status: 'decided', decision: 'rejected'});
     const remaining = await e.call(jar, 'GET', '/api/my-tasks');
     assert.ok(
       !(remaining.json as ReviewerTask[]).some(task =>
-        task.key.includes('synthetic-reviewer-decision'),
+        task.key.includes('test-reviewer-decision'),
       ),
     );
     await e.db.query(
       "INSERT INTO hitl_tasks (id,agency_id,gate_id,kind,case_id,required_role,assignee_id,payload) VALUES ($1,$2,'HG-4','intake-exception',$3,'qc_reviewer',$4,$5)",
       [
-        'synthetic-intake-decision',
+        'test-intake-decision',
         e.cfg.agencyId,
         fixtures[1].id,
         reviewer,
-        JSON.stringify({note: 'Synthetic incoming record requires review.'}),
+        JSON.stringify({note: 'Test incoming record requires review.'}),
       ],
     );
     await page.goto(`${BASE_URL}/#/case/${fixtures[1].id}?tab=overview`);
     await page
       .getByLabel('Reason for this intake exception decision', {exact: true})
-      .fill('Synthetic incoming record verified against its source.');
+      .fill('Test incoming record verified against its source.');
     await page
       .getByRole('button', {name: 'Accept intake exception', exact: true})
       .click();
@@ -353,15 +356,14 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     const intake = (
       await e.db.query<{status: string; decision: string}>(
         'SELECT status,decision FROM hitl_tasks WHERE id=$1',
-        ['synthetic-intake-decision'],
+        ['test-intake-decision'],
       )
     ).rows[0];
     assert.deepEqual(intake, {status: 'decided', decision: 'accepted'});
     // A supervisor return remains more important than either task deadline.
     const returned = fixtures[0];
     const data = JSON.parse(returned.data) as CaseData;
-    data.returnComment =
-      'Verify synthetic income evidence before resubmitting.';
+    data.returnComment = 'Verify test income evidence before resubmitting.';
     await e.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
       returned.id,
       JSON.stringify(data),

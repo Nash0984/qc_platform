@@ -60,7 +60,7 @@ To add top matter to a new file:
 To add a script:
 
 1. Put a checks or admin script in `scripts/`. Put a developer tool in `tools/`. Give it top matter like any source file.
-2. Add a `package.json` script for it, named `area:action` (`db:check`, `perf:load`). Pass arguments after `--`, as in `npm run perf:check -- 80`.
+2. Add a `package.json` script for it, named `area:action` (for example, `db:check`). Pass arguments after `--` when the command accepts them.
 3. Delete a one-off job after it runs. Git history keeps it, and [the changelog](CHANGELOG.md) says what it did.
 4. Keep scripts written during analysis or a chat session out of the repo, unless they get a `package.json` script.
 5. Run a new `check:*` script from `scripts/verify.sh` with `npm run --silent check:<name>`. If the gate runs it another way (`check:api` runs as a test in `npm test`), list it in `NOT_IN_VERIFY` in `scripts/check_scripts.ts` with where it runs. `npm run check:scripts` fails on a `check:*` script that is in neither place, and on an entry the gate already runs.

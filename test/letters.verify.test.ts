@@ -6,13 +6,14 @@
  * @module letters.verify.test
  * @see X-13.1; X-13.2; X-13.3; X-13.5
  * @remarks
- * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
+ * Data handled: isolated test records with fabricated names and mailing addresses in merged letters.
  * Access: enforced by the application under test; the tests run as supervisor, policy staff and reviewer roles.
  */
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {LetterService} from '../server/domain/letters.js';
 import {
   browserEnv,
@@ -88,45 +89,64 @@ async function approveLetter(
 }
 
 async function world(mut?: (c: AgencyConfig) => void) {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const e = await apiEnv(c => {
     c.workflow.stateHolidays = [];
     mut?.(c);
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const lang = new LanguageAccessService(db, cfg, audit);
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 6});
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const admin = await createTestActor(e, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
+  const ids = {...scenario.ids, policy: policy.id, admin: admin.id};
+  const P = (role: keyof typeof ids): Promise<Principal> =>
+    e.auth.principalOf(ids[role], 2, new Date());
+  const lang = new LanguageAccessService(e.db, e.cfg, e.audit);
   const letters = new LetterService(
-    db,
-    cfg,
-    audit,
+    e.db,
+    e.cfg,
+    e.audit,
     lang,
-    new NoticeClockService(db, cfg, audit),
-    new AlertService(db, cfg, audit),
+    new NoticeClockService(e.db, e.cfg, e.audit),
+    new AlertService(e.db, e.cfg, e.audit),
   );
-  const sup = await P('supervisor@demo.example');
+  const sup = await P('supervisor');
   await addEnglish(lang, sup);
-  const policy = await P('policy@demo.example');
-  const r1 = await P('reviewer1@demo.example');
-  const cases = await svc.list(r1);
+  await lang.setOption(sup, 'service_type', 'phone', {
+    label: 'Phone interpretation',
+    enabled: true,
+    sortOrder: 1,
+  });
+  await lang.setOption(sup, 'context', 'interview', {
+    label: 'Interview',
+    enabled: true,
+    sortOrder: 1,
+  });
+  const policyPrincipal = await P('policy');
+  const r1 = await P('reviewerOne');
+  const cases = await e.svc.list(r1);
   const approve = (over: Record<string, unknown> = {}) =>
-    approveLetter(letters, {policy, sup}, over);
+    approveLetter(letters, {policy: policyPrincipal, sup}, over);
   const setAddress = (caseId: string, address: string) =>
-    setCaseAddress(db, caseId, address);
+    setCaseAddress(e.db, caseId, address);
   return {
     letters,
     lang,
-    svc,
-    db,
+    svc: e.svc,
+    db: e.db,
     P,
     sup,
-    policy,
+    policy: policyPrincipal,
     r1,
     cases,
     approve,
     setAddress,
-    cfg,
-    audit,
+    cfg: e.cfg,
+    audit: e.audit,
   };
 }
 /** Letters cannot be dated before today, so these tests use a fixed future day. */
@@ -189,7 +209,7 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
 
 test('an agency branding override appears in the generated notice and printed return address', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const admin = await w.P('admin');
   const whiteLabel = new WhiteLabelService(w.db, w.cfg, w.audit);
   const saved = await whiteLabel.branding();
   await whiteLabel.updateBranding(admin, {
@@ -381,7 +401,7 @@ test('a batch and its print and mail-house files follow case access, and the add
   await w.approve();
   await w.setAddress(w.cases[0].id, ADDR_OK);
   await w.setAddress(w.cases[1].id, ADDR_OK);
-  const r2 = await w.P('reviewer2@demo.example');
+  const r2 = await w.P('reviewerTwo');
   const run = await w.letters.generate(w.r1, {
     items: [
       {caseId: w.cases[0].id, kind: 'verification_request'},
@@ -517,7 +537,7 @@ test('an interpreter request takes the review number staff know and keeps the ca
 test("language choices and interpreter requests follow the case's own access: other staff are refused and logged, and the list leaves out their cases (F3, CWE-639)", async () => {
   const w = await world();
   const own = w.cases[0].id;
-  const r2 = await w.P('reviewer2@demo.example');
+  const r2 = await w.P('reviewerTwo');
   const pref = {
     writtenLanguage: 'es',
     needsInterpreter: true,
@@ -566,7 +586,7 @@ test("language choices and interpreter requests follow the case's own access: ot
 test("the interpreter request list leaves out other people's cases before its row limit, so a page of them never hides a request the person may see (F3 review, CWE-639)", async () => {
   const w = await world();
   const own = w.cases[0].id;
-  const r2 = await w.P('reviewer2@demo.example');
+  const r2 = await w.P('reviewerTwo');
   const ask = {language: 'es', serviceType: 'phone', context: 'interview'};
   const mine = await w.lang.createRequest(r2, ask);
   // More newer requests on reviewer1's case than the list returns in one page.
@@ -629,7 +649,7 @@ async function callbackWorld(t: {after: (fn: () => void) => void}) {
 test("callbacks follow the case's own access: other call staff cannot queue, claim or close one, the list leaves out their cases, and each refusal is logged (F3 review, CWE-639)", async t => {
   const w = await callbackWorld(t);
   const {calls, own, listed} = w;
-  const r2 = await w.P('reviewer2@demo.example');
+  const r2 = await w.P('reviewerTwo');
   await assert.rejects(
     () => calls.requestCallback(r2, {caseId: own.id}),
     forbidden,
@@ -658,14 +678,14 @@ test('the callback list uses the same rule as claim and finish, so a grade read 
   // Grades from the agency's own settings: the higher grade reads the lower one.
   const [upper, reads] = Object.entries(w.cfg.gradeReads)[0];
   await w.db.query('UPDATE users SET grade=$2 WHERE email=$1', [
-    'reviewer1@demo.example',
+    'reviewer.one@example.test',
     reads[0],
   ]);
   await w.db.query('UPDATE users SET grade=$2 WHERE email=$1', [
-    'reviewer2@demo.example',
+    'reviewer.two@example.test',
     upper,
   ]);
-  const r2 = await w.P('reviewer2@demo.example');
+  const r2 = await w.P('reviewerTwo');
   const cb = await w.calls.requestCallback(w.r1, {caseId: w.own.id});
   // The grade read is on: reviewer2 may view the household's language choice on the case.
   await w.lang.preference(r2, w.own.id);
@@ -676,7 +696,7 @@ test('the callback list uses the same rule as claim and finish, so a grade read 
 
 test("a statewide reader's request list needs no case filter and shows every request; a unit reader sees only its unit's (PR #89 second review, item 2)", async () => {
   const w = await world();
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   const all = (
     await w.db.query<{id: string; email: string}>(
       'SELECT c.id, u.email FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1',
@@ -694,7 +714,7 @@ test("a statewide reader's request list needs no case filter and shows every req
     });
   // reviewer2 leaves the supervisor's unit, so their cases are outside it.
   await w.db.query('UPDATE users SET supervisor_id=NULL WHERE email=$1', [
-    'reviewer2@demo.example',
+    'reviewer.two@example.test',
   ]);
   const ctx = {db: w.db, agencyId: w.cfg.agencyId, policy: new Policy(w.cfg)};
   assert.equal(await readableCaseIds(ctx, dir), null, 'no case list is read');
@@ -711,7 +731,7 @@ test("a statewide reader's request list needs no case filter and shows every req
   );
   assert.deepEqual(
     await seen(w.sup),
-    ids(e => e !== 'reviewer2@demo.example'),
+    ids(e => e !== 'reviewer.two@example.test'),
   );
 });
 
@@ -722,7 +742,7 @@ test("an agency-wide reader's interpreter request and callback lists never show 
     Object.keys(w.cfg.roles).find(r =>
       w.cfg.roles[r].permissions.includes(perm),
     )!;
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   const p = {...dir, roles: [...dir.roles, holds('call:handle')]};
   assert.equal(w.calls.policy.readsEveryCase(p), true);
   // A copy of one of this agency's cases, filed under another agency, with a request and a callback in this agency that name it.

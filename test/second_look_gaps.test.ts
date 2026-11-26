@@ -24,7 +24,11 @@ import {
 import {loadRuleList} from '../server/domain/second_look_rules.js';
 import {productionHealth} from '../server/domain/second_look_evidence.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
-import type {Principal} from '../server/policy/permissions.js';
+import {createTestActor} from './actor_fixture.js';
+import {
+  createAssignedCaseScenario,
+  createCaseEligibilityScenario,
+} from './case_eligibility_scenario.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
@@ -49,92 +53,25 @@ const MONTH = '2026-09';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
-  const t = (
-    await e.db.query<{
-      id: string;
-      agency_id: string;
-      review_no: string;
-      case_number: string;
-      household_id: string | null;
-      client_id: string | null;
-      case_type: string;
-      sample_month: string;
-      office: string;
-      stage: number;
-      reviewer_id: string | null;
-      ew_ref: string | null;
-      assigned_date: unknown;
-      due_date: unknown;
-      data: string;
-      item8: number | null;
-      error_amount: number | null;
-      cleared_by: string | null;
-      cleared_at: Date | null;
-      transmitted_at: Date | null;
-      version: number;
-      created_at: Date;
-      stage_entered_at: Date;
-      kind: string;
-    }>(
-      'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
-    )
-  ).rows[0];
-  for (let i = 0; i < 12; i++)
-    await e.db.query(
-      'INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
-      [
-        randomUUID(),
-        agency,
-        `G-${i}`,
-        `G${1000 + i}`,
-        'Active',
-        MONTH,
-        t.office,
-        t.reviewer_id,
-        t.due_date,
-        t.data,
-      ],
-    );
-  const mk = async (
-    id: string,
-    role: string,
-    supervisor: string | null = null,
-  ): Promise<Principal> => {
-    await e.db.query(
-      "INSERT INTO users (id, agency_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)",
-      [id, agency, `${id}@example.test`, `Name ${id}`, supervisor],
-    );
-    await e.db.query(
-      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
-      [id, role],
-    );
-    return {
-      id,
-      kind: 'human',
-      roles: [role],
-      aal: 2,
-      office: null,
-      mfaAt: new Date(),
-    };
-  };
-  const sup = await mk('sup-1', 'qc_supervisor');
-  const rev = await mk('rev-1', 'qc_reviewer', 'sup-1');
-  await mk('rev-9', 'qc_reviewer');
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 12,
+    sampleMonth: MONTH,
+  });
+  const agency = e.cfg.agencyId;
+  const sup = await e.auth.principalOf(scenario.ids.supervisor, 2, new Date());
+  const rev = await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
   return {
     e,
     agency,
     svc: new SecondLookService(e.db, e.cfg, e.audit, e.qc),
     sup,
     rev,
-    mk,
+    scenario,
   };
 }
 
 test('production health is the share of flagged cases whose final QC result is an error, for this exact list file only; nothing judged is null not zero', async () => {
-  const {e, agency, svc} = await world();
+  const {e, agency, svc, sup} = await world();
   const sha = createHash('sha256').update(text).digest('hex');
   assert.deepEqual(await productionHealth(e.db, e.cfg, 'x_budget05.csv', sha), {
     labelled: 0,
@@ -172,8 +109,8 @@ test('production health is the share of flagged cases whose final QC result is a
     )
   ).rows[0].prediction_id;
   await e.db.query(
-    "INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,'reviewed_corrected','sup-1')",
-    [randomUUID(), agency, run.id, pid],
+    "INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,'reviewed_corrected',$5)",
+    [randomUUID(), agency, run.id, pid, sup.id],
   );
   const h = await productionHealth(e.db, e.cfg, 'x_budget05.csv', sha);
   assert.equal(h.labelled, 3, 'the open case is not counted');
@@ -190,9 +127,10 @@ test('production health is the share of flagged cases whose final QC result is a
 });
 
 test('the supervisor sees only their own reviewers; others are refused', async () => {
-  const {svc, sup, rev} = await world();
+  const {svc, sup, rev, scenario} = await world();
   assert.deepEqual(await svc.myReviewers(sup), [
-    {id: 'rev-1', name: 'Name rev-1'},
+    {id: scenario.ids.reviewerOne, name: 'Test Reviewer One'},
+    {id: scenario.ids.reviewerTwo, name: 'Test Reviewer Two'},
   ]);
   await assert.rejects(
     () => svc.myReviewers(rev),
@@ -202,8 +140,13 @@ test('the supervisor sees only their own reviewers; others are refused', async (
 
 test('case history is for screen readers who can read the case; the work-list reviewer never gets it', async () => {
   const e = await apiEnv();
-  const dir = await e.signin('director@demo.example'),
-    rev = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
+  const director = await createTestActor(e, {
+    name: 'Test Case Director',
+    roles: ['qc_director'],
+  });
+  const dir = await director.signIn();
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const id = (await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1'))
     .rows[0].id;
   assert.equal(
@@ -221,29 +164,18 @@ test('case history is for screen readers who can read the case; the work-list re
 
 test('while a list is live its health is computed on the server and a supplied figure is ignored; proposals and evidence carry names', async () => {
   const {e, agency, sup} = await world();
-  const admin = await (async () => {
-    await e.db.query(
-      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','Sam Admin','human','active')",
-      [agency],
-    );
-    await e.db.query(
-      "INSERT INTO user_roles (user_id, role_id) VALUES ('adm-1','system_admin')",
-    );
-    return {
-      id: 'adm-1',
-      kind: 'human',
-      roles: ['system_admin'],
-      aal: 2,
-      office: null,
-      mfaAt: new Date(),
-    } as Principal;
-  })();
+  const adminActor = await createTestActor(e, {
+    email: 'admin@example.test',
+    name: 'Sam Admin',
+    roles: ['system_admin'],
+  });
+  const admin = adminActor.principal;
   const {SecondLookSettingsService} =
     await import('../server/domain/second_look_settings.js');
   const {syntheticCases} = await import('./second_look_evidence_fixture.js');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
-  const ev = await insertEvidence(e.db, agency, FILE, 'core', 'sup-1');
+  const ev = await insertEvidence(e.db, agency, FILE, 'core', sup.id);
   const p = await settings.propose(admin, {
     enabled: true,
     listFile: FILE,
@@ -251,25 +183,14 @@ test('while a list is live its health is computed on the server and a supplied f
     reason: 'Turn the screen on for the pilot',
     evidenceId: ev,
   });
-  await e.db.query(
-    'INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,$5,$6)',
-    ['dir-1', agency, 'd@example.test', 'Dee Director', 'human', 'active'],
-  );
-  await e.db.query(
-    "INSERT INTO user_roles (user_id, role_id) VALUES ('dir-1','qc_director')",
-  );
-  await settings.decide(
-    {
-      id: 'dir-1',
-      kind: 'human',
-      roles: ['qc_director'],
-      aal: 2,
-      office: null,
-      mfaAt: new Date(),
-    },
-    p.id,
-    {approve: true, note: 'Approved for the pilot'},
-  );
+  const directorActor = await createTestActor(e, {
+    name: 'Dee Director',
+    roles: ['qc_director'],
+  });
+  await settings.decide(directorActor.principal, p.id, {
+    approve: true,
+    note: 'Approved for the pilot',
+  });
   const r = await settings.evidence.prepare(admin, {
     listFile: FILE,
     roles: 'core',
@@ -297,5 +218,4 @@ test('while a list is live its health is computed on the server and a supplied f
       .preparedByName,
     'Sam Admin',
   );
-  void sup;
 });

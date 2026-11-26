@@ -12,39 +12,31 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {SecondLookService} from '../server/domain/second_look_service.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
-import type {Principal} from '../server/policy/permissions.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
-  const mk = async (id: string, role: string): Promise<Principal> => {
-    await e.db.query(
-      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
-      [id, agency, `${id}@example.test`, id],
-    );
-    await e.db.query(
-      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
-      [id, role],
-    );
-    return {
-      id,
-      kind: 'human',
-      roles: [role],
-      aal: 2,
-      office: null,
-      mfaAt: new Date(),
-    };
-  };
-  const admin = await mk('adm-1', 'system_admin'),
-    director = await mk('dir-1', 'qc_director'),
-    director2 = await mk('dir-2', 'qc_director');
+  const agency = e.cfg.agencyId;
+  const adminActor = await createTestActor(e, {
+    name: 'Test Administrator',
+    roles: ['system_admin'],
+  });
+  const directorActor = await createTestActor(e, {
+    name: 'Test Director One',
+    roles: ['qc_director'],
+  });
+  const directorTwoActor = await createTestActor(e, {
+    name: 'Test Director Two',
+    roles: ['qc_director'],
+  });
+  const admin = adminActor.principal;
+  const director = directorActor.principal;
+  const director2 = directorTwoActor.principal;
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit),
     svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const on = async () => {
@@ -89,8 +81,8 @@ test('one director switches the screen off at once; the row is flagged, audited 
     {
       emergency: true,
       status: 'active',
-      proposed_by: 'dir-1',
-      decided_by: 'dir-1',
+      proposed_by: director.id,
+      decided_by: director.id,
     },
   );
   assert.equal(
@@ -182,8 +174,16 @@ test('turning the screen back on after an emergency off still needs evidence and
 
 test('the emergency off works over the API for the director only', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example');
+  const adminActor = await createTestActor(e, {
+    name: 'Test API Administrator',
+    roles: ['system_admin'],
+  });
+  const directorActor = await createTestActor(e, {
+    name: 'Test API Director',
+    roles: ['qc_director'],
+  });
+  const admin = await adminActor.signIn();
+  const dir = await directorActor.signIn();
   assert.equal(
     (
       await e.call(admin, 'POST', '/api/second-look/settings/emergency-off', {

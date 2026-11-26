@@ -20,7 +20,7 @@ import {
   type Finding,
 } from '../server/domain/findings.js';
 import {QcRules} from '../server/domain/qc_rules.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {
   EXCLUDED_CAUSE,
@@ -505,7 +505,7 @@ describe('the Add a finding form: nothing starts chosen and every item is requir
 });
 
 describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regulation states it', () => {
-  const qc = new QcRules(seedRuleSet(), 'US');
+  const qc = new QcRules(ruleSetFromSourceFiles(), 'US');
   // A sample month inside the OBBB window; every exclusion record is in force then.
   const MONTH = '2025-09';
   const met = (
@@ -522,7 +522,7 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
 
   test('every exclusion names a rule record in force, and asks for each yes-or-no fact its record reads', () => {
     for (const [rule, questions] of Object.entries(EXCLUSIONS)) {
-      const r = seedRuleSet().resolve(rule, {
+      const r = ruleSetFromSourceFiles().resolve(rule, {
         rulesInForceOn: '2025-09-01',
         jurisdiction: 'US',
       }).rule;
@@ -784,7 +784,7 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     // The day count comes from qc.variance_exclusion.new_provision_days: a record of 90 days ends the window on 2025-10-02.
     const shorter = new QcRules(
       new RuleSet(
-        seedRuleSet()
+        ruleSetFromSourceFiles()
           .all()
           .map(r =>
             r.id === 'qc.variance_exclusion.new_provision_days'
@@ -933,7 +933,7 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
   test('only the exclusion record not in force reads as "not in force": a missing day-count record or an unknown jurisdiction is a rule error that names the fix', () => {
     const noDays = new QcRules(
       new RuleSet(
-        seedRuleSet()
+        ruleSetFromSourceFiles()
           .all()
           .filter(r => r.id !== 'qc.variance_exclusion.new_provision_days'),
       ),
@@ -948,7 +948,7 @@ describe('7 CFR 275.12(d)(2) variance exclusions: each test record as the regula
     );
     assert.throws(
       () =>
-        new QcRules(seedRuleSet(), 'ZZ').exclusionTest(
+        new QcRules(ruleSetFromSourceFiles(), 'ZZ').exclusionTest(
           {rule: 'qc.variance_excl.federal_source_info', facts: {}},
           MONTH,
           [],

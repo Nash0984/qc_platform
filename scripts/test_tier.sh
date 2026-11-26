@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 tier="${1:-all}"
 keep='access.matrix|routes.guard'
 fast() {
-  grep -LE "apiEnv|bootWorld|seedDemo" test/*.test.ts
+  grep -LE "apiEnv|bootWorld" test/*.test.ts
   grep -lE "$keep" test/*.test.ts | grep -E "$keep"
 }
 all() { ls test/*.test.ts; }

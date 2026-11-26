@@ -132,7 +132,7 @@ export class AuthService {
     supervisorId?: string;
     viaIdp?: boolean;
     /** Where the account came from. "scim" and "sign_in" accounts belong to the agency's identity provider: no platform password, roles from provider groups. */
-    provisionedBy?: 'admin' | 'sign_in' | 'scim' | 'seed';
+    provisionedBy?: 'admin' | 'sign_in' | 'scim';
     givenName?: string;
     familyName?: string;
     /** True only where another two-person control already covers the grant: the break-glass account is turned on only after two other people approve (server/auth/break_glass.ts). */

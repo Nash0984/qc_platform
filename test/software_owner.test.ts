@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verifies explicit software ownership, full human capabilities, safe bootstrap, MFA, solo approvals and tenant isolation using synthetic fixtures.
+ * @file Verifies explicit software ownership, full human capabilities, safe bootstrap, MFA, solo approvals and tenant isolation using isolated test accounts.
  * @module software_owner.test
  * @remarks
- * Data handled: synthetic accounts only, in isolated test storage.
+ * Data handled: test accounts only, in isolated test storage.
  * Access: exercises trusted owner setup and rejects ownership from ordinary account or provider provisioning.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {apiEnv} from './support.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {createTestActor, createTestActors} from './actor_fixture.js';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {Policy, type Principal} from '../server/policy/permissions.js';
@@ -29,7 +30,7 @@ test('software ownership grants every human capability without bypassing MFA or 
   cfg.softwareOwnership.soloApproval = false;
   const policy = new Policy(cfg);
   const owner: Principal = {
-    id: 'synthetic-owner',
+    id: 'test-owner',
     kind: 'human',
     roles: ['software_owner'],
     aal: 2,
@@ -98,19 +99,18 @@ test('an owner-only account can review privileged-role requests without solo app
     cfg.softwareOwnership.localSignIn = true;
   });
   try {
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      'admin@demo.example',
-    );
-    const ownerId = e.seeded.ids['admin@demo.example'];
+    const actors = await createTestActors(e, {
+      owner: {name: 'Test owner candidate', roles: ['system_admin']},
+      policy: {name: 'Test policy staff', roles: ['policy_staff']},
+    });
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
+    const ownerId = actors.owner.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
       [ownerId, 'software_owner'],
     );
-    const owner = await e.signin('admin@demo.example');
-    const targetId = e.seeded.ids['policy@demo.example'];
+    const owner = await actors.owner.signIn();
+    const targetId = actors.policy.id;
     const requestId = '00000000-0000-4000-8000-000000000099';
     await e.db.query(
       'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -174,19 +174,18 @@ test('explicit solo owner role-grant approval records one actor and the exceptio
     cfg.softwareOwnership.localSignIn = true;
   });
   try {
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      'admin@demo.example',
-    );
-    const ownerId = e.seeded.ids['admin@demo.example'];
+    const actors = await createTestActors(e, {
+      owner: {name: 'Test owner candidate', roles: ['system_admin']},
+      policy: {name: 'Test policy staff', roles: ['policy_staff']},
+    });
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
+    const ownerId = actors.owner.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
       [ownerId, 'software_owner'],
     );
-    const owner = await e.signin('admin@demo.example');
-    const targetId = e.seeded.ids['policy@demo.example'];
+    const owner = await actors.owner.signIn();
+    const targetId = actors.policy.id;
     const requestId = '00000000-0000-4000-8000-000000000101';
     await e.db.query(
       'INSERT INTO role_grant_requests (id, agency_id, user_id, roles, roles_at_request, requested_by) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -206,7 +205,7 @@ test('explicit solo owner role-grant approval records one actor and the exceptio
       `/api/admin/role-grants/${requestId}/decide`,
       {
         decision: 'approve',
-        reason: 'Synthetic owner approval with the explicit solo exception',
+        reason: 'Test owner approval with the explicit solo exception',
       },
     );
     assert.equal(result.status, 200, JSON.stringify(result.json));
@@ -233,7 +232,7 @@ test('explicit solo owner role-grant approval records one actor and the exceptio
     assert.deepEqual(JSON.parse(audit.rows[0].detail), {
       request: requestId,
       decision: 'approve',
-      reason: 'Synthetic owner approval with the explicit solo exception',
+      reason: 'Test owner approval with the explicit solo exception',
       roles: ['policy_staff', 'security_manager'],
       gate: 'HG-14',
       soloApprovalEnabled: true,
@@ -260,28 +259,22 @@ test('owner decisions distinguish independent approvals, refusals and protected 
     cfg.softwareOwnership.localSignIn = true;
   });
   try {
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      'admin@demo.example',
-    );
-    const ownerId = e.seeded.ids['admin@demo.example'];
+    const actors = await createTestActors(e, {
+      owner: {name: 'Test owner candidate', roles: ['system_admin']},
+      policy: {name: 'Test policy staff', roles: ['policy_staff']},
+    });
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
+    const ownerId = actors.owner.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
       [ownerId, 'software_owner'],
     );
-    const owner = await e.signin('admin@demo.example');
-    const requester = 'synthetic-other-administrator';
-    await e.db.query(
-      "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,'other-admin@example.test','Synthetic other administrator','human','active')",
-      [requester, e.cfg.agencyId],
-    );
-    await e.db.query(
-      "INSERT INTO user_roles (user_id, role_id) VALUES ($1,'system_admin')",
-      [requester],
-    );
-    const target = e.seeded.ids['policy@demo.example'];
+    const owner = await actors.owner.signIn();
+    const requester = await createTestActor(e, {
+      name: 'Independent test administrator',
+      roles: ['system_admin'],
+    });
+    const target = actors.policy.id;
     const request = async (
       id: string,
       userId: string,
@@ -304,7 +297,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
     await request(
       independent,
       target,
-      requester,
+      requester.id,
       ['policy_staff', 'security_manager'],
       ['policy_staff'],
     );
@@ -315,7 +308,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
       {
         decision: 'approve',
         reason:
-          'Synthetic owner independently reviews another administrator request',
+          'Test owner independently reviews another administrator request',
       },
     );
     assert.equal(approved.status, 200, JSON.stringify(approved.json));
@@ -335,7 +328,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
           `/api/admin/role-grants/${refused}/decide`,
           {
             decision: 'refuse',
-            reason: 'Synthetic owner declines this requested role change',
+            reason: 'Test owner declines this requested role change',
           },
         )
       ).status,
@@ -366,7 +359,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
     await request(
       self,
       ownerId,
-      requester,
+      requester.id,
       ['software_owner', 'security_manager'],
       ['software_owner'],
     );
@@ -376,7 +369,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
       `/api/admin/role-grants/${self}/decide`,
       {
         decision: 'approve',
-        reason: 'Synthetic attempt to change the owner own roles',
+        reason: 'Test attempt to change the owner own roles',
       },
     );
     assert.equal(selfDecision.status, 403);
@@ -414,15 +407,20 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
     cfg.softwareOwnership.localSignIn = true;
   });
   try {
-    const email = 'admin@demo.example';
+    const actors = await createTestActors(e, {
+      owner: {name: 'Test owner candidate', roles: ['system_admin']},
+      reviewer: {name: 'Test QC reviewer', roles: ['qc_reviewer']},
+    });
+    const ownerAccount = actors.owner;
+    const email = ownerAccount.email;
     const user = (
       await e.db.query<{id: string; password_hash: string}>(
         'SELECT id, password_hash FROM users WHERE agency_id=$1 AND email=$2',
         [e.cfg.agencyId, email],
       )
     ).rows[0];
-    assert.ok(user, 'the synthetic administrator fixture must exist');
-    const earlier = await e.signin(email);
+    assert.ok(user, 'the owner candidate account must exist');
+    const earlier = await ownerAccount.signIn();
     const [, claimed] = await Promise.all([
       e.auth.setRoles(user.id, ['system_admin'], user.id, true),
       claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, email),
@@ -451,7 +449,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
           e.db,
           e.audit,
           e.cfg.agencyId,
-          'reviewer1@demo.example',
+          actors.reviewer.email,
         ),
       /already has a software owner/,
     );
@@ -464,7 +462,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
         () =>
           e.auth.createUser({
             email: `rogue-${viaIdp}@fixture.example`,
-            name: 'Synthetic rejected owner',
+            name: 'Test rejected owner',
             roles: ['software_owner'],
             viaIdp,
           }),
@@ -473,7 +471,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       await assert.rejects(
         () =>
           e.auth.setRoles(
-            e.seeded.ids['reviewer1@demo.example'],
+            actors.reviewer.id,
             ['software_owner'],
             user.id,
             viaIdp,
@@ -493,7 +491,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
         )
       ).rows.length,
     );
-    const jar = await e.signin(email);
+    const jar = await ownerAccount.signIn();
     const principal: Principal = {
       id: user.id,
       kind: 'human',
@@ -517,26 +515,26 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       review.id,
       user.id,
       'keep',
-      'Synthetic solo owner access review',
+      'Test owner access review',
     );
-    const template = await e.call(jar, 'POST', '/api/letter-templates', {
-      kind: 'verification_request',
-      language: 'en',
-      title: 'Synthetic owner notice',
-      summary: 'Synthetic review notice',
-      body: 'Synthetic notice for review {{review_no}}.',
-    });
-    assert.equal(template.status, 200, JSON.stringify(template.json));
     const legalText = new LanguageAccessService(e.db, e.cfg, e.audit);
     await legalText.setLanguage(principal, 'en', {
       label: 'English',
-      tagline: 'Synthetic language assistance text.',
+      tagline: 'Test language assistance text.',
       enabled: true,
     });
+    const template = await e.call(jar, 'POST', '/api/letter-templates', {
+      kind: 'verification_request',
+      language: 'en',
+      title: 'Test owner notice',
+      summary: 'Test review notice',
+      body: 'Test notice for review {{review_no}}.',
+    });
+    assert.equal(template.status, 200, JSON.stringify(template.json));
     await legalText.setSection(principal, 'en', 'fair_hearing', {
-      title: 'Synthetic hearing rights',
-      content: 'Synthetic hearing text, not legal guidance.',
-      source: 'Synthetic fixture',
+      title: 'Test hearing rights',
+      content: 'Test hearing text, not legal guidance.',
+      source: 'Test fixture',
       sortOrder: 1,
       enabled: true,
     });
@@ -551,17 +549,20 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       JSON.stringify(letterApproval.json),
     );
     e.cfg.breakGlass = {email: 'emergency-owner@fixture.example', maxHours: 1};
-    await e.bg.provision(principal, DEMO_PASSWORD + '-emergency');
+    await e.bg.provision(
+      principal,
+      `${randomBytes(24).toString('base64url')}Aa9!`,
+    );
     const emergency = await e.bg.request(
       principal,
-      'Synthetic solo owner emergency authorization',
+      'Test owner emergency authorization',
     );
     assert.equal(
       (
         await e.bg.approve(
           principal,
           emergency.id,
-          'Synthetic explicit solo owner approval',
+          'Test explicit solo owner approval',
         )
       ).enabled,
       true,
@@ -585,15 +586,15 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       assert.ok(me.permissions.includes(permission), permission);
     const proposal = await e.call(jar, 'POST', '/api/access/changes', {
       changes: [{role: 'county_staff', add: ['config:read'], remove: []}],
-      reason: 'Synthetic owner validates the complete solo workflow',
+      reason: 'Test owner validates the complete solo workflow',
       basisKind: 'operational',
-      basisText: 'Synthetic local office settings access',
+      basisText: 'Test local office settings access',
     });
     assert.equal(proposal.status, 200, JSON.stringify(proposal.json));
     const path = `/api/access/changes/${(proposal.json as {id: string}).id}`;
     for (const action of ['approve', 'concur']) {
       const decision = await e.call(jar, 'POST', `${path}/${action}`, {
-        note: 'Synthetic solo owner review with explicit authorization',
+        note: 'Test owner review with explicit authorization',
       });
       assert.equal(decision.status, 200, JSON.stringify(decision.json));
     }
@@ -606,7 +607,9 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       ).rows.length,
     );
     e.cfg.auth.localSignIn = 'off';
-    const invalidCredential = DEMO_PASSWORD + '-invalid';
+    const ownerPassword = ownerAccount.password;
+    assert.ok(ownerPassword, 'the local test owner needs a password');
+    const invalidCredential = `${ownerPassword}-invalid`;
     const login = await e.call({}, 'POST', '/api/auth/login', {
       email,
       password: invalidCredential,
@@ -617,7 +620,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       'owner local fallback still verifies passwords',
     );
     const normal = await e.call({}, 'POST', '/api/auth/login', {
-      email: 'reviewer1@demo.example',
+      email: actors.reviewer.email,
       password: invalidCredential,
     });
     assert.equal(
@@ -631,7 +634,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
       true,
       'owner sign-in cannot be downgraded to app-code MFA by a role setting',
     );
-    const ownerAgain = await e.signin(email);
+    const ownerAgain = await ownerAccount.signIn();
     assert.equal(
       ((await e.call(ownerAgain, 'GET', '/api/auth/me')).json as Me)
         .authenticated,
@@ -647,7 +650,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
           e.db,
           e.audit,
           e.cfg.agencyId,
-          'reviewer1@demo.example',
+          actors.reviewer.email,
           {transferFrom: 'wrong@fixture.example'},
         ),
       /already has/,
@@ -657,7 +660,7 @@ test('trusted owner claim preserves credentials, is idempotent and agency-bound,
         e.db,
         e.audit,
         e.cfg.agencyId,
-        'reviewer1@demo.example',
+        actors.reviewer.email,
         {transferFrom: email},
       ),
       {changed: true},

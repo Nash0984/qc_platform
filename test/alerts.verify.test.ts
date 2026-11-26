@@ -11,25 +11,37 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld, agencyDay} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv, agencyDay} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
 import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 4);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  const env = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(env);
+  const admin = await createTestActor(env, {
+    email: 'alerts.admin@example.test',
+    name: 'Test alerts administrator',
+    roles: ['system_admin'],
+  });
+  const policy = await createTestActor(env, {
+    email: 'alerts.policy@example.test',
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const ids = {...scenario.ids, admin: admin.id, policy: policy.id};
+  const P = (person: keyof typeof ids): Promise<Principal> =>
+    env.auth.principalOf(ids[person], 2, new Date());
   return {
-    alerts: new AlertService(db, cfg, audit),
-    plans: new CorrectiveActionService(db, cfg, audit),
-    svc,
-    db,
+    alerts: new AlertService(env.db, env.cfg, env.audit),
+    plans: new CorrectiveActionService(env.db, env.cfg, env.audit),
+    svc: env.svc,
+    db: env.db,
     P,
-    ids: seeded.ids,
+    ids,
   };
 }
 const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
@@ -37,8 +49,8 @@ const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
 
 test('X-14.1: a deadline trigger the State sets flags a test case, and only that case', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
-  const r1 = await w.P('reviewer1@demo.example');
+  const admin = await w.P('admin');
+  const r1 = await w.P('reviewerOne');
   const cs = await w.svc.list(r1);
   assert.ok(cs.length >= 2);
   await w.db.query('UPDATE cases SET due_date=$2 WHERE id=$1', [
@@ -88,9 +100,9 @@ test('X-14.1: a deadline trigger the State sets flags a test case, and only that
 
 test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after the rule's hours, and not before", async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
-  const pol = await w.P('policy@demo.example');
-  const r1 = await w.P('reviewer1@demo.example');
+  const admin = await w.P('admin');
+  const pol = await w.P('policy');
+  const r1 = await w.P('reviewerOne');
   await w.alerts.createRule(admin, {
     name: 'Plan overdue',
     trigger: 'plan_overdue',
@@ -105,7 +117,7 @@ test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after t
     ownerUserId: r1.id,
   });
   await w.alerts.evaluate(new Date());
-  const director = await w.P('director@demo.example');
+  const director = await w.P('director');
   assert.equal((await w.alerts.inbox(director)).length, 0);
   assert.equal((await w.alerts.inbox(r1)).length, 1);
   await w.alerts.evaluate(new Date(Date.now() + 2 * 3600_000));
@@ -129,7 +141,7 @@ test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after t
 
 test("arbitration: the State QC director is told before a dispute's request is due, once, and not after the request is in", async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const admin = await w.P('admin');
   const c = (
     await rows(
       w,

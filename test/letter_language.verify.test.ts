@@ -11,6 +11,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const KIND = 'verification_request';
 const EN = {
@@ -30,9 +32,14 @@ const ES = {
 
 async function world() {
   const e = await apiEnv();
-  const sup = await e.signin('supervisor@demo.example');
-  const pol = await e.signin('policy@demo.example');
-  const caseId: string = (await e.call(sup, 'GET', '/api/cases')).json[0].id;
+  const scenario = await createCaseEligibilityScenario(e);
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const sup = await e.signin(scenario.emails.supervisor, scenario.password);
+  const pol = await policy.signIn();
+  const caseId = scenario.caseIds[0];
   const lang = async (code: string, label: string, tagline: string) => {
     const r = await e.call(
       sup,

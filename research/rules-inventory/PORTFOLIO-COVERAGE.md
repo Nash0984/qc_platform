@@ -135,19 +135,16 @@ not encode or test them. [CMS §71107 implementation deck
 [CMS ex parte renewal bulletin
 (November 2024)](https://www.medicaid.gov/federal-policy-guidance/downloads/cib11262024.pdf).
 
-### Reconcile earlier renewal evidence into the QC review workflow
+### Earlier renewal evidence reconciliation
 
-The existing source register remains the source of captured evidence. Run
-[`reconcile_renewal_sources.py`](../../tools/dev/reconcile_renewal_sources.py)
-with the restored portable corpus, saved Drive metadata pages, and the
-actual renewal import bundles to regenerate the source-pointer queue. Use a
-fresh `generated-artifacts/` output directory. For Minnesota's income groups,
-include the bundle emitted by the app's `percentageIncomeProposals` function,
-not the UI input data it converts. The queue fingerprints the inputs and
-keeps exact record matches, same-key differences, and unmatched references
-separate. An unmatched reference may have been implemented under a different
-rule ID or representation; it is not proof of a product gap. Neither equal
-file size and extension nor an exact byte match establishes legal equivalence.
+The source register remains the record of captured evidence. An earlier
+review described comparing the restored corpus, saved Drive metadata pages,
+and renewal import bundles. The offline generator and its unrun test have been
+removed; this section preserves historical findings, not a runnable
+regeneration workflow. The earlier comparison kept exact record matches,
+same-key differences, and unmatched references separate. An unmatched
+reference is not proof of a product gap, and neither equal file size and
+extension nor an exact byte match establishes legal equivalence.
 
 | Earlier source record | Destination or remaining gap |
 | --- | --- |

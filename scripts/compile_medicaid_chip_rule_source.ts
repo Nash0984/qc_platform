@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the runtime Medicaid and CHIP renewal seed from the saved source-linked proposals and shared proposal transforms.
- * @module scripts/generate_medicaid_chip_rule_seed
+ * @file Compiles reviewed Medicaid and CHIP renewal proposals into a versioned source-data file.
+ * @module scripts/compile_medicaid_chip_rule_source
  * @remarks
  * Data handled: rule records and cited source excerpts from checked-in policy assets.
- * Access: development build only; writes one versioned rules-as-data file.
+ * Access: explicit rules-data generation; never writes to an application database.
  */
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';

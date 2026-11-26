@@ -11,13 +11,14 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {loadStateConfig, validateInvariants} from '../server/config.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {createTestActor, createTestActors} from './actor_fixture.js';
 import type {AgencyConfig} from '../server/config.js';
 
 const BG = 'breakglass@demo.example';
-const BG_PW = 'Correct-Horse-Battery-Staple-42!';
+const BG_PW = `${randomBytes(24).toString('base64url')}Aa9!`;
 const mode = (m: 'off' | 'break_glass_only' | 'demo') => (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
   c.auth.localSignIn = m;
@@ -28,14 +29,30 @@ const login = (
   password: string,
 ) => e.call({}, 'POST', '/api/auth/login', {email, password});
 async function activeBreakGlass(e: Awaited<ReturnType<typeof apiEnv>>) {
-  await e.auth.createUser({
-    email: BG,
-    name: 'Break-glass administrator',
-    password: BG_PW,
-    roles: ['system_admin'],
-    actorId: 'test',
-    twoPersonControl: true, // made the way BreakGlassService.provision makes it
+  const actors = await createTestActors(e, {
+    admin: {name: 'Test administrator', roles: ['system_admin']},
+    director: {name: 'Test QC director', roles: ['qc_director']},
+    securityManager: {
+      name: 'Test security manager',
+      roles: ['security_manager'],
+    },
   });
+  const {id} = await e.bg.provision(actors.admin.principal, BG_PW);
+  const request = await e.bg.request(
+    actors.admin.principal,
+    'Test setup requires emergency access.',
+  );
+  await e.bg.approve(
+    actors.director.principal,
+    request.id,
+    'Confirmed test setup for emergency access.',
+  );
+  await e.bg.approve(
+    actors.securityManager.principal,
+    request.id,
+    'Confirmed test setup for emergency access.',
+  );
+  return {id, actors};
 }
 
 test('the shipped deployments: demo and training use demo; Delaware keeps the default, break-glass only', () => {
@@ -54,8 +71,13 @@ test('a production deployment cannot let every local account sign in with a pass
 
 test('demo: any local account signs in with its password, and the sign-in screen is told the mode', async () => {
   const e = await apiEnv(mode('demo'));
+  const reviewer = await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
   assert.equal(
-    (await login(e, 'reviewer1@demo.example', DEMO_PASSWORD)).status,
+    (await login(e, reviewer.email, reviewer.password!)).status,
     200,
   );
   assert.equal(
@@ -66,7 +88,12 @@ test('demo: any local account signs in with its password, and the sign-in screen
 
 test('break_glass_only: staff are sent to the State sign-in, the break-glass administrator may use a password, and refusals are logged', async () => {
   const e = await apiEnv(mode('break_glass_only'));
-  const r = await login(e, 'reviewer1@demo.example', DEMO_PASSWORD);
+  const reviewer = await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const r = await login(e, reviewer.email, reviewer.password!);
   assert.equal(r.status, 403);
   assert.equal(r.json.code ?? r.json.error, 'local_signin_off');
   assert.match(r.json.message, /agency account/);
@@ -102,8 +129,13 @@ test('break_glass_only with no break-glass account configured: nobody signs in w
     c.auth.localSignIn = 'break_glass_only';
     delete c.breakGlass;
   });
+  const reviewer = await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
   assert.equal(
-    (await login(e, 'reviewer1@demo.example', DEMO_PASSWORD)).status,
+    (await login(e, reviewer.email, reviewer.password!)).status,
     403,
   );
 });

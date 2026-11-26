@@ -20,13 +20,6 @@ import {DomainError} from './errors.js';
 import {NO_OWNER} from './corrective_actions.js';
 import type {Finding} from './findings.js';
 
-/** The starting causes (X-2.5). The State edits the list; this seeds it only while a State has none. */
-export const STARTING_CAUSES = [
-  'Policy',
-  'Process',
-  'Technology',
-  'Worker',
-] as const;
 const Ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Record_ = z
   .object({
@@ -67,17 +60,6 @@ export class QaErrorService {
   // ---------- causes ----------
   async causes(p: Principal, includeRetired = false) {
     await this.need(p, 'qa.causes.read');
-    const have = await one<{n: string}>(
-      this.db,
-      'SELECT count(*) AS n FROM qa_causes WHERE agency_id=$1',
-      [this.cfg.agencyId],
-    );
-    if (Number(have?.n ?? 0) === 0)
-      for (const [i, name] of STARTING_CAUSES.entries())
-        await this.db.query(
-          'INSERT INTO qa_causes (id,agency_id,name,sort) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
-          [randomUUID(), this.cfg.agencyId, name, i],
-        );
     return q(
       this.db,
       `SELECT id, name, active FROM qa_causes WHERE agency_id=$1 ${includeRetired ? '' : 'AND active'} ORDER BY sort, name`,

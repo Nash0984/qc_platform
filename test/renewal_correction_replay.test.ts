@@ -18,7 +18,9 @@ import type {
 } from '../contracts/renewal_review.js';
 import {readRuleFiles} from '../server/rules/store.js';
 import type {RuleRecord} from '../server/rules/types.js';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv, type Jar} from './support.js';
+import {installRuleFixture} from './rule_fixture.js';
 
 const path = '/api/iee/renewal-review';
 const renewalOn = '2026-02-01';
@@ -167,23 +169,32 @@ const replays = [
   procedureCitation: RegExp;
 }[];
 
-test('independent Alabama Medicaid and ALL Kids renewal replays verify corrections without writing case records', async t => {
+const alReviewRules = readRuleFiles()
+  .filter(({file}) => file === 'medicaid-chip-renewal.json')
+  .map(({rule}) => rule);
+
+async function alReviewWorld() {
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'AL';
   });
+  await installRuleFixture(e, alReviewRules, ['AL']);
+  const actor = await createTestActor(e, {
+    name: 'Test QC Director',
+    roles: ['qc_director'],
+  });
+  return {e, director: await actor.signIn()};
+}
+
+test('independent Alabama Medicaid and ALL Kids renewal replays verify corrections without writing case records', async t => {
+  const {e, director} = await alReviewWorld();
   t.after(() => e.app.close());
-  const director = await e.signin('director@demo.example');
   const reviewOne = (member: RenewalReviewMember, on = renewalOn) =>
     review(e, director, [member], on);
   const checkOne = (result: RenewalReviewResult, kind: RenewalReviewCheck) =>
     check(result.members[0], kind);
-  const installed = await e.db.query<{
-    record: RuleRecord;
-    seeded_from: string;
-  }>(
-    `SELECT record, seeded_from FROM rule_records
-     WHERE seeded_from = 'medicaid-chip-renewal.json'
-       AND status = 'active' AND jurisdiction = 'AL'
+  const installed = await e.db.query<{record: RuleRecord}>(
+    `SELECT record FROM rule_records
+     WHERE status = 'active' AND jurisdiction = 'AL'
        AND id LIKE '%.qc.renewal.%'
      ORDER BY id`,
   );
@@ -200,11 +211,6 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
   assert.deepEqual(
     installed.rows.map(({record}) => record),
     expected,
-  );
-  assert.ok(
-    installed.rows.every(
-      ({seeded_from}) => seeded_from === 'medicaid-chip-renewal.json',
-    ),
   );
 
   const before = await snapshotCaseAndRuleRecords(e);
@@ -268,11 +274,8 @@ test('independent Alabama Medicaid and ALL Kids renewal replays verify correctio
 });
 
 test('a Medicaid renewal form for one household member leaves the other member’s renewal without contact intact', async t => {
-  const e = await apiEnv(cfg => {
-    cfg.brand.jurisdictionId = 'AL';
-  });
+  const {e, director: reviewer} = await alReviewWorld();
   t.after(() => e.app.close());
-  const reviewer = await e.signin('director@demo.example');
 
   // Two fictional children in the same household. The review packet has
   // verified income for only one; the other member's amount is unknown.
@@ -358,11 +361,8 @@ test('a Medicaid renewal form for one household member leaves the other member�
 });
 
 test('CMS Scenario 1c: a parent’s missed Medicaid renewal deadline does not undo the child’s verified renewal', async t => {
-  const e = await apiEnv(cfg => {
-    cfg.brand.jurisdictionId = 'AL';
-  });
+  const {e, director: reviewer} = await alReviewWorld();
   t.after(() => e.app.close());
-  const reviewer = await e.signin('director@demo.example');
 
   // CMS individual-level renewal guidance, Attachment B, Scenario 1c.
   // Replay the no-response stage with fictional dates and Alabama rules,
