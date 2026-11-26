@@ -267,7 +267,7 @@ export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
   };
   if (explicitLocal[key])
     return {
-      canonicalProgram: explicitLocal[key]!,
+      canonicalProgram: explicitLocal[key],
       mappingStatus: 'mapped',
       mappingBasis: 'explicit local-program label',
     };
@@ -298,8 +298,8 @@ export function canonicalProgramOf(raw: string): CanonicalProgramMapping {
       mappingBasis: PROGRAM_ALIASES[key] ? 'exact alias' : 'tax-code alias',
     };
   const split = /^([a-z]{2,4})_(.+)$/.exec(key);
-  if (split && JURISDICTION_PREFIXES.has(split[1]!)) {
-    const family = PROGRAM_ALIASES[split[2]!];
+  if (split && JURISDICTION_PREFIXES.has(split[1])) {
+    const family = PROGRAM_ALIASES[split[2]];
     if (family)
       return {
         canonicalProgram: family,

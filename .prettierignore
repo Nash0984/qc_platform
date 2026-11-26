@@ -8,6 +8,7 @@
 .venv/
 package-lock.json
 portal/pnpm-lock.yaml
+artifacts/mockup-sandbox/pnpm-lock.yaml
 attached_assets/
 coverage/
 generated-artifacts/

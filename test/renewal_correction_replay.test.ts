@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Replays Alabama Medicaid and ALL Kids renewal reviews with corrected agency records. It checks that each correction changes the result as the rules say, that one member's correction leaves other members alone, and that no case record is written.
+ * @module renewal_correction_replay.test
+ * @remarks
+ * Data handled: none - fictional household size, income and renewal dates, supplied by the test.
+ * Access: none - test; signs in as a demo reviewer.
+ */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {

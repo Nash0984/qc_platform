@@ -4,7 +4,9 @@
 /**
  * @file Exercises wrong-case withdrawal and authorized refiling across case, mailroom and records staff.
  * @module mailroom_filing_corrections.test
- * @remarks Uses isolated fabricated scans and application-created staff sessions.
+ * @remarks
+ * Data handled: none - fabricated scans and demo staff accounts in isolated storage.
+ * Access: none - test; signs in as demo case, mailroom and records staff.
  */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -62,12 +64,11 @@ test('withdrawal blocks access immediately, preserves decisions for audit, and r
   });
   t.after(() => e.app.close());
   const scenario = await createCaseEligibilityScenario(e);
-  const {reviewer, supervisor, okay, caseId, path} =
-    await caseEvidenceFixture(e, scenario);
-  const director = await e.signin(
-    scenario.emails.director,
-    scenario.password,
+  const {reviewer, supervisor, okay, caseId, path} = await caseEvidenceFixture(
+    e,
+    scenario,
   );
+  const director = await e.signin(scenario.emails.director, scenario.password);
   const readOnlyActor = await createTestActor(e, {
     name: 'Test FNA reviewer',
     roles: ['fna_reviewer'],
@@ -495,10 +496,7 @@ test('staff can withdraw an already disposed scan but cannot restore it from the
     scenario,
   );
   const {caseId: destination} = await caseEvidenceFixture(e, scenario, 2);
-  const director = await e.signin(
-    scenario.emails.director,
-    scenario.password,
-  );
+  const director = await e.signin(scenario.emails.director, scenario.password);
   const manifest = mailManifest(caseId);
   manifest.documents = manifest.documents.filter(doc => doc.key === 'late');
   const batch = await okay<MailAcknowledgment>(

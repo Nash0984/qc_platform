@@ -136,8 +136,9 @@ describe('Item 71 and the choice between comparisons', () => {
 
 describe('error tolerance threshold history (FNA page)', () => {
   const at = (d: string) =>
-    evaluate(ruleSetFromSourceFiles(), {}, {rulesInForceOn: d}, ['snap.param.tolerance'])
-      .values['snap.param.tolerance'] as number;
+    evaluate(ruleSetFromSourceFiles(), {}, {rulesInForceOn: d}, [
+      'snap.param.tolerance',
+    ]).values['snap.param.tolerance'] as number;
   test('fiscal years 2010 to 2014', () => {
     assert.equal(at('2009-10-01'), 2500);
     assert.equal(at('2011-09-30'), 2500);

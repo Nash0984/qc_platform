@@ -58,7 +58,12 @@ test('every tier 0 and 1 rule names complete governing sources and quotes a pass
 });
 
 test('the source check catches an edited quote, a wrong digest and a missing governing source', () => {
-  const r = rules.find(x => x.source.tier <= 1 && x.source.governing?.length)!;
+  // A rule whose governing sources are all read online has no stored copy to quote against.
+  const r = rules.find(
+    x =>
+      x.source.tier <= 1 &&
+      x.source.governing?.some(g => g.readOnline !== true),
+  )!;
   const edit = (f: (c: typeof r) => void) => {
     const c = structuredClone(r);
     f(c);

@@ -216,10 +216,7 @@ test('hearings: an agency that saves more days gets its own number on the next d
 test('hearings: the benefit-cut guard answers only people who may see hearings (7 CFR 273.15(k)(2))', async () => {
   const {env, scenario, p} = await hearingWorld();
   const sup = p.sup;
-  const rev = await env.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const rev = await env.signin(scenario.emails.reviewerOne, scenario.password);
   const {rows} = await env.db.query<{id: string}>(
     'SELECT id FROM cases WHERE agency_id = $1 ORDER BY id LIMIT 1',
     [env.cfg.agencyId],

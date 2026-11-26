@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Checks which full or sharded role-matrix runs count as current verification evidence.
+ * @module role_matrix_evidence.test
+ * @remarks
+ * Data handled: fabricated test states and timestamps.
+ * Access: local tests only.
+ */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {currentRoleMatrixMatchesSource} from '../scripts/role_matrix_evidence.js';

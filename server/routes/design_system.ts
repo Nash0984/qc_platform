@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Reads the agency's chosen design system for everyone, and lets an agency administrator change it to one the deployment profile allows. Each change is saved per agency and written to the audit log.
+ * @module routes/design_system
+ * @remarks
+ * Data handled: none - design system ids only; the audit entry holds the administrator's user id.
+ * Access: Reading is public. Changing needs `config:admin` and a human sign-in.
+ */
 import {z} from 'zod';
 import {
   DEFAULT_DESIGN_SYSTEM,
@@ -36,7 +43,8 @@ export function registerDesignSystemRoutes({app, d, audit, principalOf}: Hub) {
     );
     const requested = row?.design_system_id ?? DEFAULT_DESIGN_SYSTEM;
     const installed = installedDesigns();
-    const available = isDesignSystemId(requested) && installed.includes(requested);
+    const available =
+      isDesignSystemId(requested) && installed.includes(requested);
     if (!available)
       request.log.warn({agency}, 'Saved agency design is not installed');
     return {

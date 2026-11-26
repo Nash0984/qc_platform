@@ -465,9 +465,17 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
   };
   await Promise.all(
     [
-      {reviewNo: '990001', caseNumber: 'ACCESS-001', office: 'Riverside County'},
+      {
+        reviewNo: '990001',
+        caseNumber: 'ACCESS-001',
+        office: 'Riverside County',
+      },
       {reviewNo: '990002', caseNumber: 'ACCESS-002', office: 'Lakeview County'},
-      {reviewNo: '990003', caseNumber: 'ACCESS-003', office: 'Riverside County'},
+      {
+        reviewNo: '990003',
+        caseNumber: 'ACCESS-003',
+        office: 'Riverside County',
+      },
     ].map(({reviewNo, caseNumber, office}, index) =>
       e.svc.intake(adapter.principal, {
         reviewNo,

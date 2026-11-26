@@ -5,7 +5,25 @@ SPDX-PackageSupplier = "Applied Policy Systems LLC"
 # Files that are not source code: data, documentation, images and project configuration.
 # Source code carries its own license lines (docs/CONVENTIONS.md, "Top matter on every source file"); scripts/check_headers.ts fails a source file listed here.
 [[annotations]]
-path = ["server/domain/codes.json", "server/db/*.metadata.json", "test/README.rule-engine.md", "test/data/**", "settings/**", "reference_data/**", "docs/**", ".handoff/**", ".agents/**", "design/**.md", "research/rules-mining/replit-development-table-catalog.csv", "research/**.json", "research/**.md", "analysis/**.json", "analysis/**.mmd", "analysis/**.csv", "ml_pipeline/**.md", "ml_pipeline/**.json", "ml_pipeline/**.png", "ml_pipeline/**.csv", "ml_pipeline/**.txt", "artifacts/mockup-sandbox/**", "README.md", "replit.md", ".replit", ".replitignore", "uv.lock", "gitbook-docs.yaml", ".codacy.yaml", ".semaphore/*.yml", "CLAUDE.md", ".nvmrc", "package.json", "package-lock.json", "tsconfig.json", "knip.json", "eslint-suppressions.json", "ruff.toml", "openapi.json", "redocly.yaml", ".prettierrc.json", ".prettierignore", ".editorconfig", ".git-blame-ignore-revs", ".gitignore", "analysis/.gitignore", "portal/.gitignore", "portal/*.json", "portal/pnpm-lock.yaml", "portal/public/**", "LICENSES/LicenseRef-Proprietary.txt", ".claude/settings.json"]
+path = ["server/domain/codes.json", "server/db/*.metadata.json", "test/README.rule-engine.md", "test/data/**", "settings/**", "reference_data/**", "docs/**", ".handoff/**", ".agents/**", "design/**.md", "research/rules-mining/replit-development-table-catalog.csv", "research/**.json", "research/**.md", "analysis/**.json", "analysis/**.mmd", "analysis/**.csv", "ml_pipeline/**.md", "ml_pipeline/**.json", "ml_pipeline/**.png", "ml_pipeline/**.csv", "ml_pipeline/**.txt", "artifacts/mockup-sandbox/**", "README.md", "replit.md", ".replit", ".replitignore", "uv.lock", "gitbook-docs.yaml", ".codacy.yaml", ".semaphore/*.yml", "CLAUDE.md", ".nvmrc", ".npmrc", "package.json", "package-lock.json", "tsconfig.json", "knip.json", "eslint-suppressions.json", "ruff.toml", "openapi.json", "redocly.yaml", ".prettierrc.json", ".prettierignore", ".editorconfig", ".git-blame-ignore-revs", ".gitignore", "analysis/.gitignore", "portal/.gitignore", "portal/*.json", "portal/pnpm-lock.yaml", "portal/public/**", "LICENSES/LicenseRef-Proprietary.txt", ".claude/settings.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
+SPDX-License-Identifier = "LicenseRef-Proprietary"
+
+# Project-authored data structures, policy mappings and test fixtures. The
+# cited public policy and source material retain their own legal status.
+[[annotations]]
+path = [
+  "portal/assets/alabama-all-kids-review.json",
+  "portal/assets/cms-medicaid-chip-jurisdiction-evidence.json",
+  "portal/assets/federal-medicaid-chip-renewal-role-proposals.json",
+  "portal/assets/georgia-peachcare-renewal-income.json",
+  "portal/assets/medicaid-chip-renewal-rule-proposals.json",
+  "portal/assets/minnesota-chip-fcep-renewal-income.json",
+  "portal/assets/minnesota-medicaid-renewal-income.json",
+  "portal/assets/minnesota-medicaid-renewal-role-proposals.json",
+  "test/fixtures/medicaid-va-community-engagement.json",
+]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"

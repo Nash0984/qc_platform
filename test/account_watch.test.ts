@@ -744,9 +744,7 @@ test('switching the watch on never switches off old accounts at once: the 90 day
   // 77 days after the first run, the first warning goes out.
   await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
   assert.equal(
-    (
-      await e.watch.run(new Date(firstRunAt.getTime() + 77 * DAY))
-    ).ran,
+    (await e.watch.run(new Date(firstRunAt.getTime() + 77 * DAY))).ran,
     true,
   );
   const warned = (

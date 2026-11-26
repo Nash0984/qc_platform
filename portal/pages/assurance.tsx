@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Read-only page for the independent QA contractor. It shows the deployment configuration, rule editions, test and scan evidence, and change history, and no case records.
+ * @module pages/assurance
+ * @remarks
+ * Data handled: none. The server sends configuration and evidence records with no case data and no client personal data.
+ * Access: assurance:read, held by the QA contractor role. The server checks it on every read and records each read in the audit log.
+ */
 import {useState, type ReactNode} from 'react';
 import {fmtD} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';

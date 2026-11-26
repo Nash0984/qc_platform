@@ -116,7 +116,7 @@ export const Panel = ({
       className,
     )}
   >
-    {(title || hint || actions) && (
+    {(!!title || !!hint || !!actions) && (
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div>
           {title && (

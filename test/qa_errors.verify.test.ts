@@ -58,10 +58,10 @@ async function world() {
     viaIdp: true,
     password: randomBytes(32).toString('base64url'),
   });
-  await e.db.query(
-    'UPDATE users SET staff_manager_ref=$2 WHERE id=$1',
-    [workerId, 'DEMO-S1'],
-  );
+  await e.db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [
+    workerId,
+    'DEMO-S1',
+  ]);
   const P = (
     role: 'supervisor' | 'reviewerTwo' | 'worker' | 'eligibilitySupervisor',
   ) => {
@@ -96,7 +96,10 @@ async function world() {
     ],
   });
   await qa.draw(sup, {period: MONTH, source: 'upload'});
-  const ids = {worker: workerId, eligibilitySupervisor: eligibilitySupervisorId};
+  const ids = {
+    worker: workerId,
+    eligibilitySupervisor: eligibilitySupervisorId,
+  };
   const w = {
     P,
     qa,
@@ -309,10 +312,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
   assert.equal(open[0].status, 'open');
   assert.equal(open[0].workerRef, 'DEMO-W1');
   assert.equal(open[0].workerUserId, w.ids.worker);
-  assert.equal(
-    open[0].supervisorId,
-    w.ids.eligibilitySupervisor,
-  );
+  assert.equal(open[0].supervisorId, w.ids.eligibilitySupervisor);
   // The worker and the supervisor each see it; a person it was not sent to sees none.
   assert.equal((await w.errors.mine(worker)).length, 1);
   assert.equal((await w.errors.mine(boss)).length, 1);

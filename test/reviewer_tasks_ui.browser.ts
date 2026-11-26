@@ -40,10 +40,7 @@ test('a reviewer opens the next task and returns to the worklist across screen s
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   try {
-    const jar = await e.signin(
-      scenario.emails.reviewerOne,
-      scenario.password,
-    );
+    const jar = await e.signin(scenario.emails.reviewerOne, scenario.password);
     const reviewer = scenario.ids.reviewerOne;
     const fixtures = (
       await e.db.query<{id: string; data: string}>(
@@ -320,9 +317,7 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     assert.equal(denied.status, 403);
     await page
       .getByLabel('Reason for this model suggestion decision', {exact: true})
-      .fill(
-        'Test source reviewed; suggestion rejected after evidence check.',
-      );
+      .fill('Test source reviewed; suggestion rejected after evidence check.');
     await page
       .getByRole('button', {name: 'Reject model suggestion', exact: true})
       .click();
@@ -368,8 +363,7 @@ test('a reviewer opens the next task and returns to the worklist across screen s
     // A supervisor return remains more important than either task deadline.
     const returned = fixtures[0];
     const data = JSON.parse(returned.data) as CaseData;
-    data.returnComment =
-      'Verify test income evidence before resubmitting.';
+    data.returnComment = 'Verify test income evidence before resubmitting.';
     await e.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
       returned.id,
       JSON.stringify(data),

@@ -240,8 +240,7 @@ test('Jurisdiction comparison API: needs a session, a listed jurisdiction and a 
     .map(({rule}) => rule)
     .filter(
       rule =>
-        rule.program === 'SNAP' &&
-        ['US', 'DE'].includes(rule.jurisdiction),
+        rule.program === 'SNAP' && ['US', 'DE'].includes(rule.jurisdiction),
     );
   await installRuleFixture(e, comparisonRules);
   const reviewer = await createTestActor(e, {

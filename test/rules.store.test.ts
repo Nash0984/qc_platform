@@ -37,20 +37,13 @@ test('source rules are readable without writing agency database records', async 
   assert.deepEqual((await loadRuleSet(db)).ids(), []);
   assert.deepEqual((await loadJurisdictionTree(db)).all(), []);
   assert.equal(
-    (
-      await q<{n: number}>(
-        db,
-        'SELECT COUNT(*)::int AS n FROM rule_records',
-      )
-    )[0].n,
+    (await q<{n: number}>(db, 'SELECT COUNT(*)::int AS n FROM rule_records'))[0]
+      .n,
     0,
   );
   assert.equal(
     (
-      await q<{n: number}>(
-        db,
-        'SELECT COUNT(*)::int AS n FROM jurisdictions',
-      )
+      await q<{n: number}>(db, 'SELECT COUNT(*)::int AS n FROM jurisdictions')
     )[0].n,
     0,
   );

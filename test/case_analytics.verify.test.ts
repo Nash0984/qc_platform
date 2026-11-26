@@ -246,12 +246,10 @@ test("DB-9.1: a reviewer's list shows every open task, missing document and noth
     'SELECT id, review_no, data FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
     [rev.id],
   );
-  assert.deepEqual(mineAll.map(c => c.review_no), [
-    '990001',
-    '990003',
-    '990005',
-    '990007',
-  ]);
+  assert.deepEqual(
+    mineAll.map(c => c.review_no),
+    ['990001', '990003', '990005', '990007'],
+  );
   const expectedFor = (cases: typeof mineAll) =>
     cases.flatMap(c => {
       const data = JSON.parse(c.data);

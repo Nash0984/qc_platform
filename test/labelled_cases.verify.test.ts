@@ -80,14 +80,7 @@ async function clearedWorld(
   ) =>
     w.db.query(
       "INSERT INTO disputes (id,agency_id,case_id,status,letter_received,finding,disposed_on,last_day,created_by,decision) VALUES ($1,$2,$3,$4,'2026-10-01','test finding','2026-09-30','2026-10-31',$5,$6)",
-      [
-        id,
-        w.cfg.agencyId,
-        caseId,
-        status,
-        scenario.ids.director,
-        decision,
-      ],
+      [id, w.cfg.agencyId, caseId, status, scenario.ids.director, decision],
     );
   const load = async (agencyId = w.cfg.agencyId) =>
     loadLabelledCases(w.db, agencyId, await qcFor(w.db));

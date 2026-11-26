@@ -374,11 +374,7 @@ test('an upload over the pixel limit is refused with words that ask for a lower 
   });
   const {cfg, db, audit, auth, svc} = env;
   const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
-  const r1 = await auth.principalOf(
-    scenario.ids.reviewerOne,
-    2,
-    new Date(),
-  );
+  const r1 = await auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
   const docs = new DocumentService(db, cfg, audit, () => '2026-10-17');
   const caseId = (await svc.list(r1))[0].id;
   const up = (mediaType: string, b: Buffer) =>

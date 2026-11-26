@@ -504,7 +504,9 @@ export class LanguageAccessService extends CaseAccessService {
         `This letter reads at grade ${grade}. Your State's limit is grade ${maxGrade}. Use shorter sentences and plainer words.`,
       );
     for (const {term, plain} of suggestions)
-      warnings.push(`Replace “${term}” with “${plain}” where it keeps the same meaning.`);
+      warnings.push(
+        `Replace “${term}” with “${plain}” where it keeps the same meaning.`,
+      );
     return {grade, maxGrade, flagged, suggestions, warnings};
   }
 

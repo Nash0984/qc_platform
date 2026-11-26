@@ -1,6 +1,12 @@
 /*
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file Page layout and colors for the staff workspace: the side rail, top bar and content area.
+ * @module components/app/workspace
+ * @remarks
+ * Data handled: none
+ * Access: none. Styles only.
  */
 
 @layer components {

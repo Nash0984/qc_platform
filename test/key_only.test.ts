@@ -68,20 +68,21 @@ async function withBreakGlass(mut?: (c: AgencyConfig) => void) {
   });
   const actors = await actorsFor(e);
   const admin = await actors.admin.signIn();
-  const provisioned = await e.call(admin, 'POST', '/api/break-glass/provision', {
-    password: BG_PW,
-  });
+  const provisioned = await e.call(
+    admin,
+    'POST',
+    '/api/break-glass/provision',
+    {
+      password: BG_PW,
+    },
+  );
   assert.equal(provisioned.status, 200, JSON.stringify(provisioned.json));
   const id = (provisioned.json as {id: string}).id;
   const request = await e.bg.request(
     actors.admin.principal,
     'Test setup requires emergency access.',
   );
-  await e.bg.approve(
-    actors.director.principal,
-    request.id,
-    APPROVAL_REASON,
-  );
+  await e.bg.approve(actors.director.principal, request.id, APPROVAL_REASON);
   await e.bg.approve(
     actors.securityManager.principal,
     request.id,

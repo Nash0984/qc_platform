@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "90493d6dd6d40fbf7898abffb6e8e9cd0d40a844ff5308ae1f96319cbc2c296f",
+  "description": "Adds the agency_design_system table, which stores one design system id per agency, with row-level security by agency.",
+  "module": "db/014_agency_design_system",
+  "dataHandled": "Agency id and design system id. No personal data.",
+  "access": "Trusted database migration; the app role can read, add and change rows for its own agency only, and the reporting role has no access."
+}

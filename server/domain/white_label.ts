@@ -5,8 +5,8 @@
  * @file Resolves deployment-owned white-label permissions and the agency's audited presentation and optional-module settings.
  * @module domain/white_label
  * @remarks
- * Tenant settings contain public labels and allowlisted feature selections only. Provider endpoints, credentials, jurisdiction policy,
- * roles and required review workflows stay deployment- or policy-owned.
+ * Data handled: public agency labels and contact details only: agency and product names, the letter return address (a business mailing address), help phone, help email and notices. No case or personal data. Inputs are checked for length and format, saved per agency, and each change is audited. Provider endpoints, credentials, jurisdiction policy, roles and required review workflows stay deployment- or policy-owned.
+ * Access: none checked here. The caller (routes/white_label) requires `config:admin` before it calls the update methods.
  */
 import {z} from 'zod';
 import type {AgencyConfig} from '../config.js';
@@ -70,11 +70,13 @@ const ModulesInput = z
       .max(2),
   })
   .refine(
-    body => new Set(body.modules.map(module => module.id)).size === body.modules.length,
+    body =>
+      new Set(body.modules.map(module => module.id)).size ===
+      body.modules.length,
     'List each module once',
   );
 
-type BrandingRow = {
+interface BrandingRow {
   agency_name: string | null;
   product_name: string | null;
   return_address: string | null;
@@ -85,12 +87,12 @@ type BrandingRow = {
   language_access_notice: string | null;
   updated_by: string;
   updated_at: Date;
-};
+}
 
-type ModuleRow = {
+interface ModuleRow {
   module_id: OptionalProductModule;
   enabled: boolean;
-};
+}
 
 const baseBrands = new WeakMap<
   AgencyConfig,
@@ -115,7 +117,9 @@ function editableBrandFields(cfg: AgencyConfig) {
   );
 }
 
-function savedBrand(row?: BrandingRow): Record<TenantBrandField, string | null> {
+function savedBrand(
+  row?: BrandingRow,
+): Record<TenantBrandField, string | null> {
   return Object.fromEntries(
     TENANT_BRAND_FIELDS.map(field => [
       field,
@@ -246,15 +250,15 @@ export class WhiteLabelService {
             status: 'declared_not_independently_verified' as const,
           }
         : null,
-       allowedFields: editableBrandFields(this.cfg),
+      allowedFields: editableBrandFields(this.cfg),
       allowedAccents: USWDS_ACCESSIBLE_ACCENTS,
       effective: Object.fromEntries(
         TENANT_BRAND_FIELDS.map(field => [field, effective[field] ?? null]),
       ),
       sources,
       savedOverrides: overrides,
-      installedDesignSystems:
-        this.cfg.deploymentProfile?.allowedDesignSystems ?? ['qc-standard'],
+      installedDesignSystems: this.cfg.deploymentProfile
+        ?.allowedDesignSystems ?? ['qc-standard'],
       updatedAt: row?.updated_at ?? null,
     };
   }
@@ -309,7 +313,7 @@ export class WhiteLabelService {
           );
         } else {
           await tx.query(
-             `INSERT INTO agency_branding_overrides
+            `INSERT INTO agency_branding_overrides
                 (agency_id,agency_name,product_name,accent,legal_footer,help_phone,
                  help_email,language_access_notice,return_address,updated_by,updated_at)
               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
@@ -333,7 +337,7 @@ export class WhiteLabelService {
               next.helpPhone,
               next.helpEmail,
               next.languageAccessNotice,
-               next.returnAddress,
+              next.returnAddress,
               actor.id,
             ],
           );
@@ -420,10 +424,7 @@ export class WhiteLabelService {
         [];
       for (const requested of body.modules) {
         const current = byId.get(requested.id)!;
-        const next =
-          requested.enabled === null
-            ? null
-            : requested.enabled;
+        const next = requested.enabled;
         if (current.savedOverride === next) continue;
         if (next === null) {
           await tx.query(
@@ -458,4 +459,3 @@ export class WhiteLabelService {
     return this.modules();
   }
 }
-

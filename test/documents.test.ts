@@ -204,15 +204,17 @@ test('requirements: a new candidate needs independent approval and a verbatim st
     dir = await w.P('director'),
     r1 = await w.P('reviewerOne');
   const mine = (await w.svc.list(r1)).map(c => c.id);
-  const {id: workRequirementId} =
-    await w.requirements.createRequirement(policy, {
+  const {id: workRequirementId} = await w.requirements.createRequirement(
+    policy,
+    {
       code: 'EXEMPT.WRK',
       kind: 'exemption',
       title: 'Qualifying work exemption',
       plainLanguage: 'Bring proof of the qualifying work exemption.',
       acceptedTypes: ['PAYSTUB'],
       maxAgeDays: 60,
-    });
+    },
+  );
   const reqs = await w.requirements.listRequirements(policy);
   assert.equal(reqs.length, 1);
   assert.equal(reqs[0].status, 'candidate');
@@ -568,8 +570,8 @@ test('sources: nothing goes live without a checked legal basis, and readiness is
     /legal basis is checked/,
   );
   await w.requirements.setReadiness(admin, 'state_wage_database', {
-      readiness: 'sandbox',
-      reason: 'Testing with fabricated test data',
+    readiness: 'sandbox',
+    reason: 'Testing with fabricated test data',
   });
   await assert.rejects(
     w.requirements.setReadiness(r1, 'state_wage_database', {
@@ -643,10 +645,7 @@ test('document kinds: every kind has a written name that a person can read, and 
 test('GET /api/document-types gives each kind with its written name', async () => {
   const e = await apiEnv();
   const scenario = await createCaseEligibilityScenario(e);
-  const jar = await e.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const jar = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const r = await e.call(jar, 'GET', '/api/document-types');
   assert.equal(r.status, 200);
   assert.deepEqual(
@@ -662,10 +661,7 @@ test('an upload over the old 14 MB body still reaches the size check when the ag
     c.documents.maxUploadBytes = MAX;
   });
   const scenario = await createCaseEligibilityScenario(e);
-  const jar = await e.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const jar = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const {rows} = await e.db.query<{id: string}>(
     'SELECT id FROM cases WHERE agency_id=$1 AND reviewer_id=$2 ORDER BY id LIMIT 1',
     [e.cfg.agencyId, scenario.ids.reviewerOne],

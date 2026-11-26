@@ -82,9 +82,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
       office: 'Load',
       supervisorId,
     });
-    userIds.push(
-      actor.id,
-    );
+    userIds.push(actor.id);
     const jar: Jar = {ip: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}`};
     const l = await call(jar, 'POST', '/api/auth/login', {
       email: actor.email,

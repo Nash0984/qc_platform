@@ -9,6 +9,7 @@
  * Data handled: captured public policy logic and caller-supplied test facts,
  * held in memory only. It never writes or installs rules; proposals are sent
  * separately through the existing rule-change workflow.
+ * Access: none for projection; callers enforce access to the source and proposals.
  */
 import type {CapturedRuleSourceDetail} from './inventory.js';
 import {canonicalProgramOf, type CanonicalProgramMapping} from './inventory.js';

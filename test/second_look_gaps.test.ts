@@ -109,8 +109,8 @@ test('production health is the share of flagged cases whose final QC result is a
     )
   ).rows[0].prediction_id;
   await e.db.query(
-      "INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,'reviewed_corrected',$5)",
-      [randomUUID(), agency, run.id, pid, sup.id],
+    "INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,'reviewed_corrected',$5)",
+    [randomUUID(), agency, run.id, pid, sup.id],
   );
   const h = await productionHealth(e.db, e.cfg, 'x_budget05.csv', sha);
   assert.equal(h.labelled, 3, 'the open case is not counted');
@@ -146,10 +146,7 @@ test('case history is for screen readers who can read the case; the work-list re
     roles: ['qc_director'],
   });
   const dir = await director.signIn();
-  const rev = await e.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const id = (await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1'))
     .rows[0].id;
   assert.equal(

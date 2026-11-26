@@ -399,38 +399,42 @@ async function createCoreServices(d: Deps) {
     documentScans: () => docSvc.processPendingScans(),
   });
 
-  registerPublicPolicyGlossary(app, () => {
-    const {
-      agency,
-      product,
-      accent,
-      logoUrl,
-      legalFooter,
-      helpPhone,
-      helpEmail,
-      languageAccessNotice,
-      accessibilityUrl,
-      privacyUrl,
-      webAddress,
-    } = d.cfg.brand;
-    return {
-      agency,
-      product,
-      accent,
-      logoUrl,
-      legalFooter,
-      helpPhone,
-      helpEmail,
-      languageAccessNotice,
-      accessibilityUrl,
-      privacyUrl,
-      webAddress,
-    };
-  }, {
-    db: d.db,
-    agencyId: d.cfg.agencyId,
-    jurisdiction: d.cfg.brand.jurisdictionId,
-  });
+  registerPublicPolicyGlossary(
+    app,
+    () => {
+      const {
+        agency,
+        product,
+        accent,
+        logoUrl,
+        legalFooter,
+        helpPhone,
+        helpEmail,
+        languageAccessNotice,
+        accessibilityUrl,
+        privacyUrl,
+        webAddress,
+      } = d.cfg.brand;
+      return {
+        agency,
+        product,
+        accent,
+        logoUrl,
+        legalFooter,
+        helpPhone,
+        helpEmail,
+        languageAccessNotice,
+        accessibilityUrl,
+        privacyUrl,
+        webAddress,
+      };
+    },
+    {
+      db: d.db,
+      agencyId: d.cfg.agencyId,
+      jurisdiction: d.cfg.brand.jurisdictionId,
+    },
+  );
   registerRuleRoutes(app, {
     db: d.db,
     need,

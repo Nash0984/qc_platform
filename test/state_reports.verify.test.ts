@@ -96,10 +96,9 @@ test('X-15.1: the review results report counts finished reviews by month and off
   // The same finished cases through the analytics service.
   const p = await w.auth.principalOf(
     (
-      await w.db.query<{id: string}>(
-        'SELECT id FROM users WHERE id=$1',
-        [w.scenario.ids.director],
-      )
+      await w.db.query<{id: string}>('SELECT id FROM users WHERE id=$1', [
+        w.scenario.ids.director,
+      ])
     ).rows[0].id,
     2,
     new Date(),

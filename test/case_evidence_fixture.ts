@@ -120,10 +120,7 @@ export async function proposeWageRule(
     roles: ['policy_staff'],
   });
   const policy = await policyActor.signIn();
-  const director = await e.signin(
-    scenario.emails.director,
-    scenario.password,
-  );
+  const director = await e.signin(scenario.emails.director, scenario.password);
   const proposal = await e.call(policy, 'POST', '/api/rule-changes', {
     record,
     reason:

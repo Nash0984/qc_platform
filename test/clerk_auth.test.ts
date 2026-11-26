@@ -355,9 +355,7 @@ test('explicit dual-account link preserves owner, native credentials and MFA; Cl
       'the Clerk-bound session works while both cookies are present',
     );
     assert.equal(
-      (
-        await e.call(stolenLocalOnly, 'GET', '/api/auth/me')
-      ).json.authenticated,
+      (await e.call(stolenLocalOnly, 'GET', '/api/auth/me')).json.authenticated,
       false,
       'a copied platform cookie without the Clerk session is rejected',
     );

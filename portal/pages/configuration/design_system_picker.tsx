@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
-import {useEffect, useState} from 'react';
+/**
+ * @file Lets an agency administrator preview the installed designs and save the one the staff app uses.
+ * @module pages/configuration/design_system_picker
+ * @remarks
+ * Data handled: none. It handles only the design choice.
+ * Access: config:admin, checked by the server on save. The configuration page shows this section only to people who hold it.
+ */
+import {useEffect, useState, type FormEvent} from 'react';
 import {Panel} from '@/components/app/bits';
 import {
   getDesignSystemPreview,
@@ -61,6 +68,29 @@ export function DesignSystemPicker() {
     };
   }, [chosen, previewing]);
 
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!chosen) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const savedSelection = await api<DesignSystemSelection>(
+        'PUT',
+        DESIGN_SYSTEMS_PATH,
+        {id: chosen},
+      );
+      setSavedDesignSystem(savedSelection.active);
+      selection.setData(savedSelection);
+      setPreview(null);
+      setMessage('Design saved for this agency.');
+    } catch (error) {
+      setError(errText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Panel title="Design system" className="mb-4">
       <p className="mb-4 max-w-prose">
@@ -82,7 +112,7 @@ export function DesignSystemPicker() {
           <button
             type="button"
             className="usa-button usa-button--outline"
-            onClick={selection.reload}
+            onClick={() => void selection.reload()}
           >
             Try again
           </button>
@@ -91,27 +121,7 @@ export function DesignSystemPicker() {
       {current && chosen && (
         <form
           className="grid max-w-prose gap-3"
-          onSubmit={async event => {
-            event.preventDefault();
-            setBusy(true);
-            setError('');
-            setMessage('');
-            try {
-              const savedSelection = await api<DesignSystemSelection>(
-                'PUT',
-                DESIGN_SYSTEMS_PATH,
-                {id: chosen},
-              );
-              setSavedDesignSystem(savedSelection.active);
-              selection.setData(savedSelection);
-              setPreview(null);
-              setMessage('Design saved for this agency.');
-            } catch (error) {
-              setError(errText(error));
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onSubmit={event => void save(event)}
         >
           {current.unavailable && (
             <p role="alert">
@@ -156,7 +166,7 @@ export function DesignSystemPicker() {
               setMessage('');
             }}
           >
-        {installedSystems.map(system => (
+            {installedSystems.map(system => (
               <option key={system.id} value={system.id}>
                 {system.name}
               </option>
@@ -169,8 +179,7 @@ export function DesignSystemPicker() {
             <div className="grid gap-1 text-sm text-muted-foreground">
               <p>License: {selectedSystem.licenseSummary}</p>
               <p>
-                Checked screens:{' '}
-                {selectedSystem.verifiedSurfaces.join(', ')}.
+                Checked screens: {selectedSystem.verifiedSurfaces.join(', ')}.
               </p>
             </div>
           )}

@@ -568,15 +568,24 @@ test('asynchronous scans remain quarantined through outages, recover idempotentl
   let reference = 0;
   const scanner: DocumentScanner = {
     id: 'test-async',
-    async scan() {
+    scan() {
       reference++;
-      return {outcome: 'pending', reference: `job-${reference}`};
+      return Promise.resolve({
+        outcome: 'pending',
+        reference: `job-${reference}`,
+      });
     },
-    async poll() {
-      if (nextVerdict === 'clean') return {outcome: 'clean'};
+    poll() {
+      if (nextVerdict === 'clean') return Promise.resolve({outcome: 'clean'});
       if (nextVerdict === 'virus_found')
-        return {outcome: 'virus_found', signatures: [SIGNATURE]};
-      return {outcome: 'pending', reference: `job-${reference}`};
+        return Promise.resolve({
+          outcome: 'virus_found',
+          signatures: [SIGNATURE],
+        });
+      return Promise.resolve({
+        outcome: 'pending',
+        reference: `job-${reference}`,
+      });
     },
   };
   const docs = new DocumentService(
@@ -599,7 +608,7 @@ test('asynchronous scans remain quarantined through outages, recover idempotentl
   const held = await docs.upload(reviewer, caseId, file('Held pay record'));
   const scanStatus = async (documentId: string) =>
     (await docs.list(reviewer, caseId)).find(d => d.id === documentId)!
-      .versions[0]!.scanStatus;
+      .versions[0].scanStatus;
   assert.deepEqual(held.scan, {status: 'pending'});
   assert.equal(held.checks, null);
   await assert.rejects(
@@ -613,7 +622,7 @@ test('asynchronous scans remain quarantined through outages, recover idempotentl
   );
   const jobs = await docs.listScanJobs(administrator);
   assert.equal(jobs.length, 1);
-  assert.equal(jobs[0]!.status, 'pending');
+  assert.equal(jobs[0].status, 'pending');
 
   assert.deepEqual(await docs.processPendingScans(), {
     checked: 1,
@@ -621,11 +630,8 @@ test('asynchronous scans remain quarantined through outages, recover idempotentl
     infected: 0,
     deferred: 1,
   });
-  assert.equal(
-    await scanStatus(held.documentId),
-    'unavailable',
-  );
-  await docs.retryScanJob(administrator, jobs[0]!.id);
+  assert.equal(await scanStatus(held.documentId), 'unavailable');
+  await docs.retryScanJob(administrator, jobs[0].id);
   nextVerdict = 'clean';
   assert.deepEqual(await docs.processPendingScans(), {
     checked: 1,
@@ -654,10 +660,7 @@ test('asynchronous scans remain quarantined through outages, recover idempotentl
     infected: 1,
     deferred: 0,
   });
-  assert.equal(
-    await scanStatus(infected.documentId),
-    'infected',
-  );
+  assert.equal(await scanStatus(infected.documentId), 'infected');
   await assert.rejects(
     docs.download(reviewer, infected.documentId),
     (error: {code?: string}) => error.code === 'scan_not_clean',
@@ -668,7 +671,9 @@ test('a scanner is optional at deployment startup, but a configured ClamAV adapt
   const c = loadStateConfig('demo');
   c.environment = 'production';
   delete c.documents.virusScan;
-  assert.ok(!validateInvariants(c).some(m => m.includes('documents.virusScan')));
+  assert.ok(
+    !validateInvariants(c).some(m => m.includes('documents.virusScan')),
+  );
   c.documents.virusScan = {
     url: 'tcp://clamav.example.gov:3310',
     timeoutMs: PROD_MS,

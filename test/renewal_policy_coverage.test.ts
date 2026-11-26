@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Tests renewal policy coverage and the treatment of cited evidence and rule proposals.
+ * @module renewal_policy_coverage.test
+ * @remarks
+ * Data handled: synthetic rule records and checked-in policy reference fixtures.
+ * Access: local tests only.
+ */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -395,7 +402,14 @@ test('source-linked Medicaid and CHIP rules run from the shared dated database',
   });
   await installRuleFixture(
     e,
-    [...federalRoles, ...mnRoles, ...renewalProposals, ...mnRecords, ...gaPeachCare, ...mnFcep],
+    [
+      ...federalRoles,
+      ...mnRoles,
+      ...renewalProposals,
+      ...mnRecords,
+      ...gaPeachCare,
+      ...mnFcep,
+    ],
     ['AL', 'GA', 'MN'],
   );
   const directorActor = await createTestActor(e, {
@@ -447,12 +461,14 @@ test('source-linked Medicaid and CHIP rules run from the shared dated database',
   );
   assert.equal(
     income(
-      (await e.call(
-        director,
-        'POST',
-        fcepPath,
-        chipCase('GA', '2026-11-21', 'peachcare_children', 247),
-      )).json as RenewalReviewResult,
+      (
+        await e.call(
+          director,
+          'POST',
+          fcepPath,
+          chipCase('GA', '2026-11-21', 'peachcare_children', 247),
+        )
+      ).json as RenewalReviewResult,
     ).status,
     'consistent',
   );

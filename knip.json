@@ -14,7 +14,15 @@
       "project": ["**/*.{ts,tsx,css}"]
     }
   },
-  "ignoreBinaries": ["ruff", "shellcheck", "shfmt", "reuse", "openssl", "nix"],
+  "ignoreBinaries": [
+    "ruff",
+    "shellcheck",
+    "shfmt",
+    "reuse",
+    "openssl",
+    "nix",
+    "tesseract"
+  ],
   "ignoreIssues": {
     "portal/components/ui/**": ["exports"]
   },
