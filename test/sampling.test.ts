@@ -7,13 +7,14 @@
  * @see 7 CFR 275.11(b), 275.11(b)(4), 275.11(c)(1), 275.11(c)(2)
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
- * Access: enforced by the services under test; the tests use the seeded roles.
+ * Access: enforced by the services under test; each test creates the roles it uses.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
 import {apiEnv, bootWorld} from './support.js';
-import {seedDemo, synthCase} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 import {QcRules} from '../server/domain/qc_rules.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {ruleSetFromSourceFiles} from '../server/rules/load.js';
@@ -29,13 +30,24 @@ import {
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world(mut?: (c: AgencyConfig) => void) {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const env = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
     mut?.(c);
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  const {cfg, db, audit, auth, svc} = env;
+  const scenario = await createCaseEligibilityScenario(env, {
+    caseCount: 6,
+    authorizedCents: 29_800,
+  });
+  const policy = await createTestActor(env, {
+    email: 'sampling-policy@example.test',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  const P = (role: 'director' | 'reviewerOne' | 'policy'): Promise<Principal> =>
+    role === 'policy'
+      ? Promise.resolve(policy.principal)
+      : auth.principalOf(scenario.ids[role], 2, new Date());
   const sample = new SampleService(
     db,
     cfg,
@@ -49,9 +61,30 @@ async function world(mut?: (c: AgencyConfig) => void) {
     db,
     audit,
     svc,
+    scenario,
     sample,
     P,
-    adapter: await auth.principalOf(seeded.adapterId),
+    adapter: await auth.principalOf(scenario.adapterId),
+  };
+}
+
+async function samplingEnv(mut?: (c: AgencyConfig) => void) {
+  const env = await apiEnv(c => {
+    c.brand.jurisdictionId = 'DE';
+    mut?.(c);
+  });
+  const scenario = await createCaseEligibilityScenario(env, {caseCount: 0});
+  const admin = await createTestActor(env, {
+    email: 'sampling-admin@example.test',
+    name: 'Test Administrator',
+    roles: ['system_admin'],
+  });
+  return {
+    ...env,
+    scenario,
+    admin,
+    signin: (role: 'director') =>
+      env.signin(scenario.emails.director, scenario.password),
   };
 }
 const intakeFrom = async (
@@ -181,9 +214,9 @@ test('fiscal year: October starts the next federal year, and its months run Octo
 
 test('plan: the annual sample size comes from the stored rule and the caseload, the reduced formula needs its statement, and growth over 20 percent is flagged', async () => {
   const w = await world();
-  const dir = await w.P('director@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    pol = await w.P('policy@demo.example');
+  const dir = await w.P('director'),
+    r1 = await w.P('reviewerOne'),
+    pol = await w.P('policy');
   await assert.rejects(
     w.sample.setPlan(r1, {
       fiscalYear: 2027,
@@ -286,7 +319,7 @@ test('plan: the annual sample size comes from the stored rule and the caseload, 
 
 test('sample list: loaded once, intake takes only listed records, each once; an unlisted or repeated record is refused', async () => {
   const w = await world();
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   const recs = [
     {reviewNo: '900001', caseNumber: 'DE-900001'},
     {reviewNo: '900002', caseNumber: 'DE-900002'},
@@ -382,8 +415,8 @@ test('sample list: a jurisdiction that requires one refuses cases for a month wi
 
 test('payment error rate: weighted by the frame, beside the published jurisdiction and national rates, with no rate when a frame is missing', async () => {
   const w = await world();
-  const dir = await w.P('director@demo.example'),
-    rev = await w.P('reviewer1@demo.example');
+  const dir = await w.P('director'),
+    rev = await w.P('reviewerOne');
   const rows = await q<Record<string, unknown>>(
     w.db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 5',
@@ -507,9 +540,7 @@ function require_(rel: string): string {
 }
 
 test('sample routes: each reply passes the reply schema in the contract, and a signed-out caller gets 401 before any check of the request', async () => {
-  const e = await apiEnv(c => {
-    c.brand.jurisdictionId = 'DE';
-  });
+  const e = await samplingEnv();
   for (const [method, url, body] of [
     ['PUT', '/api/sample/frames', {}],
     ['POST', '/api/sample/list', {}],
@@ -519,7 +550,7 @@ test('sample routes: each reply passes the reply schema in the contract, and a s
   ] as const)
     assert.equal((await e.call({}, method, url, body)).status, 401, url);
 
-  const jar = await e.signin('director@demo.example');
+  const jar = await e.signin('director');
   const frame = await e.call(jar, 'PUT', '/api/sample/frames', {
     sampleMonth: '2026-01',
     caseType: 'Active',
@@ -545,7 +576,7 @@ test('sample routes: each reply passes the reply schema in the contract, and a s
   assert.equal(read.status, 200);
   assert.equal(read.json.plan.requiredAnnual, plan.json.requiredAnnual);
   assert.equal(read.json.months.length, 12);
-  // The demo seed's reviews were not loaded through a sample list, so the plan says they do not count as drawn.
+  // These reviews were not loaded through a sample list, so the plan says they do not count as drawn.
   const seeded = await e.db.query<{n: number}>(
     "SELECT count(*)::int AS n FROM cases WHERE agency_id=$1 AND case_type='Active' AND kind='qc' AND sample_month BETWEEN '2025-10' AND '2026-09'",
     [e.cfg.agencyId],
@@ -601,15 +632,37 @@ const drawn = (
   over: {reviewNo: string; caseNumber: string; sampleMonth: string},
   type: 'Active' | 'Negative' = 'Active',
 ) => {
-  const c = synthCase(i, 7, over.sampleMonth);
-  return {...c, ...over, type};
+  return {
+    ...over,
+    type,
+    office: 'Test County',
+    face: {
+      head: `Test sampling household ${i}`,
+      hh: 1,
+      program: 'SNAP',
+      participation: type === 'Active' ? 'Participating' : 'Not Participating',
+      address: `${300 + i} Test Avenue, Test City`,
+    },
+    ew: {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+    },
+    authorized: {cents: 0},
+  };
 };
 
 test('no substitution (7 CFR 275.11(c)(1)): a reload that puts another case behind a review number gets 409 with the cite, and nothing in the file is loaded', async () => {
-  const e = await apiEnv(c => {
-    c.brand.jurisdictionId = 'DE';
-  });
-  const jar = await e.signin('director@demo.example');
+  const e = await samplingEnv();
+  const jar = await e.signin('director');
   const first = await e.call(jar, 'POST', '/api/sample/list', {
     sampleMonth: '2026-01',
     caseType: 'Active',
@@ -665,7 +718,7 @@ test('no substitution (7 CFR 275.11(c)(1)): a reload that puts another case behi
 
 test('no substitution (7 CFR 275.11(c)(1)): the database refuses an UPDATE or DELETE of a sample list row', async () => {
   const w = await world();
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   await w.sample.loadList(dir, {
     sampleMonth: '2026-01',
     caseType: 'Active',
@@ -691,14 +744,12 @@ test('no substitution (7 CFR 275.11(c)(1)): the database refuses an UPDATE or DE
 });
 
 test('reselected case (7 CFR 275.11(c)(1)): one case number drawn in two months, and twice in one month for negative actions, becomes one review per review number', async () => {
-  const e = await apiEnv(c => {
-    c.brand.jurisdictionId = 'DE';
-  });
-  const jar = await e.signin('director@demo.example');
+  const e = await samplingEnv();
+  const jar = await e.signin('director');
   const key = await e.auth.createApiKey(
-    e.seeded.adapterId,
+    e.scenario.adapterId,
     'test',
-    e.seeded.ids['admin@demo.example'],
+    e.admin.id,
   );
   const bearer = {authorization: `Bearer ${key}`};
   const load = (
@@ -798,10 +849,8 @@ test('reselected case (7 CFR 275.11(c)(1)): one case number drawn in two months,
 });
 
 test('alternative design (7 CFR 275.11(b)(4)): refused without the FNA approval reference or the approved size; saved and read back with both', async () => {
-  const e = await apiEnv(c => {
-    c.brand.jurisdictionId = 'DE';
-  });
-  const jar = await e.signin('director@demo.example');
+  const e = await samplingEnv();
+  const jar = await e.signin('director');
   const base = {
     fiscalYear: 2027,
     caseType: 'Active',
@@ -935,11 +984,10 @@ const undersampledPlan = async (
   limitPct: number | undefined,
   loads: [month: string, start: number, n: number][],
 ) => {
-  const e = await apiEnv(c => {
-    c.brand.jurisdictionId = 'DE';
+  const e = await samplingEnv(c => {
     if (limitPct !== undefined) c.sampling.undersampleLimitPct = limitPct;
   });
-  const jar = await e.signin('director@demo.example');
+  const jar = await e.signin('director');
   const read = async () => {
     const r = await e.call(jar, 'GET', '/api/sample/plan?fy=2027');
     assert.equal(r.status, 200);

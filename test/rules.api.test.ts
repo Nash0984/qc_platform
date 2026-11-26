@@ -11,7 +11,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {currentJurisdictions} from '../server/rules/index.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {readFileSync} from 'node:fs';
 import type {UtilityStandard} from '../server/domain/utility.js';
 import type {Evaluation, RuleRecord} from '../server/rules/types.js';
@@ -116,8 +120,18 @@ async function callAs<T>(
   return {status: response.status, json: response.json as unknown as T};
 }
 
+const ruleRecords = readRuleFiles().map(({rule}) => rule);
+const jurisdictionIds = readJurisdictionFile().map(({id}) => id);
+
+async function installRuleCatalog(
+  env: Awaited<ReturnType<typeof apiEnv>>,
+): Promise<void> {
+  await installRuleFixture(env, ruleRecords, jurisdictionIds);
+}
+
 test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
+  await installRuleCatalog(e);
   assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
   assert.equal((await e.call({}, 'GET', '/api/rules/inventory')).status, 401);
   assert.equal(
@@ -134,7 +148,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
       .status,
     401,
   );
-  const jar = await e.signin('reviewer1@demo.example');
+  const reviewer = await createTestActor(e, {
+    name: 'Test Rules Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const jar = await reviewer.signIn();
 
   const list = await callAs<RuleListResponse>(e.call, jar, 'GET', '/api/rules');
   assert.equal(list.status, 200);
@@ -155,7 +173,11 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
       .status,
     403,
   );
-  const inventoryJar = await e.signin('director@demo.example');
+  const director = await createTestActor(e, {
+    name: 'Test Rules Director',
+    roles: ['qc_director'],
+  });
+  const inventoryJar = await director.signIn();
   const inventory = await callAs<InventoryResponse>(
     e.call,
     inventoryJar,
@@ -524,8 +546,13 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
 
 test('rules coverage API: inventory is signed-in, date-aware, and explicit about its limits', async () => {
   const e = await apiEnv();
+  await installRuleCatalog(e);
   assert.equal((await e.call({}, 'GET', '/api/rules/coverage')).status, 401);
-  const jar = await e.signin('reviewer1@demo.example');
+  const reviewer = await createTestActor(e, {
+    name: 'Test Coverage Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const jar = await reviewer.signIn();
   const response = await callAs<CoverageApiResponse>(
     e.call,
     jar,
@@ -535,14 +562,15 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
   assert.equal(response.status, 200, JSON.stringify(response.json));
   const coverage = response.json;
   assert.equal(coverage.asOf, '2026-10-01');
-  assert.equal(coverage.programCount, 2);
+  assert.deepEqual(
+    coverage.programs.map(program => program.program),
+    ['CHIP', 'Medicaid', 'SNAP', 'SNAP-QC'],
+  );
+  assert.equal(coverage.programCount, 4);
   assert.equal(coverage.jurisdictionCount, currentJurisdictions().all().length);
   assert.equal(coverage.limitations.completenessCertified, false);
   assert.equal(coverage.islandAreas.baselineCount, 5);
-  assert.deepEqual(
-    coverage.islandAreas.missing.map(area => area.code),
-    ['AS', 'MP', 'PR'],
-  );
+  assert.deepEqual(coverage.islandAreas.missing, []);
   assert.ok(coverage.programs.some(x => x.program === 'SNAP'));
   const ca = coverage.rows.find(
     x => x.program === 'SNAP' && x.jurisdiction === 'CA',
@@ -566,7 +594,11 @@ test('rules coverage API: inventory is signed-in, date-aware, and explicit about
 
 test('rules API: bad input is rejected and a missing fact is a 422 that names the rule', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
+  const reviewer = await createTestActor(e, {
+    name: 'Test Input Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const jar = await reviewer.signIn();
   assert.equal(
     (
       await e.call(jar, 'POST', '/api/rules/evaluate', {
@@ -615,7 +647,12 @@ test('rules API: bad input is rejected and a missing fact is a 422 that names th
 
 test('rules API: utility standard resolves from the State rules and says plainly when it cannot', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
+  await installRuleCatalog(e);
+  const reviewer = await createTestActor(e, {
+    name: 'Test Utility Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const jar = await reviewer.signIn();
   const facts = {
     hh: 2,
     ed: true,
@@ -697,7 +734,53 @@ test('case utility check: needs the facts, then compares the entered utilities w
   const e = await apiEnv(c => {
     c.brand.jurisdictionId = 'CA';
   });
-  const rev = await e.signin('reviewer1@demo.example');
+  await installRuleCatalog(e);
+  const supervisor = await createTestActor(e, {
+    name: 'Test Case Supervisor',
+    roles: ['qc_supervisor'],
+    office: 'Test County',
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test Case Reviewer',
+    roles: ['qc_reviewer'],
+    office: 'Test County',
+    supervisorId: supervisor.id,
+  });
+  const adapter = await createTestActor(e, {
+    name: 'Test Case Intake Adapter',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
+  const caseId = await e.svc.intake(adapter.principal, {
+    reviewNo: '990001',
+    caseNumber: 'TST-UTIL-001',
+    type: 'Active',
+    sampleMonth: '2026-10',
+    office: 'Test County',
+    face: {
+      head: 'Test household',
+      program: 'SNAP',
+      hh: 1,
+      participation: 'Participating',
+      address: '100 Test Avenue, Test City',
+    },
+    ew: {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+    },
+    authorized: {cents: 0},
+  });
+  await e.svc.assign(supervisor.principal, caseId, reviewer.id);
+  const rev = await reviewer.signIn();
   const cases = await callAs<CaseListItem[]>(e.call, rev, 'GET', '/api/cases');
   const mine = cases.json.find(x => x.stage < 99);
   assert.ok(mine);

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 
@@ -28,7 +29,11 @@ test('QC Director training tab is reachable and responsive', async t => {
   const pageErrors: string[] = [];
   let trainingRequestStatus: string;
   try {
-    const jar = await e.signin('director@demo.example');
+    const director = await createTestActor(e, {
+      name: 'Test Training Director',
+      roles: ['qc_director'],
+    });
+    const jar = await director.signIn();
     const context = await browser.newContext();
     await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');

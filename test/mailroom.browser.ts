@@ -14,6 +14,8 @@ import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 import {
   mailManifest,
   mailPdf,
@@ -35,12 +37,44 @@ test(
       ].every(k => !process.env[k]),
     );
     const e = await apiEnv();
+    const scenario = await createCaseEligibilityScenario(e, {caseCount: 2});
+    const admin = await createTestActor(e, {
+      email: 'mailroom-admin@example.test',
+      name: 'Test Administrator',
+      roles: ['system_admin'],
+    });
+    const adminSession = await admin.signIn();
+    const initialSettings = await e.call(
+      adminSession,
+      'PUT',
+      '/api/mailroom/settings',
+      {
+        settings: {
+          priority: 'Priority team',
+          matching: 'Matching team',
+          general: 'General queue',
+          escalation: 'Operations lead',
+          priorityMinutes: 30,
+          matchingMinutes: 120,
+        },
+        reason: 'Set the test agency work destinations.',
+        revision: 0,
+      },
+    );
+    assert.equal(
+      initialSettings.status,
+      200,
+      JSON.stringify(initialSettings.json),
+    );
     cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
       recursive: true,
     });
     const browser = await chromium.launch(pdfBrowserOptions());
     try {
-      const session = await e.signin('supervisor@demo.example');
+      const session = await e.signin(
+        scenario.emails.supervisor,
+        scenario.password,
+      );
       const context = await browser.newContext();
       await attachApplication(context, e.app);
       const cut = session.cookie!.indexOf('=');
@@ -72,7 +106,7 @@ test(
       const record = (
         await e.db.query<{id: string; review_no: string}>(
           'SELECT id,review_no FROM cases WHERE agency_id=$1 AND reviewer_id=$2 LIMIT 1',
-          [e.cfg.agencyId, e.seeded.ids['reviewer1@demo.example']],
+          [e.cfg.agencyId, scenario.ids.reviewerOne],
         )
       ).rows[0];
       assert.ok(record);
@@ -158,7 +192,7 @@ test(
         urgent: true,
         uncertain: true,
         match_case_id: null,
-        assigned_to: e.seeded.ids['supervisor@demo.example'],
+        assigned_to: scenario.ids.supervisor,
         queue_kind: 'escalation',
       });
 
@@ -246,11 +280,14 @@ test(
       const destination = (
         await e.db.query<{id: string; review_no: string}>(
           'SELECT id,review_no FROM cases WHERE agency_id=$1 AND reviewer_id=$2 LIMIT 1',
-          [e.cfg.agencyId, e.seeded.ids['reviewer2@demo.example']],
+          [e.cfg.agencyId, scenario.ids.reviewerTwo],
         )
       ).rows[0];
       assert.ok(destination);
-      const reviewer = await e.signin('reviewer1@demo.example');
+      const reviewer = await e.signin(
+        scenario.emails.reviewerOne,
+        scenario.password,
+      );
       const reviewerContext = await browser.newContext();
       await attachApplication(reviewerContext, e.app);
       const reviewerCut = reviewer.cookie!.indexOf('=');
@@ -380,18 +417,32 @@ test(
       assert.equal(await page.getByLabel('Document title').inputValue(), '');
       await context.close();
 
-      const admin = await e.signin('admin@demo.example');
       const adminContext = await browser.newContext();
       await attachApplication(adminContext, e.app);
-      const adminCut = admin.cookie!.indexOf('=');
+      const adminCut = adminSession.cookie!.indexOf('=');
       await adminContext.addCookies([
         {
-          name: admin.cookie!.slice(0, adminCut),
-          value: admin.cookie!.slice(adminCut + 1),
+          name: adminSession.cookie!.slice(0, adminCut),
+          value: adminSession.cookie!.slice(adminCut + 1),
           url: BASE_URL,
         },
       ]);
       const adminPage = await adminContext.newPage();
+      adminPage.on('response', async response => {
+        if (new URL(response.url()).pathname.includes('/api/mailroom/settings'))
+          console.log(
+            'MAILROOM SETTINGS RESPONSE',
+            response.status(),
+            await response.text(),
+          );
+      });
+      adminPage.on('console', message => {
+        if (message.type() === 'error')
+          console.log('MAILROOM ADMIN CONSOLE', message.text());
+      });
+      adminPage.on('pageerror', error =>
+        console.log('MAILROOM ADMIN ERROR', error.message),
+      );
       await adminPage.goto(`${BASE_URL}/#/mailroom`);
       await adminPage
         .getByRole('heading', {name: 'Mailroom queue settings'})

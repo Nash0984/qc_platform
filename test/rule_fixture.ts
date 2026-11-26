@@ -22,7 +22,10 @@ import {
 } from '../server/rules/jurisdictions.js';
 import type {RuleRecord} from '../server/rules/types.js';
 
-type TestEnvironment = Awaited<ReturnType<typeof apiEnv>>;
+type TestEnvironment = Pick<
+  Awaited<ReturnType<typeof apiEnv>>,
+  'db' | 'qc'
+>;
 
 /** Install only rules selected by the calling test, plus their jurisdiction ancestry. */
 export async function installRuleFixture(

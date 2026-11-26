@@ -16,12 +16,14 @@ import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import type {ReviewIntakeForecast} from '../server/domain/review_intake_forecast.js';
 import {attachApplication} from './browser_transport.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 test('the director can view the forecast on Unit workload; a supervisor cannot', async () => {
   assert.equal(process.env.TEST_DATABASE_URL, undefined);
   const e = await apiEnv(cfg => {
     cfg.accountManagement.workHours.timeZone = 'America/New_York';
   });
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -62,8 +64,14 @@ test('the director can view the forecast on Unit workload; a supervisor cannot',
     await insert('intake-partial', date(0));
 
     const url = '/api/reports/review-intake-forecast';
-    const director = await e.signin('director@demo.example');
-    const supervisor = await e.signin('supervisor@demo.example');
+    const director = await e.signin(
+      scenario.emails.director,
+      scenario.password,
+    );
+    const supervisor = await e.signin(
+      scenario.emails.supervisor,
+      scenario.password,
+    );
     assert.equal((await e.call(director, 'GET', '/api/cases')).status, 200);
     assert.equal((await e.call(supervisor, 'GET', url)).status, 403);
     assert.equal((await e.call({}, 'GET', url)).status, 401);

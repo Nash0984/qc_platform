@@ -14,15 +14,15 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {stageMarks} from '../server/domain/stages.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 /** Four synthetic reviews with known months, offices and error amounts (cents). The fourth is not finished, so no report may count it. */
 async function world() {
   const env = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(env, {caseCount: 4});
   const {db, cfg} = env;
   const released = stageMarks(cfg).released;
-  const ids = (
-    await db.query("SELECT id FROM cases WHERE kind='qc' ORDER BY id LIMIT 4")
-  ).rows.map(r => r.id as string);
+  const ids = scenario.caseIds;
   assert.equal(ids.length, 4);
   const set = async (
     id: string,
@@ -59,12 +59,14 @@ async function world() {
       "INSERT INTO regional_outcomes (id,agency_id,case_id,outcome,letter_date,note,elements,recorded_by) VALUES ($1,$2,$3,$4,'2026-10-01','Test letter',$5,'test')",
       [randomUUID(), cfg.agencyId, caseId, kind, JSON.stringify(elements)],
     );
-  return {...env, ids, outcome};
+  const signInDirector = () =>
+    env.signin(scenario.emails.director, scenario.password);
+  return {...env, ids, outcome, scenario, signInDirector};
 }
 
 test('X-15.1: the review results report counts finished reviews by month and office, and its totals equal the analytics totals', async () => {
   const w = await world();
-  const jar = await w.signin('director@demo.example');
+  const jar = await w.signInDirector();
   const rep = await w.call(jar, 'GET', '/api/reports/review-results');
   assert.equal(rep.status, 200);
   const r = rep.json;
@@ -95,7 +97,8 @@ test('X-15.1: the review results report counts finished reviews by month and off
   const p = await w.auth.principalOf(
     (
       await w.db.query<{id: string}>(
-        "SELECT id FROM users WHERE email='director@demo.example'",
+        'SELECT id FROM users WHERE id=$1',
+        [w.scenario.ids.director],
       )
     ).rows[0].id,
     2,
@@ -124,7 +127,7 @@ test('X-15.2: the federal agreement report matches the comparison data for a tes
   await w.outcome(w.ids[0], 'approved', []);
   await w.outcome(w.ids[1], 'disagreement', [311]);
   await w.outcome(w.ids[3], 'disagreement', [311]);
-  const jar = await w.signin('director@demo.example');
+  const jar = await w.signInDirector();
   const rep = await w.call(jar, 'GET', '/api/reports/federal-agreement');
   assert.equal(rep.status, 200);
   const r = rep.json;

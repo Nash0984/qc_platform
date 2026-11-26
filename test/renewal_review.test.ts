@@ -13,7 +13,10 @@ import {ProposedRuleSchema} from '../server/domain/rule_changes.js';
 import {RuleSet} from '../server/rules/index.js';
 import {lintAll} from '../server/rules/lint.js';
 import type {RuleRecord} from '../server/rules/types.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv} from './support.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {
   allKidsReviewProposals,
   renewalProposals,
@@ -322,17 +325,30 @@ test('each program follows its own notice and challenge path, with evidence scop
   assert.equal(status(6, 'continuation'), 'not_verified');
 });
 
-test('signed-in review uses source-linked Medicaid and CHIP seed rules without keeping case evidence', async t => {
+test('signed-in review uses source-linked Medicaid and CHIP rules without keeping case evidence', async t => {
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'AL';
+  });
+  await installRuleFixture(
+    e,
+    [...renewalProposals, ...allKidsReviewProposals],
+    readJurisdictionFile().map(jurisdiction => jurisdiction.id),
+  );
+  const directorActor = await createTestActor(e, {
+    name: 'Test QC Director',
+    roles: ['qc_director'],
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test QC Reviewer',
+    roles: ['qc_reviewer'],
   });
   t.after(async () => {
     await e.app.close();
     await e.db.close();
   });
   assert.equal((await e.call({}, 'POST', path, input)).status, 401);
-  const director = await e.signin('director@demo.example');
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const director = await directorActor.signIn();
+  const reviewer = await reviewerActor.signIn();
   assert.equal((await e.call(reviewer, 'POST', path, input)).status, 403);
   assert.equal(
     (await e.call({...director, csrf: undefined}, 'POST', path, input)).status,

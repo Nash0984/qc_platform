@@ -32,6 +32,7 @@ import {
 } from '../shared/public_policy_glossary.js';
 import {DESIGN_SYSTEMS_PATH} from '../shared/design_systems.js';
 import {apiEnv, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 
 const privatePath = 'research/rules-mining/private-glossary-fixture.json';
 const record = {
@@ -116,14 +117,22 @@ test('signed-out visitors can read public definitions without receiving private 
   t.after(() => e.app.close());
   const captured = await captureFixture(root);
   const detailPath = `/api/rules/inventory/records/${captured.occurrenceId}`;
-  const director = await e.signin('director@demo.example');
+  const directorActor = await createTestActor(e, {
+    name: 'Test Director',
+    roles: ['qc_director'],
+  });
+  const director = await directorActor.signIn();
   const staffResponse = await e.call(director, 'GET', detailPath);
   assert.equal(staffResponse.status, 200);
   const staffDetail = staffResponse.json as CapturedRuleSourceDetail;
   assert.deepEqual(staffDetail.sourceRecord, record);
   assert.equal(staffDetail.sourceDocumentMetadata?.note, note);
   assert.equal(staffDetail.locator, privatePath);
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const reviewer = await reviewerActor.signIn();
   assert.equal((await e.call(reviewer, 'GET', detailPath)).status, 403);
 
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
@@ -274,8 +283,9 @@ test('signed-out visitors can read public definitions without receiving private 
   }
   assert.deepEqual([...observedApis].sort(), [
     DESIGN_SYSTEMS_PATH,
+    '/api/config/public',
     PUBLIC_POLICY_GLOSSARY_API,
-  ]);
+  ].sort());
   assert.deepEqual(errors, []);
 
   // Use the exact record address, not a missing-record 404, to test the gate.

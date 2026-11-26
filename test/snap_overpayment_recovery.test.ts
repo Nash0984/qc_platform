@@ -44,7 +44,7 @@ test('an unreadable or inconsistent frozen finding cannot be a recovery baseline
 
 test('only an authorized, matching posted SNAP recovery closes the plan without changing QC or human decisions', async () => {
   const env = await apiEnv();
-  const {caseId, sup, dir, rev, author, authorEmail, okay, release} =
+  const {caseId, sup, dir, rev, author, authorId, okay, release} =
     await clearedSnapPaymentCase(env, scenario);
   const frozen = (
     await env.db.query<{
@@ -299,7 +299,7 @@ test('only an authorized, matching posted SNAP recovery closes the plan without 
   const after = await history();
   assert.deepEqual(after.slice(0, -1), before);
   assert.equal(after.at(-1)?.to, 'closed');
-  assert.equal(after.at(-1)?.by, env.seeded.ids[authorEmail]);
+  assert.equal(after.at(-1)?.by, authorId);
   assert.ok(after.at(-1)?.at);
   assert.deepEqual(await officialRecords(), initialRecords);
 });

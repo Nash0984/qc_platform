@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Exercises every advertised application screen through real synthetic owner sign-in, including a case, plus key phone layouts.
+ * @file Exercises every advertised application screen through an isolated owner sign-in, including a case, plus key phone layouts.
  * @module software_owner_ui.browser
  * @remarks
- * Data handled: isolated synthetic records and software passkeys only.
+ * Data handled: isolated test records and software passkeys only.
  * Access: normal password and passkey sign-in; no authentication bypass and no external integrations are invoked.
  */
 import {test} from 'node:test';
@@ -16,6 +16,8 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 interface Me {
   user?: {roles: string[]};
   pages?: {key: string; label: string}[];
@@ -29,11 +31,22 @@ test('every advertised page opens for an owner-only account, with usable desktop
       'TEST_DATABASE_URL',
       'TEST_DATABASE_URL_DIRECT',
     ].every(key => !process.env[key]),
-    'Use isolated synthetic storage for browser checks.',
+    'Use isolated test storage for browser checks.',
   );
   const e = await apiEnv(cfg => {
     cfg.softwareOwnership.soloApproval = true;
     cfg.softwareOwnership.localSignIn = true;
+  });
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
+  const ownerAccount = await createTestActor(e, {
+    email: 'software-owner@example.test',
+    name: 'Test Software Owner',
+    roles: ['system_admin'],
+  });
+  const policyStaff = await createTestActor(e, {
+    email: 'policy-staff@example.test',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
   });
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
@@ -44,23 +57,18 @@ test('every advertised page opens for an owner-only account, with usable desktop
       e.db,
       e.audit,
       e.cfg.agencyId,
-      'admin@demo.example',
+      ownerAccount.email,
     );
-    const owner = e.seeded.ids['admin@demo.example'];
+    const owner = ownerAccount.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
       [owner, 'software_owner'],
     );
-    const jar = await e.signin('admin@demo.example');
+    const jar = await e.signin(ownerAccount.email, ownerAccount.password!);
     const me = (await e.call(jar, 'GET', '/api/auth/me')).json as Me;
     assert.ok(me.user);
     assert.deepEqual(me.user.roles, ['software_owner']);
-    const fixture = (
-      await e.db.query<{id: string}>(
-        'SELECT id FROM cases WHERE agency_id=$1 ORDER BY stage LIMIT 1',
-        [e.cfg.agencyId],
-      )
-    ).rows[0];
+    const fixture = {id: scenario.caseIds[0]};
     assert.ok(fixture);
     await e.svc.assign(
       {
@@ -72,7 +80,7 @@ test('every advertised page opens for an owner-only account, with usable desktop
       },
       fixture.id,
       owner,
-      'Synthetic solo owner assignment',
+      'Test owner assignment',
     );
     const context = await browser.newContext({
       viewport: {width: 1365, height: 900},
@@ -240,7 +248,7 @@ test('every advertised page opens for an owner-only account, with usable desktop
       [
         '00000000-0000-4000-8000-000000000105',
         e.cfg.agencyId,
-        e.seeded.ids['policy@demo.example'],
+        policyStaff.id,
         JSON.stringify(['policy_staff', 'security_manager']),
         JSON.stringify(['policy_staff']),
         owner,

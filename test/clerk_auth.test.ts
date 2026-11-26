@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPair, exportSPKI, SignJWT} from 'jose';
 import type {FastifyRequest} from 'fastify';
 import {apiEnv, BASE_URL, usePasskey} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {clerkVerifier, ClerkAccounts} from '../server/auth/clerk.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {Provisioning} from '../server/auth/provisioning.js';
@@ -108,9 +109,14 @@ test('explicit dual-account link preserves owner, native credentials and MFA; Cl
   };
   try {
     const email = 'admin@demo.example';
+    const actor = await createTestActor(e, {
+      email,
+      name: 'Test Software Owner',
+      roles: ['system_admin'],
+    });
     await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, email);
-    const owner = e.seeded.ids[email];
-    const jar = await e.signin(email);
+    const owner = actor.id;
+    const jar = await actor.signIn();
     const original = (
       await e.db.query<{password_hash: string}>(
         'SELECT password_hash FROM users WHERE id=$1',
@@ -344,13 +350,16 @@ test('explicit dual-account link preserves owner, native credentials and MFA; Cl
       csrf: browserJar.csrf,
     };
     assert.equal(
-      (await e.call(stolenLocalOnly, 'GET', '/api/auth/me')).json.authenticated,
-      false,
+      (await e.call(browserJar, 'GET', '/api/auth/me')).json.authenticated,
+      true,
+      'the Clerk-bound session works while both cookies are present',
     );
     assert.equal(
-      (await e.call(browserJar, 'GET', '/api/auth/me')).json.authenticated,
+      (
+        await e.call(stolenLocalOnly, 'GET', '/api/auth/me')
+      ).json.authenticated,
       false,
-      'missing Clerk cookie revoked the QC session',
+      'a copied platform cookie without the Clerk session is rejected',
     );
     const logoutJar: {cookie?: string; csrf?: string} = {};
     const logoutSession = await e.call(
@@ -375,7 +384,7 @@ test('explicit dual-account link preserves owner, native credentials and MFA; Cl
       false,
     );
     // Normal login, MFA, and logout still work after explicit linking.
-    const nativeAgain = await e.signin(email);
+    const nativeAgain = await actor.signIn();
     assert.equal(
       (await e.call(nativeAgain, 'GET', '/api/auth/me')).json.softwareOwner
         .enabled,
@@ -396,6 +405,11 @@ test('explicit dual-account link preserves owner, native credentials and MFA; Cl
 test('legacy verified-email federation cannot automatically take over the software owner', async () => {
   const e = await apiEnv();
   try {
+    const owner = await createTestActor(e, {
+      email: 'admin@demo.example',
+      name: 'Test Software Owner',
+      roles: ['system_admin'],
+    });
     await claimSoftwareOwner(
       e.db,
       e.audit,
@@ -404,7 +418,7 @@ test('legacy verified-email federation cannot automatically take over the softwa
     );
     const p = new Provisioning(e.db, e.cfg, e.audit, e.auth);
     const scim = new ScimService(e.db, e.cfg, e.audit, e.auth, p, '/scim/v2');
-    const ownerId = e.seeded.ids['admin@demo.example'];
+    const ownerId = owner.id;
     await assert.rejects(() => scim.getUser(ownerId), /not found/i);
     const ownerMatches = await scim.listUsers({
       filter: 'userName eq "admin@demo.example"',

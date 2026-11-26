@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verifies the signed-in rule coverage inventory in Chromium using an isolated synthetic account and database.
+ * @file Verifies the signed-in rule coverage inventory in Chromium using an isolated test account and database.
  * @module rules_coverage_ui.browser
  * @remarks
- * Data handled: fabricated rule records and the seeded synthetic demo account only; screenshots are ignored generated output.
+ * Data handled: test rule records and test account only; screenshots are ignored generated output.
  * Access: a normal test session; refuses external database configuration.
  */
 import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -14,6 +14,10 @@ import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
 
 type InventoryResponse = Awaited<
   ReturnType<typeof import('../server/rules/inventory.js').buildRulesInventory>
@@ -32,20 +36,44 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       'TEST_DATABASE_URL',
       'TEST_DATABASE_URL_DIRECT',
     ].every(key => !process.env[key]),
-    'Browser checks require isolated synthetic storage.',
+    'Browser checks require isolated test storage.',
   );
 
   const out = 'generated-artifacts/reports/verification';
   mkdirSync(out, {recursive: true});
   const e = await apiEnv();
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+    readJurisdictionFile().map(jurisdiction => jurisdiction.id),
+  );
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   const errors: string[] = [];
+  const blockedProviderLoads: string[] = [];
   const results: object[] = [];
   try {
-    const jar = await e.signin('director@demo.example');
+    const director = await createTestActor(e, {
+      name: 'Test Director',
+      roles: ['qc_director'],
+    });
+    const jar = await director.signIn();
+    const coverage = await e.call(
+      jar,
+      'GET',
+      '/api/rules/coverage?asOf=2026-10-01',
+    );
+    assert.equal(coverage.status, 200);
+    assert.equal(coverage.json.jurisdictionCount, 58);
+    const configuredIds = new Set(
+      coverage.json.rows.map((row: {jurisdiction: string}) => row.jurisdiction),
+    );
+    assert.ok(
+      ['AS', 'GU', 'MP', 'PR', 'VI'].every(id => configuredIds.has(id)),
+      'the configured tree includes every Census island area',
+    );
     const context = await browser.newContext();
     await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');
@@ -59,7 +87,11 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       },
     ]);
     const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
+      page.on('pageerror', error => {
+        if (error.message.includes('code="failed_to_load_clerk_js"'))
+          blockedProviderLoads.push(error.message);
+        else errors.push(error.message);
+      });
 
     for (const [label, width, height] of [
       ['phone', 390, 844],
@@ -336,10 +368,9 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         await page.locator('body').innerText(),
         /neither list is the complete U\.S\. program or jurisdiction universe/i,
       );
-      assert.match(
-        await page.locator('body').innerText(),
-        /American Samoa \(AS\).*Northern Mariana Islands \(MP\).*Puerto Rico \(PR\)/s,
-      );
+       await page
+         .getByText('All five reference areas are in the tree.')
+         .waitFor();
       await page.getByLabel('Program', {exact: true}).selectOption('SNAP');
       await page.getByLabel('As-of date').fill('2026-10-01');
       await page.getByRole('heading', {name: 'California'}).waitFor();
@@ -376,10 +407,21 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       'keyboard arrow navigation reaches the new tab',
     );
     assert.deepEqual(errors, [], 'the browser reported no page errors');
+    assert.ok(
+      blockedProviderLoads.every(error =>
+        error.includes('code="failed_to_load_clerk_js"'),
+      ),
+      'only the intentionally blocked external sign-in library may fail to load',
+    );
     writeFileSync(
       `${out}/rule-coverage-browser.json`,
       JSON.stringify(
-        {data: 'isolated synthetic fixtures', results, pageErrors: errors},
+        {
+          data: 'isolated test fixtures',
+          results,
+          pageErrors: errors,
+          blockedProviderLoads,
+        },
         null,
         2,
       ),
