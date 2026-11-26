@@ -3,7 +3,7 @@
 
 /**
  * @file Creates one explicitly requested identity in a disposable test database.
- * @module test/actor_fixture
+ * @module actor_fixture
  * @remarks
  * Data handled: temporary test accounts only; no files or shared records.
  * Access: test code. Never called by application startup or shared environment setup.
