@@ -340,16 +340,26 @@ test(
       uploadPath,
       original,
     );
-    // A historical row has no receipt; only the isolated database owner can model that state.
-    await e.db.query(
-      `INSERT INTO case_document_versions
-        (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by,
-         scan_status,scan_completed_at,malware_scanned_at)
-       SELECT $1,document_id,agency_id,2,file_name,media_type,size_bytes,content_hash,content,uploaded_by,
-         'pending',NULL,NULL
-       FROM case_document_versions WHERE document_id=$2 AND version=1`,
-      [randomUUID(), unscanned.documentId],
-    );
+    // Keep the pending version and its scanner job in the same test transaction.
+    const scanReference = randomUUID();
+    await e.db.transaction(async tx => {
+      await tx.query(
+        `INSERT INTO case_document_versions
+          (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by,
+           scan_status,scan_provider,scan_reference)
+         SELECT $1,document_id,agency_id,2,file_name,media_type,size_bytes,content_hash,content,uploaded_by,
+           'pending','test-pending',$3
+         FROM case_document_versions WHERE document_id=$2 AND version=1`,
+        [randomUUID(), unscanned.documentId, scanReference],
+      );
+      await tx.query(
+        `INSERT INTO document_scan_jobs
+          (id,agency_id,document_id,version,provider_id,provider_reference)
+         SELECT $1,agency_id,document_id,2,'test-pending',$3
+         FROM case_document_versions WHERE document_id=$2 AND version=2`,
+        [randomUUID(), unscanned.documentId, scanReference],
+      );
+    });
     const noReceipt = await okay<ExtractReply>(
       supervisor,
       'POST',
