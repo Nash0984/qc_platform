@@ -14,6 +14,7 @@ import {cpSync, mkdirSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
@@ -28,7 +29,6 @@ import {
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {SECOND_LOOK_DIR} from '../server/domain/second_look_rules.js';
 import type {LabelledSet} from '../server/domain/labelled_cases.js';
-import type {Principal} from '../server/policy/permissions.js';
 
 function labelledCases(): LabelledCase[] {
   let state = 20261119;
@@ -107,17 +107,11 @@ test('an agency QC director can train a candidate and prepare evidence without a
     });
     cpSync(join(SECOND_LOOK_DIR, 'MANIFEST.json'), join(dir, 'MANIFEST.json'));
     const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit, dir);
-    const director = await e.db.query<{id: string}>(
-      'SELECT id FROM users WHERE email=$1',
-      ['director@demo.example'],
-    );
-    const actor: Principal = {
-      id: director.rows[0].id,
-      kind: 'human',
+    const director = await createTestActor(e, {
+      name: 'Test QC director',
       roles: ['qc_director'],
-      aal: 2,
-      office: null,
-    };
+    });
+    const actor = director.principal;
     const source = labelledCases();
     let requestedAgency = '';
     const load = (_db: typeof e.db, agencyId: string): Promise<LabelledSet> => {

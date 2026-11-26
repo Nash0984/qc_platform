@@ -16,6 +16,8 @@ import {mkdtempSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {bootWorld} from './support.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {PreApprovalService} from '../server/domain/pre_approval.js';
 import {
   learnElementRules,
@@ -125,6 +127,10 @@ async function world(opts: {on?: boolean; approved?: boolean} = {}) {
     c.brand.jurisdictionId = 'DE';
     c.preApproval = {enabled: opts.on ?? true, sourceLabel: 'pending'};
   });
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
   const agency = e.cfg.agencyId;
   const dir = mkdtempSync(join(tmpdir(), 'preapproval-'));
   const model = learnElementRules({
