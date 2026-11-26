@@ -24,6 +24,7 @@
 - [Build before documentation](build-before-documentation.md) — Implement and verify confirmed product changes before producing reports or plans about them.
 - [Proportionate engineering controls](proportionate-engineering-controls.md) — Use only evidence-based controls tied to real technical, security, legal, or operational risk; avoid artificial gates.
 - [Rule bodies as data](rule-bodies-as-data.md) — Keep rules versioned and reviewable; consult rules, documents, notices, and authoring portals when finding policy.
+- [Separate Medicaid and CHIP identity](medicaid-chip-separation.md) — Keep Medicaid and CHIP as distinct programs in labels, rules, and data.
 - [Independent QC payment evidence](independent-qc-payment-evidence.md) — Keep authorization, observed issuance, and human decisions distinct when connecting review to resolution.
 - [Filing transmission evidence](filing-transmission-evidence.md) — Verify durable status after a government mock acknowledgement; an HTTP response cannot prove that a send was recorded.
 - [FNA reviewer terminology](fna-reviewer-terminology.md) — Keep FNA as the owner-confirmed newer acronym; assess federal-review access separately from the label.

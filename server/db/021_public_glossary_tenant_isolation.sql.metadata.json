@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "795edadd799d149eaa52abc757cb0ede32a62e7da56ee9cf878bef8b81260f1c",
+  "description": "Enforces agency isolation on public glossary versions and their audit events.",
+  "module": "db/021_public_glossary_tenant_isolation",
+  "dataHandled": "Agency-owned glossary versions and glossary audit events.",
+  "access": "Trusted database migration; qcp_app, qcp_reporting and qcp_audit_read can access rows only for their bound agency."
+}

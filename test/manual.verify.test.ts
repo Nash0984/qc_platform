@@ -6,12 +6,14 @@
  * @module manual.verify.test
  * @see X-19.1; X-19.2; X-19.4
  * @remarks
- * Data handled: synthetic test data only (an invented two-edition manual, demo-agency cases); the one real-text case reads public Handbook 310 and 7 CFR text from settings/sources.
+ * Data handled: isolated test records and an invented two-edition manual; the real-text case reads public Handbook 310 and 7 CFR text from settings/sources.
  * Access: runs as policy staff (param:propose), a QC reviewer, a director and the agency administrator.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {ManualService} from '../server/domain/manual.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {
@@ -27,24 +29,35 @@ const HEADING: SplitProfile = {
   pattern: '^(?<section>\\d+(?:\\.\\d+)*)\\s+(?<title>.+)$',
 };
 
-async function world() {
+async function world(caseCount = 0) {
   const e = await apiEnv();
-  const idOf = async (email: string) =>
-    (
-      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-        email,
-      ])
-    ).rows[0].id;
-  const P = async (email: string) =>
-    e.auth.principalOf(await idOf(email), 2, new Date());
+  const scenario = await createCaseEligibilityScenario(e, {caseCount});
+  const admin = await createTestActor(e, {
+    email: 'manual-admin@example.test',
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const policyStaff = await createTestActor(e, {
+    email: 'manual-policy@example.test',
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const actors = {
+    policy: policyStaff.id,
+    admin: admin.id,
+    director: scenario.ids.director,
+    reviewer: scenario.ids.reviewerOne,
+  };
+  const P = (actor: keyof typeof actors) =>
+    e.auth.principalOf(actors[actor], 2, new Date());
   const alerts = new AlertService(e.db, e.cfg, e.audit);
   const svc = new ManualService(e.db, e.cfg, e.audit, alerts);
-  const policy = await P('policy@demo.example');
+  const policy = await P('policy');
   const heading = await svc.saveProfile(policy, {
     name: 'Numbered headings',
     profile: HEADING,
   });
-  return {...e, alerts, svc, policy, heading, P};
+  return {...e, alerts, svc, policy, heading, caseIds: scenario.caseIds, P};
 }
 type W = Awaited<ReturnType<typeof world>>;
 
@@ -126,8 +139,8 @@ test('X-19.1: a rule that cites Handbook 310 as s.1170 or s.621.3 is listed on t
 });
 
 test('X-19.2: loading a changed edition lists changed pages, the rules they touch and open cases, flags each rule, and alerts directors', async () => {
-  const w = await world();
-  const admin = await w.P('admin@demo.example');
+  const w = await world(4);
+  const admin = await w.P('admin');
   await w.alerts.createRule(admin, {
     name: 'Policy manual changed',
     trigger: 'manual_changed',
@@ -151,14 +164,14 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
   assert.equal(cmp.raised, 0, 'a plain compare raises nothing');
   const row = cmp.impact.find(i => i.ruleId === 'qc.chosen_allot')!;
   assert.equal(row.section, '1220');
-  assert.equal(row.openCases, 4, 'the 4 seeded demo cases are open');
+  assert.equal(row.openCases, 4, 'the four cases created for this test are open');
   assert.ok(
     cmp.impact.every(i => i.section === '1220'),
     'the unchanged section 622 touches no rule',
   );
 
   // The load itself raised one edition-change flag per touched rule, on the new page.
-  const director = await w.P('director@demo.example');
+  const director = await w.P('director');
   const flags = (await w.svc.flags(director, 'open')).filter(
     f => f.kind === 'edition_change',
   );
@@ -177,30 +190,26 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
       '1 rule(s) need review before use. Open Policy manual, Flags and changes.',
   );
   assert.equal(
-    (await w.alerts.inbox(await w.P('reviewer1@demo.example'))).length,
+    (await w.alerts.inbox(await w.P('reviewer'))).length,
     0,
   );
 });
 
 test('X-19.4: a flag on a page with a case reference appears in the approval queue with its source page and case', async () => {
-  const w = await world();
+  const w = await world(1);
   const b = await load(w, '2026', EDITION_1);
   const pageId = (await w.svc.book(w.policy, b.id)).pages.find(
     p => p.section === '622',
   )!.id;
-  const reviewer = await w.P('reviewer1@demo.example');
-  const caseId = (
-    await w.db.query<{id: string}>(
-      'SELECT id FROM cases WHERE reviewer_id=$1 ORDER BY id LIMIT 1',
-      [reviewer.id],
-    )
-  ).rows[0].id;
+  const reviewer = await w.P('reviewer');
+  const caseId = w.caseIds[0];
+  assert.ok(caseId, 'the test creates a case for the reviewer flag');
   const {id} = await w.svc.flag(reviewer, {
     pageId,
     caseId,
     note: 'This text conflicts with the budget month rule.',
   });
-  const director = await w.P('director@demo.example');
+  const director = await w.P('director');
   const q = (await w.svc.flags(director, 'open')).filter(f => f.id === id);
   assert.equal(q.length, 1);
   assert.equal(q[0].pageId, pageId);
@@ -210,7 +219,7 @@ test('X-19.4: a flag on a page with a case reference appears in the approval que
   assert.equal(q[0].caseId, caseId);
   assert.equal(q[0].kind, 'unclear_or_wrong');
   assert.equal(q[0].status, 'open');
-  assert.equal(q[0].raisedBy, 'Rosa Alvarez');
+  assert.equal(q[0].raisedBy, 'Test Reviewer One');
   assert.equal(q[0].canDecide, true);
   // The page shows an open flag.
   assert.equal(

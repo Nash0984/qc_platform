@@ -15,6 +15,7 @@ import {createServer, type Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import type {AgencyConfig} from '../server/config.js';
 import type {AddressInfo} from 'node:net';
 
@@ -68,11 +69,12 @@ async function world() {
     // X-21.1: the test provider is the only host this deployment may call.
     c.outboundHosts = [new URL(ISSUER).host];
   });
-  const uid = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
-    )
-  ).rows[0].id;
+  const reviewer = await createTestActor(e, {
+    email: 'oidc-reviewer@example.test',
+    name: 'Test OIDC reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const uid = reviewer.id;
   await e.db.query(
     'UPDATE users SET idp_issuer=$2, idp_subject=$3 WHERE id=$1',
     [uid, ISSUER, 'sub-reviewer1'],

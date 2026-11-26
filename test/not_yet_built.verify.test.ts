@@ -25,6 +25,8 @@ import {
 } from '../server/domain/interpreter_vendor.js';
 import {readRuleFiles} from '../server/rules/store.js';
 import {workCase} from './case_work_fixture.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {PolicyChatService} from '../server/domain/policy_chat/service.js';
 import type {ModelProvider} from '../server/domain/policy_chat/provider.js';
 
@@ -49,12 +51,11 @@ async function chatWith(compose: ModelProvider['compose']) {
     () => '2026-10-15',
     {fake: () => provider},
   );
-  const id = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
-    )
-  ).rows[0].id;
-  return {e, chat, p: await e.auth.principalOf(id, 2, new Date())};
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
+  return {e, chat, p: reviewer.principal};
 }
 
 test('X-19.12: a half-covered question names the part the rules do not cover', async () => {
@@ -186,18 +187,30 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
     const e = await apiEnv(cfg => {
       cfg.outboundHosts = [listed];
     });
-    const id = async (m: string) =>
-      (
-        await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-          m,
-        ])
-      ).rows[0].id;
-    const P = async (m: string) =>
-      e.auth.principalOf(await id(m), 2, new Date());
-    const rev = await P('reviewer1@demo.example'),
-      sup = await P('supervisor@demo.example'),
-      dir = await P('director@demo.example');
-    const caseId = (await e.svc.list(rev)).find(x => x.stage === 0)!.id;
+    const scenario = await createCaseEligibilityScenario(e, {
+      caseCount: 1,
+      sampleMonth: '2026-08',
+      localAgencyCode: '001',
+      authorizedCents: 29800,
+      includeStaffReferences: true,
+    });
+    const rev = await e.auth.principalOf(
+      scenario.ids.reviewerOne,
+      2,
+      new Date(),
+    );
+    const sup = await e.auth.principalOf(
+      scenario.ids.supervisor,
+      2,
+      new Date(),
+    );
+    const dir = await e.auth.principalOf(
+      scenario.ids.director,
+      2,
+      new Date(),
+    );
+    const [caseId] = scenario.caseIds;
+    assert.ok(caseId);
     await workCase(e.svc, rev, caseId);
     await e.svc.clearance(sup, caseId, {decision: 'cleared'});
     const t = await e.svc.draftTransmittal(dir, 2026);

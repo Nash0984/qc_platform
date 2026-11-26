@@ -69,10 +69,13 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
       );
     if (!ProposedRuleSchema.safeParse(record).success)
       throw new Error(`${record.id} does not match the rule-change contract`);
+    if (record.source.snippet && !record.source.snippetHash)
+      throw new Error(`${record.id} is missing its reviewed source excerpt hash`);
     const key = [record.id, record.jurisdiction, record.effective.from].join(
       '|',
     );
-    if (keys.has(key)) throw new Error(`Duplicate Medicaid/CHIP rule: ${key}`);
+    if (keys.has(key))
+      throw new Error(`Duplicate Medicaid and CHIP rule: ${key}`);
     keys.add(key);
   }
 
@@ -84,7 +87,7 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
   const problems = lintAll(new RuleSet(all));
   if (problems.length)
     throw new Error(
-      `Medicaid/CHIP rule lint failed: ${JSON.stringify(problems)}`,
+      `Medicaid and CHIP rule lint failed: ${JSON.stringify(problems)}`,
     );
   return records;
 }
@@ -92,9 +95,9 @@ export function reviewedMedicaidChipRules(): RuleRecord[] {
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const bundle = {
     $comment:
-      'Generated from the reviewed Medicaid/CHIP proposal assets and shared rule transforms. Historical 2023 CMS snapshots are excluded.',
+      'Generated from the reviewed Medicaid and CHIP proposal assets and shared rule transforms. Historical 2023 CMS snapshots are excluded.',
     rules: reviewedMedicaidChipRules(),
   };
   writeFileSync(outputFile, `${JSON.stringify(bundle, null, 2)}\n`);
-  console.log(`Generated ${bundle.rules.length} Medicaid/CHIP renewal rules.`);
+  console.log(`Generated ${bundle.rules.length} Medicaid and CHIP renewal rules.`);
 }

@@ -13,6 +13,8 @@ import {afterEach, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {OfficialRates} from '../server/domain/official_rates.js';
 import type {Principal} from '../server/policy/permissions.js';
@@ -36,6 +38,11 @@ function world() {
     const e = await apiEnv(c => {
       c.brand.jurisdictionId = 'DE';
     });
+    const costShareRule = readRuleFiles().find(
+      ({rule}) => rule.id === 'snap.cost_share.tiers',
+    )?.rule;
+    assert.ok(costShareRule, 'the cost-share rule is installed in the product');
+    await installRuleFixture(e, [costShareRule], ['DE']);
     const director = await createTestActor(e, {
       email: 'director@example.test',
       name: 'Test QC director',

@@ -9596,7 +9596,7 @@
     }
   },
   "servers": [
-    {"url": "/", "description": "The State deployment serving this file"}
+    {"url": "/", "description": "The agency deployment serving this file"}
   ],
   "tags": [
     {

@@ -67,13 +67,13 @@ test('a file imported by a listed script counts as listed', () => {
 test('script paths are read from bash, tsx and python commands', () => {
   const named = namedPaths({
     a: 'bash scripts/verify.sh',
-    b: 'QCP_X=1 tsx tools/demo/seed.ts data/x',
+    b: 'QCP_X=1 tsx scripts/api_spec.ts data/x',
     c: 'python3 -I ml_pipeline/build_public_qc.py',
   });
   assert.deepEqual([...named].sort(), [
     'ml_pipeline/build_public_qc.py',
+    'scripts/api_spec.ts',
     'scripts/verify.sh',
-    'tools/demo/seed.ts',
   ]);
 });
 

@@ -21,7 +21,6 @@ const PUBLIC = [
   'get /api/health',
   'get /api/config/design-system',
   'get /api/config/public',
-  'get /api/config/design-system',
   'get /api/rules/public-glossary',
   'get /api/auth/providers',
   'post /api/auth/login',
@@ -103,9 +102,9 @@ test('every operation has a known tag, and security unless the gate lets it thro
 
 test('the contract names no State and no route the server lacks', async () => {
   const doc = await built;
-  assert.equal(doc.info.title, 'SNAP QC Platform API');
+  assert.equal(doc.info.title, 'QC Platform API');
   assert.deepEqual(doc.servers, [
-    {url: '/', description: 'The State deployment serving this file'},
+    {url: '/', description: 'The agency deployment serving this file'},
   ]);
   const text = JSON.stringify(doc);
   assert.doesNotMatch(text, /Delaware|demo-state/);

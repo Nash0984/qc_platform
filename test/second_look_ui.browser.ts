@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Checks the built extra-check work list in a real browser with isolated synthetic fixtures.
+ * @file Checks the built extra-check work list in a real browser with isolated fixtures.
  * @module second_look_ui.browser
  * @remarks
- * Data handled: fabricated demo records and a synthetic native sign-in only; screenshots stay in ignored generated output.
+ * Data handled: one test reviewer, required policy rules and browser screenshots.
  * Access: refuses external test databases; the fixture signs in with the normal password/passkey test helper, never an application authentication bypass.
  */
 import {test} from 'node:test';
@@ -15,7 +15,9 @@ import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {readRuleFiles} from '../server/rules/store.js';
 
 test('reviewer guidance is source-neutral and preserves safeguards on desktop and phone', async t => {
   assert.equal(process.env.TEST_DATABASE_URL, undefined);
@@ -23,6 +25,18 @@ test('reviewer guidance is source-neutral and preserves safeguards on desktop an
   const out = 'generated-artifacts/reports/verification';
   mkdirSync(out, {recursive: true});
   const e = await apiEnv();
+  const requiredRuleIds = new Set([
+    'qc.disposition_days',
+    'snap.app.processing_days',
+  ]);
+  const rules = readRuleFiles()
+    .filter(({rule}) => requiredRuleIds.has(rule.id))
+    .map(({rule}) => rule);
+  const missingRules = [...requiredRuleIds].filter(
+    id => !rules.some(rule => rule.id === id),
+  );
+  assert.deepEqual(missingRules, []);
+  await installRuleFixture(e, rules);
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });
@@ -84,7 +98,7 @@ test('reviewer guidance is source-neutral and preserves safeguards on desktop an
     writeFileSync(
       `${out}/reviewer-guidance-browser.json`,
       JSON.stringify(
-        {data: 'isolated synthetic fixtures', results, pageErrors: errors},
+        {data: 'isolated test fixtures', results, pageErrors: errors},
         null,
         2,
       ),

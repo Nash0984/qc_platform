@@ -16,7 +16,13 @@ export interface PercentageIncomeRuleData<Source extends object = object> {
   effective: {from: string; to?: string};
   notes: string;
   source: Source;
-  groups: {code: string; label: string; maxPercent: number; snippet: string}[];
+  groups: {
+    code: string;
+    label: string;
+    maxPercent: number;
+    snippet: string;
+    snippetHash: string;
+  }[];
 }
 
 export function percentageIncomeProposals<Source extends object>(
@@ -36,7 +42,7 @@ export function percentageIncomeProposals<Source extends object>(
       ? `medicaid.qc.renewal.income.${data.groupBasis}`
       : 'chip.qc.renewal.income';
   return {
-    rules: data.groups.map(({code, label, maxPercent, snippet}) => ({
+    rules: data.groups.map(({code, label, maxPercent, snippet, snippetHash}) => ({
       id: `${prefix}.${code}`,
       jurisdiction: data.jurisdiction,
       program: data.program,
@@ -46,7 +52,7 @@ export function percentageIncomeProposals<Source extends object>(
       unit: 'bool' as const,
       effective: data.effective,
       notes: data.notes,
-      source: {...data.source, snippet},
+      source: {...data.source, snippet, snippetHash},
       inputs: ['fact:countable_income_fpl_percent'],
       expr: {
         op: 'le' as const,
@@ -65,12 +71,14 @@ interface ChipReviewRuleData<Source extends object> {
   reviewPath: string;
   source: Source;
   pathSnippet: string;
+  pathSnippetHash: string;
   stages: {
     code: string;
     label: string;
     maxDays: number;
     requiresWrittenRequest: boolean;
     snippet: string;
+    snippetHash: string;
   }[];
 }
 
@@ -102,7 +110,11 @@ export function chipReviewProposals<Source extends object>(
         notes: 'Applies to separate CHIP only, not CHIP-funded Medicaid.',
         inputs: [`fact:${path.fact}`],
         expr: pathMatches,
-        source: {...data.source, snippet: data.pathSnippet},
+        source: {
+          ...data.source,
+          snippet: data.pathSnippet,
+          snippetHash: data.pathSnippetHash,
+        },
       },
       ...data.stages.map(stage => ({
         ...common,
@@ -110,7 +122,11 @@ export function chipReviewProposals<Source extends object>(
         title: stage.label,
         notes:
           'Standard request only. Use the actual decision date from the immediately preceding stage and the request date specified in the source. Does not rule on exceptions, expedited review, the merits, or whether coverage must continue.',
-        source: {...data.source, snippet: stage.snippet},
+        source: {
+          ...data.source,
+          snippet: stage.snippet,
+          snippetHash: stage.snippetHash,
+        },
         inputs: [
           `fact:${path.fact}`,
           `fact:${days.fact}`,

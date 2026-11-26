@@ -39,7 +39,8 @@
       "code": "fcep",
       "label": "From conception to end of pregnancy",
       "maxPercent": 278,
-      "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA."
+      "snippet": "Has income at or below 278% FPG. There is no spenddown eligibility under CHIP-funded MA.",
+      "snippetHash": "b3fdb297ca5b7237dce2cc758552e340db028d41908037d83f273f36c9373eda"
     }
   ]
 }

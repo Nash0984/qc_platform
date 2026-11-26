@@ -6,7 +6,7 @@
  * @module second_look_evidence.test
  * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion); HG-10; SOD-5
  * @remarks
- * Data handled: synthetic labelled cases and test users only; no real data.
+ * Data handled: test-generated labelled cases and test users only; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import {test} from 'node:test';
@@ -30,9 +30,7 @@ const code = (c: string) => (x: {code?: string}) => x.code === c;
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",

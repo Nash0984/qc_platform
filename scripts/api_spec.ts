@@ -62,7 +62,7 @@ export async function buildContract(): Promise<Contract> {
     'The API for agency quality-control workflows across configured programs.';
   doc.info.contact = {name: 'Applied Policy Systems LLC'};
   doc.servers = [
-    {url: '/', description: 'The State deployment serving this file'},
+    {url: '/', description: 'The agency deployment serving this file'},
   ];
   return doc;
 }
