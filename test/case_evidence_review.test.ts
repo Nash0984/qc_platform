@@ -798,11 +798,7 @@ test(
     });
     await workCase(
       e.svc,
-      await e.auth.principalOf(
-        scenario.ids.reviewerOne,
-        2,
-        new Date(),
-      ),
+      await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date()),
       caseId,
     );
     await okay(supervisor, 'POST', `/api/cases/${caseId}/clearance`, {

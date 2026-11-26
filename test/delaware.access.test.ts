@@ -13,7 +13,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {apiEnv, enrollPasskey} from './support.js';
-import {createTestActor, createTestActors, type TestActor} from './actor_fixture.js';
+import {
+  createTestActor,
+  createTestActors,
+  type TestActor,
+} from './actor_fixture.js';
 import {startSecurityExport} from '../server/audit/siem.js';
 import {roleName, type AgencyConfig} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
@@ -57,24 +61,16 @@ test('disabling an account ends its sessions at once and is logged; you cannot d
     400,
   );
   assert.equal(
-    (
-      await e.call(
-        reviewerJar,
-        'POST',
-        `/api/admin/users/${target.id}/disable`,
-      )
-    ).status,
+    (await e.call(reviewerJar, 'POST', `/api/admin/users/${target.id}/disable`))
+      .status,
     403,
     'a reviewer cannot disable accounts',
   );
   assert.equal(
     (
-      await e.call(
-        adminJar,
-        'POST',
-        `/api/admin/users/${target.id}/disable`,
-        {reason: 'left the unit'},
-      )
+      await e.call(adminJar, 'POST', `/api/admin/users/${target.id}/disable`, {
+        reason: 'left the unit',
+      })
     ).status,
     200,
   );
@@ -903,11 +899,7 @@ test('only the role of gate HG-14 decides: an administrator, the QC director and
   const gid = made.json.roleGrant!.id;
   const body = {decision: 'approve', reason: 'I need a second account'};
   // The administrator who asked, another administrator, and a person with neither role.
-  for (const who of [
-    w.admin,
-    w.admin2,
-    await w.actors.director.signIn(),
-  ]) {
+  for (const who of [w.admin, w.admin2, await w.actors.director.signIn()]) {
     const r = await w.decide(who, gid, body);
     assert.equal(r.status, 403);
     assert.equal(r.json.error, 'forbidden');
@@ -2033,7 +2025,10 @@ test('a new account must set its own password before anything else: the server r
   const adminRole = Object.keys(e.cfg.roles).find(r =>
     roleDef(e.cfg, r).permissions.includes('user:admin'),
   );
-  assert.ok(adminRole, 'the test state must name its account administrator role');
+  assert.ok(
+    adminRole,
+    'the test state must name its account administrator role',
+  );
   const adminAccount = await createTestActor(e, {
     name: 'Test account administrator',
     roles: [adminRole],

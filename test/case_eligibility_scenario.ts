@@ -46,9 +46,13 @@ async function createScenarioRecords(
   }: CaseScenarioOptions = {},
 ) {
   if (!Number.isInteger(caseCount) || caseCount < 0)
-    throw new Error('A test scenario case count must be a non-negative integer.');
+    throw new Error(
+      'A test scenario case count must be a non-negative integer.',
+    );
   if (!Number.isSafeInteger(authorizedCents) || authorizedCents < 0)
-    throw new Error('A test scenario authorization must be non-negative cents.');
+    throw new Error(
+      'A test scenario authorization must be non-negative cents.',
+    );
   const password = randomBytes(32).toString('base64url');
   const identities = [
     {
@@ -118,9 +122,8 @@ async function createScenarioRecords(
   const adapter = await e.auth.principalOf(adapterId);
   const supervisor = await e.auth.principalOf(ids.supervisor, 2, new Date());
   const caseIds: string[] = [];
-  const caseReviewers = Array.from(
-    {length: caseCount},
-    (_, index) => (index % 2 === 0 ? ids.reviewerOne : ids.reviewerTwo),
+  const caseReviewers = Array.from({length: caseCount}, (_, index) =>
+    index % 2 === 0 ? ids.reviewerOne : ids.reviewerTwo,
   );
 
   for (let index = 0; index < caseReviewers.length; index++) {
@@ -151,7 +154,7 @@ async function createScenarioRecords(
         util: 0,
         homeless: false,
       },
-       authorized: {cents: authorizedCents},
+      authorized: {cents: authorizedCents},
     });
     await e.svc.assign(supervisor, id, caseReviewers[index]);
     caseIds.push(id);

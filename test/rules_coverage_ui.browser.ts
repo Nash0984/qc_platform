@@ -87,11 +87,11 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
       },
     ]);
     const page = await context.newPage();
-      page.on('pageerror', error => {
-        if (error.message.includes('code="failed_to_load_clerk_js"'))
-          blockedProviderLoads.push(error.message);
-        else errors.push(error.message);
-      });
+    page.on('pageerror', error => {
+      if (error.message.includes('code="failed_to_load_clerk_js"'))
+        blockedProviderLoads.push(error.message);
+      else errors.push(error.message);
+    });
 
     for (const [label, width, height] of [
       ['phone', 390, 844],
@@ -368,9 +368,9 @@ test('rule coverage inventory is understandable, navigable, and responsive', asy
         await page.locator('body').innerText(),
         /neither list is the complete U\.S\. program or jurisdiction universe/i,
       );
-       await page
-         .getByText('All five reference areas are in the tree.')
-         .waitFor();
+      await page
+        .getByText('All five reference areas are in the tree.')
+        .waitFor();
       await page.getByLabel('Program', {exact: true}).selectOption('SNAP');
       await page.getByLabel('As-of date').fill('2026-10-01');
       await page.getByRole('heading', {name: 'California'}).waitFor();

@@ -97,7 +97,9 @@ test('alerts: email carries the case reference but no client name, number or amo
     r1 = await w.P('reviewerOne');
   await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
   await w.alerts.evaluate(days(200));
-  const individual = mail.sent.filter(m => m.to === 'reviewer.one@example.test');
+  const individual = mail.sent.filter(
+    m => m.to === 'reviewer.one@example.test',
+  );
   assert.ok(individual.length > 0, 'individual emails went to the reviewer');
   const names = (await w.db.query('SELECT data FROM cases')).rows.map(
     r => (JSON.parse(String(r.data)) as {face: {head: string}}).face.head,
@@ -200,7 +202,9 @@ test('alerts: the daily summary goes out only in the window after alerts.dailySu
     r1 = await w.P('reviewerOne');
   await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
   await w.alerts.evaluate(days(200));
-  const individual = mail.sent.filter(m => m.to === 'reviewer.one@example.test');
+  const individual = mail.sent.filter(
+    m => m.to === 'reviewer.one@example.test',
+  );
   assert.ok(
     individual.length > 0,
     'staff email is sent without household settings',

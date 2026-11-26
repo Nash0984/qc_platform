@@ -24,7 +24,19 @@ import {openDecisions} from '../domain/deployment.js';
 import {WhiteLabelService} from '../domain/white_label.js';
 
 export function registerAuthRoutes(h: Hub): void {
-  const {app, d, auth, bg, fed, wa, audit, principalOf, need, ctxOf, setCookie} = h;
+  const {
+    app,
+    d,
+    auth,
+    bg,
+    fed,
+    wa,
+    audit,
+    principalOf,
+    need,
+    ctxOf,
+    setCookie,
+  } = h;
   const cookieName = d.cfg.auth.session.cookie;
   /**
    * The hourly provider check for a session from a State identity provider (DE-7.4), or null for any other session.

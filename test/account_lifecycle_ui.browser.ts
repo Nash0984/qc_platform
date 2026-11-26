@@ -47,12 +47,7 @@ test(
     const steps: string[] = [];
     let complete = false;
     try {
-      await claimSoftwareOwner(
-        e.db,
-        e.audit,
-        e.cfg.agencyId,
-        ownerActor.email,
-      );
+      await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerActor.email);
       const ownerJar = await ownerActor.signIn();
       const ownerContext = await browser.newContext();
       await attachApplication(ownerContext, e.app);

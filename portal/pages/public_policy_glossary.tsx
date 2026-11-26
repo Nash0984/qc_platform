@@ -68,17 +68,18 @@ export default function PublicPolicyGlossaryPage() {
   const needle = search.trim().toLocaleLowerCase('en-US');
   const visible =
     typeof glossary === 'object'
-      ? glossary.terms.filter(({term, definition, sources, jurisdiction, program}) =>
-          [
-            term,
-            definition,
-            jurisdiction ?? '',
-            program ?? '',
-            ...sources.map(source => source.label),
-          ]
-            .join(' ')
-            .toLocaleLowerCase('en-US')
-            .includes(needle),
+      ? glossary.terms.filter(
+          ({term, definition, sources, jurisdiction, program}) =>
+            [
+              term,
+              definition,
+              jurisdiction ?? '',
+              program ?? '',
+              ...sources.map(source => source.label),
+            ]
+              .join(' ')
+              .toLocaleLowerCase('en-US')
+              .includes(needle),
         )
       : [];
 
@@ -103,7 +104,9 @@ export default function PublicPolicyGlossaryPage() {
                 {productName || 'QC Platform'}
               </p>
               <p className="truncate text-xs opacity-75">
-                {brand?.agency || 'Public policy reference'}
+                {brand?.agency?.length
+                  ? brand.agency
+                  : 'Public policy reference'}
               </p>
             </div>
           </div>
@@ -218,47 +221,49 @@ export default function PublicPolicyGlossaryPage() {
                       {key, term, definition, sources, jurisdiction, program},
                       index,
                     ) => (
-                    <div
-                      key={key}
-                      className="glossary-entry__term px-5 py-5 sm:px-7 sm:py-6"
-                    >
-                      <dt className="flex items-start gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="mt-1 font-mono text-xs font-semibold tracking-wide text-muted-foreground"
-                        >
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
-                        <span>{term}</span>
-                      </dt>
-                      <dd className="m-0 mt-3 max-w-4xl leading-relaxed">
-                        {definition}
-                      </dd>
-                      {(jurisdiction || program) && (
-                        <dd className="m-0 mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                          {jurisdiction && <span>Applies to: {jurisdiction}</span>}
-                          {program && <span>Program: {program}</span>}
-                        </dd>
-                      )}
-                      <dd className="glossary-entry__sources m-0 mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-sm">
-                        <span className="font-semibold text-muted-foreground">
-                          Official source
-                        </span>
-                        {sources.map(({label, url}) => (
-                          <a
-                            className="usa-link inline-flex min-h-11 items-center gap-1 font-semibold"
-                            key={url}
-                            href={url}
+                      <div
+                        key={key}
+                        className="glossary-entry__term px-5 py-5 sm:px-7 sm:py-6"
+                      >
+                        <dt className="flex items-start gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="mt-1 font-mono text-xs font-semibold tracking-wide text-muted-foreground"
                           >
-                            {label}
-                            <ArrowUpRight
-                              aria-hidden="true"
-                              className="size-3.5"
-                            />
-                          </a>
-                        ))}
-                      </dd>
-                    </div>
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <span>{term}</span>
+                        </dt>
+                        <dd className="m-0 mt-3 max-w-4xl leading-relaxed">
+                          {definition}
+                        </dd>
+                        {(jurisdiction || program) && (
+                          <dd className="m-0 mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                            {jurisdiction && (
+                              <span>Applies to: {jurisdiction}</span>
+                            )}
+                            {program && <span>Program: {program}</span>}
+                          </dd>
+                        )}
+                        <dd className="glossary-entry__sources m-0 mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-sm">
+                          <span className="font-semibold text-muted-foreground">
+                            Official source
+                          </span>
+                          {sources.map(({label, url}) => (
+                            <a
+                              className="usa-link inline-flex min-h-11 items-center gap-1 font-semibold"
+                              key={url}
+                              href={url}
+                            >
+                              {label}
+                              <ArrowUpRight
+                                aria-hidden="true"
+                                className="size-3.5"
+                              />
+                            </a>
+                          ))}
+                        </dd>
+                      </div>
                     ),
                   )}
                 </dl>
@@ -282,7 +287,7 @@ export default function PublicPolicyGlossaryPage() {
             policy for the rule that applies to a specific program.
           </p>
           {brand?.legalFooter && <p className="mt-2">{brand.legalFooter}</p>}
-          {(brand?.helpPhone || brand?.helpEmail) && (
+          {(!!brand?.helpPhone || !!brand?.helpEmail) && (
             <p className="mt-2">
               {brand.helpPhone && `Help: ${brand.helpPhone}`}
               {brand.helpPhone && brand.helpEmail && ' · '}

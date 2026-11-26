@@ -46,10 +46,7 @@ test(
       const reviewerEmail = scenario.emails.reviewerOne;
       const supervisorEmail = scenario.emails.supervisor;
       const reviewerJar = await e.signin(reviewerEmail, scenario.password);
-      const supervisorJar = await e.signin(
-        supervisorEmail,
-        scenario.password,
-      );
+      const supervisorJar = await e.signin(supervisorEmail, scenario.password);
       const reviewer = await e.auth.principalOf(
         scenario.ids.reviewerOne,
         2,

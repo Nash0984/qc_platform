@@ -170,4 +170,3 @@ test('a seeded run cannot support an accuracy claim and says so', () => {
   assert.equal(res.card.claimAllowed, false);
   assert.ok(res.card.warnings.some(w => w.startsWith('Seeded labels')));
 });
-

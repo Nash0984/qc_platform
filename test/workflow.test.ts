@@ -39,30 +39,27 @@ import {completeFns245, fns245Identification} from './fns245_fixture.js';
 async function world(authorizedCents = 19_800) {
   const w = await bootWorld();
   const {cfg, db, audit, auth, svc} = w;
-  const scenario = await createCaseEligibilityScenario(
-    w,
-    {
-      caseCount: 12,
-      includeStaffReferences: true,
-      sampleMonth: '2025-10',
-      localAgencyCode: '047',
-      authorizedCents,
-    },
-  );
+  const scenario = await createCaseEligibilityScenario(w, {
+    caseCount: 12,
+    includeStaffReferences: true,
+    sampleMonth: '2025-10',
+    localAgencyCode: '047',
+    authorizedCents,
+  });
   const policy = await createTestActor(w, {
-      email: 'policy-staff@example.test',
-      name: 'Test Policy Staff',
-      roles: ['policy_staff'],
+    email: 'policy-staff@example.test',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
   });
   const county = await createTestActor(w, {
-      email: 'county-staff@example.test',
-      name: 'Test County Staff',
-      roles: ['county_staff'],
+    email: 'county-staff@example.test',
+    name: 'Test County Staff',
+    roles: ['county_staff'],
   });
   const admin = await createTestActor(w, {
-      email: 'system-admin@example.test',
-      name: 'Test System Administrator',
-      roles: ['system_admin'],
+    email: 'system-admin@example.test',
+    name: 'Test System Administrator',
+    roles: ['system_admin'],
   });
   const ids = {
     'reviewer1@demo.example': scenario.ids.reviewerOne,

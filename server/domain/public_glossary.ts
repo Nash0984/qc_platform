@@ -13,15 +13,18 @@ const Source = z.strictObject({
   label: z.string().trim().min(2).max(160),
   url: z.url({protocol: /^https$/}),
 });
-const GlossaryInput = z
-  .strictObject({
-    key: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_:]{1,79}$/),
-    jurisdiction: z.string().trim().min(2).max(40),
-    program: z.string().trim().min(2).max(80),
-    term: z.string().trim().min(2).max(160),
-    definition: z.string().trim().min(2).max(4000),
-    sources: z.array(Source).min(1).max(10),
-  });
+const GlossaryInput = z.strictObject({
+  key: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z][a-z0-9_:]{1,79}$/),
+  jurisdiction: z.string().trim().min(2).max(40),
+  program: z.string().trim().min(2).max(80),
+  term: z.string().trim().min(2).max(160),
+  definition: z.string().trim().min(2).max(4000),
+  sources: z.array(Source).min(1).max(10),
+});
 
 type Status = 'draft' | 'in_review' | 'approved' | 'retired';
 interface VersionRow {
@@ -149,15 +152,18 @@ export class PublicGlossaryService {
     };
   }
 
-  async saveDraft(p: Principal, input: unknown): Promise<{id: string; version: number}> {
+  async saveDraft(
+    p: Principal,
+    input: unknown,
+  ): Promise<{id: string; version: number}> {
     await this.requireManage(p, 'glossary.draft');
     const b = GlossaryInput.parse(input);
     const id = randomUUID();
     return this.db.transaction(async tx => {
-      await tx.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [
-        this.cfg.agencyId,
-        b.key,
-      ]);
+      await tx.query(
+        'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+        [this.cfg.agencyId, b.key],
+      );
       const next = await one<{version: number}>(
         tx,
         'SELECT COALESCE(MAX(version), 0) + 1 AS version FROM public_glossary_versions WHERE agency_id=$1 AND entry_key=$2',
@@ -222,7 +228,14 @@ export class PublicGlossaryService {
         `INSERT INTO public_glossary_events
           (id, agency_id, entry_id, entry_key, version, action, actor_id)
          VALUES ($1,$2,$3,$4,$5,'submitted',$6)`,
-        [randomUUID(), this.cfg.agencyId, id, version.key, version.version, p.id],
+        [
+          randomUUID(),
+          this.cfg.agencyId,
+          id,
+          version.key,
+          version.version,
+          p.id,
+        ],
       );
       await this.audit.appendIn(tx, {
         actorId: p.id,
@@ -280,7 +293,14 @@ export class PublicGlossaryService {
         `INSERT INTO public_glossary_events
           (id, agency_id, entry_id, entry_key, version, action, actor_id)
          VALUES ($1,$2,$3,$4,$5,'approved',$6)`,
-        [randomUUID(), this.cfg.agencyId, id, current.key, current.version, p.id],
+        [
+          randomUUID(),
+          this.cfg.agencyId,
+          id,
+          current.key,
+          current.version,
+          p.id,
+        ],
       );
       await this.audit.appendIn(tx, {
         actorId: p.id,

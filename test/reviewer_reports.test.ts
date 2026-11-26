@@ -111,19 +111,11 @@ test('activity: counts, cycle time, time in stage, returns and overdue come from
 test('activity: a reviewer sees nothing here; the period must be valid; the read is audited', async () => {
   const w = await world();
   await assert.rejects(
-    w.reports.activity(
-      await w.P('reviewerOne'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.activity(await w.P('reviewerOne'), '2026-05-01', '2026-05-31'),
     (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
-    w.reports.activity(
-      await w.P('supervisor'),
-      '2026-06-01',
-      '2026-05-01',
-    ),
+    w.reports.activity(await w.P('supervisor'), '2026-06-01', '2026-05-01'),
     (e: {code?: string}) => e.code === 'bad_period',
   );
 });
@@ -149,19 +141,11 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
   assert.match(r.notice, /Not for ranking/);
   assert.ok(r.reviewers.every(x => typeof x.reviews === 'number'));
   await assert.rejects(
-    w.reports.errorTypes(
-      await w.P('director'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.errorTypes(await w.P('director'), '2026-05-01', '2026-05-31'),
     (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
-    w.reports.errorTypes(
-      await w.P('reviewerOne'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.errorTypes(await w.P('reviewerOne'), '2026-05-01', '2026-05-31'),
     (e: {status?: number}) => e.status === 403,
   );
   assert.equal((await w.audit.verify()).ok, true);

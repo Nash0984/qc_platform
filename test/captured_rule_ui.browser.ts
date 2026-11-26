@@ -37,12 +37,7 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
     name: 'Test software owner',
     roles: ['system_admin'],
   });
-  await claimSoftwareOwner(
-    e.db,
-    e.audit,
-    e.cfg.agencyId,
-    ownerActor.email,
-  );
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerActor.email);
   const ownerId = ownerActor.id;
   await e.db.query('DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2', [
     ownerId,

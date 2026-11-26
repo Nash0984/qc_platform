@@ -53,6 +53,17 @@ function registeredRoutes(): {method: string; url: string}[] {
   return [...out.values()];
 }
 
+function probePayload(method: string, url: string) {
+  if (method === 'GET') return undefined;
+  // These routes validate the body before checking the caller. Probe access
+  // with valid input rather than requiring a particular order of rejection.
+  if (method === 'POST' && url === '/api/corrective-actions')
+    return {title: 'Synthetic access check'};
+  if (method === 'POST' && url === '/api/corrective-actions/x/move')
+    return {to: 'submitted'};
+  return {};
+}
+
 test('source-detail auth probes use syntactically valid occurrence identifiers', () => {
   const routes = registeredRoutes();
   for (const kind of ['assets', 'records'])
@@ -75,7 +86,7 @@ test('every non-public route refuses a caller who has not signed in', async () =
     const res = await app.inject({
       method: r.method as 'GET',
       url: r.url,
-      payload: r.method === 'GET' ? undefined : {},
+      payload: probePayload(r.method, r.url),
     });
     if (res.statusCode !== 401)
       open.push(`${r.method} ${r.url} -> ${res.statusCode}`);
@@ -93,7 +104,7 @@ test('a made-up API key does not open any route', async () => {
     const res = await app.inject({
       method: r.method as 'GET',
       url: r.url,
-      payload: r.method === 'GET' ? undefined : {},
+      payload: probePayload(r.method, r.url),
       headers: {
         authorization: 'Bearer qcp_notarealkey0000000000000000000000',
       },

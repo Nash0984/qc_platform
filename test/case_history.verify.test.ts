@@ -168,10 +168,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   // The current stage is the last one in the history.
   assert.equal((await e.svc.get(sup, caseId)).summary.stageName, 'Transmitted');
   // The Regional Office approval is its own record, listed with the case and in its history; it adds no stage change.
-  const dirJar = await e.signin(
-    scenario.emails.director,
-    scenario.password,
-  );
+  const dirJar = await e.signin(scenario.emails.director, scenario.password);
   const ro = await e.call(
     dirJar,
     'POST',

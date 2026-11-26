@@ -1,6 +1,12 @@
 /*
  * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
  * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file Page layout and colors for the public policy glossary entry page.
+ * @module pages/public_policy_glossary
+ * @remarks
+ * Data handled: none
+ * Access: none. The glossary is public. Styles only.
  */
 .glossary-entry {
   min-height: 100dvh;

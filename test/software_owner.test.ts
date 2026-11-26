@@ -103,12 +103,7 @@ test('an owner-only account can review privileged-role requests without solo app
       owner: {name: 'Test owner candidate', roles: ['system_admin']},
       policy: {name: 'Test policy staff', roles: ['policy_staff']},
     });
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      actors.owner.email,
-    );
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
     const ownerId = actors.owner.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
@@ -183,12 +178,7 @@ test('explicit solo owner role-grant approval records one actor and the exceptio
       owner: {name: 'Test owner candidate', roles: ['system_admin']},
       policy: {name: 'Test policy staff', roles: ['policy_staff']},
     });
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      actors.owner.email,
-    );
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
     const ownerId = actors.owner.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
@@ -273,12 +263,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
       owner: {name: 'Test owner candidate', roles: ['system_admin']},
       policy: {name: 'Test policy staff', roles: ['policy_staff']},
     });
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      actors.owner.email,
-    );
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, actors.owner.email);
     const ownerId = actors.owner.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',
@@ -343,7 +328,7 @@ test('owner decisions distinguish independent approvals, refusals and protected 
           `/api/admin/role-grants/${refused}/decide`,
           {
             decision: 'refuse',
-        reason: 'Test owner declines this requested role change',
+            reason: 'Test owner declines this requested role change',
           },
         )
       ).status,

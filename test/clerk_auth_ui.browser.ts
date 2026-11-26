@@ -57,12 +57,7 @@ test(
       });
       syntheticUserId = user.id;
       cpSync('public', WEB_ROOT, {recursive: true});
-      await claimSoftwareOwner(
-        e.db,
-        e.audit,
-        e.cfg.agencyId,
-        ownerAdmin.email,
-      );
+      await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerAdmin.email);
       const native = await ownerAdmin.signIn();
       await e.app.listen({port: 3999, host: '127.0.0.1'});
       const context = await browser.newContext();

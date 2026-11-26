@@ -4,6 +4,9 @@
 /**
  * @file Lets agency administrators change only the presentation and optional product modules allowed by the deployment profile.
  * @module routes/white_label
+ * @remarks
+ * Data handled: public agency labels and contact details only (names, return address, help phone and email); no case or personal data. Each change is audited with the administrator's user id.
+ * Access: `config:admin` and a human sign-in to read or change.
  */
 import {DomainError} from '../domain/errors.js';
 import {Policy} from '../policy/permissions.js';

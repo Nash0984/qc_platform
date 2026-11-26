@@ -74,10 +74,10 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
     roles: ['qc_reviewer'],
   });
   assert.ok(actor.password);
-  await e.db.query(
-    'UPDATE users SET password_hash=$1 WHERE id=$2',
-    [oldScrypt(actor.password), actor.id],
-  );
+  await e.db.query('UPDATE users SET password_hash=$1 WHERE id=$2', [
+    oldScrypt(actor.password),
+    actor.id,
+  ]);
   await actor.signIn();
   const h = (
     await e.db.query<{password_hash: string | null}>(

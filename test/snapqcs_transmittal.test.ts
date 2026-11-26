@@ -118,9 +118,7 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
     principal('reviewerOne'),
     principal('supervisor'),
   ]);
-  const id = await e.svc.intake(
-    await e.auth.principalOf(scenario.adapterId),
-    {
+  const id = await e.svc.intake(await e.auth.principalOf(scenario.adapterId), {
     reviewNo: negative.reviewNo,
     caseNumber: negative.caseNumber,
     type: 'Negative',
@@ -148,8 +146,7 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
       homeless: false,
     },
     authorized: {cents: 0},
-    },
-  );
+  });
   await e.svc.assign(supervisor, id, reviewer.id);
   const get = () => e.svc.get(reviewer, id);
   let record = await get();

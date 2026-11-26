@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Checks each installed design's style file: styles stay inside their own design, text colors meet contrast limits, and the manual and policy chat use the shared theme values.
+ * @module design_system_packages.test
+ * @remarks
+ * Data handled: none - reads style files only.
+ * Access: none - test; no sign-in.
+ */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -16,11 +23,11 @@ const luminance = (hex: string) => {
   const [r, g, b] = rgb.map(v =>
     v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
   );
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const contrast = (a: string, b: string) => {
   const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
-  return (light! + 0.05) / (dark! + 0.05);
+  return (light + 0.05) / (dark + 0.05);
 };
 
 test('each installed design has isolated styles and readable base, navigation, alert, and focus colors', () => {
@@ -29,7 +36,7 @@ test('each installed design has isolated styles and readable base, navigation, a
     const css = readFileSync(`portal/design-systems/${id}.css`, 'utf8');
     const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const selectors = [...source.matchAll(/([^{}]+)\{/g)]
-      .map(match => match[1]!.trim())
+      .map(match => match[1].trim())
       .filter(selector => !selector.startsWith('@'));
     assert.ok(selectors.length > 0, `${id} has component styles`);
     for (const selector of selectors)
@@ -40,8 +47,8 @@ test('each installed design has isolated styles and readable base, navigation, a
       );
     const tokens = new Map(
       [...css.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})/gi)].map(match => [
-        match[1]!,
-        match[2]!,
+        match[1],
+        match[2],
       ]),
     );
     const c = (foreground: string, background: string, minimum: number) => {

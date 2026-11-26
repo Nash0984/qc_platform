@@ -4,7 +4,9 @@
 /**
  * @file Document custody during a mailroom filing correction.
  * @module domain/documents/mailroom_filing
- * @remarks Access: called inside the authorized mailroom transaction.
+ * @remarks
+ * Data handled: scanned mail documents, which may show names, SSN, date of birth, income and addresses. They are moved by id, version and SHA-256 hash inside the caller's database transaction. Content is copied unchanged and is never logged. Disposal proposals for a withdrawn scan are rejected with the staff user id.
+ * Access: none checked here. The caller (domain/mailroom/service) checks `mailroom:withdraw` and `mailroom:reassign` before it calls these functions.
  */
 import {randomUUID} from 'node:crypto';
 import {one, type Queryable} from '../../db/client.js';

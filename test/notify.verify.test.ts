@@ -85,16 +85,7 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   ) =>
     e.db.query(
       "INSERT INTO letters (id,agency_id,case_id,template_id,kind,template_version,rendered,sent_on,response_due,status,created_by) VALUES ($1,$2,$3,$4,$5,1,'text','2026-10-01',$6,$7,$8)",
-      [
-        randomUUID(),
-        e.cfg.agencyId,
-        caseId,
-        tmpl,
-        kind,
-        due,
-        status,
-        admin.id,
-      ],
+      [randomUUID(), e.cfg.agencyId, caseId, tmpl, kind, due, status, admin.id],
     );
   const consent = (caseRef: string, channel: string, address: string) =>
     n.grantConsent(admin, {

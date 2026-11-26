@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Lets staff enter Medicaid and CHIP renewal facts and review the resulting procedural and policy checks.
+ * @module pages/eligibility/renewal_review
+ * @remarks
+ * Data handled: household member facts, income and agency renewal dates and decisions for the current review.
+ * Access: the review endpoint requires `iee:read`; proposal access is separately controlled.
+ */
 import {useRef, useState, type FormEvent} from 'react';
 import {Banner, Chip, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {PickField, TextField} from '@/components/app/form';

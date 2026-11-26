@@ -11,10 +11,7 @@
 import {isDeepStrictEqual} from 'node:util';
 import type {apiEnv} from './support.js';
 import {assertSnippetsIntact} from '../server/rules/integrity.js';
-import {
-  loadJurisdictionTree,
-  ruleKey,
-} from '../server/rules/store.js';
+import {loadJurisdictionTree, ruleKey} from '../server/rules/store.js';
 import {
   readJurisdictionFile,
   useJurisdictions,
@@ -22,10 +19,7 @@ import {
 } from '../server/rules/jurisdictions.js';
 import type {RuleRecord} from '../server/rules/types.js';
 
-type TestEnvironment = Pick<
-  Awaited<ReturnType<typeof apiEnv>>,
-  'db' | 'qc'
->;
+type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, 'db' | 'qc'>;
 
 /** Install only rules selected by the calling test, plus their jurisdiction ancestry. */
 export async function installRuleFixture(
@@ -33,7 +27,8 @@ export async function installRuleFixture(
   rules: readonly RuleRecord[],
   additionalJurisdictionIds: readonly string[] = [],
 ): Promise<void> {
-  if (!rules.length) throw new Error('A rule fixture must name its rule records.');
+  if (!rules.length)
+    throw new Error('A rule fixture must name its rule records.');
   assertSnippetsIntact([...rules]);
   const uniqueRules = new Map<string, RuleRecord>();
   for (const rule of rules) {

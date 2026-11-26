@@ -19,9 +19,7 @@ import type {Principal} from '../server/policy/permissions.js';
 async function world() {
   const env = await apiEnv();
   const scenario = await createCaseEligibilityScenario(env);
-  const P = async (
-    person: keyof typeof scenario.ids,
-  ): Promise<Principal> =>
+  const P = async (person: keyof typeof scenario.ids): Promise<Principal> =>
     env.auth.principalOf(scenario.ids[person], 2, new Date());
   return {...env, P, scenario};
 }

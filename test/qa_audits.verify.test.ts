@@ -27,9 +27,7 @@ async function world(firstClearedAt = SEPT_15) {
   const env = await bootWorld();
   const {cfg, db, audit, auth} = env;
   const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
-  const P = (
-    role: keyof typeof scenario.ids,
-  ): Promise<Principal> =>
+  const P = (role: keyof typeof scenario.ids): Promise<Principal> =>
     auth.principalOf(scenario.ids[role], 2, new Date());
   const audits = new QaAuditService(db, cfg, audit);
   const lead = await P('supervisor');

@@ -194,11 +194,7 @@ export class DocumentScreeningService {
        WHERE v.document_id=$1 AND d.mailroom_withdrawn_at IS NULL ORDER BY v.version DESC LIMIT 1`,
       [doc.id],
     );
-    if (
-      !v?.content ||
-      v.scan_status !== 'clean' ||
-      !v.scan_completed_at
-    )
+    if (!v?.content || v.scan_status !== 'clean' || !v.scan_completed_at)
       throw new DomainError(
         'wrong_state',
         'This document cannot be checked until a clean scan result is recorded.',

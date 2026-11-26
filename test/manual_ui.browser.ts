@@ -567,13 +567,15 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       await conversation.locator('.pc-turn').isVisible(),
       'the user and assistant turns remain visible on a phone',
     );
-    const citationStyle = await page
-      .locator('#manual-conversation .pc-source-label')
-      .first()
-      .evaluate(el => {
-        const style = el.ownerDocument.defaultView!.getComputedStyle(el);
+    const citationStyle = await page.evaluate<{
+      whiteSpace: string;
+      overflowWrap: string;
+    }>(
+      `(() => {
+        const style = getComputedStyle(document.querySelector('#manual-conversation .pc-source-label'));
         return {whiteSpace: style.whiteSpace, overflowWrap: style.overflowWrap};
-      });
+      })()`,
+    );
     assert.deepEqual(
       citationStyle,
       {whiteSpace: 'normal', overflowWrap: 'anywhere'},
@@ -792,16 +794,18 @@ test('the living manual combines chat, sources, and rules in a responsive worksp
       path: `${out}/living-policy-manual-rules-engine-phone.png`,
       animations: 'disabled',
     });
-    const reviewerTranscript = reviewerConversation.locator('.pc-transcript');
     assert.ok(
-      await reviewerTranscript.evaluate(
-        el => el.scrollHeight > el.clientHeight + 72,
+      await reviewerPage.evaluate<boolean>(
+        `(() => {
+          const el = document.querySelector('#manual-conversation .pc-transcript');
+          return el.scrollHeight > el.clientHeight + 72;
+        })()`,
       ),
       'the reviewer transcript has enough content to exercise its scroll controls',
     );
-    await reviewerTranscript.evaluate(el => {
-      el.scrollTop = 0;
-    });
+    await reviewerPage.evaluate(
+      'document.querySelector("#manual-conversation .pc-transcript").scrollTop = 0',
+    );
     const latestButton = reviewerConversation.getByRole('button', {
       name: 'Jump to the latest response',
     });

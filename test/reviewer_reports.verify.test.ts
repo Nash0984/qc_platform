@@ -325,11 +325,7 @@ test('DO-4.1: a Regional Office outcome counts in the period it was recorded; a 
     {approved: 1},
   );
   await assert.rejects(
-    w.reports.activity(
-      await w.P('reviewerOne'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.activity(await w.P('reviewerOne'), '2026-05-01', '2026-05-31'),
     (x: {status?: number}) => x.status === 403,
   );
 });
@@ -341,16 +337,8 @@ test('DO-4.1: a case worked through the real stages shows as submitted and clear
     sampleMonth: '2026-05',
     authorizedCents: 19_800,
   });
-  const rev = await w.auth.principalOf(
-    scenario.ids.reviewerOne,
-    2,
-    new Date(),
-  );
-  const sup = await w.auth.principalOf(
-    scenario.ids.supervisor,
-    2,
-    new Date(),
-  );
+  const rev = await w.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
+  const sup = await w.auth.principalOf(scenario.ids.supervisor, 2, new Date());
   const mine = (await w.svc.list(rev))[0];
   await workCase(w.svc, rev, mine.id);
   await w.svc.clearance(sup, mine.id, {decision: 'cleared'});
@@ -413,19 +401,11 @@ test('DO-4.3: error types are grouped by element and by cause for each reviewer,
 test("DO-4.3: only the reviewer's own supervisor reads the report; another supervisor's reviewers are not listed", async () => {
   const w = await world();
   await assert.rejects(
-    w.reports.errorTypes(
-      await w.P('director'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.errorTypes(await w.P('director'), '2026-05-01', '2026-05-31'),
     (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
-    w.reports.errorTypes(
-      await w.P('reviewerOne'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.errorTypes(await w.P('reviewerOne'), '2026-05-01', '2026-05-31'),
     (x: {status?: number}) => x.status === 403,
   );
   // A second supervisor with no reviewers of their own sees an empty list.
@@ -487,11 +467,7 @@ test('DO-4.4: the monthly trend gives submitted, returned, average review days a
   );
   // A reviewer cannot read it.
   await assert.rejects(
-    w.reports.monthly(
-      await w.P('reviewerOne'),
-      '2026-04-01',
-      '2026-06-30',
-    ),
+    w.reports.monthly(await w.P('reviewerOne'), '2026-04-01', '2026-06-30'),
     (x: {status?: number}) => x.status === 403,
   );
 });
@@ -503,15 +479,19 @@ test('DO-4.4: the monthly trend exports as a CSV file with the same figures', as
     sampleMonth: '2026-05',
     authorizedCents: 19_800,
   });
-  await fixture(e.db, e.cfg, e.auth, e.svc, {
-    reviewerOne: scenario.ids.reviewerOne,
-    reviewerTwo: scenario.ids.reviewerTwo,
-    supervisor: scenario.ids.supervisor,
-  }, scenario.adapterId);
-  const dir = await e.signin(
-    scenario.emails.director,
-    scenario.password,
+  await fixture(
+    e.db,
+    e.cfg,
+    e.auth,
+    e.svc,
+    {
+      reviewerOne: scenario.ids.reviewerOne,
+      reviewerTwo: scenario.ids.reviewerTwo,
+      supervisor: scenario.ids.supervisor,
+    },
+    scenario.adapterId,
   );
+  const dir = await e.signin(scenario.emails.director, scenario.password);
   const res = await e.app.inject({
     method: 'GET',
     url: '/api/reports/monthly?from=2026-04-01&to=2026-06-30&format=csv',

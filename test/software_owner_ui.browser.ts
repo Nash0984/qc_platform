@@ -53,12 +53,7 @@ test('every advertised page opens for an owner-only account, with usable desktop
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   try {
-    await claimSoftwareOwner(
-      e.db,
-      e.audit,
-      e.cfg.agencyId,
-      ownerAccount.email,
-    );
+    await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerAccount.email);
     const owner = ownerAccount.id;
     await e.db.query(
       'DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2',

@@ -164,12 +164,7 @@ test('trusted recovery is idempotent, owner-only, agency-bound and preserves MFA
         );
         await e.db.query(
           'INSERT INTO clerk_identities (agency_id,issuer,subject,user_id) VALUES ($1,$2,$3,$4)',
-          [
-            e.cfg.agencyId,
-            args.issuer,
-            identity.id,
-            ordinaryActor.id,
-          ],
+          [e.cfg.agencyId, args.issuer, identity.id, ordinaryActor.id],
         );
         try {
           await assert.rejects(

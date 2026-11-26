@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Evaluates Medicaid and CHIP renewal facts against published rules without making a determination.
+ * @module iee/renewal_review
+ * @remarks
+ * Data handled: member facts, income, renewal actions and dates, and policy evaluation results.
+ * Access: none for evaluation; the staff route enforces human access and agency scope.
+ */
 import type {
   RenewalReviewInput,
   RenewalReviewMember as Member,

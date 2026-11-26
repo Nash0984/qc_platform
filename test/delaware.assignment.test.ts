@@ -22,9 +22,7 @@ async function world() {
     e.auth.principalOf(scenario.ids[role], 2, new Date());
   const adapter = await e.auth.principalOf(scenario.adapterId);
   let n = 0;
-  const newCase = (
-    over: Partial<Parameters<typeof e.svc.intake>[1]> = {},
-  ) => {
+  const newCase = (over: Partial<Parameters<typeof e.svc.intake>[1]> = {}) => {
     const input: Parameters<typeof e.svc.intake>[1] = {
       reviewNo: String(300000 + ++n),
       caseNumber: `TST-${100000 + n}`,

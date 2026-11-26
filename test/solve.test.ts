@@ -290,10 +290,7 @@ test('the rule set hash changes when a rule changes', () => {
 test('a reviewer gets a proof script for a case through the API, and the solver confirms it', async () => {
   const e = await apiEnv();
   const scenario = await createCaseEligibilityScenario(e);
-  const rev = await e.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const mine = (await e.call(rev, 'GET', '/api/cases')).json as {
     id: string;
   }[];

@@ -12,15 +12,10 @@ import {randomBytes, randomUUID} from 'node:crypto';
 import type {Principal} from '../server/policy/permissions.js';
 import type {apiEnv} from './support.js';
 
-type TestEnvironment = Pick<
-  Awaited<ReturnType<typeof apiEnv>>,
-  'auth'
-> &
+type TestEnvironment = Pick<Awaited<ReturnType<typeof apiEnv>>, 'auth'> &
   Partial<Pick<Awaited<ReturnType<typeof apiEnv>>, 'signin'>>;
 type AccountInput = Parameters<TestEnvironment['auth']['createUser']>[0];
-type TestJar = Awaited<
-  ReturnType<NonNullable<TestEnvironment['signin']>>
->;
+type TestJar = Awaited<ReturnType<NonNullable<TestEnvironment['signin']>>>;
 type TestActorInput = Omit<AccountInput, 'email' | 'password'> & {
   email?: string;
   password?: string;
@@ -50,16 +45,14 @@ export async function createTestActor(
     ...account
   } = input;
   const email = requestedEmail ?? `test-${randomUUID()}@example.test`;
-  const usesLocalPassword =
-    account.kind !== 'service' && !account.viaIdp;
+  const usesLocalPassword = account.kind !== 'service' && !account.viaIdp;
   if (!usesLocalPassword && requestedPassword) {
     throw new Error(
       'Service and identity-provider test accounts cannot use local passwords.',
     );
   }
   const password = usesLocalPassword
-    ? (requestedPassword ??
-      `${randomBytes(24).toString('base64url')}Aa9!`)
+    ? (requestedPassword ?? `${randomBytes(24).toString('base64url')}Aa9!`)
     : null;
   const id = await env.auth.createUser({
     ...account,
@@ -94,10 +87,7 @@ export async function createTestActor(
 /** Create only the named identities in this test's explicit account list. */
 export async function createTestActors<
   const T extends Record<string, TestActorInput>,
->(
-  env: TestEnvironment,
-  accounts: T,
-): Promise<{[K in keyof T]: TestActor}> {
+>(env: TestEnvironment, accounts: T): Promise<{[K in keyof T]: TestActor}> {
   const entries = await Promise.all(
     Object.entries(accounts).map(async ([key, account]) => [
       key,

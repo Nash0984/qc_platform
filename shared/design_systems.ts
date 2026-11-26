@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Lists the installed design systems (name, fonts, colors, checked screens), the default, the API path, and a check that a value is a known design system id. The server and the web app both read it.
+ * @module shared/design_systems
+ * @remarks
+ * Data handled: none - design names and colors only.
+ * Access: none - pure data and checks.
+ */
 export const DESIGN_SYSTEMS_PATH = '/api/config/design-system';
 export const DEFAULT_DESIGN_SYSTEM = 'qc-standard';
 

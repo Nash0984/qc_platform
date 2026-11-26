@@ -198,13 +198,9 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
   // A drill older than a year is out of date even if it was fast.
   const old = agencyDay(-400);
   const w2 = await world();
-  await w2.ops.recordEvidence(
-    w2.P('admin'),
-    drill({performedOn: old}),
-  );
+  await w2.ops.recordEvidence(w2.P('admin'), drill({performedOn: old}));
   assert.equal(
-    (await w2.ops.status(w2.P('admin'))).incidentDrill
-      .status,
+    (await w2.ops.status(w2.P('admin'))).incidentDrill.status,
     'does not meet target (provisional target)',
   );
   // A drill must say how long notice took.
@@ -286,7 +282,9 @@ test('DE-10.7: the training environment is isolated and contains only test-marke
   ).rows.map(r => r.email);
   assert.equal(emails.length, 6);
   assert.ok(
-    emails.every(e => /@(demo\.example|example\.invalid|example\.test)$/.test(e)),
+    emails.every(e =>
+      /@(demo\.example|example\.invalid|example\.test)$/.test(e),
+    ),
     emails.join(','),
   );
   // The scan is not a rubber stamp: a real-looking case number, an SSN-shaped value and a real-looking email each fail it.
@@ -296,10 +294,9 @@ test('DE-10.7: the training environment is isolated and contains only test-marke
   await w.db.query(
     "UPDATE cases SET data = data || ' 123-45-6789' WHERE id=(SELECT id FROM cases ORDER BY id LIMIT 1)",
   );
-  await w.db.query(
-    "UPDATE users SET email='someone@gmail.com' WHERE id=$1",
-    [policy.id],
-  );
+  await w.db.query("UPDATE users SET email='someone@gmail.com' WHERE id=$1", [
+    policy.id,
+  ]);
   const bad = await scanForProductionIdentifiers(w.db, w.cfg);
   assert.equal(bad.clean, false);
   assert.ok(bad.casesNotMarkedSynthetic >= 1);

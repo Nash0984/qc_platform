@@ -68,18 +68,13 @@ async function world() {
     tagline: 'Test tagline: free help in other languages.',
     enabled: true,
   });
-  await lang.setSection(
-    await P('supervisor'),
-    'en',
-    'fair_hearing',
-    {
-      title: 'Your right to a fair hearing',
-      content: 'Test fair hearing text.',
-      source: 'Test stand-in',
-      sortOrder: 1,
-      enabled: true,
-    },
-  );
+  await lang.setSection(await P('supervisor'), 'en', 'fair_hearing', {
+    title: 'Your right to a fair hearing',
+    content: 'Test fair hearing text.',
+    source: 'Test stand-in',
+    sortOrder: 1,
+    enabled: true,
+  });
   return {letters, lang, svc: e.svc, db: e.db, P, alerts};
 }
 const BODY =
@@ -299,9 +294,7 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
     w.db.query('DELETE FROM letter_pdfs WHERE letter_id=$1', [first]),
   );
   // Without letter:send nothing opens.
-  await assert.rejects(
-    w.letters.letterPdf(await w.P('policy'), first),
-  );
+  await assert.rejects(w.letters.letterPdf(await w.P('policy'), first));
 });
 
 test('letters: returned mail is recorded against the case; a case without an address is reported, not dropped', async () => {

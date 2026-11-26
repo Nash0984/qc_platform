@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Exercises the Medicaid and CHIP renewal review and proposal interface in a browser.
+ * @module renewal_review.browser
+ * @remarks
+ * Data handled: synthetic review facts, bundled public policy examples, and local test sessions.
+ * Access: signed-in fixture staff against the isolated test application.
+ */
 import assert from 'node:assert/strict';
 import {cpSync, mkdirSync} from 'node:fs';
 import {test} from 'node:test';

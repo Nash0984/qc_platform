@@ -29,14 +29,8 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
     roles: ['system_admin'],
   });
   const admin = await adminActor.signIn();
-  const dir = await e.signin(
-    scenario.emails.director,
-    scenario.password,
-  );
-  const rev = await e.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const dir = await e.signin(scenario.emails.director, scenario.password);
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   assert.equal(
     (await e.call(rev, 'GET', '/api/second-look/settings')).status,
     403,
@@ -110,13 +104,7 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
   );
 
   const agency = e.cfg.agencyId;
-  const good = await insertEvidence(
-    e.db,
-    agency,
-    FILE,
-    'core',
-    adminActor.id,
-  );
+  const good = await insertEvidence(e.db, agency, FILE, 'core', adminActor.id);
   const prop = await e.call(
     admin,
     'POST',

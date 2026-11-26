@@ -149,13 +149,8 @@ test('a damaged file is refused whole and loads nothing; rejects show reasons, n
       !JSON.stringify(rj.json).includes('short'),
   );
   assert.equal(
-    (
-      await e.call(
-        rev,
-        'GET',
-        `/api/iee/extracts/${part.json.id}/rejects`,
-      )
-    ).status,
+    (await e.call(rev, 'GET', `/api/iee/extracts/${part.json.id}/rejects`))
+      .status,
     403,
   );
 });

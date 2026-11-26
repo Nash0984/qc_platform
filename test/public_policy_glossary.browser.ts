@@ -281,11 +281,14 @@ test('signed-out visitors can read public definitions without receiving private 
       `the glossary fits at ${width}px`,
     );
   }
-  assert.deepEqual([...observedApis].sort(), [
-    DESIGN_SYSTEMS_PATH,
-    '/api/config/public',
-    PUBLIC_POLICY_GLOSSARY_API,
-  ].sort());
+  assert.deepEqual(
+    [...observedApis].sort(),
+    [
+      DESIGN_SYSTEMS_PATH,
+      '/api/config/public',
+      PUBLIC_POLICY_GLOSSARY_API,
+    ].sort(),
+  );
   assert.deepEqual(errors, []);
 
   // Use the exact record address, not a missing-record 404, to test the gate.

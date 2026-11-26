@@ -105,10 +105,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
     roles: ['system_admin'],
   });
   const scenario = await createCaseEligibilityScenario(e);
-  const staff = await e.signin(
-    scenario.emails.supervisor,
-    scenario.password,
-  );
+  const staff = await e.signin(scenario.emails.supervisor, scenario.password);
   const admin = await adminActor.signIn();
   const reviewer = await e.signin(
     scenario.emails.reviewerOne,
@@ -122,9 +119,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
       [e.cfg.agencyId],
     )
   ).rows;
-  const mine = cases.find(
-    c => c.reviewer_id === scenario.ids.reviewerOne,
-  )!;
+  const mine = cases.find(c => c.reviewer_id === scenario.ids.reviewerOne)!;
   const other = cases.find(c => c.reviewer_id !== mine.reviewer_id)!;
   assert.ok(mine && other);
   assert.equal((await e.call({}, 'GET', '/api/mailroom/work')).status, 401);
@@ -313,10 +308,7 @@ test('mailroom keeps independent flags, reconciles scans, and hands off the orde
       reason: 'Urgent manual screening while case is unknown',
     }),
   );
-  assert.equal(
-    (await detail(snap)).assignedTo,
-    scenario.ids.supervisor,
-  );
+  assert.equal((await detail(snap)).assignedTo, scenario.ids.supervisor);
   assert.equal((await detail(snap)).caseId, null);
 
   const prior = {

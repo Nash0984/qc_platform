@@ -18,7 +18,10 @@ import {stageProblems} from './domain/stages.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
 import {hostedProviderUrl} from './domain/llm/provider.js';
 import type {OidcProvider, SamlProvider} from './auth/federation.js';
-import {DEFAULT_DESIGN_SYSTEM, isDesignSystemId} from '../shared/design_systems.js';
+import {
+  DEFAULT_DESIGN_SYSTEM,
+  isDesignSystemId,
+} from '../shared/design_systems.js';
 import {
   OPTIONAL_PRODUCT_MODULE_IDS,
   TENANT_BRAND_FIELDS,
@@ -39,17 +42,13 @@ const USWDS_COLORS = new Set<string>(
   ).colors,
 );
 export const USWDS_SYSTEM_COLORS = [...USWDS_COLORS].sort();
-export const isUswdsSystemColor = (value: string) =>
-  USWDS_COLORS.has(value.toLowerCase());
 function contrastAgainstWhite(value: string) {
   const [r, g, b] = value
     .slice(1)
     .match(/.{2}/g)!
     .map(hex => parseInt(hex, 16) / 255)
     .map(channel =>
-      channel <= 0.04045
-        ? channel / 12.92
-        : ((channel + 0.055) / 1.055) ** 2.4,
+      channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
     );
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return 1.05 / (luminance + 0.05);
@@ -174,18 +173,12 @@ export const AgencyConfigSchema = z.object({
         .array(z.string().min(1).max(64))
         .min(1)
         .default([DEFAULT_DESIGN_SYSTEM]),
-      editableBrandFields: z
-        .array(z.enum(TENANT_BRAND_FIELDS))
-        .default([]),
+      editableBrandFields: z.array(z.enum(TENANT_BRAND_FIELDS)).default([]),
       availableModules: z
         .array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS))
         .default([]),
-      defaultModules: z
-        .array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS))
-        .default([]),
-      editableModules: z
-        .array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS))
-        .default([]),
+      defaultModules: z.array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS)).default([]),
+      editableModules: z.array(z.enum(OPTIONAL_PRODUCT_MODULE_IDS)).default([]),
     })
     .superRefine((profile, ctx) => {
       const unique = (values: readonly string[], path: string) => {

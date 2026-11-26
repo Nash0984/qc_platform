@@ -58,11 +58,7 @@ async function world() {
   const scenario = await createCaseEligibilityScenario(e);
   const docs = new DocumentService(e.db, e.cfg, e.audit, () => '2026-10-14');
   const file = new CaseFileService(e.db, e.cfg, e.audit, e.svc, docs);
-  const rev = await e.auth.principalOf(
-    scenario.ids.reviewerOne,
-    2,
-    new Date(),
-  );
+  const rev = await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
   const mine = (await e.svc.list(rev))[0];
   return {...e, docs, file, rev, mine};
 }

@@ -44,7 +44,9 @@ async function world(mut?: (c: AgencyConfig) => void) {
     name: 'Test Policy Staff',
     roles: ['policy_staff'],
   });
-  const P = (role: 'director' | 'reviewerOne' | 'policy'): Promise<Principal> =>
+  const P = (
+    role: 'director' | 'reviewerOne' | 'policy',
+  ): Promise<Principal> =>
     role === 'policy'
       ? Promise.resolve(policy.principal)
       : auth.principalOf(scenario.ids[role], 2, new Date());

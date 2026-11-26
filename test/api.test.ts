@@ -180,10 +180,7 @@ test('session stages: password alone cannot reach data; MFA enrolment unlocks it
 test('the local agency code (380.A.LAC) is set on a case by the person who works it; a code that is not three digits is refused', async () => {
   const e = await apiEnv();
   const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
-  const jar = await e.signin(
-    scenario.emails.reviewerOne,
-    scenario.password,
-  );
+  const jar = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const row = (
     await e.db.query<{id: string}>(
       'SELECT id FROM cases WHERE agency_id=$1 AND reviewer_id=$2 ORDER BY id LIMIT 1',
@@ -341,11 +338,7 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
   // Work the case to supervisory review: clearing checks every earlier step again.
   await workCase(
     e.svc,
-    await e.auth.principalOf(
-      e.scenario.ids.reviewerOne,
-      2,
-      new Date(),
-    ),
+    await e.auth.principalOf(e.scenario.ids.reviewerOne, 2, new Date()),
     (cases as {id: string}[])[0].id,
   );
   const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
@@ -355,10 +348,7 @@ test('step-up: supervisor must re-confirm with a passkey before clearing', async
   assert.equal(r.json.error, 'step_up_required');
   const supervisorPasskey = e.keys.supervisor;
   assert.ok(supervisorPasskey);
-  assert.equal(
-    await usePasskey(e.call, sup, supervisorPasskey, 'stepup'),
-    200,
-  );
+  assert.equal(await usePasskey(e.call, sup, supervisorPasskey, 'stepup'), 200);
   const ok = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',
   });

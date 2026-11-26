@@ -73,12 +73,12 @@ async function world() {
   );
   await createActor('director@demo.example', 'Test Director', ['qc_director']);
   await createActor('fns@demo.example', 'Test FNA Reviewer', ['fna_reviewer']);
-  await createActor('admin@demo.example', 'Test Administrator', ['system_admin']);
-  await createActor(
-    'auditor@demo.example',
-    'Test Security Auditor',
-    ['security_auditor'],
-  );
+  await createActor('admin@demo.example', 'Test Administrator', [
+    'system_admin',
+  ]);
+  await createActor('auditor@demo.example', 'Test Security Auditor', [
+    'security_auditor',
+  ]);
   const adapterActor = await createTestActor(env, {
     email: 'ies-extract@demo.example',
     name: 'Test Case Intake Adapter',
