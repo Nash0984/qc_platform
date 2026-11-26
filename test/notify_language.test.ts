@@ -11,8 +11,9 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {AgencyConfigSchema} from '../server/config.js';
 import {
   buildMessage,
@@ -125,25 +126,28 @@ test('the setting: the default is English, a language entry is accepted, and a s
   assert.throws(() => messageText.parse({en: {...ENGLISH.en, callLabel: ''}}));
 });
 
-test('a household whose language has no words is sent English, and the audit log names the language; a household with words is sent its own', async () => {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+test('a household whose language has no words is sent English, and the audit log names the language; a household with words is sent its own', async t => {
+  const e = await apiEnv(c => {
     c.notifications!.messageText = SPANISH;
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 3);
-  const admin = await auth.principalOf(
-    seeded.ids['admin@demo.example'],
-    2,
-    new Date(),
-  );
-  const n = new NotificationService(db, cfg, audit);
+  t.after(async () => {
+    await e.app.close();
+    await e.db.close();
+  });
+  await createCaseEligibilityScenario(e);
+  const admin = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const n = new NotificationService(e.db, e.cfg, e.audit);
   const caseRef = (
-    await db.query<{case_number: string}>(
+    await e.db.query<{case_number: string}>(
       'SELECT case_number FROM cases ORDER BY case_number LIMIT 1',
     )
   ).rows[0].case_number;
-  const contact = cfg.notifications!.contactNumber;
+  const contact = e.cfg.notifications!.contactNumber;
   const consent = (channel: string, language: string) =>
-    n.grantConsent(admin, {
+    n.grantConsent(admin.principal, {
       caseRef,
       channel,
       address: '+13025550100',
@@ -152,7 +156,7 @@ test('a household whose language has no words is sent English, and the audit log
       timezone: 'America/New_York',
     });
   const schedule = (channel: 'sms' | 'email') =>
-    n.schedule(admin, {
+    n.schedule(admin.principal, {
       caseRef,
       channel,
       template: 'interview_request',
@@ -166,7 +170,7 @@ test('a household whose language has no words is sent English, and the audit log
   await schedule('email');
 
   const bodies = (
-    await db.query<{channel: string; body: string}>(
+    await e.db.query<{channel: string; body: string}>(
       'SELECT channel, body FROM notification_messages WHERE case_ref=$1 ORDER BY channel',
       [caseRef],
     )
@@ -182,7 +186,7 @@ test('a household whose language has no words is sent English, and the audit log
     },
   ]);
   const fallbacks = (
-    await db.query<{n: number}>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM audit_log WHERE action='notify.language_fallback'",
     )
   ).rows[0].n;
