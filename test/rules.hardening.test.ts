@@ -343,7 +343,7 @@ test('every checked (tier 0/1) shipped rule that quotes a source carries a match
   assert.deepEqual(missing, []);
 });
 
-test('every seeded rule file entry passes the strict proposal schema (no unknown fields, valid kinds, units, dates, sources)', async () => {
+test('every checked-in rule entry passes the strict proposal schema (no unknown fields, valid kinds, units, dates, sources)', async () => {
   const {readRuleFiles} = await import('../server/rules/store.js');
   const {ProposedRuleSchema} = await import('../server/domain/rule_changes.js');
   const files = readRuleFiles();

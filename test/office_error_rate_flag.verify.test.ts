@@ -6,12 +6,14 @@
  * @module office_error_rate_flag.verify.test
  * @see X-18.3; X-15.1
  * @remarks
- * Data handled: synthetic test data only (four demo cases moved to made-up offices and error amounts).
+ * Data handled: four test-created cases assigned to made-up offices and error amounts.
  * Access: the tests run as an administrator who defines the alert rules and a director who reads the analytics.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {stageMarks} from '../server/domain/stages.js';
 
@@ -20,11 +22,11 @@ async function world() {
   const env = await apiEnv();
   const {db, cfg, audit, auth, svc} = env;
   const released = stageMarks(cfg).released;
-  const ids = (
-    await db.query<{id: string}>(
-      "SELECT id FROM cases WHERE kind='qc' ORDER BY id LIMIT 4",
-    )
-  ).rows.map(r => r.id);
+  const scenario = await createCaseEligibilityScenario(env, {
+    caseCount: 4,
+    sampleMonth: '2026-05',
+  });
+  const ids = scenario.caseIds;
   assert.equal(ids.length, 4);
   // item8=4 (ineligible) makes the whole error amount count; item8=2 with no amount is a clean review.
   const set = (id: string, office: string, item8: number, amount: number) =>
@@ -36,21 +38,13 @@ async function world() {
   await set(ids[1], 'Summit County', 2, 0);
   await set(ids[2], 'Riverside County', 2, 0);
   await set(ids[3], 'Riverside County', 2, 0);
-  const adminRow = (
-    await db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='admin@demo.example'",
-    )
-  ).rows[0];
-  const admin = await auth.principalOf(adminRow.id, 2, new Date());
-  const director = await auth.principalOf(
-    (
-      await db.query<{id: string}>(
-        "SELECT id FROM users WHERE email='director@demo.example'",
-      )
-    ).rows[0].id,
-    2,
-    new Date(),
-  );
+  const adminActor = await createTestActor(env, {
+    email: 'office-alert-admin@example.test',
+    name: 'Test office alert administrator',
+    roles: ['system_admin'],
+  });
+  const admin = adminActor.principal;
+  const director = await auth.principalOf(scenario.ids.director, 2, new Date());
   // The same wiring the running application uses: the alert service reads the office rates from the case service.
   const alerts = new AlertService(db, cfg, audit, () => svc.officeRates());
   const officeAlerts = async () =>

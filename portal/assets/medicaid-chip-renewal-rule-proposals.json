@@ -31,6 +31,7 @@
       "source": {
         "citation": "42 CFR § 435.916(a)(2), (b); CMS CIB, November 26, 2024",
         "snippet": "The agency must make a redetermination of eligibility without requiring information from the individual if able to do so based on reliable information contained in the individual's account or other more current information available to the agency",
+        "snippetHash": "55c48254029b759d6fc540cc2c9c2cc281744e266c4a98a5e77791be5852b9b0",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -92,6 +93,7 @@
       "source": {
         "citation": "42 CFR §§ 457.343, 435.916(a)(2); CMS CIB, November 26, 2024",
         "snippet": "The renewal procedures described in § 435.916 of this chapter apply equally to the State in administering a separate CHIP",
+        "snippetHash": "8eeb16442b25522d8d40511b5856268bd8d5ee59f487eb5a92622e71c6fd3c0e",
         "url": "https://www.ecfr.gov/current/title-42/section-457.343",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -159,6 +161,7 @@
       "source": {
         "citation": "42 CFR § 435.916(a)(3)(i); CMS CIB, December 20, 2024",
         "snippet": "At least 30 days from the date of the renewal form to respond and provide any necessary information",
+        "snippetHash": "5d988bffde0ee33044a0e59c7c9a87035537046320277a22fc57586d18487389",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -215,6 +218,7 @@
       "source": {
         "citation": "42 CFR §§ 457.343, 435.916(a)(3)(i); CMS CIB, December 20, 2024",
         "snippet": "At least 30 days from the date of the renewal form to respond and provide any necessary information",
+        "snippetHash": "5d988bffde0ee33044a0e59c7c9a87035537046320277a22fc57586d18487389",
         "url": "https://www.ecfr.gov/current/title-42/section-435.916",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -275,6 +279,7 @@
       "source": {
         "citation": "42 CFR §§ 431.210 and 431.211",
         "snippet": "The State or local agency must send a notice at least 10 days before the date of action, except as permitted under §§ 431.213 and 431.214.",
+        "snippetHash": "3893b4492cea9ecea04d90a5152c66197abe3debc9a9f048940e1772026d9264",
         "url": "https://www.ecfr.gov/current/title-42/section-431.211",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -327,6 +332,7 @@
       "source": {
         "citation": "42 CFR § 457.340(e)(1)(ii)(A)–(B)",
         "snippet": "The basis supporting the action and the effective date,",
+        "snippetHash": "ae9706e9279daf0138af3e6b700d65a16751e42486b300a6e00dc96ba6e357e9",
         "url": "https://www.ecfr.gov/current/title-42/section-457.340",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -372,6 +378,7 @@
       "source": {
         "citation": "42 CFR § 431.230(a)",
         "snippet": "the agency may not terminate or reduce services until a decision is rendered after the hearing unless—",
+        "snippetHash": "488ab1564f29141ac88eb450e9cdfaa6e8624acf9609c47c925592707d98cdd1",
         "url": "https://www.ecfr.gov/current/title-42/section-431.230",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -406,6 +413,7 @@
       "source": {
         "citation": "42 CFR § 457.1170 (June 2, 2024 edition)",
         "snippet": "A State must ensure the opportunity for continuation of enrollment pending the completion of review of a suspension or termination of enrollment, including a decision to disenroll for failure to pay cost sharing.",
+        "snippetHash": "4cac2c1b4ee5758f7d71449b3722440da282e16b6fcc046260d86ffc80c88cb7",
         "url": "https://www.ecfr.gov/on/2024-06-02/title-42/chapter-IV/subchapter-D/part-457/subpart-K/section-457.1170",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -459,6 +467,7 @@
       "source": {
         "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026; ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
         "snippet": "Income after deductions cannot exceed $1,942 per month for a family of 1.",
+        "snippetHash": "82f53a798a0fdcf04e5a16e063f1bd6e9c20da602e1bd477fa8d3834c01f9adc",
         "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -518,6 +527,7 @@
       "source": {
         "citation": "Alabama Medicaid Agency, Medicaid Income Limits for 2026",
         "snippet": "Income after deductions cannot exceed $1,942 per month for a family of 1.",
+        "snippetHash": "82f53a798a0fdcf04e5a16e063f1bd6e9c20da602e1bd477fa8d3834c01f9adc",
         "url": "https://medicaid.alabama.gov/documents/3.0_Apply/3.2_Qualifying_Medicaid/3.2_Medicaid_Income_Limits_2026_3-11-26.pdf",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -560,6 +570,7 @@
       "source": {
         "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
         "snippet": "ALL Kids Monthly Income Guidelines Effective 2/1/2026",
+        "snippetHash": "6fb6aba36311bf545bb51cf75b89ecc77a00566893beb08e2564d0bdd387223c",
         "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
         "tier": 0,
         "verifiedBy": "Replit Agent",
@@ -625,6 +636,7 @@
       "source": {
         "citation": "ADPH ALL Kids Monthly Income Guidelines, effective February 1, 2026",
         "snippet": "ALL Kids Monthly Income Guidelines Effective 2/1/2026",
+        "snippetHash": "6fb6aba36311bf545bb51cf75b89ecc77a00566893beb08e2564d0bdd387223c",
         "url": "https://www.alabamapublichealth.gov/ALLKIDS/income.html",
         "tier": 0,
         "verifiedBy": "Replit Agent",

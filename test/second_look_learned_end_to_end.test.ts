@@ -6,7 +6,7 @@
  * @module second_look_learned_end_to_end.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
- * Data handled: synthetic cases made from a fixed pseudo-random sequence and test users only; no real data. Output goes to a temporary folder, never the live delivery folder.
+ * Data handled: test-generated cases from a fixed pseudo-random sequence and test users only; no real data. Output goes to a temporary folder, never the live delivery folder.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import {test} from 'node:test';
@@ -25,6 +25,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
 import {DomainError} from '../server/domain/errors.js';
@@ -141,9 +142,7 @@ test('the evidence service scores a learned list and names every gate; a seeded 
   });
   publishLearned(dir, 'learned_test.csv', res);
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-9',$1,'adm-9@example.test','adm-9','human','active')",
     [agency],
@@ -287,9 +286,7 @@ test('a learned list whose manifest entry has no card digest, or whose card is g
 
 test('approval checks the list, its card and its scoring code again and says what to do when one changed after the proposal', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -359,9 +356,11 @@ const changed = (r: TrainResult): TrainResult => ({
 
 test('a list published again with new bytes after its evidence was prepared is refused at proposal, at approval and at the next run after approval; the unchanged list is approved and runs', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: '2026-09',
+  });
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -446,12 +445,7 @@ test('a list published again with new bytes after its evidence was prepared is r
   const ok = await turnOn(sc, evC);
   assert.equal((await approve(sc, ok.id)).status, 'active');
   assert.equal((await sc.current())?.listFile, FILE);
-  const month = (
-    await e.db.query<{m: string}>(
-      'SELECT sample_month AS m FROM cases WHERE agency_id=$1 ORDER BY sample_month LIMIT 1',
-      [agency],
-    )
-  ).rows[0].m;
+  const month = '2026-09';
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc, c.dir);
   assert.equal((await svc.runJob(month, 'job:second_look')).budget, 'learned');
   publishLearned(c.dir, FILE, changed(c.res));
@@ -576,9 +570,11 @@ async function assertRefusedRun(
 
 test('a delivered list whose recorded scoring code differs from the running code is refused at approval and at the next run, and the run records every case as unavailable with the reason (GRD-08, GRD-09)', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: '2026-09',
+  });
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -641,12 +637,7 @@ test('a delivered list whose recorded scoring code differs from the running code
   setDeliveredCode(runningCodeSha256());
   const second = await turnOn();
   assert.equal((await approve(second.id)).status, 'active');
-  const month = (
-    await e.db.query<{m: string}>(
-      'SELECT sample_month AS m FROM cases WHERE agency_id=$1 ORDER BY sample_month LIMIT 1',
-      [agency],
-    )
-  ).rows[0].m;
+  const month = '2026-09';
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc, dir);
   assert.equal((await svc.runJob(month, 'job:second_look')).budget, '05');
   setDeliveredCode(otherCode);
@@ -665,9 +656,7 @@ test('a delivered list whose recorded scoring code differs from the running code
 test('evidence prepared by the service records the digest of the list it scored and of the scoring code running now', async () => {
   const {dir} = published();
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-6',$1,'adm-6@example.test','adm-6','human','active')",
     [agency],
@@ -711,9 +700,11 @@ test('evidence prepared by the service records the digest of the list it scored 
 
 test('evidence scored by other scoring code is refused at proposal, at approval and at the next run, and the run records every case as unavailable with the reason (GRD-08, GRD-09)', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: '2026-09',
+  });
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -779,12 +770,7 @@ test('evidence scored by other scoring code is refused at proposal, at approval 
     "INSERT INTO second_look_settings (id, agency_id, version, base_version, enabled, list_file, roles, reason, status, proposed_by, decided_by, decided_at, decision_note, evidence_id) VALUES ($1,$2,1,0,true,$3,'core','Turn the delivered list on for the pilot','active',$4,$5,now(),'Approved for the pilot',$6)",
     [randomUUID(), agency, FILE, admin.id, director.id, ev],
   );
-  const month = (
-    await e.db.query<{m: string}>(
-      'SELECT sample_month AS m FROM cases WHERE agency_id=$1 ORDER BY sample_month LIMIT 1',
-      [agency],
-    )
-  ).rows[0].m;
+  const month = '2026-09';
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   await assert.rejects(
     svc.runJob(month, 'job:second_look'),

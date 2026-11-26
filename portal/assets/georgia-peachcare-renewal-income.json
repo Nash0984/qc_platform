@@ -28,7 +28,8 @@
       "code": "peachcare_children",
       "label": "PeachCare for Kids (children through age 18)",
       "maxPercent": 247,
-      "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually."
+      "snippet": "Income amounts are based on 247 percent of the Federal Poverty Guidelines and are updated annually.",
+      "snippetHash": "c17d544b330a2629afee4d2d03cd7ef594435e3b2466e257163694b73b28fcdf"
     }
   ]
 }

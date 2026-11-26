@@ -6,12 +6,15 @@
  * @module desk_aids.test
  * @see X-19.13
  * @remarks
- * Data handled: synthetic test data only (demo users, an invented manual page, the seeded rule store).
- * Access: runs as the demo trainer and reviewer.
+ * Data handled: isolated test accounts, one installed rule, and an invented manual page.
+ * Access: runs as accounts created by this test.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {ManualService} from '../server/domain/manual.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {TrainingService} from '../server/domain/training.js';
@@ -21,30 +24,35 @@ const RULE = 'snap.ded.std_size_cap'; // cites 7 CFR 273.9(d)(1)(i)
 
 async function world() {
   const e = await apiEnv();
-  const id = async (email: string) =>
-    (
-      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-        email,
-      ])
-    ).rows[0].id;
-  const P = async (email: string) =>
-    e.auth.principalOf(await id(email), 2, new Date());
-  const trainer = await P('trainer@demo.example');
-  const policy = await P('policy@demo.example');
+  const rule = readRuleFiles().find(({rule}) => rule.id === RULE)?.rule;
+  assert.ok(rule, `the checked-in rule ${RULE} exists`);
+  await installRuleFixture(e, [rule]);
+  const trainer = await createTestActor(e, {
+    name: 'Test trainer',
+    roles: ['trainer'],
+  });
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
   const manual = new ManualService(
     e.db,
     e.cfg,
     e.audit,
     new AlertService(e.db, e.cfg, e.audit),
   );
-  const prof = await manual.saveProfile(policy, {
+  const prof = await manual.saveProfile(policy.principal, {
     name: 'Numbered headings',
     profile: {
       mode: 'heading',
       pattern: '^(?<section>\\d+(?:\\.\\d+)*)\\s+(?<title>.+)$',
     },
   });
-  await manual.loadBook(policy, {
+  await manual.loadBook(policy.principal, {
     family: 'Test handbook',
     title: 'Test handbook',
     edition: '2026',
@@ -52,14 +60,14 @@ async function world() {
     text: '273.9 Income and deductions\nThe standard deduction depends on household size, up to a set size.\n',
   });
   const mod = await new TrainingService(e.db, e.cfg, e.audit).createModule(
-    trainer,
+    trainer.principal,
     {
       code: 'DED-1',
       title: 'Deductions basics',
     },
   );
   const aids = new DeskAidService(e.db, e.cfg, e.audit, () => '2026-10-15');
-  return {e, aids, trainer, reviewer: await P('reviewer1@demo.example'), mod};
+  return {e, aids, trainer: trainer.principal, reviewer: reviewer.principal, mod};
 }
 
 test('X-19.13: a desk aid prints the rule edition, the manual section and the training module that uses it', async () => {

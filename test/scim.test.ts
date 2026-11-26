@@ -13,6 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {loadStateConfig, validateInvariants} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
 import type {AgencyConfig} from '../server/config.js';
@@ -431,12 +432,10 @@ test('a group change that would give a person two roles the agency keeps apart i
 
 test("the break-glass administrator, service accounts and other agencies' people are invisible", async () => {
   const {e, call} = await world();
-  await e.auth.createUser({
+  await createTestActor(e, {
     email: 'breakglass@demo.example',
     name: 'Break-glass',
-    password: 'Correct-Horse-Battery-Staple-42!',
     roles: ['system_admin'],
-    // Only the break-glass service makes this account (AuthService.refuseBreakGlassEmail).
     twoPersonControl: true,
   });
   const bg = await call(
@@ -444,11 +443,13 @@ test("the break-glass administrator, service accounts and other agencies' people
     `/scim/v2/Users?filter=${encodeURIComponent('userName eq "breakglass@demo.example"')}`,
   );
   assert.equal(bg.json.totalResults, 0);
-  const svcId = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE kind='service' LIMIT 1",
-    )
-  ).rows[0].id;
+  const serviceAccount = await createTestActor(e, {
+    email: 'scim-hidden-service@example.test',
+    name: 'Test service account',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
+  const svcId = serviceAccount.id;
   assert.equal((await call('GET', `/scim/v2/Users/${svcId}`)).status, 404);
   const other = randomUUID();
   await e.db.query(
@@ -475,7 +476,17 @@ test("the break-glass administrator, service accounts and other agencies' people
 });
 
 test('paging is 1-based, stable and integer-valued; unsupported filters, deleting users and bad bodies get SCIM errors', async () => {
-  const {call} = await world();
+  const {e, call} = await world();
+  await createTestActor(e, {
+    email: 'scim-page-one@example.test',
+    name: 'Test SCIM page one',
+    roles: ['qc_reviewer'],
+  });
+  await createTestActor(e, {
+    email: 'scim-page-two@example.test',
+    name: 'Test SCIM page two',
+    roles: ['qc_reviewer'],
+  });
   const full = (await call('GET', '/scim/v2/Users?startIndex=1&count=200'))
     .json;
   const p2 = (await call('GET', '/scim/v2/Users?startIndex=2&count=1')).json;
@@ -545,6 +556,11 @@ test('discovery documents describe what is supported', async () => {
 
 test('an existing account matched by userName is taken over at the first SCIM write: from then on roles come from SCIM groups, and an administrator cannot hand-edit them', async () => {
   const {e, call, roles, user} = await world();
+  await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test provisionable reviewer',
+    roles: ['qc_reviewer'],
+  });
   const m = (
     await call(
       'GET',
@@ -679,6 +695,11 @@ test('first sign-in without SCIM: created from the group claim, roles follow the
     delete c.auth.scim;
     c.auth.oidc.providers[0].jitProvision = true;
   });
+  await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Existing unlinked reviewer',
+    roles: ['qc_reviewer'],
+  });
   const okta = {
     id: 'okta',
     kind: 'oidc' as const,
@@ -783,11 +804,12 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
     issuer: ISSUER,
     accountResolution: 'verified_email' as const,
   };
-  const id = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
-    )
-  ).rows[0].id;
+  const existingAccount = await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test provisioned reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const id = existingAccount.id;
   assert.equal(
     (
       await prov.resolveAtSignIn(p, {
@@ -807,10 +829,9 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
     ).rows[0].kind,
     'identity_linked',
   );
-  await e.auth.createUser({
+  await createTestActor(e, {
     email: 'breakglass@demo.example',
     name: 'Break-glass',
-    password: 'Correct-Horse-Battery-Staple-42!',
     roles: ['system_admin'],
     // Only the break-glass service makes this account (AuthService.refuseBreakGlassEmail).
     twoPersonControl: true,

@@ -6,8 +6,8 @@
  * @module iee.test
  * @see docs/IEE_ADAPTERS_DESIGN.md
  * @remarks
- * Data handled: Synthetic test data only (invented households from a deterministic generator).
- * Access: none - tests; sign-ins act as seeded test users.
+ * Data handled: deterministic test households and test accounts only.
+ * Access: tests pass explicit principals; no default users or cases are loaded.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -53,7 +53,7 @@ const load = (g: {cases: string; members: string}) =>
 const P = testParams();
 const recompute = (i: Inputs) => calc(i, P).allot;
 
-test('the generator is deterministic and the same seed loads to the same cases', () => {
+test('the case builder is deterministic for the same input key', () => {
   assert.deepEqual(generate('s1', 40), generate('s1', 40));
   assert.notEqual(generate('s1', 40).cases, generate('s2', 40).cases);
   assert.deepEqual(
@@ -328,6 +328,7 @@ import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {IeeExtractStore} from '../server/iee/saved_extracts.js';
 import {
   SecondLookService,
@@ -339,13 +340,10 @@ import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
-      [id, agency, `${id}@example.test`, id],
+      [id, e.cfg.agencyId, `${id}@example.test`, id],
     );
     await e.db.query(
       'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
@@ -484,6 +482,7 @@ test('a test-only mapping is refused in a production deployment', async () => {
 
 test('the extra check list reads the case record: facts the IEE supplied are used, facts it did not stay unavailable', async () => {
   const {e} = await world();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
   const t = (
     await e.db.query<{
       id: string;
@@ -511,7 +510,8 @@ test('the extra check list reads the case record: facts the IEE supplied are use
       stage_entered_at: Date;
       kind: string;
     }>(
-      'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
+      'SELECT * FROM cases WHERE id=$1',
+      [scenario.caseIds[0]],
     )
   ).rows[0];
   const text =

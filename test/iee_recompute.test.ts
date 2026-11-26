@@ -6,13 +6,15 @@
  * @module iee_recompute.test
  * @see docs/IEE_ADAPTERS_DESIGN.md
  * @remarks
- * Data handled: synthetic generated households and test users only; no real household data.
+ * Data handled: deterministic test households and test users only.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {apiEnv} from './support.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {IeeExtractStore} from '../server/iee/saved_extracts.js';
 import {IeeRecompute} from '../server/iee/recompute.js';
 import {mappingSchema} from '../server/iee/mapping.js';
@@ -30,13 +32,15 @@ const KEY = '22'.repeat(32);
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+    ['DE'],
+  );
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
-      [id, agency, `${id}@example.test`, id],
+      [id, e.cfg.agencyId, `${id}@example.test`, id],
     );
     await e.db.query(
       'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',

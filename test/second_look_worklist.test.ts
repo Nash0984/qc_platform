@@ -6,7 +6,7 @@
  * @module second_look_worklist.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks
- * Data handled: synthetic test cases only; no real household data.
+ * Data handled: test-created cases only; no real household data.
  * Access: none - runs in an in-memory test database with test principals standing in for supervisor, director and reviewer.
  */
 import {test} from 'node:test';
@@ -40,6 +40,7 @@ import type {Principal} from '../server/policy/permissions.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import type {Db} from '../server/db/client.js';
 import type {FeatureSet} from '../server/domain/second_look_features.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
@@ -88,6 +89,10 @@ const human = (id: string, ...roles: string[]): Principal => ({
 
 async function world(n = 50, negatives = 2) {
   const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: '2026-08',
+  });
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const t = (
     await e.db.query<{
@@ -116,7 +121,8 @@ async function world(n = 50, negatives = 2) {
       stage_entered_at: Date;
       kind: string;
     }>(
-      'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
+      'SELECT * FROM cases WHERE id=$1',
+      [scenario.caseIds[0]],
     )
   ).rows[0];
   const base = JSON.parse(t.data);
@@ -503,9 +509,7 @@ test('the run report compares how many cases in each group were found to need co
 
 async function withReviewers(w: Awaited<ReturnType<typeof world>>) {
   const {e} = w;
-  const t = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const t = e.cfg.agencyId;
   const mkUser = async (
     id: string,
     supervisor: string | null,
@@ -831,9 +835,7 @@ test('after an emergency off, the people working a list made under the settings 
   const w = await world();
   const {e, svc, supervisor, director} = w;
   await withReviewers(w);
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('dir-1',$1,'dir-1@example.test','dir-1','human','active')",
     [agency],

@@ -6,7 +6,7 @@
  * @module second_look_settings.test
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5
  * @remarks
- * Data handled: synthetic test cases and test users only; no real household data.
+ * Data handled: test-created case records and users only; no real household data.
  * Access: none - runs in an in-memory test database with test principals standing in for the administrator, director and others.
  */
 import {test} from 'node:test';
@@ -17,6 +17,7 @@ import {SecondLookService} from '../server/domain/second_look_service.js';
 import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import type {Principal} from '../server/policy/permissions.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const FILE10 = 'blended_delivery_Delaware_2022_2024_budget10.csv';
@@ -25,9 +26,11 @@ const status = (n: number) => (x: {status?: number}) => x.status === n;
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: '2026-08',
+  });
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -78,7 +81,8 @@ async function world() {
       stage_entered_at: Date;
       kind: string;
     }>(
-      'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
+      'SELECT * FROM cases WHERE id=$1',
+      [scenario.caseIds[0]],
     )
   ).rows[0];
   for (let i = 0; i < 6; i++)

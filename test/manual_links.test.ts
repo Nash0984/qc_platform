@@ -6,12 +6,13 @@
  * @module manual_links.test
  * @see X-19.1; X-19.3
  * @remarks
- * Data handled: an invented manual and demo-agency cases; no real data.
+ * Data handled: an invented manual and test-created case; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, testParams} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {ManualService} from '../server/domain/manual.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {citedSections} from '../server/manual/citations.js';
@@ -35,9 +36,7 @@ test('sections are read from @see text', () => {
 
 test('links go only to a section with exactly one page; the rest are reported', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   await e.db.query(
     "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','adm','human','active')",
     [agency],
@@ -114,7 +113,7 @@ test('a memo-changed rule gives the old value for old months and the new value f
   const ctx = testParams('2026-10');
   const id = 'snap.param.gross_addl';
   const cur = ctx.rules.resolve(id, ctx.scope).rule;
-  const changed = new RuleSet(ctx.rules.all());
+  const changed = new RuleSet(ctx.rules.all(), ctx.rules.tree);
   changed.add({
     ...cur,
     value: (cur.value as number) + 500,
@@ -130,9 +129,11 @@ test('a memo-changed rule gives the old value for old months and the new value f
 
 test('a frozen case result cannot be changed or removed after the rules change', async () => {
   const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 1});
   const c = (
     await e.db.query<{id: string; agency_id: string}>(
-      'SELECT id, agency_id FROM cases LIMIT 1',
+      'SELECT id, agency_id FROM cases WHERE id=$1',
+      [scenario.caseIds[0]],
     )
   ).rows[0];
   await e.db.query(

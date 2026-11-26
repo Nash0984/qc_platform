@@ -12,6 +12,7 @@
 import {RuleSet} from './ruleset.js';
 import {readRuleFiles} from './store.js';
 import {assertSnippetsIntact} from './integrity.js';
+import {deliveredJurisdictions} from './jurisdictions.js';
 import type {RuleRecord} from './types.js';
 
 /** Every rule in settings/rules/*.json. Reading source records here never writes database rows. */
@@ -22,5 +23,5 @@ export function loadRuleFiles(dir?: URL): RuleRecord[] {
 }
 /** In-memory rule set built from authoritative rule source files; writes no database rows. */
 export function ruleSetFromSourceFiles(): RuleSet {
-  return new RuleSet(loadRuleFiles());
+  return new RuleSet(loadRuleFiles(), deliveredJurisdictions());
 }

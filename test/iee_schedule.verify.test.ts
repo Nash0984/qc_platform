@@ -6,7 +6,7 @@
  * @module iee_schedule.verify.test
  * @see X-4.4
  * @remarks
- * Data handled: synthetic invented households from the test generator; nothing real.
+ * Data handled: test-generated household records; nothing real.
  * Access: the tests run as an agency administrator who writes the schedule and a director who turns it on and runs it.
  */
 import {test} from 'node:test';
@@ -30,9 +30,7 @@ const base = JSON.parse(
 
 test('X-4.4: an enabled schedule loads its files once a day after its time, logs it, and runs again on request', async () => {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
+  const agency = e.cfg.agencyId;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",

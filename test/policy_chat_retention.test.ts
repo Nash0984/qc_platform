@@ -6,35 +6,33 @@
  * @module policy_chat_retention.test
  * @see X-19.14; S-11
  * @remarks
- * Data handled: synthetic test data only (demo users, made-up questions, demo cases).
- * Access: runs as the demo reviewer and the demo QC director.
+ * Data handled: isolated test users, cases and questions.
+ * Access: runs as the test reviewer and test QC director.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 import {PolicyChatService} from '../server/domain/policy_chat/service.js';
 import {ChatRecordKeepingService} from '../server/domain/policy_chat/retention.js';
 
 const DAYS = 1100;
 
-async function world(days: number | null = DAYS) {
+async function world(days: number | null = DAYS, caseCount = 0) {
   const e = await apiEnv(c => {
     c.policyChat = {
       ...c.policyChat!,
       keepDays: days ?? undefined,
     };
   });
-  const P = async (email: string) =>
-    e.auth.principalOf(
-      (
-        await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-          email,
-        ])
-      ).rows[0].id,
-      2,
-      new Date(),
-    );
+  const scenario = await createCaseEligibilityScenario(e, {caseCount});
+  const actors = {
+    reviewer: scenario.ids.reviewerOne,
+    director: scenario.ids.director,
+  };
+  const P = (actor: keyof typeof actors) =>
+    e.auth.principalOf(actors[actor], 2, new Date());
   const chat = new PolicyChatService(
     e.db,
     e.cfg,
@@ -48,8 +46,8 @@ async function world(days: number | null = DAYS) {
     e.audit,
     () => '2026-10-15',
   );
-  const reviewer = await P('reviewer1@demo.example');
-  const director = await P('director@demo.example');
+  const reviewer = await P('reviewer');
+  const director = await P('director');
   const ask = async (question: string) =>
     (await chat.ask(reviewer, {question})).id;
   /** Moves an exchange's retention date into the past: the one field, with the hold fields, the trigger lets change. */
@@ -61,7 +59,17 @@ async function world(days: number | null = DAYS) {
   const exists = async (id: string) =>
     (await e.db.query('SELECT 1 FROM policy_chat_exchanges WHERE id=$1', [id]))
       .rows.length === 1;
-  return {e, chat, keep, reviewer, director, ask, expire, exists};
+  return {
+    e,
+    chat,
+    keep,
+    reviewer,
+    director,
+    caseIds: scenario.caseIds,
+    ask,
+    expire,
+    exists,
+  };
 }
 
 test("X-19.14: a filed exchange carries the State's retention date and no hold", async () => {
@@ -114,17 +122,13 @@ test('X-19.14: a held exchange survives the retention sweep; an expired one is r
 });
 
 test('S-11: an expired exchange about a case still open is kept', async () => {
-  const w = await world();
-  const open = (
-    await w.e.db.query<{id: string; reviewer_id: string}>(
-      "SELECT c.id FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.transmitted_at IS NULL AND u.email='reviewer1@demo.example' LIMIT 1",
-    )
-  ).rows[0];
-  assert.ok(open, 'the demo has an open case assigned to the reviewer');
+  const w = await world(DAYS, 1);
+  const caseId = w.caseIds[0];
+  assert.ok(caseId, 'the test creates an open case for the reviewer');
   const id = (
     await w.chat.ask(w.reviewer, {
       question: 'What is the standard deduction for a household?',
-      caseId: open.id,
+      caseId,
     })
   ).id;
   await w.expire(id);

@@ -6,31 +6,36 @@
  * @module case_lines.verify.test
  * @see X-22.18
  * @remarks
- * Data handled: synthetic test data only (a demo case with a made-up income change).
- * Access: runs as the demo reviewer who works the case.
+ * Data handled: one explicitly created case in the test database.
+ * Access: runs as the reviewer created by this test.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {usd} from '../server/domain/lines.js';
 
 test('X-22.18: lines 1 to 34 carry both figures, and a 100 dollar QC income change shows as that difference', async () => {
   const e = await apiEnv();
-  const id = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
-    )
-  ).rows[0].id;
-  const r1 = await e.auth.principalOf(id, 2, new Date());
-  const c = (await e.svc.list(r1))[0];
-  const g = await e.svc.get(r1, c.id);
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    authorizedCents: 29800,
+  });
+  const reviewer = await e.auth.principalOf(
+    scenario.ids.reviewerOne,
+    2,
+    new Date(),
+  );
+  const [caseId] = scenario.caseIds;
+  assert.ok(caseId);
+  const g = await e.svc.get(reviewer, caseId);
   await e.svc.update(
-    r1,
-    c.id,
+    reviewer,
+    caseId,
     {sq: {...g.data.sq, unearned: g.data.ew.unearned + 10000}},
     g.summary.version,
   );
-  const V = (await e.svc.get(r1, c.id)).variance!;
+  const V = (await e.svc.get(reviewer, caseId)).variance!;
   const shown = g.lines.map(l => l[0]);
   assert.deepEqual(
     shown,

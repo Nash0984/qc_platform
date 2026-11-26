@@ -153,28 +153,22 @@ test('a reviewer opens the next task and returns to the worklist across screen s
       await page
         .getByRole('button', {name: 'Back to Home', exact: true})
         .click();
-      const workflows = page.getByRole('region', {
-        name: 'Workflows',
+      const workAreas = page.getByRole('region', {
+        name: 'Your work areas',
         exact: true,
       });
-      await workflows
-        .getByRole('link', {name: 'Open your assigned tasks'})
-        .waitFor();
+      await workAreas.getByRole('link', {name: 'My tasks'}).waitFor();
       assert.equal(
-        await workflows
-          .getByRole('link', {name: 'Clear or return submitted reviews'})
+        await workAreas
+          .getByRole('link', {name: 'Supervisory review'})
           .count(),
         0,
       );
       assert.equal(
-        await workflows
-          .getByRole('link', {name: 'Prepare or send the federal file'})
-          .count(),
+        await workAreas.getByRole('link', {name: 'Federal upload file'}).count(),
         0,
       );
-      await workflows
-        .getByRole('link', {name: 'Open your assigned tasks'})
-        .click();
+      await workAreas.getByRole('link', {name: 'My tasks'}).click();
       await page
         .getByRole('heading', {name: 'My tasks', exact: true})
         .waitFor();

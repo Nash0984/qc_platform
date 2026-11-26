@@ -6,8 +6,8 @@
  * @module iee_mappings.test
  * @see docs/IEE_ADAPTERS_DESIGN.md; HG-11; SOD-6
  * @remarks
- * Data handled: Synthetic test data only.
- * Access: none - tests; sign-ins act as seeded test users.
+ * Data handled: test-created accounts and mapping proposals only.
+ * Access: tests pass explicit principals; no default accounts are loaded.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,9 +36,6 @@ const forState = (state: string, v = 1) => ({
 
 async function world() {
   const e = await apiEnv();
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
   const mk = async (
     id: string,
     role: string,
@@ -46,7 +43,7 @@ async function world() {
   ): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
-      [id, agency, `${id}@example.test`, id],
+      [id, e.cfg.agencyId, `${id}@example.test`, id],
     );
     await e.db.query(
       'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',

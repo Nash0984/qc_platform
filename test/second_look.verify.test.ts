@@ -6,7 +6,7 @@
  * @module second_look.verify.test
  * @see X-3.2; X-3.3
  * @remarks
- * Data handled: synthetic case figures from the demo seed; no real household data.
+ * Data handled: case figures created by this test; no real household data.
  * Access: the tests run as the case's assigned reviewer and as a job name through the services under test.
  */
 import {test} from 'node:test';
@@ -35,6 +35,7 @@ import {
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
 import type {Db} from '../server/db/client.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const LIST = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const HEAD =
@@ -77,6 +78,11 @@ class FullFacts extends SecondLookService {
 
 async function world() {
   const e = await apiEnv();
+  await createCaseEligibilityScenario(e, {
+    caseCount: 4,
+    sampleMonth: '2026-10',
+    authorizedCents: 30600,
+  });
   const svc = new FullFacts(e.db, e.cfg, e.audit, e.qc);
   const cases = (
     await e.db.query<{id: string; reviewer_id: string | null}>(
@@ -198,6 +204,11 @@ test('X-3.3: an open suggestion holds the case at Determination until the assign
   await svc.scoreSampledCase(c.id, everyoneModel(), 'job:second_look');
 
   const g = await e.svc.get(rev, c.id);
+  assert.deepEqual(
+    g.gate.items.filter(item => !item.ok).map(item => item.text),
+    [],
+    'the case must be otherwise ready before the suggestion gate is exercised',
+  );
   await assert.rejects(
     () => e.svc.advance(rev, c.id, g.summary.version),
     (x: {status?: number; code?: string; message?: string}) =>
