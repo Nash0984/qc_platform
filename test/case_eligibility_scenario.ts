@@ -25,14 +25,14 @@ async function loadPolicyFixtures(e: Environment) {
   );
 }
 
-type CaseScenarioOptions = {
+interface CaseScenarioOptions {
   reviewerRole?: string;
   includeStaffReferences?: boolean;
   caseCount?: number;
   sampleMonth?: string;
   localAgencyCode?: string | null;
   authorizedCents?: number;
-};
+}
 
 async function createScenarioRecords(
   e: Environment,

@@ -85,7 +85,7 @@ async function samplingEnv(mut?: (c: AgencyConfig) => void) {
     ...env,
     scenario,
     admin,
-    signin: (role: 'director') =>
+    signin: (_role: 'director') =>
       env.signin(scenario.emails.director, scenario.password),
   };
 }

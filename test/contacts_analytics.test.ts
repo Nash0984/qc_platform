@@ -284,7 +284,6 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
 
 test('a reviewer can only report to an active QC supervisor in the same agency', async () => {
   const w = await world();
-  const {auth} = w;
   const rev = w.scenario.ids.reviewerOne,
     sup = w.scenario.ids.supervisor;
   await assert.rejects(

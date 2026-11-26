@@ -13,7 +13,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
-import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();
