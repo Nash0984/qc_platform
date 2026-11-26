@@ -12,6 +12,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync, writeFileSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv, bootWorld, WEB_ROOT} from './support.js';
 
 const ASSETS = join(WEB_ROOT, 'assets');
@@ -71,14 +72,18 @@ test('static: a missing asset or API path is a real 404, never the app page', as
     });
     assert.equal(b.statusCode, 404);
     const signedOut = await w.app.inject({method: 'GET', url: '/api/nope'});
-    assert.equal(signedOut.statusCode, 401);
+    assert.equal(signedOut.statusCode, 404);
     assert.equal(signedOut.headers['cache-control'], 'no-store');
   } finally {
     await w.app.close();
   }
   const e = await apiEnv();
   try {
-    const jar = await e.signin('director@demo.example');
+    const director = await createTestActor(e, {
+      name: 'Test QC director',
+      roles: ['qc_director'],
+    });
+    const jar = await director.signIn();
     const c = await e.app.inject({
       method: 'GET',
       url: '/api/nope',

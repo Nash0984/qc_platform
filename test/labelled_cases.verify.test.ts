@@ -6,13 +6,13 @@
  * @module labelled_cases.verify.test
  * @see X-16.40; X-16.49
  * @remarks
- * Data handled: synthetic test data only (invented household figures).
+ * Data handled: isolated test cases with invented household figures.
  * Access: none - tests call the label and feature code directly.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld, qcFor, testParams, calc} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv, qcFor, testParams, calc} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {loadLabelledCases} from '../server/domain/labelled_cases.js';
 import {stageMarks} from '../server/domain/stages.js';
 import {secondLookFeatures} from '../server/domain/second_look_features.js';
@@ -48,10 +48,10 @@ const freeze = (
 async function clearedWorld(
   count: number,
   freezeRound1 = true,
-  mut?: Parameters<typeof bootWorld>[0],
+  mut?: Parameters<typeof apiEnv>[0],
 ) {
-  const w = await bootWorld(mut);
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, count);
+  const w = await apiEnv(mut);
+  const scenario = await createCaseEligibilityScenario(w, {caseCount: count});
   const marks = stageMarks(w.cfg);
   const ids = (
     await q<{id: string}>(w.db, 'SELECT id FROM cases ORDER BY id')
@@ -80,18 +80,11 @@ async function clearedWorld(
   ) =>
     w.db.query(
       "INSERT INTO disputes (id,agency_id,case_id,status,letter_received,finding,disposed_on,last_day,created_by,decision) VALUES ($1,$2,$3,$4,'2026-10-01','test finding','2026-09-30','2026-10-31',$5,$6)",
-      [
-        id,
-        w.cfg.agencyId,
-        caseId,
-        status,
-        seeded.ids['director@demo.example'],
-        decision,
-      ],
+      [id, w.cfg.agencyId, caseId, status, scenario.ids.director, decision],
     );
   const load = async (agencyId = w.cfg.agencyId) =>
     loadLabelledCases(w.db, agencyId, await qcFor(w.db));
-  return {...w, seeded, marks, ids, dispute, load};
+  return {...w, scenario, marks, ids, dispute, load};
 }
 
 test('X-16.40: training labels come from the random QC sample only: a QA review and a negative case are left out', async () => {
@@ -172,7 +165,7 @@ test('X-16.49: a case the Regional Office returned and that was cleared again la
     w.marks.released,
   ]);
   const director = await w.auth.principalOf(
-    w.seeded.ids['director@demo.example'],
+    w.scenario.ids.director,
     2,
     new Date(),
   );
@@ -307,6 +300,20 @@ test('X-16.40: a case the extra check list flagged onto a work list never gives 
     w.db,
     "SELECT sample_month m FROM cases WHERE case_type='Active' GROUP BY sample_month ORDER BY count(*) DESC, sample_month LIMIT 1",
   );
+  const householdCases = await q<{id: string; data: string}>(
+    w.db,
+    'SELECT id,data FROM cases WHERE case_type=$1 ORDER BY review_no LIMIT 3',
+    ['Active'],
+  );
+  for (const c of householdCases) {
+    const data = JSON.parse(c.data);
+    data.ew.hh = 3;
+    data.face.hh = 3;
+    await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+      c.id,
+      JSON.stringify(data),
+    ]);
+  }
   // Flags households of 3 or more, so some cases are flagged and the rest can be drawn as the comparison group.
   const text =
     'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state\n' +

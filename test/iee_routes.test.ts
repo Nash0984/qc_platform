@@ -6,13 +6,14 @@
  * @module iee_routes.test
  * @see docs/IEE_ADAPTERS_DESIGN.md; gate HG-11
  * @remarks
- * Data handled: synthetic test data only.
- * Access: none - tests; sign-ins act as the seeded demo users.
+ * Data handled: isolated test records only.
+ * Access: test-created director, administrator, reviewer and supervisor identities.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {apiEnv, type Jar} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {generate} from './iee/composite.js';
 import Fastify from 'fastify';
 import {registerIeeRoutes} from '../server/routes/iee.js';
@@ -37,11 +38,34 @@ const mapping = (state: string) => ({
   testOnly: false,
 });
 
+async function actors(e: Awaited<ReturnType<typeof apiEnv>>) {
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const director = await createTestActor(e, {
+    name: 'Test QC director',
+    roles: ['qc_director'],
+  });
+  const admin = await createTestActor(e, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
+  return {
+    admin: await admin.signIn(),
+    director: await director.signIn(),
+    reviewer: await reviewer.signIn(),
+  };
+}
+
 test('mapping lifecycle over the API, then a load under the approved mapping', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    rev = await e.signin('reviewer1@demo.example');
+  const {admin, director: dir, reviewer: rev} = await actors(e);
   const g = generate('api', 6);
   const up = (jar: Jar, extra: object = {}) =>
     e.call(jar, 'POST', '/api/iee/extracts', {
@@ -87,8 +111,7 @@ test('mapping lifecycle over the API, then a load under the approved mapping', a
 
 test('a damaged file is refused whole and loads nothing; rejects show reasons, never content', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example');
+  const {admin, director: dir, reviewer: rev} = await actors(e);
   const p = await e.call(admin, 'POST', '/api/iee/mappings', {
     stateCode: 'MD',
     mapping: mapping('MD'),
@@ -126,13 +149,8 @@ test('a damaged file is refused whole and loads nothing; rejects show reasons, n
       !JSON.stringify(rj.json).includes('short'),
   );
   assert.equal(
-    (
-      await e.call(
-        await e.signin('reviewer1@demo.example'),
-        'GET',
-        `/api/iee/extracts/${part.json.id}/rejects`,
-      )
-    ).status,
+    (await e.call(rev, 'GET', `/api/iee/extracts/${part.json.id}/rejects`))
+      .status,
     403,
   );
 });

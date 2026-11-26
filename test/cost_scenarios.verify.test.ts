@@ -5,12 +5,17 @@
  * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export (negative dollars stay numbers, formula text is guarded), and the SNAP-QCS export validation that names the review and field, including the FNS-380-1 item 7 disposition.
  * @module cost_scenarios.verify.test
  * @remarks
- * Data handled: synthetic dollar figures and invented review numbers; no real data.
+ * Data handled: isolated test dollar figures and invented review numbers.
  * Access: none - runs in an in-memory test database as the demo director.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {workCase} from './case_work_fixture.js';
 import {
   scenariosCsv,
@@ -29,9 +34,30 @@ const BASE = {
   adminCosts: 2_000_000_000,
 };
 
-test('X-7.4: the admin share follows the dated rule, and the route reads the real rules by fiscal year', async () => {
+async function directorEnvironment() {
   const e = await apiEnv();
-  const dir = await e.signin('director@demo.example');
+  const needed = new Set([
+    'snap.cost_share.tiers',
+    'snap.admin.federal_share_pct',
+  ]);
+  const rules = readRuleFiles()
+    .map(({rule}) => rule)
+    .filter(rule => needed.has(rule.id));
+  assert.equal(
+    new Set(rules.map(rule => rule.id)).size,
+    needed.size,
+    'both dated cost-share rules must come from the source inventory',
+  );
+  await installRuleFixture(e, rules);
+  const director = await createTestActor(e, {
+    name: 'Test QC director',
+    roles: ['qc_director'],
+  });
+  return {e, jar: await director.signIn()};
+}
+
+test('X-7.4: the admin share follows the dated rule, and the route reads the real rules by fiscal year', async () => {
+  const {e, jar: dir} = await directorEnvironment();
   const ok = await e.call(dir, 'POST', '/api/cost-share/scenarios', {
     scenarios: [
       {name: 'Base', perPercent: 9, ...BASE},
@@ -46,8 +72,7 @@ test('X-7.4: the admin share follows the dated rule, and the route reads the rea
 });
 
 test('X-7.5: scenarios export as a spreadsheet file with dollar values', async () => {
-  const e = await apiEnv();
-  const dir = await e.signin('director@demo.example');
+  const {e, jar: dir} = await directorEnvironment();
   const r = await e.call(dir, 'POST', '/api/cost-share/scenarios', {
     scenarios: [
       {name: 'Base', perPercent: 9, ...BASE},
@@ -72,8 +97,7 @@ test('X-7.5: scenarios export as a spreadsheet file with dollar values', async (
 });
 
 test('X-7.5: a negative dollar change stays a number the sheet can add up', async () => {
-  const e = await apiEnv();
-  const dir = await e.signin('director@demo.example');
+  const {e, jar: dir} = await directorEnvironment();
   const r = await e.call(dir, 'POST', '/api/cost-share/scenarios', {
     scenarios: [
       {name: 'Base', perPercent: 9, ...BASE},
@@ -193,20 +217,15 @@ test('X-8.2: a text field longer than its SNAP-QCS field is refused with the rev
 
 test('X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 422 list, not a server error', async () => {
   const e = await apiEnv();
-  const P = async (m: string) =>
-    e.auth.principalOf(
-      (
-        await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-          m,
-        ])
-      ).rows[0].id,
-      2,
-      new Date(),
-    );
-  const rev = await P('reviewer1@demo.example'),
-    sup = await P('supervisor@demo.example'),
-    dir = await P('director@demo.example');
+  const scenario = await createCaseEligibilityScenario(e, {
+    includeStaffReferences: true,
+  });
+  await installEligibilityExample(e.db, [{id: scenario.caseIds[0]}]);
+  const rev = await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
+  const sup = await e.auth.principalOf(scenario.ids.supervisor, 2, new Date());
+  const dir = await e.auth.principalOf(scenario.ids.director, 2, new Date());
   const c = (await e.svc.list(rev)).find(x => x.stage === 0)!;
+  await e.svc.setLocalAgencyCode(rev, c.id, '012');
   await workCase(e.svc, rev, c.id);
   await e.svc.clearance(sup, c.id, {decision: 'cleared'});
   await e.db.query('UPDATE cases SET case_number=$2 WHERE id=$1', [
@@ -220,7 +239,7 @@ test('X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 
     )
   ).rows[0].review_no;
   await assert.rejects(
-    e.svc.draftTransmittal(dir, 2026),
+    e.svc.draftTransmittal(dir, 2027),
     (x: {code?: string; status?: number; extra?: string[]}) =>
       x.code === 'export_invalid' &&
       x.status === 422 &&

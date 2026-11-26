@@ -21,9 +21,9 @@ import {
   verifyPassword,
 } from '../server/auth/crypto.js';
 import {apiEnv} from './support.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {createTestActor} from './actor_fixture.js';
 
-const PW = 'Correct-Horse-Battery-Staple-42!';
+const PW = `${randomBytes(24).toString('base64url')}Aa9!`;
 /** The scrypt form the platform wrote before this change. */
 const oldScrypt = (pw: string) => {
   const salt = randomBytes(16);
@@ -68,22 +68,21 @@ test('needsRehash: scrypt hashes and lower iteration counts are replaced; curren
 
 test('an account with an earlier scrypt hash signs in once and is moved to PBKDF2, with the change logged', async () => {
   const e = await apiEnv();
-  await e.db.query(
-    "UPDATE users SET password_hash=$1 WHERE email='reviewer1@demo.example'",
-    [oldScrypt(DEMO_PASSWORD)],
-  );
-  assert.equal(
-    (
-      await e.call({}, 'POST', '/api/auth/login', {
-        email: 'reviewer1@demo.example',
-        password: DEMO_PASSWORD,
-      })
-    ).status,
-    200,
-  );
+  const actor = await createTestActor(e, {
+    email: 'reviewer1@demo.example',
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
+  assert.ok(actor.password);
+  await e.db.query('UPDATE users SET password_hash=$1 WHERE id=$2', [
+    oldScrypt(actor.password),
+    actor.id,
+  ]);
+  await actor.signIn();
   const h = (
     await e.db.query<{password_hash: string | null}>(
-      "SELECT password_hash FROM users WHERE email='reviewer1@demo.example'",
+      'SELECT password_hash FROM users WHERE id=$1',
+      [actor.id],
     )
   ).rows[0].password_hash!;
   assert.ok(h.startsWith('pbkdf2-sha512$1000$'));
@@ -93,33 +92,34 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
     )
   ).rows;
   assert.equal(acts.length, 1);
+  const jar = await actor.signIn();
   assert.equal(
-    (
-      await e.call({}, 'POST', '/api/auth/login', {
-        email: 'reviewer1@demo.example',
-        password: DEMO_PASSWORD,
-      })
-    ).status,
-    200,
+    (await e.call(jar, 'GET', '/api/auth/me')).json.authenticated,
+    true,
     'still signs in after the change',
   );
 });
 
-test('demo accounts are created with PBKDF2 hashes', async () => {
+test('new accounts are created with PBKDF2 hashes', async () => {
   const e = await apiEnv();
+  const actor = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+  });
   const rows = (
     await e.db.query<{password_hash: string | null}>(
-      'SELECT password_hash FROM users WHERE password_hash IS NOT NULL',
+      'SELECT password_hash FROM users WHERE id=$1 AND password_hash IS NOT NULL',
+      [actor.id],
     )
   ).rows;
-  assert.ok(rows.length > 0);
+  assert.equal(rows.length, 1);
   assert.ok(
     rows.every(r => String(r.password_hash).startsWith('pbkdf2-sha512$')),
   );
 });
 
 test('a sealed value opens with its full tag, and a value whose tag is cut short is refused', () => {
-  // Node 24 still opened a GCM value with a cut tag (DEP0182); Node 26 refuses it. open() sets the tag length, so both refuse.
+  // Set the GCM tag length explicitly so truncated tags are rejected consistently.
   const FULL_TAG_BYTES = 16;
   const SHORT_TAG_BYTES = 12;
   const key = randomBytes(32);

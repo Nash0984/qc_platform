@@ -13,6 +13,8 @@ import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 import {
   workCase as workCaseFor,
   workCaseToDetermination,
@@ -27,7 +29,6 @@ import {
   NEGATIVE_DISP,
   NEGATIVE_DISP_WORDS,
 } from '../server/domain/codes.js';
-import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../server/policy/permissions.js';
 import {roleName, rolesFor} from '../server/config.js';
 import {CaseService} from '../server/domain/cases.js';
@@ -35,16 +36,51 @@ import type {Queryable} from '../server/db/client.js';
 import type {NegativeReview} from '../server/domain/negative_review.js';
 import {completeFns245, fns245Identification} from './fns245_fixture.js';
 
-async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 12);
-  const P = async (email: string, aal = 2, fresh = true): Promise<Principal> =>
+async function world(authorizedCents = 19_800) {
+  const w = await bootWorld();
+  const {cfg, db, audit, auth, svc} = w;
+  const scenario = await createCaseEligibilityScenario(w, {
+    caseCount: 12,
+    includeStaffReferences: true,
+    sampleMonth: '2025-10',
+    localAgencyCode: '047',
+    authorizedCents,
+  });
+  const policy = await createTestActor(w, {
+    email: 'policy-staff@example.test',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  const county = await createTestActor(w, {
+    email: 'county-staff@example.test',
+    name: 'Test County Staff',
+    roles: ['county_staff'],
+  });
+  const admin = await createTestActor(w, {
+    email: 'system-admin@example.test',
+    name: 'Test System Administrator',
+    roles: ['system_admin'],
+  });
+  const ids = {
+    'reviewer1@demo.example': scenario.ids.reviewerOne,
+    'reviewer2@demo.example': scenario.ids.reviewerTwo,
+    'supervisor@demo.example': scenario.ids.supervisor,
+    'director@demo.example': scenario.ids.director,
+    'policy@demo.example': policy.id,
+    'county@demo.example': county.id,
+    'admin@demo.example': admin.id,
+  };
+  const P = async (
+    email: keyof typeof ids,
+    aal = 2,
+    fresh = true,
+  ): Promise<Principal> =>
     auth.principalOf(
-      seeded.ids[email],
+      ids[email],
       aal,
       fresh ? new Date() : new Date(Date.now() - 3600_000),
     );
-  return {cfg, db, audit, auth, svc, seeded, P};
+  return {cfg, db, audit, auth, svc, scenario, ids, P};
 }
 
 async function workCase(
@@ -235,7 +271,7 @@ test('statewide roles see nothing before transmission and only results after; co
 test('service adapter can deliver cases but can never decide; system admin has no case access', async () => {
   const w = await world();
   const {svc, auth} = w;
-  const adapter = await auth.principalOf(w.seeded.adapterId, 1, null);
+  const adapter = await auth.principalOf(w.scenario.adapterId, 1, null);
   await assert
     .rejects(
       () => svc.list(adapter),
@@ -248,8 +284,8 @@ test('service adapter can deliver cases but can never decide; system admin has n
     () =>
       svc.assign(
         adapter,
-        w.seeded.caseIds[0],
-        w.seeded.ids['reviewer1@demo.example'],
+        w.scenario.caseIds[0],
+        w.ids['reviewer1@demo.example'],
       ),
     (e: {status?: number}) => e.status === 403,
   );
@@ -262,7 +298,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
   // Nothing creates HG-2 tasks any more, so insert one: the gate must still refuse a service account.
   await w.db.query(
     "INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ('t-hg2', $1, 'HG-2', 'suggestion', $2, 'qc_reviewer', '{}')",
-    [w.cfg.agencyId, w.seeded.caseIds[0]],
+    [w.cfg.agencyId, w.scenario.caseIds[0]],
   );
   const openSug = {id: 't-hg2'};
   await assert.rejects(
@@ -278,9 +314,9 @@ test('service adapter can deliver cases but can never decide; system admin has n
   await assert.rejects(
     () =>
       auth.setRoles(
-        w.seeded.ids['admin@demo.example'],
+        w.ids['admin@demo.example'],
         ['system_admin', 'qc_supervisor'],
-        w.seeded.ids['admin@demo.example'],
+        w.ids['admin@demo.example'],
       ),
     (e: {code?: string}) => e.code === 'role_conflict',
   );
@@ -288,7 +324,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
 
 test('nobody changes their own roles by hand: 403 self_role_change with a deny audit row, and a role conflict is reported first (SEC-101)', async () => {
   const w = await world();
-  const admin = w.seeded.ids['admin@demo.example'];
+  const admin = w.ids['admin@demo.example'];
   await assert.rejects(
     () => w.auth.setRoles(admin, ['system_admin'], admin),
     (e: {code?: string; status?: number}) =>
@@ -307,14 +343,14 @@ test('nobody changes their own roles by hand: 403 self_role_change with a deny a
     () => w.auth.setRoles(admin, ['system_admin', 'qc_supervisor'], admin),
     (e: {code?: string}) => e.code === 'role_conflict',
   );
-  const other = w.seeded.ids['reviewer1@demo.example'];
+  const other = w.ids['reviewer1@demo.example'];
   await w.auth.setRoles(other, ['qc_reviewer'], admin);
   assert.equal((await w.audit.verify()).ok, true);
 });
 
 test("a person's role on a service account is refused with a deny audit row, and a service key never carries one (F1, CWE-266)", async () => {
   const w = await world();
-  const admin = w.seeded.ids['admin@demo.example'];
+  const admin = w.ids['admin@demo.example'];
   const svcId = (
     await w.db.query<{id: string}>(
       "SELECT id FROM users WHERE kind='service' AND agency_id=$1 LIMIT 1",
@@ -820,7 +856,7 @@ test('REP-18: the frozen hash covers the findings, and a result frozen before it
 });
 
 test('FNS-380-1 Item 14: the Federal source exclusion is coded cause 8, and Section 2 keeps it', async () => {
-  const w = await world();
+  const w = await world(29_800);
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example');
   const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
@@ -1344,7 +1380,7 @@ test('REP-18 with reopen: a case changed after clearing is refused at release, r
 
 test('reopen is refused for a case released to FNA and for the supervisor who reviewed the case (SOD-8), and both refusals are audited', async () => {
   const w = await world();
-  const {svc, auth, seeded, cfg} = w;
+  const {svc, scenario, cfg} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example'),
     dir = await w.P('director@demo.example');
@@ -1367,17 +1403,16 @@ test('reopen is refused for a case released to FNA and for the supervisor who re
     'Transmitted',
   );
   // One person holds the reviewer and the supervisor roles and reviews a case. Another supervisor clears it. The person who reviewed it cannot reopen it.
-  const both = await auth.createUser({
-    email: 'reviewer-supervisor@demo.example',
+  const both = await createTestActor(w, {
+    email: 'reviewer-supervisor@example.test',
     name: 'Reviewer And Supervisor',
-    password: DEMO_PASSWORD,
     roles: [rolesFor(cfg, 'reviewer')[0], rolesFor(cfg, 'supervisor')[0]],
     office: 'State QC Unit',
-    supervisorId: seeded.ids['supervisor@demo.example'],
+    supervisorId: scenario.ids.supervisor,
   });
-  const bothP = await auth.principalOf(both, 2, new Date());
+  const bothP = both.principal;
   const b = mine[1].id;
-  await svc.assign(sup, b, both, 'Give the case to the second reviewer');
+  await svc.assign(sup, b, both.id, 'Give the case to the second reviewer');
   await workCase(w, bothP, b);
   await svc.clearance(sup, b, {decision: 'cleared'});
   const sod8 = cfg.separationOfDuties.find(x => x.action === 'case:reopen')!;
@@ -1632,7 +1667,7 @@ test('FNS-245 item 10(a) codes 2 and 4 clear without findings; code 2 requires a
 });
 
 test('REV-12 to REV-21: a finding that records a variance exclusion is checked against its test record; one that fails stops the case at Determination and at clearing', async () => {
-  const w = await world();
+  const w = await world(29_800);
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');

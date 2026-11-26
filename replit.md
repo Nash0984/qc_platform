@@ -61,13 +61,14 @@ unset DATABASE_URL DATABASE_URL_DIRECT
 source scripts/replit_env.sh
 export HOST=0.0.0.0 PORT=5000 BASE_URL="https://${REPLIT_DEV_DOMAIN}"
 export QCP_ALLOW_DEV_KEY=1 QCP_DB_DIR=data/replit-preview-clean
+npm run agency:configure
 npm run dev
 ```
 
-The demo copy has fictional accounts and synthetic sample cases; these were
-not copied into the owner database. Both databases are under ignored `data/`;
-never put real household or medical information in it. To create another
-synthetic copy, use `npm run demo:seed -- <new-empty-folder>`.
+Application startup does not create demo users, cases, rules, or agency
+defaults. Run `agency:configure` once for a new local database; it writes only
+the migration-login mapping, deployment marker, and workflow stage positions.
+Do not put real household or medical information in the preview database.
 
 ## First owner account
 

@@ -71,14 +71,6 @@ interface Reading extends ReadResult {
   checkedAt: string;
   raisedUrgency: boolean;
 }
-const defaults: form.QueueSettings = {
-  priority: 'Urgent screening',
-  matching: 'Match review',
-  general: 'General review',
-  escalation: 'Supervisor attention',
-  priorityMinutes: 0,
-  matchingMinutes: 0,
-};
 const initialUrgency = (d: form.MailDocument) =>
   d.urgencySignal !== 'none' ||
   d.program === 'unknown' ||
@@ -216,13 +208,21 @@ export class MailroomService {
     });
   }
   private async settings(db: Queryable = this.db) {
-    return (
-      (await one<{settings: form.QueueSettings; revision: number}>(
-        db,
-        'SELECT settings,revision FROM mailroom_queue_settings WHERE agency_id=$1',
-        [this.agency],
-      )) ?? {settings: defaults, revision: 0}
+    const configured = await one<{
+      settings: form.QueueSettings;
+      revision: number;
+    }>(
+      db,
+      'SELECT settings,revision FROM mailroom_queue_settings WHERE agency_id=$1',
+      [this.agency],
     );
+    if (!configured)
+      throw new DomainError(
+        'MAILROOM_SETTINGS_NOT_CONFIGURED',
+        'Mailroom queue settings have not been configured for this agency.',
+        409,
+      );
+    return configured;
   }
   async queueSettings(p: Principal) {
     await this.administrator(p, 'mailroom.settings.read');
@@ -232,8 +232,12 @@ export class MailroomService {
     await this.administrator(p, 'mailroom.settings.change');
     const {settings, revision, reason} = form.settingsChange.parse(input);
     return this.write(async (tx, log) => {
-      const before = await this.settings(tx);
-      if (before.revision !== revision)
+      const before = await one<{revision: number; settings: unknown}>(
+        tx,
+        'SELECT revision, settings FROM mailroom_queue_settings WHERE agency_id=$1',
+        [this.agency],
+      );
+      if ((before?.revision ?? 0) !== revision)
         conflict('Queue settings changed. Refresh before saving.');
       const r = await tx.query(
         `INSERT INTO mailroom_queue_settings (agency_id,settings,revision) VALUES ($1,$2,1)
@@ -245,7 +249,7 @@ export class MailroomService {
         conflict('Queue settings changed. Refresh before saving.');
       await log(
         this.entry(p, 'settings.change', this.agency, {
-          before: before.settings,
+          before: before?.settings ?? null,
           after: settings,
           reason,
         }),

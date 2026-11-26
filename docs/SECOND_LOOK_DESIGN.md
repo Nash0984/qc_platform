@@ -20,23 +20,23 @@ The list never chooses, shrinks or reorders the federal QC sample. [7 CFR 275.11
 
 ## What is built
 
-| Part                                                          | Status                                                          | Where                                                                                               |
-| ------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 19 case features from certified figures                       | Built                                                           | `server/domain/second_look_features.ts`                                                             |
-| Rule list loader with a digest check                          | Built                                                           | `server/domain/second_look_rules.ts`                                                                |
-| Rule learner, one list for all cases and one per element      | Built. A command in the demo tools runs it on public data files | `server/domain/second_look_train.ts`, `server/domain/second_look_elements.ts`, `tools/demo/seed.ts` |
-| Append-only record of every look at a case                    | Built                                                           | `second_look_predictions` in `server/db/schema.sql`                                                 |
-| Monthly run and the supervisor's work list                    | Built. A person starts each run                                 | `server/domain/second_look_service.ts`                                                              |
-| Settings with approval and an immediate turn-off              | Built                                                           | `server/domain/second_look_settings.ts`                                                             |
-| Evidence: back-test, held-out year, fairness, promotion gates | Built                                                           | `server/domain/second_look_evidence.ts`, `second_look_backtest.ts`, `second_look_fairness.ts`       |
-| Monthly accuracy check                                        | Built. A person starts each check                               | `server/domain/model_monitoring.ts`                                                                 |
-| Pages: Extra check list, and a panel on the case page         | Built                                                           | `portal/pages/second_look_list.tsx`, `portal/pages/second_look_case_panel.tsx`                      |
-| Suggestion to the reviewer on one sampled case                | Not built. The method exists and nothing calls it               | `SecondLookService.scoreSampledCase`                                                                |
-| Scheduled monthly run                                         | Not built. The job entry point exists and no timer calls it     | `SecondLookService.runJob`                                                                          |
-| Scoring the agency's whole monthly file                       | Not built. A run reads only the cases loaded for QC review      | `SecondLookService.scoreFile`                                                                       |
-| Labelled cases drawn from the agency's own closed reviews     | Not built. The reader exists and no route or job calls it       | `server/domain/labelled_cases.ts`                                                                   |
-| Checks from the engine's own recalculation                    | Not built in this list                                          | See [Eligibility system adapters](IEE_ADAPTERS_DESIGN.md)                                           |
-| Recalibration of a list from new outcomes                     | Not built                                                       | `ml_pipeline/PIPELINE.md`, row M6                                                                   |
+| Part                                                          | Status                                                      | Where                                                                                         |
+| ------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 19 case features from certified figures                       | Built                                                       | `server/domain/second_look_features.ts`                                                       |
+| Rule list loader with a digest check                          | Built                                                       | `server/domain/second_look_rules.ts`                                                          |
+| Rule learner, one list for all cases and one per element      | Training remains; dataset and test builders removed.        | `server/domain/second_look_train.ts`, `server/domain/second_look_elements.ts`                 |
+| Append-only record of every look at a case                    | Built                                                       | `second_look_predictions` in `server/db/schema.sql`                                           |
+| Monthly run and the supervisor's work list                    | Built. A person starts each run                             | `server/domain/second_look_service.ts`                                                        |
+| Settings with approval and an immediate turn-off              | Built                                                       | `server/domain/second_look_settings.ts`                                                       |
+| Evidence: back-test, held-out year, fairness, promotion gates | Built                                                       | `server/domain/second_look_evidence.ts`, `second_look_backtest.ts`, `second_look_fairness.ts` |
+| Monthly accuracy check                                        | Built. A person starts each check                           | `server/domain/model_monitoring.ts`                                                           |
+| Pages: Extra check list, and a panel on the case page         | Built                                                       | `portal/pages/second_look_list.tsx`, `portal/pages/second_look_case_panel.tsx`                |
+| Suggestion to the reviewer on one sampled case                | Not built. The method exists and nothing calls it           | `SecondLookService.scoreSampledCase`                                                          |
+| Scheduled monthly run                                         | Not built. The job entry point exists and no timer calls it | `SecondLookService.runJob`                                                                    |
+| Scoring the agency's whole monthly file                       | Not built. A run reads only the cases loaded for QC review  | `SecondLookService.scoreFile`                                                                 |
+| Labelled cases drawn from the agency's own closed reviews     | Not built. The reader exists and no route or job calls it   | `server/domain/labelled_cases.ts`                                                             |
+| Checks from the engine's own recalculation                    | Not built in this list                                      | See [Eligibility system adapters](IEE_ADAPTERS_DESIGN.md)                                     |
+| Recalibration of a list from new outcomes                     | Not built                                                   | `ml_pipeline/PIPELINE.md`, row M6                                                             |
 
 ## How one case is checked
 

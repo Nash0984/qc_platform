@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {TrainingService} from '../server/domain/training.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
@@ -22,19 +23,44 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 async function world() {
   const env = await apiEnv();
   const {db, cfg, audit, auth} = env;
+  const policy = await createTestActor(env, {
+    email: 'policy@demo.example',
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  const supervisor = await createTestActor(env, {
+    email: 'supervisor@demo.example',
+    name: 'Test Supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(env, {
+    email: 'reviewer1@demo.example',
+    name: 'Test Reviewer One',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const reviewerTwo = await createTestActor(env, {
+    email: 'reviewer2@demo.example',
+    name: 'Test Reviewer Two',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const administrator = await createTestActor(env, {
+    email: 'admin@demo.example',
+    name: 'Test Administrator',
+    roles: ['system_admin'],
+  });
+  const actors = {policy, supervisor, reviewer, reviewerTwo, administrator};
   const ids = Object.fromEntries(
-    (await db.query('SELECT id, email FROM users')).rows.map(r => [
-      r.email,
-      r.id,
-    ]),
-  ) as Record<string, string>;
+    Object.values(actors).map(actor => [actor.email, actor.id]),
+  );
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(ids[email], 2, new Date());
   const alerts = new AlertService(db, cfg, audit);
   const training = new TrainingService(db, cfg, audit, alerts);
-  const author = await P('policy@demo.example');
-  const checker = await P('supervisor@demo.example');
-  const learner = await P('reviewer1@demo.example');
+  const author = actors.policy.principal;
+  const checker = actors.supervisor.principal;
+  const learner = actors.reviewer.principal;
   const lesson = (over: Record<string, unknown> = {}) => ({
     title: 'Counting earned income',
     body: 'Earned income is counted before the deduction is applied. Check the pay stubs for the month.',
@@ -82,6 +108,7 @@ async function world() {
   return {
     ...env,
     ids,
+    reviewer: actors.reviewer,
     P,
     training,
     alerts,
@@ -167,7 +194,7 @@ test('a training module on element 110 (Age) is refused: FNS-380-1 lists error e
 test('X-17.4: the server scores the answers: a posted score is ignored', async () => {
   const w = await world();
   const {id, lessons} = await w.published();
-  const jar = await w.signin('reviewer1@demo.example');
+  const jar = await w.reviewer.signIn();
   const r = await w.call(jar, 'POST', `/api/training/modules/${id}/attempt`, {
     answers: {[lessons[0]]: [0, 1]},
     score: 100,

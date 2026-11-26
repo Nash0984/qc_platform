@@ -315,7 +315,7 @@ export class LetterService {
         400,
       );
     await this.db.query(
-      'UPDATE letter_templates SET title=$2, summary=$3, body=$4, reading_grade=$5 WHERE id=$1',
+      'UPDATE letter_templates SET title=$2, summary=$3, body=$4, reading_grade=$5, translation_reviewed_by=NULL, translation_reviewed_at=NULL WHERE id=$1',
       [id, b.title, b.summary, b.body, gradeLevel(b.summary + ' ' + b.body)],
     );
     await this.log(p, 'letter.template.edit', id, {});

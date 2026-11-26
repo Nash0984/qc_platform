@@ -12,9 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-
-const POLICY = 'policy@demo.example',
-  REVIEWER = 'reviewer1@demo.example';
+import {createTestActor} from './actor_fixture.js';
 const OPEN = {
   basis: 'open_license',
   name: 'Example open model',
@@ -29,7 +27,11 @@ const PERM = {
 
 test('a source is recorded with its license or permission proof and listed', async () => {
   const e = await apiEnv();
-  const pol = await e.signin(POLICY);
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const pol = await policy.signIn();
   assert.equal(
     (await e.call(pol, 'POST', '/api/model-sources', OPEN)).status,
     200,
@@ -52,7 +54,11 @@ test('a source is recorded with its license or permission proof and listed', asy
 
 test('a permission with no proof, or a license with no terms link, is refused', async () => {
   const e = await apiEnv();
-  const pol = await e.signin(POLICY);
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const pol = await policy.signIn();
   assert.equal(
     (
       await e.call(pol, 'POST', '/api/model-sources', {
@@ -76,7 +82,16 @@ test('a permission with no proof, or a license with no terms link, is refused', 
 
 test('a reviewer cannot record, list or end a source', async () => {
   const e = await apiEnv();
-  const rev = await e.signin(REVIEWER);
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const rev = await reviewer.signIn();
   assert.equal(
     (await e.call(rev, 'POST', '/api/model-sources', OPEN)).status,
     403,
@@ -86,7 +101,11 @@ test('a reviewer cannot record, list or end a source', async () => {
 
 test('a record is ended once and cannot be edited or deleted', async () => {
   const e = await apiEnv();
-  const pol = await e.signin(POLICY);
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const pol = await policy.signIn();
   const {id} = (await e.call(pol, 'POST', '/api/model-sources', OPEN)).json;
   await assert.rejects(
     () =>

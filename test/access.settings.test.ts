@@ -17,6 +17,49 @@ import {
   type RoleChange,
 } from '../server/policy/fixed_permission_limits.js';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
+
+type AccessActorKey =
+  | 'admin'
+  | 'director'
+  | 'securityManager'
+  | 'auditor'
+  | 'reviewer'
+  | 'policy'
+  | 'county';
+const accessActorSpecs = {
+  admin: {name: 'Test system administrator', roles: ['system_admin']},
+  director: {name: 'Test QC director', roles: ['qc_director']},
+  securityManager: {
+    name: 'Test security manager',
+    roles: ['security_manager'],
+  },
+  auditor: {name: 'Test security auditor', roles: ['security_auditor']},
+  reviewer: {name: 'Test QC reviewer', roles: ['qc_reviewer']},
+  policy: {name: 'Test policy staff', roles: ['policy_staff']},
+  county: {
+    name: 'Test county staff',
+    roles: ['county_staff'],
+    office: 'Riverside County',
+  },
+} satisfies Record<AccessActorKey, Parameters<typeof createTestActor>[1]>;
+
+async function createAccessActors<const K extends readonly AccessActorKey[]>(
+  env: Awaited<ReturnType<typeof apiEnv>>,
+  keys: K,
+): Promise<{[Key in K[number]]: Awaited<ReturnType<typeof createTestActor>>}> {
+  const entries = await Promise.all(
+    keys.map(async key => [
+      key,
+      await createTestActor(env, accessActorSpecs[key]),
+    ]),
+  );
+  return Object.fromEntries(entries) as {
+    [Key in K[number]]: Awaited<ReturnType<typeof createTestActor>>;
+  };
+}
 
 const floor = (changes: RoleChange[], state = 'demo') => {
   const c = loadStateConfig(state);
@@ -152,11 +195,18 @@ const note = {note: 'Reviewed against the role model'};
 
 test('propose, approve, concur: roles change only at the end, and every step is audited', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    sm = await e.signin('securitymgr@demo.example'),
-    aud = await e.signin('auditor@demo.example'),
-    rev = await e.signin('reviewer1@demo.example');
+  const actors = await createAccessActors(e, [
+    'admin',
+    'director',
+    'securityManager',
+    'auditor',
+    'reviewer',
+  ]);
+  const admin = await actors.admin.signIn(),
+    dir = await actors.director.signIn(),
+    sm = await actors.securityManager.signIn(),
+    aud = await actors.auditor.signIn(),
+    rev = await actors.reviewer.signIn();
   assert.equal(
     (await e.call(rev, 'GET', '/api/access')).status,
     403,
@@ -256,7 +306,8 @@ test('propose, approve, concur: roles change only at the end, and every step is 
 
 test('a change below the floor is refused at proposal and audited', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
+  const actors = await createAccessActors(e, ['admin']);
+  const admin = await actors.admin.signIn();
   const r = await e.call(
     admin,
     'POST',
@@ -283,9 +334,14 @@ test('a change below the floor is refused at proposal and audited', async () => 
 
 test('the proposer cannot sign off, and a future-dated change waits for its date', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    sm = await e.signin('securitymgr@demo.example');
+  const actors = await createAccessActors(e, [
+    'admin',
+    'director',
+    'securityManager',
+  ]);
+  const admin = await actors.admin.signIn(),
+    dir = await actors.director.signIn(),
+    sm = await actors.securityManager.signIn();
   const when = new Date(Date.now() + 86_400_000).toISOString();
   const {json} = await e.call(
     admin,
@@ -318,7 +374,8 @@ test('the proposer cannot sign off, and a future-dated change waits for its date
 
 test('if the audit entry cannot be saved, the change is refused and nothing is recorded', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
+  const actors = await createAccessActors(e, ['admin']);
+  const admin = await actors.admin.signIn();
   await e.db.query(
     "ALTER TABLE audit_log ADD CONSTRAINT no_access_audit CHECK (action NOT LIKE 'access.propose%' OR outcome <> 'success')",
   );
@@ -372,11 +429,71 @@ describe('read-only access to transmitted cases (off by default, a State turns i
 
 test('after sign-off, policy staff read transmitted cases only, county staff only their own office, and neither can change anything', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    sm = await e.signin('securitymgr@demo.example');
-  const pol = await e.signin('policy@demo.example'),
-    cty = await e.signin('county@demo.example');
+  const actors = await createAccessActors(e, [
+    'admin',
+    'director',
+    'securityManager',
+    'policy',
+    'county',
+  ]);
+  const admin = await actors.admin.signIn(),
+    dir = await actors.director.signIn(),
+    sm = await actors.securityManager.signIn(),
+    pol = await actors.policy.signIn(),
+    cty = await actors.county.signIn();
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
+  const adapter = await createTestActor(e, {
+    name: 'Test eligibility extract',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
+  const ew = {
+    hh: 1,
+    ed: false,
+    cat: false,
+    earned: 0,
+    unearned: 0,
+    medical: 0,
+    depcare: 0,
+    child: 0,
+    rent: 0,
+    util: 0,
+    homeless: false,
+  };
+  await Promise.all(
+    [
+      {
+        reviewNo: '990001',
+        caseNumber: 'ACCESS-001',
+        office: 'Riverside County',
+      },
+      {reviewNo: '990002', caseNumber: 'ACCESS-002', office: 'Lakeview County'},
+      {
+        reviewNo: '990003',
+        caseNumber: 'ACCESS-003',
+        office: 'Riverside County',
+      },
+    ].map(({reviewNo, caseNumber, office}, index) =>
+      e.svc.intake(adapter.principal, {
+        reviewNo,
+        caseNumber,
+        type: 'Active',
+        sampleMonth: '2026-10',
+        office,
+        face: {
+          head: `Access test household ${index + 1}`,
+          program: 'SNAP',
+          hh: 1,
+          participation: 'Participating',
+        },
+        ew,
+        authorized: {cents: 0},
+      }),
+    ),
+  );
   const cases = (
     await e.db.query<{id: string; office: string}>(
       'SELECT id, office FROM cases ORDER BY id',
@@ -385,7 +502,7 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
   const ownOffice = 'Riverside County';
   const mine = cases.find(c => c.office === ownOffice) ?? cases[0],
     other = cases.find(c => c.office !== mine.office);
-  assert.ok(other, 'the demo data has a case in a different office');
+  assert.ok(other, 'the test created a case in another office');
   await e.db.query(
     'UPDATE cases SET transmitted_at=now() WHERE id = ANY($1::text[])',
     [[mine.id, other.id]],
@@ -425,7 +542,8 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
   };
   await grant('policy_staff');
   await grant('county_staff');
-  assert.equal((await e.call(pol, 'GET', `/api/cases/${mine.id}`)).status, 200);
+  const policyRead = await e.call(pol, 'GET', `/api/cases/${mine.id}`);
+  assert.equal(policyRead.status, 200, JSON.stringify(policyRead.json));
   assert.equal(
     (await e.call(pol, 'GET', `/api/cases/${other.id}`)).status,
     200,
@@ -467,9 +585,14 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
 
 test('a refusal and a concurrence sent at the same moment: one wins, the other gets 409, and the refusal is never overwritten (review finding B)', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    sm = await e.signin('securitymgr@demo.example');
+  const actors = await createAccessActors(e, [
+    'admin',
+    'director',
+    'securityManager',
+  ]);
+  const admin = await actors.admin.signIn(),
+    dir = await actors.director.signIn(),
+    sm = await actors.securityManager.signIn();
   {
     const p = await e.call(admin, 'POST', '/api/access/changes', body());
     assert.equal(p.status, 200, JSON.stringify(p.json));
@@ -500,9 +623,14 @@ test('a refusal and a concurrence sent at the same moment: one wins, the other g
 
 test('a concurrence that read the change before a refusal committed gets 409 and leaves the refusal in place (review finding B)', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    sm = await e.signin('securitymgr@demo.example');
+  const actors = await createAccessActors(e, [
+    'admin',
+    'director',
+    'securityManager',
+  ]);
+  const admin = await actors.admin.signIn(),
+    dir = await actors.director.signIn(),
+    sm = await actors.securityManager.signIn();
   const p = await e.call(admin, 'POST', '/api/access/changes', body());
   const id = (p.json as {id: string}).id;
   await e.call(dir, 'POST', `/api/access/changes/${id}/approve`, note);
@@ -514,13 +642,12 @@ test('a concurrence that read the change before a refusal committed gets 409 and
     200,
   );
   svc.row = () => Promise.resolve(stale);
-  const smId = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='securitymgr@demo.example'",
-    )
-  ).rows[0].id;
   await assert.rejects(
-    e.access.concur(await e.auth.principalOf(smId, 2, new Date()), id, note),
+    e.access.concur(
+      await e.auth.principalOf(actors.securityManager.id, 2, new Date()),
+      id,
+      note,
+    ),
     (x: {status: number}) => x.status === 409,
   );
   const {status} = (

@@ -6,13 +6,14 @@
  * @module load.verify.test
  * @see DB-1; DQ-6
  * @remarks
- * Data handled: synthetic demo cases and generated users only; nothing leaves the process.
- * Access: the generated users are reviewers who sign in with a password and a passkey; the supervisor spreads the cases.
+ * Data handled: isolated test cases and accounts only; nothing leaves the process.
+ * Access: each reviewer signs in with an individual generated password and passkey; the supervisor spreads the cases.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld, BASE_URL, enrollPasskey} from './support.js';
-import {seedDemo, DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {apiEnv, BASE_URL, enrollPasskey} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 // Spec figures (DB-1, DQ-6), stated here as the fixed inputs of the test.
 const ACTIVE_PER_YEAR = 1140,
@@ -34,9 +35,9 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     USERS = SPEC_USERS * 2;
   assert.equal(CASES, 320);
   assert.equal(USERS, 80);
-  const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, CASES);
-  const supervisorId = seeded.ids['supervisor@demo.example'];
+  const w = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(w, {caseCount: CASES});
+  const supervisorId = scenario.ids.supervisor;
   const sup = await w.auth.principalOf(supervisorId, 2, new Date());
   assert.equal(
     (await w.svc.list(sup)).length,
@@ -74,20 +75,18 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
   const userIds: string[] = [];
   for (let i = 0; i < USERS; i++) {
     const email = `load${i}@load.example`;
-    userIds.push(
-      await w.auth.createUser({
-        email,
-        name: `Load User ${i}`,
-        password: DEMO_PASSWORD,
-        roles: ['qc_reviewer'],
-        office: 'Load',
-        supervisorId,
-      }),
-    );
+    const actor = await createTestActor(w, {
+      email,
+      name: `Load User ${i}`,
+      roles: ['qc_reviewer'],
+      office: 'Load',
+      supervisorId,
+    });
+    userIds.push(actor.id);
     const jar: Jar = {ip: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}`};
     const l = await call(jar, 'POST', '/api/auth/login', {
-      email,
-      password: DEMO_PASSWORD,
+      email: actor.email,
+      password: actor.password,
     });
     assert.equal(l.status, 200, `sign-in for user ${i}`);
     jar.csrf = l.json.csrf;

@@ -59,12 +59,12 @@ if [ -z "${QCP_PDF_BROWSER_EXECUTABLE+x}" ] && command -v chromium >/dev/null; t
   QCP_PDF_BROWSER_EXECUTABLE="$(command -v chromium)"
   export QCP_PDF_BROWSER_EXECUTABLE
 fi
-node --input-type=module -e '
-  const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 26 || (major === 26 && minor < 13)) {
-    throw new Error("QC Platform requires Node 26.13 or newer.");
-  }
-'
+expected="v${version}"
+actual="$(node --version)"
+if [ "$actual" != "$expected" ]; then
+  echo "QC Platform expected Node $expected from .nvmrc, but found $actual." >&2
+  exit 1
+fi
 if ! command -v npm >/dev/null || ! npm --version >/dev/null 2>&1; then
   echo "A working npm package manager is required before starting." >&2
   exit 1

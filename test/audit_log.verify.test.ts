@@ -12,15 +12,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, auth, svc, audit} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  const env = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(env);
+  const {cfg, db, auth, svc, audit} = env;
+  const P = (person: keyof typeof scenario.ids): Promise<Principal> =>
+    auth.principalOf(scenario.ids[person], 2, new Date());
   const rows = (action: string, outcome: string, rid?: string) =>
     q<{
       seq: unknown;
@@ -38,12 +39,12 @@ async function world() {
        WHERE action=$1 AND outcome=$2 AND ($3::text IS NULL OR resource_id=$3) ORDER BY seq`,
       [action, outcome, rid ?? null],
     );
-  return {cfg, db, svc, audit, P, seeded, rows};
+  return {cfg, db, svc, audit, P, rows};
 }
 
 test('S-6.1: reading, listing and changing a case each write one entry naming who, when and which case', async () => {
   const w = await world();
-  const rev = await w.P('reviewer1@demo.example');
+  const rev = await w.P('reviewerOne');
   const mine = (await w.svc.list(rev))[0];
   const before = Date.now();
   const got = await w.svc.get(rev, mine.id);
@@ -87,7 +88,7 @@ test('S-6.1: reading, listing and changing a case each write one entry naming wh
 
 test('S-6.3: altering a logged case read, by who, case or time, is found by the chain check at that row', async () => {
   const w = await world();
-  const rev = await w.P('reviewer1@demo.example');
+  const rev = await w.P('reviewerOne');
   const mine = (await w.svc.list(rev))[0];
   for (let i = 0; i < 3; i++) await w.svc.get(rev, mine.id);
   assert.deepEqual(

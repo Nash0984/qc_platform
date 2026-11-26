@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {QaAuditService} from '../server/domain/qa_audits.js';
 import {stageMarks} from '../server/domain/stages.js';
 import type {Db} from '../server/db/client.js';
@@ -24,17 +24,18 @@ const LATE_SEPT_30 = '2026-10-01T01:30:00Z';
 
 /** `firstClearedAt` sets when the first finished review was cleared; a cleared case cannot be changed afterwards. */
 async function world(firstClearedAt = SEPT_15) {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  const env = await bootWorld();
+  const {cfg, db, audit, auth} = env;
+  const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
+  const P = (role: keyof typeof scenario.ids): Promise<Principal> =>
+    auth.principalOf(scenario.ids[role], 2, new Date());
   const audits = new QaAuditService(db, cfg, audit);
-  const lead = await P('supervisor@demo.example');
-  const r1 = await P('reviewer1@demo.example');
-  const r2 = await P('reviewer2@demo.example');
+  const lead = await P('supervisor');
+  const r1 = await P('reviewerOne');
+  const r2 = await P('reviewerTwo');
   const all = (
     await db.query(
-      "SELECT id, reviewer_id FROM cases WHERE kind='qc' ORDER BY id",
+      "SELECT id, reviewer_id FROM cases WHERE kind='qc' ORDER BY review_no",
     )
   ).rows as {id: string; reviewer_id: string}[];
   // Four reviews finished in September 2026; the rest are still open.
@@ -60,7 +61,7 @@ async function world(firstClearedAt = SEPT_15) {
     P,
     done,
     open,
-    ids: seeded.ids,
+    scenario,
   };
 }
 const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
@@ -182,7 +183,7 @@ test("X-14.3: a reviewer's report matches the feedback rows by reviewer and mont
     {...g1},
     {
       reviewerId: w.r1.id,
-      reviewer: 'Rosa Alvarez',
+      reviewer: 'Test Reviewer One',
       month,
       count: 2,
       averageScore: 80,
@@ -193,7 +194,7 @@ test("X-14.3: a reviewer's report matches the feedback rows by reviewer and mont
     {...g2},
     {
       reviewerId: w.r2.id,
-      reviewer: 'Tom Brennan',
+      reviewer: 'Test Reviewer Two',
       month,
       count: 1,
       averageScore: 50,

@@ -15,7 +15,7 @@ import {crc32, createDeflate, deflateSync} from 'node:zlib';
 import sharpLib from 'sharp';
 import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {DocumentService} from '../server/domain/documents/service.js';
 import {DOC_TYPE_LABEL} from '../server/domain/documents/reference.js';
 import {DocumentScreeningService} from '../server/domain/documents/screening.js';
@@ -82,10 +82,11 @@ test('X-5.1: a blurred test image is flagged with a plain reason, a sharp one is
 
 const b64 = (s: string) => Buffer.from(s).toString('base64');
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string) =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  const env = await bootWorld();
+  const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
+  const {cfg, db, audit, auth, svc} = env;
+  const P = (role: keyof typeof scenario.ids) =>
+    auth.principalOf(scenario.ids[role], 2, new Date());
   const docs = new DocumentService(db, cfg, audit, () => '2026-10-17');
   const screening = new DocumentScreeningService(
     db,
@@ -94,7 +95,7 @@ async function world() {
     docs,
     () => '2026-10-17',
   );
-  const r1 = await P('reviewer1@demo.example');
+  const r1 = await P('reviewerOne');
   const caseId = (await svc.list(r1))[0].id;
   const up = await docs.upload(r1, caseId, {
     docType: 'PAYSTUB',
@@ -108,7 +109,7 @@ async function world() {
 
 test('X-5.2: a flag is advice; a person other than the uploader dismisses it with a reason and the flag shows who and when', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const run = await w.screening.run(sup, w.docId, {});
   assert.deepEqual(
     run.flags.map(f => f.code),
@@ -139,7 +140,7 @@ test('X-5.2: a flag is advice; a person other than the uploader dismisses it wit
   });
   const done = (await w.screening.forCase(sup, w.caseId)).flags[0];
   assert.equal(done.status, 'dismissed');
-  assert.equal(done.decidedBy, 'Dana Whitfield');
+  assert.equal(done.decidedBy, 'Test Supervisor');
   assert.ok(done.decidedAt);
   assert.equal(done.note, 'A short note is enough for this item');
   await assert.rejects(
@@ -150,8 +151,8 @@ test('X-5.2: a flag is advice; a person other than the uploader dismisses it wit
 
 test('X-5.4: flags are not yet measured until a labelled sample is measured, and the measured agreement is on file', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
   assert.equal((await w.screening.run(sup, w.docId, {})).measured, false);
   assert.equal(await w.screening.latestMeasurement(), null);
 
@@ -368,15 +369,12 @@ test('documents.maxImagePixels: the default, an override, a refused value, and t
 });
 
 test('an upload over the pixel limit is refused with words that ask for a lower resolution', async () => {
-  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+  const env = await bootWorld(c => {
     c.documents.maxImagePixels = 360_000;
   });
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const r1 = await auth.principalOf(
-    seeded.ids['reviewer1@demo.example'],
-    2,
-    new Date(),
-  );
+  const {cfg, db, audit, auth, svc} = env;
+  const scenario = await createCaseEligibilityScenario(env, {caseCount: 6});
+  const r1 = await auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
   const docs = new DocumentService(db, cfg, audit, () => '2026-10-17');
   const caseId = (await svc.list(r1))[0].id;
   const up = (mediaType: string, b: Buffer) =>

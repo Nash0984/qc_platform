@@ -6,11 +6,12 @@
  * @module session.verify.test
  * @see DE-7.6; NIST SP 800-63B-4 sec. 2.2.3
  * @remarks
- * Data handled: synthetic test data only (demo users and their test sessions); session ages are set in the test database.
- * Access: enforced by the sign-in service under test; the tests sign in as the supervisor demo user.
+ * Data handled: explicitly created test users and sessions; session ages are set in the test database.
+ * Access: enforced by the sign-in service under test.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv} from './support.js';
 import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 
@@ -19,7 +20,11 @@ const MIN = 60_000;
 /** Signs in and returns a way to make the session look idle for the given minutes, then call a signed-in page. */
 async function session(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
   const e = await apiEnv(mut);
-  const jar = await e.signin('supervisor@demo.example');
+  const actor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const jar = await actor.signIn();
   const row = async () =>
     (
       await e.db.query<{
@@ -27,7 +32,8 @@ async function session(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
         absolute_expires: Date;
         last_seen: Date;
       }>(
-        "SELECT s.id_hash, s.absolute_expires, s.last_seen FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='supervisor@demo.example' AND s.stage='full' AND s.revoked_at IS NULL ORDER BY s.created_at DESC LIMIT 1",
+        "SELECT s.id_hash, s.absolute_expires, s.last_seen FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.id=$1 AND s.stage='full' AND s.revoked_at IS NULL ORDER BY s.created_at DESC LIMIT 1",
+        [actor.id],
       )
     ).rows[0];
   const idleFor = async (minutes: number) =>

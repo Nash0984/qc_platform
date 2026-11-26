@@ -12,13 +12,27 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {z} from 'zod';
 import {DESIGN_SYSTEMS_PATH as path} from '../shared/design_systems.js';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv, bootWorld} from './support.js';
 
 test('an agency administrator chooses an installed design without changing other agencies', async () => {
   const e = await apiEnv();
   const other = await bootWorld(undefined, 'de');
-  const admin = await e.signin('admin@demo.example');
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const adminActor = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const admin = await adminActor.signIn();
+  const reviewer = await reviewerActor.signIn();
   assert.deepEqual((await e.call({}, 'GET', path)).json, {
     active: 'qc-standard',
     unavailable: false,

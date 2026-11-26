@@ -6,13 +6,15 @@
  * @module case_chat_facts.verify.test
  * @see X-19.11
  * @remarks
- * Data handled: synthetic test data only (demo cases and an invented household with made-up facts).
+ * Data handled: isolated test cases and an invented household with made-up facts.
  * Access: runs as the demo reviewers; the case service enforces who may read and work the case.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {CaseChatFactService} from '../server/domain/case_chat_facts.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
 
 const NUMERIC: Record<string, number> = {
   'hh.liquid_resources': 0,
@@ -32,32 +34,12 @@ const TRUE_KEYS = [
 
 async function world() {
   const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
+  const caseId = scenario.caseIds[0];
+  await installEligibilityExample(e.db, [{id: caseId}]);
   const facts = new CaseChatFactService(e.db, e.cfg, e.audit, e.svc);
-  const P = async (email: string) => {
-    const id = (
-      await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
-        email,
-      ])
-    ).rows[0].id;
-    return e.auth.principalOf(id, 2, new Date());
-  };
-  const r1 = await P('reviewer1@demo.example');
-  const r2 = await P('reviewer2@demo.example');
-  // The household rules take effect with FY2027, so the case is moved to the first sample month they cover.
-  await e.db.query(
-    "UPDATE cases SET sample_month='2026-10' WHERE reviewer_id=$1",
-    [r1.id],
-  );
-  // A case the first reviewer works, with a State figure above zero.
-  let caseId = '';
-  for (const c of await e.svc.list(r1)) {
-    const full = await e.svc.get(r1, c.id);
-    if (full.variance && full.variance.b.allot > 0) {
-      caseId = c.id;
-      break;
-    }
-  }
-  assert.ok(caseId, 'a demo case with a State allotment above zero');
+  const r1 = await e.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
+  const r2 = await e.auth.principalOf(scenario.ids.reviewerTwo, 2, new Date());
   // Give the case an eligible household and one member, so household facts have somewhere to go.
   const keys = await facts.catalogue();
   const fill = (scope: string) =>
@@ -86,7 +68,15 @@ async function world() {
     },
     c.summary.version,
   );
-  return {...e, facts, r1, r2, caseId};
+  return {
+    ...e,
+    facts,
+    r1,
+    r2,
+    caseId,
+    signIn: (email: string) => e.signin(email, scenario.password),
+    reviewerEmail: scenario.emails.reviewerOne,
+  };
 }
 type W = Awaited<ReturnType<typeof world>>;
 const snap = async (w: W) => {
@@ -126,7 +116,7 @@ test('X-19.11: a proposed household fact changes no figure and no version until 
 
 test('the fact list names each fact in plain words, marks money facts, and a money fact must be whole cents', async () => {
   const w = await world();
-  const jar = await w.signin('reviewer1@demo.example');
+  const jar = await w.signIn(w.reviewerEmail);
   const cat = (await w.call(jar, 'GET', '/api/chat-facts/catalogue')).json as {
     key: string;
     label: string;

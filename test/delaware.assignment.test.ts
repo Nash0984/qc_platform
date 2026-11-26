@@ -6,29 +6,55 @@
  * @module delaware.assignment.test
  * @see DE-1.1, 1.3, 1.5; DE-2.4, 2.5
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Data handled: isolated test accounts and fabricated households only.
  * Access: enforced by the application under test; the tests run as supervisor and reviewer roles.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo, synthCase} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 2);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const adapter = await auth.principalOf(seeded.adapterId);
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
+  const P = (role: 'supervisor' | 'reviewerOne' | 'reviewerTwo') =>
+    e.auth.principalOf(scenario.ids[role], 2, new Date());
+  const adapter = await e.auth.principalOf(scenario.adapterId);
   let n = 0;
-  const newCase = (over: Partial<Parameters<typeof svc.intake>[1]> = {}) =>
-    svc.intake(adapter, {
-      ...synthCase(50 + n++),
-      reviewNo: String(300000 + n),
-      ...over,
-    });
-  return {svc, P, newCase, db};
+  const newCase = (over: Partial<Parameters<typeof e.svc.intake>[1]> = {}) => {
+    const input: Parameters<typeof e.svc.intake>[1] = {
+      reviewNo: String(300000 + ++n),
+      caseNumber: `TST-${100000 + n}`,
+      type: 'Active',
+      sampleMonth: '2026-10',
+      office: 'Test County',
+      face: {
+        head: `Test household ${n}`,
+        hh: 1,
+        program: 'SNAP',
+        participation: 'Participating',
+        address: `${100 + n} Test Avenue, Test City`,
+      },
+      ew: {
+        hh: 1,
+        ed: false,
+        cat: false,
+        earned: 0,
+        unearned: 0,
+        medical: 0,
+        depcare: 0,
+        child: 0,
+        rent: 0,
+        util: 0,
+        homeless: false,
+      },
+      authorized: {cents: 0},
+    };
+    Object.assign(input, over);
+    return e.svc.intake(adapter, input);
+  };
+  return {svc: e.svc, P, newCase, db: e.db};
 }
 const reject = (p: Promise<unknown>, re: RegExp) =>
   assert.rejects(p, (e: {code?: string; message?: string}) =>
@@ -40,7 +66,7 @@ test('a sampled case must say whether it is Active or Negative; neither is guess
   await reject(w.newCase({type: undefined}), /type/i);
   const a = await w.newCase({type: 'Active'}),
     n = await w.newCase({type: 'Negative'});
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const types = (await w.svc.list(sup))
     .filter(c => c.id === a || c.id === n)
     .map(c => c.type);
@@ -49,9 +75,9 @@ test('a sampled case must say whether it is Active or Negative; neither is guess
 
 test('a supervisor reassigns a case: a reason is required, the old reviewer loses sight of it, and the history keeps both reviewers', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    r2 = await w.P('reviewer2@demo.example');
+  const sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne'),
+    r2 = await w.P('reviewerTwo');
   const id = await w.newCase({type: 'Active'});
   await w.svc.assign(sup, id, r1.id);
   assert.ok(
@@ -71,18 +97,18 @@ test('a supervisor reassigns a case: a reason is required, the old reviewer lose
   assert.deepEqual(
     ev.map(e => [e.from, e.to]),
     [
-      [null, 'Rosa Alvarez'],
-      ['Rosa Alvarez', 'Tom Brennan'],
+      [null, 'Test Reviewer One'],
+      ['Test Reviewer One', 'Test Reviewer Two'],
     ],
   );
   assert.match(ev[1].reason!, /out until Monday/);
-  assert.equal(ev[1].byName, 'Dana Whitfield');
+  assert.equal(ev[1].byName, 'Test Supervisor');
 });
 
 test('skipping a stage: reviewers cannot; a supervisor needs a reason; the move is recorded as a skip', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne');
   const id = await w.newCase({type: 'Active'});
   await w.svc.assign(sup, id, r1.id);
   let g = await w.svc.get(sup, id);

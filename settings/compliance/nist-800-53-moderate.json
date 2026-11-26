@@ -747,11 +747,11 @@
       "family": "SC",
       "title": "Denial of service protection",
       "status": "partial",
-      "how": "Rate limits are on, and the host provides network protection. The load test measures capacity.",
+      "how": "Route-level rate limits are configured. No current load-capacity test is available.",
       "evidence": [
         {
           "type": "code",
-          "ref": "scripts/load_test.ts"
+          "ref": "server/app.ts"
         },
         {
           "type": "doc",

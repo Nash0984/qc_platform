@@ -231,14 +231,28 @@ test('Delaware: every active value is listed beside its counterpart above, and n
 });
 
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 test('Jurisdiction comparison API: needs a session, a listed jurisdiction and a date, and returns the Delaware rows with the values above', async () => {
   const e = await apiEnv();
+  const comparisonRules = readRuleFiles()
+    .map(({rule}) => rule)
+    .filter(
+      rule =>
+        rule.program === 'SNAP' && ['US', 'DE'].includes(rule.jurisdiction),
+    );
+  await installRuleFixture(e, comparisonRules);
+  const reviewer = await createTestActor(e, {
+    name: 'Test Jurisdiction Reviewer',
+    roles: ['qc_reviewer'],
+  });
   const path = '/api/rules/jurisdiction-comparison';
   assert.equal(
     (await e.call({}, 'GET', `${path}?jurisdiction=DE`)).status,
     401,
   );
-  const jar = await e.signin('reviewer1@demo.example');
+  const jar = await reviewer.signIn();
   assert.equal((await e.call(jar, 'GET', path)).status, 400);
   assert.equal(
     (await e.call(jar, 'GET', `${path}?jurisdiction=ZZ`)).status,

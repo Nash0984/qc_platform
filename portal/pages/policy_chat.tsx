@@ -172,16 +172,22 @@ function Message({
                   These values come from the deterministic rules engine. The
                   language assistant does not calculate or change them.
                 </p>
-                <dl className="grid gap-2 sm:grid-cols-2">
-                  {t.computed.map(c => (
-                    <div key={c.id} className="pc-computed rounded-lg border">
-                      <dt className="text-xs text-muted-foreground">
-                        {c.label}
-                      </dt>
-                      <dd className="font-bold">{c.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <details className="pc-engine-values">
+                  <summary>
+                    Calculation details
+                    <span>{t.computed.length} values</span>
+                  </summary>
+                  <dl className="grid gap-2 sm:grid-cols-2">
+                    {t.computed.map(c => (
+                      <div key={c.id} className="pc-computed rounded-lg border">
+                        <dt className="text-xs text-muted-foreground">
+                          {c.label}
+                        </dt>
+                        <dd className="font-bold">{c.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
               </section>
             )}
             {t.state === 'sources' && (
@@ -307,11 +313,17 @@ function Message({
               </div>
             )}
             {t.state === 'done' && t.auditHead && (
-              <p className="pc-audit mt-2">
-                Saved in the audit log (entry{' '}
-                <span className="mono">{t.auditHead.slice(0, 12)}</span>).
-                Advice only: a person decides.
-              </p>
+              <div className="pc-audit mt-2">
+                <p>
+                  Saved in the audit log (entry{' '}
+                  <span className="mono">{t.auditHead.slice(0, 12)}</span>).
+                  Advice only: a person decides.
+                </p>
+                <details>
+                  <summary>Audit entry details</summary>
+                  <code>{t.auditHead}</code>
+                </details>
+              </div>
             )}
           </>
         )}

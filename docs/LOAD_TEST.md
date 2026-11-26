@@ -2,7 +2,9 @@
 description: "Shows how the platform answers 80 signed-in reviewers on twice the monthly case volume, and what the test leaves out."
 ---
 
-# Load test result
+# Historical load test result
+
+The result below records a run on October 23, 2026. Its seed-backed runner has been removed; there is no supported command to repeat this run, so these numbers are not evidence of current capacity.
 
 On October 23, 2026 the load test ran on the embedded test database (PGlite, one connection) through the real web interface. It answers requirements DB-1 and DQ-6.
 
@@ -34,16 +36,6 @@ Times are in milliseconds (ms). The 95th percentile (95th) is the time that 95 o
 - Each virtual user has its own network address. Sign-in allows 20 tries a minute per address. If 80 staff share one gateway address, the busy start of the day would be refused. Set `TRUSTED_PROXIES` so the proxy passes each person's address.
 - A hosted Postgres database (Neon or another) behaves differently from the embedded test database, which answers one query at a time. Run the test against a deployed copy before you promise response times.
 
-## Run the test again
+## Current status
 
-{% stepper %}
-{% step %}
-Run `npm run perf:load -- --write`. The test takes about a minute and a half. It exits with an error if the run does not pass.
-{% endstep %}
-{% step %}
-Read the table that the command prints. The `--write` option replaces this page with the new result.
-{% endstep %}
-{% step %}
-Change the load with `--users`, `--seconds`, `--cases` or `--p95`. For example, `npm run perf:load -- --users 40 --p95 1000`.
-{% endstep %}
-{% endstepper %}
+No current capacity claim is made. A replacement load test needs deliberately provisioned, isolated data and a supported runner; no replacement data writer was added.

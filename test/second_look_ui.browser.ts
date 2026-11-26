@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {cpSync, mkdirSync, writeFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 
@@ -29,7 +30,11 @@ test('reviewer guidance is source-neutral and preserves safeguards on desktop an
   const results: object[] = [];
   const errors: string[] = [];
   try {
-    const jar = await e.signin('reviewer1@demo.example');
+    const reviewer = await createTestActor(e, {
+      name: 'Test Reviewer',
+      roles: ['qc_reviewer'],
+    });
+    const jar = await reviewer.signIn();
     const context = await browser.newContext();
     await attachApplication(context, e.app);
     const cut = jar.cookie!.indexOf('=');

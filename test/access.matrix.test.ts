@@ -12,7 +12,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {DEMO_PASSWORD, synthCase} from '../tools/demo/seed.js';
+import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {q} from '../server/db/client.js';
 import {workCase} from './case_work_fixture.js';
 
@@ -20,48 +22,111 @@ type Jar = Awaited<ReturnType<Awaited<ReturnType<typeof apiEnv>>['signin']>>;
 
 async function world() {
   const env = await apiEnv();
-  const {db, auth, svc, call, signin} = env;
-  const idOf = async (email: string) =>
-    (
-      await q<{id: string}>(db, 'SELECT id FROM users WHERE email=$1', [email])
-    )[0].id;
-  const P = async (email: string) =>
-    auth.principalOf(await idOf(email), 2, new Date());
-  // A second supervisor with their own reviewer and case, so "their supervisor" is a real boundary.
-  const sup2 = await auth.createUser({
-    email: 'supervisor2@demo.example',
-    name: 'Second Supervisor',
-    password: DEMO_PASSWORD,
-    roles: ['qc_supervisor'],
-    office: 'State QC Unit',
-  });
-  const rev3 = await auth.createUser({
-    email: 'reviewer3@demo.example',
-    name: 'Third Reviewer',
-    password: DEMO_PASSWORD,
-    roles: ['qc_reviewer'],
-    office: 'Lakeview County',
-    supervisorId: sup2,
-  });
-  const adapter = await auth.principalOf(
-    await idOf('ies-extract@demo.example'),
+  await installRuleFixture(
+    env,
+    readRuleFiles().map(({rule}) => rule),
   );
-  const caseB = await svc.intake(adapter, {
-    ...synthCase(60),
-    reviewNo: '600001',
+  const actors = new Map();
+  const createActor = async (
+    email: string,
+    name: string,
+    roles: string[],
+    extra: Record<string, unknown> = {},
+  ) => {
+    const actor = await createTestActor(env, {
+      email,
+      name,
+      roles,
+      office: 'Test QC Unit',
+      ...extra,
+    });
+    actors.set(email, actor);
+    return actor;
+  };
+  const supervisor = await createActor(
+    'supervisor@demo.example',
+    'Test Supervisor One',
+    ['qc_supervisor'],
+  );
+  const supervisor2 = await createActor(
+    'supervisor2@demo.example',
+    'Test Supervisor Two',
+    ['qc_supervisor'],
+  );
+  const reviewer1 = await createActor(
+    'reviewer1@demo.example',
+    'Test Reviewer One',
+    ['qc_reviewer'],
+    {supervisorId: supervisor.id},
+  );
+  const reviewer2 = await createActor(
+    'reviewer2@demo.example',
+    'Test Reviewer Two',
+    ['qc_reviewer'],
+    {supervisorId: supervisor.id},
+  );
+  const reviewer3 = await createActor(
+    'reviewer3@demo.example',
+    'Test Reviewer Three',
+    ['qc_reviewer'],
+    {supervisorId: supervisor2.id},
+  );
+  await createActor('director@demo.example', 'Test Director', ['qc_director']);
+  await createActor('fns@demo.example', 'Test FNA Reviewer', ['fna_reviewer']);
+  await createActor('admin@demo.example', 'Test Administrator', [
+    'system_admin',
+  ]);
+  await createActor('auditor@demo.example', 'Test Security Auditor', [
+    'security_auditor',
+  ]);
+  const adapterActor = await createTestActor(env, {
+    email: 'ies-extract@demo.example',
+    name: 'Test Case Intake Adapter',
+    kind: 'service',
+    roles: ['service_adapter'],
+  });
+  const caseInput = (index: number) => ({
+    reviewNo: String(600000 + index),
+    caseNumber: `TST-ACCESS-${index}`,
+    type: 'Active' as const,
+    sampleMonth: '2026-10',
+    office: 'Test QC Unit',
+    face: {
+      head: `Test household ${index}`,
+      program: 'SNAP',
+      hh: 1,
+      participation: 'Participating',
+      address: `${100 + index} Test Avenue, Test City`,
+    },
+    ew: {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+    },
     authorized: {cents: 19_800},
   });
-  await svc.assign(await auth.principalOf(sup2, 2, new Date()), caseB, rev3);
-  const caseU = await svc.intake(adapter, {
-    ...synthCase(61),
-    reviewNo: '600002',
-  });
+  const caseA = await env.svc.intake(adapterActor.principal, caseInput(1));
+  const caseB = await env.svc.intake(adapterActor.principal, caseInput(2));
+  const caseC = await env.svc.intake(adapterActor.principal, caseInput(3));
+  const caseU = await env.svc.intake(adapterActor.principal, caseInput(4));
+  await env.svc.assign(supervisor.principal, caseA, reviewer1.id);
+  await env.svc.assign(supervisor.principal, caseB, reviewer2.id);
+  await env.svc.assign(supervisor2.principal, caseC, reviewer3.id);
+  const P = async (email: string) => actors.get(email).principal;
   const rows = await q<{
     id: string;
     case_number: string;
     email: string | null;
   }>(
-    db,
+    env.db,
     'SELECT c.id, c.case_number, u.email FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id',
   );
   const by = (email: string | null) =>
@@ -71,12 +136,12 @@ async function world() {
   const own = {
     r1: by('reviewer1@demo.example'),
     r2: by('reviewer2@demo.example'),
-    r3: [caseB],
+    r3: [caseC],
     pool: [caseU],
   };
   assert.ok(
     own.r1.length && own.r2.length,
-    'the demo data gives both seeded reviewers a case',
+    'the test explicitly assigns a case to each reviewer',
   );
 
   /** Who may read which cases, taken from the documents. DE-1.3: only the assigned reviewer, their supervisor and permitted roles. DE-8.1: the federal reviewer reads, statewide management reads. Auth design: the agency administrator cannot read cases. */
@@ -92,8 +157,8 @@ async function world() {
   };
   const jars = new Map<string, Jar>();
   for (const email of Object.keys(sees).concat('auditor@demo.example'))
-    jars.set(email, await signin(email));
-  return {...env, P, sees, jars, all, own, num, call, rev3};
+    jars.set(email, await actors.get(email).signIn());
+  return {...env, P, sees, jars, all, own, num, actors};
 }
 
 test('DE-1.3 and DE-8.1: each role opens exactly the cases the specification gives it, and a refusal is logged and does not reveal the case', async () => {
@@ -166,7 +231,7 @@ test('supervisors see and decide only the submitted reviews in their own unit', 
     inUnit.map(t => t.caseId),
     [first],
   );
-  assert.equal(inUnit[0].reviewerName, 'Rosa Alvarez');
+  assert.equal(inUnit[0].reviewerName, 'Test Reviewer One');
   assert.match(inUnit[0].due, /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(
     (await pending(other)).map(t => t.caseId),

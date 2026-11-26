@@ -13,6 +13,7 @@ import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {init} from 'z3-solver';
 import {apiEnv, testParams} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {compile, proveResult, SmtUnsupported} from '../server/rules/smt.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import {RuleError, type Facts} from '../server/rules/types.js';
@@ -288,7 +289,8 @@ test('the rule set hash changes when a rule changes', () => {
 
 test('a reviewer gets a proof script for a case through the API, and the solver confirms it', async () => {
   const e = await apiEnv();
-  const rev = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e);
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const mine = (await e.call(rev, 'GET', '/api/cases')).json as {
     id: string;
   }[];

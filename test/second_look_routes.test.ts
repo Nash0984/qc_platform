@@ -12,6 +12,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {
   insertEvidence,
   syntheticCases,
@@ -21,9 +23,14 @@ const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 
 test('settings, evidence and runs over the API: roles, the evidence gate, approval, and a run under the approved settings', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example'),
-    dir = await e.signin('director@demo.example'),
-    rev = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 3});
+  const adminActor = await createTestActor(e, {
+    name: 'Test Administrator',
+    roles: ['system_admin'],
+  });
+  const admin = await adminActor.signIn();
+  const dir = await e.signin(scenario.emails.director, scenario.password);
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   assert.equal(
     (await e.call(rev, 'GET', '/api/second-look/settings')).status,
     403,
@@ -96,15 +103,8 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
     'evidence_failing',
   );
 
-  const adminId = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='admin@demo.example'",
-    )
-  ).rows[0].id;
-  const agency = (
-    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
-  ).rows[0].agency_id;
-  const good = await insertEvidence(e.db, agency, FILE, 'core', adminId);
+  const agency = e.cfg.agencyId;
+  const good = await insertEvidence(e.db, agency, FILE, 'core', adminActor.id);
   const prop = await e.call(
     admin,
     'POST',
@@ -173,9 +173,21 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
 
 test('the training endpoint limits access and rejects malformed date filters', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
-  const director = await e.signin('director@demo.example');
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const adminActor = await createTestActor(e, {
+    name: 'Test Training Administrator',
+    roles: ['system_admin'],
+  });
+  const directorActor = await createTestActor(e, {
+    name: 'Test Training Director',
+    roles: ['qc_director'],
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test Training Reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const admin = await adminActor.signIn();
+  const director = await directorActor.signIn();
+  const reviewer = await reviewerActor.signIn();
   assert.equal(
     (await e.call(director, 'GET', '/api/second-look/training')).status,
     200,

@@ -14,6 +14,8 @@ import {test} from 'node:test';
 import {chromium, type Locator} from 'playwright-core';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {attachApplication} from './browser_transport.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 
 /** The parts of a page element the in-browser callbacks read; the test build has no DOM types. */
@@ -53,7 +55,12 @@ test('the agency design can be previewed, saved, used while signed out, and rest
       'Browser checks require isolated storage.',
     );
   const e = await apiEnv();
-  const jar = await e.signin('admin@demo.example');
+  await createCaseEligibilityScenario(e);
+  const admin = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const jar = await admin.signIn();
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });

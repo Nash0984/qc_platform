@@ -38,10 +38,10 @@ test('cost share rejects bad input', () => {
 });
 
 test('the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 percent with boundaries in the higher tier', async () => {
-  const {seedRuleSet} = await import('../server/rules/load.js');
+  const {ruleSetFromSourceFiles} = await import('../server/rules/load.js');
   const {rulesInForceOnForSampleMonth} =
     await import('../server/domain/calc.js');
-  const rules = seedRuleSet();
+  const rules = ruleSetFromSourceFiles();
   const scopeFor = (month: string) => ({
     rulesInForceOn: rulesInForceOnForSampleMonth(month),
   });

@@ -6,13 +6,13 @@
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
- * Data handled: synthetic test data only (made-up plan titles and users).
+ * Data handled: isolated test records with made-up plan titles and users.
  * Access: runs as a policy staff user (ca:write), a second policy staff user and a State QC director for approval, and a QC reviewer owner.
  */
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {bootWorld, agencyDay} from './support.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {
   CorrectiveActionService,
   correctiveActionTriggers,
@@ -42,7 +42,7 @@ import {
   currentJurisdictions,
   JurisdictionTree,
 } from '../server/rules/jurisdictions.js';
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {RuleSet} from '../server/rules/ruleset.js';
 import type {Expr, RuleRecord} from '../server/rules/types.js';
 import {AlertService} from '../server/domain/alerts.js';
@@ -59,11 +59,10 @@ async function world() {
     auth.createUser({
       email,
       name: email,
-      password: DEMO_PASSWORD,
+      password: `${randomBytes(24).toString('base64url')}Aa9!`,
       roles,
       office: 'Test Office',
       supervisorId,
-      provisionedBy: 'seed',
     });
   const supId = await mk('sup@t.example', ['qc_supervisor']);
   const ownerId = await mk('owner@t.example', ['qc_reviewer'], supId);
@@ -80,7 +79,7 @@ async function world() {
       db,
       cfg,
       audit,
-      new QcRules(seedRuleSet(), cfg.brand.jurisdictionId, cfg.solverTimeoutMs),
+      new QcRules(RULES, US, cfg.solverTimeoutMs),
     ),
     audit,
     alerts: new AlertService(db, cfg, audit),
@@ -415,7 +414,7 @@ test('X-18.4: a plan stays open until its owner has passed the module, then clos
 // ---- 7 CFR 275.16(b) corrective action triggers. Items, thresholds, titles and citations are read from the rule records, never typed here. ----
 const MONTH = '2026-10';
 const AT = rulesInForceOnForSampleMonth(MONTH);
-const RULES = seedRuleSet();
+const RULES = ruleSetFromSourceFiles();
 const QC = new QcRules(RULES);
 const CAP = CORRECTIVE_ACTION_TEST_RULE;
 const recordOf = (id: string, rules = RULES, jurisdiction?: string) =>

@@ -17,7 +17,11 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openLocalDb} from '../server/db/client.js';
-import {bindAgency, AgencyLoginError} from '../server/db/agency.js';
+import {
+  bindAgency,
+  configureMigrationAgency,
+  AgencyLoginError,
+} from '../server/db/agency.js';
 import {createHash, createHmac, randomBytes} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
 import {createFirstAccount, usersInAgency} from '../scripts/create_admin.js';
@@ -42,6 +46,7 @@ before(async () => {
   db = await openLocalDb();
   migrationLogin = (await db.query<{u: string}>('SELECT session_user AS u'))
     .rows[0].u;
+  await configureMigrationAgency(db, 'agency-a');
   await db.exec(`
     CREATE ROLE app_a; CREATE ROLE app_b; CREATE ROLE report_a; CREATE ROLE auditor_a; CREATE ROLE stray;
     GRANT qcp_app TO app_a, app_b; GRANT qcp_reporting TO report_a; GRANT qcp_audit_read TO auditor_a; GRANT qcp_app TO stray;

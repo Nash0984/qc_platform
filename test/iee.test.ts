@@ -622,10 +622,10 @@ test('PROOF: nothing under server/iee names the sample tables or sampling code, 
 });
 
 // ---- State parameters come from the platform's rules ----
-import {seedRuleSet} from '../server/rules/load.js';
+import {ruleSetFromSourceFiles} from '../server/rules/load.js';
 import {withStateParameters} from '../server/iee/parameters.js';
 test('the State utility anchor comes from the platform rules for that State and date, never from the extract, and is unavailable without a rule', () => {
-  const rules = seedRuleSet();
+  const rules = ruleSetFromSourceFiles();
   const c = load(generate('par', 5)).cases.find(
     x => x.members.length && x.householdSize.ok,
   )!;

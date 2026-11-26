@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import type {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {CaseEvidenceService} from '../server/domain/documents/evidence_review.js';
 import type {CaseService} from '../server/domain/cases.js';
 import type {RuleRecord} from '../server/rules/types.js';
@@ -26,6 +28,9 @@ export type ExtractReply = Awaited<ReturnType<CaseEvidenceService['extract']>>;
 export type UploadReply = Awaited<ReturnType<DocumentService['upload']>>;
 export type DecisionReply = Awaited<ReturnType<CaseEvidenceService['decide']>>;
 export type ApplyReply = Awaited<ReturnType<CaseService['applyWageEvidence']>>;
+export type EvidenceScenario = Awaited<
+  ReturnType<typeof createCaseEligibilityScenario>
+>;
 export const errorCode = (r: Awaited<ReturnType<EvidenceEnv['call']>>) =>
   (r.json as {error: string}).error;
 const record = (
@@ -42,15 +47,25 @@ const record = (
 
 export async function caseEvidenceFixture(
   e: EvidenceEnv,
+  scenario: EvidenceScenario,
   index = 1,
   month = '2026-10',
 ) {
-  const reviewerId = e.seeded.ids['reviewer1@demo.example'];
-  const reviewer = await e.signin('reviewer1@demo.example');
-  const supervisor = await e.signin('supervisor@demo.example');
-  const adapter = await e.auth.principalOf(e.seeded.adapterId);
+  const reviewerKey = index === 2 ? 'reviewerTwo' : 'reviewerOne';
+  const reviewerId = scenario.ids[reviewerKey];
+  const reviewer = await e.signin(
+    scenario.emails[reviewerKey],
+    scenario.password,
+  );
+  const supervisor = await e.signin(
+    scenario.emails.supervisor,
+    scenario.password,
+  );
+  const adapter = await e.auth.principalOf(scenario.adapterId);
   const superPrincipal = await e.auth.principalOf(
-    e.seeded.ids['supervisor@demo.example'],
+    scenario.ids.supervisor,
+    2,
+    new Date(),
   );
   const ew = {
     hh: 2,
@@ -93,12 +108,19 @@ export async function caseEvidenceFixture(
     );
     return r.json as T;
   };
-  return {caseId, path, okay, reviewer, supervisor};
+  return {caseId, path, okay, reviewer, supervisor, reviewerId};
 }
 
-export async function proposeWageRule(e: EvidenceEnv) {
-  const policy = await e.signin('policy@demo.example');
-  const director = await e.signin('director@demo.example');
+export async function proposeWageRule(
+  e: EvidenceEnv,
+  scenario: EvidenceScenario,
+) {
+  const policyActor = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const policy = await policyActor.signIn();
+  const director = await e.signin(scenario.emails.director, scenario.password);
   const proposal = await e.call(policy, 'POST', '/api/rule-changes', {
     record,
     reason:

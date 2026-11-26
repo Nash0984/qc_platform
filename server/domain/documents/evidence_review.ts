@@ -227,6 +227,7 @@ export class CaseEvidenceService {
     id: string,
     expectedVersion: number,
     lock = false,
+    allowPendingScan = false,
   ) {
     const doc = await one<{
       doc_type: string;
@@ -251,19 +252,25 @@ export class CaseEvidenceService {
       content_hash: string;
       media_type: string;
       uploaded_by: string;
+      has_content: boolean;
       available: boolean;
       scanned: boolean;
       size_bytes: number;
     }>(
       db,
       `SELECT version,file_name,content_hash,media_type,uploaded_by,
+              (content IS NOT NULL) AS has_content,
               (content IS NOT NULL AND scan_status='clean' AND scan_completed_at IS NOT NULL) AS available,
               (scan_status='clean' AND scan_completed_at IS NOT NULL AND malware_scanned_at IS NOT NULL) AS scanned,
               size_bytes
             FROM case_document_versions WHERE agency_id=$1 AND document_id=$2 ORDER BY version DESC LIMIT 1`,
       [this.agency, id],
     );
-    if (!v?.available || v.version !== expectedVersion)
+    if (
+      !v?.has_content ||
+      (!allowPendingScan && !v.available) ||
+      v.version !== expectedVersion
+    )
       throw new DomainError(
         'evidence_version_changed',
         'A different document version is now current. Reload and review that version.',
@@ -276,7 +283,14 @@ export class CaseEvidenceService {
     await this.need(p, caseId, 'case.evidence.extract');
     const b = extractSchema.parse(input);
     const rule = this.rule(await this.caseRow(this.db, caseId), b);
-    const file = await this.document(this.db, caseId, b.documentId, b.version);
+    const file = await this.document(
+      this.db,
+      caseId,
+      b.documentId,
+      b.version,
+      false,
+      true,
+    );
     if (!rule.acceptedDocumentTypes.includes(file.doc_type))
       throw new DomainError(
         'wrong_type',

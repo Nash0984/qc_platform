@@ -14,7 +14,8 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv, bootWorld} from './support.js';
 import {workCase} from './case_work_fixture.js';
-import {seedDemo, synthCase} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {createTestActor} from './actor_fixture.js';
 import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
 import {todayYmd} from '../server/domain/deadlines.js';
 import type {Db} from '../server/db/client.js';
@@ -44,17 +45,17 @@ async function fixture(
   cfg: AgencyConfig,
   auth: AuthService,
   svc: CaseService,
-  idOf: (email: string) => string,
+  actors: {
+    reviewerOne: string;
+    reviewerTwo: string;
+    supervisor: string;
+  },
   adapterId: string,
 ) {
-  const sup = await auth.principalOf(
-    idOf('supervisor@demo.example'),
-    2,
-    new Date(),
-  );
+  const sup = await auth.principalOf(actors.supervisor, 2, new Date());
   const adapter = await auth.principalOf(adapterId);
-  const r1 = idOf('reviewer1@demo.example'),
-    r2 = idOf('reviewer2@demo.example');
+  const r1 = actors.reviewerOne,
+    r2 = actors.reviewerTwo;
   const make = async (
     n: number,
     reviewer: string,
@@ -65,8 +66,32 @@ async function fixture(
     findings: unknown[] = [],
   ) => {
     const id = await svc.intake(adapter, {
-      ...synthCase(80 + n),
       reviewNo: String(420000 + n),
+      caseNumber: `TST-REPORT-${n}`,
+      type: 'Active',
+      sampleMonth: '2026-05',
+      office: 'Test County',
+      face: {
+        head: `Test report household ${n}`,
+        hh: 1,
+        program: 'SNAP',
+        participation: 'Participating',
+        address: `${200 + n} Test Avenue, Test City`,
+      },
+      ew: {
+        hh: 1,
+        ed: false,
+        cat: false,
+        earned: 0,
+        unearned: 0,
+        medical: 0,
+        depcare: 0,
+        child: 0,
+        rent: 0,
+        util: 0,
+        homeless: false,
+      },
+      authorized: {cents: 19_800},
     });
     await svc.assign(sup, id, reviewer);
     await db.query(
@@ -188,14 +213,22 @@ async function fixture(
 
 async function world() {
   const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 0);
+  const scenario = await createCaseEligibilityScenario(w, {
+    caseCount: 0,
+    sampleMonth: '2026-05',
+    authorizedCents: 19_800,
+  });
   const ids = await fixture(
     w.db,
     w.cfg,
     w.auth,
     w.svc,
-    m => seeded.ids[m],
-    seeded.adapterId,
+    {
+      reviewerOne: scenario.ids.reviewerOne,
+      reviewerTwo: scenario.ids.reviewerTwo,
+      supervisor: scenario.ids.supervisor,
+    },
+    scenario.adapterId,
   );
   const reports = new ReviewerReportService(
     w.db,
@@ -203,14 +236,14 @@ async function world() {
     w.audit,
     () => '2026-06-30',
   );
-  const P = (email: string) =>
-    w.auth.principalOf(seeded.ids[email], 2, new Date());
-  return {...w, reports, P, ...ids};
+  const P = (role: keyof typeof scenario.ids) =>
+    w.auth.principalOf(scenario.ids[role], 2, new Date());
+  return {...w, scenario, reports, P, ...ids};
 }
 
 test('DO-4.1: the activity report for a reviewer matches the case history, figure by figure', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const rep = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
   const me = rep.reviewers.find(x => x.reviewerId === w.r1)!;
   assert.deepEqual(
@@ -276,14 +309,14 @@ test('DO-4.1: the activity report for a reviewer matches the case history, figur
 
 test('DO-4.1: a Regional Office outcome counts in the period it was recorded; a reviewer cannot read the report', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const june = await w.reports.activity(sup, '2026-06-01', '2026-06-30');
   assert.deepEqual(
     june.reviewers.find(x => x.reviewerId === w.r1)!.regionalOutcomes,
     {},
   );
   const e = await w.reports.activity(
-    await w.P('director@demo.example'),
+    await w.P('director'),
     '2026-05-20',
     '2026-05-20',
   );
@@ -292,28 +325,20 @@ test('DO-4.1: a Regional Office outcome counts in the period it was recorded; a 
     {approved: 1},
   );
   await assert.rejects(
-    w.reports.activity(
-      await w.P('reviewer1@demo.example'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.activity(await w.P('reviewerOne'), '2026-05-01', '2026-05-31'),
     (x: {status?: number}) => x.status === 403,
   );
 });
 
 test('DO-4.1: a case worked through the real stages shows as submitted and cleared in the report for its day', async () => {
   const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 2);
-  const rev = await w.auth.principalOf(
-    seeded.ids['reviewer1@demo.example'],
-    2,
-    new Date(),
-  );
-  const sup = await w.auth.principalOf(
-    seeded.ids['supervisor@demo.example'],
-    2,
-    new Date(),
-  );
+  const scenario = await createCaseEligibilityScenario(w, {
+    caseCount: 2,
+    sampleMonth: '2026-05',
+    authorizedCents: 19_800,
+  });
+  const rev = await w.auth.principalOf(scenario.ids.reviewerOne, 2, new Date());
+  const sup = await w.auth.principalOf(scenario.ids.supervisor, 2, new Date());
   const mine = (await w.svc.list(rev))[0];
   await workCase(w.svc, rev, mine.id);
   await w.svc.clearance(sup, mine.id, {decision: 'cleared'});
@@ -338,7 +363,7 @@ test('DO-4.1: a case worked through the real stages shows as submitted and clear
 test('DO-4.3: error types are grouped by element and by cause for each reviewer, for cases submitted in the period only', async () => {
   const w = await world();
   const rep = await w.reports.errorTypes(
-    await w.P('supervisor@demo.example'),
+    await w.P('supervisor'),
     '2026-05-01',
     '2026-05-31',
   );
@@ -358,7 +383,7 @@ test('DO-4.3: error types are grouped by element and by cause for each reviewer,
   assert.match(rep.notice, /Not for ranking/);
   // April picks up E and nothing of May.
   const apr = await w.reports.errorTypes(
-    await w.P('supervisor@demo.example'),
+    await w.P('supervisor'),
     '2026-04-01',
     '2026-04-30',
   );
@@ -376,32 +401,22 @@ test('DO-4.3: error types are grouped by element and by cause for each reviewer,
 test("DO-4.3: only the reviewer's own supervisor reads the report; another supervisor's reviewers are not listed", async () => {
   const w = await world();
   await assert.rejects(
-    w.reports.errorTypes(
-      await w.P('director@demo.example'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.errorTypes(await w.P('director'), '2026-05-01', '2026-05-31'),
     (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
-    w.reports.errorTypes(
-      await w.P('reviewer1@demo.example'),
-      '2026-05-01',
-      '2026-05-31',
-    ),
+    w.reports.errorTypes(await w.P('reviewerOne'), '2026-05-01', '2026-05-31'),
     (x: {status?: number}) => x.status === 403,
   );
   // A second supervisor with no reviewers of their own sees an empty list.
-  const other = await w.auth.createUser({
-    email: 'supervisor2@demo.example',
-    name: 'Second Supervisor',
-    password: 'Demo-Passphrase-2026!',
-    provisionedBy: 'seed',
+  const other = await createTestActor(w, {
+    email: 'supervisor-two@example.test',
+    name: 'Test Second Supervisor',
     roles: ['qc_supervisor'],
-    office: 'State QC Unit',
+    office: 'Test QC Unit',
   });
   const rep = await w.reports.errorTypes(
-    await w.auth.principalOf(other, 2, new Date()),
+    other.principal,
     '2026-05-01',
     '2026-05-31',
   );
@@ -411,7 +426,7 @@ test("DO-4.3: only the reviewer's own supervisor reads the report; another super
 test('DO-4.4: the monthly trend gives submitted, returned, average review days and returned rate for each month', async () => {
   const w = await world();
   const m = await w.reports.monthly(
-    await w.P('director@demo.example'),
+    await w.P('director'),
     '2026-04-01',
     '2026-06-30',
   );
@@ -442,7 +457,7 @@ test('DO-4.4: the monthly trend gives submitted, returned, average review days a
   ]);
   // A one-month period holds only that month.
   const may = await w.reports.monthly(
-    await w.P('director@demo.example'),
+    await w.P('director'),
     '2026-05-01',
     '2026-05-31',
   );
@@ -452,24 +467,31 @@ test('DO-4.4: the monthly trend gives submitted, returned, average review days a
   );
   // A reviewer cannot read it.
   await assert.rejects(
-    w.reports.monthly(
-      await w.P('reviewer1@demo.example'),
-      '2026-04-01',
-      '2026-06-30',
-    ),
+    w.reports.monthly(await w.P('reviewerOne'), '2026-04-01', '2026-06-30'),
     (x: {status?: number}) => x.status === 403,
   );
 });
 
 test('DO-4.4: the monthly trend exports as a CSV file with the same figures', async () => {
   const e = await apiEnv();
-  const ids = await e.db.query<{id: string; email: string}>(
-    'SELECT id, email FROM users',
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 0,
+    sampleMonth: '2026-05',
+    authorizedCents: 19_800,
+  });
+  await fixture(
+    e.db,
+    e.cfg,
+    e.auth,
+    e.svc,
+    {
+      reviewerOne: scenario.ids.reviewerOne,
+      reviewerTwo: scenario.ids.reviewerTwo,
+      supervisor: scenario.ids.supervisor,
+    },
+    scenario.adapterId,
   );
-  const idOf = (m: string) => ids.rows.find(r => r.email === m)!.id;
-  const adapterId = idOf('ies-extract@demo.example');
-  await fixture(e.db, e.cfg, e.auth, e.svc, idOf, adapterId);
-  const dir = await e.signin('director@demo.example');
+  const dir = await e.signin(scenario.emails.director, scenario.password);
   const res = await e.app.inject({
     method: 'GET',
     url: '/api/reports/monthly?from=2026-04-01&to=2026-06-30&format=csv',

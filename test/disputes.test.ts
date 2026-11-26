@@ -6,41 +6,41 @@
  * @module disputes.test
  * @see Handbook 310 s.1421, 1422, 1423
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Data handled: isolated test accounts and case records only.
  * Access: enforced by the services under test; arbitration request and closing need the director with a fresh multi-factor check.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
-import {bootWorld, agencyDay} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv, agencyDay} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, auth, svc, disputes: ds} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = async (email: string, fresh = true): Promise<Principal> =>
-    auth.principalOf(
-      seeded.ids[email],
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
+  const P = async (
+    role: 'supervisor' | 'director' | 'reviewerOne',
+    fresh = true,
+  ): Promise<Principal> =>
+    e.auth.principalOf(
+      scenario.ids[role],
       2,
       fresh ? new Date() : new Date(Date.now() - 3600_000),
     );
   // one transmitted case, sample month 2025-04, cleared on time (deadline 2025-08-23)
-  const [c] = await q<Record<string, unknown>>(
-    db,
-    'SELECT id FROM cases ORDER BY review_no LIMIT 1',
-  );
-  await db.query(
+  const [caseId] = scenario.caseIds;
+  await e.db.query(
     "UPDATE cases SET stage=6, sample_month='2025-04', cleared_at='2025-08-01T12:00:00Z' WHERE id=$1",
-    [c.id],
+    [caseId],
   );
-  return {db, ds, P, caseId: c.id as string};
+  return {db: e.db, ds: e.disputes, P, caseId};
 }
 const past = (n: number) => agencyDay(-n);
 
 test('opening a dispute computes the 20-day window from the day after receipt', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: '2025-10-06',
     finding: 'Region disagrees on wages (element 311)',
@@ -60,7 +60,7 @@ test('opening a dispute computes the 20-day window from the day after receipt', 
 
 test('late disposition removes days from the arbitration window', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: '2025-10-06',
     finding: 'Region disagrees on shelter',
@@ -73,7 +73,7 @@ test('late disposition removes days from the arbitration window', async () => {
 
 test('informal resolution does not stop the clock; a revised letter starts a new period', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: '2025-10-06',
     finding: 'Region disagrees on wages',
@@ -104,7 +104,7 @@ test('informal resolution does not stop the clock; a revised letter starts a new
 
 test('only an open case that was cleared can be disputed; one open dispute per case; no future letter dates', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const [other] = await q<{id: string}>(
     w.db,
     'SELECT id FROM cases WHERE stage<5 LIMIT 1',
@@ -130,7 +130,7 @@ test('only an open case that was cleared can be disputed; one open dispute per c
     (e: {code?: string}) => e.code === 'already_open',
   );
   const w2 = await world();
-  const sup2 = await w2.P('supervisor@demo.example');
+  const sup2 = await w2.P('supervisor');
   await assert.rejects(
     () =>
       w2.ds.open(sup2, w2.caseId, {
@@ -143,9 +143,9 @@ test('only an open case that was cleared can be disputed; one open dispute per c
 
 test('requesting arbitration needs the director, a fresh multi-factor check, a reason, and a timely date', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
-  const stale = await w.P('director@demo.example', false);
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
+  const stale = await w.P('director', false);
   const received = past(5);
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: received,
@@ -187,8 +187,8 @@ test('requesting arbitration needs the director, a fresh multi-factor check, a r
 
 test('a request after the last day is refused', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(30),
     finding: 'Region disagrees on wages',
@@ -208,8 +208,8 @@ test('a request after the last day is refused', async () => {
 
 test('the arbitrator decision is recorded once, after the request, and the dispute then closes out', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
     finding: 'Region disagrees',
@@ -270,9 +270,9 @@ test('the arbitrator decision is recorded once, after the request, and the dispu
 
 test('closing without arbitration needs the director and a reason; reviewers cannot see disputes', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
-  const rev = await w.P('reviewer1@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
+  const rev = await w.P('reviewerOne');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
     finding: 'Region disagrees',
@@ -296,7 +296,7 @@ test('closing without arbitration needs the director and a reason; reviewers can
 
 test('the packet checklist follows Handbook s.1421', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
     finding: 'Region disagrees',
@@ -318,8 +318,8 @@ test('the packet checklist follows Handbook s.1421', async () => {
 
 test('a decision with no choice is refused with the choices, and the supervisor is told which role requests arbitration', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
-  const dir = await w.P('director@demo.example');
+  const sup = await w.P('supervisor');
+  const dir = await w.P('director');
   const id = await w.ds.open(sup, w.caseId, {
     letterReceived: past(5),
     finding: 'Region disagrees',

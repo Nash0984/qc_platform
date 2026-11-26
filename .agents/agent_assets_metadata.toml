@@ -769,3 +769,87 @@ mtime_ms = 1795375895336
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/f3acd9f3-e623-40ce-99a0-5fe54bfb54f4/b4dc6217-e55e-4543-a964-4664f9278eee"
 storage_version_token = "1795375914829806"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "5IIKw3ZSGrrkOujOp-df1"
+uri = "file://research/skill-bank-repository-reference.md"
+type = "text"
+title = "Public skill-bank repository reference"
+description = "Updated clickable list of external public skill repositories; the unrelated older JAWN repository has been removed."
+logical_id = "893a949d-1c79-47e5-91c2-3b222bf511ee"
+content_hash = "sha256:c8b79cef9769a8036dc3c77241126b54bd07c0f01f889bca7e5e51d413da437e"
+size = 6002
+mtime_ms = 1795570948795
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/893a949d-1c79-47e5-91c2-3b222bf511ee/1ff58d9b-4dae-4184-8116-d458e4862b74"
+storage_version_token = "1795570969027014"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "6WTWJ0_YHJyRpaap_Xp-K"
+uri = "file://generated-artifacts/reports/verification/living-policy-manual-desktop.png"
+type = "image"
+title = "Living policy manual on desktop"
+description = "Browser-test screenshot of the unified manual and chat screen, including the active Rules only setting."
+logical_id = "60948172-b8d1-41de-b725-9dbea9991d46"
+content_hash = "sha256:776c0130f0d704cb9a20069ef02c94eda45502a38be3dd4246f79dcc8f66886b"
+size = 199004
+mtime_ms = 1795631458536
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/60948172-b8d1-41de-b725-9dbea9991d46/b9246835-7e05-46f6-89a9-99f769799c4e"
+storage_version_token = "1795631576840294"
+content_type = "image/png"
+
+[[outputs]]
+id = "_-cRDM7QKb0xUncB78lh5"
+uri = "file://generated-artifacts/reports/verification/living-policy-manual-rules-engine-phone.png"
+type = "image"
+title = "Living policy manual on phone"
+description = "Browser-test screenshot of the phone layout and advisory eligibility link."
+logical_id = "bdf4e06f-cf52-47ae-aa6d-ff4c30424251"
+content_hash = "sha256:7c944c205bd278cfdc1ce198e4be0686a4037c13b5a662658940ef3dd3920539"
+size = 57051
+mtime_ms = 1795631467588
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/bdf4e06f-cf52-47ae-aa6d-ff4c30424251/2e2aa007-9662-4d87-aad1-3db33b5b0dad"
+storage_version_token = "1795631578153631"
+content_type = "image/png"
+
+[[outputs]]
+id = "XKf4Fba4Z_nygpMIXJlop"
+uri = "file://generated-artifacts/reports/verification/case-linked-snap-advisory.png"
+type = "image"
+title = "SNAP advisory in the manual"
+description = "Test-only browser evidence showing the rules-based advisory, citation, and case replay link."
+logical_id = "25c3b4b2-a7c9-413c-a4b6-5de03118c7e0"
+content_hash = "sha256:48cc0370aebf9ca13236e3bb64a3a3a86e68e6318f2aa16f5e5fb0b84f3fa89a"
+size = 126359
+mtime_ms = 1795631420640
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/25c3b4b2-a7c9-413c-a4b6-5de03118c7e0/aa414dd2-e604-4c93-83a3-3eb8e0362aa8"
+storage_version_token = "1795631579485793"
+content_type = "image/png"
+
+[[outputs]]
+id = "yeAPY0xaUIB4w3AmOIHEv"
+uri = "file://generated-artifacts/reports/verification/case-linked-snap-rules-and-citations.png"
+type = "image"
+title = "SNAP calculation and citations"
+description = "Test-only browser evidence showing the archived calculation replayed from cited rule versions."
+logical_id = "66366c90-e3bc-41b0-bcea-29517c3463d6"
+content_hash = "sha256:2f8b4afa4db3479900c4a630cf50bca021e3e12c0f622e0539a99e3814e4cbbe"
+size = 140118
+mtime_ms = 1795631422036
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/66366c90-e3bc-41b0-bcea-29517c3463d6/a8c1804a-96cf-489e-94f4-2e18f0f6386e"
+storage_version_token = "1795631580775491"
+content_type = "image/png"
+
+[[outputs]]
+id = "Z4BwuEZSWVILwRMlzqIRJ"
+uri = "file://generated-artifacts/reports/verification/case-linked-snap-supervisor-clearance.png"
+type = "image"
+title = "SNAP supervisor clearance"
+description = "Test-only browser evidence showing the human supervisor decision recorded on the case."
+logical_id = "fd2c20f4-13e1-4a1c-b236-7db148253a6a"
+content_hash = "sha256:fd2cd5bd9acfee50354faa2e548a1293e5db1af8f20ece9f7de760374e99e725"
+size = 148140
+mtime_ms = 1795631430672
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:28f5b2dc-f89a-414c-aa06-63ba88302227/fd2c20f4-13e1-4a1c-b236-7db148253a6a/c72db590-fc2b-4167-ba84-21995c426360"
+storage_version_token = "1795631582074428"
+content_type = "image/png"

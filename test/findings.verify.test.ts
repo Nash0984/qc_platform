@@ -5,23 +5,29 @@
  * @file Tests that a model suggestion never changes a finding, that each frozen result stores a rule-set hash that changes with a rule for later cases only, and that a rule lookup returns text, source passage, dates and verification level.
  * @module findings.verify.test
  * @remarks
- * Data handled: synthetic demo cases; no real data.
- * Access: none - runs in an in-memory test database with demo principals.
+ * Data handled: isolated test cases and explicitly created staff accounts.
+ * Access: service permissions are exercised with the role-specific test actors.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld, apiEnv} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
+import {installEligibilityExample} from './case_eligibility_fixture.js';
+import {createTestActor} from './actor_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {workCase} from './case_work_fixture.js';
 import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, audit, auth, svc, qc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 12);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  return {cfg, db, audit, svc, qc, P};
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e, {caseCount: 12});
+  const P = (
+    role: 'reviewerOne' | 'reviewerTwo' | 'supervisor',
+  ): Promise<Principal> =>
+    e.auth.principalOf(scenario.ids[role], 2, new Date());
+  return {...e, P};
 }
 type W = Awaited<ReturnType<typeof world>>;
 const caseRow = async (w: W, id: string) =>
@@ -40,9 +46,10 @@ const caseRow = async (w: W, id: string) =>
 
 test("X-10.2: a model suggestion changes no finding and no case data, blocks moving on until a person decides, and a person's accept still writes no finding", async () => {
   const w = await world();
-  const rev1 = await w.P('reviewer1@demo.example'),
-    rev2 = await w.P('reviewer2@demo.example');
+  const rev1 = await w.P('reviewerOne'),
+    rev2 = await w.P('reviewerTwo');
   const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  await installEligibilityExample(w.db, [{id: mine[0].id}]);
   const worked = await workCase(w.svc, rev1, mine[0].id, false);
   const id = worked.summary.id;
   const before = await caseRow(w, id);
@@ -122,9 +129,13 @@ test("X-10.2: a model suggestion changes no finding and no case data, blocks mov
 
 test('X-10.4: each case result stores a rule-set hash, and a rule change alters it for later cases only', async () => {
   const w = await world();
-  const rev1 = await w.P('reviewer1@demo.example'),
-    sup = await w.P('supervisor@demo.example');
+  const rev1 = await w.P('reviewerOne'),
+    sup = await w.P('supervisor');
   const mine = (await w.svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
+  await installEligibilityExample(
+    w.db,
+    mine.slice(0, 2).map(c => ({id: c.id})),
+  );
   const a = await workCase(w.svc, rev1, mine[0].id);
   const b = await workCase(w.svc, rev1, mine[1].id);
   await w.svc.clearance(sup, a.summary.id, {decision: 'cleared'});
@@ -193,7 +204,15 @@ test('X-10.4: each case result stores a rule-set hash, and a rule change alters 
 
 test('X-9.1: a rule lookup returns its text, source passage, effective dates and level of verification', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
+  const reviewer = await createTestActor(e, {
+    name: 'Test reviewer',
+    roles: ['qc_reviewer'],
+  });
+  const jar = await reviewer.signIn();
   // A fixed date inside fiscal year 2027, so the in-force answer does not depend on the day the test runs.
   const r = await e.call(
     jar,

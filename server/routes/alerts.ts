@@ -30,9 +30,6 @@ export function registerAlertRoutes(
   app.post('/api/alert-rules', async req =>
     d.svc.createRule(await d.principalOf(req), req.body),
   );
-  app.post('/api/alert-rules/defaults', async req =>
-    d.svc.installDefaults(await d.principalOf(req)),
-  );
   app.patch('/api/alert-rules/:id', async req => {
     const b = z
       .object({

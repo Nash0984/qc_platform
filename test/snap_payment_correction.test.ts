@@ -74,8 +74,8 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
     dir,
     rev,
     author,
-    authorEmail,
-    who,
+    authorPrincipal,
+    authorId,
     okay,
     release,
   } = await clearedSnapPaymentCase(env);
@@ -227,7 +227,7 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
     {...env.cfg, agencyId: 'fixture-other-agency'},
     env.audit,
   );
-  const operator = await who(authorEmail);
+  const operator = authorPrincipal;
   assert.deepEqual(await anotherAgency.list(operator), []);
   await assert.rejects(
     anotherAgency.create(operator, {
@@ -302,7 +302,7 @@ test('the frozen SNAP underpayment is reconciled and confirmed without changing 
     history.map(event => event.to),
     ['draft', 'submitted', 'approved', 'in_progress', 'closed'],
   );
-  assert.equal(history.at(-1)?.by, env.seeded.ids[authorEmail]);
+  assert.equal(history.at(-1)?.by, authorId);
   assert.ok(history.at(-1)?.at);
 
   const listedHearing = async () => {

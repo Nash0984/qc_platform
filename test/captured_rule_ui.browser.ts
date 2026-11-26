@@ -6,7 +6,7 @@
  * and checks its visible evidence at phone, tablet, and desktop widths.
  * @module captured_rule_ui.browser
  * @remarks
- * Data handled: synthetic test facts and existing captured public rule sources.
+ * Data handled: isolated test facts and captured public rule sources.
  * Access: isolated signed-in test session; not a live Clerk authentication test.
  */
 import {cpSync, mkdirSync} from 'node:fs';
@@ -17,6 +17,7 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
+import {createTestActor} from './actor_fixture.js';
 
 test('a captured CHIP rule can be tested and proposed without immediate installation', async () => {
   assert.ok(
@@ -26,18 +27,23 @@ test('a captured CHIP rule can be tested and proposed without immediate installa
       'TEST_DATABASE_URL',
       'TEST_DATABASE_URL_DIRECT',
     ].every(key => !process.env[key]),
-    'Browser checks require isolated synthetic storage.',
+    'Browser checks require isolated test storage.',
   );
   const e = await apiEnv(cfg => {
     cfg.softwareOwnership.soloApproval = true;
   });
-  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, 'admin@demo.example');
-  const ownerId = e.seeded.ids['admin@demo.example'];
+  const ownerActor = await createTestActor(e, {
+    email: 'owner@example.test',
+    name: 'Test software owner',
+    roles: ['system_admin'],
+  });
+  await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerActor.email);
+  const ownerId = ownerActor.id;
   await e.db.query('DELETE FROM user_roles WHERE user_id=$1 AND role_id<>$2', [
     ownerId,
     'software_owner',
   ]);
-  const owner = await e.signin('admin@demo.example');
+  const owner = await ownerActor.signIn();
   const inventory = await e.call(owner, 'GET', '/api/rules/inventory');
   assert.equal(inventory.status, 200);
   const source = (

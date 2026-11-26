@@ -15,6 +15,7 @@ import {cpSync} from 'node:fs';
 import {createClerkClient} from '@clerk/backend';
 import {chromium, type Page} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT, usePasskey} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 
@@ -43,6 +44,10 @@ test(
       cfg.softwareOwnership.localSignIn = true;
       cfg.softwareOwnership.soloApproval = true;
     });
+    const ownerAdmin = await createTestActor(e, {
+      name: 'Test software owner',
+      roles: ['system_admin'],
+    });
     const browser = await chromium.launch(pdfBrowserOptions());
     let syntheticUserId: string | undefined;
     try {
@@ -52,13 +57,8 @@ test(
       });
       syntheticUserId = user.id;
       cpSync('public', WEB_ROOT, {recursive: true});
-      await claimSoftwareOwner(
-        e.db,
-        e.audit,
-        e.cfg.agencyId,
-        'admin@demo.example',
-      );
-      const native = await e.signin('admin@demo.example');
+      await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerAdmin.email);
+      const native = await ownerAdmin.signIn();
       await e.app.listen({port: 3999, host: '127.0.0.1'});
       const context = await browser.newContext();
       const [name, value] = native.cookie!.split('=');

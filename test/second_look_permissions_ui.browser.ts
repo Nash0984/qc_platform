@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import {cpSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 
@@ -30,8 +31,18 @@ test('reviewers and supervisors cannot navigate into governed settings, includin
   });
   const browser = await chromium.launch(pdfBrowserOptions());
   try {
-    for (const email of ['reviewer1@demo.example', 'supervisor@demo.example']) {
-      const jar = await e.signin(email);
+    const actors = [
+      await createTestActor(e, {
+        name: 'Test Reviewer',
+        roles: ['qc_reviewer'],
+      }),
+      await createTestActor(e, {
+        name: 'Test Supervisor',
+        roles: ['qc_supervisor'],
+      }),
+    ];
+    for (const actor of actors) {
+      const jar = await actor.signIn();
       const context = await browser.newContext();
       await attachApplication(context, e.app);
       const cut = jar.cookie!.indexOf('=');

@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import {z} from 'zod';
-import {synthCase} from '../tools/demo/seed.js';
 import {
   buildNegativeUpload,
   validateNegativeExport,
@@ -21,6 +20,7 @@ import {
 import {completeFns245, fns245Identification} from './fns245_fixture.js';
 import {apiEnv} from './support.js';
 import {workCase} from './case_work_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const options = {
   fy: 2026,
@@ -100,24 +100,52 @@ test('the negative exporter rejects missing NSTR and completed findings, and omi
 
 test('an isolated signed-in transmittal can be withdrawn and redrafted without claiming federal receipt', async () => {
   const e = await apiEnv();
-  const directorEmail = 'director@demo.example';
-  const reviewerEmail = 'reviewer1@demo.example';
-  const supervisorEmail = 'supervisor@demo.example';
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: negative.sampleMonth,
+    localAgencyCode: negative.lac,
+    authorizedCents: 29_800,
+    includeStaffReferences: true,
+  });
+  const directorEmail = scenario.emails.director;
   const [directorJar, reviewerJar] = await Promise.all([
-    e.signin(directorEmail),
-    e.signin(reviewerEmail),
+    e.signin(directorEmail, scenario.password),
+    e.signin(scenario.emails.reviewerOne, scenario.password),
   ]);
-  const principal = (email: string) =>
-    e.auth.principalOf(e.seeded.ids[email], 2, new Date());
+  const principal = (role: keyof typeof scenario.ids) =>
+    e.auth.principalOf(scenario.ids[role], 2, new Date());
   const [reviewer, supervisor] = await Promise.all([
-    principal(reviewerEmail),
-    principal(supervisorEmail),
+    principal('reviewerOne'),
+    principal('supervisor'),
   ]);
-  const id = await e.svc.intake(await e.auth.principalOf(e.seeded.adapterId), {
-    ...synthCase(35, 7, '2025-10'),
-    type: 'Negative',
+  const id = await e.svc.intake(await e.auth.principalOf(scenario.adapterId), {
     reviewNo: negative.reviewNo,
     caseNumber: negative.caseNumber,
+    type: 'Negative',
+    sampleMonth: negative.sampleMonth,
+    office: reviewer.office!,
+    localAgencyCode: negative.lac,
+    face: {
+      head: 'Test negative household',
+      hh: 1,
+      program: 'SNAP',
+      participation: 'Not Participating',
+      address: '999 Test Avenue, Test City',
+    },
+    ew: {
+      hh: 1,
+      ed: false,
+      cat: false,
+      earned: 0,
+      unearned: 0,
+      medical: 0,
+      depcare: 0,
+      child: 0,
+      rent: 0,
+      util: 0,
+      homeless: false,
+    },
+    authorized: {cents: 0},
   });
   await e.svc.assign(supervisor, id, reviewer.id);
   const get = () => e.svc.get(reviewer, id);
@@ -159,7 +187,7 @@ test('an isolated signed-in transmittal can be withdrawn and redrafted without c
   );
   await e.svc.advance(reviewer, id, (await get()).summary.version);
   await e.svc.clearance(supervisor, id, {decision: 'cleared'});
-  const [activeId] = e.seeded.caseIds;
+  const [activeId] = scenario.caseIds;
   await workCase(e.svc, reviewer, activeId);
   await e.svc.clearance(supervisor, activeId, {decision: 'cleared'});
 

@@ -15,6 +15,7 @@ import {createServer, type Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv, BASE_URL} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {loadStateConfig, AgencyConfigSchema} from '../server/config.js';
 import type {AgencyConfig} from '../server/config.js';
 import type {AddressInfo} from 'node:net';
@@ -148,16 +149,25 @@ async function world() {
     // X-21.1: the test provider is the only host this deployment may call.
     c.outboundHosts = [new URL(ISSUER).host];
   });
-  const uid = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
-    )
-  ).rows[0].id;
-  const other = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer2@demo.example'",
-    )
-  ).rows[0].id;
+  const supervisor = await createTestActor(e, {
+    email: 'supervisor@example.test',
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(e, {
+    email: 'reviewer.one@example.test',
+    name: 'Test QC reviewer one',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const otherReviewer = await createTestActor(e, {
+    email: 'reviewer.two@example.test',
+    name: 'Test QC reviewer two',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const uid = reviewer.id;
+  const other = otherReviewer.id;
   await e.db.query(
     'UPDATE users SET idp_issuer=$2, idp_subject=$3 WHERE id=$1',
     [uid, ISSUER, 'sub-reviewer1'],
@@ -251,7 +261,17 @@ async function world() {
       outcome: r.outcome,
       detail: typeof r.detail === 'string' ? JSON.parse(r.detail) : r.detail,
     }));
-  return {e, uid, other, req, federate, sessionRow, age, audits};
+  return {
+    e,
+    uid,
+    other,
+    supervisor,
+    req,
+    federate,
+    sessionRow,
+    age,
+    audits,
+  };
 }
 
 test('a provider session runs normally until its hourly check is due, then only sign-out works', async () => {
@@ -495,7 +515,7 @@ test('OIDC ignores a callback-supplied return path and refuses an unapproved IdP
 
 test('sessions without a State sign-in are never sent back, and the check cannot be set above one hour', async () => {
   const w = await world();
-  const jar = await w.e.signin('supervisor@demo.example');
+  const jar = await w.supervisor.signIn();
   await w.age(600);
   const me = await w.e.call(jar, 'GET', '/api/auth/me');
   assert.equal(me.json.recheck, null);
@@ -553,12 +573,17 @@ test('an escaped address is checked like the plain one, and open event streams s
 
 test('an open event stream pings every 25 seconds while the session holds, and closes on the next check after it ends (DE-7.4)', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
-  const userId = (
-    await e.db.query<{id: string}>(
-      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
-    )
-  ).rows[0].id;
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const jar = await reviewer.signIn();
+  const userId = reviewer.id;
   // Each 25-second check calls auth.sessionStillValid; the test waits for those calls to settle, so a slow database cannot race it.
   const checks: Promise<unknown>[] = [];
   const realCheck = e.auth.sessionStillValid.bind(e.auth);

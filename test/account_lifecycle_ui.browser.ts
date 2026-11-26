@@ -4,8 +4,8 @@
 /**
  * @file Verifies account creation, role changes, disable/enable and first sign-in through the built browser UI.
  * @module account_lifecycle_ui.browser
- * @remarks Data handled: isolated synthetic accounts, passwords, passkeys and audit records only.
- * Access: explicitly claimed synthetic owner; real application permission checks and password/passkey authentication.
+ * @remarks Data handled: isolated test accounts, passwords, passkeys and audit records only.
+ * Access: explicitly claimed test owner; real application permission checks and password/passkey authentication.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,8 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {randomBytes} from 'node:crypto';
+import {createTestActor} from './actor_fixture.js';
 
 test(
   'owner creates, changes, disables and restores an account; the user changes password and enrolls a passkey',
@@ -33,6 +34,12 @@ test(
       cfg.softwareOwnership.localSignIn = true;
       cfg.softwareOwnership.soloApproval = true;
     });
+    const ownerActor = await createTestActor(e, {
+      email: 'owner@example.test',
+      name: 'Test software owner',
+      roles: ['system_admin'],
+    });
+    const temporaryPassword = randomBytes(24).toString('base64url') + 'Aa9!';
     cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
       recursive: true,
     });
@@ -40,13 +47,8 @@ test(
     const steps: string[] = [];
     let complete = false;
     try {
-      await claimSoftwareOwner(
-        e.db,
-        e.audit,
-        e.cfg.agencyId,
-        'admin@demo.example',
-      );
-      const ownerJar = await e.signin('admin@demo.example');
+      await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, ownerActor.email);
+      const ownerJar = await ownerActor.signIn();
       const ownerContext = await browser.newContext();
       await attachApplication(ownerContext, e.app);
       const cut = ownerJar.cookie!.indexOf('=');
@@ -74,7 +76,7 @@ test(
         .selectOption('qc_reviewer');
       await dialog
         .getByLabel('Temporary password', {exact: true})
-        .fill(DEMO_PASSWORD);
+        .fill(temporaryPassword);
       const creation = page.waitForResponse(
         r =>
           r.request().method() === 'POST' &&
@@ -135,7 +137,7 @@ test(
       const deniedLogin = await e.app.inject({
         method: 'POST',
         url: '/api/auth/login',
-        payload: {email, password: DEMO_PASSWORD},
+        payload: {email, password: temporaryPassword},
       });
       assert.equal(deniedLogin.statusCode, 401);
       steps.push(
@@ -177,7 +179,9 @@ test(
       });
       await userPage.goto(BASE_URL);
       await userPage.getByLabel('Email', {exact: true}).fill(email);
-      await userPage.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
+      await userPage
+        .getByLabel('Password', {exact: true})
+        .fill(temporaryPassword);
       await userPage
         .getByRole('button', {name: 'Sign in', exact: true})
         .click();
@@ -186,10 +190,10 @@ test(
         .waitFor();
       await userPage
         .getByLabel('New password', {exact: true})
-        .fill(`${DEMO_PASSWORD}-chosen`);
+        .fill(`${temporaryPassword}-chosen`);
       await userPage
         .getByLabel('New password again', {exact: true})
-        .fill(`${DEMO_PASSWORD}-chosen`);
+        .fill(`${temporaryPassword}-chosen`);
       await userPage
         .getByRole('button', {
           name: 'Save my password',
@@ -275,7 +279,7 @@ test(
         .fill('ies-extract@demo.example');
       await anonymousPage
         .getByLabel('Password', {exact: true})
-        .fill(DEMO_PASSWORD);
+        .fill(temporaryPassword);
       const serviceLogin = anonymousPage.waitForResponse(
         r =>
           r.request().method() === 'POST' &&
