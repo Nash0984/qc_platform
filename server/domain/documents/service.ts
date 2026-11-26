@@ -6,7 +6,7 @@
  * @module domain/documents/service
  * @remarks
  * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type check (pictures by sharp's reading of the header, refused over the jurisdiction's pixel limit), a required virus scan by the jurisdiction's ClamAV server before anything is saved (a missing scanner, virus or unavailable scanner refuses the upload), a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action.
- * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify.
+ * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:verify` to verify; `config:admin` to list and retry scanner recovery jobs.
  */
 import {createHash, randomUUID} from 'node:crypto';
 import {z} from 'zod';

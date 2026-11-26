@@ -3,7 +3,7 @@
 
 /**
  * @file Creates one explicitly requested identity in a disposable test database.
- * @module test/actor_fixture
+ * @module actor_fixture
  * @remarks
  * Data handled: temporary test accounts only; no files or shared records.
  * Access: test code. Never called by application startup or shared environment setup.
@@ -21,13 +21,13 @@ type TestActorInput = Omit<AccountInput, 'email' | 'password'> & {
   password?: string;
 };
 
-export type TestActor = {
+export interface TestActor {
   id: string;
   email: string;
   password: string | null;
   principal: Principal;
   signIn(): Promise<TestJar>;
-};
+}
 
 /**
  * Create exactly the account described by the calling test.

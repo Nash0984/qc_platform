@@ -49,16 +49,17 @@ const accessActorSpecs = {
 async function createAccessActors<const K extends readonly AccessActorKey[]>(
   env: Awaited<ReturnType<typeof apiEnv>>,
   keys: K,
-): Promise<{[Key in K[number]]: Awaited<ReturnType<typeof createTestActor>>}> {
+): Promise<Record<K[number], Awaited<ReturnType<typeof createTestActor>>>> {
   const entries = await Promise.all(
     keys.map(async key => [
       key,
       await createTestActor(env, accessActorSpecs[key]),
     ]),
   );
-  return Object.fromEntries(entries) as {
-    [Key in K[number]]: Awaited<ReturnType<typeof createTestActor>>;
-  };
+  return Object.fromEntries(entries) as Record<
+    K[number],
+    Awaited<ReturnType<typeof createTestActor>>
+  >;
 }
 
 const floor = (changes: RoleChange[], state = 'demo') => {

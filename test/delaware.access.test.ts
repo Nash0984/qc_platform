@@ -268,7 +268,7 @@ async function assertTwoOtherApprovers(
   );
 }
 
-type TestActors = {
+interface TestActors {
   admin: TestActor;
   admin2: TestActor;
   securityManager: TestActor;
@@ -277,7 +277,7 @@ type TestActors = {
   reviewer1: TestActor;
   reviewer2: TestActor;
   policy: TestActor;
-};
+}
 type Env = Awaited<ReturnType<typeof apiEnv>> & {actors: TestActors};
 type Jar = Awaited<ReturnType<Env['signin']>>;
 const REQUEST_REASON = 'identity provider outage, no one can sign in';
@@ -485,7 +485,7 @@ test('a break-glass stop changes the account, its request, its sessions and the 
 });
 
 /** The requester and the two approvers, as the break-glass service sees them, and a reader for a request's status and approvers. */
-async function bgPeople(e: Env) {
+function bgPeople(e: Env) {
   const request = async (id: string) => {
     const r = (
       await e.db.query<{status: string; approvals: string}>(
@@ -528,7 +528,7 @@ test('a close at the same moment as the second approval always leaves the accoun
     e,
     await w.actors.admin.signIn(),
   );
-  const {asker, approvers, request} = await bgPeople(e);
+  const {asker, approvers, request} = bgPeople(e);
   const [first, second] = approvers;
   for (const closeFirst of [false, true]) {
     const {id} = await e.bg.request(asker, REQUEST_REASON);
@@ -558,7 +558,7 @@ test('two first approvals at the same moment both count, so the account turns on
     e,
     await w.actors.admin.signIn(),
   );
-  const {asker, approvers, request} = await bgPeople(e);
+  const {asker, approvers, request} = bgPeople(e);
   const {id} = await e.bg.request(asker, REQUEST_REASON);
   const both = await Promise.allSettled(
     approvers.map(p => e.bg.approve(p, id, APPROVE_REASON)),
@@ -609,17 +609,21 @@ test('security events, including privileged role requests and break-glass use, g
   const e = await apiEnv();
   const seen: string[] = [];
   let up = false;
-  const fetchFn = (async (_u: string, init?: RequestInit) => {
-    if (!up) return {ok: false, status: 503};
+  const fetchFn = ((_u: string, init?: RequestInit) => {
+    if (!up) return Promise.resolve({ok: false, status: 503});
     seen.push(init!.body as string);
-    return {ok: true, status: 200};
+    return Promise.resolve({ok: true, status: 200});
   }) as unknown as typeof fetch;
   await assert.rejects(
-    async () =>
-      startSecurityExport(e.audit, {
-        url: 'http://insecure.example',
-        fetchFn,
-        outboundHosts: ['insecure.example'],
+    () =>
+      new Promise(resolve => {
+        resolve(
+          startSecurityExport(e.audit, {
+            url: 'http://insecure.example',
+            fetchFn,
+            outboundHosts: ['insecure.example'],
+          }),
+        );
       }),
     /https/,
   );
@@ -2190,7 +2194,7 @@ test('approving emergency access needs a written reason and a fresh second sign-
   const w = await twoAdmins(withBG);
   const e = w.e;
   await provisionBreakGlass(e, await w.actors.admin.signIn());
-  const {asker, approvers, request} = await bgPeople(e);
+  const {asker, approvers, request} = bgPeople(e);
   const {id} = await e.bg.request(asker, REQUEST_REASON);
   const [first] = approvers;
   await assert.rejects(
