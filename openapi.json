@@ -1,9 +1,9 @@
 {
   "openapi": "3.2.1",
   "info": {
-    "title": "SNAP QC Platform API",
+    "title": "QC Platform API",
     "version": "0.1.0",
-    "summary": "The SNAP QC Platform API for SNAP quality control reviews.",
+    "summary": "The API for agency quality-control workflows across configured programs.",
     "description": "Every route except the health check, the sign-in routes and this contract needs a signed-in session or a service key. A session also needs the CSRF header on every change.",
     "contact": {"name": "Applied Policy Systems LLC"},
     "license": {"name": "Proprietary", "identifier": "LicenseRef-Proprietary"}
@@ -2537,7 +2537,9 @@
                               "required": ["label", "url"],
                               "additionalProperties": false
                             }
-                          }
+                          },
+                          "jurisdiction": {"type": "string"},
+                          "program": {"type": "string"}
                         },
                         "required": ["key", "term", "definition", "sources"],
                         "additionalProperties": false
@@ -3579,6 +3581,93 @@
           "500": {"$ref": "#/components/responses/ServerError"}
         },
         "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/language-access/public-glossary": {
+      "get": {
+        "tags": ["letters"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/language-access/public-glossary/versions": {
+      "post": {
+        "tags": ["letters"],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/language-access/public-glossary/versions/{id}/submit": {
+      "post": {
+        "tags": ["letters"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/language-access/public-glossary/versions/{id}/approve": {
+      "post": {
+        "tags": ["letters"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
+      }
+    },
+    "/api/language-access/public-glossary/entries/{key}/retire": {
+      "post": {
+        "tags": ["letters"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        },
+        "security": [{"session": [], "csrf": []}, {"serviceKey": []}]
       }
     },
     "/api/notice-settings": {

@@ -13,7 +13,10 @@ import {readRuleFiles} from '../server/rules/store.js';
 import {apiEnv} from './support.js';
 import {installRuleFixture} from './rule_fixture.js';
 
-type Environment = Awaited<ReturnType<typeof apiEnv>>;
+type Environment = Pick<
+  Awaited<ReturnType<typeof apiEnv>>,
+  'auth' | 'cfg' | 'db' | 'qc' | 'svc'
+>;
 
 async function loadPolicyFixtures(e: Environment) {
   await installRuleFixture(
@@ -22,7 +25,16 @@ async function loadPolicyFixtures(e: Environment) {
   );
 }
 
-export async function createCaseEligibilityScenario(
+type CaseScenarioOptions = {
+  reviewerRole?: string;
+  includeStaffReferences?: boolean;
+  caseCount?: number;
+  sampleMonth?: string;
+  localAgencyCode?: string | null;
+  authorizedCents?: number;
+};
+
+async function createScenarioRecords(
   e: Environment,
   {
     reviewerRole = 'qc_reviewer',
@@ -30,17 +42,13 @@ export async function createCaseEligibilityScenario(
     caseCount = 3,
     sampleMonth = '2026-10',
     localAgencyCode,
-  }: {
-    reviewerRole?: string;
-    includeStaffReferences?: boolean;
-    caseCount?: number;
-    sampleMonth?: string;
-    localAgencyCode?: string | null;
-  } = {},
+    authorizedCents = 0,
+  }: CaseScenarioOptions = {},
 ) {
-  if (!Number.isInteger(caseCount) || caseCount < 1)
-    throw new Error('A test scenario requires at least one case.');
-  await loadPolicyFixtures(e);
+  if (!Number.isInteger(caseCount) || caseCount < 0)
+    throw new Error('A test scenario case count must be a non-negative integer.');
+  if (!Number.isSafeInteger(authorizedCents) || authorizedCents < 0)
+    throw new Error('A test scenario authorization must be non-negative cents.');
   const password = randomBytes(32).toString('base64url');
   const identities = [
     {
@@ -143,7 +151,7 @@ export async function createCaseEligibilityScenario(
         util: 0,
         homeless: false,
       },
-      authorized: {cents: 0},
+       authorized: {cents: authorizedCents},
     });
     await e.svc.assign(supervisor, id, caseReviewers[index]);
     caseIds.push(id);
@@ -154,4 +162,31 @@ export async function createCaseEligibilityScenario(
   ) as Record<(typeof identities)[number]['key'], string>;
 
   return {password, ids, emails, adapterId, caseIds};
+}
+
+/** Create only the staff and cases requested by a test in its isolated database. */
+export async function createAssignedCaseScenario(
+  e: Environment,
+  options: CaseScenarioOptions = {},
+) {
+  const intakeRuleIds = new Set([
+    'qc.sample.reselected_case_reviewed_each_time',
+    'qc.disposition_days',
+  ]);
+  const intakeRules = readRuleFiles()
+    .filter(({rule}) => intakeRuleIds.has(rule.id))
+    .map(({rule}) => rule);
+  if (intakeRules.length !== intakeRuleIds.size)
+    throw new Error('A source rule required for case intake is missing.');
+  await installRuleFixture(e, intakeRules);
+  return createScenarioRecords(e, options);
+}
+
+/** Create a case scenario and install the source rules its eligibility checks need. */
+export async function createCaseEligibilityScenario(
+  e: Environment,
+  options: CaseScenarioOptions = {},
+) {
+  await loadPolicyFixtures(e);
+  return createScenarioRecords(e, options);
 }

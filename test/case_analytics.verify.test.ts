@@ -13,18 +13,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {q} from '../server/db/client.js';
 import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {ReviewerTaskService} from '../server/domain/reviewer_tasks.js';
 import {AGENCY_C, CAUSE, CLIENT_C} from '../server/domain/codes.js';
 import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world(n = 8) {
-  const {cfg, db, auth, svc, audit} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, n);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  return {cfg, db, svc, audit, P, seeded};
+  const env = await bootWorld();
+  const scenario = await createCaseEligibilityScenario(env, {caseCount: n});
+  const P = (role: keyof typeof scenario.ids): Promise<Principal> =>
+    env.auth.principalOf(scenario.ids[role], 2, new Date());
+  return {...env, P, scenario};
 }
 const byReviewNo = (db: Db) =>
   q<{id: string; review_no: string; data: string}>(
@@ -35,7 +35,7 @@ const byReviewNo = (db: Db) =>
 // ---------- DB-6 ----------
 test('DB-6.1: errors by element, cause, office and month add up to the case list', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const agency = AGENCY_C[0],
     client = CLIENT_C[0],
     neither = Number(
@@ -45,8 +45,7 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
     );
   const [A, B] = [311, 363]; // two element codes
   const rows = await byReviewNo(w.db);
-  // Offices and sample months are those the demo gave each case: 260001 Riverside 2026-05, 260002 Lakeview 2026-06,
-  // 260003 Harbor City 2026-07, 260004 Ridgeway 2026-08, 260005 Summit 2026-05.
+  // Dates and offices are assigned explicitly below so the report has clear inputs.
   const fx = (elem: number, cause: number, amount: number) => ({
     elem,
     nature: 1,
@@ -80,6 +79,17 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
     "UPDATE cases SET stage=4, item8=2, error_amount=7000, case_type='Negative' WHERE id=$1",
     [rows[4].id],
   );
+  for (const [index, month, office] of [
+    [0, '2026-05', 'Riverside County'],
+    [1, '2026-06', 'Lakeview County'],
+    [2, '2026-07', 'Harbor City'],
+    [3, '2026-08', 'Ridgeway County'],
+    [4, '2026-05', 'Summit County'],
+  ] as const)
+    await w.db.query(
+      'UPDATE cases SET sample_month=$2, office=$3 WHERE id=$1',
+      [rows[index].id, month, office],
+    );
 
   const a = await w.svc.analytics(sup);
   const done = (await w.svc.list(sup)).filter(
@@ -180,7 +190,7 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
 // ---------- DB-7 ----------
 test('DB-7.1: a state-system record, a household document and a client interview are stored with source and date and listed on the case', async () => {
   const w = await world(4);
-  const rev = await w.P('reviewer1@demo.example');
+  const rev = await w.P('reviewerOne');
   const mine = (await w.svc.list(rev))[0];
   const add = (kind: string, outcome: string, info?: object) =>
     w.svc.addContact(rev, mine.id, kind, outcome, info);
@@ -217,33 +227,64 @@ test('DB-7.1: a state-system record, a household document and a client interview
     pick('Interview').outcome,
     'Head of household confirmed two children at home',
   );
-  assert.equal(pick('Interview').by, 'Rosa Alvarez');
+  assert.equal(pick('Interview').by, 'Test Reviewer One');
 });
 
 // ---------- DB-9 ----------
 test("DB-9.1: a reviewer's list shows every open task, missing document and nothing from another reviewer's cases", async () => {
   const w = await world(8);
   const tasks = new ReviewerTaskService(w.db, w.cfg, w.audit);
-  const rev = await w.P('reviewer1@demo.example'),
-    other = await w.P('reviewer2@demo.example');
+  const rev = await w.P('reviewerOne'),
+    other = await w.P('reviewerTwo');
   const mine = new Set((await w.svc.list(rev)).map(c => c.id));
-  const mineAll = await q<Record<string, unknown>>(
+  const mineAll = await q<{
+    id: string;
+    review_no: string;
+    data: string;
+  }>(
     w.db,
-    'SELECT id, review_no FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
+    'SELECT id, review_no, data FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
     [rev.id],
   );
-  // The demo gives reviewer 1 cases 260001, 260003, 260005 and 260007: 3 + 3 + 4 + 3 open tasks and 2 + 2 + 3 + 2 missing documents.
-  assert.deepEqual(
-    mineAll.map(c => c.review_no),
-    ['260001', '260003', '260005', '260007'],
-  );
+  assert.deepEqual(mineAll.map(c => c.review_no), [
+    '990001',
+    '990003',
+    '990005',
+    '990007',
+  ]);
+  const expectedFor = (cases: typeof mineAll) =>
+    cases.flatMap(c => {
+      const data = JSON.parse(c.data);
+      return [
+        ...(data.tasks ?? [])
+          .filter((task: {st: string}) =>
+            ['Open', 'Scheduled'].includes(task.st),
+          )
+          .map((task: {k: string}) => `${c.id}:task:${task.k}`),
+        ...(data.docs ?? [])
+          .filter((doc: {st: string}) =>
+            ['Missing', 'Requested'].includes(doc.st),
+          )
+          .map((doc: {elem: number}) => `${c.id}:doc:${doc.elem}`),
+      ];
+    });
   const list = await tasks.mine(rev);
-  assert.equal(list.length, 22);
-  assert.equal(list.filter(t => t.kind === 'review_task').length, 13);
-  assert.equal(list.filter(t => t.kind === 'document').length, 9);
+  assert.deepEqual(
+    list.map(t => t.key).sort(),
+    expectedFor(mineAll).sort(),
+    'every open task and missing document appears exactly once',
+  );
+  assert.equal(
+    list.filter(t => t.kind === 'review_task').length,
+    expectedFor(mineAll).filter(key => key.includes(':task:')).length,
+  );
+  assert.equal(
+    list.filter(t => t.kind === 'document').length,
+    expectedFor(mineAll).filter(key => key.includes(':doc:')).length,
+  );
   assert.deepEqual(
     [...new Set(list.map(t => t.reviewNo))].sort(),
-    ['260001', '260003', '260005', '260007'],
+    ['990001', '990003', '990005', '990007'],
     "every one of the reviewer's cases is on the list",
   );
   assert.ok(list.every(t => mine.has(t.caseId)));
@@ -265,11 +306,19 @@ test("DB-9.1: a reviewer's list shows every open task, missing document and noth
   );
   assert.equal(
     new Set(list.map(t => t.key)).size,
-    22,
+    expectedFor(mineAll).length,
     'each row has its own key',
   );
-  // The other reviewer sees their own 28 items and none of these.
+  // The other reviewer sees their own records and none of these.
   const theirs = await tasks.mine(other);
-  assert.equal(theirs.length, 28);
+  const theirsAll = await q<{id: string; review_no: string; data: string}>(
+    w.db,
+    'SELECT id, review_no, data FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
+    [other.id],
+  );
+  assert.deepEqual(
+    theirs.map(t => t.key).sort(),
+    expectedFor(theirsAll).sort(),
+  );
   assert.equal(theirs.filter(t => mine.has(t.caseId)).length, 0);
 });

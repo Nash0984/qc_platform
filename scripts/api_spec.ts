@@ -57,9 +57,9 @@ export async function buildContract(): Promise<Contract> {
   const doc = structuredClone(app.swagger()) as unknown as Contract;
   await app.close();
   await db.close();
-  doc.info.title = 'SNAP QC Platform API';
+  doc.info.title = 'QC Platform API';
   doc.info.summary =
-    'The SNAP QC Platform API for SNAP quality control reviews.';
+    'The API for agency quality-control workflows across configured programs.';
   doc.info.contact = {name: 'Applied Policy Systems LLC'};
   doc.servers = [
     {url: '/', description: 'The State deployment serving this file'},

@@ -76,7 +76,7 @@ async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
     title: 'Test fixture threshold',
     value: 50,
     effective: {from: FY27},
-    source: {...base.source, tier: 2},
+    source: {...base.source, tier: 2 as const},
   };
   await installRuleFixture(e, [rec], ['PA', 'MD']);
   const policy = await createTestActor(e, {

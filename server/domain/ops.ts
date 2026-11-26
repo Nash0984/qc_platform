@@ -158,7 +158,7 @@ export async function scanForProductionIdentifiers(db: Db, cfg: AgencyConfig) {
   const emails = Number(
     (await one<{n: number}>(
       db,
-      "SELECT count(*)::int AS n FROM users WHERE agency_id=$1 AND email !~ '@(example\\.invalid|demo\\.example)$'",
+      "SELECT count(*)::int AS n FROM users WHERE agency_id=$1 AND email !~ '@(example\\.invalid|demo\\.example|example\\.test)$'",
       [cfg.agencyId],
     ))!.n,
   );

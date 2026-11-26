@@ -12,9 +12,15 @@ import {randomBytes, randomUUID} from 'node:crypto';
 import type {Principal} from '../server/policy/permissions.js';
 import type {apiEnv} from './support.js';
 
-type TestEnvironment = Awaited<ReturnType<typeof apiEnv>>;
+type TestEnvironment = Pick<
+  Awaited<ReturnType<typeof apiEnv>>,
+  'auth'
+> &
+  Partial<Pick<Awaited<ReturnType<typeof apiEnv>>, 'signin'>>;
 type AccountInput = Parameters<TestEnvironment['auth']['createUser']>[0];
-type TestJar = Awaited<ReturnType<TestEnvironment['signin']>>;
+type TestJar = Awaited<
+  ReturnType<NonNullable<TestEnvironment['signin']>>
+>;
 type TestActorInput = Omit<AccountInput, 'email' | 'password'> & {
   email?: string;
   password?: string;
@@ -75,6 +81,10 @@ export async function createTestActor(
       if (!password)
         throw new Error(
           'This test account does not use local password sign-in.',
+        );
+      if (!env.signin)
+        throw new Error(
+          'This test environment does not expose password sign-in.',
         );
       return env.signin(email, password);
     },

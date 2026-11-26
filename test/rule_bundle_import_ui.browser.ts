@@ -12,8 +12,11 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
 
 const bundle = {
   $comment: 'Synthetic UI fixture; not legal authority',
@@ -64,7 +67,15 @@ test('the Rules workspace previews a JSON rule bundle and stores proposals as in
     'Browser checks require isolated synthetic storage.',
   );
   const e = await apiEnv();
-  const policyStaff = await e.signin('policy@demo.example');
+  await installRuleFixture(
+    e,
+    readRuleFiles().map(({rule}) => rule),
+  );
+  const policy = await createTestActor(e, {
+    name: 'Test Policy Staff',
+    roles: ['policy_staff'],
+  });
+  const policyStaff = await policy.signIn();
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
   });

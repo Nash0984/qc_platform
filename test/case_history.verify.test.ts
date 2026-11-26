@@ -13,33 +13,59 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, bootWorld, agencyDay} from './support.js';
 import {workCase} from './case_work_fixture.js';
-import {seedDemo, synthCase} from '../tools/demo/seed.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {StaffService} from '../server/domain/staff.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world(count = 0) {
   const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, count);
-  const P = (email: string): Promise<Principal> =>
-    w.auth.principalOf(seeded.ids[email], 2, new Date());
-  const adapter = w.auth.principalOf(seeded.adapterId);
+  const scenario = await createCaseEligibilityScenario(w, {caseCount: count});
+  const P = (role: keyof typeof scenario.ids): Promise<Principal> =>
+    w.auth.principalOf(scenario.ids[role], 2, new Date());
+  const adapter = w.auth.principalOf(scenario.adapterId);
   let n = 0;
   const newCase = async (
     over: Partial<Parameters<typeof w.svc.intake>[1]> = {},
-  ) =>
-    w.svc.intake(await adapter, {
-      ...synthCase(70 + n++),
+  ) => {
+    n++;
+    return w.svc.intake(await adapter, {
       reviewNo: String(410000 + n),
+      caseNumber: `TST-HISTORY-${n}`,
+      type: 'Active',
+      sampleMonth: '2026-10',
+      office: 'Test County',
+      face: {
+        head: `Test household ${n}`,
+        program: 'SNAP',
+        hh: 1,
+        participation: 'Participating',
+        address: `${100 + n} Test Avenue, Test City`,
+      },
+      ew: {
+        hh: 1,
+        ed: false,
+        cat: false,
+        earned: 0,
+        unearned: 0,
+        medical: 0,
+        depcare: 0,
+        child: 0,
+        rent: 0,
+        util: 0,
+        homeless: false,
+      },
+      authorized: {cents: 19_800},
       ...over,
     });
-  return {...w, seeded, P, newCase};
+  };
+  return {...w, scenario, P, newCase};
 }
 
 test('DE-1.6: one reviewer holding ten cases in five stages sees all ten, two in each stage', async () => {
   const w = await world();
-  const sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    r2 = await w.P('reviewer2@demo.example');
+  const sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne'),
+    r2 = await w.P('reviewerTwo');
   const ids: string[] = [];
   for (let i = 0; i < 10; i++) {
     const id = await w.newCase({type: 'Active'});
@@ -81,14 +107,17 @@ test('DE-1.6: one reviewer holding ten cases in five stages sees all ten, two in
 
 test('DE-2.1: the history of a closed case lists every stage change in order, with who, when and why, through release and Regional Office approval', async () => {
   const e = await apiEnv();
-  const id = (m: string) =>
-    e.db
-      .query<{id: string}>('SELECT id FROM users WHERE email=$1', [m])
-      .then(r => r.rows[0].id);
-  const P = async (m: string) => e.auth.principalOf(await id(m), 2, new Date());
-  const rev = await P('reviewer1@demo.example'),
-    sup = await P('supervisor@demo.example'),
-    dir = await P('director@demo.example');
+  const scenario = await createCaseEligibilityScenario(e, {
+    caseCount: 1,
+    sampleMonth: '2026-09',
+    authorizedCents: 19_800,
+    localAgencyCode: '047',
+    includeStaffReferences: true,
+  });
+  const P = (id: string) => e.auth.principalOf(id, 2, new Date());
+  const rev = await P(scenario.ids.reviewerOne),
+    sup = await P(scenario.ids.supervisor),
+    dir = await P(scenario.ids.director);
   const mine = (await e.svc.list(rev)).find(c => c.stage === 0)!;
   const caseId = mine.id;
   await workCase(e.svc, rev, caseId);
@@ -113,13 +142,13 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   assert.deepEqual(
     ev.map(x => x.byName),
     [
-      'IES extract adapter',
-      'Rosa Alvarez',
-      'Rosa Alvarez',
-      'Rosa Alvarez',
-      'Rosa Alvarez',
-      'Dana Whitfield',
-      'Marcus Hale',
+      'Test eligibility extract',
+      'Test Reviewer One',
+      'Test Reviewer One',
+      'Test Reviewer One',
+      'Test Reviewer One',
+      'Test Supervisor',
+      'Test Director',
     ],
   );
   // Why: the system and supervisory review moves carry a reason.
@@ -139,7 +168,10 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   // The current stage is the last one in the history.
   assert.equal((await e.svc.get(sup, caseId)).summary.stageName, 'Transmitted');
   // The Regional Office approval is its own record, listed with the case and in its history; it adds no stage change.
-  const dirJar = await e.signin('director@demo.example');
+  const dirJar = await e.signin(
+    scenario.emails.director,
+    scenario.password,
+  );
   const ro = await e.call(
     dirJar,
     'POST',
@@ -170,7 +202,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   const last = all[all.length - 1];
   assert.deepEqual(
     [last.kind, last.to, last.byName],
-    ['regional_office', 'approved', 'Marcus Hale'],
+    ['regional_office', 'approved', 'Test Director'],
   );
   assert.match(last.reason, /Regional letter dated 1 October/);
   assert.ok(
@@ -178,7 +210,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
     'the approval comes after release',
   );
   // Negative: a reviewer who does not hold the case cannot read its history.
-  const other = await P('reviewer2@demo.example');
+  const other = await P(scenario.ids.reviewerTwo);
   await assert.rejects(
     e.svc.events(other, caseId),
     (x: {status?: number}) => x.status === 403,
@@ -187,7 +219,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
 
 test("DE-2.3: the board shows each case's stage, hours in stage and days left to its deadline", async () => {
   const w = await world(2);
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const rows = (await w.svc.list(sup)).map(c => c.id);
   assert.equal(rows.length, 2);
   // The board counts days from the agency's date, so the test sets deadlines from the agency's date too.
@@ -228,9 +260,9 @@ test("DE-2.3: the board shows each case's stage, hours in stage and days left to
 
 test('DE-2.3: a stage change reaches every signed-in board that may see the case, at once, and no other', async () => {
   const w = await world(2);
-  const sup = await w.P('supervisor@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    r2 = await w.P('reviewer2@demo.example');
+  const sup = await w.P('supervisor'),
+    r1 = await w.P('reviewerOne'),
+    r2 = await w.P('reviewerTwo');
   const mine = (await w.svc.list(r1))[0];
   interface Ev {
     caseId: string;
@@ -273,7 +305,7 @@ test('DE-2.3: a stage change reaches every signed-in board that may see the case
   );
   assert.equal(seen.sup.length, 1);
   // A service account cannot subscribe.
-  const adapter = await w.auth.principalOf(w.seeded.adapterId);
+  const adapter = await w.auth.principalOf(w.scenario.adapterId);
   assert.throws(
     () => w.svc.subscribe(adapter, () => {}),
     /Sign in as a person/,

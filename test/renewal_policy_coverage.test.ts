@@ -18,7 +18,9 @@ import {
 } from '../server/rules/jurisdictions.js';
 import {lintAll} from '../server/rules/lint.js';
 import {RuleSet, type RuleRecord} from '../server/rules/index.js';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv} from './support.js';
+import {installRuleFixture} from './rule_fixture.js';
 import {renewalProposals} from './support/renewal_review.js';
 
 const cms = JSON.parse(
@@ -391,12 +393,25 @@ test('source-linked Medicaid and CHIP rules run from the shared dated database',
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'MN';
   });
+  await installRuleFixture(
+    e,
+    [...federalRoles, ...mnRoles, ...renewalProposals, ...mnRecords, ...gaPeachCare, ...mnFcep],
+    ['AL', 'GA', 'MN'],
+  );
+  const directorActor = await createTestActor(e, {
+    name: 'Test QC Director',
+    roles: ['qc_director'],
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test QC Reviewer',
+    roles: ['qc_reviewer'],
+  });
   t.after(async () => {
     await e.app.close();
     await e.db.close();
   });
-  const director = await e.signin('director@demo.example');
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const director = await directorActor.signIn();
+  const reviewer = await reviewerActor.signIn();
   const path = `/api/iee/renewal-review/coverage?jurisdiction=MN&on=${on}`;
   assert.equal((await e.call({}, 'GET', path)).status, 401);
   assert.equal((await e.call(reviewer, 'GET', path)).status, 403);
