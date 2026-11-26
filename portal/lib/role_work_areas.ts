@@ -4,7 +4,9 @@
 /**
  * @file Groups the server-authorized human page list for the home-page wayfinder.
  * @module lib/role_work_areas
- * @remarks Service identities use API access and do not receive browser work areas.
+ * @remarks
+ * Data handled: page keys and labels only; no personal data.
+ * Access: none - pure computation. The server has already filtered the page list by permission; service identities use API access and receive no browser work areas.
  */
 export interface AvailablePage {
   key: string;

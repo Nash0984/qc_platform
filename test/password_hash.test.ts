@@ -12,6 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes, scryptSync} from 'node:crypto';
+import {z} from 'zod';
 import {
   hashPassword,
   loadDataKey,
@@ -94,7 +95,9 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
   assert.equal(acts.length, 1);
   const jar = await actor.signIn();
   assert.equal(
-    (await e.call(jar, 'GET', '/api/auth/me')).json.authenticated,
+    z
+      .object({authenticated: z.boolean()})
+      .parse((await e.call(jar, 'GET', '/api/auth/me')).json).authenticated,
     true,
     'still signs in after the change',
   );

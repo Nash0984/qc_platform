@@ -11,6 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {z} from 'zod';
 import {q} from '../server/db/client.js';
 import {bootWorld} from './support.js';
 import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
@@ -26,6 +27,11 @@ async function world(n = 8) {
     env.auth.principalOf(scenario.ids[role], 2, new Date());
   return {...env, P, scenario};
 }
+const caseData = z.record(z.string(), z.unknown());
+const taskData = z.object({
+  tasks: z.array(z.object({st: z.string(), k: z.string()})).optional(),
+  docs: z.array(z.object({st: z.string(), elem: z.number()})).optional(),
+});
 const byReviewNo = (db: Db) =>
   q<{id: string; review_no: string; data: string}>(
     db,
@@ -63,7 +69,7 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
     [2, 15000, [fx(B, neither, 15000)]],
   ];
   for (const [i, amt, findings] of set) {
-    const d = JSON.parse(rows[i].data);
+    const d = caseData.parse(JSON.parse(rows[i].data));
     d.findings = findings;
     await w.db.query(
       'UPDATE cases SET disposition=1::text, stage=4, item8=2, error_amount=$2, data=$3 WHERE id=$1',
@@ -252,7 +258,7 @@ test("DB-9.1: a reviewer's list shows every open task, missing document and noth
   );
   const expectedFor = (cases: typeof mineAll) =>
     cases.flatMap(c => {
-      const data = JSON.parse(c.data);
+      const data = taskData.parse(JSON.parse(c.data));
       return [
         ...(data.tasks ?? [])
           .filter((task: {st: string}) =>

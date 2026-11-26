@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Keeps the public glossary: versioned plain-language definitions of program terms for an agency. Staff draft an entry, send it for review, a second person approves it, and an approved entry can be retired. Each step writes an event row and an audit entry.
+ * @module domain/public_glossary
+ * @remarks
+ * Data handled: glossary text and source links, which are not personal data, and the staff user id of each author, approver and actor, which is kept with each version and event. No client data. Every query is limited to the agency id, and each write is audited.
+ * Access: human staff only. `language:manage` to list, save a draft and send it for review; `letter:approve` to approve or retire an entry and to list. The person who wrote an entry cannot approve it, unless the agency has a solo owner.
+ */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import type {AgencyConfig} from '../config.js';

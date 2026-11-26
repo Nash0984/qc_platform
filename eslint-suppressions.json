@@ -153,7 +153,7 @@
   },
   "portal/pages/alerts.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 8
+      "count": 7
     }
   },
   "portal/pages/board.tsx": {
@@ -990,14 +990,6 @@
       "count": 1
     }
   },
-  "test/case_analytics.verify.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
   "test/case_file.verify.test.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -1041,9 +1033,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 8
-    },
-    "@typescript-eslint/require-await": {
-      "count": 2
     }
   },
   "test/delaware.letters.test.ts": {
@@ -1184,10 +1173,10 @@
   },
   "test/income.verify.test.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 10
+      "count": 9
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 37
+      "count": 36
     }
   },
   "test/jurisdiction_rules.test.ts": {
@@ -1215,23 +1204,12 @@
       "count": 28
     }
   },
-  "test/labelled_cases.verify.test.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "test/letter_language.verify.test.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 10
     },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 14
+      "count": 13
     }
   },
   "test/letters.verify.test.ts": {
@@ -1522,14 +1500,6 @@
   },
   "test/workflow.test.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
-  "tools/demo/seed.ts": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
   }

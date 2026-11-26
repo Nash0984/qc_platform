@@ -3,7 +3,7 @@
 
 /**
  * @file Installs explicitly selected source rules into one disposable test database.
- * @module test/rule_fixture
+ * @module rule_fixture
  * @remarks
  * Data handled: selected rule records and their required jurisdiction chain.
  * Access: test code only; never called by application startup or deployment.

@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {createTestActor} from './actor_fixture.js';
+import {createTestActor, type TestActor} from './actor_fixture.js';
 import {installRuleFixture} from './rule_fixture.js';
 import {readRuleFiles} from '../server/rules/store.js';
 import {q} from '../server/db/client.js';
@@ -26,7 +26,7 @@ async function world() {
     env,
     readRuleFiles().map(({rule}) => rule),
   );
-  const actors = new Map();
+  const actors = new Map<string, TestActor>();
   const createActor = async (
     email: string,
     name: string,
@@ -120,7 +120,7 @@ async function world() {
   await env.svc.assign(supervisor.principal, caseA, reviewer1.id);
   await env.svc.assign(supervisor.principal, caseB, reviewer2.id);
   await env.svc.assign(supervisor2.principal, caseC, reviewer3.id);
-  const P = async (email: string) => actors.get(email).principal;
+  const P = (email: string) => Promise.resolve(actors.get(email)!.principal);
   const rows = await q<{
     id: string;
     case_number: string;
@@ -157,7 +157,7 @@ async function world() {
   };
   const jars = new Map<string, Jar>();
   for (const email of Object.keys(sees).concat('auditor@demo.example'))
-    jars.set(email, await actors.get(email).signIn());
+    jars.set(email, await actors.get(email)!.signIn());
   return {...env, P, sees, jars, all, own, num, actors};
 }
 
