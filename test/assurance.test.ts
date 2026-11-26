@@ -14,23 +14,28 @@ import assert from 'node:assert/strict';
 import {AssuranceService} from '../server/domain/assurance.js';
 import type {PageView} from '../server/domain/page_registry.js';
 import {agencyDay, apiEnv, failingDb} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 
-const QA = 'qa.contractor@demo.example';
 async function withContractor() {
   const e = await apiEnv();
-  await e.auth.createUser({
-    email: QA,
+  const rule = readRuleFiles().find(
+    entry => entry.rule.id === 'snap.param.shelter_threshold_pct',
+  )?.rule;
+  assert.ok(rule, 'the assurance view needs one actual rule edition');
+  await installRuleFixture(e, [rule]);
+  const contractor = await createTestActor(e, {
     name: 'Independent QA',
-    password: 'Demo-Passphrase-2026!',
     roles: ['qa_contractor'],
     office: 'QA Contractor',
   });
-  return e;
+  return {e, contractor};
 }
 
 test('the contractor reads all four sections', async () => {
-  const e = await withContractor();
-  const jar = await e.signin(QA);
+  const {e, contractor} = await withContractor();
+  const jar = await contractor.signIn();
   const me = (await e.call(jar, 'GET', '/api/auth/me')).json as {
     pages: PageView[];
   };
@@ -69,8 +74,8 @@ test('the contractor reads all four sections', async () => {
 });
 
 test('the contractor cannot read cases or write anything', async () => {
-  const e = await withContractor();
-  const jar = await e.signin(QA);
+  const {e, contractor} = await withContractor();
+  const jar = await contractor.signIn();
   assert.deepEqual(
     (await e.call(jar, 'GET', '/api/cases')).json,
     [],
@@ -101,9 +106,18 @@ test('the contractor cannot read cases or write anything', async () => {
 });
 
 test('other roles are refused, and every read and refusal is logged', async () => {
-  const e = await withContractor();
-  const rev = await e.signin('reviewer1@demo.example');
-  const jar = await e.signin(QA);
+  const {e, contractor} = await withContractor();
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewer = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const rev = await reviewer.signIn();
+  const jar = await contractor.signIn();
   const me = (await e.call(rev, 'GET', '/api/auth/me')).json as {
     pages: PageView[];
   };
@@ -125,7 +139,7 @@ test('other roles are refused, and every read and refusal is logged', async () =
 });
 
 test('a failed read of the feature switches stops the configuration section; it never shows no switches', async () => {
-  const e = await withContractor();
+  const {e, contractor} = await withContractor();
   const svc = new AssuranceService(
     // Only the switch read fails; every other query runs.
     failingDb(e.db, 'FROM feature_switches'),
@@ -133,11 +147,8 @@ test('a failed read of the feature switches stops the configuration section; it 
     e.audit,
     () => agencyDay(),
   );
-  const {id} = (
-    await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [QA])
-  ).rows[0];
   await assert.rejects(
-    svc.read(await e.auth.principalOf(id, 2, new Date()), 'configuration'),
+    svc.read(contractor.principal, 'configuration'),
     /database unavailable/,
   );
 });

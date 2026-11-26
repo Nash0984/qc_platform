@@ -6,13 +6,13 @@
  * @module cost_share.verify.test
  * @see DB-5
  * @remarks
- * Data handled: synthetic test data only (review facts in cents with no household data); the published rates are FNS tables stored in the repo.
+ * Data handled: isolated review facts in cents with no household data; the published rates are FNS tables stored in the repo.
  * Access: enforced by SampleService (statewide access); the tests run as the demo director.
  */
 import {afterEach, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {SampleService} from '../server/domain/sample_service.js';
 import {OfficialRates} from '../server/domain/official_rates.js';
 import type {Principal} from '../server/policy/permissions.js';
@@ -33,24 +33,23 @@ afterEach(() => {
 });
 function world() {
   return (shared ??= (async () => {
-    const {cfg, db, audit, auth, svc} = await bootWorld(c => {
+    const e = await apiEnv(c => {
       c.brand.jurisdictionId = 'DE';
     });
-    const seeded = await seedDemo(db, cfg, auth, svc, 2);
-    const dir: Principal = await auth.principalOf(
-      seeded.ids['director@demo.example'],
-      2,
-      new Date(),
-    );
+    const director = await createTestActor(e, {
+      email: 'director@example.test',
+      name: 'Test QC director',
+      roles: ['qc_director'],
+    });
     const sample = new SampleService(
-      db,
-      cfg,
-      audit,
+      e.db,
+      e.cfg,
+      e.audit,
       {paymentErrorFacts: async () => facts},
-      svc.qc,
+      e.svc.qc,
       new OfficialRates(),
     );
-    return {sample, dir};
+    return {sample, dir: director.principal};
   })());
 }
 /** One month, one review: `over` cents wrong out of 100,000 issued, and a frame of 1,000 cases. */

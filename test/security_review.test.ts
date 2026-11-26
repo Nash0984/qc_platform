@@ -6,15 +6,16 @@
  * @module security_review.test
  * @see S-9; S-19
  * @remarks
- * Data handled: synthetic test data only; evidence records are fabricated test entries.
- * Access: enforced by the service under test; the tests act as the demo security manager and a reviewer.
+ * Data handled: isolated test accounts and fabricated evidence records.
+ * Access: enforced by the service under test; tests use an explicit security manager and reviewer.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {bootWorld, agencyDay, failingDb} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv, agencyDay, failingDb} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {
   loadControls,
   renderReviewMarkdown,
@@ -83,18 +84,31 @@ test('S-9: a control marked implemented points to at least one test', () => {
 });
 
 async function world() {
-  const w = await bootWorld();
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 2);
+  const w = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(w);
+  const securityManager = await createTestActor(w, {
+    name: 'Test security manager',
+    roles: ['security_manager'],
+  });
+  const admin = await createTestActor(w, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
   const ops = new OpsService(w.db, w.cfg, w.audit);
   const review = new SecurityReviewService(w.db, w.cfg, w.audit, ops);
-  const P = (email: string) =>
-    w.auth.principalOf(seeded.ids[email], 2, new Date());
+  const ids = {
+    securityManager: securityManager.id,
+    admin: admin.id,
+    reviewerOne: scenario.ids.reviewerOne,
+  };
+  const P = (role: keyof typeof ids) =>
+    w.auth.principalOf(ids[role], 2, new Date());
   return {...w, ops, review, P};
 }
 
 test('S-19: the package has every review area, shows missing evidence as gaps, and flags provisional targets', async () => {
   const w = await world();
-  const r = await w.review.build(await w.P('securitymgr@demo.example'));
+  const r = await w.review.build(await w.P('securityManager'));
   assert.deepEqual(
     r.areas.map(a => a.id),
     ['physical', 'software-data', 'personnel', 'contingency', 'operating'],
@@ -124,15 +138,15 @@ test('S-19: a failed read of staff roles stops the package; it never shows the a
     w.ops,
   );
   await assert.rejects(
-    review.build(await w.P('securitymgr@demo.example')),
+    review.build(await w.P('securityManager')),
     /database unavailable/,
   );
 });
 
 test('S-19: evidence recorded through the ops service appears in the package and clears its gap', async () => {
   const w = await world();
-  const who = await w.P('securitymgr@demo.example');
-  await w.ops.recordEvidence(await w.P('admin@demo.example'), {
+  const who = await w.P('securityManager');
+  await w.ops.recordEvidence(await w.P('admin'), {
     kind: 'tls_scan',
     performedOn: agencyDay(),
     performedBy: 'Test Scanner',
@@ -151,8 +165,8 @@ test('S-19: evidence recorded through the ops service appears in the package and
 
 test('S-19: a failed scan shows as a gap, and the markdown document carries areas, gaps and access facts', async () => {
   const w = await world();
-  const who = await w.P('securitymgr@demo.example');
-  await w.ops.recordEvidence(await w.P('admin@demo.example'), {
+  const who = await w.P('securityManager');
+  await w.ops.recordEvidence(await w.P('admin'), {
     kind: 'encryption_check',
     performedOn: agencyDay(),
     performedBy: 'Test Scanner',
@@ -180,7 +194,7 @@ test('S-19: a failed scan shows as a gap, and the markdown document carries area
 test('S-19: only people with ops:read can export, a refusal is audited, and each export is on the audit chain', async () => {
   const w = await world();
   await assert.rejects(
-    async () => w.review.build(await w.P('reviewer1@demo.example')),
+    async () => w.review.build(await w.P('reviewerOne')),
     /permission/,
   );
   assert.ok(
@@ -190,7 +204,7 @@ test('S-19: only people with ops:read can export, a refusal is audited, and each
       )
     ).rows.length >= 1,
   );
-  await w.review.build(await w.P('securitymgr@demo.example'));
+  await w.review.build(await w.P('securityManager'));
   assert.ok(
     (
       await w.db.query<{1: unknown}>(
@@ -201,9 +215,12 @@ test('S-19: only people with ops:read can export, a refusal is audited, and each
 });
 
 test('S-19: the route returns the package as JSON and as a markdown file', async () => {
-  const {apiEnv} = await import('./support.js');
   const e = await apiEnv();
-  const jar = await e.signin('securitymgr@demo.example');
+  const securityManager = await createTestActor(e, {
+    name: 'Test security manager',
+    roles: ['security_manager'],
+  });
+  const jar = await securityManager.signIn();
   const j = await e.call(jar, 'GET', '/api/ops/security-review');
   assert.equal(j.status, 200);
   assert.equal(j.json.areas.length, 5);

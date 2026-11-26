@@ -4,13 +4,14 @@
  * @file Verifies explicit owner Clerk recovery preserves credentials, authorization and application MFA.
  * @module owner_clerk_recovery.test
  * @remarks
- * Data handled: synthetic emails, password hashes and provider identifiers in isolated test storage.
+ * Data handled: test emails, password hashes and provider identifiers in isolated test storage.
  * Access: exercises trusted operator recovery only; no real provider calls or account changes.
  */
 import assert from 'node:assert/strict';
 import {pbkdf2Sync} from 'node:crypto';
 import {test} from 'node:test';
 import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 import {hashPassword} from '../server/auth/crypto.js';
 import {claimSoftwareOwner} from '../server/auth/software_owner.js';
 import {ClerkAccounts} from '../server/auth/clerk.js';
@@ -50,21 +51,31 @@ test('trusted recovery is idempotent, owner-only, agency-bound and preserves MFA
     cfg.softwareOwnership.localSignIn = true;
     cfg.auth.password.pbkdf2Iterations = 210_000;
   });
-  // support.ts resets the shared synthetic database after every native subtest.
+  // support.ts resets the isolated database after every native subtest.
   // Keep these sequential checks inside one test-owned fixture.
   const check = async (label: string, run: () => Promise<void>) => {
     t.diagnostic(label);
     await run();
   };
-  const email = 'admin@demo.example';
+  const ownerActor = await createTestActor(e, {
+    email: 'owner@example.test',
+    name: 'Test software owner',
+    roles: ['system_admin'],
+  });
+  const ordinaryActor = await createTestActor(e, {
+    email: 'policy@example.test',
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const email = ownerActor.email;
   const args = {
     email,
-    issuer: 'https://synthetic-owner.clerk.accounts.dev',
+    issuer: 'https://test-owner.clerk.accounts.dev',
     confirm: true as const,
     createIfMissing: true,
   };
   const identity: OwnerClerkIdentity = {
-    id: 'user_syntheticowner',
+    id: 'user_testowner',
     banned: false,
     locked: false,
     verifiedEmails: [email],
@@ -90,9 +101,9 @@ test('trusted recovery is idempotent, owner-only, agency-bound and preserves MFA
     recoverOwnerClerk(e.db, e.audit, agency, provider, {...args, ...overrides});
   try {
     await claimSoftwareOwner(e.db, e.audit, e.cfg.agencyId, email);
-    // Enroll the same synthetic passkey flow normal sign-in uses before recovery.
-    await e.signin(email);
-    const ownerId = e.seeded.ids[email];
+    // Enroll the same passkey flow normal sign-in uses before recovery.
+    await ownerActor.signIn();
+    const ownerId = ownerActor.id;
     const before = (
       await e.db.query(
         'SELECT password_hash,status,must_change_password FROM users WHERE id=$1',
@@ -116,7 +127,7 @@ test('trusted recovery is idempotent, owner-only, agency-bound and preserves MFA
       'ordinary accounts and other agencies cannot invoke owner recovery',
       async () => {
         await assert.rejects(
-          recover({email: 'policy@demo.example'}),
+          recover({email: ordinaryActor.email}),
           /software owner/,
         );
         await assert.rejects(recover({}, 'another-agency'), /software owner/);
@@ -157,7 +168,7 @@ test('trusted recovery is idempotent, owner-only, agency-bound and preserves MFA
             e.cfg.agencyId,
             args.issuer,
             identity.id,
-            e.seeded.ids['policy@demo.example'],
+            ordinaryActor.id,
           ],
         );
         try {
@@ -231,7 +242,7 @@ test('trusted recovery is idempotent, owner-only, agency-bound and preserves MFA
           {
             issuer: args.issuer,
             subject: identity.id,
-            sessionId: 'sess_synthetic',
+            sessionId: 'sess_test',
             expiresAt: new Date(Date.now() + 60_000),
           },
           {},

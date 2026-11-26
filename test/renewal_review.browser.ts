@@ -6,9 +6,9 @@ import {cpSync, mkdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {attachApplication} from './browser_transport.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
+import {createTestActor} from './actor_fixture.js';
 
 test('a signed-in director sees cited Medicaid and CHIP discrepancies and can recheck corrected records', async t => {
   assert.ok(
@@ -18,11 +18,16 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
       'TEST_DATABASE_URL',
       'TEST_DATABASE_URL_DIRECT',
     ].every(key => !process.env[key]),
-    'Browser checks require isolated synthetic storage.',
+    'Browser checks require isolated test storage.',
   );
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'AL';
   });
+  const director = await createTestActor(e, {
+    name: 'Test Medicaid reviewer',
+    roles: ['qc_director'],
+  });
+  assert.ok(director.password);
   t.after(async () => {
     await e.app.close();
     await e.db.close();
@@ -52,8 +57,8 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
     },
   });
   await page.goto(BASE_URL);
-  await page.getByLabel('Email', {exact: true}).fill('director@demo.example');
-  await page.getByLabel('Password', {exact: true}).fill(DEMO_PASSWORD);
+  await page.getByLabel('Email', {exact: true}).fill(director.email);
+  await page.getByLabel('Password', {exact: true}).fill(director.password);
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await page
     .getByRole('button', {

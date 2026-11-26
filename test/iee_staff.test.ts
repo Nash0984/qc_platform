@@ -6,13 +6,15 @@
  * @module iee_staff.test
  * @see QC Policy Memo 16-02
  * @remarks
- * Data handled: synthetic test data only (invented staff ids and case numbers).
+ * Data handled: isolated test accounts and invented staff ids and case numbers.
  * Access: enforced by the services under test.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {randomBytes} from 'node:crypto';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 
 const GROUPS = {
   'iee-workers': ['iee_worker'],
@@ -21,11 +23,11 @@ const GROUPS = {
 };
 type World = Awaited<ReturnType<typeof world>>;
 async function world() {
-  const w = await bootWorld(c => {
+  const w = await apiEnv(c => {
     c.brand.jurisdictionId = 'DE';
     c.auth.idpRoleMapping.map = GROUPS;
   });
-  const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 4);
+  const scenario = await createCaseEligibilityScenario(w, {caseCount: 4});
   const mk = async (
     email: string,
     roles: string[],
@@ -38,7 +40,7 @@ async function world() {
       roles,
       staffRef,
       viaIdp: true,
-      password: 'Correct-Horse-9!x',
+      password: randomBytes(32).toString('base64url'),
     });
     if (manager)
       await w.db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [
@@ -48,10 +50,15 @@ async function world() {
     return w.auth.principalOf(id, 2, new Date());
   };
   const sup = await mk('sup@iee.example', ['iee_supervisor'], 'S1');
+  const qcSupervisor = await w.auth.principalOf(
+    scenario.ids.supervisor,
+    2,
+    new Date(),
+  );
   const a = await mk('a@iee.example', ['iee_worker'], 'W1', 'S1');
   const b = await mk('b@iee.example', ['iee_worker'], 'W2', 'S1');
   const other = await mk('c@iee.example', ['iee_worker'], 'W3', 'S9');
-  const [c0, c1, c2, c3] = seeded.caseIds;
+  const [c0, c1, c2, c3] = scenario.caseIds;
   const finding = {elem: 311, nature: 41, cause: 2, finding: 2, amount: 100};
   const put = async (
     id: string,
@@ -72,7 +79,17 @@ async function world() {
   await put(c1, 'W2', true, false);
   await put(c2, 'W3', true, true);
   await put(c3, 'W1', false, true);
-  return {...w, seeded, sup, a, b, other, ids: {c0, c1, c2, c3}, mk};
+  return {
+    ...w,
+    scenario,
+    sup,
+    qcSupervisor,
+    a,
+    b,
+    other,
+    ids: {c0, c1, c2, c3},
+    mk,
+  };
 }
 
 test('an eligibility worker sees only their own cases that have been sent to FNA, with findings', async () => {
@@ -126,29 +143,22 @@ test('a worker with no staff id gets a plain 409, not an empty list', async () =
 
 test('other roles cannot read staff findings', async () => {
   const w = await world();
-  const rev = await w.auth.principalOf(
-    w.seeded.ids['supervisor@demo.example'],
-    2,
-    new Date(),
-  );
-  await assert.rejects(() => w.svc.staffFindings(rev));
+  await assert.rejects(() => w.svc.staffFindings(w.qcSupervisor));
 });
 
 test('an administrator cannot hand out the eligibility staff roles', async () => {
   const w = await world();
   await assert.rejects(
     () =>
-      w.auth.createUser({
+      createTestActor(w, {
         email: 'x@demo.example',
-        name: 'x',
+        name: 'Test ineligible role assignment',
         roles: ['iee_worker'],
-        password: 'Correct-Horse-9!x',
       }),
     (e: {code?: string}) => e.code === 'iee_role_from_idp',
   );
-  const id = w.seeded.ids['supervisor@demo.example'];
   await assert.rejects(
-    () => w.auth.setRoles(id, ['iee_supervisor'], 'admin'),
+    () => w.auth.setRoles(w.sup.id, ['iee_supervisor'], 'admin'),
     (e: {code?: string}) => e.code === 'iee_role_from_idp',
   );
 });

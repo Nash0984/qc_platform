@@ -5,13 +5,14 @@
  * @file Tests case documents end to end: hashed and versioned storage, requirements as reviewed data, human verification, period-based staleness, and the retention lifecycle with hold and two-person disposal.
  * @module documents.test
  * @remarks
- * Data handled: synthetic test data only (fabricated document bytes); checks content hashes detect altered bytes.
+ * Data handled: test-only records and fabricated document bytes; checks content hashes detect altered bytes.
  * Access: enforced by the services under test; the tests run as uploader, verifier and administrator roles.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {apiEnv, bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {DocumentService} from '../server/domain/documents/service.js';
 import {DocumentRequirementService} from '../server/domain/documents/requirements.js';
 import {DocumentRetentionService} from '../server/domain/documents/retention.js';
@@ -35,20 +36,37 @@ const plusDays = (ymd: string, n: number) =>
 const KEEP_ENDS = plusDays('2026-10-14', KEEP_DAYS);
 
 async function world(today = '2026-10-14') {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
+  const policy = await createTestActor(e, {
+    name: 'Test policy staff',
+    roles: ['policy_staff'],
+  });
+  const admin = await createTestActor(e, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
+  const ids = {
+    reviewerOne: scenario.ids.reviewerOne,
+    reviewerTwo: scenario.ids.reviewerTwo,
+    supervisor: scenario.ids.supervisor,
+    director: scenario.ids.director,
+    policy: policy.id,
+    admin: admin.id,
+  };
+  const P = (role: keyof typeof ids): Promise<Principal> =>
+    e.auth.principalOf(ids[role], 2, new Date());
   let now = today;
-  const docs = new DocumentService(db, cfg, audit, () => now);
+  const docs = new DocumentService(e.db, e.cfg, e.audit, () => now);
   return {
     docs,
-    requirements: new DocumentRequirementService(db, cfg, docs),
-    retention: new DocumentRetentionService(db, cfg, docs, () => now),
-    svc,
-    db,
-    audit,
+    requirements: new DocumentRequirementService(e.db, e.cfg, docs),
+    retention: new DocumentRetentionService(e.db, e.cfg, docs, () => now),
+    svc: e.svc,
+    db: e.db,
+    audit: e.audit,
     P,
+    agencyId: e.cfg.agencyId,
     setToday: (d: string) => {
       now = d;
     },
@@ -70,11 +88,16 @@ const upload = (
     ...over,
   });
 async function approveWork(w: Awaited<ReturnType<typeof world>>) {
-  const policy = await w.P('policy@demo.example'),
-    dir = await w.P('director@demo.example');
-  const id = (await w.requirements.listRequirements(policy)).find(
-    r => r.code === 'EXEMPT.WRK',
-  )!.id;
+  const policy = await w.P('policy'),
+    dir = await w.P('director');
+  const {id} = await w.requirements.createRequirement(policy, {
+    code: 'EXEMPT.WRK',
+    kind: 'exemption',
+    title: 'Qualifying work exemption',
+    plainLanguage: 'Bring proof of the qualifying work exemption.',
+    acceptedTypes: ['PAYSTUB'],
+    maxAgeDays: 60,
+  });
   await w.requirements.approveRequirement(dir, id, {
     basis: '7 CFR 273.24',
     sourceId: 'ecfr-7cfr-273',
@@ -84,8 +107,8 @@ async function approveWork(w: Awaited<ReturnType<typeof world>>) {
 
 test('documents: stored with a hash, versioned, case-gated, type-checked, and read back only if the bytes still match', async () => {
   const w = await world();
-  const r1 = await w.P('reviewer1@demo.example'),
-    r2 = await w.P('reviewer2@demo.example');
+  const r1 = await w.P('reviewerOne'),
+    r2 = await w.P('reviewerTwo');
   const mine = (await w.svc.list(r1)).map(c => c.id);
   const up = await upload(w, r1, mine[0]);
   assert.equal(up.version, 1);
@@ -175,25 +198,33 @@ test('documents: stored with a hash, versioned, case-gated, type-checked, and re
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test('requirements: recovered rows are candidates, approval needs a second person and a verbatim stored-source quote, and only approved ones count', async () => {
+test('requirements: a new candidate needs independent approval and a verbatim stored-source quote before it counts', async () => {
   const w = await world();
-  const policy = await w.P('policy@demo.example'),
-    dir = await w.P('director@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const policy = await w.P('policy'),
+    dir = await w.P('director'),
+    r1 = await w.P('reviewerOne');
   const mine = (await w.svc.list(r1)).map(c => c.id);
+  const {id: workRequirementId} =
+    await w.requirements.createRequirement(policy, {
+      code: 'EXEMPT.WRK',
+      kind: 'exemption',
+      title: 'Qualifying work exemption',
+      plainLanguage: 'Bring proof of the qualifying work exemption.',
+      acceptedTypes: ['PAYSTUB'],
+      maxAgeDays: 60,
+    });
   const reqs = await w.requirements.listRequirements(policy);
-  assert.ok(
-    reqs.length >= 8 &&
-      reqs.every(r => r.status === 'candidate' && r.origin === 'recovered'),
-  );
+  assert.equal(reqs.length, 1);
+  assert.equal(reqs[0].status, 'candidate');
+  assert.equal(reqs[0].origin, 'authored');
   assert.deepEqual(
     (await w.docs.checklist(r1, mine[0])).items,
     [],
     'nothing unreviewed is treated as required',
   );
-  assert.ok((await w.docs.checklist(r1, mine[0])).notInForce.length >= 8);
+  assert.equal((await w.docs.checklist(r1, mine[0])).notInForce.length, 1);
 
-  const wrk = reqs.find(r => r.code === 'EXEMPT.WRK')!;
+  const wrk = reqs[0];
   await assert.rejects(
     w.requirements.approveRequirement(r1, wrk.id, {
       basis: 'x',
@@ -260,7 +291,11 @@ test('requirements: recovered rows are candidates, approval needs a second perso
     /Already approved/,
   );
 
-  await approveWork(w);
+  await w.requirements.approveRequirement(dir, workRequirementId, {
+    basis: '7 CFR 273.24',
+    sourceId: 'ecfr-7cfr-273',
+    quote: QUOTE,
+  });
   const cl = await w.docs.checklist(r1, mine[0], {codes: ['EXEMPT.WRK']});
   assert.deepEqual(
     cl.items.map(i => [i.code, i.status]),
@@ -271,8 +306,8 @@ test('requirements: recovered rows are candidates, approval needs a second perso
 
 test('verification: a person other than the uploader decides; staleness runs from the document period; a new version needs a fresh look', async () => {
   const w = await world();
-  const r1 = await w.P('reviewer1@demo.example'),
-    sup = await w.P('supervisor@demo.example');
+  const r1 = await w.P('reviewerOne'),
+    sup = await w.P('supervisor');
   const mine = (await w.svc.list(r1)).map(c => c.id);
   const caseId = mine[0];
   await approveWork(w);
@@ -341,7 +376,7 @@ test('verification: a person other than the uploader decides; staleness runs fro
   assert.equal((await status('2026-10-14')).status, 'verified');
 
   // A document with no period cannot be called current when the requirement goes stale.
-  const noPeriod = await w.P('reviewer1@demo.example');
+  const noPeriod = await w.P('reviewerOne');
   const c2 = mine[1];
   const d2 = await upload(w, noPeriod, c2, {periodEnd: undefined});
   await w.docs.verify(sup, c2, {...v, documentId: d2.documentId});
@@ -360,9 +395,9 @@ test('verification: a person other than the uploader decides; staleness runs fro
 
 test('lifecycle: retention marks only what is due, a hold stops disposal, a second person approves, and the log keeps hashes without content', async () => {
   const w = await world();
-  const r1 = await w.P('reviewer1@demo.example'),
-    sup = await w.P('supervisor@demo.example'),
-    dir = await w.P('director@demo.example');
+  const r1 = await w.P('reviewerOne'),
+    sup = await w.P('supervisor'),
+    dir = await w.P('director');
   const mine = (await w.svc.list(r1)).map(c => c.id);
   const a = await upload(w, r1, mine[0]);
   const b = await upload(w, r1, mine[0], {
@@ -471,8 +506,8 @@ test('lifecycle: retention marks only what is due, a hold stops disposal, a seco
 
 test('lifecycle: the proposer cannot approve their own disposal', async () => {
   const w = await world('2026-10-14');
-  const r1 = await w.P('reviewer1@demo.example'),
-    sup = await w.P('supervisor@demo.example');
+  const r1 = await w.P('reviewerOne'),
+    sup = await w.P('supervisor');
   const mine = (await w.svc.list(r1)).map(c => c.id);
   const a = await upload(w, r1, mine[0]);
   w.setToday(plusDays(KEEP_ENDS, 79));
@@ -487,7 +522,7 @@ test('lifecycle: the proposer cannot approve their own disposal', async () => {
     w.retention.decideDisposal(sup, prop.id, true),
     /requires doc:dispose:approve/,
   );
-  const dir = await w.P('director@demo.example');
+  const dir = await w.P('director');
   const rej = await w.retention.decideDisposal(
     dir,
     prop.id,
@@ -508,11 +543,22 @@ test('lifecycle: the proposer cannot approve their own disposal', async () => {
 
 test('sources: nothing goes live without a checked legal basis, and readiness is a reasoned decision by the administrator', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example'),
-    dir = await w.P('director@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const admin = await w.P('admin'),
+    dir = await w.P('director'),
+    r1 = await w.P('reviewerOne');
+  await w.db.query(
+    'INSERT INTO verification_sources (agency_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ($1,$2,$3,$4,$5,$6)',
+    [
+      w.agencyId,
+      'state_wage_database',
+      'State wage database',
+      'Agency-selected source for employment verification',
+      'Request documents or use another approved source',
+      'Agency configures and validates its connection',
+    ],
+  );
   const list = await w.requirements.listSources(dir);
-  assert.equal(list.length, 6);
+  assert.equal(list.length, 1);
   assert.ok(list.every(s => s.readiness === 'unconfigured' && !s.basisChecked));
   await assert.rejects(
     w.requirements.setReadiness(admin, 'state_wage_database', {
@@ -522,8 +568,8 @@ test('sources: nothing goes live without a checked legal basis, and readiness is
     /legal basis is checked/,
   );
   await w.requirements.setReadiness(admin, 'state_wage_database', {
-    readiness: 'sandbox',
-    reason: 'Testing with synthetic data',
+      readiness: 'sandbox',
+      reason: 'Testing with fabricated test data',
   });
   await assert.rejects(
     w.requirements.setReadiness(r1, 'state_wage_database', {
@@ -596,7 +642,11 @@ test('document kinds: every kind has a written name that a person can read, and 
 
 test('GET /api/document-types gives each kind with its written name', async () => {
   const e = await apiEnv();
-  const jar = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e);
+  const jar = await e.signin(
+    scenario.emails.reviewerOne,
+    scenario.password,
+  );
   const r = await e.call(jar, 'GET', '/api/document-types');
   assert.equal(r.status, 200);
   assert.deepEqual(
@@ -611,10 +661,14 @@ test('an upload over the old 14 MB body still reaches the size check when the ag
   const e = await apiEnv(c => {
     c.documents.maxUploadBytes = MAX;
   });
-  const jar = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e);
+  const jar = await e.signin(
+    scenario.emails.reviewerOne,
+    scenario.password,
+  );
   const {rows} = await e.db.query<{id: string}>(
-    "SELECT c.id FROM cases c JOIN users u ON u.id=c.reviewer_id WHERE c.agency_id=$1 AND u.email='reviewer1@demo.example' ORDER BY c.id LIMIT 1",
-    [e.cfg.agencyId],
+    'SELECT id FROM cases WHERE agency_id=$1 AND reviewer_id=$2 ORDER BY id LIMIT 1',
+    [e.cfg.agencyId, scenario.ids.reviewerOne],
   );
   const send = (bytes: number) =>
     e.call(jar, 'POST', `/api/cases/${rows[0].id}/documents`, {

@@ -5,8 +5,8 @@
  * @file Tests uploads against a stand-in ClamAV server and, during the verified preview startup, the real loopback ClamAV TLS scanner: clean files are stored, EICAR is refused before storage, unavailable scanners fail closed, and production must name a TLS scanner on outboundHosts.
  * @module virus_scan.test
  * @remarks
- * Data handled: synthetic test records and fabricated document bytes only, including the harmless EICAR test string.
- * Access: uploads run as a seeded demo reviewer in an isolated test database; live scanner integration is restricted to the local preview TLS endpoint.
+ * Data handled: isolated test records and fabricated document bytes, including the harmless EICAR test string.
+ * Access: uploads run as an explicitly created reviewer in a disposable database; live scanner integration is restricted to the local preview TLS endpoint.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,8 +17,9 @@ import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createSecureContext, createServer as createTlsServer} from 'node:tls';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {DocumentService} from '../server/domain/documents/service.js';
 import {
   readReply,
@@ -51,8 +52,7 @@ const PROD_MS = 30_000;
 /** HTTP statuses the upload must answer with. */
 const UNPROCESSABLE = 422;
 const UNAVAILABLE = 503;
-/** Cases the demo seed makes, and the sign-in level the principal holds. */
-const SEED_CASES = 6;
+/** The sign-in level the principal holds. */
 const SIGN_IN_LEVEL = 2;
 
 /** The file inside an INSTREAM request that starts at `at`, or null while more bytes are due. */
@@ -317,23 +317,23 @@ test('over TLS the scanner gets the host name (SNI), an untrusted certificate st
 });
 
 test('upload: a clean file is saved; a virus is refused, logged and never stored; a silent scanner refuses the upload', async () => {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, SEED_CASES);
-  const r1 = await auth.principalOf(
-    seeded.ids['reviewer1@demo.example'],
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
+  const r1 = await e.auth.principalOf(
+    scenario.ids.reviewerOne,
     SIGN_IN_LEVEL,
     new Date(),
   );
-  const caseId = (await svc.list(r1))[0].id;
+  const caseId = (await e.svc.list(r1))[0].id;
   const docsWith = (url: string, host: string) =>
     new DocumentService(
-      db,
+      e.db,
       {
-        ...cfg,
-        outboundHosts: [...cfg.outboundHosts, host],
-        documents: {...cfg.documents, virusScan: {url, timeoutMs: SHORT_MS}},
+        ...e.cfg,
+        outboundHosts: [...e.cfg.outboundHosts, host],
+        documents: {...e.cfg.documents, virusScan: {url, timeoutMs: SHORT_MS}},
       },
-      audit,
+      e.audit,
       () => '2026-10-14',
     );
   const file = (text: string) => ({
@@ -347,7 +347,7 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
   const stored = async () =>
     Number(
       (
-        await db.query<{n: number}>(
+        await e.db.query<{n: number}>(
           'SELECT count(*)::int AS n FROM case_document_versions',
         )
       ).rows[0].n,
@@ -357,12 +357,12 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
   try {
     const docs = docsWith(c.url, c.host);
     const before = await stored();
-    const withoutScanner = {...cfg, documents: {...cfg.documents}};
+    const withoutScanner = {...e.cfg, documents: {...e.cfg.documents}};
     delete withoutScanner.documents.virusScan;
     const noScannerDocs = new DocumentService(
-      db,
+      e.db,
       withoutScanner,
-      audit,
+      e.audit,
       () => '2026-10-14',
     );
     await assert.rejects(
@@ -393,7 +393,7 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
       'the file with a virus is not saved',
     );
     const row = (
-      await db.query<{detail: string; resource_id: string}>(
+      await e.db.query<{detail: string; resource_id: string}>(
         "SELECT detail, resource_id FROM audit_log WHERE action='document.virus_found'",
       )
     ).rows;
@@ -425,7 +425,7 @@ test('upload: a clean file is saved; a virus is refused, logged and never stored
 });
 
 test(
-  'live preview ClamAV stores a clean synthetic upload and rejects EICAR before storage',
+  'live preview ClamAV stores a clean test upload and rejects EICAR before storage',
   {
     skip: !process.env.QCP_PREVIEW_CLAMAV_URL
       ? 'only runs from the verified local preview-scanner startup'
@@ -437,7 +437,7 @@ test(
     assert.equal(
       url,
       'tls://127.0.0.1:3310',
-      'the integration test may only send synthetic data to the local TLS scanner',
+      'the integration test may only send test data to the local TLS scanner',
     );
     assert.equal(host, '127.0.0.1:3310');
     assert.ok(
@@ -456,21 +456,26 @@ test(
       'the test must use its isolated embedded database',
     );
 
-    const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-      c.documents.virusScan = {url, timeoutMs: PROD_MS};
-      c.outboundHosts = [...new Set([...c.outboundHosts, host])];
-    }, 'demo');
-    const seeded = await seedDemo(db, cfg, auth, svc, SEED_CASES);
-    const reviewer = await auth.principalOf(
-      seeded.ids['reviewer1@demo.example'],
+    const e = await apiEnv(
+      c => {
+        c.documents.virusScan = {url, timeoutMs: PROD_MS};
+        c.outboundHosts = [...new Set([...c.outboundHosts, host])];
+      },
+      undefined,
+      undefined,
+      'demo',
+    );
+    const scenario = await createCaseEligibilityScenario(e);
+    const reviewer = await e.auth.principalOf(
+      scenario.ids.reviewerOne,
       SIGN_IN_LEVEL,
       new Date(),
     );
-    const caseId = (await svc.list(reviewer))[0]?.id;
-    assert.ok(caseId, 'the synthetic reviewer must have a synthetic case');
-    const docs = new DocumentService(db, cfg, audit, () => '2026-10-14');
+    const caseId = (await e.svc.list(reviewer))[0]?.id;
+    assert.ok(caseId, 'the test reviewer must have an assigned case');
+    const docs = new DocumentService(e.db, e.cfg, e.audit, () => '2026-10-14');
     const cleanBytes = Buffer.from(
-      '%PDF-1.4\nQC Platform synthetic clean scanner upload\n',
+      '%PDF-1.4\nQC Platform test clean scanner upload\n',
     );
     const upload = (
       fileName: string,
@@ -479,20 +484,20 @@ test(
     ) =>
       docs.upload(reviewer, caseId, {
         docType: 'PAYSTUB',
-        title: 'Synthetic scanner check',
+        title: 'Test scanner check',
         fileName,
         mediaType,
         contentBase64: bytes.toString('base64'),
         periodEnd: '2026-10-01',
       });
     const counts = async () => {
-      const documents = await db.query<{n: number}>(
+      const documents = await e.db.query<{n: number}>(
         'SELECT count(*)::int AS n FROM case_documents WHERE case_id=$1',
         [caseId],
       );
-      const versions = await db.query<{n: number}>(
+      const versions = await e.db.query<{n: number}>(
         'SELECT count(*)::int AS n FROM case_document_versions WHERE agency_id=$1',
-        [cfg.agencyId],
+        [e.cfg.agencyId],
       );
       return {
         documents: Number(documents.rows[0].n),
@@ -501,7 +506,7 @@ test(
     };
 
     const before = await counts();
-    const clean = await upload('synthetic-clean.pdf', cleanBytes);
+    const clean = await upload('test-clean.pdf', cleanBytes);
     assert.equal(clean.version, 1);
     assert.deepEqual(await counts(), {
       documents: before.documents + 1,
@@ -515,7 +520,7 @@ test(
 
     const afterClean = await counts();
     await assert.rejects(
-      upload('synthetic-eicar.txt', Buffer.from(EICAR), 'text/plain'),
+      upload('test-eicar.txt', Buffer.from(EICAR), 'text/plain'),
       (error: Error) => {
         assert.equal((error as {code?: string}).code, 'virus_found');
         assert.equal((error as {status?: number}).status, UNPROCESSABLE);
@@ -527,7 +532,7 @@ test(
       afterClean,
       'the rejected EICAR upload must create neither a document nor a version',
     );
-    const stored = await db.query<{content: Buffer}>(
+    const stored = await e.db.query<{content: Buffer}>(
       'SELECT v.content FROM case_document_versions v JOIN case_documents d ON d.id=v.document_id WHERE d.case_id=$1',
       [caseId],
     );
@@ -541,22 +546,23 @@ test(
 );
 
 test('asynchronous scans remain quarantined through outages, recover idempotently, and never release infected files', async t => {
-  const e = await bootWorld();
+  const e = await apiEnv();
   t.after(async () => {
     await e.app.close();
     await e.db.close();
   });
-  const seeded = await seedDemo(e.db, e.cfg, e.auth, e.svc, SEED_CASES);
+  const scenario = await createCaseEligibilityScenario(e);
   const reviewer = await e.auth.principalOf(
-    seeded.ids['reviewer1@demo.example'],
+    scenario.ids.reviewerOne,
     SIGN_IN_LEVEL,
     new Date(),
   );
-  const administrator = await e.auth.principalOf(
-    seeded.ids['admin@demo.example'],
-    SIGN_IN_LEVEL,
-    new Date(),
-  );
+  const administrator = (
+    await createTestActor(e, {
+      name: 'Test system administrator',
+      roles: ['system_admin'],
+    })
+  ).principal;
   const caseId = (await e.svc.list(reviewer))[0].id;
   let nextVerdict: 'pending' | 'clean' | 'virus_found' = 'pending';
   let reference = 0;

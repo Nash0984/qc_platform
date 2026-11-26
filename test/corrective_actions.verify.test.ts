@@ -6,13 +6,13 @@
  * @module corrective_actions.verify.test
  * @see X-2.7; X-18.1; X-18.2; X-18.4; 7 CFR 275.16(b)
  * @remarks
- * Data handled: synthetic test data only (made-up plan titles and users).
+ * Data handled: isolated test records with made-up plan titles and users.
  * Access: runs as a policy staff user (ca:write), a second policy staff user and a State QC director for approval, and a QC reviewer owner.
  */
 import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {bootWorld, agencyDay} from './support.js';
-import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 import {
   CorrectiveActionService,
   correctiveActionTriggers,
@@ -59,11 +59,10 @@ async function world() {
     auth.createUser({
       email,
       name: email,
-      password: DEMO_PASSWORD,
+      password: `${randomBytes(24).toString('base64url')}Aa9!`,
       roles,
       office: 'Test Office',
       supervisorId,
-      provisionedBy: 'seed',
     });
   const supId = await mk('sup@t.example', ['qc_supervisor']);
   const ownerId = await mk('owner@t.example', ['qc_reviewer'], supId);
@@ -80,11 +79,7 @@ async function world() {
       db,
       cfg,
       audit,
-      new QcRules(
-        ruleSetFromSourceFiles(),
-        cfg.brand.jurisdictionId,
-        cfg.solverTimeoutMs,
-      ),
+      new QcRules(RULES, US, cfg.solverTimeoutMs),
     ),
     audit,
     alerts: new AlertService(db, cfg, audit),

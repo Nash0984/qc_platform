@@ -6,18 +6,17 @@
  * @module case_file.verify.test
  * @see DB-10
  * @remarks
- * Data handled: synthetic test data only (demo household, fabricated finding, contact and document text); the PDF is read in memory and not written to disk.
+ * Data handled: isolated test records and fabricated finding, contact and document text; the PDF is read in memory and not written to disk.
  * Access: enforced by CaseService and DocumentService; the tests run as the assigned reviewer and as a reviewer without the case.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
 import {q} from '../server/db/client.js';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {CaseFileService} from '../server/domain/case_file.js';
 import {DocumentService} from '../server/domain/documents/service.js';
-import type {Principal} from '../server/policy/permissions.js';
 
 /** The text a PDF draws: every compressed page stream is opened and the strings of its text-show operators are joined, one line per operator. */
 function pdfText(pdf: Buffer): string {
@@ -55,15 +54,17 @@ function pdfText(pdf: Buffer): string {
 const PDF = (s = 'a') => Buffer.from(`%PDF-1.4 ${s}`).toString('base64');
 
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
-  const seeded = await seedDemo(db, cfg, auth, svc, 4);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
-  const docs = new DocumentService(db, cfg, audit, () => '2026-10-14');
-  const file = new CaseFileService(db, cfg, audit, svc, docs);
-  const rev = await P('reviewer1@demo.example');
-  const mine = (await svc.list(rev))[0];
-  return {cfg, db, svc, docs, file, rev, mine, P};
+  const e = await apiEnv();
+  const scenario = await createCaseEligibilityScenario(e);
+  const docs = new DocumentService(e.db, e.cfg, e.audit, () => '2026-10-14');
+  const file = new CaseFileService(e.db, e.cfg, e.audit, e.svc, docs);
+  const rev = await e.auth.principalOf(
+    scenario.ids.reviewerOne,
+    2,
+    new Date(),
+  );
+  const mine = (await e.svc.list(rev))[0];
+  return {...e, docs, file, rev, mine};
 }
 
 test('DB-10.1: the PDF holds the findings, contacts and document list of the case, with the case number and a not-complete stamp', async () => {

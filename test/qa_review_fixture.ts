@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Starts one drawn QA review in tests, assigned to the first demo reviewer, and returns its case and review ids.
+ * @file Starts one drawn QA review in tests, assigned to the named test reviewer, and returns its case and review ids.
  * @module qa_review_fixture
  * @remarks
- * Data handled: synthetic test data only.
+ * Data handled: isolated test records only.
  * Access: none - test helper.
  */
 import type {Principal} from '../server/policy/permissions.js';
@@ -23,10 +23,11 @@ const QA_EW = {
   util: 15000,
   homeless: false,
 };
-/** A supervisor starts one drawn QA review (assigned to reviewer1) and gets back its case. The world needs `P`, `qa` (QaSamplingService), `reviews` (QaReviewService) and `seeded`. */
+/** A supervisor starts one drawn QA review assigned to the named reviewer and gets back its case. */
 export async function startQaReview(
   w: {
-    P: (email: string) => Promise<Principal>;
+    P: (role: 'supervisor') => Promise<Principal>;
+    reviewerId: string;
     qa: {
       reviews(
         p: Principal,
@@ -36,22 +37,21 @@ export async function startQaReview(
     reviews: {
       start(p: Principal, id: string, b: unknown): Promise<{caseId: string}>;
     };
-    seeded: {ids: Record<string, string>};
   },
   period: string,
   caseRef: string,
   office = 'North',
 ) {
-  const sup = await w.P('supervisor@demo.example');
+  const sup = await w.P('supervisor');
   const rv = (await w.qa.reviews(sup, period)).reviews.find(
     r => r.caseRef === caseRef,
   )!;
   const {caseId} = await w.reviews.start(sup, rv.id, {
-    reviewerId: w.seeded.ids['reviewer1@demo.example'],
+    reviewerId: w.reviewerId,
     caseNumber: caseRef,
     type: 'Active',
     office,
-    head: 'Synthetic household',
+    head: 'Test household',
     program: 'SNAP',
     participation: 'Participating',
     ew: QA_EW,

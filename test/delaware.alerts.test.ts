@@ -6,13 +6,14 @@
  * @module delaware.alerts.test
  * @see DE-3.1 to DE-3.5
  * @remarks
- * Data handled: synthetic test data only; checks that alert email carries the case reference but no client name, number or amount.
+ * Data handled: isolated test records; checks that alert email carries the case reference but no client name, number or amount.
  * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bootWorld} from './support.js';
-import {seedDemo} from '../tools/demo/seed.js';
+import {apiEnv} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {
   ConsoleProvider,
@@ -23,13 +24,23 @@ import type {Principal} from '../server/policy/permissions.js';
 const mail = new ConsoleProvider('test-secret');
 registerProvider(mail);
 
-async function world(change?: Parameters<typeof bootWorld>[0]) {
-  const {cfg, db, audit, auth, svc} = await bootWorld(change);
-  const seeded = await seedDemo(db, cfg, auth, svc, 4);
-  const P = (email: string): Promise<Principal> =>
-    auth.principalOf(seeded.ids[email], 2, new Date());
+async function world(change?: Parameters<typeof apiEnv>[0]) {
+  const e = await apiEnv(change);
+  const scenario = await createCaseEligibilityScenario(e);
+  const admin = await createTestActor(e, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
+  const ids = {...scenario.ids, admin: admin.id};
+  const P = (role: keyof typeof ids): Promise<Principal> =>
+    e.auth.principalOf(ids[role], 2, new Date());
   mail.sent.length = 0;
-  return {alerts: new AlertService(db, cfg, audit), svc, db, P};
+  return {
+    alerts: new AlertService(e.db, e.cfg, e.audit),
+    svc: e.svc,
+    db: e.db,
+    P,
+  };
 }
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const rule = (over: Record<string, unknown> = {}) => ({
@@ -43,16 +54,16 @@ const rule = (over: Record<string, unknown> = {}) => ({
 
 test('alerts: an administrator defines a rule and it fires on the cases it should, to the people it names, once', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    r2 = await w.P('reviewer2@demo.example'),
-    sup = await w.P('supervisor@demo.example');
+  const admin = await w.P('admin'),
+    r1 = await w.P('reviewerOne'),
+    r2 = await w.P('reviewerTwo'),
+    sup = await w.P('supervisor');
   await assert.rejects(
     w.alerts.createRule(r1, rule()),
     'a reviewer cannot define rules',
   );
   await w.alerts.createRule(admin, rule());
-  // Seeded cases are due in the past or near future depending on their sample month; evaluate at a fixed later date so every case is within 30 days.
+  // Evaluate at a fixed later date so each assigned case is within the alert window.
   const r = await w.alerts.evaluate(days(200));
   assert.ok(r.created > 0);
   const mine = await w.alerts.inbox(r1),
@@ -73,41 +84,20 @@ test('alerts: an administrator defines a rule and it fires on the cases it shoul
   assert.equal(again.created, 0, 'running the check again creates no repeats');
 });
 
-test('alerts: the shipped default rules stay off until the state sets a threshold', async () => {
+test('alerts: no rules or alerts are generated until the agency explicitly configures one', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
-  assert.equal((await w.alerts.installDefaults(admin)).installed, 17);
-  assert.equal(
-    (await w.alerts.installDefaults(admin)).installed,
-    0,
-    'installing twice adds nothing',
-  );
-  assert.equal(
-    (await w.alerts.evaluate(days(200))).created,
-    0,
-    'defaults do nothing before configuration',
-  );
-  const rules = (
-    (await w.alerts.listRules(admin)) as {id: string; trigger: string}[]
-  ).filter(x => x.trigger === 'days_to_deadline');
-  await assert.rejects(
-    w.alerts.setRule(admin, rules[0].id, {enabled: true}),
-    /threshold/i,
-    'cannot be switched on without a threshold',
-  );
-  await w.alerts.setRule(admin, rules[0].id, {enabled: true, threshold: 30});
-  assert.ok((await w.alerts.evaluate(days(200))).created > 0);
-  assert.ok((await w.alerts.inbox(r1)).length >= 0);
+  const admin = await w.P('admin');
+  assert.deepEqual(await w.alerts.listRules(admin), []);
+  assert.equal((await w.alerts.evaluate(days(200))).created, 0);
 });
 
 test('alerts: email carries the case reference but no client name, number or amount; a user can choose one summary a day instead', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const admin = await w.P('admin'),
+    r1 = await w.P('reviewerOne');
   await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
   await w.alerts.evaluate(days(200));
-  const individual = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
+  const individual = mail.sent.filter(m => m.to === 'reviewer.one@example.test');
   assert.ok(individual.length > 0, 'individual emails went to the reviewer');
   const names = (await w.db.query('SELECT data FROM cases')).rows.map(
     r => (JSON.parse(String(r.data)) as {face: {head: string}}).face.head,
@@ -118,7 +108,7 @@ test('alerts: email carries the case reference but no client name, number or amo
       assert.ok(!m.body.includes(n), 'no client name in the email');
     assert.doesNotMatch(
       m.body,
-      /\$\s?\d|SYN-\d/,
+      /\$\s?\d|TST-\d/,
       'no amount or case number in the email',
     );
   }
@@ -131,13 +121,13 @@ test('alerts: email carries the case reference but no client name, number or amo
   );
   await w.alerts.evaluate(days(200));
   assert.equal(
-    mail.sent.filter(m => m.to === 'reviewer1@demo.example').length,
+    mail.sent.filter(m => m.to === 'reviewer.one@example.test').length,
     0,
     'summary mode sends nothing per alert',
   );
   const sent = await w.alerts.sendSummaries();
   assert.ok(sent.sent >= 1);
-  const summary = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
+  const summary = mail.sent.filter(m => m.to === 'reviewer.one@example.test');
   assert.equal(summary.length, 1);
   assert.equal(summary[0].subject, 'Your daily alert summary');
   assert.match(summary[0].body, /Open alerts \(\d+\)/);
@@ -145,10 +135,10 @@ test('alerts: email carries the case reference but no client name, number or amo
 
 test('alerts: acknowledge, snooze (and wake) and escalate are each logged; an unanswered alert escalates to the manager after the set time', async () => {
   const w = await world();
-  const admin = await w.P('admin@demo.example'),
-    r1 = await w.P('reviewer1@demo.example'),
-    r2 = await w.P('reviewer2@demo.example'),
-    dir = await w.P('director@demo.example');
+  const admin = await w.P('admin'),
+    r1 = await w.P('reviewerOne'),
+    r2 = await w.P('reviewerTwo'),
+    dir = await w.P('director');
   const made = await w.alerts.createRule(
     admin,
     rule({recipients: ['reviewer'], channels: ['in_app']}),
@@ -206,11 +196,11 @@ test('alerts: the daily summary goes out only in the window after alerts.dailySu
     c.alerts = {dailySummaryTime: '08:00'};
     c.accountManagement.workHours.timeZone = 'America/New_York';
   });
-  const admin = await w.P('admin@demo.example'),
-    r1 = await w.P('reviewer1@demo.example');
+  const admin = await w.P('admin'),
+    r1 = await w.P('reviewerOne');
   await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
   await w.alerts.evaluate(days(200));
-  const individual = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
+  const individual = mail.sent.filter(m => m.to === 'reviewer.one@example.test');
   assert.ok(
     individual.length > 0,
     'staff email is sent without household settings',

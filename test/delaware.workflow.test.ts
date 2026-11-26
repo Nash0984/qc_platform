@@ -6,12 +6,14 @@
  * @module delaware.workflow.test
  * @see DE-1.2; DE-1.4; DE-2.2; DE-2.4
  * @remarks
- * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Data handled: isolated test accounts and fabricated households only.
  * Access: enforced by the application under test; the tests run as supervisor, director and reviewer roles.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
+import {createTestActor} from './actor_fixture.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import type {AgencyConfig} from '../server/config.js';
 
 interface Person {
@@ -32,25 +34,30 @@ const withGrades = (c: AgencyConfig) => {
 
 test('grades: set by the supervisor for their own unit only; shown in the assignment view with open cases by stage; filter by grade', async () => {
   const e = await apiEnv(withGrades);
-  const sup = await e.signin('supervisor@demo.example');
-  const admin = await e.signin('admin@demo.example');
-  const rev = await e.signin('reviewer1@demo.example');
+  const scenario = await createCaseEligibilityScenario(e);
+  const adminActor = await createTestActor(e, {
+    name: 'Test system administrator',
+    roles: ['system_admin'],
+  });
+  const sup = await e.signin(scenario.emails.supervisor, scenario.password);
+  const admin = await adminActor.signIn();
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
   const users = (await e.call(admin, 'GET', '/api/admin/users'))
     .json as Person[];
   const id = (m: string) => users.find(u => u.email === m)!.id;
   const put = (jar: Jar, uid: string, grade: string | null) =>
     e.call(jar, 'PUT', `/api/users/${uid}/grade`, {grade});
   assert.equal(
-    (await put(sup, id('reviewer1@demo.example'), 'PCS I')).status,
+    (await put(sup, id(scenario.emails.reviewerOne), 'PCS I')).status,
     200,
   );
   assert.equal(
-    (await put(rev, id('reviewer2@demo.example'), 'PCS II')).status,
+    (await put(rev, id(scenario.emails.reviewerTwo), 'PCS II')).status,
     403,
     'a reviewer cannot grade',
   );
   assert.equal(
-    (await put(sup, id('reviewer2@demo.example'), 'Senior Wizard')).status,
+    (await put(sup, id(scenario.emails.reviewerTwo), 'Senior Wizard')).status,
     400,
     "only the state's grades",
   );
@@ -58,14 +65,14 @@ test('grades: set by the supervisor for their own unit only; shown in the assign
   const r1 = w.find(
     r =>
       r.name ===
-      users.find(u => u.email === 'reviewer1@demo.example')!.display_name,
+      users.find(u => u.email === scenario.emails.reviewerOne)!.display_name,
   )!;
   assert.equal(r1.grade, 'PCS I');
   assert.ok(r1.open > 0);
   const caseCount = (
     await e.db.query<{n: number}>(
       'SELECT count(*)::int n FROM cases WHERE reviewer_id=$1 AND transmitted_at IS NULL',
-      [id('reviewer1@demo.example')],
+      [id(scenario.emails.reviewerOne)],
     )
   ).rows[0].n;
   assert.equal(r1.open, caseCount, 'the view agrees with the case rows');
@@ -86,7 +93,8 @@ test('stages come from configuration: a state with different stage names gets th
       (c.workflow.stageKinds as Record<string, string>)[k] =
         `DE ${(c.workflow.stageKinds as Record<string, string>)[k]}`;
   });
-  const sup = await e.signin('supervisor@demo.example');
+  const scenario = await createCaseEligibilityScenario(e);
+  const sup = await e.signin(scenario.emails.supervisor, scenario.password);
   const w = (await e.call(sup, 'GET', '/api/workload')).json as {
     byStage: Record<string, number>;
   }[];
@@ -99,13 +107,10 @@ test('stages come from configuration: a state with different stage names gets th
 
 test('Regional Office outcomes: only for released cases; approved is kept; disagreement opens a dispute; a return reopens at the configured stage', async () => {
   const e = await apiEnv(withGrades);
-  const dir = await e.signin('director@demo.example');
-  const rev = await e.signin('reviewer1@demo.example');
-  const ids = (
-    await e.db.query<{id: string}>(
-      'SELECT id FROM cases ORDER BY case_number LIMIT 3',
-    )
-  ).rows.map(r => r.id);
+  const scenario = await createCaseEligibilityScenario(e);
+  const dir = await e.signin(scenario.emails.director, scenario.password);
+  const rev = await e.signin(scenario.emails.reviewerOne, scenario.password);
+  const ids = scenario.caseIds;
   const body = (o: string) => ({
     outcome: o,
     letterDate: '2026-10-01',
@@ -200,12 +205,9 @@ test('Regional Office outcomes: only for released cases; approved is kept; disag
 
 test('Regional Office outcomes: element 110 (Age) is refused, because FNS-380-1 lists error elements from 111', async () => {
   const e = await apiEnv(withGrades);
-  const dir = await e.signin('director@demo.example');
-  const [id] = (
-    await e.db.query<{id: string}>(
-      'SELECT id FROM cases ORDER BY case_number LIMIT 1',
-    )
-  ).rows.map(r => r.id);
+  const scenario = await createCaseEligibilityScenario(e);
+  const dir = await e.signin(scenario.emails.director, scenario.password);
+  const [id] = scenario.caseIds;
   const r = await e.call(dir, 'POST', `/api/cases/${id}/regional-outcomes`, {
     outcome: 'returned',
     letterDate: '2026-10-01',
