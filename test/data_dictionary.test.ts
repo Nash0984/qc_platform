@@ -11,12 +11,12 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv} from './support.js';
 import {checkIdentifier} from '../server/domain/data_dictionary.js';
+import {readRuleFiles} from '../server/rules/store.js';
+import {installRuleFixture} from './rule_fixture.js';
 
-const POLICY = 'policy@demo.example',
-  DIRECTOR = 'director@demo.example',
-  REVIEWER = 'reviewer1@demo.example';
 const HH = {
   identifier: 'household_id',
   charset: 'digits',
@@ -58,8 +58,21 @@ test('the format check names the rule that is broken', () => {
 
 test('a reviewer cannot read or set the dictionary; a policy user can', async () => {
   const e = await apiEnv();
-  const rev = await e.signin(REVIEWER);
-  const pol = await e.signin(POLICY);
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const policyActor = await createTestActor(e, {
+    name: 'Test policy staff member',
+    roles: ['policy_staff'],
+  });
+  const rev = await reviewerActor.signIn();
+  const pol = await policyActor.signIn();
   assert.equal((await e.call(rev, 'GET', '/api/data-dictionary')).status, 403);
   assert.equal(
     (await e.call(rev, 'PUT', '/api/data-dictionary', HH)).status,
@@ -93,8 +106,21 @@ test('a reviewer cannot read or set the dictionary; a policy user can', async ()
 
 test('a sample list that breaks the dictionary is refused whole; a good one keeps identifiers exactly as supplied', async () => {
   const e = await apiEnv();
-  const pol = await e.signin(POLICY);
-  const dir = await e.signin(DIRECTOR);
+  const substitutionRule = readRuleFiles().find(
+    item => item.rule.id === 'qc.sample.substitution_allowed',
+  )?.rule;
+  assert.ok(substitutionRule, 'the sample list rule fixture exists');
+  await installRuleFixture(e, [substitutionRule]);
+  const policyActor = await createTestActor(e, {
+    name: 'Test policy staff member',
+    roles: ['policy_staff'],
+  });
+  const directorActor = await createTestActor(e, {
+    name: 'Test QC director',
+    roles: ['qc_director'],
+  });
+  const pol = await policyActor.signIn();
+  const dir = await directorActor.signIn();
   await e.call(pol, 'PUT', '/api/data-dictionary', HH);
   const rec = (n: string, hh: string) => ({
     reviewNo: n,
@@ -128,7 +154,7 @@ test('a sample list that breaks the dictionary is refused whole; a good one keep
     caseType: 'Active',
     records: [rec('910001', '00123456')],
   });
-  assert.equal(ok.status, 200);
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
   const row = (
     await e.db.query<{household_id: string | null; client_id: string | null}>(
       "SELECT household_id, client_id FROM sample_list WHERE review_no='910001'",
