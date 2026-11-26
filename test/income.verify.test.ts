@@ -14,17 +14,17 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {agencyDay, apiEnv} from './support.js';
+import {createCaseEligibilityScenario} from './case_eligibility_scenario.js';
 import {SOURCES_DIR, loadSourceManifest} from '../server/rules/sources.js';
 
 type W = Awaited<ReturnType<typeof world>>;
 
 async function world() {
   const e = await apiEnv();
-  const rev = await e.signin('supervisor@demo.example');
-  const dir = await e.signin('director@demo.example');
-  const cases = await e.call(rev, 'GET', '/api/cases');
-  assert.equal(cases.status, 200);
-  const caseId: string = cases.json[0].id;
+  const scenario = await createCaseEligibilityScenario(e);
+  const rev = await e.signin(scenario.emails.supervisor, scenario.password);
+  const dir = await e.signin(scenario.emails.director, scenario.password);
+  const caseId = scenario.caseIds[0];
   return {e, rev, dir, caseId};
 }
 async function addLine(

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {DESIGN_SYSTEMS_PATH} from '../shared/design_systems.js';
+import {createTestActor} from './actor_fixture.js';
 import {apiEnv} from './support.js';
 
 const brandingFor = (accent: string) => ({
@@ -19,8 +20,21 @@ const brandingFor = (accent: string) => ({
 
 test('shared profile applies tenant branding, modules, and package limits without changing policy', async () => {
   const e = await apiEnv();
-  const admin = await e.signin('admin@demo.example');
-  const reviewer = await e.signin('reviewer1@demo.example');
+  const supervisor = await createTestActor(e, {
+    name: 'Test QC supervisor',
+    roles: ['qc_supervisor'],
+  });
+  const reviewerActor = await createTestActor(e, {
+    name: 'Test QC reviewer',
+    roles: ['qc_reviewer'],
+    supervisorId: supervisor.id,
+  });
+  const adminActor = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const admin = await adminActor.signIn();
+  const reviewer = await reviewerActor.signIn();
   const originalJurisdiction = e.cfg.brand.jurisdictionId;
   const branding = brandingFor(e.cfg.brand.accent);
 
@@ -99,7 +113,11 @@ test('shared profile applies tenant branding, modules, and package limits withou
 
 test('dedicated profile inherits deployment-owned modules and limits agency overrides', async () => {
   const e = await apiEnv(undefined, undefined, undefined, 'training');
-  const admin = await e.signin('admin@demo.example');
+  const adminActor = await createTestActor(e, {
+    name: 'Test agency administrator',
+    roles: ['system_admin'],
+  });
+  const admin = await adminActor.signIn();
   const branding = brandingFor(e.cfg.brand.accent);
   const initial = await e.call(admin, 'GET', '/api/config/white-label');
   assert.equal(initial.status, 200);
