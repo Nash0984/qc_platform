@@ -60,8 +60,7 @@ export async function configureMigrationAgency(
             (SELECT purpose FROM db_login_agency WHERE role_name = session_user) AS purpose`,
   );
   if (
-    !configured ||
-    configured.agency !== agencyId ||
+    configured?.agency !== agencyId ||
     configured.purpose !== 'migration'
   )
     throw new AgencyLoginError(

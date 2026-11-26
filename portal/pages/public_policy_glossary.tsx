@@ -237,7 +237,7 @@ export default function PublicPolicyGlossaryPage() {
                         <dd className="m-0 mt-3 max-w-4xl leading-relaxed">
                           {definition}
                         </dd>
-                        {(jurisdiction || program) && (
+                        {(Boolean(jurisdiction) || Boolean(program)) && (
                           <dd className="m-0 mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
                             {jurisdiction && (
                               <span>Applies to: {jurisdiction}</span>

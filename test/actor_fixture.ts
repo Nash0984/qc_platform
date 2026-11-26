@@ -21,13 +21,13 @@ type TestActorInput = Omit<AccountInput, 'email' | 'password'> & {
   password?: string;
 };
 
-export type TestActor = {
+export interface TestActor {
   id: string;
   email: string;
   password: string | null;
   principal: Principal;
   signIn(): Promise<TestJar>;
-};
+}
 
 /**
  * Create exactly the account described by the calling test.

@@ -86,8 +86,7 @@ export async function configureDeploymentMarker(
       agency_id: string;
     }>(db, 'SELECT environment, agency_id FROM deployment_marker');
     if (
-      !configured ||
-      configured.environment !== cfg.environment ||
+      configured?.environment !== cfg.environment ||
       configured.agency_id !== cfg.agencyId
     )
       throw new Error(
