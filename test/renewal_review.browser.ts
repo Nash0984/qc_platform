@@ -9,6 +9,9 @@ import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {attachApplication} from './browser_transport.js';
 import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {createTestActor} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {loadRuleFiles} from '../server/rules/load.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
 
 test('a signed-in director sees cited Medicaid and CHIP discrepancies and can recheck corrected records', async t => {
   assert.ok(
@@ -23,6 +26,13 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'AL';
   });
+  const browserRules = loadRuleFiles();
+  assert.ok(browserRules.length > 0);
+  await installRuleFixture(
+    e,
+    browserRules,
+    readJurisdictionFile().map(item => item.id),
+  );
   const director = await createTestActor(e, {
     name: 'Test Medicaid reviewer',
     roles: ['qc_director'],
@@ -57,6 +67,7 @@ test('a signed-in director sees cited Medicaid and CHIP discrepancies and can re
     },
   });
   await page.goto(BASE_URL);
+  await page.getByText('Other sign-in methods', {exact: true}).click();
   await page.getByLabel('Email', {exact: true}).fill(director.email);
   await page.getByLabel('Password', {exact: true}).fill(director.password);
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();

@@ -16,6 +16,9 @@ import {apiEnv, BASE_URL, WEB_ROOT} from './support.js';
 import {attachApplication} from './browser_transport.js';
 import {pdfBrowserOptions} from '../server/domain/letters_pdf.js';
 import {loadRuleFiles} from '../server/rules/load.js';
+import {createTestActors} from './actor_fixture.js';
+import {installRuleFixture} from './rule_fixture.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
 
 test('a director can test a pending Medicaid rule without activating it', async () => {
   assert.ok(
@@ -25,12 +28,21 @@ test('a director can test a pending Medicaid rule without activating it', async 
       'TEST_DATABASE_URL',
       'TEST_DATABASE_URL_DIRECT',
     ].every(key => !process.env[key]),
-    'Browser checks require isolated synthetic storage.',
+    'Browser checks require isolated test storage.',
   );
   const records = loadRuleFiles(new URL('./fixtures/', import.meta.url));
   const target = records.find(rule => rule.kind === 'test')!;
   const e = await apiEnv(cfg => {
     cfg.brand.jurisdictionId = 'VA';
+  });
+  await installRuleFixture(
+    e,
+    loadRuleFiles(),
+    readJurisdictionFile().map(item => item.id),
+  );
+  const actors = await createTestActors(e, {
+    policy: {name: 'Test policy staff', roles: ['policy_staff']},
+    director: {name: 'Test QC director', roles: ['qc_director']},
   });
   cpSync(process.env.QCP_BROWSER_BUILD_DIR ?? 'public', WEB_ROOT, {
     recursive: true,
@@ -39,15 +51,15 @@ test('a director can test a pending Medicaid rule without activating it', async 
   try {
     const out = 'generated-artifacts/reports/verification';
     mkdirSync(out, {recursive: true});
-    const policy = await e.signin('policy@demo.example');
-    const director = await e.signin('director@demo.example');
+    const policy = await actors.policy.signIn();
+    const director = await actors.director.signIn();
     let proposalId = '';
     for (const record of records) {
       const {snippetHash: _hash, ...source} = record.source;
       const proposal = await e.call(policy, 'POST', '/api/rule-changes', {
         record: {
           ...record,
-          source: {...source, verifiedBy: 'Synthetic test reviewer'},
+          source: {...source, verifiedBy: 'Test reviewer'},
         },
         reason:
           'Verify how the Virginia activity calculation behaves in review.',
