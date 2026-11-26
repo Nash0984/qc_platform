@@ -428,24 +428,12 @@ test(
         },
       ]);
       const adminPage = await adminContext.newPage();
-      adminPage.on('response', async response => {
-        if (new URL(response.url()).pathname.includes('/api/mailroom/settings'))
-          console.log(
-            'MAILROOM SETTINGS RESPONSE',
-            response.status(),
-            await response.text(),
-          );
-      });
-      adminPage.on('console', message => {
-        if (message.type() === 'error')
-          console.log('MAILROOM ADMIN CONSOLE', message.text());
-      });
-      adminPage.on('pageerror', error =>
-        console.log('MAILROOM ADMIN ERROR', error.message),
-      );
       await adminPage.goto(`${BASE_URL}/#/mailroom`);
       await adminPage
         .getByRole('heading', {name: 'Mailroom queue settings'})
+        .waitFor();
+      await adminPage
+        .getByText('Urgent screening destination: Not set → Priority team')
         .waitFor();
       await adminPage
         .getByLabel('Overdue escalation destination')
